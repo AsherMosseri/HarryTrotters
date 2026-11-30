@@ -459,6 +459,25 @@ export function docOf(person, list) {
   const { extra: _e, more: _m, ...top } = a;
   return { ...top, person, ...(b && { extra: bare(b) }), ...(rest.length && { more: rest.map(bare) }) };
 }
+// A person's pets kept in more than one doc, one per name they've gone by
+// (a rename, then a gift or a baby under the new name): one doc, every pet
+// once. `docs` in order of preference (the current name's first). A pet in
+// two docs keeps the copy cared for last, with the higher care count.
+const lastCare = (p) => Math.max(p?.food?.at || 0, p?.fun?.at || 0, p?.caredAt || 0);
+export function mergePetDocs(person, docs) {
+  const byBorn = new Map();
+  for (const d of (docs || []).filter(Boolean))
+    for (const p of petsIn(d)) {
+      const k = Number.isFinite(p.adoptedAt) ? p.adoptedAt : `?${byBorn.size}`;
+      const had = byBorn.get(k);
+      if (!had) byBorn.set(k, p);
+      else {
+        const later = lastCare(p) > lastCare(had) ? p : had;
+        byBorn.set(k, { ...later, cared: Math.max(had.cared || 0, p.cared || 0) });
+      }
+    }
+  return docOf(person, [...byBorn.values()]);
+}
 // The doc with one pet (by its place in petsIn) changed.
 export function withPet(doc, i, patch) {
   const list = petsIn(doc);

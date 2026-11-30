@@ -4,6 +4,14 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.3.2',
+    date: '2026-11-30',
+    title: 'Feeding your pet always goes through',
+    items: [
+      'Fixed feeding sometimes not going through when your pets were saved under an old version of your name. They’re all kept together under your name now. Thanks, Kasha!',
+    ],
+  },
+  {
     version: '3.3.1',
     date: '2026-11-30',
     title: 'Lab log fix',

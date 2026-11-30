@@ -31,6 +31,7 @@ import { logger } from 'firebase-functions';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import * as market from './shared/market.js';
 import { petsIn, withPet } from './shared/pets.js';
+import { unitePets } from './petsUnite.js';
 import { petFamily } from './petfamily.js';
 import { petPhotos } from './petphotos.js';
 import { petGames } from './petgames.js';
@@ -124,6 +125,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     const item = String(req.data?.item || '').slice(0, 80);
     const [kind, id] = item.split(/:(.*)/s);
     if (!['pet', 'perk', 'extra'].includes(kind) || !id || !/^[\w-]{1,40}$/.test(id)) return note('That isn’t for sale.');
+    // Pets under two of your names: one doc first, so the pet fed is the one you see.
+    if (kind === 'pet') await unitePets(db, personId, aliases);
     const result = await db.runTransaction(async (tx) => {
       // Reads first (a transaction reads before it writes).
       const myBank = (await tx.get(bankRef(me))).data() || {};
@@ -425,6 +428,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
   const runGames = petGames({ db, personId });
   const pet = onCall(OPEN, async (req) => {
     const ctx = await caller(req);
+    await unitePets(db, personId, ctx.aliases);
     if (PHOTO_ACTIONS.includes(req.data?.action)) return runPhotos(ctx, req.data);
     if (req.data?.action === 'gameScore') return runGames(ctx, req.data);
     // Paying respects, asking Asher to turn pet death off and his answer (petdeath.js).

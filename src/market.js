@@ -5,7 +5,7 @@
 // pays: the server does.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { activeExtras, listedTournaments } from '../functions/shared/market.js';
-import { eventGearItem, giftOpen, petState, petsIn } from '../functions/shared/pets.js';
+import { eventGearItem, giftOpen, mergePetDocs, petState, petsIn } from '../functions/shared/pets.js';
 import { earnedIds, shownEvents, unseenIds } from '../functions/shared/events.js';
 import { celebrate } from './motion.js';
 import { noteFor } from './connection.js';
@@ -63,7 +63,21 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
 
   // Everything under people's current names (docs keep the name they were made with).
   const purchases = useMemo(() => rawPurchases.map((p) => ({ ...p, person: rename(p.person || '') })), [rawPurchases, rename]);
-  const pets = useMemo(() => new Map(rawPets.map((p) => [rename(p.person || ''), { ...p, person: rename(p.person || '') }])), [rawPets, rename]);
+  // One doc per person; pets kept under two of their names (the server joins
+  // them, functions/petsUnite.js) show together until it has.
+  const pets = useMemo(() => {
+    const by = new Map();
+    for (const p of rawPets) {
+      const n = rename(p.person || '');
+      if (!n) continue;
+      const list = by.get(n) || [];
+      // Their current name's doc first, the same one the server keeps.
+      if (p.person === n) list.unshift(p);
+      else list.push(p);
+      by.set(n, list);
+    }
+    return new Map([...by].map(([n, list]) => [n, { ...(list.length > 1 ? mergePetDocs(n, list) : list[0]), person: n }]));
+  }, [rawPets, rename]);
   const tournaments = useMemo(
     () =>
       // Deleted ones (3.2.7) stay on the server for the record, off every list.

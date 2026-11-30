@@ -21,6 +21,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { docOf, giftOpen, petsIn } from './shared/pets.js';
+import { unitePets } from './petsUnite.js';
 import {
   answerCheck,
   answerNote,
@@ -135,8 +136,20 @@ export function petDeathFunctions({ db, notify, personId, renamer, coinData, ina
       offDocs.docs.map((d) => d.data()),
       rename,
     );
-    const notes = [];
+    // Anyone whose pets are under more than one of their names: one doc first.
+    const docsBy = new Map();
     for (const d of pets.docs) {
+      const n = rename(d.get('person') || '');
+      if (n) docsBy.set(n, (docsBy.get(n) || 0) + 1);
+    }
+    let docs = pets.docs;
+    const split = [...docsBy].filter(([, c]) => c > 1).map(([n]) => n);
+    if (split.length) {
+      for (const n of split) await unitePets(db, personId, rename.aliases(n)).catch((e) => logger.warn('pets unite', n, e.message));
+      docs = (await db.collection('pets').get()).docs;
+    }
+    const notes = [];
+    for (const d of docs) {
       try {
         notes.push(...(await checkDoc(d.ref, { rename, shifts: data.shifts, asleepSet, offSet, now })));
       } catch (e) {
@@ -144,7 +157,7 @@ export function petDeathFunctions({ db, notify, personId, renamer, coinData, ina
       }
     }
     await say(notes);
-    return { checked: pets.size, notes: notes.length };
+    return { checked: docs.length, notes: notes.length };
   }
 
   // At 8 AM, noon, 4 PM and 8 PM (New York): never a buzz at night.
