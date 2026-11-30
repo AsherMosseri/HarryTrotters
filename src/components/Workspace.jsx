@@ -92,7 +92,7 @@ import { MarketContext, useMarketData } from '../market.js';
 import { playLine } from '../../functions/shared/market.js';
 import { LabLogContext, LabLogDialog, LabPayoff } from './LabLog.jsx';
 import { LotteryContext } from './chat/Casino.jsx';
-import { addLocalTouch, dayOf, hoursOn, localTouches, logId, missingLogDay, payoffLines, touchedOn } from '../labLog.js';
+import { addLocalTouch, dayOf, hoursOn, localTouches, logId, logsSince, missingLogDay, payoffLines, touchedOn } from '../labLog.js';
 import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
@@ -1919,16 +1919,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     [rawLabLogs, rename],
   );
   // Back 30 days, and to the 1st of the month (the "this month" hours after you log).
-  useEffect(() => {
-    const back = dayOf(Date.now() - 30 * 86400000);
-    const month = `${dayOf(Date.now()).slice(0, 7)}-01`;
-    return store.subscribeLabLogs(back < month ? back : month, setLabLogs, loadFail('the lab log'));
-  }, [store, loadFail]);
+  const [logsFrom] = useState(() => logsSince());
+  useEffect(() => store.subscribeLabLogs(logsFrom, setLabLogs, loadFail('the lab log')), [store, loadFail, logsFrom]);
+  // Logs saved on this visit count as written at once, so the form that asked
+  // for one closes even before the saved log comes back from the server.
+  const [justLogged, setJustLogged] = useState([]);
   const [labLog, setLabLog] = useState(null); // { mode: 'end' | 'edit', day, person, shift? }
   const [labPayoff, setLabPayoff] = useState(null); // { lines, ended } after you log
   const namedShifts = useMemo(() => shifts.map((s) => (s.person ? { ...s, person: rename(s.person) } : s)), [shifts, rename]);
   // Lab log (Controls): required, optional (ending a shift can skip it), or off.
-  const owedLog = labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, labLogs) : null;
+  const owedLog = labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : null;
   const owedDay = owedLog && !previewSkipped.includes(`lablog:${owedLog}`) ? owedLog : null;
   // The daily question card in #general (learn/DailyCard.jsx).
   const dailyCtx = useMemo(
@@ -1964,6 +1964,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const shiftIds = [...new Set([...(prev?.shiftIds || []), ...(st.shift?.id ? [st.shift.id] : [])])].slice(-10);
     const saved = { day: st.day, person: st.person, uid: prev?.uid || actor.uid, at: prev?.at || Date.now(), ...form, shiftIds };
     await store.saveLabLog(id, saved, actor);
+    setJustLogged((x) => [...x, { person: st.person, day: st.day }]);
     const byId = new Map((tasks || []).map((t) => [t.id, t]));
     for (const tid of then.done || []) {
       const t = byId.get(tid);

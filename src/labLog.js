@@ -40,13 +40,31 @@ export function hoursOn(day, shifts, now = Date.now()) {
   return Object.fromEntries([...by].filter(([, ms]) => ms > 0).map(([n, ms]) => [n, hoursOf(ms)]));
 }
 
+// The first day the app loads logs from: 30 days back, or the 1st of the
+// month if that's earlier (the "this month" hours after you log).
+export function logsSince(now = Date.now()) {
+  const back = dayOf(now - 30 * 86400000);
+  const month = `${dayOf(now).slice(0, 7)}-01`;
+  return back < month ? back : month;
+}
+
 // The first day this person still owes a log for: a shift of theirs that
 // ended (by them, by team management, or by itself overnight) with no log
-// for its day. Null if they're all caught up.
-export function missingLogDay(name, shifts, logs) {
+// for its day. Null if they're all caught up. Only days from `since` on
+// count: older logs aren't loaded, so an older day would always look
+// missing, and saving it again could never be seen to land.
+export function missingLogDay(name, shifts, logs, since = '') {
   const have = new Set((logs || []).filter((l) => l.person === name).map((l) => l.day));
   const owed = (shifts || [])
-    .filter((s) => s.person === name && s.end && s.end >= LAB_LOG_START && s.end - s.start >= MIN_SHIFT && !have.has(dayOf(s.start)))
+    .filter(
+      (s) =>
+        s.person === name &&
+        s.end &&
+        s.end >= LAB_LOG_START &&
+        s.end - s.start >= MIN_SHIFT &&
+        dayOf(s.start) >= since &&
+        !have.has(dayOf(s.start)),
+    )
     .sort((a, b) => a.start - b.start);
   return owed.length ? dayOf(owed[0].start) : null;
 }

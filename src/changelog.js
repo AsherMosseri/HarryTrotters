@@ -4,6 +4,14 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.3.1',
+    date: '2026-11-30',
+    title: 'Lab log fix',
+    items: [
+      'Fixed the lab log getting stuck on “Saving…” for shifts from more than a month ago. The app no longer asks for logs that old.',
+    ],
+  },
+  {
     version: '3.3',
     date: '2026-11-27',
     title: 'Pet battles, and pets need you now',

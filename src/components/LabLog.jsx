@@ -283,6 +283,8 @@ export function LabLogDialog({
         // Chips counted once per log (labChips): the ones new in this save.
         chips: chips.filter((id) => chipById[id] && chipIn(note, chipById[id]) && !(log?.chips || []).includes(id)),
       });
+      // Saved. The form normally closes now; if it's still up, it never stays on "Saving…".
+      setBusy('');
     } catch (e) {
       setErr(e.message || 'Couldn’t save it. Try again.');
       setBusy('');
