@@ -437,7 +437,7 @@ export function chartOf(songId, diff) {
       const hold = dur >= rules.hold - 1e-9 ? (n.len - Math.max(1, Math.min(2, n.len / 4))) * sps : 0;
       const l = lane(n);
       notes.push({ who: b.who, lane: l, step: n.step, len: n.len, t: n.t, hold: round6(hold), midi: n.midi });
-      if (rules.jumps && n.step % STEPS_PER_BAR === 0 && n.len >= 4) {
+      if (rules.jumps && n.step % STEPS_PER_BAR === 0) {
         const other = LANES - 1 - l !== l ? LANES - 1 - l : (l + 2) % LANES;
         notes.push({ who: b.who, lane: other, step: n.step, len: n.len, t: n.t, hold: 0, midi: n.midi, jump: true });
       }

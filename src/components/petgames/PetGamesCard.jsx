@@ -1,14 +1,15 @@
 import { Suspense, lazy, useState } from 'react';
 import { RALLY_COUNT } from '../../../functions/shared/petRally.js';
 import { rallyCleared } from '../../../functions/shared/petgames.js';
+import { SONGS } from '../../../functions/shared/petjam.js';
 import { readLocal } from '../../petgames/bests.js';
 import { Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useControls } from '../../controls.js';
 import './petgames.css';
 
-// The way into the pet games (3.2), on the Pets shelf under the park: Pet Hop
-// and Pet Rally, with your bests on this device. The games themselves
+// The way into the pet games (3.2), on the Pets shelf under the park: Pet Hop,
+// Pet Rally and Pet Jam (3.4), with your bests on this device. The games themselves
 // (PetGames.jsx) load only when one opens.
 const PetGames = lazy(() => import('./PetGames.jsx'));
 
@@ -29,6 +30,7 @@ export function PetGamesSection({ actor, petName, onOpen }) {
   // Read again each time the shelf shows (a game just ended, say).
   const b = readLocal(actor.name);
   const cleared = rallyCleared(b.rally);
+  const jamCount = new Set(Object.keys(b.jam || {}).map((k) => Math.floor(Number(k) / 10))).size;
   const battlesOn = useControls().isOn('petBattles');
   return (
     <section className="mk-sec" id="pet-games">
@@ -61,6 +63,17 @@ export function PetGamesSection({ actor, petName, onOpen }) {
           </span>
           <Icon name="play" size={18} />
         </button>
+        <button className="pg-tile jam" onClick={() => onOpen({ game: 'jam' })}>
+          <span className="pg-tile-art" aria-hidden="true">
+            <JamArt />
+          </span>
+          <span className="pg-tile-text">
+            <b>Pet Jam</b>
+            <span className="muted small">A rhythm sing-off: {petName} vs a teammate’s pet or Trotbot.</span>
+            <span className="pg-tile-best mono">{jamCount ? `${jamCount} ${jamCount === 1 ? 'song' : 'songs'} played` : `${SONGS.length} songs`}</span>
+          </span>
+          <Icon name="play" size={18} />
+        </button>
         {battlesOn && (
           <button className="pg-tile battles" onClick={() => onOpen({ game: 'battles' })}>
             <span className="pg-tile-art" aria-hidden="true">
@@ -79,7 +92,29 @@ export function PetGamesSection({ actor, petName, onOpen }) {
   );
 }
 
-// Small pictures for the two tiles.
+// Small pictures for the tiles.
+// Two singers and four lanes of paw notes, in team colors.
+function JamArt() {
+  return (
+    <svg viewBox="0 0 64 48" width="64" height="48">
+      <rect width="64" height="48" rx="8" fill="#1d2440" />
+      <rect x="22" y="0" width="20" height="48" fill="rgba(255,255,255,0.08)" />
+      <circle cx="25.5" cy="9" r="3.2" fill="none" stroke="#ffe7a8" strokeWidth="1.2" />
+      <circle cx="30.5" cy="9" r="3.2" fill="none" stroke="#ffc7a8" strokeWidth="1.2" />
+      <circle cx="35.5" cy="9" r="3.2" fill="none" stroke="#b9dcff" strokeWidth="1.2" />
+      <circle cx="40.5" cy="9" r="3.2" fill="none" stroke="#b6f2e1" strokeWidth="1.2" />
+      <circle cx="25.5" cy="22" r="3" fill="#ffc23d" />
+      <circle cx="35.5" cy="30" r="3" fill="#4aa3ff" />
+      <circle cx="30.5" cy="40" r="3" fill="#ff7d3a" />
+      <circle cx="40.5" cy="17" r="3" fill="#2fd3a7" />
+      <circle cx="11" cy="34" r="7" fill="#b9c2ce" stroke="#5b6475" strokeWidth="1.2" />
+      <circle cx="13" cy="32" r="1.2" fill="#2a2730" />
+      <circle cx="53" cy="34" r="7" fill="#f6a85c" stroke="#a85a26" strokeWidth="1.2" />
+      <circle cx="51" cy="32" r="1.2" fill="#2a2730" />
+      <path d="M50 12 v8 a2.2 2.2 0 1 1 -1.4 -2 v-5.4 l5 -1 v6.6 a2.2 2.2 0 1 1 -1.4 -2 v-4.6 z" fill="#f2b82e" />
+    </svg>
+  );
+}
 function HopArt() {
   return (
     <svg viewBox="0 0 64 48" width="64" height="48">

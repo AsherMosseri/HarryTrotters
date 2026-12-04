@@ -10,11 +10,15 @@ import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import HopGame from './HopGame.jsx';
 import RallyGame from './RallyGame.jsx';
+import JamGame from './JamGame.jsx';
+import JamMenu from './JamMenu.jsx';
+import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
+import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
 import { useControls } from '../../controls.js';
 import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 
-// The pet games screen (3.2): pick Pet Hop or Pet Rally, play with your own
-// pet, and see your bests and the team's. Loaded only when it opens.
+// The pet games screen (3.2): pick Pet Hop, Pet Rally or Pet Jam (3.4), play
+// with your own pet, and see your bests and the team's. Loaded only when it opens.
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
@@ -23,7 +27,9 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 export const GAME_INFO = {
   hop: { name: 'Pet Hop', line: 'Tap to hop through the gaps in the field towers.' },
   rally: { name: 'Pet Rally', line: `Drive over hills, bridges and jumps. ${RALLY_COUNT} levels.` },
+  jam: { name: 'Pet Jam', line: 'A rhythm sing-off with your pet.' },
 };
+const TABS = ['hop', 'rally', 'jam'];
 
 export default function PetGames({ actor, start = {}, onClose }) {
   const market = useMarket();
@@ -33,7 +39,10 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const entry = list.find((e) => e.pet.adoptedAt === born) || list[0];
   // Your real pet's photo plays instead of the drawing when you chose that (first pet only).
   const photo = entry ? photoPetOf(market, me, entry.pet, entry === list[0]) : null;
-  const [tab, setTab] = useState(start.game === 'rally' ? 'rally' : start.game === 'battles' ? 'battles' : 'hop');
+  const [tab, setTab] = useState(TABS.includes(start.game) || start.game === 'battles' ? start.game : 'hop');
+  // Pet Jam's settings live on this device (keys, notes, sound…).
+  const [jamSettings, setJamSettingsState] = useState(readSettings);
+  const setJamSettings = useCallback((v) => setJamSettingsState(saveSettings(v)), []);
   // Pet battles (3.3) have their own board here, unless they're switched off.
   const battlesOn = useControls().isOn('petBattles');
   const [playing, setPlaying] = useState(start.game === 'hop' ? { game: 'hop' } : null);
@@ -70,6 +79,10 @@ export default function PetGames({ actor, start = {}, onClose }) {
         const k = String(lv);
         if (mine.rally[k] && (!theirs.rally[k] || mine.rally[k] < theirs.rally[k])) await send('rally', lv, mine.rally[k]);
       }
+      for (const lv of JAM_LEVELS) {
+        const k = String(lv);
+        if (mine.jam[k] && !(theirs.jam[k] >= mine.jam[k])) await send('jam', lv, mine.jam[k]);
+      }
     })();
   }, [docs, local, mineOnServer, send]);
 
@@ -98,7 +111,24 @@ export default function PetGames({ actor, start = {}, onClose }) {
     return (
       <div className="panel-backdrop center pg-backdrop playing">
         <div className="dialog pg-dialog playing" role="dialog" aria-label={GAME_INFO[playing.game].name}>
-          {playing.game === 'hop' ? (
+          {playing.game === 'jam' ? (
+            <JamGame
+              key={playing.n}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              rival={playing.rival}
+              songId={playing.songId}
+              diff={playing.diff}
+              audio={playing.audio}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={bests.jam[String(jamLevel(playing.songId, playing.diff))]}
+              onQuit={quit}
+              onEnd={(r) => r.score > 0 && record('jam', jamLevel(playing.songId, playing.diff), r.score)}
+            />
+          ) : playing.game === 'hop' ? (
             <HopGame pet={pet} photo={photo} stage={st.stage} best={bests.hop} onQuit={quit} onEnd={(score) => score > 0 && record('hop', 0, score)} />
           ) : (
             <RallyGame
@@ -118,7 +148,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
     );
   }
 
-  const board = docs && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename }) : null;
+  const board = docs && (tab === 'hop' || tab === 'rally') ? boardOf(docs, tab, { rename: market.rename }) : null;
   return (
     <div className="panel-backdrop center pg-backdrop" onClick={onClose}>
       <div className="dialog pg-dialog" role="dialog" aria-label="Pet games" onClick={(e) => e.stopPropagation()}>
@@ -150,13 +180,23 @@ export default function PetGames({ actor, start = {}, onClose }) {
           )}
         </div>
         <div className="segmented pg-tabs" role="tablist">
-          {['hop', 'rally', ...(battlesOn ? ['battles'] : [])].map((g) => (
+          {[...TABS, ...(battlesOn ? ['battles'] : [])].map((g) => (
             <button key={g} role="tab" aria-selected={tab === g} className={`plain-seg${tab === g ? ' on' : ''}`} onClick={() => setTab(g)}>
-              <Icon name={g === 'hop' ? 'sparkle' : g === 'rally' ? 'car' : 'bolt'} size={16} /> {g === 'battles' ? 'Battles' : GAME_INFO[g].name}
+              <Icon name={g === 'hop' ? 'sparkle' : g === 'rally' ? 'car' : g === 'jam' ? 'mic' : 'bolt'} size={16} /> {g === 'battles' ? 'Battles' : GAME_INFO[g].name}
             </button>
           ))}
         </div>
-        {tab === 'battles' && battlesOn ? (
+        {tab === 'jam' ? (
+          <JamMenu
+            me={me}
+            market={market}
+            bests={bests}
+            docs={docs}
+            settings={jamSettings}
+            setSettings={setJamSettings}
+            onPlay={(p) => setPlaying({ game: 'jam', n: Date.now(), ...p })}
+          />
+        ) : tab === 'battles' && battlesOn ? (
           <section className="pg-sec">
             <p className="muted small">
               Battle a teammate’s pet: tap their pet in the pet park or on their profile, or type /battle @name in #arcade. Each round you both pick a move. A battle never changes your pet.
@@ -197,41 +237,43 @@ export default function PetGames({ actor, start = {}, onClose }) {
             </ol>
           </section>
         )}
-        <section className="pg-sec">
-          <div className="pg-board-head">
-            <h3 className="fun-cap">{tab === 'battles' ? 'Battles board' : 'Team board, for fun'}</h3>
-            {tab === 'rally' && <span className="muted tiny">Levels cleared, then total time</span>}
-            {tab === 'battles' && <span className="muted tiny">Wins–losses–draws</span>}
-          </div>
-          {tab === 'battles' ? (
-            <BattleBoard me={me} />
-          ) : !board ? (
-            <p className="muted small">Loading…</p>
-          ) : !board.length ? (
-            <p className="muted small">Nobody on the board yet. Be the first!</p>
-          ) : (
-            <ol className="pg-board">
-              {board.map((r, i) => {
-                const theirs = market.petOf(r.name);
-                return (
-                  <li key={r.name} className={r.name === me ? 'me' : ''}>
-                    <span className="pg-rank mono">{i + 1}</span>
-                    <span className="pg-board-pet">
-                      {theirs &&
-                        (() => {
-                          const drawn = <PetWithGear species={theirs.pet.species} gear={theirs.pet.gear} stage={theirs.st.stage} mood="happy" size={26} still />;
-                          const shot = photoPetOf(market, r.name, theirs.pet);
-                          return shot ? <PhotoPet photo={shot} size={26} fit fallback={drawn} /> : drawn;
-                        })()}
-                    </span>
-                    <span className="pg-board-name">{r.name}</span>
-                    <span className="pg-board-val mono">{tab === 'hop' ? r.best : `${r.cleared}/${RALLY_COUNT} · ${rallyTime(r.total)}`}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
+        {tab !== 'jam' && (
+          <section className="pg-sec">
+            <div className="pg-board-head">
+              <h3 className="fun-cap">{tab === 'battles' ? 'Battles board' : 'Team board, for fun'}</h3>
+              {tab === 'rally' && <span className="muted tiny">Levels cleared, then total time</span>}
+              {tab === 'battles' && <span className="muted tiny">Wins–losses–draws</span>}
+            </div>
+            {tab === 'battles' ? (
+              <BattleBoard me={me} />
+            ) : !board ? (
+              <p className="muted small">Loading…</p>
+            ) : !board.length ? (
+              <p className="muted small">Nobody on the board yet. Be the first!</p>
+            ) : (
+              <ol className="pg-board">
+                {board.map((r, i) => {
+                  const theirs = market.petOf(r.name);
+                  return (
+                    <li key={r.name} className={r.name === me ? 'me' : ''}>
+                      <span className="pg-rank mono">{i + 1}</span>
+                      <span className="pg-board-pet">
+                        {theirs &&
+                          (() => {
+                            const drawn = <PetWithGear species={theirs.pet.species} gear={theirs.pet.gear} stage={theirs.st.stage} mood="happy" size={26} still />;
+                            const shot = photoPetOf(market, r.name, theirs.pet);
+                            return shot ? <PhotoPet photo={shot} size={26} fit fallback={drawn} /> : drawn;
+                          })()}
+                      </span>
+                      <span className="pg-board-name">{r.name}</span>
+                      <span className="pg-board-val mono">{tab === 'hop' ? r.best : `${r.cleared}/${RALLY_COUNT} · ${rallyTime(r.total)}`}</span>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );
