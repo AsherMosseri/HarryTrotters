@@ -403,4 +403,4 @@
   .pj-grade { font-size: 52px; }
   .pj-counts { display: none; }
 }
-.pj-sheet .panel-head { padding: 14px 12px 12px 18px; }
+.pj-sheet .panel-head, .dialog .pj-sheet .panel-head { margin: 0; padding: 14px 12px 12px 18px; }
