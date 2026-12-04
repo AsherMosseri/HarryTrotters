@@ -4,6 +4,18 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.4',
+    date: '2026-12-04',
+    title: 'Pet Jam: a sing-off for your pet',
+    items: [
+      'New in Pet games: Pet Jam, a sing-off. Your pet takes turns singing against a teammate’s pet or Trotbot. Hit the notes as they reach the targets, on the beat.',
+      'Five new songs, made just for Pet Jam: Bench Warmup, Pit Crew, Match Day, Night Shift and Overclock (Trotbot’s own song), each at Easy, Normal and Hard.',
+      'Lots of settings: change your keys (D F J K and the arrow keys to start, and it works with an iPad keyboard), note look, lane colors (including a color-blind friendly set), scroll speed and direction, sound and timing.',
+      'A timing check to match your device, a practice mode that can go slower, bigger touch zones, and a lighter mode for older phones.',
+      'Grades, combos and a team board for each song and difficulty. Just for fun: no coins, and your pet’s food, fun and level don’t change.',
+    ],
+  },
+  {
     version: '3.3.2',
     date: '2026-11-30',
     title: 'Feeding your pet always goes through',
