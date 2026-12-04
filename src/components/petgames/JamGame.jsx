@@ -38,8 +38,9 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   const youEl = useRef(null);
   const rivalEl = useRef(null);
   const hud = useRef({});
-  const [size, live] = useFitCanvas(wrap, bgCv);
-  useFitCanvas(wrap, fgCv);
+  // The notes' canvas is as sharp as the screen; the stage behind is soft
+  // anyway, so it's drawn at up to 1.5x (much less to fill each frame).
+  const [size, live] = useFitCanvas(wrap, fgCv);
   useNoScroll(wrap);
   const S = useRef(settings);
   S.current = settings;
@@ -79,7 +80,12 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   // The stage and note pictures, drawn once for this size and these settings.
   useEffect(() => {
     if (!L) return;
-    const { dpr } = live.current;
+    const dpr = Math.min(1.5, live.current.dpr);
+    const cv = bgCv.current;
+    cv.width = Math.round(size.w * dpr);
+    cv.height = Math.round(size.h * dpr);
+    cv.style.width = `${size.w}px`;
+    cv.style.height = `${size.h}px`;
     const dark =
       getComputedStyle(document.documentElement).colorScheme?.includes('dark') ||
       document.documentElement.dataset.theme === 'dark' ||
@@ -299,7 +305,11 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   const zone = (lane) => ({
     onPointerDown: (e) => {
       e.preventDefault();
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* a pointer the browser no longer knows */
+      }
       G.current.clock?.unlock?.();
       pressLane(lane, e.timeStamp, `p${e.pointerId}`);
     },
@@ -362,7 +372,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     }
     cam.bump *= Math.exp(-dt * 7);
     // The stage.
-    drawStage(bgCv.current.getContext('2d'), g.stage, w, h, dpr, { camX: cam.x, pulse, beat: Math.max(0, beat), still });
+    drawStage(bgCv.current.getContext('2d'), g.stage, w, h, g.stage.dpr, { camX: cam.x, pulse, beat: Math.max(0, beat), still });
     if (world.current) world.current.style.transform = `scale(${(1 + cam.bump).toFixed(4)})`;
     // The singers.
     poseChar(youEl.current, g.poses.p, now, beat, still, false);
@@ -413,14 +423,25 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
           ))}
         </div>
         <div className={`pj-health${settings.downscroll ? ' top' : ''}`} aria-hidden="true">
-          <span className="pj-health-name rival">{rivalName}</span>
-          <div className="pj-health-bar">
-            <span className="pj-health-you" ref={(el) => (hud.current.health = el)} />
-            <span className="pj-health-knot" ref={(el) => (hud.current.knot = el)}>
-              <Icon name="paw" size={14} />
-            </span>
+          {settings.showCounters && (
+            <div className="pj-counts">
+              {['perfect', 'great', 'good', 'miss'].map((k) => (
+                <span key={k} className={`pj-count ${k}`}>
+                  {JUDGE[k][0].replace('!', '')} <b ref={(el) => (hud.current[`n_${k}`] = el)}>0</b>
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="pj-health-row">
+            <span className="pj-health-name rival">{rivalName}</span>
+            <div className="pj-health-bar">
+              <span className="pj-health-you" ref={(el) => (hud.current.health = el)} />
+              <span className="pj-health-knot" ref={(el) => (hud.current.knot = el)}>
+                <Icon name="paw" size={14} />
+              </span>
+            </div>
+            <span className="pj-health-name you">{pet.name}</span>
           </div>
-          <span className="pj-health-name you">{pet.name}</span>
         </div>
         <div className="pg-hud pj-hud">
           <button className="pg-hud-btn" onClick={() => (phase === 'play' ? pause() : phase === 'paused' ? resume() : onQuit())} aria-label={phase === 'play' ? 'Pause' : 'Back'}>
@@ -444,15 +465,6 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
           </div>
           <span className="pg-hud-gap" />
         </div>
-        {settings.showCounters && (
-          <div className={`pj-counts${settings.downscroll ? ' low' : ''}`} aria-hidden="true">
-            {['perfect', 'great', 'good', 'miss'].map((k) => (
-              <span key={k} className={`pj-count ${k}`}>
-                {JUDGE[k][0].replace('!', '')} <b ref={(el) => (hud.current[`n_${k}`] = el)}>0</b>
-              </span>
-            ))}
-          </div>
-        )}
         <div className="pj-count-in" ref={(el) => (hud.current.countIn = el)} aria-live="polite" />
         {quiet && phase === 'play' && <div className="pj-quiet">No sound on this device right now. The notes still keep the beat.</div>}
         {phase === 'paused' && !panel && (
@@ -663,7 +675,7 @@ function updateHud(h, g, t, now, ph) {
     if (g.hud.health !== v) {
       g.hud.health = v;
       h.health.style.transform = `scaleX(${v.toFixed(4)})`;
-      h.knot.style.left = `${((1 - v) * 100).toFixed(2)}%`;
+      h.knot.style.left = `clamp(13px, ${((1 - v) * 100).toFixed(2)}%, calc(100% - 13px))`;
       h.knot.classList.toggle('low', v < 0.2);
     }
   }

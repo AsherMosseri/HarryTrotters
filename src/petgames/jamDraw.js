@@ -85,7 +85,9 @@ export function layoutOf(w, h, s, { top = 0, bottom = 0 } = {}) {
   const pxPerSec = s.speed * Math.max(420, h) * 0.3;
   const lead = (dir > 0 ? h - hitY : hitY) / pxPerSec + 0.2;
   const charSize = Math.round(Math.max(96, Math.min(w * 0.34, h * 0.26, 300)));
-  const floorY = h - bottom - (dir > 0 ? 58 : 26);
+  // Downscroll: the targets are at the bottom, so the singers stand higher up
+  // (on a stage floor in the middle) instead of under the targets.
+  const floorY = dir > 0 ? h - bottom - 58 : Math.round(Math.min(h - bottom - edge * 2 - 40, h * 0.66));
   return { you, rival, hitY, dir, size, pxPerSec, lead, floorY, charSize, w, h };
 }
 
@@ -315,14 +317,14 @@ export function makeStage(kind, w, h, dpr, { dark = false, floorY }) {
     if (!glows.has(key)) glows.set(key, glowSprite(l.color, l.kind, dpr));
     l.img = glows.get(key);
   }
-  // Edges a little darker, so the lanes stand out.
-  const [vig, v] = mk();
-  const vg = v.createRadialGradient(W / 2, h * 0.45, Math.min(W, h) * 0.3, W / 2, h * 0.5, Math.max(W, h) * 0.75);
+  // Edges a little darker, so the lanes stand out (on the front layer, so
+  // it's one less picture to copy each frame).
+  const vg = m.createRadialGradient(W / 2, h * 0.45, Math.min(W, h) * 0.3, W / 2, h * 0.5, Math.max(W, h) * 0.75);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
   vg.addColorStop(1, 'rgba(0,0,0,0.38)');
-  v.fillStyle = vg;
-  v.fillRect(0, 0, W, h);
-  return { kind, back, mid, vig, lights, W, h, dpr };
+  m.fillStyle = vg;
+  m.fillRect(0, 0, W, h);
+  return { kind, back, mid, lights, W, h, dpr };
 }
 
 function glowSprite(color, kind, dpr) {
@@ -358,9 +360,9 @@ function glowSprite(color, kind, dpr) {
 // the song started (fractional), pulse: 1 on a beat, fading to 0.
 export function drawStage(ctx, st, w, h, dpr, { camX = 0, pulse = 0, beat = 0, still = false }) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const sx = (layer, f) => Math.round((-PAD + camX * f) * dpr);
-  ctx.drawImage(st.back, sx(st.back, 0.4), 0);
-  ctx.drawImage(st.mid, sx(st.mid, 1), 0);
+  const sx = (f) => Math.round((-PAD + camX * f) * dpr);
+  ctx.drawImage(st.back, sx(0.4), 0);
+  ctx.drawImage(st.mid, sx(1), 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   const ox = -PAD + camX * 0.7;
@@ -380,7 +382,6 @@ export function drawStage(ctx, st, w, h, dpr, { camX = 0, pulse = 0, beat = 0, s
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(st.vig, sx(st.vig, 0.4), 0);
 }
 
 // The floor every stage shares: a gradient and a few seams in perspective.
@@ -888,7 +889,8 @@ function serverStage(b, m, W, h, fy, R, lights) {
         const c = ['#2fd3ff', '#22e06b', '#ff3d6e'][(i + k + Math.floor(y)) % 3];
         b.fillStyle = rgba(c, 0.35);
         b.fillRect(lx, y + 4, 3, 3);
-        if (R() < 0.4) lights.push({ x: lx + 1.5, y: y + 5.5, r: 6, color: c, a: 1, blink: Math.floor(R() * 3), rate: [0.5, 1, 2][Math.floor(R() * 3)] });
+        // A few of them blink to the beat (each one is drawn every frame, so not too many).
+        if (R() < 0.022) lights.push({ x: lx + 1.5, y: y + 5.5, r: 7, color: c, a: 1, blink: Math.floor(R() * 3), rate: [0.5, 1, 2][Math.floor(R() * 3)] });
       }
     }
   }
