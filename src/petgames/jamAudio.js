@@ -99,7 +99,10 @@ export class JamAudio {
   }
 
   // Call from a tap or key press (phones only let sound start from one).
+  // Never while paused on purpose: a tap or Resume during the countdown
+  // would start the song early (resume() starts it when the countdown ends).
   unlock() {
+    if (this.held) return Promise.resolve();
     if (this.ctx.state !== 'running') return this.ctx.resume().catch(() => {});
     return Promise.resolve();
   }
@@ -232,23 +235,33 @@ export class JamAudio {
     const c = this.ctx;
     if (c.getOutputTimestamp) {
       const o = c.getOutputTimestamp();
-      if (o && o.contextTime > 0 && o.performanceTime > 0) return o.contextTime + (now - o.performanceTime) / 1000;
+      // (Only a fresh one: just after a resume some browsers still give the
+      // one from before the pause, which would put the song ahead by the
+      // whole pause.)
+      if (o && o.contextTime > 0 && o.performanceTime > 0 && now - o.performanceTime < 200 && o.contextTime <= c.currentTime + 0.05) return o.contextTime + (now - o.performanceTime) / 1000;
     }
     return c.currentTime - (c.outputLatency || 0) - (c.baseLatency || 0);
   }
 
   pause() {
     this.frozen = this.songTime();
+    this.held = true;
     return this.ctx.suspend().catch(() => {});
   }
   resume() {
     this.k = null;
+    this.held = false;
     return this.ctx.resume().catch(() => {});
   }
 
   stopMusic() {
     clearInterval(this.timer);
     this.timer = 0;
+    // (stopped while paused: the next song starts straight away)
+    if (this.held) {
+      this.held = false;
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
     this.events = null;
     this.track = null;
     this.startAt = null;
