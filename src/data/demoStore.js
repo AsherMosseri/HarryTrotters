@@ -1067,7 +1067,7 @@ function seedMarket() {
   const lap = (ms, ago) => ({ ms, at: now - ago });
   // Pet Jam bests: a share of the most each song and difficulty can score
   // (each carries the chart generation it was set on, v: JAM_GEN is
-  // today's charts; older ones, from before 3.6, are off the boards).
+  // today's charts; older ones, from before 3.7, are off the boards).
   // Pet Stack and Pet Catch bests (3.6): { best, ms, at } per difficulty;
   // Pet Putt: strokes per hole ({ s, at }), holes in order, per difficulty.
   const run = (best, sec, ago) => ({ best, ms: sec * 1000, at: now - ago });
@@ -1079,14 +1079,14 @@ function seedMarket() {
       person: 'Jackson Lucks',
       hop: { best: 23, at: now - day },
       rally: { 1: lap(8420, 2 * day), 2: lap(12950, 2 * day), 3: lap(19310, day) },
-      // His 3.5 Pit Crew Way harder best (24) was on the old chart: it's off the board now.
+      // His 3.6 Pit Crew Way harder best (24) was on the old chart: it's off the board now.
       jam: {
         ...jam(11, 0.93, day, JAM_GEN),
         ...jam(21, 0.86, day, JAM_GEN),
         ...jam(52, 0.71, 3600000, JAM_GEN),
         ...jam(33, 0.88, 3600000, JAM_GEN),
         ...jam(35, 0.64, 1800000, JAM_GEN),
-        24: { score: 61200, at: now - 4 * day, v: 2 },
+        24: { score: 61200, at: now - 4 * day, v: 3 },
       },
       // The difficulties and Infinite (3.5).
       hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },

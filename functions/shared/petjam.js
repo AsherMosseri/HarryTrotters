@@ -14,8 +14,8 @@
 //
 // A song's form is blocks of [who, phrase or bars, chords]: "r" the rival
 // sings, "p" you sing, "n" the band plays alone for that many bars.
-// Charts are made from the lead and the band (3.6, no randomness), so a song
-// and a difficulty always give the same notes.
+// Charts are what each singer sings (3.7, no randomness), so a song and a
+// difficulty always give the same notes.
 
 import { DIFFS, MODE_NAMES } from './petModes.js';
 import { hashSeed, seeded } from './rng.js';
@@ -405,8 +405,8 @@ export const stepSeconds = secPerStep;
 
 // ---------- the band ----------
 // Everything the band plays in a song, as plain data (3.6). The phone's synth
-// plays exactly this list (src/petgames/jamAudio.js) and the charts are made
-// from it, so every note you press is a sound you hear.
+// plays exactly this list (src/petgames/jamAudio.js) under the singers; the
+// charts lock their vocal touches to its drums (3.7).
 //
 // A drum pattern is one bar: 16 marks (sixteenths) or 32 (32nds). A song
 // can have a `pickup` bar (the last bar of each rival call) and a `fill` bar
@@ -562,7 +562,7 @@ export const diffRules = (diff) => DIFF_RULES[diff] || null;
 //     (also each bar's first note and kick-with-snare hits) or 'back' (the
 //     snare too); triple: a three-note chord on a crash that starts a phrase.
 const TOUCHES = {
-  2: { pass: 3, pick: [8, 3], fall: 0, trill: 0, split: 'snare', free: false, fine: false, dbl: null },
+  2: { pass: 3, pick: [4, 3], fall: 0, trill: 0, split: 'beat', free: false, fine: false, dbl: null },
   3: { pass: 4, pick: [4, 2], fall: 2, fallBy: [2, 1], trill: 1, split: 'all', free: false, fine: false, dbl: 'start' },
   4: { pass: 7, pick: [4, 1], fall: 3, fallBy: [1], trill: 2, split: 'all', free: true, fine: false, dbl: 'bars' },
   5: { pass: 9, pick: [2, 1], fall: 4, fallBy: [1, 0.5], trill: 3, split: 'all', free: true, fine: true, dbl: 'back', triple: true },
@@ -631,7 +631,7 @@ function grooveOf(song, who, steps) {
 // note sung again), 'fall' (the run at a phrase's end). key names the
 // touch, so it can be left out (off: keys to leave out; 'merge:i' sings
 // tune note i as part of the one before; mi: a tune note's place).
-function singLine(song, p, chords, who, rules, sps, off) {
+function singLine(song, p, chords, who, rules, sps, off, base = null) {
   const mel = [];
   for (const [i, n] of leadPick(p.notes, rules, sps).entries()) {
     const prev = mel[mel.length - 1];
@@ -639,7 +639,7 @@ function singLine(song, p, chords, who, rules, sps, off) {
       if (prev) prev.len = n.step + n.len - prev.step;
     } else mel.push({ ...n, i });
   }
-  const T = TOUCHES[rules.level];
+  const T = base && TOUCHES[rules.level];
   if (!T) return mel.map((n) => ({ step: n.step, len: n.len, degree: n.degree, src: 'lead', key: null, mi: n.i }));
   const G = grooveOf(song, who, p.steps);
   const hit = (st, parts) => G.has(st) && (!parts || parts.some((x) => G.get(st).has(x)));
@@ -665,21 +665,29 @@ function singLine(song, p, chords, who, rules, sps, off) {
       const dd = b.degree - a.degree;
       const span = Math.abs(dd);
       let first = null;
-      if (span >= 2 && span <= T.pass && !off.has(`pass:${a.i}`)) {
-        const n = span - 1;
+      // (As many of the scale steps just before b as there are lanes between them.)
+      const room = Math.max(1, Math.abs(base.get(b.i) - base.get(a.i)) - 1);
+      if (span >= 2 && span <= T.pass && room >= 1 && !off.has(`pass:${a.i}`)) {
+        const n = Math.min(span - 1, room);
         for (const u of runBy(T.fine ? [1, 0.5] : [1, 2], n)) {
           const pos = Array.from({ length: n }, (_, j) => round6(b.step - (n - j) * u));
           // (A triplet run can start a triplet after the note: three to the eighth.)
           if (pos[0] < (u === 2 / 3 ? a.step + u - 1e-6 : lo) || !pos.every(onGrid)) continue;
-          pos.forEach((st, j) => add(st, a.degree + Math.sign(dd) * (j + 1), 'pass', `pass:${a.i}`, b.step));
+          pos.forEach((st, j) => add(st, b.degree - Math.sign(dd) * (n - j), 'pass', `pass:${a.i}`, b.step));
           first = pos[0];
           break;
         }
       }
       if (first == null && b.step % T.pick[0] === 0 && b.len >= T.pick[1] && !off.has(`pick:${b.i}`)) {
-        // From a's side a step away; next to a step, the neighbor on the far side.
-        const d = span >= 2 ? b.degree - Math.sign(dd) : a.degree === b.degree - 1 ? b.degree + 1 : b.degree - 1;
-        for (const u of T.free ? [1] : [1, 2]) {
+        // From a's side a step away; next to a step, the neighbor on the far
+        // side; from the other side when that one has no lane to go to.
+        const want = span >= 2 ? b.degree - Math.sign(dd) : a.degree === b.degree - 1 ? b.degree + 1 : b.degree - 1;
+        const [la, lb] = [base.get(a.i), base.get(b.i)];
+        const d = [want, 2 * b.degree - want].find((x) => {
+          const l = lb + Math.sign(x - b.degree);
+          return x !== a.degree && l >= 0 && l < LANES && (l === la ? false : Math.sign(l - la) === Math.sign(x - a.degree));
+        });
+        for (const u of d == null ? [] : T.free ? [1] : [1, 2]) {
           const st = b.step - u;
           if (st < lo || !onGrid(st)) continue;
           add(st, d, 'pickup', `pick:${b.i}`, b.step);
@@ -696,7 +704,7 @@ function singLine(song, p, chords, who, rules, sps, off) {
       let target = a.degree - 1;
       while (!isChordTone(song, target, c)) target--;
       const n = a.degree - target;
-      if (n <= T.fall)
+      if (n <= T.fall && n <= base.get(a.i))
         for (const u of runBy(T.fallBy, n)) {
           const pos = Array.from({ length: n }, (_, j) => round6(tail - (n - j) * u));
           if (pos[0] < a.step + 3 || !pos.every(onGrid)) continue;
@@ -705,13 +713,15 @@ function singLine(song, p, chords, who, rules, sps, off) {
           break;
         }
     }
-    // 3. A long note's own touch: a trill (the note and the one above), or
-    // the note sung again where the drums hit.
+    // 3. A long note's own touch: a trill (the note and the one above, or
+    // below when its lane is on the right edge), or the note sung again
+    // where the drums hit.
     // (A 32nd trill only where one lane can take every other 32nd.)
     const shapes = [...(swing ? [TRILLS.swing] : []), ...((T.trill === 3 && sps < MIN_LANE_GAP + 0.01 ? TRILLS[2] : TRILLS[T.trill]) || [])];
     const tr = off.has(`trill:${a.i}`) ? null : shapes.find((x) => body - a.step >= x.need && x.at.every(([o]) => onGrid(round6(a.step + o))));
     const trilled = !!tr;
-    if (tr) for (const [o, up] of tr.at) add(round6(a.step + o), a.degree + up, 'trill', `trill:${a.i}`, body);
+    const nb = base.get(a.i) === LANES - 1 ? -1 : 1;
+    if (tr) for (const [o, up] of tr.at) add(round6(a.step + o), a.degree + up * nb, 'trill', `trill:${a.i}`, body);
     if (!trilled && T.split && !off.has(`split:${a.i}`)) {
       const parts = T.split === 'snare' ? ['s'] : ['s', 'k'];
       let last = a.step;
@@ -912,10 +922,22 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
   const T = TOUCHES[rules.level];
   const crash = CRASH_STYLES.includes(song.style);
   const off = new Set();
-  for (let round = 0; round < 200; round++) {
-    const line = singLine(song, p, chords, who, rules, sps, off);
+  // The tune alone, laid out first: its lanes guide which way each touch goes.
+  const timed = (line) => {
     const notes = line.map((x) => ({ ...x, midi: degreeToMidi(song, x.degree), t: round6(x.step * sps) }));
     notes.forEach((x, i) => (x.hold = x.src === 'lead' || x.src === 'fall' || x.src === 'trill' || x.src === 'split' ? holdOf(x, notes[i + 1], rules, sps) : 0));
+    return notes;
+  };
+  for (let round = 0; round < 200; round++) {
+    const tune = timed(singLine(song, p, chords, who, rules, sps, off));
+    const alone = laneLine(tune, { echo, from, seed, center });
+    if (!alone.lanes) {
+      off.add(`merge:${tune[alone.dead].mi}`);
+      continue;
+    }
+    const base = new Map(tune.map((x, i) => [x.mi, alone.lanes[i]]));
+    const line = singLine(song, p, chords, who, rules, sps, off, base);
+    const notes = timed(line);
     const { lanes, home, dead } = laneLine(notes, { echo, from, seed, center });
     if (!lanes) {
       // No lane at all for a note (not seen in the songs): leave out its
@@ -931,6 +953,21 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
     if (stray) {
       off.add(stray.key);
       continue;
+    }
+    // Touches never push the tune itself around: from one tune note to the
+    // next, the lanes go against the tune no more often than with the tune alone.
+    const sungTune = notes.filter((x) => x.src === 'lead');
+    if (sungTune.length < notes.length) {
+      const okAlone = tune.map((x, i) => i === 0 || follows({ ...tune[i - 1], lane: alone.lanes[i - 1] }, { ...x, lane: alone.lanes[i] }));
+      const okNow = sungTune.map((x, i) => i === 0 || follows(sungTune[i - 1], x));
+      const worse = okNow.filter((x) => !x).length > okAlone.filter((x) => !x).length;
+      const k = worse ? tune.findIndex((x, i) => okAlone[i] && !okNow[i]) : -1;
+      const t1 = tune[k + 1] ? tune[k + 1].t : Infinity;
+      const near = k > 0 ? notes.filter((x) => x.key && x.t > tune[k - 1].t && x.t < t1) : [];
+      if (near.length) {
+        off.add(near[near.length - 1].key);
+        continue;
+      }
     }
     // Harmonies: the chord notes just above (to the right) or below (left).
     const all = [...notes];
@@ -1127,12 +1164,13 @@ export function jamMax(level) {
 }
 
 // Which charts a best was set on. 3.4's are generation 1; 3.5 (2) made
-// Easy lighter on some songs and added Harder and up; 3.6 (JAM_GEN 3) charts
-// every song from its band and lead, so every chart changed. A best from
-// before on a chart that has changed since no longer fits and is dropped
-// (never capped or moved). JAM_KEPT lists the levels whose chart is still
-// the one from an older generation, and which (none now; the tests check
-// it against each chart from 3.5). The server stores each best with the
+// Easy lighter on some songs and added Harder and up; 3.6 (3) charted every
+// song from its band and lead; 3.7 (JAM_GEN 4) charts what the singers sing,
+// so every chart changed again. A best from before on a chart that has
+// changed since no longer fits and is dropped (never capped or moved).
+// JAM_KEPT lists the levels whose chart is still the one from an older
+// generation, and which (none now; the tests check it against each chart
+// from 3.6). The server stores each best with the
 // generation it was set on (v); a phone's own copy marks the whole record
 // (jamV).
 export const JAM_GEN = 4;

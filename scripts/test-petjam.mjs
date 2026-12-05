@@ -230,8 +230,11 @@ for (const s of J.SONGS) {
         const dA = after && degreeOf(s, after.midi);
         let good = !m;
         if (n.src === 'pickup') good &&= !!after && q === after && Math.abs(deg - dA) === 1;
-        else if (n.src === 'pass') good &&= !!before && !!after && Math.abs(deg - degreeOf(s, p.midi)) === 1 && Math.abs(degreeOf(s, q.midi) - deg) === 1 && between(deg, dB, dA);
-        else if (n.src === 'trill') good &&= !!before && (deg === dB || deg === dB + 1);
+        // A run across a leap: the scale steps just before the next tune
+        // note, one step apart, heading to it (it may leave the last note
+        // with a jump, as a singer slides into the next one).
+        else if (n.src === 'pass') good &&= !!before && !!after && (p.src !== 'pass' || Math.abs(deg - degreeOf(s, p.midi)) === 1) && Math.abs(degreeOf(s, q.midi) - deg) === 1 && between(deg, dB, dA) && Math.sign(dA - deg) === Math.sign(dA - dB);
+        else if (n.src === 'trill') good &&= !!before && Math.abs(deg - dB) <= 1; // the note and the one above (or below, at the right edge)
         else if (n.src === 'split') good &&= !!before && deg === dB;
         else if (n.src === 'fall') good &&= !!before && degreeOf(s, p.midi) - deg === 1 && deg < dB && (q?.src === 'fall' || J.isChordTone(s, deg, J.chordAt(s, n.step)));
         if (!good) {
