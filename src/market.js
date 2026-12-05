@@ -5,7 +5,7 @@
 // pays: the server does.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { activeExtras, listedTournaments } from '../functions/shared/market.js';
-import { eventGearItem, giftOpen, mergePetDocs, petState, petsIn } from '../functions/shared/pets.js';
+import { eventGearItem, giftOpen, mergePetDocs, petState, petsIn, petsInOrder } from '../functions/shared/pets.js';
 import { earnedIds, shownEvents, unseenIds } from '../functions/shared/events.js';
 import { celebrate } from './motion.js';
 import { noteFor } from './connection.js';
@@ -76,7 +76,7 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
       else list.push(p);
       by.set(n, list);
     }
-    return new Map([...by].map(([n, list]) => [n, { ...(list.length > 1 ? mergePetDocs(n, list) : list[0]), person: n }]));
+    return new Map([...by].map(([n, list]) => [n, { ...(list.length > 1 || !petsInOrder(list[0]) ? mergePetDocs(n, list) : list[0]), person: n }]));
   }, [rawPets, rename]);
   const tournaments = useMemo(
     () =>

@@ -20,7 +20,7 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import { docOf, giftOpen, petsIn } from './shared/pets.js';
+import { docOf, giftOpen, petsIn, petsInOrder } from './shared/pets.js';
 import { unitePets } from './petsUnite.js';
 import {
   answerCheck,
@@ -143,7 +143,9 @@ export function petDeathFunctions({ db, notify, personId, renamer, coinData, ina
       if (n) docsBy.set(n, (docsBy.get(n) || 0) + 1);
     }
     let docs = pets.docs;
-    const split = [...docsBy].filter(([, c]) => c > 1).map(([n]) => n);
+    // Also anyone whose one doc a 3.3.2 merge left out of order (petsUnite.js).
+    const unordered = pets.docs.filter((d) => !petsInOrder(d.data())).map((d) => rename(d.get('person') || ''));
+    const split = [...new Set([...[...docsBy].filter(([, c]) => c > 1).map(([n]) => n), ...unordered])].filter(Boolean);
     if (split.length) {
       for (const n of split) await unitePets(db, personId, rename.aliases(n)).catch((e) => logger.warn('pets unite', n, e.message));
       docs = (await db.collection('pets').get()).docs;

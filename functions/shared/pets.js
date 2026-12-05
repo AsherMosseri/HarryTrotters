@@ -464,6 +464,13 @@ export function docOf(person, list) {
 // once. `docs` in order of preference (the current name's first). A pet in
 // two docs keeps the copy cared for last, with the higher care count.
 const lastCare = (p) => Math.max(p?.food?.at || 0, p?.fun?.at || 0, p?.caredAt || 0);
+// The merged pets go in the order they came (adoptedAt, oldest first), which
+// is the order one doc always keeps them in: adopt, hatch and gifts all add a
+// pet after the newest. So the first pet (the one on the profile, the only
+// one that can show the real-pet photo) stays first. 3.3.2 put the current
+// name's pets first instead, which could push someone's first pet (and its
+// photo) down the list; reading such a doc through here puts it back.
+const bornKey = (p) => (Number.isFinite(p?.adoptedAt) ? p.adoptedAt : Infinity);
 export function mergePetDocs(person, docs) {
   const byBorn = new Map();
   for (const d of (docs || []).filter(Boolean))
@@ -473,10 +480,17 @@ export function mergePetDocs(person, docs) {
       if (!had) byBorn.set(k, p);
       else {
         const later = lastCare(p) > lastCare(had) ? p : had;
-        byBorn.set(k, { ...later, cared: Math.max(had.cared || 0, p.cared || 0) });
+        const photo = had.photoAsPet === true || p.photoAsPet === true;
+        byBorn.set(k, { ...later, cared: Math.max(had.cared || 0, p.cared || 0), ...(photo && { photoAsPet: true }) });
       }
     }
-  return docOf(person, [...byBorn.values()]);
+  const list = [...byBorn.values()].map((p, i) => [p, i]).sort((a, b) => bornKey(a[0]) - bornKey(b[0]) || a[1] - b[1]);
+  return docOf(person, list.map(([p]) => p));
+}
+// Whether a doc's pets are in the order they came (see mergePetDocs).
+export function petsInOrder(doc) {
+  const list = petsIn(doc);
+  return list.every((p, i) => i === 0 || bornKey(list[i - 1]) <= bornKey(p));
 }
 // The doc with one pet (by its place in petsIn) changed.
 export function withPet(doc, i, patch) {
