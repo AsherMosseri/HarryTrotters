@@ -101,6 +101,7 @@ export function handling(mode) {
     airTilt: M.airTilt,
     belt: M.belt,
     rim: M.rim,
+    toss: M.toss,
     hold: M.hold * CAR.pet.m * CAR.g,
     cSeat: 2 * zeta * Math.sqrt(P.kSeat * P.m),
     cSide: 2 * 0.6 * Math.sqrt(P.kSide * P.m),
@@ -283,7 +284,7 @@ export function newCar(level, mode = level?.mode || 'normal') {
     w: 0,
     wheels: CAR.anchors.map(([ax, ay]) => ({ x: x + ax, y: y + ay, vx: 0, vy: 0, spin: 0, turn: 0, ground: false, mud: false })),
     // The pet, in its seat to start with (lift: how far it's up off the seat).
-    pet: { x: x + sx, y: y + sy, vx: 0, vy: 0, a: 0, w: 0, seated: true, lift: 0, out: -1, outA: 0 },
+    pet: { x: x + sx, y: y + sy, vx: 0, vy: 0, a: 0, w: 0, seated: true, lift: 0, out: -1, outA: 0, ground: -1 },
     mode,
     H: handling(mode),
     dyn: { saws: [], planks: [] },
@@ -303,8 +304,12 @@ export function windAt(level, x, t) {
 const inWater = (level, x, y) => level.water.some(([x0, x1, wy]) => x > x0 && x < x1 && y < wy);
 
 // One fixed step. input: { gas, brake } (booleans). Returns the car (changed).
+// Once a run has ended it stands still, unless car.after is set: then the
+// car and the pet play on with no buttons (so the screen can show the pet
+// tumbling out before the "fell out" panel; see beatOver).
 export function step(car, level, input = {}) {
-  if (car.status !== 'go' && car.status !== 'ready') return car;
+  const ended = car.status !== 'go' && car.status !== 'ready';
+  if (ended && !car.after) return car;
   if (car.status === 'ready') {
     if (!input.gas && !input.brake) return car;
     car.status = 'go';
@@ -312,8 +317,10 @@ export function step(car, level, input = {}) {
   if (level.infinite && level.x < car.x + 140) extendLevel(level, car.x + 200);
   const dt = DT;
   const C = car.H;
-  const gas = !!input.gas && !input.brake;
-  const brake = !!input.brake && !input.gas;
+  // No driving once the pet is out (or the run is over).
+  const hands = !ended && car.pet.seated;
+  const gas = hands && !!input.gas && !input.brake;
+  const brake = hands && !!input.brake && !input.gas;
   const c = Math.cos(car.a);
   const s = Math.sin(car.a);
   const wind = windAt(level, car.x, car.t);
@@ -390,8 +397,16 @@ export function step(car, level, input = {}) {
         P.out = car.t;
         // How the car sat when the pet came out (for the tip afterwards).
         P.outA = Math.atan2(Math.sin(car.a), Math.cos(car.a));
+        // A hard, level pop throws it over the side: over the dash, or over
+        // the seat's back when it was already sliding back (toss: how far,
+        // as a share of how fast it's going up). When the car is pitching
+        // hard, the car's own turn already throws it.
+        const dir = ru < -0.15 ? -1 : 1;
+        const kick = dir * C.toss * Math.max(0, rv - 1) * clamp(1 - Math.abs(car.w) / 2, 0, 1);
+        P.vx += kick * c;
+        P.vy += kick * s;
         // It tumbles as it goes.
-        P.w = car.w + clamp(-ru * 3, -8, 8);
+        P.w = car.w + clamp(-ru * 3 - dir * 4, -8, 8);
       }
     } else {
       // Loose: it can land on the car's body like on anything else.
@@ -408,6 +423,8 @@ export function step(car, level, input = {}) {
         const k = Math.max(0, PP.kSeat * (PP.r - d) - (vn < 0 ? C.cSeat * vn : 0));
         Fu += nu * k - (ru - vn * nu) * 2;
         Fv += nv * k - (rv - vn * nv) * 2;
+        // On the deck: it slides back to its seat (the deck dips toward it).
+        if (nv > 0.7 && Math.abs(ru) < 0.6) Fu -= clamp(du * 4, -1, 1) * 0.6 * PP.m * C.g;
       }
     }
     if (Fu || Fv) {
@@ -554,18 +571,54 @@ export function step(car, level, input = {}) {
 
   car.t += dt;
   car.air = car.wheels[0].ground || car.wheels[1].ground ? 0 : car.air + dt;
+  // The pet touching the ground: out of the car, or in it with the car on top.
+  const ph = touching(car, level, P.x, P.y, PP.r + 0.1);
+  if (ph && ph.dist < PP.r * (P.seated ? 0.8 : 0.92)) P.ground = car.t;
+  if (ended) {
+    // After the end: a pet that's out lands, bounces a little and rolls.
+    if (!P.seated && ph && ph.dist < PP.r) {
+      P.x += ph.nx * (PP.r - ph.dist);
+      P.y += ph.ny * (PP.r - ph.dist);
+      const vn = P.vx * ph.nx + P.vy * ph.ny;
+      if (vn < 0) {
+        P.vx -= 1.35 * vn * ph.nx;
+        P.vy -= 1.35 * vn * ph.ny;
+      }
+      const vt = P.vx * ph.ny - P.vy * ph.nx;
+      const f = 1 - Math.min(1, 6 * dt);
+      P.vx -= vt * ph.ny * (1 - f);
+      P.vy += vt * ph.nx * (1 - f);
+      P.w += (-vt / PP.r - P.w) * Math.min(1, 10 * dt);
+    }
+    return car;
+  }
   // Stuck: no headway for a while (hung on an edge, or on its back).
   if (car.x > car.best + 0.4) {
     car.best = car.x;
     car.since = car.t;
   } else if (car.t - (car.since || 0) > 8) car.status = 'stuck';
-  // The pet touching the ground: out of the car, or in it with the car on top.
-  const ph = touching(car, level, P.x, P.y, PP.r + 0.1);
-  if (ph && ph.dist < PP.r * (P.seated ? 0.8 : 0.92)) car.status = P.seated ? 'flipped' : 'fell';
+  if (P.ground === car.t) car.status = P.seated ? 'flipped' : 'fell';
   else if (!P.seated && (P.y < level.killY || inWater(level, P.x, P.y))) car.status = 'fell';
   else if (car.y < level.killY || inWater(level, car.x, car.y + 0.3)) car.status = 'splash';
   else if (car.x >= level.flagX && P.seated) car.status = 'won';
+  if (car.status !== 'go') car.endT = car.t;
   return car;
+}
+
+// After "fell out" or "flipped": has the screen shown enough of it to put up
+// the panel? The pet that fell out: until it has landed and stopped, or
+// 1.2 s after it left the seat (at least a moment after it lands). Flipped:
+// a short beat. reduced (less motion): shorter. Other ends: at once.
+export const BEAT = { fell: 1.2, flipped: 0.6, reduced: 0.5 };
+export function beatOver(car, reduced = false) {
+  const st = car.status;
+  if (st !== 'fell' && st !== 'flipped') return st !== 'go' && st !== 'ready';
+  const since = car.t - car.endT;
+  if (reduced) return since >= (st === 'fell' ? BEAT.reduced : BEAT.reduced * 0.6);
+  if (st === 'flipped') return since >= BEAT.flipped;
+  const P = car.pet;
+  const still = P.ground >= car.t - 0.05 && Math.hypot(P.vx, P.vy) < 0.6;
+  return (still && since >= 0.3) || car.t - Math.max(0, P.out) >= BEAT.fell + 0.3 || since >= BEAT.fell;
 }
 
 // The pose to draw: body, wheels and the pet.

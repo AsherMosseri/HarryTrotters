@@ -49,6 +49,8 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
   const barEl = useRef(null);
   const outRef = useRef(false);
   const [out, setOut] = useState(false);
+  // The status on screen: an end shows once Rally.beatOver says so.
+  const shownRef = useRef('ready');
   useNoScroll(wrap);
 
   const fresh = useCallback(() => {
@@ -59,6 +61,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
     cam.current = { x: car.current.x, y: car.current.y, lead: 0 };
     acc.current = 0;
     ended.current = false;
+    shownRef.current = 'ready';
     outRef.current = false;
     setOut(false);
     keys.current = { gas: false, brake: false };
@@ -146,6 +149,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
     wrap.current.pgState = c; // read by the Playwright check (scripts) only
     wrap.current.pgLevel = level;
     const input = wrap.current.pgDrive?.(c, level) || { gas: keys.current.gas || pads.current.gas.size > 0, brake: keys.current.brake || pads.current.brake.size > 0 };
+    const calm = !movingOn();
     if (!pausedRef.current) {
       acc.current += dt;
       let k = 0;
@@ -159,17 +163,21 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
         outRef.current = !c.pet.seated;
         setOut(outRef.current);
       }
-      if (c.status !== was) {
-        const m = Rally.metersOf(c, level);
-        setHud({ status: c.status, t: c.t, m });
-        if (c.status !== 'go' && !ended.current) {
-          ended.current = true;
-          onEnd?.({ status: c.status, ms: Math.round(c.t * 1000), level: n, mode, meters: m, seed: level.seed });
-        }
+      if (c.status !== was && c.status !== 'go' && !ended.current) {
+        // The score goes now; the panel waits a beat (Rally.beatOver) while
+        // the car and the pet play on, so you see your pet tumble out.
+        ended.current = true;
+        if (c.status === 'fell' || c.status === 'flipped') c.after = true;
+        onEnd?.({ status: c.status, ms: Math.round(c.t * 1000), level: n, mode, meters: Rally.metersOf(c, level), seed: level.seed });
+      }
+      const shown = c.status === 'ready' || c.status === 'go' || !Rally.beatOver(c, calm) ? (c.status === 'ready' ? 'ready' : 'go') : c.status;
+      if (shown !== shownRef.current) {
+        shownRef.current = shown;
+        setHud({ status: shown, t: c.endT ?? c.t, m: Rally.metersOf(c, level) });
       }
     }
     // The timer and the progress bar without re-rendering anything.
-    if (timeEl.current) timeEl.current.textContent = infinite ? `${Rally.metersOf(c, level)} m` : rallyTime(c.t * 1000);
+    if (timeEl.current) timeEl.current.textContent = infinite ? `${Rally.metersOf(c, level)} m` : rallyTime((c.endT ?? c.t) * 1000);
     if (barEl.current && !infinite) barEl.current.style.transform = `scaleX(${Math.max(0.01, Math.min(1, (c.x - level.startX) / (level.flagX - level.startX))).toFixed(3)})`;
     const view = camera(cam.current, c, w, h, dt);
     draw(canvas.current.getContext('2d'), level, c, view, w, h, dpr, colors.current || sceneColors(wrap.current));
@@ -181,7 +189,9 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
     const pe = petEl.current;
     if (pe) {
       const half = (PET * k) / 2;
-      pe.style.transform = `translate3d(${(view.sx(c.pet.x) - half).toFixed(1)}px, ${(view.sy(c.pet.y) - half).toFixed(1)}px, 0) rotate(${(-c.pet.a).toFixed(4)}rad)`;
+      // Out of the seat it tumbles (with less motion, it keeps its angle).
+      const a = c.pet.seated || !calm ? c.pet.a : c.a;
+      pe.style.transform = `translate3d(${(view.sx(c.pet.x) - half).toFixed(1)}px, ${(view.sy(c.pet.y) - half).toFixed(1)}px, 0) rotate(${(-a).toFixed(4)}rad)`;
     }
   });
 
@@ -242,13 +252,13 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
           </div>
         )}
         <div className="pr-pedals">
-          <button className={`pr-pedal brake${pressed.brake ? ' on' : ''}`} {...pedal('brake')} aria-label="Brake (Left arrow)">
+          <button className={`pr-pedal brake${pressed.brake ? ' on' : ''}${out ? ' off' : ''}`} aria-disabled={out || undefined} {...pedal('brake')} aria-label="Brake (Left arrow)">
             <span className="pr-pedal-icon" aria-hidden="true">
               <Icon name="left" size={22} />
             </span>
             Brake
           </button>
-          <button className={`pr-pedal gas${pressed.gas ? ' on' : ''}`} {...pedal('gas')} aria-label="Gas (Right arrow)">
+          <button className={`pr-pedal gas${pressed.gas ? ' on' : ''}${out ? ' off' : ''}`} aria-disabled={out || undefined} {...pedal('gas')} aria-label="Gas (Right arrow)">
             Gas
             <span className="pr-pedal-icon" aria-hidden="true">
               <Icon name="right" size={22} />
@@ -399,8 +409,12 @@ function camera(cam, c, w, h, dt) {
   const lead = Math.max(-1, Math.min(4, (w * 0.2) / ppm, c.vx * 0.35));
   const f = 1 - Math.exp(-dt * 3);
   cam.lead += (lead - cam.lead) * f;
-  cam.x = c.x + cam.lead;
-  cam.y += (c.y - cam.y) * (1 - Math.exp(-dt * 5));
+  // When the pet is out, slide over to keep it in view too.
+  cam.pet = (cam.pet || 0) + ((c.pet.seated ? 0 : 0.5) - (cam.pet || 0)) * (1 - Math.exp(-dt * 4));
+  const tx = c.x + Math.max(-6, Math.min(6, c.pet.x - c.x)) * cam.pet;
+  const ty = c.y + Math.max(-4, Math.min(4, c.pet.y - c.y)) * cam.pet;
+  cam.x = tx + cam.lead * (1 - cam.pet);
+  cam.y += (ty - cam.y) * (1 - Math.exp(-dt * 5));
   const ox = w * 0.42;
   // Above the pedals: they take the bottom corners.
   const oy = h > w ? h * 0.56 : h < 500 ? h * 0.5 : h * 0.6;

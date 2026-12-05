@@ -36,17 +36,18 @@
 // How each difficulty plays (shared/petModes.js). Handling: grip (tires),
 // drive (motor), spinMax (top wheel speed, rad/s), airTilt (how hard the
 // buttons tip the car in the air). The pet's seat: belt (held in), rim (how
-// far it can lift before it's out, m), hold (how hard the pet holds on, in
+// far it can lift before it's out, m), toss (how hard a big, level pop
+// throws it over the side), hold (how hard the pet holds on, in
 // g: a bump that drops the car away faster than that lifts it), bounce (0
 // soaks a bump up, 1 springs it back). The track: gapScale (pits and jumps get wider), wind (×),
 // crumble (seconds a board holds), pistons (× their speed), ice (grip there).
 export const RALLY_MODES = {
-  easy: { grip: 1.3, drive: 2.5, spinMax: 33, airTilt: 8.5, belt: true, rim: 0.4, hold: 2.5, bounce: 0.1, gapScale: 0.9, wind: 0.6, crumble: 1.3, pistons: 0.8, ice: 0.45 },
-  normal: { grip: 1.15, drive: 2.6, spinMax: 33, airTilt: 10, belt: false, rim: 0.25, hold: 0.8, bounce: 0.5, gapScale: 1, wind: 1, crumble: 0.9, pistons: 1, ice: 0.34 },
-  hard: { grip: 1.05, drive: 2.75, spinMax: 34, airTilt: 11.5, belt: false, rim: 0.22, hold: 0.7, bounce: 0.55, gapScale: 1.03, wind: 1.15, crumble: 0.75, pistons: 1.1, ice: 0.3 },
-  harder: { grip: 0.95, drive: 2.9, spinMax: 35, airTilt: 13, belt: false, rim: 0.2, hold: 0.6, bounce: 0.6, gapScale: 1.06, wind: 1.3, crumble: 0.62, pistons: 1.2, ice: 0.26 },
-  wayharder: { grip: 0.86, drive: 3.0, spinMax: 36, airTilt: 14.5, belt: false, rim: 0.18, hold: 0.5, bounce: 0.65, gapScale: 1.09, wind: 1.45, crumble: 0.52, pistons: 1.3, ice: 0.23 },
-  impossible: { grip: 0.76, drive: 3.1, spinMax: 37, airTilt: 16, belt: false, rim: 0.15, hold: 0.4, bounce: 0.7, gapScale: 1.12, wind: 1.6, crumble: 0.44, pistons: 1.45, ice: 0.2 },
+  easy: { grip: 1.3, drive: 2.5, spinMax: 33, airTilt: 8.5, belt: true, rim: 0.4, toss: 0, hold: 2.5, bounce: 0.1, gapScale: 0.9, wind: 0.6, crumble: 1.3, pistons: 0.8, ice: 0.45 },
+  normal: { grip: 1.15, drive: 2.6, spinMax: 33, airTilt: 10, belt: false, rim: 0.25, toss: 1.3, hold: 0.8, bounce: 0.5, gapScale: 1, wind: 1, crumble: 0.9, pistons: 1, ice: 0.34 },
+  hard: { grip: 1.05, drive: 2.75, spinMax: 34, airTilt: 11.5, belt: false, rim: 0.22, toss: 1.8, hold: 0.7, bounce: 0.55, gapScale: 1.03, wind: 1.15, crumble: 0.75, pistons: 1.1, ice: 0.3 },
+  harder: { grip: 0.95, drive: 2.9, spinMax: 35, airTilt: 13, belt: false, rim: 0.2, toss: 1.4, hold: 0.6, bounce: 0.6, gapScale: 1.06, wind: 1.3, crumble: 0.62, pistons: 1.2, ice: 0.26 },
+  wayharder: { grip: 0.86, drive: 3.0, spinMax: 36, airTilt: 14.5, belt: false, rim: 0.18, toss: 1.45, hold: 0.5, bounce: 0.65, gapScale: 1.09, wind: 1.45, crumble: 0.52, pistons: 1.3, ice: 0.23 },
+  impossible: { grip: 0.76, drive: 3.1, spinMax: 37, airTilt: 16, belt: false, rim: 0.15, toss: 1.5, hold: 0.4, bounce: 0.7, gapScale: 1.12, wind: 1.6, crumble: 0.44, pistons: 1.45, ice: 0.2 },
 };
 // Infinite drives like Normal; the track itself gets harder.
 RALLY_MODES.infinite = { ...RALLY_MODES.normal };
@@ -256,8 +257,9 @@ function decorate(T, from, till) {
 // The ground of level n at a difficulty (shared/petModes.js): { pts:
 // [[x, y]…], kind: [per segment], water: [[x0, x1, y]…], props: [{ kind, x, y }],
 // wind, seesaws, pistons, planks, startX, flagX, length, killY, ice }.
+// n can also be a level of your own ({ id, name, tip, pieces }), for tests.
 export function buildLevel(n, mode = 'normal') {
-  const lv = rallyLevel(n);
+  const lv = typeof n === 'object' ? n : rallyLevel(n);
   if (!lv) return null;
   const M = rallyMode(mode);
   const T = newTrack();
@@ -273,7 +275,7 @@ export function buildLevel(n, mode = 'normal') {
   T.props.push({ kind: 'cone', x: 2.5, y: 0 }, { kind: 'cone', x: 4.2, y: 0 });
   decorate(T, 22, length - 10);
   const { pts, kind, water, props, wind, seesaws, pistons, planks, minY } = T;
-  return { n, name: lv.name, tip: lv.tip, mode, pts, kind, water, props, wind, seesaws, pistons, planks, ice: M.ice, startX: 2.4, flagX, length, killY: minY - 1.5 };
+  return { n: lv.id, name: lv.name, tip: lv.tip, mode, pts, kind, water, props, wind, seesaws, pistons, planks, ice: M.ice, startX: 2.4, flagX, length, killY: minY - 1.5 };
 }
 
 // ---------- Infinite ----------

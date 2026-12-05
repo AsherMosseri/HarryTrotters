@@ -237,6 +237,7 @@
 .pr-pedal.gas { background: #17a34a; }
 .pr-pedal.brake { background: #d9483c; }
 .pr-pedal.on { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28); filter: brightness(1.12); }
+.pr-pedal.off { opacity: 0.45; filter: saturate(0.4); }
 .pr-pedal-icon { display: grid; place-items: center; opacity: 0.85; }
 @media (max-height: 500px) {
   .pr-pedal { height: 72px; width: min(24%, 170px); border-radius: 20px; font-size: 18px; }

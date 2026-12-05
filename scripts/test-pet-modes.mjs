@@ -189,10 +189,30 @@ function lift(car, h, a = 0) {
     }
     return { status: car.status, seated: car.pet.seated, maxLift };
   };
-  for (const h of [1.5, 3, 6]) {
+  for (const h of [1.5, 3, 4]) {
     const flat = drop('normal', h, 0, 8);
     ok(flat.status === 'go' && flat.seated, `Rally Normal: a level landing from ${h} m keeps the pet in (the seat soaks it up)`);
   }
+  for (const h of [5, 6, 8]) {
+    const flat = drop('normal', h, 0, 8);
+    ok(flat.status === 'fell', `Rally Normal: a big level landing (${h} m) throws the pet out (${flat.status})`);
+  }
+  ok(drop('easy', 8, 0, 8).seated, 'Rally Easy: the seat belt holds the pet in on an 8 m level landing');
+  // Level landings: the higher the difficulty, the smaller the drop it takes.
+  const level = (mode) => {
+    for (let h = 1; h <= 10; h += 0.25) if (drop(mode, h, 0, 8).status === 'fell') return h;
+    return 99;
+  };
+  const lt = DIFFS.map(level);
+  console.log('  (a level landing loses the pet from:', DIFFS.map((m, i) => `${m} ${lt[i] === 99 ? 'never' : lt[i] + ' m'}`).join(', '), ')');
+  ok(lt[0] === 99 && lt[1] <= 5 && lt[1] > 4 && lt.slice(1).every((h, i) => i === 0 || h <= lt[i]) && lt[5] < lt[1] && lt[2] < lt[1], `Rally: a level landing throws the pet out from about 5 m at Normal, less above (${lt.join(', ')})`);
+  // A sharp bump at full speed: it pops the pet out from Way harder up.
+  const bump = (mode) => {
+    const lv = buildLevel({ id: 99, name: 'Bump', tip: '', pieces: [['flat', 60], ['bumps', 3, 0.5, 1], ['flat', 40]] }, mode);
+    return Rally.simulate(lv, () => ({ gas: true }), 30, mode).status;
+  };
+  ok(bump('normal') === 'won' && bump('easy') === 'won', 'Rally: a sharp bump at full speed keeps the pet in at Normal');
+  ok(bump('wayharder') === 'fell' && bump('impossible') === 'fell', `Rally: a sharp bump at full speed pops the pet out at Way harder and Impossible (${bump('wayharder')}, ${bump('impossible')})`);
   const nose = drop('normal', 4, -0.8, 8);
   ok(nose.status === 'fell', `Rally Normal: a hard landing on the nose (4 m) and the pet falls out (${nose.status})`);
   const tail = drop('normal', 3, 0.8);
@@ -212,6 +232,53 @@ function lift(car, h, a = 0) {
     const car = lift(Rally.newCar(lv1, mode), 0.7, Math.PI);
     for (let i = 0; i < 240 * 2 && live(car); i++) Rally.step(car, lv1, {});
     ok(car.status === 'fell' || car.status === 'flipped', `Rally ${mode}: landing upside down ends the run (${car.status})`);
+  }
+  // Once the pet is out: no driving, and after the end the car and the pet
+  // play on (the screen shows it tumbling) until beatOver says to show the panel.
+  {
+    const a = lift(Rally.newCar(lv1, 'normal'), 6);
+    a.vx = a.pet.vx = 8;
+    a.wheels.forEach((w) => (w.vx = 8));
+    while (a.pet.seated && a.t < 3) Rally.step(a, lv1, {});
+    const b = Rally.cloneCar(a);
+    for (let i = 0; i < 40; i++) {
+      Rally.step(a, lv1, { gas: true });
+      Rally.step(b, lv1, { brake: true });
+    }
+    ok(!a.pet.seated && a.x === b.x && a.wheels[0].spin === b.wheels[0].spin, 'Rally: Gas and Brake do nothing once the pet is out');
+    while (live(a) && a.t < 6) Rally.step(a, lv1, {});
+    ok(a.status === 'fell' && a.pet.ground === a.endT && !Rally.beatOver(a), `Rally: it fell out when it touched the ground, and the panel waits (${a.status})`);
+    const reduced = Rally.cloneCar(a);
+    a.after = true;
+    reduced.after = true;
+    const x0 = a.pet.x;
+    let n = 0;
+    while (!Rally.beatOver(a) && n < 240 * 3) {
+      Rally.step(a, lv1, { gas: true });
+      n++;
+    }
+    let r = 0;
+    while (!Rally.beatOver(reduced, true) && r < 240 * 3) {
+      Rally.step(reduced, lv1, {});
+      r++;
+    }
+    const wait = n * Rally.DT;
+    const fromOut = a.t - a.pet.out;
+    ok(wait >= 0.3 && wait <= Rally.BEAT.fell + 1e-9 && fromOut <= Rally.BEAT.fell + 0.3 + 1e-9, `Rally: the "fell out" panel shows after the fall plays out (${wait.toFixed(2)} s after it landed, ${fromOut.toFixed(2)} s after it left the seat)`);
+    ok(Math.abs(r * Rally.DT - Rally.BEAT.reduced) < 0.01, `Rally: with less motion, a shorter wait (${(r * Rally.DT).toFixed(2)} s)`);
+    ok(a.status === 'fell' && a.pet.x !== x0 && finite(a) && groundAt(lv1, a.pet.x) < a.pet.y, 'Rally: after the end the pet tumbles on, and stays above the ground');
+    const f = lift(Rally.newCar(lv1, 'normal'), 0.7, Math.PI);
+    while (live(f) && f.t < 3) Rally.step(f, lv1, {});
+    f.after = true;
+    let k = 0;
+    while (!Rally.beatOver(f) && k < 240 * 3) {
+      Rally.step(f, lv1, {});
+      k++;
+    }
+    ok(f.status !== 'flipped' || Math.abs(k * Rally.DT - Rally.BEAT.flipped) < 0.01, `Rally: "Flipped!" waits a short beat too (${f.status}, ${(k * Rally.DT).toFixed(2)} s)`);
+    const w = Rally.newCar(lv1);
+    w.status = 'won';
+    ok(Rally.beatOver(w), 'Rally: other ends show at once');
   }
   // Higher difficulties: less grip, twitchier.
   const ms = DIFFS.map((m) => RALLY_MODES[m]);
