@@ -23,6 +23,8 @@ const ICONS = {
   // Ads and coupons get a tag, not the product's emoji.
   ad: 'tag',
   loan: 'bank',
+  // A wish you added moved along (approved, ordered, got it, not now).
+  wish: 'wishlist',
   // Gambling buddy (CoinStats.jsx).
   buddy: 'lock',
 };

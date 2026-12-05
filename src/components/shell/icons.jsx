@@ -32,6 +32,8 @@ const PATHS = {
       <path d="M3.5 6.2 10 9.6l6.5-3.4M10 9.6v7.6" />
     </>
   ),
+  // The robot wishlist: a star.
+  wishlist: <path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 4.9L10 14.1l-4.5 2.3.9-4.9L2.8 8l5-.7z" />,
   checklists: (
     <>
       <path d="m3.5 5.5 1.5 1.5 2.5-2.5M3.5 12.5 5 14l2.5-2.5" />

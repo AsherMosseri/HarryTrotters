@@ -1,0 +1,757 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SUBTEAMS } from '../config.js';
+import { relTime, useEscape, useLocalStorage, useMedia } from '../util.js';
+import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
+import { Icon } from './shell/icons.jsx';
+import { confirmDialog, promptDialog } from './Dialogs.jsx';
+import PhotoViewer from './PhotoViewer.jsx';
+import {
+  CATEGORY_COLORS,
+  CATEGORY_ICONS,
+  CLOSED,
+  LIMITS,
+  OTHER,
+  SORTS,
+  WISH_PRIORITIES,
+  WISH_STATUSES,
+  canAddToParts,
+  canEditWish,
+  canManageWishes,
+  categoryList,
+  categoryOf,
+  cleanWish,
+  filterWishes,
+  groupByCategory,
+  linkSite,
+  moveCategory,
+  newCategoryId,
+  saveCategories,
+  shownStatus,
+  sortWishes,
+  voteNames,
+  votedBy,
+  wishTotal,
+  wishTotals,
+} from '../../functions/shared/wishlist.js';
+
+// Build → Wishlist (functions/shared/wishlist.js has the rules): things the
+// team would like for the robot, in categories, with a +1 from everyone
+// who wants it too. Team management approves, orders and adds them to Parts.
+
+const money = (n) => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+const statusById = Object.fromEntries(WISH_STATUSES.map((s) => [s.id, s]));
+const prioById = Object.fromEntries(WISH_PRIORITIES.map((p) => [p.id, p]));
+const first = (name) => (name || '').split(' ')[0];
+
+function CatChip({ cat, count, on, onClick }) {
+  const Tag = onClick ? 'button' : 'span';
+  return (
+    <Tag
+      className={`wish-cat${on ? ' on' : ''}${onClick ? ' tap' : ''}`}
+      style={{ '--c': cat.color }}
+      onClick={onClick}
+      aria-pressed={onClick ? !!on : undefined}
+      type={onClick ? 'button' : undefined}
+    >
+      <span className="wish-cat-icon" aria-hidden="true">
+        {cat.icon}
+      </span>
+      {cat.name}
+      {count !== undefined && <strong>{count}</strong>}
+    </Tag>
+  );
+}
+
+function StatusPill({ status }) {
+  const s = statusById[status] || WISH_STATUSES[0];
+  return (
+    <span className="wish-status" style={{ '--c': s.color }}>
+      <span className="dot" />
+      {s.label}
+    </span>
+  );
+}
+
+// Team management's status picker on a card. Not now asks for a reason (optional).
+function StatusPicker({ wish, shown, onSet }) {
+  const s = statusById[shown] || WISH_STATUSES[0];
+  return (
+    <label className="status-select compact wish-status-pick" style={{ '--c': s.color }}>
+      <span className="dot" />
+      <span>{s.label}</span>
+      <select
+        value={shown}
+        aria-label={`Status of ${wish.name}`}
+        onChange={async (e) => {
+          const to = e.target.value;
+          if (to === 'notnow') {
+            const reason = await promptDialog({
+              title: 'Not now',
+              body: `Why not now for “${wish.name}”? ${first(wish.by)} sees this. You can leave it empty.`,
+              placeholder: 'e.g. Over budget until after the qualifier',
+              initial: wish.reason || '',
+              okLabel: 'Set Not now',
+              maxLength: LIMITS.reason,
+            });
+            if (reason === null) return;
+            onSet(to, reason);
+          } else onSet(to, '');
+        }}
+      >
+        {WISH_STATUSES.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function WishCard({ wish, cats, partsById, actor, showCat, flash, api, onEdit, onVoters, onPhoto, onOpenPart }) {
+  const cat = categoryOf(cats, wish.category);
+  const shown = shownStatus(wish, partsById);
+  const prio = prioById[wish.priority] || prioById.want;
+  const voters = voteNames(wish);
+  const mine = votedBy(wish, actor.name);
+  const own = wish.by === actor.name;
+  const lead = canManageWishes(actor);
+  const editable = canEditWish(wish, actor);
+  const part = wish.partId ? partsById[wish.partId] : null;
+  const total = wishTotal(wish);
+  return (
+    <li id={`wish-${wish.id}`} className={`wish-card${CLOSED.includes(shown) ? ' is-closed' : ''}${flash ? ' flash' : ''}`}>
+      {wish.photo?.thumbUrl && (
+        <button className="wish-photo" onClick={() => onPhoto(wish)} aria-label={`Photo of ${wish.name}`}>
+          <img src={wish.photo.thumbUrl} alt="" loading="lazy" />
+        </button>
+      )}
+      <div className="wish-main">
+        <div className="wish-top">
+          {editable ? (
+            <button className="wish-name" onClick={() => onEdit(wish)} title="Edit">
+              {wish.name}
+            </button>
+          ) : (
+            <span className="wish-name">{wish.name}</span>
+          )}
+          <span className={`wish-prio p-${prio.id}`}>{prio.label}</span>
+        </div>
+        {wish.why && <p className="wish-why">{wish.why}</p>}
+        <div className="wish-meta">
+          {showCat && <CatChip cat={cat} />}
+          {lead ? <StatusPicker wish={wish} shown={shown} onSet={(to, reason) => api.setWishStatus(wish, to, reason)} /> : <StatusPill status={shown} />}
+          {wish.price != null && (
+            <span className="money">
+              {wish.qty > 1 ? `${money(wish.price)} × ${wish.qty} = ${money(total)}` : money(wish.price)}
+            </span>
+          )}
+          {wish.price == null && wish.qty > 1 && <span className="muted">× {wish.qty}</span>}
+          {wish.subteam && <span className="muted">{wish.subteam}</span>}
+          {wish.url && (
+            <a href={wish.url} target="_blank" rel="noreferrer" className="wish-link">
+              {linkSite(wish.url) || 'Link'} <Icon name="external" size={12} />
+            </a>
+          )}
+        </div>
+        {shown === 'notnow' && wish.reason && (
+          <p className="wish-reason">
+            <b>Not now:</b> {wish.reason}
+          </p>
+        )}
+        <div className="wish-foot">
+          <span className="muted small wish-by">
+            {own ? 'You' : first(wish.by)} · {relTime(wish.createdAt)}
+          </span>
+          <span className="spacer" />
+          {part ? (
+            <button className="link-btn small" onClick={() => onOpenPart(part)}>
+              In Parts <Icon name="external" size={12} />
+            </button>
+          ) : (
+            lead &&
+            canAddToParts(wish) && (
+              <button className="btn small-btn" onClick={() => api.addWishToParts(wish)}>
+                <PlusIcon size={14} /> Add to Parts
+              </button>
+            )
+          )}
+          <span className="wish-votes">
+            {!own && (
+              <button
+                className={`wish-vote${mine ? ' on' : ''}`}
+                aria-pressed={mine}
+                onClick={() => api.voteWish(wish, !mine)}
+                title={mine ? 'Take back your +1' : 'Want this too'}
+              >
+                {mine ? '✓ Want it' : '+1 Want this too'}
+              </button>
+            )}
+            <button
+              className="wish-count"
+              onClick={() => onVoters(wish)}
+              aria-label={`${voters.length} ${voters.length === 1 ? 'person wants' : 'people want'} this too. Show who`}
+              disabled={!voters.length}
+            >
+              {voters.length}
+            </button>
+          </span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function WishDialog({ wish, cats, actor, api, onClose }) {
+  useEscape(onClose);
+  const [form, setForm] = useState({
+    name: wish.name || '',
+    category: wish.category || cats[0]?.id || OTHER,
+    why: wish.why || '',
+    url: wish.url || '',
+    price: wish.price ?? '',
+    qty: wish.qty ?? 1,
+    priority: wish.priority || 'want',
+    subteam: wish.subteam || '',
+  });
+  const [photo, setPhoto] = useState(wish.photo || null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
+  const fileRef = useRef(null);
+  const set = (patch) => {
+    setError('');
+    setForm((f) => ({ ...f, ...patch }));
+  };
+  // Photos uploaded in this dialog: Cancel removes them all; Save removes
+  // the ones that were replaced.
+  const made = useRef([]);
+  const close = () => {
+    for (const p of made.current) api.deleteWishPhoto(p);
+    onClose();
+  };
+
+  const pick = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    const p = await api.uploadWishPhoto(file);
+    setUploading(false);
+    if (!p) return;
+    made.current.push(p);
+    setPhoto(p);
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const { wish: fields, error: err } = cleanWish(form, cats);
+    if (err) return setError(err);
+    const keep = { ...fields, photo: photo || null };
+    // Photos replaced here (and the one it had, if it changed) go.
+    for (const p of made.current) if (p.path !== photo?.path) api.deleteWishPhoto(p);
+    made.current = [];
+    if (wish.photo?.path && wish.photo.path !== photo?.path) api.deleteWishPhoto(wish.photo);
+    onClose();
+    if (wish.id) await api.updateWish(wish, keep);
+    else await api.createWish(keep);
+  };
+
+  const qtyN = parseInt(form.qty, 10) || 1;
+  const priceN = parseFloat(String(form.price).replace(/[$,]/g, ''));
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={close}>
+        <form className="dialog wish-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+          <div className="panel-head">
+            <h2>{wish.id ? 'Edit wish' : 'Add a wish'}</h2>
+            <span className="spacer" />
+            <button type="button" className="icon-btn" onClick={close} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          <input
+            className="input big"
+            autoFocus={!wish.id}
+            value={form.name}
+            maxLength={LIMITS.name}
+            onChange={(e) => set({ name: e.target.value })}
+            placeholder="What do we want? e.g. Mecanum wheels"
+            aria-label="Name"
+          />
+          <div className="fields">
+            <label className="field-label" htmlFor="wish-cat">
+              Category
+            </label>
+            <select id="wish-cat" className="input" value={form.category} onChange={(e) => set({ category: e.target.value })}>
+              {cats.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.icon} {c.name}
+                </option>
+              ))}
+            </select>
+            <span className="field-label">Priority</span>
+            <div className="segmented" role="group" aria-label="Priority">
+              {WISH_PRIORITIES.map((p) => (
+                <button type="button" key={p.id} className={`plain-seg${form.priority === p.id ? ' on' : ''}`} onClick={() => set({ priority: p.id })}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <label className="field-label" htmlFor="wish-why">
+              Why
+            </label>
+            <textarea
+              id="wish-why"
+              className="input"
+              rows={2}
+              maxLength={LIMITS.why}
+              value={form.why}
+              onChange={(e) => set({ why: e.target.value })}
+              placeholder="What it would help with (optional)"
+            />
+            <label className="field-label" htmlFor="wish-url">
+              Link
+            </label>
+            <input
+              id="wish-url"
+              className="input"
+              value={form.url}
+              onChange={(e) => set({ url: e.target.value })}
+              placeholder="Product page (optional)"
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+            />
+            <label className="field-label" htmlFor="wish-price">
+              Price
+            </label>
+            <div className="row gap wish-price-row">
+              <span className="money-input">
+                $
+                <input
+                  id="wish-price"
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  value={form.price}
+                  onChange={(e) => set({ price: e.target.value })}
+                  placeholder="About"
+                />
+              </span>
+              <span className="muted">×</span>
+              <input
+                className="input qty"
+                type="number"
+                min="1"
+                inputMode="numeric"
+                value={form.qty}
+                onChange={(e) => set({ qty: e.target.value })}
+                aria-label="How many"
+              />
+              {Number.isFinite(priceN) && priceN > 0 && <span className="muted small nowrap">= {money(priceN * qtyN)}</span>}
+            </div>
+            <label className="field-label" htmlFor="wish-sub">
+              Subteam
+            </label>
+            <select id="wish-sub" className="input" value={form.subteam} onChange={(e) => set({ subteam: e.target.value })}>
+              <option value="">None</option>
+              {SUBTEAMS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            <span className="field-label">Photo</span>
+            <div className="row gap wish-photo-row">
+              {photo?.thumbUrl && <img className="wish-photo-preview" src={photo.thumbUrl} alt="" />}
+              <button type="button" className="btn small-btn" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                {uploading ? 'Uploading…' : photo ? 'Change' : 'Add a photo'}
+              </button>
+              {photo && !uploading && (
+                <button type="button" className="link-btn" onClick={() => setPhoto(null)}>
+                  Remove
+                </button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  pick(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </div>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="row gap end">
+            {wish.id && canEditWish(wish, actor) && (
+              <button
+                type="button"
+                className="link-btn danger"
+                onClick={async () => {
+                  if (!(await confirmDialog({ title: `Delete “${wish.name}”?`, body: 'It comes off the wishlist for everyone, with its votes.', okLabel: 'Delete', danger: true })))
+                    return;
+                  close();
+                  api.deleteWish(wish);
+                }}
+              >
+                Delete
+              </button>
+            )}
+            <span className="spacer" />
+            <button type="button" className="btn ghost" onClick={close}>
+              Cancel
+            </button>
+            <button className="btn primary" disabled={!form.name.trim() || uploading}>
+              {wish.id ? 'Save' : 'Add wish'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Overlay>
+  );
+}
+
+function VotersDialog({ wish, onClose }) {
+  useEscape(onClose);
+  const names = voteNames(wish).sort((a, b) => a.localeCompare(b));
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog wish-voters" role="dialog" aria-label="Who wants this" onClick={(e) => e.stopPropagation()}>
+          <div className="panel-head">
+            <h2>Want this too</h2>
+            <span className="spacer" />
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          <p className="muted small">
+            {wish.name} · added by {wish.by}
+          </p>
+          <ul className="wish-voter-list">
+            {names.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
+// Team management's category editor: add, rename, recolor, reorder, remove.
+// Wishes in a removed category move to Other (Other itself stays).
+function CategoriesDialog({ cats, wishes, api, onClose }) {
+  useEscape(onClose);
+  const [list, setList] = useState(cats);
+  const [busy, setBusy] = useState(false);
+  const counts = useMemo(() => {
+    const c = {};
+    for (const w of wishes) c[w.category] = (c[w.category] || 0) + 1;
+    return c;
+  }, [wishes]);
+  const edit = (id, patch) => setList((l) => l.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  const save = async () => {
+    const { cats: next, moves } = saveCategories(list, wishes);
+    if (moves.length) {
+      const ok = await confirmDialog({
+        title: `Move ${moves.length} ${moves.length === 1 ? 'wish' : 'wishes'} to Other?`,
+        body: 'They’re in a category you removed. Nothing else about them changes.',
+        okLabel: 'Save',
+      });
+      if (!ok) return;
+    }
+    setBusy(true);
+    await api.saveWishCategories(next, moves);
+    setBusy(false);
+    onClose();
+  };
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog wish-cats-dialog" role="dialog" aria-label="Categories" onClick={(e) => e.stopPropagation()}>
+          <div className="panel-head">
+            <h2>Categories</h2>
+            <span className="spacer" />
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          <ol className="wish-cat-rows">
+            {list.map((c, i) => (
+              <li key={c.id} className="wish-cat-row" style={{ '--c': c.color }}>
+                <div className="wish-cat-line">
+                  <select className="input wish-icon-pick" value={c.icon} onChange={(e) => edit(c.id, { icon: e.target.value })} aria-label={`Icon for ${c.name}`}>
+                    {[...new Set([c.icon, ...CATEGORY_ICONS])].map((ic) => (
+                      <option key={ic} value={ic}>
+                        {ic}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="input wish-cat-name"
+                    value={c.name}
+                    maxLength={LIMITS.catName}
+                    onChange={(e) => edit(c.id, { name: e.target.value })}
+                    aria-label="Category name"
+                  />
+                  <span className="muted small nowrap">{counts[c.id] || 0}</span>
+                  <button type="button" className="icon-btn" disabled={i === 0} onClick={() => setList((l) => moveCategory(l, c.id, -1))} aria-label={`Move ${c.name} up`}>
+                    ↑
+                  </button>
+                  <button type="button" className="icon-btn" disabled={i === list.length - 1} onClick={() => setList((l) => moveCategory(l, c.id, 1))} aria-label={`Move ${c.name} down`}>
+                    ↓
+                  </button>
+                  {c.id !== OTHER ? (
+                    <button type="button" className="icon-btn" onClick={() => setList((l) => l.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.name}`}>
+                      <CloseIcon />
+                    </button>
+                  ) : (
+                    <span className="wish-cat-keep" title="Other stays: removed categories’ wishes go here" />
+                  )}
+                </div>
+                <div className="wish-swatches" role="radiogroup" aria-label={`Color for ${c.name}`}>
+                  {CATEGORY_COLORS.map((col) => (
+                    <button
+                      type="button"
+                      key={col}
+                      role="radio"
+                      aria-checked={c.color === col}
+                      aria-label={col}
+                      className={`wish-swatch${c.color === col ? ' on' : ''}`}
+                      style={{ '--c': col }}
+                      onClick={() => edit(c.id, { color: col })}
+                    />
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ol>
+          {list.length < LIMITS.cats && (
+            <button
+              type="button"
+              className="btn small-btn wish-cat-add"
+              onClick={() =>
+                setList((l) => {
+                  const id = newCategoryId('new', l.map((c) => c.id));
+                  const at = l.findIndex((c) => c.id === OTHER);
+                  const fresh = { id, name: 'New category', color: CATEGORY_COLORS[l.length % CATEGORY_COLORS.length], icon: '⚙️' };
+                  return at < 0 ? [...l, fresh] : [...l.slice(0, at), fresh, ...l.slice(at)];
+                })
+              }
+            >
+              <PlusIcon size={14} /> Add a category
+            </button>
+          )}
+          <div className="row gap end">
+            <span className="spacer" />
+            <button type="button" className="btn ghost" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="btn primary" disabled={busy} onClick={save}>
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
+const NO_FILTERS = { cats: [], status: '', priority: '', subteam: '', mine: false, q: '', showClosed: false };
+
+// focus: { id, at } from a notification: show that wish (filters cleared) and flash it.
+export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart }) {
+  const cats = useMemo(() => categoryList(savedCats), [savedCats]);
+  const partsById = useMemo(() => Object.fromEntries(parts.map((p) => [p.id, p])), [parts]);
+  const [f, setF] = useState(NO_FILTERS);
+  const set = (patch) => setF((x) => ({ ...x, ...patch }));
+  const [sort, setSort] = useLocalStorage('wish-sort', 'votes');
+  const [layout, setLayout] = useLocalStorage('wish-layout', 'group');
+  const [folded, setFolded] = useLocalStorage('wish-folded', {});
+  const [editing, setEditing] = useState(null);
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [voters, setVoters] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  const [flashId, setFlashId] = useState(null);
+  const lead = canManageWishes(actor);
+
+  const totals = useMemo(() => wishTotals(wishes, partsById), [wishes, partsById]);
+  const rows = useMemo(() => sortWishes(filterWishes(wishes, f, actor.name, partsById), sort), [wishes, f, actor.name, partsById, sort]);
+  const groups = useMemo(() => groupByCategory(rows, cats), [rows, cats]);
+  // Chip counts: what the other filters leave in each category.
+  const catCounts = useMemo(() => {
+    const c = {};
+    for (const w of filterWishes(wishes, { ...f, cats: [] }, actor.name, partsById)) c[w.category] = (c[w.category] || 0) + 1;
+    return c;
+  }, [wishes, f, actor.name, partsById]);
+  const anyFilter = f.cats.length || f.status || f.priority || f.subteam || f.mine || f.q;
+
+  // Once per focus, as soon as that wish has loaded.
+  const focused = useRef(null);
+  useEffect(() => {
+    if (!focus?.id || focused.current === focus.at) return;
+    const w = wishes.find((x) => x.id === focus.id);
+    if (!w) return;
+    focused.current = focus.at;
+    setF({ ...NO_FILTERS, showClosed: CLOSED.includes(shownStatus(w, partsById)) });
+    setFolded((x) => ({ ...x, [w.category]: false }));
+    setFlashId(w.id);
+    setTimeout(() => document.getElementById(`wish-${w.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
+    setTimeout(() => setFlashId(null), 2000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.at, wishes]);
+
+  // Phones: search on its own line, the rest in one row that scrolls sideways.
+  const phone = useMedia('(max-width: 760px)');
+  const searchBox = (
+    <input className="search wish-search" type="search" placeholder="Search wishes…" value={f.q} onChange={(e) => set({ q: e.target.value })} aria-label="Search wishes" />
+  );
+  const card = (w, showCat) => (
+    <WishCard
+      key={w.id}
+      wish={w}
+      cats={cats}
+      partsById={partsById}
+      actor={actor}
+      showCat={showCat}
+      flash={flashId === w.id}
+      api={api}
+      onEdit={setEditing}
+      onVoters={setVoters}
+      onPhoto={setPhoto}
+      onOpenPart={onOpenPart}
+    />
+  );
+
+  return (
+    <main className="content wishlist">
+      <div className="ms-header">
+        <div>
+          <h1>Wishlist</h1>
+          <p className="muted">
+            {totals.open} {totals.open === 1 ? 'wish' : 'wishes'} · Approved, not bought yet <b className="money">{money(totals.approved)}</b>
+          </p>
+        </div>
+        <span className="spacer" />
+        {lead && (
+          <button className="btn" onClick={() => setCatsOpen(true)}>
+            Categories
+          </button>
+        )}
+        <button className="btn primary" onClick={() => setEditing({})}>
+          <PlusIcon /> Add a wish
+        </button>
+      </div>
+
+      <div className="wish-cats" role="group" aria-label="Categories">
+        {cats.map((c) => (
+          <CatChip
+            key={c.id}
+            cat={c}
+            count={catCounts[c.id] || 0}
+            on={f.cats.includes(c.id)}
+            onClick={() => set({ cats: f.cats.includes(c.id) ? f.cats.filter((x) => x !== c.id) : [...f.cats, c.id] })}
+          />
+        ))}
+      </div>
+
+      {phone && searchBox}
+      <div className="wish-filters">
+        {!phone && searchBox}
+        <div className="segmented" role="group" aria-label="Layout">
+          <button className={`plain-seg${layout === 'group' ? ' on' : ''}`} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
+            By category
+          </button>
+          <button className={`plain-seg${layout === 'list' ? ' on' : ''}`} onClick={() => setLayout('list')} aria-pressed={layout === 'list'}>
+            List
+          </button>
+        </div>
+        <select className="input wish-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+          {SORTS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select className="input wish-select" value={f.status} onChange={(e) => set({ status: e.target.value })} aria-label="Status">
+          <option value="">Any status</option>
+          {WISH_STATUSES.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label} ({totals.byStatus[s.id] || 0})
+            </option>
+          ))}
+        </select>
+        <select className="input wish-select" value={f.priority} onChange={(e) => set({ priority: e.target.value })} aria-label="Priority">
+          <option value="">Any priority</option>
+          {WISH_PRIORITIES.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        <select className="input wish-select" value={f.subteam} onChange={(e) => set({ subteam: e.target.value })} aria-label="Subteam">
+          <option value="">Any subteam</option>
+          {SUBTEAMS.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+        <button className={`chip${f.mine ? ' on' : ''}`} onClick={() => set({ mine: !f.mine })} aria-pressed={f.mine}>
+          Mine
+        </button>
+        {!f.status && (
+          <button className={`chip${f.showClosed ? ' on' : ''}`} onClick={() => set({ showClosed: !f.showClosed })} aria-pressed={f.showClosed}>
+            Show got it and not now <strong>{totals.closed}</strong>
+          </button>
+        )}
+        {anyFilter ? (
+          <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
+            Clear
+          </button>
+        ) : null}
+      </div>
+
+      {!wishes.length ? (
+        <div className="empty-card">
+          <h2>No wishes yet</h2>
+          <p className="muted">
+            Put anything the team would like for the robot here: parts, tools, spares, team gear. Teammates can +1 what they want too, and team management
+            approves and orders.
+          </p>
+          <button className="btn primary" onClick={() => setEditing({})}>
+            <PlusIcon /> Add the first wish
+          </button>
+        </div>
+      ) : !rows.length ? (
+        <p className="empty">No wishes match.</p>
+      ) : layout === 'list' ? (
+        <ul className="wish-list">{rows.map((w) => card(w, true))}</ul>
+      ) : (
+        groups.map(({ cat, items, total }) => {
+          const shut = !!folded[cat.id];
+          return (
+            <section key={cat.id} className="wish-group" style={{ '--c': cat.color }}>
+              <button className="wish-group-head" onClick={() => setFolded((x) => ({ ...x, [cat.id]: !shut }))} aria-expanded={!shut}>
+                <span className="wish-group-icon" aria-hidden="true">
+                  {cat.icon}
+                </span>
+                <h2>{cat.name}</h2>
+                <span className="wish-group-count">{items.length}</span>
+                <span className="spacer" />
+                {total > 0 && <span className="money muted">{money(total)}</span>}
+                <span className={`wish-chev${shut ? '' : ' open'}`} aria-hidden="true" />
+              </button>
+              {!shut && <ul className="wish-list">{items.map((w) => card(w, false))}</ul>}
+            </section>
+          );
+        })
+      )}
+
+      {editing && <WishDialog wish={editing} cats={cats} actor={actor} api={api} onClose={() => setEditing(null)} />}
+      {voters && <VotersDialog wish={wishes.find((w) => w.id === voters.id) || voters} onClose={() => setVoters(null)} />}
+      {catsOpen && <CategoriesDialog cats={cats} wishes={wishes} api={api} onClose={() => setCatsOpen(false)} />}
+      {photo && <PhotoViewer photos={[photo.photo]} index={0} onIndex={() => {}} onClose={() => setPhoto(null)} />}
+    </main>
+  );
+}

@@ -12,6 +12,7 @@ export const TAB_ICONS = {
   shifts: 'shifts',
   milestones: 'milestones',
   parts: 'parts',
+  wishlist: 'wishlist',
   checklists: 'checklists',
   runs: 'runs',
   robot: 'robot',
