@@ -2,9 +2,10 @@
 // - Pet Hop: a scripted player passes gaps (several seeds and screen
 //   shapes); no taps means a fall; the gap stays reachable and fair.
 // - Pet Rally: every level's ground goes left to right, level 1 is finished
-//   by just holding Gas, and every level is finished by a simple driver and
-//   by a slower one (it reacts 0.15 s late, like a person), so all 10 can be
-//   beaten; holding Gas alone flips on some later levels (they get harder).
+//   by just holding Gas, and every level is finished at Normal by the test
+//   driver and by a slower one (it reacts 0.15 s late, like a person), so
+//   all of them can be beaten; holding Gas alone fails on some later levels
+//   (they get harder). The difficulties and Infinite: test-pet-modes.mjs.
 // - Scores (shared/petgames.js, the server's checks): ranges, possible
 //   times, levels in order, only a better best is written, the boards' order,
 //   and the best of the phone's record and the server's.
@@ -51,7 +52,7 @@ for (const width of [46, 60, 100, 160])
 }
 
 // ---------- Pet Rally ----------
-ok(RALLY_COUNT === 10 && RALLY_LEVELS.every((l, i) => l.id === i + 1 && l.name && l.tip), 'Rally: 10 named levels in order');
+ok(RALLY_COUNT >= 20 && RALLY_LEVELS.every((l, i) => l.id === i + 1 && l.name && l.tip), `Rally: ${RALLY_COUNT} named levels in order`);
 for (let n = 1; n <= RALLY_COUNT; n++) {
   const lv = buildLevel(n);
   ok(lv.pts.every((p, i) => i === 0 || p[0] > lv.pts[i - 1][0]), `Rally ${n}: the ground goes left to right`);
@@ -59,8 +60,8 @@ for (let n = 1; n <= RALLY_COUNT; n++) {
   const bot = Rally.simulate(lv);
   ok(bot.status === 'won', `Rally ${n}: a simple driver finishes (${bot.status} at ${bot.x.toFixed(1)} m, ${bot.ms} ms)`);
   const hist = [];
-  const slow = Rally.simulate(lv, (car) => {
-    hist.push(Rally.botInput(car));
+  const slow = Rally.simulate(lv, (car, l) => {
+    hist.push(Rally.botInput(car, l));
     return hist[Math.max(0, hist.length - 36)];
   });
   ok(slow.status === 'won', `Rally ${n}: a driver 0.15 s late finishes too (${slow.status} at ${slow.x.toFixed(1)} m)`);
@@ -83,7 +84,7 @@ for (let n = 1; n <= RALLY_COUNT; n++) {
   up.a = Math.PI;
   up.y = 1.1;
   for (let i = 0; i < 240 && up.status === 'go'; i++) Rally.step(up, lv, {});
-  ok(up.status === 'flipped', `Rally: landing on its head ends the run (${up.status})`);
+  ok(up.status === 'flipped' || up.status === 'fell', `Rally: landing upside down ends the run (${up.status})`);
   // Into the water.
   const pit = buildLevel(7);
   const [x0, x1] = pit.water[0];
@@ -92,6 +93,7 @@ for (let n = 1; n <= RALLY_COUNT; n++) {
   wet.x = (x0 + x1) / 2;
   wet.y = 0.5;
   wet.wheels.forEach((w, i) => Object.assign(w, { x: wet.x + (i ? 0.82 : -0.82), y: 0.14 }));
+  Object.assign(wet.pet, { x: wet.x + Rally.CAR.pet.seat[0], y: wet.y + Rally.CAR.pet.seat[1] });
   for (let i = 0; i < 480 && wet.status === 'go'; i++) Rally.step(wet, pit, {});
   ok(wet.status === 'splash', `Rally: falling in the pit is a splash (${wet.status})`);
   // Nothing moves before the first press.
@@ -105,7 +107,7 @@ const bad = (x) => !!x.note;
 ok(bad(S.cleanScore({ game: 'chess', value: 3 })), 'Scores: unknown game refused');
 ok(bad(S.cleanScore({ game: 'hop', value: 0 })) && bad(S.cleanScore({ game: 'hop', value: 1000 })) && bad(S.cleanScore({ game: 'hop', value: 2.5 })) && bad(S.cleanScore({ game: 'hop', value: '9' })), 'Scores: Hop out of range or not a whole number refused');
 ok(S.cleanScore({ game: 'hop', value: 999 }).value === 999, 'Scores: Hop 999 is fine');
-ok(bad(S.cleanScore({ game: 'rally', level: 11, value: 20000 })) && bad(S.cleanScore({ game: 'rally', level: 0, value: 20000 })), 'Scores: Rally level out of range refused');
+ok(bad(S.cleanScore({ game: 'rally', level: RALLY_COUNT + 1, value: 20000 })) && bad(S.cleanScore({ game: 'rally', level: 0, value: 20000 })), 'Scores: Rally level out of range refused');
 ok(bad(S.cleanScore({ game: 'rally', level: 1, value: S.rallyMinMs(1) - 1 })) && bad(S.cleanScore({ game: 'rally', level: 1, value: S.RALLY_MAX_MS + 1 })), 'Scores: impossible Rally times refused');
 ok(S.cleanScore({ game: 'rally', level: 1, value: 7900 }).value === 7900, 'Scores: a real Rally time is fine');
 {

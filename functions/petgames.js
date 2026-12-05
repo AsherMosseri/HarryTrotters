@@ -1,7 +1,8 @@
 // Pet games' best scores on the server (3.2): the `pet` callable's
 // gameScore action (market.js) keeps each person's best Pet Hop score, best
 // Pet Rally time per level and best Pet Jam score per song and difficulty
-// (3.4) in petGames/{personId}, for the team boards.
+// (3.4) in petGames/{personId}, for the team boards; since 3.5 also a best
+// for each difficulty and for Infinite (with the run's time, and its track).
 // The games run on the phone, so this only keeps scores sane
 // (shared/petgames.js: whole numbers in range, possible times, levels in
 // order) and writes a new best. Nothing here pays coins or changes a pet.
