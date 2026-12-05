@@ -1,0 +1,69 @@
+// The pet games' difficulties and modes (3.5), shared by every pet game
+// (Pet Hop, Pet Rally, Pet Jam), the picker on the Pet games screen
+// (src/components/petgames/ModePicker.jsx), the server's score checks
+// (shared/petgames.js) and the demo. No imports, so any game's rules can use it.
+//
+// Six difficulties everyone picks from before playing, easiest first, plus
+// Infinite: a run with no end that gets harder the further you go.
+//
+// The order is fixed: a difficulty's index (diffIndex) is stored in Pet Jam's
+// level numbers (song × 10 + index), and the first three are Pet Jam's
+// easy, normal and hard from 3.4. Add new ones only at the end.
+
+export const DIFFS = ['easy', 'normal', 'hard', 'harder', 'wayharder', 'impossible'];
+export const INFINITE = 'infinite';
+export const MODES = [...DIFFS, INFINITE];
+export const DEFAULT_MODE = 'normal';
+
+export const MODE_NAMES = {
+  easy: 'Easy',
+  normal: 'Normal',
+  hard: 'Hard',
+  harder: 'Harder',
+  wayharder: 'Way harder',
+  impossible: 'Impossible',
+  infinite: 'Infinite',
+};
+
+// What each one means, in a line, for any game. A game can say it its own way
+// in MODE_LINES (below); the picker shows the game's line, or this one.
+export const MODE_BLURBS = {
+  easy: 'Gentle and forgiving. A good place to start.',
+  normal: 'The way the game was made to be played.',
+  hard: 'Faster, with less room for mistakes.',
+  harder: 'Faster still. Bring your focus.',
+  wayharder: 'Only for people who have the game down.',
+  impossible: 'Brutal. It can be beaten, but only with a near-perfect run.',
+  infinite: 'No end: it starts easy and gets harder the further you go.',
+};
+
+// Each game's own lines (Pet Jam adds its own: MODE_LINES.jam = { … }).
+export const MODE_LINES = {
+  hop: {
+    easy: 'Slow, wide gaps and a soft fall.',
+    normal: 'The classic Pet Hop.',
+    hard: 'Faster, with narrower gaps.',
+    harder: 'Narrow gaps, and some towers slide up and down.',
+    wayharder: 'Fast, narrow, and lots of moving towers.',
+    impossible: 'Tiny gaps, top speed, every tower moving. Brutal, but it can be beaten.',
+    infinite: 'Starts easy and gets harder with every gap, past Impossible.',
+  },
+  rally: {
+    easy: 'Grippy tires and a seat belt: your pet stays in.',
+    normal: 'No seat belt. A hard landing can bounce your pet out.',
+    hard: 'A looser seat, less grip and a twitchier car.',
+    harder: 'Slippery, bouncy, and wider gaps to jump.',
+    wayharder: 'Your pet barely stays in. Land every jump softly.',
+    impossible: 'Ice-slick tires, a very loose pet and no room for error. Brutal, but it can be beaten.',
+    infinite: 'One endless track. The further you drive, the harder it gets.',
+  },
+};
+
+export const isDiff = (m) => DIFFS.includes(m);
+export const isMode = (m) => MODES.includes(m);
+// 0 (Easy) to 5 (Impossible); -1 for anything else.
+export const diffIndex = (m) => DIFFS.indexOf(m);
+// A mode from anywhere (a stored choice, an old call): a known one, or Normal.
+export const modeOr = (m, fallback = DEFAULT_MODE) => (isMode(m) ? m : fallback);
+export const modeName = (m) => MODE_NAMES[m] || MODE_NAMES[DEFAULT_MODE];
+export const modeLine = (game, m) => MODE_LINES[game]?.[m] || MODE_BLURBS[m] || '';
