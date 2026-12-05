@@ -106,14 +106,22 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       getComputedStyle(document.documentElement).colorScheme?.includes('dark') ||
       document.documentElement.dataset.theme === 'dark' ||
       (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-    // The targets' row, kept clear (Match Day's big screen moves out of it).
-    const band = [L.hitY - L.size * 0.8, L.hitY + L.size * 0.8];
-    g.stageArgs = { w: size.w, h: size.h, dpr, opts: { dark, floorY: L.floorY, band } };
+    // The targets' row and the bars at the top, kept clear (Match Day's big
+    // screen moves out of the way).
+    // (Layout sizes, not getBoundingClientRect: the dialog's opening zoom would shrink them.)
+    let bars = 0;
+    for (const el of wrap.current.querySelectorAll('.pj-hud, .pj-health.top'))
+      if (el.offsetParent === wrap.current) bars = Math.max(bars, el.offsetTop + el.offsetHeight);
+    const clear = [
+      [L.hitY - L.size * 0.8, L.hitY + L.size * 0.8],
+      [0, bars],
+    ];
+    g.stageArgs = { w: size.w, h: size.h, dpr, opts: { dark, floorY: L.floorY, clear } };
     const kind = inf ? (g.part || g.track.at(0)).song.stage : song.stage;
     g.stage = makeStage(kind, size.w, size.h, dpr, g.stageArgs.opts);
     g.still = !movingOn();
     g.font = getComputedStyle(wrap.current).fontFamily || 'system-ui, sans-serif';
-  }, [L && L.floorY, L && L.hitY, size, stageKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [L && L.floorY, L && L.hitY, size, stageKind, settings.showCounters, settings.downscroll]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!L) return;
     G.current.sprites = makeSprites(settings.skin, settings.colors, L.size, live.current.dpr, settings.performance);
@@ -783,8 +791,9 @@ function feedRun(g, until) {
 function updateHud(h, g, t, now, ph, inf) {
   const run = g.run;
   if (inf) {
-    const c = clockText(Math.max(0, t));
-    if (h.clock && g.hud.clock !== c) {
+    // How long you've lasted (it stays put once the run is over).
+    const c = clockText(Math.max(0, ph === 'play' || ph === 'resuming' ? t : g.run.t));
+    if (h.clock && g.hud.clock !== c && Number.isFinite(t)) {
       g.hud.clock = c;
       h.clock.textContent = c;
     }

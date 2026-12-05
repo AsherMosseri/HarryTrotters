@@ -285,9 +285,9 @@ export const STAGE_INFO = {
 };
 const PAD = 36; // extra width each side, for the sliding
 
-// band: [top, bottom] of the targets' row (CSS pixels), kept clear of
-// anything busy behind it (Match Day's big screen moves below it).
-export function makeStage(kind, w, h, dpr, { dark = false, floorY, band = null }) {
+// clear: [top, bottom] rows (CSS pixels) to keep free of anything busy: the
+// targets' row, and the bars at the top (Match Day's big screen moves below them).
+export function makeStage(kind, w, h, dpr, { dark = false, floorY, clear = [] }) {
   const W = w + PAD * 2;
   const mk = () => {
     const c = offscreen(W * dpr, h * dpr);
@@ -301,7 +301,7 @@ export function makeStage(kind, w, h, dpr, { dark = false, floorY, band = null }
   const fy = floorY;
   const R = rng(kind.length * 997 + 31);
   const draw = { bench: benchStage, pit: pitStage, field: fieldStage, night: nightStage, server: serverStage }[kind] || benchStage;
-  draw(b, m, W, h, fy, R, lights, band);
+  draw(b, m, W, h, fy, R, lights, clear);
   // Dark mode: the daytime stages at dusk.
   if (dark && STAGE_INFO[kind]?.day) {
     for (const x of [b, m]) {
@@ -663,10 +663,10 @@ function pitStage(b, m, W, h, fy, R, lights) {
 }
 
 // The competition field: the crowd, the big screen, the field wall and tiles.
-// The big screen hangs at the top, unless the targets are up there
-// (upscroll): then it hangs lower, under them, and a little dimmer, so the
-// targets always sit on the plain dark sky.
-function fieldStage(b, m, W, h, fy, R, lights, band) {
+// The big screen hangs at the top, unless the targets (upscroll) or the
+// score and health bars are up there: then it hangs lower, under them, and
+// a little dimmer, so the targets always sit on the plain dark sky.
+function fieldStage(b, m, W, h, fy, R, lights, clear) {
   const g = b.createLinearGradient(0, 0, 0, fy);
   g.addColorStop(0, '#0f1424');
   g.addColorStop(1, '#2a3350');
@@ -706,8 +706,9 @@ function fieldStage(b, m, W, h, fy, R, lights, band) {
   const sw = Math.min(W * 0.46, 340);
   const sx = (W - sw) / 2;
   let sy = h * 0.075;
-  const clash = band && sy - 6 < band[1] && sy + 68 > band[0];
-  if (clash) sy = band[1] + 14;
+  const hit = (y) => clear.filter(([top, bottom]) => y - 6 < bottom && y + 68 > top);
+  const clash = hit(sy).length > 0;
+  for (let i = 0; i < 4 && hit(sy).length; i++) sy = Math.max(...hit(sy).map(([, bottom]) => bottom)) + 14;
   b.save();
   if (clash) b.globalAlpha = 0.6;
   b.fillStyle = '#0b0e16';

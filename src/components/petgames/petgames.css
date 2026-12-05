@@ -389,7 +389,7 @@
 .pj-top-line.mono { font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .pj-song { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .pj-diff { flex: none; opacity: 0.75; font-size: 12px; }
-.pj-diff.brutal { opacity: 1; color: #ff8a9e; font-weight: 700; }
+.pj-diff.brutal { opacity: 1; color: color-mix(in srgb, #e11d48 80%, var(--pg-glass-text)); font-weight: 700; }
 .pj-prog { height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 16%, transparent); overflow: hidden; }
 .pj-prog span { display: block; height: 100%; background: #f2b82e; transform-origin: left; transform: scaleX(0); }
 .pj-health {
