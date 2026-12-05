@@ -11,6 +11,7 @@ import {
 } from './diff.js';
 import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklists.js';
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
+import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { REQUESTS_TO } from '../config.js';
 import { deliver } from '../adOrders.js';
@@ -1172,6 +1173,73 @@ function seedPetFamily() {
     ];
   }
   state.petsFamilySeeded = 1;
+}
+
+const DEMO_STATS_TEAMS = [32313, 24601, 16236, 9794, 7244, 19055, 11115, 5961, 9773, 14270, 20409, 3491, 8565, 23122, 12454, 16626, 21229, 18421, 6022];
+const demoStatsCache = new Map();
+function demoTeamStats(number) {
+  number = Number(number);
+  if (!DEMO_STATS_TEAMS.includes(number)) return null;
+  if (demoStatsCache.has(number)) return demoStatsCache.get(number);
+  let seed = number * 2654435761;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const skillOf = (n) => 25 + (n % 89) * 0.6 + ((n * 7919) % 23);
+  const skill = skillOf(number);
+  const others = DEMO_STATS_TEAMS.filter((t) => t !== number);
+  const pick = (not = []) => {
+    let t;
+    do t = others[Math.floor(rnd() * others.length)];
+    while (not.includes(t));
+    return t;
+  };
+  const day = 86400000;
+  const now = Date.now();
+  const events = [
+    ['USFLL1', 'Miami League Meet 1', now - 28 * day],
+    ['USFLL2', 'Miami League Meet 2', now - 14 * day],
+  ].map(([code, name, start], k) => {
+    const matches = Array.from({ length: 5 }, (_, i) => {
+      const side = rnd() < 0.5 ? 'Red' : 'Blue';
+      const mine = [number, pick()];
+      const opp = [pick(mine), 0];
+      opp[1] = pick([...mine, opp[0]]);
+      const us = Math.round(skill + skillOf(mine[1]) + k * 6 + (rnd() - 0.5) * 36);
+      const them = Math.round(skillOf(opp[0]) + skillOf(opp[1]) + (rnd() - 0.5) * 36);
+      return {
+        alliance: side,
+        match: {
+          matchNum: 3 + i * 6,
+          tournamentLevel: 'Quals',
+          scheduledStartTime: new Date(start + (9 + i) * 3600000).toISOString(),
+          scores: { red: { totalPoints: side === 'Red' ? us : them }, blue: { totalPoints: side === 'Blue' ? us : them } },
+          teams: [...(side === 'Red' ? mine : opp).map((t) => ({ alliance: 'Red', teamNumber: t })), ...(side === 'Blue' ? mine : opp).map((t) => ({ alliance: 'Blue', teamNumber: t }))],
+        },
+      };
+    });
+    const won = matches.filter((m) => (m.alliance === 'Red' ? m.match.scores.red.totalPoints > m.match.scores.blue.totalPoints : m.match.scores.blue.totalPoints > m.match.scores.red.totalPoints)).length;
+    const opr = skill + k * 6;
+    return {
+      eventCode: code,
+      event: { name, start: new Date(start).toISOString().slice(0, 10) },
+      stats: { rank: 1 + (5 - won) * 3 + Math.floor(rnd() * 3), rp: won * 0.6, wins: won, losses: 5 - won, ties: 0, qualMatchesPlayed: 5, opr: { totalPointsNp: opr, autoPoints: opr * 0.35, dcPoints: opr * 0.55 }, avg: { totalPointsNp: opr + 10, autoPoints: opr * 0.35, dcPoints: opr * 0.6 } },
+      matches,
+    };
+  });
+  const name = (state.scoutTeams || []).find((t) => t.number === number)?.name || (number === 32313 ? 'Harry Trotters' : `Team ${number}`);
+  const stats = statsFromScout(
+    {
+      number,
+      name,
+      rookieYear: 2015 + (number % 10),
+      location: { city: 'Miami', state: 'FL' },
+      quickStats: { tot: { value: skill + 3, rank: Math.max(1, Math.round(9000 - skill * 105)) }, auto: { value: skill * 0.35, rank: Math.max(1, Math.round(9000 - skill * 100)) }, dc: { value: skill * 0.55, rank: Math.max(1, Math.round(9000 - skill * 95)) }, eg: { value: 8, rank: 4000 }, count: 9000 },
+      events,
+    },
+    2026,
+  );
+  const doc = { ...stats, syncedAt: now - 15 * 60000 };
+  demoStatsCache.set(number, doc);
+  return doc;
 }
 
 function demoEventMatches() {
@@ -3763,6 +3831,26 @@ export const demoStore = {
     await new Promise((r) => setTimeout(r, 400));
     if (req?.action === 'events') return { events: demoFtcEvents() };
     return { notSetUp: true };
+  },
+  // Team stats: made-up seasons for the demo teams, shaped like FTCScout's
+  // answers and read by the same code as the real ones.
+  subscribeTeamStats(number, cb) {
+    return listen(() => cb(demoTeamStats(number)));
+  },
+  subscribeTeamStatsIndex(season, cb) {
+    return listen(() => {
+      const teams = {};
+      for (const n of DEMO_STATS_TEAMS) {
+        const st = demoTeamStats(n);
+        if (st) teams[n] = { ...summaryOf(st), syncedAt: st.syncedAt };
+      }
+      cb({ season, teams, updatedAt: Date.now() - 15 * 60000 });
+    });
+  },
+  async refreshTeamStats(req) {
+    await new Promise((r) => setTimeout(r, 700));
+    const n = req?.all ? DEMO_STATS_TEAMS.length : (req?.teams || []).length;
+    return { ok: true, asked: n, updated: n, fresh: 0, missing: [] };
   },
 
   // Scouting (the Scout page).

@@ -1059,6 +1059,17 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'statusBy', 'match', 'history'])));
     }
 
+    // teamStats/{number}: a team's season from FTCScout (OPR, events, every
+    // match), saved by the teamStats function. Read only.
+    match /teamStats/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
+    // teamStatsIndex/{season}: every team's OPR and record, for lists.
+    match /teamStatsIndex/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
     // eventMatches/{event}: the event's full schedule (every match, both
     // alliances, scores), saved by the ftcEvents function. Read only.
     match /eventMatches/{id} {

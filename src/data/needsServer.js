@@ -20,6 +20,7 @@ export const SERVER_CALLS = [
   'predict',
   'recap',
   'ftcEvents',
+  'refreshTeamStats',
   'quizNext',
   'quizAnswer',
   'quizProgress',

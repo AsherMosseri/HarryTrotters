@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
+import TeamStats from '../TeamStats.jsx';
 import { DisplayName, CloseIcon, Overlay } from '../common.jsx';
 import { confirmDialog, promptDialog } from '../Dialogs.jsx';
 import { relTime, useEscape, useLocalStorage } from '../../util.js';
@@ -501,6 +502,13 @@ function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, mat
           {pickState === 'dont' ? 'On the pick list as don’t pick.' : pickState === 'taken' ? 'Picked by another alliance.' : 'On the pick list.'}
         </p>
       )}
+
+      <details className="sc-season" open>
+        <summary>
+          <h2>Their season (FTCScout)</h2>
+        </summary>
+        <TeamStats number={team.number} api={api} eventCode={event} />
+      </details>
 
       <div className="sc-d-grid">
         <div>

@@ -5999,3 +5999,36 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
    screen, so it doesn't leave room for the status bar (the iPad's top-band rule,
    .shell .chat-head, reached the phone too and left a gap over "The whole team"). */
 .phone-shell .chat-head { min-height: 0; padding-top: 10px; }
+
+/* Team stats from FTCScout (TeamStats.jsx): pit screen and Scout page */
+.ts { display: flex; flex-direction: column; gap: 12px; }
+.ts-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ts-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); min-width: 0; }
+.ts-tile.big { grid-column: span 1; }
+.ts-k { font-size: 11.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ts-v { font-size: 26px; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+.ts-tile.big .ts-v { font-size: 32px; }
+.ts-s { font-size: 12.5px; color: var(--muted); }
+.ts-sec h3, .sc-season summary h2 { margin: 0 0 6px; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ts-events, .ts-matches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ts-events li, .ts-matches li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ts-events li.here .ts-ev-name { font-weight: 700; }
+.ts-ev-main, .ts-m-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ts-ev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-ev-stats { font-size: 14px; white-space: nowrap; }
+.ts-res { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: #fff; background: var(--muted); }
+.ts-res.W { background: #1f9d55; }
+.ts-res.L { background: #d64545; }
+.ts-res.T { background: #8a8f98; }
+.ts-score { flex: none; font-size: 15px; padding-left: 8px; border-left: 3px solid var(--border); }
+.ts-score.red { border-color: #e5484d; }
+.ts-score.blue { border-color: #2f6fde; }
+.ts-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0; }
+.pm-team-here { margin: 0; font-size: 15px; }
+.pm-rank-stats { flex: none; display: grid; grid-template-columns: auto auto; column-gap: 4px; align-items: baseline; font-size: 13px; text-align: right; }
+.pm-rank-stats .mono { font-weight: 700; justify-self: end; }
+.pm-rank-row .icon { flex: none; color: var(--muted); }
+.sc-season { border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; background: var(--surface); }
+.sc-season summary { cursor: pointer; list-style: none; }
+.sc-season summary::-webkit-details-marker { display: none; }
+.sc-season[open] summary { margin-bottom: 8px; }

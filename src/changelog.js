@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.6',
+    date: '2026-12-05',
+    title: 'Team stats from FTCScout',
+    items: [
+      'Tap any team (in a match, in Rankings, or on its Scout page) to see its season from FTCScout: how often it wins, its OPR and world rank, auto and teleop.',
+      'See every event a team went to this season, with its place and record, and its past matches with scores, partners and opponents.',
+      'Rankings now shows each team’s OPR and how often it wins.',
+      'Stats update when you open a team, or tap Update. Team management can get every team at the event at once.',
+    ],
+  },
+  {
     version: '3.7.5',
     date: '2026-12-05',
     title: 'Who we’re facing, and the whole event',

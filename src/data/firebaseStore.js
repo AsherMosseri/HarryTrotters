@@ -1328,6 +1328,18 @@ export const firebaseStore = {
   async ftcEvents(req) {
     return (await callable('ftcEvents', { timeout: 60000 })(req)).data;
   },
+  // Team stats from FTCScout (functions/teamStats.js): one team's season
+  // (teamStats/{number}), every team's line for lists (teamStatsIndex/{season}),
+  // and a refresh: { teams: [numbers] } or { all: true } (team management).
+  subscribeTeamStats(number, cb, onError) {
+    return onSnapshot(doc(db, 'teamStats', String(number)), (snap) => cb(snap.exists() ? snap.data() : null), onError);
+  },
+  subscribeTeamStatsIndex(season, cb, onError) {
+    return onSnapshot(doc(db, 'teamStatsIndex', String(season)), (snap) => cb(snap.exists() ? snap.data() : null), onError);
+  },
+  async refreshTeamStats(req) {
+    return (await callable('teamStats', { timeout: 120000 })(req)).data;
+  },
 
   // Learn (functions/learn.js): the server picks, grades and pays. These
   // throw with the server's message (shown in the game).

@@ -3,6 +3,7 @@ import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
 import { rankText } from '../../../functions/shared/scout.js';
+import TeamStats from '../TeamStats.jsx';
 import { PitGuess } from '../Life.jsx';
 import Debrief from './Debrief.jsx';
 import PinnedChecklists from '../PinnedChecklists.jsx';
@@ -37,6 +38,7 @@ import {
   searchEventMatches,
   withDelay,
   TEAM_NUMBER,
+  seasonOf,
 } from '../../../functions/shared/matches.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -498,7 +500,7 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, onEdit, o
       ))}
       <p className="muted small">
         {ranksAt ? `Places from FTC Events, pulled ${clock(ranksAt)}. ` : [...teamInfo.values()].some((t) => t.rank?.rank) ? 'Places from FTC Events. ' : 'Places show once team management taps Pull from FTC Events. '}
-        Tap a team to see all its matches.
+        Tap a team for its season stats and past matches.
       </p>
       {isManager && (
         <button className="btn" onClick={onEdit}>
@@ -509,7 +511,17 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, onEdit, o
   );
 }
 
-function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, onClose }) {
+function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, isManager, api, onTeam, onClose }) {
+  const [busy, setBusy] = useState({ on: false, text: '' });
+  const getAll = async () => {
+    setBusy({ on: true, text: '' });
+    try {
+      const r = await api.refreshTeamStats({ all: true });
+      setBusy({ on: false, text: `Got stats for ${r.updated} ${r.updated === 1 ? 'team' : 'teams'}${r.fresh ? ` (${r.fresh} were already up to date)` : ''}${r.missing?.length ? `; FTCScout doesn’t have ${r.missing.length}` : ''}.` });
+    } catch (e) {
+      setBusy({ on: false, text: e?.message || 'Couldn’t reach FTCScout. Try again in a bit.' });
+    }
+  };
   const [tab, setTab] = useState(start.tab || 'ranks');
   const [q, setQ] = useState(start.q || '');
   const names = useMemo(() => new Map([...teamInfo].map(([n, t]) => [n, t.name || ''])), [teamInfo]);
@@ -550,7 +562,7 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, on
           <ol className="pm-ranks">
             {ranks.map((t) => (
               <li key={t.number}>
-                <button className={`pm-rank-row${t.number === TEAM_NUMBER ? ' us' : ''}`} onClick={() => (setQ(String(t.number)), setTab('matches'))} title="See their matches">
+                <button className={`pm-rank-row${t.number === TEAM_NUMBER ? ' us' : ''}`} onClick={() => onTeam(t.number, { tab, q })} title="Their stats">
                   <span className="pm-team-rank mono">{t.rank?.rank ? `#${t.rank.rank}` : '–'}</span>
                   <span className="pm-team-main">
                     <span className="pm-team-name">
@@ -559,6 +571,19 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, on
                     </span>
                     <span className="muted small">{t.rank?.rank ? rankText(t.rank).replace(/^#\d+ · /, '') + ` · ${t.rank.played} played` : 'Not ranked yet'}</span>
                   </span>
+                  {index?.[t.number] && (
+                    <span className="pm-rank-stats">
+                      <span className="mono">{index[t.number].opr != null ? Math.round(index[t.number].opr) : '–'}</span>
+                      <span className="muted">OPR</span>
+                      {index[t.number].pct != null && (
+                        <>
+                          <span className="mono">{index[t.number].pct}%</span>
+                          <span className="muted">won</span>
+                        </>
+                      )}
+                    </span>
+                  )}
+                  <Icon name="chevron" size={16} />
                 </button>
               </li>
             ))}
@@ -598,8 +623,33 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, on
       )}
       <p className="muted small">
         {pulled ? `Every match from FTC Events, pulled ${clock(pulled)}.` : 'Only our matches until team management taps Pull from FTC Events.'}
-        {ranksAt ? ` Places pulled ${clock(ranksAt)}.` : ''} Times include any delay.
+        {ranksAt ? ` Places pulled ${clock(ranksAt)}.` : ''} Times include any delay. Tap a team for its season: win share, OPR, events and past matches (from FTCScout).
       </p>
+      {isManager && (
+        <div className="pm-sync">
+          <button className="btn" onClick={getAll} disabled={busy.on}>
+            <Icon name="repeat" size={16} /> {busy.on ? 'Getting stats…' : 'Get FTCScout stats for every team'}
+          </button>
+          {busy.text && (
+            <p className="pm-sync-note" role="status">
+              {busy.text}
+            </p>
+          )}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function TeamSheet({ number, info, api, eventCode, onHere, onClose }) {
+  return (
+    <Sheet title={`${number}${info?.name ? ` · ${info.name}` : number === TEAM_NUMBER ? ' · Harry Trotters' : ''}`} onClose={onClose} className="pm-sheet">
+      {info?.rank?.rank ? (
+        <p className="pm-team-here">
+          <b className="mono">#{info.rank.rank}</b> here · <span className="mono">{rankText(info.rank).replace(/^#\d+ · /, '')}</span>
+        </p>
+      ) : null}
+      <TeamStats number={number} api={api} eventCode={eventCode} onHere={onHere} />
     </Sheet>
   );
 }
@@ -1087,7 +1137,10 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
     const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc.matches || [] : [];
     return full.length ? withDelay(full, settings, today) : ours.map(asEventLine);
   }, [eventDoc, event.code, settings.compDelay, today, ours]);
-  const [sheet, setSheet] = useState(null); // { match, edit } or { event: { tab, q } }
+  const [sheet, setSheet] = useState(null); // { match, edit }, { event: { tab, q } } or { team }
+  // Every team's OPR and record from FTCScout, for the rankings list.
+  const [statsIndex, setStatsIndex] = useState(null);
+  useEffect(() => api.subscribeTeamStatsIndex?.(seasonOf(Date.now()), setStatsIndex), [api]);
   const ranksAt = settings.scoutSyncedAt || 0;
   const toStart = next?.time ? next.time - now : null;
   const team = settings.driveTeam || {};
@@ -1237,7 +1290,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           isManager={isManager}
           ranksAt={ranksAt}
           onEdit={() => (sheet.edit(), setSheet(null))}
-          onTeam={(n) => setSheet({ event: { tab: 'matches', q: String(n) } })}
+          onTeam={(n) => setSheet({ team: n })}
           onClose={() => setSheet(null)}
         />
       )}
@@ -1251,6 +1304,20 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           now={now}
           ranksAt={ranksAt}
           pulled={eventList.length && eventDoc?.matches?.length ? eventDoc.syncedAt : 0}
+          index={statsIndex?.teams}
+          isManager={isManager}
+          api={api}
+          onTeam={(n) => setSheet({ team: n })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.team && (
+        <TeamSheet
+          number={sheet.team}
+          info={teamInfo.get(sheet.team)}
+          api={api}
+          eventCode={event.code}
+          onHere={() => setSheet({ event: { tab: 'matches', q: String(sheet.team) } })}
           onClose={() => setSheet(null)}
         />
       )}
