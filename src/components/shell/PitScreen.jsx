@@ -25,6 +25,10 @@ import {
   delayOf,
   delayWords,
   MAX_DELAY,
+  behindBy,
+  onFieldOf,
+  scheduledTime,
+  zonedMs,
 } from '../../../functions/shared/matches.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -308,41 +312,108 @@ function ScorePad({ matches, now, driveTeam, api }) {
 }
 
 // ---------- Running behind (team management) ----------
-// Hours and minutes behind the schedule. Every match not played yet moves
-// later by it, for everyone, until it's cleared or the day ends.
-function DelayForm({ delay, api, onDone }) {
+// Say which qualification match is on the field right now and the app works
+// out how far behind that is (from FTC Events' schedule, or estimated from
+// ours); or type hours and minutes by hand. Every match not played yet moves
+// later by it, for everyone, until it's changed or the day ends.
+const HOW = { schedule: 'From the FTC Events schedule.', ours: 'From our schedule.', estimate: 'Estimated from our matches.' };
+function DelayForm({ delay, field, matches, settings, api, onDone }) {
+  const [mode, setMode] = useState('field');
+  const [n, setN] = useState(field ? String(field + 1) : '');
+  const [typed, setTyped] = useState(null); // a scheduled time typed over the one found
   const [h, setH] = useState(delay ? String(Math.floor(delay / 60)) : '');
   const [m, setM] = useState(delay ? String(delay % 60) : '');
-  const mins = Math.min(MAX_DELAY, (parseInt(h, 10) || 0) * 60 + (parseInt(m, 10) || 0));
+  const now = useNow(15000);
+  const num = (v) => v.replace(/\D/g, '').slice(0, 3);
+  const found = scheduledTime(n, matches, settings);
+  const sched = typed ? zonedMs(`${teamDay(now)}T${typed}`) : found?.time || null;
+  const fieldMins = sched ? behindBy(sched, now) : 0;
+  const handMins = Math.min(MAX_DELAY, (parseInt(h, 10) || 0) * 60 + (parseInt(m, 10) || 0));
   const save = (e) => {
     e.preventDefault();
-    api.saveSettings({ compDelay: mins > 0 ? { mins, day: teamDay(Date.now()), at: Date.now() } : null });
+    const day = teamDay(Date.now());
+    if (mode === 'field') {
+      if (!(parseInt(n, 10) > 0) || !sched) return;
+      api.saveSettings({ compDelay: { mins: behindBy(sched, Date.now()), day, at: Date.now(), onField: parseInt(n, 10) } });
+    } else api.saveSettings({ compDelay: handMins > 0 || field ? { mins: handMins, day, at: Date.now(), ...(field ? { onField: field } : {}) } : null });
     onDone();
   };
-  const num = (v) => v.replace(/\D/g, '').slice(0, 2);
+  const step = (d) => (setTyped(null), setN((x) => String(Math.max(1, (parseInt(x, 10) || field || 0) + d))));
   return (
     <form className="pm-delay" onSubmit={save}>
-      <span className="mf-label">How far behind is the field?</span>
-      <div className="mf-row">
-        <label className="mf-field small">
-          <span>Hours</span>
-          <input className="input mono" inputMode="numeric" value={h} onChange={(e) => setH(num(e.target.value))} placeholder="0" autoFocus aria-label="Hours behind" />
-        </label>
-        <label className="mf-field small">
-          <span>Minutes</span>
-          <input className="input mono" inputMode="numeric" value={m} onChange={(e) => setM(num(e.target.value))} placeholder="0" aria-label="Minutes behind" />
-        </label>
-      </div>
-      <div className="pm-delay-quick" aria-label="Quick picks">
-        {[10, 15, 30, 45, 60, 90].map((q) => (
-          <button key={q} type="button" className={`chip${mins === q ? ' on' : ''}`} onClick={() => (setH(String(Math.floor(q / 60))), setM(String(q % 60)))}>
-            {delayWords(q)}
+      <div className="segmented" role="radiogroup" aria-label="How to say it">
+        {[
+          ['field', 'Match on the field'],
+          ['hand', 'Type the delay'],
+        ].map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={mode === id} className={`plain-seg${mode === id ? ' on' : ''}`} onClick={() => setMode(id)}>
+            {label}
           </button>
         ))}
       </div>
-      <p className="muted small">Every match we haven’t played yet moves later by this, for everyone: the countdowns, the schedule and the queue alerts. It clears itself at the end of the day.</p>
+      {mode === 'field' ? (
+        <>
+          <span className="mf-label">Which match is on the field right now?</span>
+          <div className="pm-onfield">
+            <button type="button" className="btn" onClick={() => step(-1)} aria-label="One match earlier">
+              −
+            </button>
+            <label className="pm-onfield-num">
+              <span className="mono">Q</span>
+              <input className="input mono" inputMode="numeric" value={n} onChange={(e) => (setTyped(null), setN(num(e.target.value)))} placeholder="14" autoFocus aria-label="Match number on the field" />
+            </label>
+            <button type="button" className="btn" onClick={() => step(1)} aria-label="One match later">
+              +
+            </button>
+          </div>
+          {parseInt(n, 10) > 0 && (
+            <div className="pm-onfield-sched">
+              <label className="mf-field small">
+                <span>Q{parseInt(n, 10)} was scheduled for</span>
+                <input className="input mono" type="time" value={typed ?? (found ? hhmm(found.time) : '')} onChange={(e) => setTyped(e.target.value || null)} />
+              </label>
+              <p className="muted small">
+                {typed ? 'Typed in.' : found ? HOW[found.how] : 'Not on our schedule. Pull from FTC Events, or type when it was scheduled.'}
+              </p>
+            </div>
+          )}
+          {sched && (
+            <p className="pm-onfield-says" role="status">
+              {fieldMins > 0 ? (
+                <>
+                  That’s <b>{delayWords(fieldMins)}</b> behind.
+                </>
+              ) : (
+                'That’s on time.'
+              )}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="mf-label">How far behind is the field?</span>
+          <div className="mf-row">
+            <label className="mf-field small">
+              <span>Hours</span>
+              <input className="input mono" inputMode="numeric" value={h} onChange={(e) => setH(num(e.target.value).slice(0, 2))} placeholder="0" aria-label="Hours behind" />
+            </label>
+            <label className="mf-field small">
+              <span>Minutes</span>
+              <input className="input mono" inputMode="numeric" value={m} onChange={(e) => setM(num(e.target.value).slice(0, 2))} placeholder="0" aria-label="Minutes behind" />
+            </label>
+          </div>
+          <div className="pm-delay-quick" aria-label="Quick picks">
+            {[10, 15, 30, 45, 60, 90].map((q) => (
+              <button key={q} type="button" className={`chip${handMins === q ? ' on' : ''}`} onClick={() => (setH(String(Math.floor(q / 60))), setM(String(q % 60)))}>
+                {delayWords(q)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="muted small">Every match we haven’t played yet moves later by this, for everyone: the countdowns, the schedule and the queue alerts. Our matches before the one on the field count as done. It clears itself at the end of the day.</p>
       <div className="pm-delay-acts">
-        {delay > 0 && (
+        {(delay > 0 || field > 0) && (
           <button type="button" className="btn" onClick={() => (api.saveSettings({ compDelay: null }), onDone())}>
             Back on time
           </button>
@@ -351,9 +422,15 @@ function DelayForm({ delay, api, onDone }) {
         <button type="button" className="btn" onClick={onDone}>
           Cancel
         </button>
-        <button type="submit" className="btn primary" disabled={!mins && !delay}>
-          {mins ? `Save · ${delayWords(mins)} behind` : 'Save'}
-        </button>
+        {mode === 'field' ? (
+          <button type="submit" className="btn primary" disabled={!(parseInt(n, 10) > 0) || !sched}>
+            {sched ? `Save · ${fieldMins ? `${delayWords(fieldMins)} behind` : 'on time'}` : 'Save'}
+          </button>
+        ) : (
+          <button type="submit" className="btn primary" disabled={!handMins && !delay}>
+            {handMins ? `Save · ${delayWords(handMins)} behind` : 'Save'}
+          </button>
+        )}
       </div>
     </form>
   );
@@ -454,7 +531,7 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
   );
 }
 
-function Schedule({ matches, next, now, isManager, event, delay, api, onSync }) {
+function Schedule({ matches, next, now, isManager, event, delay, field, settings, api, onSync }) {
   const [editing, setEditing] = useState(null); // 'new', 'delay' or a match id
   const sorted = sortMatches(matches);
   const Row = isManager ? 'button' : 'div';
@@ -465,7 +542,7 @@ function Schedule({ matches, next, now, isManager, event, delay, api, onSync }) 
         {isManager && editing !== 'new' && editing !== 'delay' && (
           <span className="pm-sched-acts">
             <button className="text-btn" onClick={() => setEditing('delay')}>
-              <Icon name="clock" size={16} /> {delay ? 'Change delay' : 'Running behind'}
+              <Icon name="clock" size={16} /> {delay || field ? 'Change delay' : 'Running behind'}
             </button>
             <button className="text-btn" onClick={() => setEditing('new')}>
               <Icon name="plus" size={16} /> Add
@@ -473,12 +550,24 @@ function Schedule({ matches, next, now, isManager, event, delay, api, onSync }) 
           </span>
         )}
       </div>
-      {delay > 0 && editing !== 'delay' && (
+      {(delay > 0 || field > 0) && editing !== 'delay' && (
         <p className="pm-sync-note warn pm-delay-note" role="status">
-          Running <b>{delayWords(delay)}</b> behind. The times below are the new times; the schedule’s time is crossed out.
+          {field > 0 && (
+            <>
+              The field is on <b className="mono">Q{field}</b>
+              {settings.compDelay?.at ? ` (as of ${clock(settings.compDelay.at)})` : ''}.{' '}
+            </>
+          )}
+          {delay > 0 ? (
+            <>
+              Running <b>{delayWords(delay)}</b> behind. The times below are the new times; the schedule’s time is crossed out.
+            </>
+          ) : (
+            'Running on time.'
+          )}
         </p>
       )}
-      {isManager && editing === 'delay' && <DelayForm delay={delay} api={api} onDone={() => setEditing(null)} />}
+      {isManager && editing === 'delay' && <DelayForm delay={delay} field={field} matches={matches} settings={settings} api={api} onDone={() => setEditing(null)} />}
       {isManager && editing === 'new' && (
         <MatchForm event={event} onSave={(m) => api.saveMatch(m)} onCancel={() => setEditing(null)} />
       )}
@@ -504,7 +593,7 @@ function Schedule({ matches, next, now, isManager, event, delay, api, onSync }) 
             ) : (
               <li key={m.id}>
                 <Row
-                  className={`pm-row ${m.alliance || 'none'}${next?.id === m.id ? ' next' : ''}${m.time && m.time + MATCH_WINDOW < now ? ' past' : ''}`}
+                  className={`pm-row ${m.alliance || 'none'}${next?.id === m.id ? ' next' : ''}${m.done || (m.time && m.time + MATCH_WINDOW < now) ? ' past' : ''}`}
                   {...(isManager ? { onClick: () => setEditing(m.id), title: 'Edit' } : {})}
                 >
                   <span className="pm-row-label mono">{m.label}</span>
@@ -693,6 +782,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   const ours = useMemo(() => eventMatches(matches, event.code), [matches, event.code]);
   const next = nextMatch(ours, now);
   const delay = delayOf(settings, teamDay(now));
+  const field = onFieldOf(settings, teamDay(now));
   const toStart = next?.time ? next.time - now : null;
   const team = settings.driveTeam || {};
   const crew = ROLES.map(([key, label]) => [label, roleName(team, key)]).filter(([, n]) => n);
@@ -752,9 +842,10 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           ) : (
             <h1 className="pit-title">{ours.length ? 'That’s all our matches' : 'Competition mode'}</h1>
           )}
-          {delay > 0 && (
+          {(delay > 0 || field > 0) && (
             <p className="pm-behind">
-              <Icon name="clock" size={15} /> Running {delayWords(delay)} behind
+              <Icon name="clock" size={15} /> {field > 0 ? `Field on Q${field} · ` : ''}
+              {delay > 0 ? `${delayWords(delay)} behind` : 'on time'}
             </p>
           )}
           <p className="pm-record">
@@ -818,6 +909,8 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             isManager={isManager}
             event={event.code}
             delay={delay}
+            field={field}
+            settings={settings}
             api={api}
             onSync={<SyncButton settings={settings} api={api} />}
           />

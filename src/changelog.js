@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.3',
+    date: '2026-12-05',
+    title: 'Say which match is on the field',
+    items: [
+      'Running behind now asks which match is on the field right now (any match, not just ours) and works out how far behind that is. Tap + as the field moves along.',
+      'It uses the full FTC Events schedule when you pull it, or estimates from our own match times. You can type the scheduled time too.',
+      'Our matches before the one on the field count as done, so the pit screen moves on to our next match right away.',
+      'You can still type the delay in hours and minutes instead.',
+    ],
+  },
+  {
     version: '3.7.2',
     date: '2026-12-05',
     title: 'Running behind',

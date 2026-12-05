@@ -22,7 +22,7 @@ import {
   todaysCompetition,
   withCompetition,
 } from '../functions/shared/competitions.js';
-import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted } from '../functions/shared/matches.js';
+import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf } from '../functions/shared/matches.js';
 import { teamDay } from '../functions/shared/coins.js';
 import { packOn, PACKS } from '../src/adPacks.js';
 
@@ -170,6 +170,43 @@ eq(competitionOnFor({ competitions: [] }, '2026-11-14'), false, 'an empty list: 
   eq(due.map((x) => [x.match.label, x.minutes]), [['Q3', 10]], 'delay: Q3 due 30 min later, 10 min out');
   eq(alreadyAlerted({ time: q3.time }, due[0].match.time), false, 'delay: the moved match gets a new alert');
   eq([delayWords(45), delayWords(60), delayWords(75)], ['45 min', '1 hr', '1 hr 15 min'], 'delay: words');
+}
+
+// ---------- the match on the field ----------
+{
+  const now = Date.parse('2027-01-17T18:21:00Z');
+  const today = teamDay(now);
+  const min = 60000;
+  const q = (number, time, extra = {}) => ({ id: `x-q${number}`, event: 'X', label: `Q${number}`, level: 'qual', number, time, ...extra });
+  const base = Date.parse('2027-01-17T16:00:00Z');
+  const ours = [q(8, base), q(12, base + 28 * min), q(17, base + 63 * min), q(26, base + 126 * min)];
+  const settings = { competitions: all, compEvent: { code: 'X' } };
+  // Estimated from ours: between neighbors, and past the ends at the average pace.
+  eq(scheduledTime(12, ours, settings), { time: base + 28 * min, how: 'ours' }, 'field: one of ours is exact');
+  eq(scheduledTime(14, ours, settings), { time: base + 42 * min, how: 'estimate' }, 'field: between Q12 and Q17, a straight line');
+  eq(scheduledTime(30, ours, settings), { time: base + 154 * min, how: 'estimate' }, 'field: past the last, the average pace (7 min)');
+  eq(scheduledTime(4, ours, settings), { time: base - 28 * min, how: 'estimate' }, 'field: before the first, the average pace');
+  eq(scheduledTime(5, [q(8, base)], settings), { time: base - 18 * min, how: 'estimate' }, 'field: one match, 6 minutes a match');
+  eq(scheduledTime(5, [], settings), null, 'field: nothing to go by');
+  eq(scheduledTime(0, ours, settings), null, 'field: no match number');
+  // FTC Events' full schedule wins, for its own event only.
+  const full = { ...settings, compSchedule: { event: 'X', times: { 14: base + 40 * min } } };
+  eq(scheduledTime(14, ours, full), { time: base + 40 * min, how: 'schedule' }, 'field: from the FTC Events schedule');
+  eq(scheduledTime(14, ours, { ...full, compEvent: { code: 'Y' } })?.how, undefined, 'field: another event\'s schedule is not used');
+  eq(scheduledTime(15, ours, full)?.how, 'estimate', 'field: a match missing from it is estimated');
+  // Q14 on the field at now (18:21Z), scheduled 16:40Z: 101 min behind.
+  eq(behindBy(base + 40 * min, now), 101, 'field: minutes behind');
+  eq(behindBy(now + 5 * min, now), 0, 'field: ahead counts as on time');
+  const s = { ...full, compDelay: { mins: 101, day: today, onField: 14 } };
+  eq(onFieldOf(s, today), 14, 'field: on Q14');
+  eq(onFieldOf({ compDelay: { onField: 14, day: '2027-01-16' } }, today), 0, 'field: yesterday\'s is ignored');
+  const d = withDelay(ours, s, today);
+  eq(d.map((m) => !!m.done), [true, true, false, false], 'field: our matches before Q14 are done');
+  eq(d[2].time - ours[2].time, 101 * min, 'field: later ones move');
+  eq(nextMatch(d, base + 30 * min)?.label, 'Q17', 'field: a done match is never next, even inside its window');
+  eq(withDelay(d, s, today), d, 'field: doing it twice changes nothing');
+  const onTime = withDelay(ours, { compDelay: { mins: 0, day: today, onField: 14 } }, today);
+  eq([onTime.map((m) => !!m.done), onTime[2].time], [[true, true, false, false], ours[2].time], 'field: on time, still marks done, nothing moves');
 }
 
 // ---------- the recap's countdown ----------

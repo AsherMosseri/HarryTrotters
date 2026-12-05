@@ -45,6 +45,7 @@ import {
   alreadyAlerted,
   competitionOnFor,
   fromSchedule,
+  zonedMs as eventMs,
   queueAlertText,
   queueAlertsDue,
   rankOf,
@@ -2658,7 +2659,9 @@ export const ftcEvents = onCall(
     const tz = String(info.timezone || '') || 'America/New_York';
     const team = `teamNumber=${TEAM_NUMBER}`;
     const [qual, playoff, qualScores, playoffScores, rankings] = await Promise.all([
-      ftcGet(`/${season}/schedule/${event}?tournamentLevel=qual&${team}`, auth),
+      // Every qualification match (not just ours): their times let "the
+      // field is on match 14" work out how far behind it's running.
+      ftcGet(`/${season}/schedule/${event}?tournamentLevel=qual`, auth),
       ftcGet(`/${season}/schedule/${event}?tournamentLevel=playoff&${team}`, auth),
       ftcGet(`/${season}/matches/${event}?tournamentLevel=qual&${team}`, auth),
       ftcGet(`/${season}/matches/${event}?tournamentLevel=playoff&${team}`, auth),
@@ -2681,7 +2684,17 @@ export const ftcEvents = onCall(
     }
     const rank = rankOf(rankings?.rankings);
     const name = String(info.name || event).slice(0, 120);
-    batch.set(db.doc('settings/team'), { compEvent: { code: event, name, tz }, compRank: rank, compSyncedAt: now }, { merge: true });
+    const times = {};
+    for (const e of (qual?.schedule || []).slice(0, 400)) {
+      const n = Number(e.matchNumber) || 0;
+      const t = eventMs(e.startTime, tz);
+      if (n > 0 && t) times[n] = t;
+    }
+    batch.set(
+      db.doc('settings/team'),
+      { compEvent: { code: event, name, tz }, compRank: rank, compSyncedAt: now, compSchedule: { event, times } },
+      { mergeFields: ['compEvent', 'compRank', 'compSyncedAt', 'compSchedule'] },
+    );
     await batch.commit();
     return {
       ok: true,

@@ -164,8 +164,9 @@ export const sortMatches = (list) => [...list].sort(byTime);
 
 // The match the pit is getting ready for: the first one that hasn't started
 // yet (or started less than MATCH_WINDOW ago and has no score).
+// A match that's done (the field has moved past it, see withDelay) is skipped.
 export function nextMatch(matches, now) {
-  return sortMatches(matches).find((m) => m.time && (m.time > now || (!m.ours && m.time + MATCH_WINDOW > now))) || null;
+  return sortMatches(matches).find((m) => m.time && !m.done && (m.time > now || (!m.ours && m.time + MATCH_WINDOW > now))) || null;
 }
 
 // The match a score is most likely for: the latest one that has started and
@@ -223,26 +224,78 @@ export function eventMatches(matches, code) {
 
 // ---------- running behind ----------
 
-// Team management says the field is running behind (settings/team.compDelay:
-// { mins, day }). Every match that hasn't been played yet moves later by that
-// much, everywhere: the pit screen, the countdowns, the queue alerts. It lasts
-// only the team day it was set on, so a forgotten one can't move the next
+// Team management says how the field is doing (settings/team.compDelay:
+// { mins, day, onField? }): which qualification match is on the field right
+// now (the app works out how far behind that is), or a delay typed by hand.
+// Every match that hasn't been played yet moves later by `mins`, everywhere:
+// the pit screen, the countdowns, the queue alerts. Our qualification matches
+// before the one on the field are done (`done`), score or not. It lasts only
+// the team day it was set on, so a forgotten one can't move the next
 // competition. The time as scheduled stays on the match as `was` (a match
-// that has one is already moved, so moving a list twice changes nothing).
+// that has `was` or `done` is already handled, so doing a list twice changes
+// nothing).
 export const MAX_DELAY = 12 * 60;
-export function delayOf(settings, today) {
+const todays = (settings, today) => {
   const d = settings?.compDelay;
-  const mins = Math.round(Number(d?.mins) || 0);
-  if (mins <= 0 || !d?.day || d.day !== today) return 0;
-  return Math.min(MAX_DELAY, mins);
+  return d?.day && d.day === today ? d : null;
+};
+export function delayOf(settings, today) {
+  const mins = Math.round(Number(todays(settings, today)?.mins) || 0);
+  return mins > 0 ? Math.min(MAX_DELAY, mins) : 0;
 }
+// The qualification match on the field (0 if nobody said).
+export const onFieldOf = (settings, today) => Math.max(0, parseInt(todays(settings, today)?.onField, 10) || 0);
 export function withDelay(matches, settings, today) {
   const mins = delayOf(settings, today);
-  if (!mins) return matches || [];
-  return (matches || []).map((m) =>
-    !m.time || m.was || m.ours || m.result || m.score ? m : { ...m, time: m.time + mins * 60000, was: m.time },
-  );
+  const field = onFieldOf(settings, today);
+  if (!mins && !field) return matches || [];
+  return (matches || []).map((m) => {
+    if (!m.time || m.was || m.done || m.ours || m.result || m.score) return m;
+    if (field && m.level === 'qual' && m.number < field) return { ...m, done: true };
+    return mins ? { ...m, time: m.time + mins * 60000, was: m.time } : m;
+  });
 }
+
+// When qualification match n was scheduled to start: FTC Events' full
+// schedule (settings/team.compSchedule, saved by Pull from FTC Events) when
+// it's there, else a straight line through our own qualification matches'
+// scheduled times (between the two around it, or the average pace past the
+// ends; 6 minutes a match with only one). { time, how: 'schedule' | 'ours' |
+// 'estimate' } or null with nothing to go by.
+export const DEFAULT_CYCLE = 6 * 60000;
+export function scheduledTime(n, matches, settings) {
+  n = parseInt(n, 10);
+  if (!(n > 0)) return null;
+  const sch = settings?.compSchedule;
+  const code = settings?.compEvent?.code;
+  if (sch?.times && (!code || !sch.event || sch.event === code)) {
+    const t = Number(sch.times[n]);
+    if (t > 0) return { time: t, how: 'schedule' };
+  }
+  const ours = [
+    ...new Map(
+      eventMatches(matches, code)
+        .filter((m) => m.level === 'qual' && m.number > 0 && (m.was || m.time))
+        .map((m) => [m.number, m.was || m.time]),
+    ),
+  ].sort((a, b) => a[0] - b[0]);
+  if (!ours.length) return null;
+  const exact = ours.find(([k]) => k === n);
+  if (exact) return { time: exact[1], how: 'ours' };
+  const [first, last] = [ours[0], ours.at(-1)];
+  const pace = ours.length > 1 && last[1] > first[1] ? (last[1] - first[1]) / (last[0] - first[0]) : DEFAULT_CYCLE;
+  const after = ours.findIndex(([k]) => k > n);
+  let t;
+  if (after > 0) {
+    const [[n0, t0], [n1, t1]] = [ours[after - 1], ours[after]];
+    t = t0 + ((t1 - t0) * (n - n0)) / (n1 - n0);
+  } else if (after === 0) t = first[1] - pace * (first[0] - n);
+  else t = last[1] + pace * (n - last[0]);
+  return { time: Math.round(t / 60000) * 60000, how: 'estimate' };
+}
+// Minutes behind if match n is on the field at `now` (0 when on time or ahead).
+export const behindBy = (scheduled, now) => Math.max(0, Math.min(MAX_DELAY, Math.round((now - scheduled) / 60000)));
+
 // "45 min", "1 hr", "1 hr 15 min"
 export function delayWords(mins) {
   const h = Math.floor(mins / 60);
@@ -271,7 +324,7 @@ export function queueAlertsDue({ matches, settings = {}, now, today }) {
   if (!competitionOnFor(settings, today, now)) return [];
   const lead = queueLeadOf(settings);
   return sortMatches(eventMatches(withDelay(matches, settings, today), settings.compEvent?.code))
-    .filter((m) => m.time && !m.ours && !m.result && !m.score && m.time > now && queueTime(m, lead) <= now)
+    .filter((m) => m.time && !m.done && !m.ours && !m.result && !m.score && m.time > now && queueTime(m, lead) <= now)
     .map((m) => ({ match: m, queueAt: queueTime(m, lead), minutes: Math.max(1, Math.round((m.time - now) / 60000)) }));
 }
 

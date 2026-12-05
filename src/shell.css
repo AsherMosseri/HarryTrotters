@@ -1566,6 +1566,13 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .pm-delay-quick .chip { min-height: 36px; padding: 0 12px; font-size: 14px; }
 .pm-delay-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pm-delay-acts .grow { flex: 1; }
+.pm-onfield { display: flex; align-items: center; gap: 8px; }
+.pm-onfield .btn { min-width: 48px; min-height: 48px; font-size: 22px; padding: 0; justify-content: center; }
+.pm-onfield-num { display: flex; align-items: center; gap: 4px; font-size: 22px; font-weight: 700; }
+.pm-onfield-num .input { width: 90px; font-size: 22px; font-weight: 700; text-align: center; min-height: 48px; }
+.pm-onfield-sched { display: flex; flex-direction: column; gap: 4px; }
+.pm-onfield-sched .mf-field.small { flex: none; max-width: 220px; }
+.pm-onfield-says { font-size: 16px; }
 .pm-row-teams { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-row-score { font-size: 18px; font-weight: 700; display: flex; align-items: baseline; gap: 5px; }
 .pm-row-score small { font-size: 12px; font-weight: 750; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }
