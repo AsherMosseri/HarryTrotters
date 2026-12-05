@@ -487,26 +487,37 @@ function makeBand(song) {
 }
 
 // ---------- charts ----------
-// A chart is made from the music itself (3.6): the lead (what the singers
-// sing) and the band (bandOf). Every note lines up with a sound at that
-// moment, and the harder difficulties pull in more of the music instead of
-// making notes up:
-//   Easy: the lead's main notes, on the beat, one at a time; long ones held.
-//   Normal: the lead's whole rhythm in eighths, sustained notes held.
-//   Hard: every lead note (sixteenths too), and a second note where the
-//     music accents one (a crash, kick and snare together, a new chord, the
-//     start of a phrase).
-//   Harder: + the kick, snare and tom hits between the lead's notes, in
-//     their own lanes (kick left, snare right, toms high to low).
-//   Way harder: + closer drum hits, the bass line, and drum taps while you
-//     hold a note.
-//   Impossible: everything: hats, 32nd fills, and three-note chords on the
-//     band's chord hits.
-// Lanes follow the music: the lead's notes move right as it goes up, left as
-// it goes down, stay put on a repeated note and jump further on a leap; the
-// same phrase is charted the same way each time, and your answer echoes the
-// rival's call. Nothing is random (a seeded tie-break at most), so a song and
-// a difficulty always give the same chart.
+// A chart is what each singer sings (3.7), the way sing-off rhythm games
+// are charted: the notes you press are your pet's singing, the rival's
+// notes are the rival's, and the band (bandOf) plays underneath as music.
+// The singers sing exactly the chart's notes (chart.voice), so a busier
+// chart is busier singing that you hear.
+//   Easy: the tune's main notes, far apart, long ones held.
+//   Normal: the written tune in eighths, sustained notes held.
+//   Hard: every note of the tune, and a few vocal touches that lock to the
+//     drums: a grace note into a long note on a bar's first beat, a long
+//     note sung again on the snare, a short run across a small leap.
+//   Harder: more of them: pickups on beats 1 and 3, quick turns (trills) on
+//     long notes, runs across bigger leaps, a run down at the end of each
+//     phrase after its held note, a long note sung again on a kick that
+//     comes off the beat, and a two-note harmony on the phrase's first note.
+//   Way harder: sixteenth-note runs and trills anywhere, a grace note into
+//     every beat, harmonies on each bar's first note and the big drum hits.
+//   Impossible: 32nd-note runs and trills, grace notes into every eighth,
+//     harmonies on the snare too, and three-note chords on the phrase's
+//     first note in songs with a cymbal crash.
+// Every touch comes from a rule about the music (nothing is left to
+// chance), so the same spot in the music always gets the same touch, and
+// its notes are passing notes, neighbor notes or chord notes in the song's
+// scale.
+//
+// Lanes come from pitch: in each phrase every pitch has its lane (higher
+// to the right), moves follow the tune (up is right, down is left, a repeat
+// stays, only a real leap crosses the whole board), the same phrase is
+// charted the same way every time, and your answer echoes the rival's call.
+// If a touch can't be played where its pitch belongs (a lane still busy,
+// too many quick presses in one lane), the touch is dropped: a note is
+// never moved to whatever lane happens to be free.
 //
 // Whatever the difficulty, a lane never gets a note sooner than
 // MIN_LANE_GAP after the one before it ends, so a perfect player can always
@@ -517,47 +528,54 @@ export const EASY_SHARE = 0.75;
 // Quicker than this (seconds) in one lane is a "jack"; at most JACK_MAX in a row.
 export const JACK_FAST = 0.22;
 export const JACK_MAX = 3;
-// lead: which lead notes ('beats', 'eighths' or 'all'); gap: Easy's
-// shortest time between notes; hold: a lead note at least this long
-// (seconds) is a hold; accents: a second note on the music's accents;
-// drums: the band's drums that get notes between the lead's, at least `near`
-// steps from a lead note; withLead: the parts that can also come right with
-// a lead note ('all', or a list); under: drum taps while you hold; bass;
-// hats: hats where nothing else is pressed a sixteenth either side;
-// chords: three-note chords on the first chord hit of a bar (two notes on
-// the others); fine: 32nds; most: the most notes at once (holds count),
-// more: notes at once between the lead's notes.
+// level: 0 Easy to 5 Impossible; lead: which notes of the tune ('beats',
+// 'eighths' or 'all'); gap: Easy's shortest time between notes; hold: a
+// note at least this long (seconds) is a hold; most: the most notes at
+// once (holds count).
 const DIFF_RULES = {
-  easy: { lead: 'beats', gap: 0.55, hold: 0.7, most: 1 },
-  normal: { lead: 'eighths', hold: 0.4, most: 1 },
-  hard: { lead: 'all', hold: 0.35, accents: true, most: 2 },
-  harder: { lead: 'all', hold: 0.3, accents: true, drums: ['kick', 'snare', 'tom'], near: 1, most: 2, more: 1 },
-  wayharder: { lead: 'all', hold: 0.26, accents: true, drums: ['crash', 'kick', 'snare', 'tom'], near: 1, withLead: ['snare'], under: true, bass: true, most: 2, more: 1 },
-  impossible: {
-    lead: 'all',
-    hold: 0.22,
-    accents: true,
-    drums: ['crash', 'kick', 'snare', 'tom', 'open'],
-    near: 1,
-    withLead: ['chord', 'crash', 'kick', 'snare'],
-    under: true,
-    hats: true,
-    bass: true,
-    chords: true,
-    fine: true,
-    most: 3,
-    more: 1,
-  },
+  easy: { level: 0, lead: 'beats', gap: 0.55, hold: 0.7, most: 1 },
+  normal: { level: 1, lead: 'eighths', hold: 0.4, most: 1 },
+  hard: { level: 2, lead: 'all', hold: 0.35, most: 1 },
+  harder: { level: 3, lead: 'all', hold: 0.3, most: 2 },
+  wayharder: { level: 4, lead: 'all', hold: 0.26, most: 2 },
+  impossible: { level: 5, lead: 'all', hold: 0.22, most: 3 },
 };
 export const diffRules = (diff) => DIFF_RULES[diff] || null;
-// Which band part speaks first when several play at once.
-// (Toms only play in fills, and lead the way there.)
-const PRIORITY = ['chord', 'crash', 'tom', 'kick', 'snare', 'bass', 'open', 'hat', 'bell', 'arp'];
-// The lanes each drum likes: kick on the left, snare on the right, toms
-// from high (right) to low (left), hats trading between the middle two.
-const PART_LANES = { kick: [0, 1], snare: [3, 2], crash: [3, 0], open: [2, 1], h: [2, 3], m: [1, 2], l: [0, 1] };
 
-// The lead notes a difficulty keeps from a phrase (each { ...note, t }).
+// The vocal touches from Hard up (by level):
+//   pass: the widest leap (in scale steps) that gets a run of passing notes;
+//   pick: [beat, shortest]: a note on every `beat` steps at least `shortest`
+//     steps long gets a grace note just before it;
+//   fall: the most notes in the run down after a phrase's last note (0 none);
+//   fallBy: the run's note lengths to try (steps);
+//   trill: 0 none, 1 a quick turn (the note, the one above, the note),
+//     2 a sixteenth trill, 3 a 32nd trill where the tempo allows;
+//   split: a long note is sung again on the snare ('snare'), on the snare
+//     or a kick ('beat', the first one), or on each of them ('all');
+//   free: touches on any sixteenth (otherwise on the eighths, and on a
+//     sixteenth only where the drums hit);
+//   fine: 32nds in runs;
+//   dbl: two-note harmonies on 'start' (the phrase's first note), 'bars'
+//     (also each bar's first note and kick-with-snare hits) or 'back' (the
+//     snare too); triple: a three-note chord on a crash that starts a phrase.
+const TOUCHES = {
+  2: { pass: 3, pick: [8, 3], fall: 0, trill: 0, split: 'snare', free: false, fine: false, dbl: null },
+  3: { pass: 4, pick: [4, 2], fall: 2, fallBy: [2, 1], trill: 1, split: 'all', free: false, fine: false, dbl: 'start' },
+  4: { pass: 7, pick: [4, 1], fall: 3, fallBy: [1], trill: 2, split: 'all', free: true, fine: false, dbl: 'bars' },
+  5: { pass: 9, pick: [2, 1], fall: 4, fallBy: [1, 0.5], trill: 3, split: 'all', free: true, fine: true, dbl: 'back', triple: true },
+};
+// Trills, as [steps after the note starts, 1 the note above or 0 the note]:
+// the first shape that fits the grid and leaves the note `need` steps.
+const TRILLS = {
+  1: [
+    { need: 5, at: [[2, 1], [3, 0]] },
+    { need: 6, at: [[2, 1], [4, 0]] },
+  ],
+  2: [{ need: 6, at: [[1, 1], [2, 0], [3, 1], [4, 0]] }],
+  3: [{ need: 4, at: [[0.5, 1], [1, 0], [1.5, 1], [2, 0]] }],
+};
+
+// The tune notes a difficulty keeps from a phrase (each { ...note, t }).
 function leadPick(notes, rules, sps) {
   if (rules.lead === 'all') return notes.map((n) => ({ ...n, t: n.step * sps }));
   if (rules.lead === 'eighths') return notes.filter((n) => n.step % 2 === 0).map((n) => ({ ...n, t: n.step * sps }));
@@ -574,8 +592,135 @@ function leadPick(notes, rules, sps) {
   return out;
 }
 
-// How long (seconds) a kept lead note is held: only long ones, ending a
-// little before the note does and always clear of the next one.
+// Is scale degree d a note of the chord on degree c (its root, third,
+// fifth, and seventh in songs with sevenths)?
+export function isChordTone(song, d, c) {
+  const k = (((d - c) % 7) + 7) % 7;
+  return k === 0 || k === 2 || k === 4 || (!!song.sevenths && k === 6);
+}
+
+// The drums' hits in one phrase (steps from its start → the parts that hit:
+// k kick, s snare, h hat, o open hat, t tom). The last bar of the rival's
+// call plays the song's pickup bar and the last of your answer its fill.
+function grooveOf(song, who, steps) {
+  const hits = new Map();
+  const bars = steps / STEPS_PER_BAR;
+  for (let bar = 0; bar < bars; bar++) {
+    const special = bar === bars - 1 ? song.drums[who === 'p' ? 'fill' : 'pickup'] : null;
+    const pat = special || song.drums.main;
+    for (const part of ['k', 's', 'h', 'o', 't'])
+      for (const [i] of hitsOf(pat[part])) {
+        const st = bar * STEPS_PER_BAR + i;
+        if (!hits.has(st)) hits.set(st, new Set());
+        hits.get(st).add(part);
+      }
+  }
+  return hits;
+}
+
+// What a singer sings in one phrase at a difficulty: the tune notes it
+// keeps, with the difficulty's touches. [{ step, len, degree, src, key }]
+// (steps from the phrase's start), in order, one note at a time. src:
+// 'lead' (a note of the written tune, shortened when a touch takes its
+// end), 'pickup', 'pass' (a run across a leap), 'trill', 'split' (a long
+// note sung again), 'fall' (the run at a phrase's end). key names the
+// touch, so it can be left out (off: keys to leave out; 'merge:i' sings
+// tune note i as part of the one before; mi: a tune note's place).
+function singLine(song, p, chords, who, rules, sps, off) {
+  const mel = [];
+  for (const [i, n] of leadPick(p.notes, rules, sps).entries()) {
+    const prev = mel[mel.length - 1];
+    if (off.has(`merge:${i}`)) {
+      if (prev) prev.len = n.step + n.len - prev.step;
+    } else mel.push({ ...n, i });
+  }
+  const T = TOUCHES[rules.level];
+  if (!T) return mel.map((n) => ({ step: n.step, len: n.len, degree: n.degree, src: 'lead', key: null, mi: n.i }));
+  const G = grooveOf(song, who, p.steps);
+  const hit = (st, parts) => G.has(st) && (!parts || parts.some((x) => G.get(st).has(x)));
+  // Touches sit on the eighths, and on a sixteenth where the drums hit
+  // (from Way harder, on any sixteenth; on Impossible, 32nds too).
+  const onGrid = (st) => st >= 0 && (Number.isInteger(st) || T.fine) && (T.free || st % 2 === 0 || hit(st));
+  const chordOf = (st) => chords[Math.floor(st / STEPS_PER_BAR) % chords.length];
+  const ev = [];
+  const add = (step, degree, src, key, end, mi) => ev.push({ step, degree, src, key, end, mi });
+  mel.forEach((a, k) => {
+    const b = mel[k + 1];
+    const aEnd = a.step + a.len;
+    // Where a's own singing ends (its touches take the time after).
+    let tail = b ? Math.min(aEnd, b.step) : aEnd;
+    const lo = a.step + 1;
+    // 1. Into the next note: a run across a leap, or else a grace note.
+    if (b) {
+      const dd = b.degree - a.degree;
+      const span = Math.abs(dd);
+      let first = null;
+      if (span >= 2 && span <= T.pass && !off.has(`pass:${a.i}`)) {
+        const n = span - 1;
+        for (const u of T.fine ? [1, 0.5] : [1, 2]) {
+          const pos = Array.from({ length: n }, (_, j) => b.step - (n - j) * u);
+          if (pos[0] < lo || !pos.every(onGrid)) continue;
+          pos.forEach((st, j) => add(st, a.degree + Math.sign(dd) * (j + 1), 'pass', `pass:${a.i}`, b.step));
+          first = pos[0];
+          break;
+        }
+      }
+      if (first == null && b.step % T.pick[0] === 0 && b.len >= T.pick[1] && !off.has(`pick:${b.i}`)) {
+        // From a's side a step away; next to a step, the neighbor on the far side.
+        const d = span >= 2 ? b.degree - Math.sign(dd) : a.degree === b.degree - 1 ? b.degree + 1 : b.degree - 1;
+        for (const u of T.free ? [1] : [1, 2]) {
+          const st = b.step - u;
+          if (st < lo || !onGrid(st)) continue;
+          add(st, d, 'pickup', `pick:${b.i}`, b.step);
+          first = st;
+          break;
+        }
+      }
+      if (first != null) tail = Math.min(tail, first);
+    }
+    // 2. The phrase's last note: held, then a run down to the chord note below.
+    let body = tail;
+    if (!b && T.fall && !off.has(`fall:${a.i}`)) {
+      const c = chordOf(Math.max(a.step, tail - 1));
+      let target = a.degree - 1;
+      while (!isChordTone(song, target, c)) target--;
+      const n = a.degree - target;
+      if (n <= T.fall)
+        for (const u of T.fallBy) {
+          const pos = Array.from({ length: n }, (_, j) => tail - (n - j) * u);
+          if (pos[0] < a.step + 3 || !pos.every(onGrid)) continue;
+          pos.forEach((st, j) => add(st, a.degree - j - 1, 'fall', `fall:${a.i}`, tail));
+          body = pos[0];
+          break;
+        }
+    }
+    // 3. A long note's own touch: a trill (the note and the one above), or
+    // the note sung again where the drums hit.
+    // (A 32nd trill only where one lane can take every other 32nd.)
+    const shapes = T.trill === 3 && sps < MIN_LANE_GAP + 0.01 ? TRILLS[2] : TRILLS[T.trill] || [];
+    const tr = off.has(`trill:${a.i}`) ? null : shapes.find((x) => body - a.step >= x.need && x.at.every(([o]) => onGrid(a.step + o)));
+    const trilled = !!tr;
+    if (tr) for (const [o, up] of tr.at) add(a.step + o, a.degree + up, 'trill', `trill:${a.i}`, body);
+    if (!trilled && T.split && !off.has(`split:${a.i}`)) {
+      const parts = T.split === 'snare' ? ['s'] : ['s', 'k'];
+      let last = a.step;
+      for (let st = a.step + 2; st <= body - 2; st++) {
+        if (st - last < 2 || !hit(st, parts)) continue;
+        add(st, a.degree, 'split', `split:${a.i}`, body);
+        last = st;
+        if (T.split !== 'all') break;
+      }
+    }
+    add(a.step, a.degree, 'lead', null, body, a.i);
+  });
+  ev.sort((x, y) => x.step - y.step);
+  return ev
+    .map((e, j) => ({ step: e.step, len: round6(Math.min(e.end, ev[j + 1] ? ev[j + 1].step : Infinity) - e.step), degree: e.degree, src: e.src, key: e.key, mi: e.mi }))
+    .filter((e) => e.len > 0);
+}
+
+// How long (seconds) a sung note is held: only long ones, ending a little
+// before the note does and always clear of the next one.
 function holdOf(n, next, rules, sps) {
   if (n.len < 3 || n.len * sps < rules.hold - 1e-9) return 0;
   let h = (n.len - Math.max(1, Math.min(2, n.len / 4))) * sps;
@@ -583,258 +728,261 @@ function holdOf(n, next, rules, sps) {
   return h >= 0.15 ? round6(h) : 0;
 }
 
-// What moving from one lead note to the next costs in lanes: dd the change
-// in scale steps, dl in lanes, from lane `from`. Up is right, down is left,
-// a repeat stays, a leap goes further; at the edge a run can wrap round.
-function moveCost(dd, dl, from) {
-  if (dd === 0) return dl === 0 ? 0 : Math.abs(dl) === 1 ? 1.2 : 4;
-  if (dl === 0) return 5;
-  if (Math.sign(dl) !== Math.sign(dd)) return (dd > 0 ? from === LANES - 1 : from === 0) && Math.abs(dl) >= 2 ? 3.5 : 8;
-  const want = Math.abs(dd) === 1 ? 1 : Math.abs(dd) === 2 ? 1.5 : Math.abs(dd) <= 4 ? 2 : 3;
-  return 0.6 * Math.abs(Math.abs(dl) - want);
+// How many lanes a move of dd scale steps wants: a step one lane, a third
+// one or two, a fourth or fifth two or three, an octave the whole board.
+const WANT = [0, 1, 1.5, 2, 2.5, 3];
+// The cost of moving dl lanes when the tune moves dd scale steps (dm
+// semitones) with `gap` seconds free in between; Infinity: never. Up is
+// right, down is left, a repeat stays; three lanes only on a real leap (a
+// fourth or more).
+// unit: a step into or out of a touch, which must read as one: a run is a
+// stair, a trill two lanes side by side, a grace note the lane next door.
+// When a tune runs wider than four lanes it has to turn back somewhere:
+// that costs less at a natural break (a new bar, after a rest, on a leap)
+// and double in the middle of a quick stepwise run (`at`: 'break', 'run' or '').
+function moveCost(dd, dm, dl, gap, unit, at) {
+  if (unit && Math.abs(dd) === 1 && dl !== dd) return 30;
+  const k = at === 'break' ? 0.75 : at === 'run' ? 2 : 1;
+  if (dl === 0) {
+    if (gap < MIN_LANE_GAP - 1e-9) return Infinity;
+    return dd === 0 ? 0 : 6 * k;
+  }
+  if (Math.abs(dl) === 3 && Math.abs(dm) < 5) return Infinity;
+  if (dd === 0) return 3 + Math.abs(dl);
+  if (Math.sign(dl) !== Math.sign(dd)) return (4 + 1.5 * Math.abs(dl)) * k;
+  return 0.4 * Math.abs(Math.abs(dl) - WANT[Math.min(5, Math.abs(dd))]);
 }
 
-// The lanes for one phrase's kept lead notes (each { step (from the
-// phrase's start), t, hold, degree }): the cheapest path by moveCost, plus a
-// pull toward where the note sits in the phrase's range, a pull toward the
-// call's lane at the same spot (echo: { step: lane }), and a tiny seeded
-// tie-break. Never two notes in a lane closer than MIN_LANE_GAP, never more
-// than JACK_MAX quick ones in a row.
-function leadLanes(notes, echo, seedText) {
+// The lanes for one phrase's sung line (each { t, hold, degree, midi,
+// step }). Every pitch gets a home lane for the phrase (to start with:
+// spread across the board by the tune's steps, placed by how high the
+// phrase sits; from: the call's homes, for an answer), then the cheapest
+// path by moveCost plus a pull to each note's home and, in an answer, to
+// the call's lane at the same spot (echo: { step: { lane, degree, prev } }),
+// and a tiny seeded tie-break. The homes are then each pitch's most used
+// lane, and again until they settle. Returns { lanes, home }, or
+// { dead } (the first note no lane can take) if there is no way at all.
+function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
   const n = notes.length;
-  if (!n) return [];
-  const degs = notes.map((x) => x.degree);
-  const lo = Math.min(...degs);
-  const hi = Math.max(...degs);
-  const anchor = (x) => (hi > lo ? ((x.degree - lo) / (hi - lo)) * (LANES - 1) : 1.5);
-  const R = rand01(seedText);
+  if (!n) return { lanes: [], home: new Map() };
+  const degs = [...new Set(notes.map((x) => x.degree))].sort((a, b) => a - b);
   // Echo where the answer sings the call's tune: the same note (moved by
   // the same amount as where they first meet) coming from the same note.
   const met = notes.find((x) => echo?.[x.step]);
   const shift = met ? met.degree - echo[met.step].degree : 0;
   const match = (i) => echo?.[notes[i].step] && echo[notes[i].step].degree + shift === notes[i].degree;
   const echoed = notes.map((x, i) => match(i) && (i === 0 || (match(i - 1) && echo[x.step].prev === notes[i - 1].step)));
-  const own = (i, l) => {
-    const x = notes[i];
-    const off = echoed[i] && echo[x.step].lane !== l ? 2 : 0;
-    return 0.25 * Math.abs(l - anchor(x)) + off + R() * 1e-3;
-  };
-  // State: lane × quick notes in a row there (1..JACK_MAX).
-  const S = LANES * JACK_MAX;
-  const cost = [];
-  const back = [];
-  const first = new Array(S).fill(Infinity);
-  for (let l = 0; l < LANES; l++) first[l * JACK_MAX] = own(0, l);
-  cost.push(first);
-  back.push(new Array(S).fill(-1));
-  for (let i = 1; i < n; i++) {
+  let home = new Map();
+  {
+    const pos = [0];
+    for (let i = 1; i < degs.length; i++) pos.push(pos[i - 1] + (degs[i] - degs[i - 1] >= 3 ? 2 : 1));
+    const span = pos[pos.length - 1];
+    const mid = (degs[0] + degs[degs.length - 1]) / 2;
+    const base = span >= 3 ? 0 : Math.max(0, Math.min(3 - span, Math.round((3 - span) / 2 + (mid > center ? 0.25 : -0.25))));
+    degs.forEach((d, i) => home.set(d, span > 3 ? Math.round((pos[i] * 3) / span) : base + pos[i]));
+    if (from) for (const d of degs) if (from.has(d - shift)) home.set(d, from.get(d - shift));
+  }
+  const R = rand01(seed);
+  const noise = notes.map(() => [0, 1, 2, 3].map(() => R() * 1e-3));
+  const where = notes.map((b, i) => {
     const a = notes[i - 1];
-    const b = notes[i];
-    const row = new Array(S).fill(Infinity);
-    const from = new Array(S).fill(-1);
-    const mine = [0, 1, 2, 3].map((l) => own(i, l));
-    for (let ps = 0; ps < S; ps++) {
-      const c0 = cost[i - 1][ps];
-      if (c0 === Infinity) continue;
-      const pl = Math.floor(ps / JACK_MAX);
-      const run = (ps % JACK_MAX) + 1;
-      for (let l = 0; l < LANES; l++) {
-        let nrun = 1;
-        let c = c0 + moveCost(b.degree - a.degree, l - pl, pl) + mine[l];
-        if (l === pl) {
-          if (b.t - (a.t + a.hold) < MIN_LANE_GAP - 1e-9) continue;
-          if (b.t - a.t < JACK_FAST) {
+    if (!a) return '';
+    if (b.step % STEPS_PER_BAR === 0 || b.step - (a.step + a.len) >= 2 || Math.abs(b.degree - a.degree) >= 3) return 'break';
+    return Math.abs(b.degree - a.degree) === 1 && b.step - a.step <= 2 ? 'run' : '';
+  });
+  const S = LANES * JACK_MAX;
+  const path = () => {
+    // (A touch follows the tune first: only a light pull to its home.)
+    const own = (i, l) => (home.get(notes[i].degree) !== l ? (notes[i].key ? 0.5 : 2) : 0) + (echoed[i] && echo[notes[i].step].lane !== l ? 2 : 0) + noise[i][l];
+    const cost = [];
+    const back = [];
+    const first = new Array(S).fill(Infinity);
+    for (let l = 0; l < LANES; l++) first[l * JACK_MAX] = own(0, l);
+    cost.push(first);
+    back.push(new Array(S).fill(-1));
+    for (let i = 1; i < n; i++) {
+      const a = notes[i - 1];
+      const b = notes[i];
+      const row = new Array(S).fill(Infinity);
+      const from = new Array(S).fill(-1);
+      const mine = [0, 1, 2, 3].map((l) => own(i, l));
+      const gap = b.t - (a.t + a.hold);
+      for (let ps = 0; ps < S; ps++) {
+        const c0 = cost[i - 1][ps];
+        if (c0 === Infinity) continue;
+        const pl = Math.floor(ps / JACK_MAX);
+        const run = (ps % JACK_MAX) + 1;
+        for (let l = 0; l < LANES; l++) {
+          const m = moveCost(b.degree - a.degree, b.midi - a.midi, l - pl, gap, !!(a.key || b.key), where[i]);
+          if (m === Infinity) continue;
+          let nrun = 1;
+          let c = c0 + m + mine[l];
+          if (l === pl && b.t - a.t < JACK_FAST) {
             nrun = run + 1;
             if (nrun > JACK_MAX) continue;
-            if (nrun > 2) c += 1.5;
+          }
+          const s = l * JACK_MAX + nrun - 1;
+          if (c < row[s]) {
+            row[s] = c;
+            from[s] = ps;
           }
         }
-        const s = l * JACK_MAX + nrun - 1;
-        if (c < row[s]) {
-          row[s] = c;
-          from[s] = ps;
-        }
       }
+      cost.push(row);
+      back.push(from);
+      if (row.every((c) => c === Infinity)) return { dead: i };
     }
-    cost.push(row);
-    back.push(from);
+    let s = 0;
+    for (let k = 1; k < S; k++) if (cost[n - 1][k] < cost[n - 1][s]) s = k;
+    const lanes = new Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      lanes[i] = Math.floor(s / JACK_MAX);
+      s = back[i][s];
+    }
+    return lanes;
+  };
+  let lanes = null;
+  for (let round = 0; round < 6; round++) {
+    lanes = path();
+    if (lanes.dead != null) return { lanes: null, dead: lanes.dead, home };
+    const next = homesOf(notes, lanes);
+    if ([...next].every(([d, l]) => home.get(d) === l)) break;
+    home = next;
   }
-  let s = 0;
-  for (let k = 1; k < S; k++) if (cost[n - 1][k] < cost[n - 1][s]) s = k;
-  const lanes = new Array(n);
-  for (let i = n - 1; i >= 0; i--) {
-    lanes[i] = Math.floor(s / JACK_MAX);
-    s = back[i][s];
+  return { lanes, home: homesOf(notes, lanes) };
+}
+// Each pitch's most used lane (the first one it had, on a tie).
+function homesOf(notes, lanes) {
+  const count = new Map();
+  notes.forEach((x, i) => {
+    if (!count.has(x.degree)) count.set(x.degree, { c: [0, 0, 0, 0], first: lanes[i] });
+    count.get(x.degree).c[lanes[i]]++;
+  });
+  const out = new Map();
+  for (const [d, { c, first }] of count) {
+    const top = Math.max(...c);
+    out.set(d, c[first] === top ? first : c.indexOf(top));
   }
-  return lanes;
+  return out;
 }
 
-// One singer's block charted on its own (blocks of the same singer are
-// always apart, so a block never depends on the one before): its lead notes
-// with their lanes, then the accents and the band's parts around them.
-// lead: the lanes of this phrase's lead (from leadFor); band: the band's
-// events in the block. Returns the block's notes.
-function chartBlock(song, b, rules, sps, lead, band) {
-  const notes = [];
-  // Each lane's notes so far ([t, end]) to keep them apart.
-  const used = [[], [], [], []];
-  const free = (l, t, hold = 0) => used[l].every(([s, e]) => t >= e + MIN_LANE_GAP - 1e-9 || t + hold + MIN_LANE_GAP <= s + 1e-9);
-  // Not a fourth quick press in a row in one lane.
-  const jackOk = (l, t) => {
-    const before = used[l].filter(([s]) => s < t - 1e-9).sort((x, y) => y[0] - x[0]);
-    const after = used[l].filter(([s]) => s > t + 1e-9).sort((x, y) => x[0] - y[0]);
+// Does a note sit where its pitch says: its home lane, or a move that
+// follows the tune from the note before?
+const explained = (x, prev, home) => home.get(x.degree) === x.lane || (!!prev && Math.sign(x.lane - prev.lane) === Math.sign(x.degree - prev.degree));
+// Does a move follow the tune (up right, down left, a repeat stays; a
+// step into or out of a touch exactly one lane)?
+const follows = (a, b) => !a || !b || (Math.abs(b.degree - a.degree) === 1 ? b.lane - a.lane === b.degree - a.degree : Math.sign(b.lane - a.lane) === Math.sign(b.degree - a.degree));
+
+// The first note that breaks a playing rule (a lane still busy, a fourth
+// quick press in one lane, too many notes at once), or null.
+function clashOf(notes, most) {
+  for (let lane = 0; lane < LANES; lane++) {
+    const list = notes.filter((x) => x.lane === lane).sort((a, b) => a.t - b.t);
     let run = 1;
-    let at = t;
-    for (const [s] of before) {
-      if (at - s >= JACK_FAST) break;
-      run++;
-      at = s;
-    }
-    at = t;
-    for (const [s] of after) {
-      if (s - at >= JACK_FAST) break;
-      run++;
-      at = s;
-    }
-    return run <= JACK_MAX;
-  };
-  const place = (lane, step, t, hold, src, extra = {}) => {
-    notes.push({ who: b.who, lane, step: round6(step), len: extra.len ?? 1, t: round6(t), hold, ...(extra.midi != null ? { midi: extra.midi } : {}), src });
-    used[lane].push([t, t + hold]);
-  };
-  // How many notes are pressed or held at time t.
-  const busyAt = (t) => notes.filter((n) => Math.abs(n.t - t) < 1e-6 || (n.hold > 0 && n.t < t - 1e-6 && n.t + n.hold > t - 1e-6)).length;
-  // 1. The lead.
-  lead.forEach((x) => place(x.lane, x.step, x.t, x.hold, 'lead', { len: x.len, midi: x.midi }));
-  const onsets = lead.map((x) => x.step);
-  const holdAt = (t) => lead.some((x) => x.hold > 0 && x.t < t - 1e-6 && x.t + x.hold > t - 1e-6);
-  // The band, step by step.
-  const atStep = new Map();
-  for (const e of band) {
-    if (!atStep.has(e.step)) atStep.set(e.step, []);
-    atStep.get(e.step).push(e);
-  }
-  const usedEv = new Set();
-  // 2. Accents: a second note with a lead note where the music leans in.
-  if (rules.accents) {
-    const firstStep = lead.length ? lead[0].step : -1;
-    for (const x of lead) {
-      const evs = atStep.get(x.step) || [];
-      const has = (p) => evs.some((e) => e.part === p);
-      const newChord = x.step % STEPS_PER_BAR === 0 && x.step >= STEPS_PER_BAR && chordAt(song, x.step) !== chordAt(song, x.step - STEPS_PER_BAR);
-      const accent = has('crash') || (has('kick') && has('snare')) || (newChord && has('chord')) || x.step === firstStep;
-      // (On Impossible a chord hit is a three-note chord instead, below.)
-      if (!accent || (rules.chords && has('chord'))) continue;
-      const src = PRIORITY.map((p) => evs.find((e) => e.part === p)).find(Boolean);
-      if (!src || busyAt(x.t) >= rules.most) continue;
-      const order = [LANES - 1 - x.lane, ...[0, 1, 2, 3].sort((p, q) => Math.abs(q - x.lane) - Math.abs(p - x.lane) || p - q)];
-      const lane = order.find((l) => l !== x.lane && free(l, x.t) && jackOk(l, x.t));
-      if (lane == null) continue;
-      place(lane, x.step, x.t, 0, src.part);
-      usedEv.add(src);
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].t - (list[i - 1].t + list[i - 1].hold) < MIN_LANE_GAP - 1e-9) return [list[i - 1], list[i]];
+      run = list[i].t - list[i - 1].t < JACK_FAST ? run + 1 : 1;
+      if (run > JACK_MAX) return list.slice(i - run + 1, i + 1);
     }
   }
-  // 3. The band's own parts between (and, on Impossible, with) the lead's notes.
-  if (rules.drums) {
-    const steps = [...atStep.keys()].sort((p, q) => p - q);
-    // Bass lanes from the block's bass line: low left, high right.
-    const bassMidis = band.filter((e) => e.part === 'bass').map((e) => e.midi);
-    const blo = Math.min(...bassMidis);
-    const bhi = Math.max(...bassMidis);
-    const bassLane = (m) => (bhi > blo ? Math.round(((m - blo) / (bhi - blo)) * (LANES - 1)) : 0);
-    const arps = band.filter((e) => e.part === 'bell' || e.part === 'arp').map((e) => e.midi);
-    const alo = Math.min(...arps);
-    const ahi = Math.max(...arps);
-    let prevChord = null;
-    let prevChordBar = -1;
-    // A bass note that moves (a new pitch) speaks before the kick.
-    const moving = new Set();
-    let lastBass = null;
-    for (const e of band) {
-      if (e.part !== 'bass') continue;
-      if (e.midi !== lastBass) moving.add(e);
-      lastBass = e.midi;
+  for (const x of notes) {
+    const at = notes.filter((y) => Math.abs(y.t - x.t) < 1e-6 || (y.hold > 0 && y.t < x.t - 1e-6 && y.t + y.hold > x.t - 1e-6));
+    if (at.length > most) return at;
+  }
+  return null;
+}
+
+// One phrase charted for one singer at a difficulty: its sung line, its
+// lanes, then the harmonies. Steps and times from the phrase's start.
+// echo/from: the call's lanes and homes (for an answer); center: the
+// song's middle pitch (a degree). Returns { notes, home }.
+function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, center }) {
+  const p = parsePhrase(song, song.phrases[phrase]);
+  const T = TOUCHES[rules.level];
+  const crash = CRASH_STYLES.includes(song.style);
+  const off = new Set();
+  for (let round = 0; round < 200; round++) {
+    const line = singLine(song, p, chords, who, rules, sps, off);
+    const notes = line.map((x) => ({ ...x, midi: degreeToMidi(song, x.degree), t: round6(x.step * sps) }));
+    notes.forEach((x, i) => (x.hold = x.src === 'lead' || x.src === 'fall' || x.src === 'trill' || x.src === 'split' ? holdOf(x, notes[i + 1], rules, sps) : 0));
+    const { lanes, home, dead } = laneLine(notes, { echo, from, seed, center });
+    if (!lanes) {
+      // No lane at all for a note (not seen in the songs): leave out its
+      // touch, or sing that tune note as part of the one before.
+      const x = notes[dead];
+      off.add(x.key || `merge:${x.mi}`);
+      continue;
     }
-    // Hats trade between the middle lanes, counted from each bar's start.
-    const hatOrd = new Map();
-    let bar = -1;
-    let ord = 0;
-    for (const e of band) {
-      if (e.part !== 'hat') continue;
-      const nb = Math.floor(e.step / STEPS_PER_BAR);
-      if (nb !== bar) [bar, ord] = [nb, 0];
-      hatOrd.set(e, ord++);
+    notes.forEach((x, i) => (x.lane = lanes[i]));
+    // A touch that can't sit where its pitch belongs is dropped.
+    // (A touch has to follow the tune both into it and out of it.)
+    const stray = notes.find((x, i) => x.key && !(follows(notes[i - 1], x) && follows(x, notes[i + 1])));
+    if (stray) {
+      off.add(stray.key);
+      continue;
     }
-    for (const step of steps) {
-      if (!rules.fine && step % 1) continue;
-      const t = step * sps;
-      const near = onsets.reduce((m, s) => Math.min(m, Math.abs(s - step)), Infinity);
-      const withLead = near < 1e-9;
-      if (withLead ? !rules.withLead : near < rules.near - 1e-9) continue;
-      const holding = holdAt(t);
-      if (holding && !rules.under) continue;
-      const evs = atStep.get(step).filter((e) => !usedEv.has(e) && (!withLead || rules.withLead === 'all' || rules.withLead.includes(e.part)));
-      const leadHere = notes.find((n) => n.src === 'lead' && Math.abs(n.t - t) < 1e-6);
-      // Chords on the band's chord hits (Impossible): three notes on a bar's
-      // first, two on the others, shaped by where the chord moves.
-      const chordEv = rules.chords && evs.find((e) => e.part === 'chord');
-      if (chordEv) {
-        const rootUp = prevChord != null && chordEv.midis[0] > prevChord;
-        const firstInBar = prevChordBar !== Math.floor(step / STEPS_PER_BAR);
-        prevChord = chordEv.midis[0];
-        prevChordBar = Math.floor(step / STEPS_PER_BAR);
-        const full = firstInBar ? [[0, 1, 2], [1, 2, 3]] : [[1, 2], [0, 1], [2, 3]];
-        const shapes = leadHere ? full.filter((sh) => sh.includes(leadHere.lane)) : rootUp ? [...full].reverse() : full;
-        for (const sh of shapes) {
-          const want = sh.filter((l) => !leadHere || l !== leadHere.lane);
-          if (busyAt(t) + want.length > rules.most) continue;
-          if (!want.every((l) => free(l, t) && jackOk(l, t))) continue;
-          for (const l of want) place(l, step, t, 0, 'chord');
-          usedEv.add(chordEv);
-          break;
-        }
-      }
-      // Then the drums and bass, most important first.
-      const accent = evs.some((e) => e.part === 'crash') || (evs.some((e) => e.part === 'kick') && evs.some((e) => e.part === 'snare'));
-      const room = withLead ? rules.most : Math.min(rules.most, (accent ? 2 : rules.more) + (holding ? 1 : 0));
-      // Hats (and the band's arpeggio) only fill the holes: nothing else pressed with them.
-      const hatOk = rules.hats && !notes.some((n) => Math.abs(n.t - t) < 1e-6);
-      const rank = (e) => (moving.has(e) ? PRIORITY.indexOf('kick') - 0.5 : PRIORITY.indexOf(e.part));
-      const cands = evs
-        .filter((e) => (rules.drums.includes(e.part) || (rules.bass && e.part === 'bass') || (hatOk && ['hat', 'bell', 'arp'].includes(e.part))) && !usedEv.has(e))
-        .sort((p, q) => rank(p) - rank(q));
-      // Near its own lane, k: from 0 (left) to 3 (right).
-      const around = (k) => [k, k + 1, k - 1].filter((l) => l >= 0 && l < LANES);
-      for (const e of cands) {
-        if (busyAt(t) >= room) break;
-        // A bass note that stays put only where no drum speaks.
-        if (e.part === 'bass' && !moving.has(e) && notes.some((n) => Math.abs(n.t - t) < 1e-6 && n.src !== 'lead')) continue;
-        let prefs;
-        if (e.part === 'bass') prefs = around(bassLane(e.midi));
-        else if (e.part === 'hat') prefs = hatOrd.get(e) % 2 ? [2, 1] : [1, 2];
-        // The band's arpeggio climbs and falls across the lanes with its notes.
-        else if (e.part === 'bell' || e.part === 'arp') prefs = around(Math.round(((e.midi - alo) / Math.max(1, ahi - alo)) * (LANES - 1)));
-        else prefs = PART_LANES[e.part === 'tom' ? e.pitch : e.part];
-        const lane = prefs.find((l) => free(l, t) && jackOk(l, t) && !notes.some((n) => n.lane === l && Math.abs(n.t - t) < 1e-6));
-        if (lane == null) continue;
-        place(lane, step, t, 0, e.part, e.part === 'bass' ? { midi: e.midi } : {});
-        usedEv.add(e);
+    // Harmonies: the chord notes just above (to the right) or below (left).
+    const all = [...notes];
+    if (T?.dbl) {
+      const G = grooveOf(song, who, p.steps);
+      const firstStep = notes.find((x) => x.src === 'lead')?.step;
+      for (const x of notes) {
+        if (x.src !== 'lead') continue;
+        const has = (part) => G.get(x.step)?.has(part);
+        const big = x.step === firstStep;
+        const accent =
+          big ||
+          (T.dbl !== 'start' && (x.step % STEPS_PER_BAR === 0 || (has('k') && has('s')))) ||
+          (T.dbl === 'back' && has('s'));
+        if (!accent) continue;
+        const c = chords[Math.floor(x.step / STEPS_PER_BAR) % chords.length];
+        const above = [];
+        const below = [];
+        for (let d = x.degree + 2; above.length < 2; d++) if (isChordTone(song, d, c)) above.push(d);
+        for (let d = x.degree - 2; below.length < 2; d--) if (isChordTone(song, d, c)) below.push(d);
+        const want = big && crash && T.triple ? 2 : 1;
+        // Toward the side with room: above unless the note is on the right edge.
+        const up = x.lane + want <= LANES - 1;
+        const degs = (up ? above : below).slice(0, want);
+        const ls = degs.map((d, k) => {
+          const h = home.get(d);
+          const side = up ? h > x.lane : h < x.lane;
+          return want === 1 && h != null && side ? h : x.lane + (up ? k + 1 : -k - 1);
+        });
+        const extra = degs.map((d, k) => ({ step: x.step, len: x.len, degree: d, src: 'harmony', key: `dbl:${x.step}`, midi: degreeToMidi(song, d), t: x.t, hold: 0, lane: ls[k] }));
+        if (clashOf([...all, ...extra], rules.most)) continue;
+        all.push(...extra);
       }
     }
+    const clash = clashOf(all, rules.most);
+    if (clash) {
+      // Drop a touch in the clash (the later first), or else one sung in
+      // between its notes; only tune notes: sing the last as part of the one before.
+      const t0 = clash[0].t - 1e-6;
+      const t1 = clash[clash.length - 1].t + 1e-6;
+      const k = [...clash].reverse().find((x) => x.key) || [...all].reverse().find((x) => x.key && x.t > t0 && x.t < t1);
+      if (k) off.add(k.key);
+      else {
+        off.add(`merge:${clash[clash.length - 1].mi}`);
+      }
+      continue;
+    }
+    return { notes: all.sort((a, b) => a.t - b.t || a.lane - b.lane), home };
   }
-  return notes;
+  throw new Error(`Pet Jam: can't chart ${song.slug} ${phrase}`);
 }
 
 // A song's chart at a difficulty, from any song (the five, or a part of
 // Infinite: shared/petjamInf.js). salt: changes the seeded tie-breaks.
 // { song, diff, notes, voice, player, holds, items, max, nps, rating, seconds }.
 // notes: [{ who: 'p' | 'r', lane, step, t, hold (seconds, 0 for a tap), len
-// (steps), src (what you hear: 'lead', or the band's part), midi (lead and
-// bass), jump? (not the only note at its time) }], sorted by time then lane.
-// voice: what the singers sing ({ who, step, len, midi }): always the lead,
-// whatever the difficulty. Times are seconds from the first beat at normal
-// speed. Only your notes ("p") are scored: items is your notes plus your
-// holds' ends, max is items × 300. rating: how hard it is (ratingOf).
+// (steps sung), midi, src (what kind of sung note: 'lead' a note of the
+// written tune, or a touch: 'pickup', 'pass', 'trill', 'split', 'fall',
+// 'harmony'), jump? (not the only note at its time) }], sorted by time then
+// lane. voice: what the singers sing ({ who, step, len, midi }): exactly the
+// chart's notes. Times are seconds from the first beat at normal speed.
+// Only your notes ("p") are scored: items is your notes plus your holds'
+// ends, max is items × 300. rating: how hard it is (ratingOf).
 export function chartFor(song, diff, { salt = '' } = {}) {
   let rules = DIFF_RULES[diff];
   if (!song || !rules) return null;
@@ -850,52 +998,49 @@ export function chartFor(song, diff, { salt = '' } = {}) {
 }
 function buildChart(song, diff, rules, salt) {
   const sps = secPerStep(song);
-  const { blocks, steps } = layoutOf(song);
-  const band = bandOf(song);
-  // The lead's lanes, once per singer and phrase, so a phrase is charted
-  // the same way each time it comes back. Your answer echoes the call it
-  // first answers.
+  const { blocks, steps, melody } = layoutOf(song);
+  const degs = melody.map((n) => n.degree).sort((a, b) => a - b);
+  const center = degs.length ? degs[Math.floor(degs.length / 2)] : 0;
+  // Each singer's phrase is charted once (with its chords), so it is the
+  // same every time it comes back. Your answer echoes the call it first
+  // answers.
   const echoOf = {};
   blocks.forEach((b, i) => {
-    if (b.who === 'p' && blocks[i - 1]?.who === 'r' && !(b.phrase in echoOf)) echoOf[b.phrase] = blocks[i - 1].phrase;
+    const a = blocks[i - 1];
+    if (b.who === 'p' && a?.who === 'r' && !(b.phrase in echoOf)) echoOf[b.phrase] = a;
   });
   const memo = new Map();
-  const leadFor = (who, phrase) => {
-    const key = `${who}:${phrase}`;
+  const phraseFor = (who, phrase, chords) => {
+    const key = `${who}:${phrase}:${chords.join()}`;
     if (memo.has(key)) return memo.get(key);
-    const p = parsePhrase(song, song.phrases[phrase]);
-    const kept = leadPick(p.notes, rules, sps);
-    kept.forEach((x, i) => (x.hold = holdOf(x, kept[i + 1], rules, sps)));
     let echo = null;
-    if (who === 'p' && echoOf[phrase] != null) {
+    let from = null;
+    const call = who === 'p' ? echoOf[phrase] : null;
+    if (call) {
+      const c = phraseFor('r', call.phrase, call.chords);
       echo = {};
       let prev = null;
-      for (const x of leadFor('r', echoOf[phrase])) {
+      for (const x of c.notes) {
+        if (x.src === 'harmony') continue;
         echo[x.step] = { lane: x.lane, degree: x.degree, prev };
         prev = x.step;
       }
+      from = c.home;
     }
-    const lanes = leadLanes(kept, echo, `${song.phrases[phrase]}:${diff}${salt}`);
-    const out = kept.map((x, i) => ({ step: x.step, len: x.len, t: x.t, hold: x.hold, midi: x.midi, degree: x.degree, lane: lanes[i] }));
+    const out = chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, center, seed: `${song.phrases[phrase]}:${diff}${salt}` });
     memo.set(key, out);
     return out;
   };
   const notes = [];
-  const voice = [];
-  let k = 0;
   for (const b of blocks) {
     if (b.who === 'n') continue;
-    const end = b.start + b.bars * STEPS_PER_BAR;
-    while (k < band.length && band[k].step < b.start) k++;
-    let j = k;
-    while (j < band.length && band[j].step < end) j++;
-    const lead = leadFor(b.who, b.phrase).map((x) => ({ ...x, step: b.start + x.step, t: round6(x.t + b.start * sps) }));
-    notes.push(...chartBlock(song, b, rules, sps, lead, band.slice(k, j)));
-    voice.push(...b.notes.map((n) => ({ who: b.who, step: n.step, len: n.len, midi: n.midi })));
+    const at = b.start * sps;
+    for (const x of phraseFor(b.who, b.phrase, b.chords).notes)
+      notes.push({ who: b.who, lane: x.lane, step: round6(b.start + x.step), len: x.len, t: round6(at + x.t), hold: x.hold, midi: x.midi, src: x.src });
   }
   notes.sort((a, b) => a.t - b.t || (a.who === b.who ? 0 : a.who === 'r' ? -1 : 1) || a.lane - b.lane);
   for (let i = 1; i < notes.length; i++) if (notes[i].who === notes[i - 1].who && Math.abs(notes[i].t - notes[i - 1].t) < 1e-6) notes[i].jump = true;
-  voice.sort((a, b) => a.step - b.step);
+  const voice = notes.map((n) => ({ who: n.who, step: n.step, len: n.len, midi: n.midi }));
   const mine = notes.filter((n) => n.who === 'p');
   const holds = mine.filter((n) => n.hold > 0).length;
   const items = mine.length + holds;
@@ -979,7 +1124,7 @@ export function jamMax(level) {
 // it against each chart from 3.5). The server stores each best with the
 // generation it was set on (v); a phone's own copy marks the whole record
 // (jamV).
-export const JAM_GEN = 3;
+export const JAM_GEN = 4;
 export const JAM_KEPT = Object.freeze({});
 // The generation a level's chart was last changed in.
 export const jamGenOf = (level) => JAM_KEPT[level] || JAM_GEN;
