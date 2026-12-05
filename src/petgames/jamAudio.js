@@ -8,7 +8,7 @@
 // at the speed played (practice at 0.5x is twice as long). startEndless(track)
 // plays Infinite's endless song (shared/petjamInf.js), a part at a time.
 
-import { COUNT_IN_BEATS, STEPS_PER_BAR, STEPS_PER_BEAT, chordAt, degreeToMidi, layoutOf } from '../../functions/shared/petjam.js';
+import { COUNT_IN_BEATS, STEPS_PER_BEAT, bandOf, degreeToMidi, layoutOf } from '../../functions/shared/petjam.js';
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
 const LOOKAHEAD = 0.25; // seconds of music queued ahead
@@ -88,8 +88,8 @@ export class JamAudio {
   }
 
   // Plays a song from its count-in. voices: { you: 'pet', rival: 'pet' | 'bot' };
-  // voice: the notes to sing (the chart's, which on Harder and up has more
-  // than the melody).
+  // voice: the notes to sing (the chart's voice: the lead, at every
+  // difficulty).
   start(song, { rate = 1, voices = {}, voice = null, finish = true } = {}) {
     this.stopMusic();
     this.newBus();
@@ -360,6 +360,17 @@ function hat(a, at, vol = 0.18, open = false) {
 function crash(a, at, vol = 0.22) {
   noiseHit(a, at, { vol, type: 'highpass', freq: 4500, q: 0.4, dur: 1.3 });
 }
+// A tom: a pitched thump (h high, m middle, l low).
+function tom(a, at, pitch, vol = 0.7) {
+  const c = a.ctx;
+  const f0 = pitch === 'h' ? 210 : pitch === 'm' ? 160 : 120;
+  const o = osc(c, 'sine', f0, at, at + 0.3);
+  o.frequency.exponentialRampToValueAtTime(f0 * 0.62, at + 0.22);
+  const g = c.createGain();
+  env(g, at, vol, 0.002, 0.01, 0.24);
+  o.connect(g).connect(a.bus);
+  noiseHit(a, at, { vol: vol * 0.12, type: 'bandpass', freq: f0 * 6, q: 1, dur: 0.04 });
+}
 function click(a, at, accent) {
   const c = a.ctx;
   const o = osc(c, 'sine', accent ? 1568 : 1046, at, at + 0.06);
@@ -517,75 +528,32 @@ function buildEvents(a, song, voices, { sps, offset = 0, countIn = true, finish 
   const at = (step) => offset + step * sps;
   const push = (t, play) => ev.push({ t, play });
   const style = song.style;
-  const { blocks, melody, steps } = layoutOf(song);
+  const { melody, steps } = layoutOf(song);
   const stepsPerBeat = STEPS_PER_BEAT;
   // Count-in: four clicks before the first beat.
   if (countIn) for (let b = 0; b < COUNT_IN_BEATS; b++) push(at((b - COUNT_IN_BEATS) * stepsPerBeat), (x) => click(a, x, b === 0));
-  const last = blocks.length - 1;
-  blocks.forEach((blk, bi) => {
-    const soft = blk.who === 'n';
-    const pat = song.drums[soft ? 'soft' : 'main'];
-    for (let bar = 0; bar < blk.bars; bar++) {
-      const s0 = blk.start + bar * STEPS_PER_BAR;
-      const chord = chordAt(song, s0);
-      const isLastBar = bar === blk.bars - 1;
-      const fill = !soft && isLastBar && bi % 2 === 1 && bi !== last && ['funk', 'rock', 'edm'].includes(style);
-      for (let i = 0; i < STEPS_PER_BAR; i++) {
-        const t = at(s0 + i);
-        if (fill && i >= 12) {
-          push(t, (x) => snare(a, x, 0.22 + (i - 12) * 0.08));
-          if (i === 12) push(t, (x) => kick(a, x, 0.8));
-          continue;
-        }
-        if (pat.k[i] === 'x') push(t, (x) => kick(a, x, style === 'lofi' ? 0.7 : style === 'spooky' ? 0.6 : 0.9));
-        if (pat.s[i] === 'x') push(t, (x) => (style === 'edm' ? clap(a, x, 0.45) : style === 'spooky' ? rim(a, x) : style === 'lofi' ? snare(a, x, 0.3) : snare(a, x, 0.5)));
-        if (pat.h[i] === 'x') push(t, (x) => hat(a, x, (i % 4 === 0 ? 0.16 : 0.1) * (style === 'lofi' || style === 'spooky' ? 0.7 : 1)));
-        if (pat.o?.[i] === 'x') push(t, (x) => hat(a, x, 0.1, true));
-      }
-      if (bar === 0 && !soft && ['rock', 'edm', 'funk'].includes(style)) push(at(s0), (x) => crash(a, x, style === 'funk' ? 0.12 : 0.18));
-      // Bass.
-      const root = degreeToMidi(song, chord, -2);
-      const fifth = degreeToMidi(song, chord + 4, -2);
-      const pattern = song.bass;
-      for (let i = 0; i < STEPS_PER_BAR; i++) {
-        const ch = pattern[i];
-        if (!'RFO'.includes(ch)) continue;
-        let len = 1;
-        while (i + len < STEPS_PER_BAR && pattern[i + len] === '-') len++;
-        const m = ch === 'R' ? root : ch === 'F' ? fifth : root + 12;
-        if (soft && style !== 'lofi' && style !== 'spooky' && i % 8 !== 0) continue;
-        push(at(s0 + i), (x) => bass(a, x, m, len * sps * 0.92, style));
-      }
-      // Chords.
-      const tones = [chord, chord + 2, chord + 4, ...(song.sevenths ? [chord + 6] : [])].map((d) => degreeToMidi(song, d, -1));
-      const barSec = STEPS_PER_BAR * sps;
-      if (style === 'lofi') {
-        push(at(s0), (x) => keys(a, x, tones, barSec * 0.4));
-        push(at(s0 + 6), (x) => keys(a, x, tones, barSec * 0.5));
-      } else if (style === 'funk') {
-        for (const i of [2, 5, 10, 13]) if (!soft || i === 2) push(at(s0 + i), (x) => stab(a, x, tones, sps * 1.2));
-      } else if (style === 'rock') {
-        if (!soft || bar % 2 === 0) push(at(s0), (x) => pad(a, x, [root + 12, fifth + 12, root + 24], barSec * (soft ? 2 : 1), 'rock'));
-      } else if (style === 'spooky') {
-        if (bar % 2 === 0 || blk.bars === 1) push(at(s0), (x) => pad(a, x, tones, barSec * Math.min(2, blk.bars - bar), 'spooky'));
-        const arpOrder = [0, 1, 2, 1, 2, 3 % tones.length, 2, 1];
-        for (let i = 0; i < 8; i++) {
-          if (soft && i % 2) continue;
-          const m = tones[arpOrder[i] % tones.length] + 12;
-          push(at(s0 + i * 2), (x) => bell(a, x, m, sps * 2, i === 0 ? 0.08 : 0.05));
-        }
-      } else if (style === 'edm') {
-        push(at(s0), (x) => pad(a, x, tones, barSec, 'edm'));
-        if (!soft || bar % 2 === 1) {
-          const order = [0, 1, 2, 3, 2, 1];
-          for (let i = 0; i < STEPS_PER_BAR; i++) {
-            const m = tones[order[i % order.length] % tones.length] + 12;
-            push(at(s0 + i), (x) => arp(a, x, m, sps * 0.9));
-          }
-        }
-      }
-    }
-  });
+  // The band: exactly what the charts are made from (shared/petjam.js bandOf).
+  const drumVol = style === 'lofi' ? 0.7 : style === 'spooky' ? 0.6 : 0.9;
+  const hatVol = style === 'lofi' || style === 'spooky' ? 0.112 : 0.16;
+  for (const e of bandOf(song)) {
+    const t = at(e.step);
+    const v = e.v ?? 1;
+    const len = (e.len || 1) * sps;
+    if (e.part === 'kick') push(t, (x) => kick(a, x, drumVol * v));
+    else if (e.part === 'snare')
+      push(t, (x) => (style === 'edm' ? (v < 1 ? snare(a, x, 0.45 * v) : clap(a, x, 0.45)) : style === 'spooky' ? rim(a, x, 0.35 * v) : style === 'lofi' ? snare(a, x, 0.3 * v) : snare(a, x, 0.5 * v)));
+    else if (e.part === 'hat') push(t, (x) => hat(a, x, hatVol * v));
+    else if (e.part === 'open') push(t, (x) => hat(a, x, 0.1 * v, true));
+    else if (e.part === 'crash') push(t, (x) => crash(a, x, 0.18 * v));
+    else if (e.part === 'tom') push(t, (x) => tom(a, x, e.pitch, style === 'lofi' || style === 'spooky' ? 0.55 : 0.75));
+    else if (e.part === 'bass') push(t, (x) => bass(a, x, e.midi, len * 0.92, style));
+    else if (e.part === 'chord') {
+      if (e.kind === 'keys') push(t, (x) => keys(a, x, e.midis, len));
+      else if (e.kind === 'stab') push(t, (x) => stab(a, x, e.midis, len));
+      else push(t, (x) => pad(a, x, e.midis, len, e.kind === 'power' ? 'rock' : style));
+    } else if (e.part === 'bell') push(t, (x) => bell(a, x, e.midi, len, 0.08 * v));
+    else if (e.part === 'arp') push(t, (x) => arp(a, x, e.midi, len));
+  }
   // The voices.
   for (const n of voice || melody) {
     const dest = n.who === 'p' ? a.pBus : a.rBus;
