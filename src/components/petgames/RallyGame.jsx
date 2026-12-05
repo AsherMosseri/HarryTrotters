@@ -217,7 +217,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
           </button>
           <div className="pr-top">
             <span className="pr-level">
-              {infinite ? <b>Infinite</b> : <b>Level {n}</b>} <span className="pr-name">{infinite ? 'endless track' : level.name}</span> <ModeChip mode={mode} />
+              {infinite ? <b>Endless track</b> : <b>Level {n}</b>} {!infinite && <span className="pr-name">{level.name}</span>} <ModeChip mode={mode} />
             </span>
             {!infinite && (
               <span className="pr-bar" aria-hidden="true">
@@ -322,16 +322,25 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
 const FAIL = {
   fell: [
     (n) => `${n} fell out!`,
+    // How the car sat when the pet came out (rally.js: pet.outA).
     (n, c, mode) =>
-      c && Math.abs(Math.atan2(Math.sin(c.a), Math.cos(c.a))) > 1.3
-        ? `The car tipped over. Ease off the gas on steep climbs, and tap Brake in the air to bring the nose down.`
-        : c && c.landed > 8
-          ? `That landing was a big one. In the air, tap Gas or Brake so both wheels touch down together, and ${n} stays put.`
-          : mode === 'easy'
-            ? `Slow down a little before big bumps.`
-            : `Big bumps bounce ${n} up. Slow down a little before them, or try an easier difficulty.`,
+      c && c.pet.outA < -0.45
+        ? `${c.pet.outA < -1.3 ? 'The car went over on its nose.' : 'The car came down on its nose.'} In the air, tap Gas to lift the nose, so both wheels land together.`
+        : c && c.pet.outA > 0.45
+          ? `${c.pet.outA > 1.3 ? 'The car flipped over backward.' : 'The car came down on its back wheels.'} Ease off the gas, and tap Brake in the air to bring the nose down.`
+          : c && c.landed > 8
+            ? `That landing was a big one. In the air, tap Gas or Brake so both wheels touch down together, and ${n} stays put.`
+            : mode === 'easy'
+              ? `Slow down a little before big bumps.`
+              : `Big bumps bounce ${n} up. Slow down a little before them, or try an easier difficulty.`,
   ],
-  flipped: [() => 'Flipped!', (n) => `${n} bumped its head. Ease off the gas on big hills, and tap Brake in the air to level out.`],
+  flipped: [
+    () => 'Flipped!',
+    (n, c) =>
+      c && Math.sin(c.a) < 0
+        ? `${n} bumped its head. The nose went down too far: tap Gas in the air to lift it.`
+        : `${n} bumped its head. Ease off the gas on big hills, and tap Brake in the air to level out.`,
+  ],
   splash: [() => 'Splash!', (n) => `${n} went for a swim. Go full speed off the ramp, and don’t stop on the boards that drop.`],
   stuck: [() => 'Stuck!', (n) => `${n} can’t get going from there. Try it again.`],
 };

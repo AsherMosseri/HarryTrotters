@@ -283,7 +283,7 @@ export function newCar(level, mode = level?.mode || 'normal') {
     w: 0,
     wheels: CAR.anchors.map(([ax, ay]) => ({ x: x + ax, y: y + ay, vx: 0, vy: 0, spin: 0, turn: 0, ground: false, mud: false })),
     // The pet, in its seat to start with (lift: how far it's up off the seat).
-    pet: { x: x + sx, y: y + sy, vx: 0, vy: 0, a: 0, w: 0, seated: true, lift: 0, out: -1 },
+    pet: { x: x + sx, y: y + sy, vx: 0, vy: 0, a: 0, w: 0, seated: true, lift: 0, out: -1, outA: 0 },
     mode,
     H: handling(mode),
     dyn: { saws: [], planks: [] },
@@ -388,6 +388,8 @@ export function step(car, level, input = {}) {
       if (!C.belt && dv > C.rim) {
         P.seated = false;
         P.out = car.t;
+        // How the car sat when the pet came out (for the tip afterwards).
+        P.outA = Math.atan2(Math.sin(car.a), Math.cos(car.a));
         // It tumbles as it goes.
         P.w = car.w + clamp(-ru * 3, -8, 8);
       }
