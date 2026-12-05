@@ -4,6 +4,21 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.5',
+    date: '2026-12-05',
+    title: 'Pick your difficulty, play forever, and hold on to your pet',
+    items: [
+      'Every pet game has six difficulties now: Easy, Normal, Hard, Harder, Way harder and Impossible. Impossible is brutal, but it can be beaten. Your choice is remembered on this device.',
+      'New Infinite mode in every pet game. It starts easy and keeps getting harder for as long as you last.',
+      'Pet Rally has a new car: your pet rides in its own seat and can bounce out on a bad landing, and you’ll see it tumble out. Easy has a seat belt.',
+      '10 new Pet Rally levels (11–20) with seesaws, moving slides, boards that drop, cliffs, ice, mud and wind. Infinite Rally is one endless track, scored in meters.',
+      'Pet Hop’s harder difficulties are faster with smaller gaps, and towers start moving up and down. At Impossible, every one moves.',
+      'Pet Jam’s harder difficulties add faster notes, triplets, chords and tighter timing. Its Infinite is an endless song that changes style and speeds up.',
+      'Every song’s difficulties in Pet Jam are now clearly different, and Match Day’s big screen no longer sits behind the targets.',
+      'A team board for each game, difficulty and Infinite. Old scores count as Normal (Easy bests on Bench Warmup and Night Shift were reset because those songs changed).',
+    ],
+  },
+  {
     version: '3.4',
     date: '2026-12-04',
     title: 'Pet Jam: a sing-off for your pet',
