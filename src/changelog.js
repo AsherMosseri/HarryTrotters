@@ -4,6 +4,19 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7',
+    date: '2026-12-05',
+    title: 'The robot wishlist',
+    items: [
+      'New Wishlist page under Build: add things the team would like for the robot, with a category, why, link, rough price, priority, subteam and a photo.',
+      'Tap “+1 Want this too” on a wish you’d like as well, and tap the number to see who else wants it.',
+      'Browse by category or as one list; filter by category, status, priority, subteam or your own; sort by most wanted, newest, priority or price; and search.',
+      'Team management can approve, order, mark Got it, or say Not now with a reason. You get a notification when that happens to a wish you added.',
+      'Add to Parts turns an approved wish into a part (the vendor is filled in from the link). When the part arrives, the wish shows Got it.',
+      'Team management can add, rename, recolor, reorder and remove Wishlist categories. Wishes in a removed category move to Other.',
+    ],
+  },
+  {
     version: '3.6.2',
     date: '2026-12-05',
     title: 'Media on the drive team',
