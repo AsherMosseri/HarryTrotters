@@ -5872,6 +5872,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 /* Phone tab bar: a theme's own page color at the bottom (it was a white bar on a
    tinted page), with its hairline on top. */
 :root[data-palette] .bottom-nav { background: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+/* With a picture or emoji pattern behind the app, the tab bar is solid page
+   color, so its gray labels stay readable (a picture showing through made them faint). */
+:root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { background: var(--page-end); }
 
 /* Full-screen pop-ups on a phone: the same background as the page (they
    restarted the colors in their own box), and their sticky title bar is the top color. */
