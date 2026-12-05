@@ -21,7 +21,7 @@ import * as K from '../src/petgames/jamSettings.js';
 import * as I from '../functions/shared/petjamInf.js';
 import { MODE_BLURBS, modeLine } from '../functions/shared/petModes.js';
 import { createHash } from 'node:crypto';
-import { allMetrics, metricsText } from './jam-metrics.mjs';
+import { allMetrics, backKind, metricsText, sequenceMetrics } from './jam-metrics.mjs';
 
 const SONGS_BY_ID = Object.fromEntries(J.SONGS.map((s) => [s.id, s]));
 
@@ -300,9 +300,16 @@ for (const s of J.SONGS) {
     );
     ok(c.items === c.player + c.holds && c.max === c.items * J.ITEM_MAX, `${tag}: the most points is 300 for each note and hold end`);
     // The sung line's lanes follow its tune: right going up, left going
-    // down, the same lane on a repeat (unless too quick for one lane).
+    // down, the same lane on a repeat (unless too quick for one lane). Where
+    // the tune runs past the edge of the board the lane may stay (flat), and
+    // a move goes against the tune only to start over: a scale run that has
+    // stepped into the edge starts a new stair two lanes back (a roll), or
+    // the line turns back where the tune breaks (a new bar, a rest, after a
+    // long note). Never anywhere else.
     let good = 0;
     let all = 0;
+    let flat = 0;
+    const stray = [];
     for (const b of L.blocks) {
       if (b.who === 'n') continue;
       const ls = c.notes.filter((n) => n.who === b.who && n.src !== 'harmony' && n.step >= b.start && n.step < b.start + b.bars * 16);
@@ -311,11 +318,14 @@ for (const s of J.SONGS) {
         const dl = Math.sign(ls[i].lane - ls[i - 1].lane);
         all++;
         if (dm === dl || (dm === 0 && ls[i].t - ls[i - 1].t - ls[i - 1].hold < J.MIN_LANE_GAP)) good++;
+        else if (dl === 0) flat++;
+        else if (dm !== 0 && backKind(ls, i) === 'stray') stray.push(`${ls[i].step}`);
       }
     }
     contour.good += good;
     contour.all += all;
-    ok(good / all >= 0.85, `${tag}: the lanes follow the tune (${((100 * good) / all).toFixed(0)}%)`);
+    ok(good / all >= 0.8 && flat / all <= 0.15, `${tag}: the lanes follow the tune (${((100 * good) / all).toFixed(0)}%; ${((100 * flat) / all).toFixed(0)}% stay at an edge)`);
+    ok(!stray.length, `${tag}: never against the tune except a run starting over or a turn back at a break (${stray.slice(0, 4).join(' ')})`);
     // Touches are readable units: every step into or out of one moves one
     // lane the tune's way (a run is a stair, a trill two lanes side by side).
     let units = true;
@@ -412,12 +422,16 @@ ok(J.chartOf(99, 'easy') === null && J.chartOf(1, 'extreme') === null, 'no chart
 // (measured on 3.7.1, before this change).
 {
   const { sum } = allMetrics(J);
-  ok(sum.explained / sum.notes >= 0.95, `intent: at least 95% of notes in the lane their pitch or the tune's move says (${((100 * sum.explained) / sum.notes).toFixed(1)}%; 3.6: 62.9%)`);
+  ok(sum.explained / sum.notes >= 0.97, `intent: at least 97% of notes in the lane their pitch has in the phrase or the tune's move says (${((100 * sum.explained) / sum.notes).toFixed(1)}%; 3.6: 57.3%)`);
   ok(sum.repeats > 0 && sum.repeatsSame === sum.repeats, `intent: every repeated phrase charted exactly the same (${sum.repeatsSame} of ${sum.repeats})`);
   ok(sum.wild === 0, `intent: no 3-lane jumps except on a leap in the tune (${sum.wild}; 3.6: 197)`);
-  ok(sum.flat / sum.moves <= 0.04, `intent: the tune moves and the lane stays on at most 4% of moves (${((100 * sum.flat) / sum.moves).toFixed(1)}%; 3.6: 3.2%)`);
-  console.log(`  intent, all songs and difficulties: ${metricsText(sum)}`);
-  console.log('  (3.6: explained 62.9%, same lane for the same pitch 56.2%, repeats charted the same 100.0%, average lane jump 1.14, 3-lane jumps not on a leap 197, same lane for a new pitch 3.2% of moves)');
+  ok(sum.stray === 0, `intent: no move against the tune except a run starting over or a turn back at a break (${sum.stray}; 3.6: 552)`);
+  ok(sum.dist / sum.moves < 1.14, `intent: smaller lane jumps than 3.6 (${(sum.dist / sum.moves).toFixed(2)}; 3.6: 1.14)`);
+  ok(sum.flat / sum.moves <= 0.06, `intent: the tune moves and the lane stays (at an edge) on at most 6% of moves (${((100 * sum.flat) / sum.moves).toFixed(1)}%; 3.6: 3.2%)`);
+  const seq = sequenceMetrics(J);
+  ok(seq.pairs > 0 && seq.same / seq.pairs >= 0.75, `intent: a bit of tune moved up or down (a sequence) gets the same lane shape (${seq.same} of ${seq.pairs}; 3.6: 6 of 27)`);
+  console.log(`  intent, all songs and difficulties: ${metricsText(sum)}; sequences ${seq.same} of ${seq.pairs} the same shape`);
+  console.log('  (3.6: explained 57.3%, same lane for the same pitch 45.8%, repeats charted the same 100.0%, average lane jump 1.14, 3-lane jumps not on a leap 197, same lane for a new pitch 3.2% of moves, against the tune 9.7% of moves (52 a run starting over, 17 turning back at a break, 552 anywhere else))');
 }
 console.log('  notes for you, per song and difficulty:');
 console.log(`  ${['Song', ...J.DIFFS].join(' | ')}`);

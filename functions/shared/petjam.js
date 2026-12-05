@@ -515,9 +515,15 @@ function makeBand(song) {
 // scale.
 //
 // Lanes come from pitch: in each phrase every pitch has its lane (higher
-// to the right), moves follow the tune (up is right, down is left, a repeat
-// stays, only a real leap crosses the whole board), the same phrase is
-// charted the same way every time, and your answer echoes the rival's call.
+// to the right, never left of a lower one), moves follow the tune (up is
+// right, down is left, a repeat stays, only a real leap crosses the whole
+// board), the same phrase is charted the same way every time, a sequence
+// (the same bit of tune moved up or down) gets the same lane shape, and
+// your answer echoes the rival's call. A tune wider than the four lanes
+// never zigzags: where it runs past the edge it stays in the edge lane, a
+// long scale run starts a new stair two lanes back (a roll), and the line
+// only turns back the other way where the tune breaks (a new bar, a rest,
+// after a long note).
 // If a touch can't be played where its pitch belongs (a lane still busy,
 // too many quick presses in one lane), the touch is dropped: a note is
 // never moved to whatever lane happens to be free.
@@ -726,7 +732,7 @@ function singLine(song, p, chords, who, rules, sps, off, base = null) {
       const parts = T.split === 'snare' ? ['s'] : ['s', 'k'];
       let last = a.step;
       for (let st = a.step + 2; st <= body - 2; st++) {
-        if (st - last < 2 || !hit(st, parts)) continue;
+        if (st - last < 2 || !(hit(st, parts) || st % 8 === 4)) continue;
         add(st, a.degree, 'split', `split:${a.i}`, body);
         last = st;
         if (T.split !== 'all') break;
@@ -758,20 +764,22 @@ const WANT = [0, 1, 1.5, 2, 2.5, 3];
 // fourth or more).
 // unit: a step into or out of a touch, which must read as one: a run is a
 // stair, a trill two lanes side by side, a grace note the lane next door.
-// When a tune runs wider than four lanes it has to turn back somewhere:
-// that costs less at a natural break (a new bar, after a rest, on a leap)
-// and double in the middle of a quick stepwise run (`at`: 'break', 'run' or '').
-function moveCost(dd, dm, dl, gap, unit, at) {
+// When a tune runs wider than four lanes it can stay in the edge lane (the
+// tune moves, the lane doesn't: worse in a quick stepwise run), start a
+// new stair two lanes back in a long scale run (restart: laneLine says when),
+// or turn back against the tune, but only at a break (a new bar, after a
+// rest, after a long note; never on the leap itself). A step is one lane:
+// two lanes for a step cost more. `at`: 'break', 'leap', 'run' or ''.
+function moveCost(dd, dm, dl, gap, unit, at, restart = false) {
   if (unit && Math.abs(dd) === 1 && dl !== dd) return 30;
-  const k = at === 'break' ? 0.75 : at === 'run' ? 2 : 1;
   if (dl === 0) {
     if (gap < MIN_LANE_GAP - 1e-9) return Infinity;
-    return dd === 0 ? 0 : 6 * k;
+    return dd === 0 ? 0 : at === 'run' ? 12 : 6;
   }
   if (Math.abs(dl) === 3 && Math.abs(dm) < 5) return Infinity;
-  if (dd === 0) return 3 + Math.abs(dl);
-  if (Math.sign(dl) !== Math.sign(dd)) return (4 + 1.5 * Math.abs(dl)) * k;
-  return 0.4 * Math.abs(Math.abs(dl) - WANT[Math.min(5, Math.abs(dd))]);
+  if (dd === 0) return 8 + Math.abs(dl);
+  if (Math.sign(dl) !== Math.sign(dd)) return restart ? 5 : at === 'break' ? 5 + 1.5 * Math.abs(dl) : Infinity;
+  return (Math.abs(dd) === 1 ? 2 : 0.4) * Math.abs(Math.abs(dl) - WANT[Math.min(5, Math.abs(dd))]);
 }
 
 // The lanes for one phrase's sung line (each { t, hold, degree, midi,
@@ -780,10 +788,12 @@ function moveCost(dd, dm, dl, gap, unit, at) {
 // phrase sits; from: the call's homes, for an answer), then the cheapest
 // path by moveCost plus a pull to each note's home and, in an answer, to
 // the call's lane at the same spot (echo: { step: { lane, degree, prev } }),
-// and a tiny seeded tie-break. The homes are then each pitch's most used
-// lane, and again until they settle. Returns { lanes, home }, or
+// a pull to a sequence's lane shape (shapes: half bars charted before), and
+// a tiny seeded tie-break. The homes are then the pitch order that keeps
+// most notes in their lane (homesOf), and again until they settle. Returns
+// { lanes, home }, or
 // { dead } (the first note no lane can take) if there is no way at all.
-function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
+function laneLine(notes, { echo = null, from = null, seed = '', center = 0, shapes = null }) {
   const n = notes.length;
   if (!n) return { lanes: [], home: new Map() };
   const degs = [...new Set(notes.map((x) => x.degree))].sort((a, b) => a - b);
@@ -803,27 +813,49 @@ function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
     degs.forEach((d, i) => home.set(d, span > 3 ? Math.round((pos[i] * 3) / span) : base + pos[i]));
     if (from) for (const d of degs) if (from.has(d - shift)) home.set(d, from.get(d - shift));
   }
+  // A sequence: a half bar sung before (in another phrase) with the same
+  // rhythm and steps, moved up or down: its moves again (want: the lane move
+  // into each note, or null).
+  const want = new Array(n).fill(null);
+  if (shapes)
+    for (const u of unitsOf(notes)) {
+      const moves = shapes.get(u.key);
+      if (moves) u.idx.forEach((i, k) => k > 0 && (want[i] = moves[k]));
+    }
   const R = rand01(seed);
   const noise = notes.map(() => [0, 1, 2, 3].map(() => R() * 1e-3));
   const where = notes.map((b, i) => {
     const a = notes[i - 1];
     if (!a) return '';
-    if (b.step % STEPS_PER_BAR === 0 || b.step - (a.step + a.len) >= 2 || Math.abs(b.degree - a.degree) >= 3) return 'break';
+    if (Math.abs(b.degree - a.degree) >= 3) return 'leap';
+    if (b.step % STEPS_PER_BAR === 0 || b.step - (a.step + a.len) >= 2 || a.len >= 4) return 'break';
     return Math.abs(b.degree - a.degree) === 1 && b.step - a.step <= 2 ? 'run' : '';
   });
-  const S = LANES * JACK_MAX;
+  // A scale run that has stepped a lane at a time into the edge of the
+  // board (two such steps) starts a new stair two lanes back (a roll),
+  // instead of piling up in the edge lane. stair: the tune's third step the
+  // same way in a row, with at least one more after it (so the new stair
+  // has two notes or more).
+  const stepAt = (i) => (i > 0 && i < n && where[i] !== 'leap' && Math.abs(notes[i].degree - notes[i - 1].degree) === 1 ? notes[i].degree - notes[i - 1].degree : 0);
+  const stair = notes.map((b, i) => i >= 3 && stepAt(i) !== 0 && [i - 2, i - 1, i + 1].every((k) => stepAt(k) === stepAt(i)));
+  // A path's state: its lane, how many quick presses in a row in it, and
+  // how many one-lane steps with the tune led there (0, 1, 2 or more).
+  const F = 3;
+  const S = LANES * JACK_MAX * F;
+  const laneOf = (st) => Math.floor(st / (JACK_MAX * F));
   const path = () => {
     // (A touch follows the tune first: only a light pull to its home.)
-    const own = (i, l) => (home.get(notes[i].degree) !== l ? (notes[i].key ? 0.5 : 2) : 0) + (echoed[i] && echo[notes[i].step].lane !== l ? 2 : 0) + noise[i][l];
+    const own = (i, l) => (home.get(notes[i].degree) !== l ? (notes[i].key ? 0.5 : 2) : 0) + (echoed[i] && echo[notes[i].step].lane !== l ? 5 : 0) + noise[i][l];
     const cost = [];
     const back = [];
     const first = new Array(S).fill(Infinity);
-    for (let l = 0; l < LANES; l++) first[l * JACK_MAX] = own(0, l);
+    for (let l = 0; l < LANES; l++) first[l * JACK_MAX * F] = own(0, l);
     cost.push(first);
     back.push(new Array(S).fill(-1));
     for (let i = 1; i < n; i++) {
       const a = notes[i - 1];
       const b = notes[i];
+      const dd = b.degree - a.degree;
       const row = new Array(S).fill(Infinity);
       const from = new Array(S).fill(-1);
       const mine = [0, 1, 2, 3].map((l) => own(i, l));
@@ -831,18 +863,21 @@ function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
       for (let ps = 0; ps < S; ps++) {
         const c0 = cost[i - 1][ps];
         if (c0 === Infinity) continue;
-        const pl = Math.floor(ps / JACK_MAX);
-        const run = (ps % JACK_MAX) + 1;
+        const pl = laneOf(ps);
+        const run = (Math.floor(ps / F) % JACK_MAX) + 1;
+        const steps = ps % F;
+        const edge = pl === (dd < 0 ? 0 : LANES - 1);
         for (let l = 0; l < LANES; l++) {
-          const m = moveCost(b.degree - a.degree, b.midi - a.midi, l - pl, gap, !!(a.key || b.key), where[i]);
+          const restart = stair[i] && steps === 2 && edge && Math.abs(l - pl) === 2;
+          const m = moveCost(dd, b.midi - a.midi, l - pl, gap, !!(a.key || b.key), where[i], restart);
           if (m === Infinity) continue;
           let nrun = 1;
-          let c = c0 + m + mine[l];
+          const c = c0 + m + mine[l] + (want[i] != null && l - pl !== want[i] ? 6 : 0);
           if (l === pl && b.t - a.t < JACK_FAST) {
             nrun = run + 1;
             if (nrun > JACK_MAX) continue;
           }
-          const s = l * JACK_MAX + nrun - 1;
+          const s = (l * JACK_MAX + nrun - 1) * F + (Math.abs(dd) === 1 && l - pl === dd ? Math.min(2, steps + 1) : 0);
           if (c < row[s]) {
             row[s] = c;
             from[s] = ps;
@@ -857,7 +892,7 @@ function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
     for (let k = 1; k < S; k++) if (cost[n - 1][k] < cost[n - 1][s]) s = k;
     const lanes = new Array(n);
     for (let i = n - 1; i >= 0; i--) {
-      lanes[i] = Math.floor(s / JACK_MAX);
+      lanes[i] = laneOf(s);
       s = back[i][s];
     }
     return lanes;
@@ -872,17 +907,58 @@ function laneLine(notes, { echo = null, from = null, seed = '', center = 0 }) {
   }
   return { lanes, home: homesOf(notes, lanes) };
 }
-// Each pitch's most used lane (the first one it had, on a tie).
+// A phrase's sung line in half bars of three notes or more (in order):
+// { key (the rhythm and the steps between the notes), idx (their places) }.
+function unitsOf(notes) {
+  const by = new Map();
+  notes.forEach((x, i) => {
+    const h = Math.floor(x.step / 8);
+    if (!by.has(h)) by.set(h, []);
+    by.get(h).push(i);
+  });
+  const out = [];
+  for (const [h, idx] of by) {
+    if (idx.length < 3) continue;
+    const key = idx.map((i, k) => `${round6(notes[i].step - h * 8)}:${notes[i].len}:${k ? notes[i].degree - notes[idx[k - 1]].degree : ''}`).join(',');
+    out.push({ key, idx });
+  }
+  return out;
+}
+
+// Each pitch's home lane: in pitch order (a higher pitch never left of a
+// lower one), the order that keeps the most notes where they are (on a
+// tie, the lane a pitch had first).
 function homesOf(notes, lanes) {
   const count = new Map();
   notes.forEach((x, i) => {
     if (!count.has(x.degree)) count.set(x.degree, { c: [0, 0, 0, 0], first: lanes[i] });
     count.get(x.degree).c[lanes[i]]++;
   });
+  // In pitch order (a higher pitch never left of a lower one): the order
+  // that keeps the most notes in their lane.
+  const degs = [...count.keys()].sort((a, b) => a - b);
+  const score = (d, l) => {
+    const { c, first } = count.get(d);
+    return c[l] * 4 + (l === first ? 1 : 0);
+  };
+  const best = degs.map(() => new Array(LANES).fill(-Infinity));
+  const back = degs.map(() => new Array(LANES).fill(-1));
+  degs.forEach((d, i) => {
+    for (let l = 0; l < LANES; l++) {
+      if (i === 0) best[0][l] = score(d, l);
+      else
+        for (let pl = 0; pl <= l; pl++)
+          if (best[i - 1][pl] + score(d, l) > best[i][l]) {
+            best[i][l] = best[i - 1][pl] + score(d, l);
+            back[i][l] = pl;
+          }
+    }
+  });
   const out = new Map();
-  for (const [d, { c, first }] of count) {
-    const top = Math.max(...c);
-    out.set(d, c[first] === top ? first : c.indexOf(top));
+  let l = best[degs.length - 1].indexOf(Math.max(...best[degs.length - 1]));
+  for (let i = degs.length - 1; i >= 0; i--) {
+    out.set(degs[i], l);
+    l = back[i][l];
   }
   return out;
 }
@@ -917,7 +993,7 @@ function clashOf(notes, most) {
 // lanes, then the harmonies. Steps and times from the phrase's start.
 // echo/from: the call's lanes and homes (for an answer); center: the
 // song's middle pitch (a degree). Returns { notes, home }.
-function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, center }) {
+function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, center, shapes }) {
   const p = parsePhrase(song, song.phrases[phrase]);
   const T = TOUCHES[rules.level];
   const crash = CRASH_STYLES.includes(song.style);
@@ -930,7 +1006,7 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
   };
   for (let round = 0; round < 200; round++) {
     const tune = timed(singLine(song, p, chords, who, rules, sps, off));
-    const alone = laneLine(tune, { echo, from, seed, center });
+    const alone = laneLine(tune, { echo, from, seed, center, shapes });
     if (!alone.lanes) {
       off.add(`merge:${tune[alone.dead].mi}`);
       continue;
@@ -938,7 +1014,7 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
     const base = new Map(tune.map((x, i) => [x.mi, alone.lanes[i]]));
     const line = singLine(song, p, chords, who, rules, sps, off, base);
     const notes = timed(line);
-    const { lanes, home, dead } = laneLine(notes, { echo, from, seed, center });
+    const { lanes, home, dead } = laneLine(notes, { echo, from, seed, center, shapes });
     if (!lanes) {
       // No lane at all for a note (not seen in the songs): leave out its
       // touch, or sing that tune note as part of the one before.
@@ -1058,6 +1134,8 @@ function buildChart(song, diff, rules, salt) {
     if (b.who === 'p' && a?.who === 'r' && !(b.phrase in echoOf)) echoOf[b.phrase] = a;
   });
   const memo = new Map();
+  // Each singer's half bars charted so far, as lane moves (for sequences).
+  const shapes = { p: new Map(), r: new Map() };
   const phraseFor = (who, phrase, chords) => {
     const key = `${who}:${phrase}:${chords.join()}`;
     if (memo.has(key)) return memo.get(key);
@@ -1075,8 +1153,10 @@ function buildChart(song, diff, rules, salt) {
       }
       from = c.home;
     }
-    const out = chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, center, seed: `${song.phrases[phrase]}:${diff}${salt}` });
+    const out = chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, center, shapes: shapes[who], seed: `${song.phrases[phrase]}:${diff}${salt}` });
     memo.set(key, out);
+    const line = out.notes.filter((x) => x.src !== 'harmony');
+    for (const u of unitsOf(line)) if (!shapes[who].has(u.key)) shapes[who].set(u.key, u.idx.map((i, k) => (k ? line[i].lane - line[u.idx[k - 1]].lane : 0)));
     return out;
   };
   const notes = [];
