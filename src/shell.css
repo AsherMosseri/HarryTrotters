@@ -5909,6 +5909,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
     background: var(--top); pointer-events: none;
   }
   :root[data-demo] .shell-main::before { display: none; }
+  /* Pop-ups dim the page but not that top band, which the strip (never dimmed) is part of. */
+  html:not(.kb-open) .panel-backdrop { background: linear-gradient(to bottom, transparent var(--band-h), rgb(10 12 20 / 40%) var(--band-h)); }
+  html:not(.kb-open) .studio-backdrop { background: linear-gradient(to bottom, transparent var(--band-h), rgb(10 12 20 / 12%) var(--band-h)); }
   /* A pet game fills the screen: the status bar above it is the top color, not the strip over the game's sky. */
   .panel-backdrop.center > .dialog.pg-dialog.playing { position: relative; }
   .panel-backdrop.center > .dialog.pg-dialog.playing::before {
