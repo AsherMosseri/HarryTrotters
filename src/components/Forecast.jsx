@@ -172,7 +172,7 @@ const HELP = {
   ],
   predict: [
     'Predicted score and win chance',
-    'An alliance’s predicted score is its teams’ OPRs added up: this event’s OPR once a team has played 4 matches here, before that its season OPR. The win chance is how often an alliance that far ahead on paper wins, given how much matches swing (measured from this event once 8 matches are played). 70% still loses 3 times in 10, so it’s a guide, not a promise.',
+    'An alliance’s predicted score is its teams’ OPRs added up: this event’s OPR once a team has played 4 matches here, before that its season OPR. When FTCScout is behind or not answering, the app works out this event’s OPR itself from the official scores. The win chance is how often an alliance that far ahead on paper wins, given how much matches swing (measured from this event once 8 matches are played). 70% still loses 3 times in 10, so it’s a guide, not a promise.',
   ],
   parts: [
     'The score by part',
@@ -184,7 +184,7 @@ const HELP = {
   ],
   updates: [
     'Where it comes from and when it updates',
-    'Schedules, scores and places come from FTC Events; season stats and OPR from FTCScout. In competition mode they update by themselves: FTC Events every 3 minutes, FTCScout every 15 to 30 minutes. Our official scores go into the match log on their own; a score typed in by hand always wins.',
+    'Schedules, scores and places come from FTC Events; season stats and OPR from FTCScout, and this event’s OPR also from the official scores (so predictions work even when FTCScout is slow). In competition mode they update by themselves: FTC Events every 3 minutes, FTCScout every 15 to 30 minutes. Our official scores go into the match log on their own; a score typed in by hand always wins.',
   ],
 };
 

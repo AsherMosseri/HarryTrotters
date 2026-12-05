@@ -23,12 +23,12 @@ async function ask(query) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'ftc-team-app (team stats)' },
       body: JSON.stringify({ query }),
-      signal: AbortSignal.timeout(45000),
+      signal: AbortSignal.timeout(25000),
     });
   } catch (e) {
     const slow = /abort|timeout/i.test(`${e?.name} ${e?.message}`);
     logger.warn('ftcscout fetch', e?.name, e?.message);
-    return { why: slow ? 'FTCScout took too long to answer.' : `Couldn’t reach FTCScout (${String(e?.cause?.code || e?.message || 'no connection').slice(0, 60)}).` };
+    return { why: slow ? 'FTCScout isn’t answering right now (predictions use this event’s official scores meanwhile).' : `Couldn’t reach FTCScout (${String(e?.cause?.code || e?.message || 'no connection').slice(0, 60)}).` };
   }
   const text = await res.text().catch(() => '');
   let body = null;

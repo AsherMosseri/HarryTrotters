@@ -4,6 +4,16 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.12',
+    date: '2026-12-05',
+    title: 'Win chances without FTCScout',
+    items: [
+      'Win chances, predicted scores and strategy now work even when FTCScout is slow or down: the app works out each team’s OPR at this event from the official scores it already pulls every 3 minutes.',
+      'Teams FTCScout doesn’t have yet get an OPR from this event too, and the Rankings list shows it.',
+      'When FTCScout isn’t answering, the app gives up sooner and says so plainly.',
+    ],
+  },
+  {
     version: '3.7.11',
     date: '2026-12-05',
     title: 'FTCScout stats come through',

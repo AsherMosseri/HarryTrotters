@@ -39,7 +39,7 @@ import {
   TEAM_NUMBER,
   seasonOf,
 } from '../../../functions/shared/matches.js';
-import { predictMatch, spreadOf, tipsFor, pctOf } from '../../../functions/shared/forecast.js';
+import { predictMatch, spreadOf, tipsFor, pctOf, withEventOpr } from '../../../functions/shared/forecast.js';
 import { Explain, PartsTable, Record, Tips, WinBar } from '../Forecast.jsx';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -520,7 +520,7 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, 
         <WinBar pred={pred} side={side} />
       ) : (
         <p className="muted small">
-          No prediction yet: it needs FTCScout stats for these teams. They’re fetched by themselves every few minutes in competition mode, or tap a team to get its stats now.
+          No prediction yet: it needs stats for these teams. They come from this event’s official scores once a few matches are played, or from FTCScout (fetched by themselves in competition mode, or tap a team).
           {statsWhy ? ` Last try: ${statsWhy}` : ''}
         </p>
       )}
@@ -1237,7 +1237,9 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   const ranksAt = settings.scoutSyncedAt || 0;
   // Predictions from everyone's OPR (shared/forecast.js). The spread of real
   // results around them is measured once from the event's played matches.
-  const index = statsIndex?.teams || null;
+  // FTCScout's numbers, plus OPR worked out from this event's official scores
+  // where FTCScout is behind (or not answering).
+  const index = useMemo(() => withEventOpr(statsIndex?.teams || null, eventList, event.code), [statsIndex, eventList, event.code]);
   const spread = useMemo(() => (index ? spreadOf(eventList, index, event.code) || 0 : 0), [index, eventList, event.code]);
   // Cached: the screen redraws every second, the stats only every few minutes.
   const predCache = useMemo(() => new Map(), [index, eventList, event.code, spread]);
@@ -1432,7 +1434,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           now={Math.floor(now / 60000) * 60000}
           ranksAt={ranksAt}
           pulled={eventList.length && eventDoc?.matches?.length ? eventDoc.syncedAt : 0}
-          index={statsIndex?.teams}
+          index={index}
           lastAsk={statsIndex?.lastAsk}
           predFor={predFor}
           isManager={isManager}

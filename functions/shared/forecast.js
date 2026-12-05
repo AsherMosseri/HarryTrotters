@@ -28,11 +28,95 @@ export function powerOf(line, event = '') {
     const auto = num(here.auto);
     const dc = num(here.dc);
     // The event OPR has no endgame part; it's what's left of the total.
-    const eg = auto != null && dc != null ? Math.max(0, here.tot - auto - dc) : null;
+    const eg = num(here.eg) != null ? num(here.eg) : auto != null && dc != null ? Math.max(0, here.tot - auto - dc) : null;
     return { tot: here.tot, auto, dc, eg, from: 'event', n: here.n };
   }
   if (num(line.opr) == null) return null;
   return { tot: num(line.opr), auto: num(line.auto), dc: num(line.dc), eg: num(line.eg), from: 'season', n: null };
+}
+
+// OPR worked out here from the event's own official scores (the matches the
+// app pulls from FTC Events), for when FTCScout is slow or hasn't caught up.
+// Least squares over every played qualification alliance, penalty points left
+// out, pulled a little toward an even share of the average alliance score so
+// a team with few matches doesn't swing wildly.
+// { [team]: { tot, auto, dc, eg, n } }; dc and eg only when every match had
+// its parts (eg only when FTC Events split the endgame out of teleop).
+export function eventOprOf(list) {
+  const rows = [];
+  for (const m of list || []) {
+    if (!m?.score || !(m.red?.length && m.blue?.length) || (m.level && m.level !== 'qual')) continue;
+    for (const c of ['red', 'blue']) {
+      const p = m.score.parts?.[c];
+      const foul = p?.foul || 0;
+      const tot = num(m.score[c]);
+      if (tot == null) continue;
+      rows.push({ teams: m[c].map(Number), tot: tot - foul, auto: p ? p.auto : null, dc: p ? p.teleop : null, eg: p ? p.endgame ?? null : null });
+    }
+  }
+  if (rows.length < 4) return {};
+  const teams = [...new Set(rows.flatMap((r) => r.teams))];
+  const at = new Map(teams.map((n, i) => [n, i]));
+  const k = teams.length;
+  const per = rows.reduce((s, r) => s + r.teams.length, 0) / rows.length;
+  const LAMBDA = 1;
+  // (AᵀA + λI) x = Aᵀb + λ·prior, for each part.
+  const ata = Array.from({ length: k }, () => new Array(k).fill(0));
+  const played = new Array(k).fill(0);
+  for (const r of rows)
+    for (const a of r.teams) {
+      played[at.get(a)]++;
+      for (const b of r.teams) ata[at.get(a)][at.get(b)]++;
+    }
+  for (let i = 0; i < k; i++) ata[i][i] += LAMBDA;
+  const solve = (key) => {
+    if (rows.some((r) => r[key] == null)) return null;
+    const avg = rows.reduce((s, r) => s + r[key], 0) / rows.length / per;
+    const rhs = new Array(k).fill(LAMBDA * avg);
+    for (const r of rows) for (const a of r.teams) rhs[at.get(a)] += r[key];
+    // Gaussian elimination (the matrix is symmetric and positive definite).
+    const m = ata.map((row, i) => [...row, rhs[i]]);
+    for (let c = 0; c < k; c++) {
+      const piv = m[c][c];
+      for (let j = c; j <= k; j++) m[c][j] /= piv;
+      for (let i = 0; i < k; i++) {
+        if (i === c || !m[i][c]) continue;
+        const f = m[i][c];
+        for (let j = c; j <= k; j++) m[i][j] -= f * m[c][j];
+      }
+    }
+    return m.map((row) => row[k]);
+  };
+  const tot = solve('tot');
+  const auto = solve('auto');
+  const dc = solve('dc');
+  const eg = solve('eg');
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const out = {};
+  teams.forEach((n, i) => {
+    out[n] = { tot: r1(tot[i]), auto: auto ? r1(auto[i]) : null, dc: dc ? r1(dc[i]) : null, eg: eg ? r1(eg[i]) : null, n: played[i] };
+  });
+  return out;
+}
+
+// The stats index with this event's own OPR filled in where FTCScout has
+// nothing newer for a team here (or nothing at all), marked own: true.
+export function withEventOpr(index, list, event) {
+  const own = eventOprOf(list);
+  if (!event || !Object.keys(own).length) return index;
+  const out = { ...(index || {}) };
+  for (const [n, o] of Object.entries(own)) {
+    const line = out[n] || {};
+    const have = line.ev?.[event];
+    if (have && (have.n || 0) >= o.n) continue;
+    out[n] = {
+      ...line,
+      // A team FTCScout doesn't know yet: this event is its season so far.
+      ...(num(line.opr) == null ? { opr: o.tot, auto: o.auto, dc: o.dc, eg: o.eg, own: true } : {}),
+      ev: { ...(line.ev || {}), [event]: { ...o, own: true } },
+    };
+  }
+  return out;
 }
 
 // The standard normal curve's share below z (for the win chance).
@@ -205,6 +289,6 @@ export function tipsFor(pred, side, { us = TEAM_NUMBER, names = new Map() } = {}
     tips.push({ kind: 'partner', title: 'We’re the big scorer', text: `We score about ${round(me.power.tot)} to ${name(partner.n)}’s ${round(partner.power.tot)}. Plan with them so they don’t get in our way.` });
 
   if (pred.guessed.length)
-    tips.push({ kind: 'data', title: 'Rough guess', text: `FTCScout has no stats yet for ${pred.guessed.join(', ')}, so ${pred.guessed.length === 1 ? 'it counts' : 'they count'} as a typical team here.` });
+    tips.push({ kind: 'data', title: 'Rough guess', text: `No stats yet for ${pred.guessed.join(', ')}, so ${pred.guessed.length === 1 ? 'it counts' : 'they count'} as a typical team here.` });
   return tips;
 }
