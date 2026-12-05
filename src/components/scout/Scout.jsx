@@ -192,7 +192,7 @@ function Teams({ rows, settings, isManager, event, api, onOpen, onAdd }) {
       <div className="sc-bar">
         <label className="sc-search">
           <Icon name="search" size={16} />
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number or name" inputMode="search" aria-label="Find a team" />
+          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number or name" inputMode="search" aria-label="Find a team" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
         <div className="segmented sc-sorts kb-fold" role="radiogroup" aria-label="Sort by">
           {SORTS.map(([id, label]) => (

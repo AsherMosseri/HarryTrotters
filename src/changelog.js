@@ -4,6 +4,15 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.10',
+    date: '2026-12-05',
+    title: 'Searching rankings and matches',
+    items: [
+      'Searching in Rankings & all matches on a phone: the title and search box stay on screen above the keyboard, and the results get all the room left.',
+      'No more autocorrect or capital letters in team searches, typing stays quick, and the keyboard’s Search key closes it so you can see the results.',
+    ],
+  },
+  {
     version: '3.7.9',
     date: '2026-12-05',
     title: 'Pull from FTC Events works again',

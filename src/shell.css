@@ -6094,3 +6094,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .pm-next-odds b, .pm-next-odds .mono { color: #fff; }
 .pm-next-odds:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .pm-auto-note { flex-basis: 100%; margin: 0; }
+/* With the keyboard up a sheet fits above it (keyboard.js): no minimum height may push its top (title, search) off the screen. */
+html.kb-open .sheet { min-height: 0; }
+.sc-search input[type='search'] { -webkit-appearance: none; appearance: none; }
+/* Searching with the keyboard up: all the room above it goes to the results. */
+html.kb-open .sheet.pm-event { max-height: calc(var(--vvh) - 6px); }
+html.kb-open .pm-event .explain:not(.open) { display: none; }

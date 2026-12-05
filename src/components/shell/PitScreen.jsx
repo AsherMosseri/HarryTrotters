@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -553,7 +553,7 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, 
   );
 }
 
-function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, predFor, isManager, api, onTeam, onClose }) {
+function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, predFor, isManager, api, onTeam, onClose }) {
   const [busy, setBusy] = useState({ on: false, text: '' });
   const getAll = async () => {
     setBusy({ on: true, text: '' });
@@ -566,15 +566,17 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, in
   };
   const [tab, setTab] = useState(start.tab || 'ranks');
   const [q, setQ] = useState(start.q || '');
+  // The box answers every key at once; the lists catch up a beat later.
+  const qList = useDeferredValue(q);
   const names = useMemo(() => new Map([...teamInfo].map(([n, t]) => [n, t.name || ''])), [teamInfo]);
-  const text = q.trim().toLowerCase().replace(/^#/, '');
+  const text = qList.trim().toLowerCase().replace(/^#/, '');
   const ranks = useMemo(() => {
     const all = [...teamInfo.values()].filter((t) => !eventCode || !t.event || t.event === eventCode);
     return all
       .filter((t) => !text || String(t.number).startsWith(text) || (t.name || '').toLowerCase().includes(text))
       .sort((a, b) => (a.rank?.rank || 9999) - (b.rank?.rank || 9999) || a.number - b.number);
   }, [teamInfo, eventCode, text]);
-  const shown = useMemo(() => sortMatches(searchEventMatches(list, q, names)), [list, q, names]);
+  const shown = useMemo(() => sortMatches(searchEventMatches(list, qList, names)), [list, qList, names]);
   const hit = (n) => text && /^\d+$/.test(text) && String(n).startsWith(text);
   const team = (n) => (
     <span key={n} className={`pm-em-team mono${n === TEAM_NUMBER ? ' us' : ''}${hit(n) ? ' hit' : ''}`} title={names.get(n) || ''}>
@@ -587,7 +589,7 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, in
       <div className="pm-event-bar">
         <label className="sc-search">
           <Icon name="search" size={16} />
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Team number, name, or Q14" inputMode="search" aria-label="Search teams and matches" />
+          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Team number, name, or Q14" inputMode="search" aria-label="Search teams and matches" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
         </label>
         <div className="segmented" role="tablist" aria-label="Show">
           {[
@@ -692,6 +694,9 @@ function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, in
     </Sheet>
   );
 }
+
+// Drawn again only when what it shows changes (not on the pit screen's every-second tick), so typing in its search stays quick.
+const EventSheet = memo(EventSheetBody);
 
 function TeamSheet({ number, info, api, eventCode, onHere, onClose }) {
   return (
@@ -1213,6 +1218,8 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
     return full.length ? withDelay(full, settings, today) : ours.map(asEventLine);
   }, [eventDoc, event.code, settings.compDelay, today, ours]);
   const [sheet, setSheet] = useState(null); // { match, edit }, { event: { tab, q } } or { team }
+  const openTeam = useCallback((n) => setSheet({ team: n }), []);
+  const closeSheet = useCallback(() => setSheet(null), []);
   // Every team's OPR and record from FTCScout, for the rankings list.
   const [statsIndex, setStatsIndex] = useState(null);
   useEffect(() => api.subscribeTeamStatsIndex?.(seasonOf(Date.now()), setStatsIndex), [api]);
@@ -1223,12 +1230,15 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   const spread = useMemo(() => (index ? spreadOf(eventList, index, event.code) || 0 : 0), [index, eventList, event.code]);
   // Cached: the screen redraws every second, the stats only every few minutes.
   const predCache = useMemo(() => new Map(), [index, eventList, event.code, spread]);
-  const predFor = (sides) => {
-    if (!index) return null;
-    const key = `${(sides.red || []).join(',')}|${(sides.blue || []).join(',')}`;
-    if (!predCache.has(key)) predCache.set(key, predictMatch(sides, index, { event: event.code, list: eventList, spread }));
-    return predCache.get(key);
-  };
+  const predFor = useCallback(
+    (sides) => {
+      if (!index) return null;
+      const key = `${(sides.red || []).join(',')}|${(sides.blue || []).join(',')}`;
+      if (!predCache.has(key)) predCache.set(key, predictMatch(sides, index, { event: event.code, list: eventList, spread }));
+      return predCache.get(key);
+    },
+    [predCache],
+  );
   const sidesFor = (m) => sidesOf(m, eventList.find((x) => x.label === m.label && (x.red?.length || x.blue?.length)));
   const chanceOf = (m) => {
     if (m.ours || m.score || m.done || !m.alliance || (m.time && m.time + MATCH_WINDOW < now)) return null;
@@ -1407,15 +1417,15 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           list={eventList}
           teamInfo={teamInfo}
           eventCode={event.code}
-          now={now}
+          now={Math.floor(now / 60000) * 60000}
           ranksAt={ranksAt}
           pulled={eventList.length && eventDoc?.matches?.length ? eventDoc.syncedAt : 0}
           index={statsIndex?.teams}
           predFor={predFor}
           isManager={isManager}
           api={api}
-          onTeam={(n) => setSheet({ team: n })}
-          onClose={() => setSheet(null)}
+          onTeam={openTeam}
+          onClose={closeSheet}
         />
       )}
       {sheet?.team && (
