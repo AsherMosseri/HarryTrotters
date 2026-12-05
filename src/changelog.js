@@ -4,6 +4,18 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.8',
+    date: '2026-12-05',
+    title: 'Win chances, strategy, and scores by themselves',
+    items: [
+      'Every match not played yet shows each alliance’s chance to win and its predicted score, split into auto, teleop and endgame (from FTCScout’s stats).',
+      'Our matches show our chance to win, and tapping one gives strategy tips: play it safe, offense or defense, and what to watch in auto and endgame.',
+      'Played matches show the real score by part (auto, teleop, endgame, penalty points) next to the prediction.',
+      'In competition mode, schedules, scores and places update by themselves every 3 minutes, and our official score goes into the match log on its own. Anything typed in by hand wins.',
+      'Records now say W-L-T (wins, losses, ties) right where they show, and “How to read this” explains every number.',
+    ],
+  },
+  {
     version: '3.7.7',
     date: '2026-12-05',
     title: 'Pet Jam: play what they sing',

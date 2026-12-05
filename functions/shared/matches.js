@@ -140,13 +140,70 @@ export function searchEventMatches(list, query, names = new Map()) {
   });
 }
 
-// A played match from FTC Events: the label it belongs to and the final scores.
+// A played match from FTC Events: the label it belongs to and the final
+// scores, with each side's parts when FTC Events gives them (auto, teleop,
+// and foul: the penalty points the other side gave it). Teleop here is
+// what's left of the final score, so it includes endgame until endgameOf
+// splits that out.
 export function scoreOf(m) {
   const level = levelOf(m.tournamentLevel);
   const number = Number(m.matchNumber) || 0;
   const label = matchLabel(level, number, level === 'playoff' ? Number(m.series) || 0 : 0);
   if (m.scoreRedFinal == null && m.scoreBlueFinal == null) return null;
-  return { label, score: { red: Number(m.scoreRedFinal) || 0, blue: Number(m.scoreBlueFinal) || 0 } };
+  const score = { red: Number(m.scoreRedFinal) || 0, blue: Number(m.scoreBlueFinal) || 0 };
+  const part = (C) => {
+    const auto = m[`score${C}Auto`];
+    const foul = m[`score${C}Foul`];
+    if (auto == null || foul == null || !Number.isFinite(Number(auto)) || !Number.isFinite(Number(foul))) return null;
+    const teleop = score[C.toLowerCase()] - Number(auto) - Number(foul);
+    return teleop >= 0 ? { auto: Number(auto), teleop, foul: Number(foul) } : null;
+  };
+  const red = part('Red');
+  const blue = part('Blue');
+  return { label, score: red && blue ? { ...score, parts: { red, blue } } : score };
+}
+
+// FTC Events' detailed scores (/scores/{event}/{level}) name their parts
+// differently every season; the endgame total is the biggest number whose
+// name says endgame and points. { label, red, blue } (null when not found).
+export function endgameOf(entry) {
+  if (!entry) return null;
+  const level = levelOf(entry.matchLevel || entry.tournamentLevel);
+  const number = Number(entry.matchNumber) || 0;
+  const label = matchLabel(level, number, level === 'playoff' ? Number(entry.matchSeries ?? entry.series) || 0 : 0);
+  const side = (c) => {
+    const a = (entry.alliances || []).find((x) => String(x.alliance || '').toLowerCase() === c);
+    if (!a) return null;
+    const v = Object.entries(a)
+      .filter(([k, x]) => /end_?game/i.test(k) && /points$/i.test(k) && Number.isFinite(x))
+      .map(([, x]) => x);
+    return v.length ? Math.max(...v) : null;
+  };
+  return { label, red: side('red'), blue: side('blue') };
+}
+
+// The endgame split out of teleop, when it fits (never more than teleop).
+export function withEndgame(score, eg) {
+  if (!score?.parts || !eg) return score;
+  const parts = { ...score.parts };
+  for (const c of ['red', 'blue']) {
+    const e = eg[c];
+    if (parts[c] && e != null && e >= 0 && e <= parts[c].teleop) parts[c] = { ...parts[c], teleop: parts[c].teleop - e, endgame: e };
+  }
+  return { ...score, parts };
+}
+
+// Our side of an official score, for the match log: { auto, teleop,
+// endgame, foul, total (without the fouls), result }. Endgame stays in
+// teleop (joined) when FTC Events didn't split it out.
+export function officialOurs(score, alliance) {
+  if (!score?.parts || (alliance !== 'red' && alliance !== 'blue')) return null;
+  const p = score.parts[alliance];
+  const other = alliance === 'red' ? 'blue' : 'red';
+  if (!p) return null;
+  const endgame = p.endgame ?? 0;
+  const result = score[alliance] > score[other] ? 'win' : score[alliance] < score[other] ? 'loss' : 'tie';
+  return { auto: p.auto, teleop: p.teleop, endgame, foul: p.foul, total: p.auto + p.teleop + endgame, joined: p.endgame == null, result };
 }
 
 // Our line in the event's rankings.

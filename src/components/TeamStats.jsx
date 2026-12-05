@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { ftcScoutTeamUrl, pointsOf, recordOf } from '../../functions/shared/teamStats.js';
 import { TEAM_NUMBER } from '../../functions/shared/matches.js';
+import { Explain, Record } from './Forecast.jsx';
 
 // A team's season from FTCScout (functions/shared/teamStats.js): win share,
 // OPR with its world rank, every event (place, record, OPR) and every match
@@ -64,7 +65,15 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
         <div className="ts-tile big">
           <span className="ts-k">Won this season</span>
           <span className="ts-v mono">{rec ? `${rec.pct}%` : '–'}</span>
-          <span className="ts-s mono">{rec ? `${rec.w}-${rec.l}-${rec.t} in ${rec.played}` : 'No matches yet'}</span>
+          <span className="ts-s">
+            {rec ? (
+              <>
+                <Record w={rec.w} l={rec.l} t={rec.t} /> in {rec.played}
+              </>
+            ) : (
+              'No matches yet'
+            )}
+          </span>
         </div>
         <div className="ts-tile big">
           <span className="ts-k">OPR</span>
@@ -90,13 +99,14 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
           <div className="ts-tile">
             <span className="ts-k">Won here</span>
             <span className="ts-v mono">{here.pct}%</span>
-            <span className="ts-s mono">
-              {here.w}-{here.l}-{here.t}
+            <span className="ts-s">
+              <Record w={here.w} l={here.l} t={here.t} />
             </span>
           </div>
         )}
       </div>
-      <p className="muted small">OPR: about how many points they add to an alliance, from their scores. Win share counts ties as half.</p>
+      <p className="muted small">OPR: about how many points they add to an alliance, from their scores. Won: the share of matches their alliance won (a tie counts as half). W-L-T: wins, losses, ties.</p>
+      <Explain topics={['won', 'record', 'opr', 'rank', 'updates']} />
 
       {(stats.events || []).length > 0 && (
         <section className="ts-sec">
@@ -113,7 +123,7 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
                 </span>
                 {e.rank ? (
                   <span className="ts-ev-stats mono">
-                    <b>#{e.rank}</b> {e.wins}-{e.losses}-{e.ties}
+                    <b>#{e.rank}</b> <Record w={e.wins} l={e.losses} t={e.ties} />
                     <span className="muted"> · OPR {pts(e.opr?.tot)}</span>
                   </span>
                 ) : (
@@ -131,7 +141,9 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
           <ul className="ts-matches">
             {shown.map((m, i) => (
               <li key={`${m.event}-${m.label}-${i}`}>
-                <span className={`ts-res ${m.result}`}>{m.result}</span>
+                <span className={`ts-res ${m.result}`} title={{ W: 'Won', L: 'Lost', T: 'Tie' }[m.result]}>
+                  {m.result}
+                </span>
                 <span className="ts-m-main">
                   <span className="mono">
                     {m.event} {m.label}

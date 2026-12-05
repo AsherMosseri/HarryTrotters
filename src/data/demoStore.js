@@ -1275,7 +1275,22 @@ function demoEventMatches() {
     }
     const time = m ? m.time : timeOf(n);
     const played = m ? !!m.ours : time + 8 * 60000 < now;
-    const score = played ? (m?.ours ? (m.alliance === 'blue' ? { red: 88, blue: m.ours.total } : { red: m.ours.total, blue: 88 }) : { red: 60 + ((n * 37) % 70), blue: 55 + ((n * 53) % 75) }) : null;
+    // Scores in line with the demo teams' made-up OPRs, split into parts like FTC Events'.
+    const skillOf = (t) => 25 + (t % 89) * 0.6 + ((t * 7919) % 23);
+    const sideScore = (list, k) => {
+      const np = Math.max(12, Math.round(list.reduce((sum, t) => sum + skillOf(t) * 0.9 + 8, 0) + (((n * 7919 + k * 104729) % 41) - 20)));
+      const auto = Math.round(np * 0.36);
+      const endgame = Math.min(np - auto, 8 * list.length + ((n + k) % 3) * 3);
+      const foul = (n + k) % 4 === 0 ? 5 * (1 + ((n + k) % 3)) : 0;
+      return { total: np + foul, parts: { auto, teleop: np - auto - endgame, endgame, foul } };
+    };
+    const oursOf = (o) => ({ total: o.total, parts: { auto: o.auto || 0, teleop: o.teleop || 0, endgame: o.endgame || 0, foul: 0 } });
+    const them88 = { total: 88, parts: { auto: 30, teleop: 46, endgame: 12, foul: 0 } };
+    let score = null;
+    if (played) {
+      const [r, b] = m?.ours ? (m.alliance === 'blue' ? [them88, oursOf(m.ours)] : [oursOf(m.ours), them88]) : [sideScore(red, 1), sideScore(blue, 2)];
+      score = { red: r.total, blue: b.total, parts: { red: r.parts, blue: b.parts } };
+    }
     matches.push({ label: `Q${n}`, level: 'qual', number: n, time, field: String(1 + (n % 2)), red, blue, score });
   }
   return { event: DEMO_EVENT, matches, syncedAt: now - 20 * 60000 };

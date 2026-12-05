@@ -71,7 +71,7 @@ eq(recordOf(s), { w: 1, l: 1, t: 1, played: 3, pct: 50 }, 'record: the season (a
 eq(recordOf(s, { event: 'USNJQ2' }), { w: 1, l: 1, t: 0, played: 2, pct: 50 }, 'record: one event');
 eq(recordOf({ matches: [] }), null, 'record: nothing played');
 eq(pointsOf(s), { for: 75, against: 77, high: 95 }, 'points: average for and against, best');
-eq(summaryOf(s), { name: 'Byte Force', opr: 85.4, oprRank: 120, w: 1, l: 1, t: 1, pct: 50 }, 'summary: the line for lists');
+eq(summaryOf(s), { name: 'Byte Force', opr: 85.4, oprRank: 120, auto: 30.2, dc: 50, eg: 5.1, ev: { USNJL1: { tot: 60, auto: 20, dc: 40, n: 5 }, USNJQ2: { tot: 88, auto: 31, dc: 52, n: 5 } }, w: 1, l: 1, t: 1, pct: 50 }, 'summary: the line for lists and predictions');
 eq(statsFromScout(null, 2026), null, 'team: FTCScout doesn\'t know them');
 eq(statsFromScout({ number: 5, quickStats: null, events: [] }, 2026).quick, null, 'team: no season yet');
 

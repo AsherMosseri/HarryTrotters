@@ -177,5 +177,5 @@ export function rankingFromApi(r) {
 export function rankText(rank) {
   if (!rank || !rank.rank) return '';
   const rp = Number.isInteger(rank.rp) ? rank.rp : Math.round(rank.rp * 100) / 100;
-  return `#${rank.rank} · ${rank.wins}-${rank.losses}-${rank.ties} · ${rp} RP`;
+  return `#${rank.rank} · ${rank.wins}-${rank.losses}-${rank.ties} W-L-T · ${rp} RP`;
 }

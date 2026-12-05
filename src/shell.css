@@ -6032,3 +6032,65 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .sc-season summary { cursor: pointer; list-style: none; }
 .sc-season summary::-webkit-details-marker { display: none; }
 .sc-season[open] summary { margin-bottom: 8px; }
+
+/* ---------- Predictions, records, "How to read this" (Forecast.jsx) ---------- */
+.rec { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.rec .mono { font-weight: 700; }
+.rec-k { font-size: 0.72em; font-weight: 700; letter-spacing: 0.04em; color: var(--muted); text-transform: none; }
+.pm-record .rec-k { color: rgb(255 255 255 / 62%); }
+.wb { display: flex; flex-direction: column; gap: 6px; --red: #e5484d; --blue: #2f6fde; }
+.wb-head { margin: 0; display: flex; align-items: baseline; gap: 6px; font-size: 16px; font-weight: 650; }
+.wb-head b { font-size: 22px; }
+.wb-score { margin-left: auto; font-size: 15px; color: var(--muted); }
+.wb-score .red { color: var(--red); font-weight: 700; }
+.wb-score .blue { color: var(--blue); font-weight: 700; }
+.wb-bar { display: flex; height: 22px; border-radius: 7px; overflow: hidden; background: var(--surface-2); }
+.wb-bar span { display: flex; align-items: center; min-width: 0; font-size: 12px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; transition: width 0.4s ease; }
+.wb-red { background: var(--red); justify-content: flex-start; padding-left: 8px; }
+.wb-blue { background: var(--blue); justify-content: flex-end; padding-right: 8px; }
+.wb.compact .wb-bar { height: 6px; border-radius: 3px; }
+.wb.compact .wb-bar span { padding: 0; }
+.wb-note { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .wb-bar span { transition: none; } }
+.pm-final { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 650; }
+.pm-final .mono { font-size: 22px; }
+.pm-final .red { color: var(--red); }
+.pm-final .blue { color: var(--blue); }
+.pm-final-res { margin-left: auto; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); }
+.pm-final-res.win { color: var(--st-done); background: color-mix(in srgb, var(--st-done) 16%, transparent); }
+.pm-final-res.loss { color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent); }
+.pt { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pt th, .pt td { padding: 6px 8px; border-bottom: 1px solid var(--line, var(--border)); text-align: right; }
+.pt th[scope='row'] { text-align: left; font-weight: 600; color: var(--muted); }
+.pt thead th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.pt thead th.red { color: var(--red); }
+.pt thead th.blue { color: var(--blue); }
+.pt tr.tot th, .pt tr.tot td { font-weight: 800; color: var(--text); border-bottom: 0; }
+.pt td b { font-weight: 750; }
+.pt-was { display: block; font-size: 11.5px; color: var(--muted); }
+.pt .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pm-strategy h3 { margin: 4px 0 8px; font-size: 15px; }
+.tips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; line-height: 1.4; }
+.tip > svg { flex: none; margin-top: 1px; color: var(--accent); }
+.tip.defense > svg { color: #d97706; }
+.tip.data { background: transparent; border: 1px dashed var(--line, var(--border)); color: var(--muted); }
+.explain { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.explain-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; }
+.explain.open { align-items: stretch; }
+.explain.open .explain-btn { align-self: flex-end; }
+.explain-list { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; }
+.explain-list dt { font-weight: 750; }
+.explain-list dd { margin: 2px 0 0; color: var(--text); }
+.pm-em-odds { display: flex; align-items: center; gap: 8px; padding-left: 8px; font-size: 11.5px; }
+.pm-em-odds .wb { flex: 1; min-width: 40px; }
+.pm-row-odds { display: flex; flex-direction: column; align-items: flex-end; font-size: 16px; font-weight: 750; color: var(--muted); }
+.pm-row-odds.good { color: var(--st-done); }
+.pm-row-odds.bad { color: var(--red); }
+.pm-row-odds small { font-size: 10.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); font-family: inherit; }
+.pm-next-odds { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; max-width: 420px; padding: 8px 10px; border-radius: 10px; background: rgb(255 255 255 / 8%); color: rgb(255 255 255 / 85%); font-size: 14px; }
+.pm-next-odds .wb { grid-column: 1 / -1; }
+.pm-next-odds .wb-bar { background: rgb(255 255 255 / 15%); }
+.pm-next-odds b, .pm-next-odds .mono { color: #fff; }
+.pm-next-odds:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pm-auto-note { flex-basis: 100%; margin: 0; }

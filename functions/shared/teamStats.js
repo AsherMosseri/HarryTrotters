@@ -132,12 +132,21 @@ export function pointsOf(stats) {
 
 // The line about a team on teamStatsIndex/{season}: enough for the rankings
 // list (OPR, its world rank, the season's record) without each team's doc.
+// Also the OPR parts (season) and each played event's OPR, for match
+// predictions (shared/predict.js).
 export function summaryOf(stats) {
   const r = recordOf(stats);
+  const q = stats.quick || {};
+  const ev = {};
+  for (const e of stats.events || []) if (e.code && e.rank != null && e.opr?.tot != null) ev[e.code] = { tot: e.opr.tot, auto: e.opr.auto ?? null, dc: e.opr.dc ?? null, n: e.played || 0 };
   return {
     name: stats.name || '',
-    opr: stats.quick?.tot?.value ?? null,
-    oprRank: stats.quick?.tot?.rank ?? null,
+    opr: q.tot?.value ?? null,
+    oprRank: q.tot?.rank ?? null,
+    auto: q.auto?.value ?? null,
+    dc: q.dc?.value ?? null,
+    eg: q.eg?.value ?? null,
+    ev,
     ...(r ? { w: r.w, l: r.l, t: r.t, pct: r.pct } : {}),
   };
 }

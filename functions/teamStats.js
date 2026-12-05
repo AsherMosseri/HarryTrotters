@@ -34,6 +34,54 @@ async function ask(query) {
   return body || {};
 }
 
+// Ask FTCScout for the teams not fetched in the last half hour and save
+// them (teamStats/{n} and the season's index). Also used by the automatic
+// competition-day update (index.js compAutoSync).
+// `max`: at most this many teams asked this time (the rest wait their turn,
+// in the order given); `fresh`: how old saved stats may be.
+export async function refreshTeams(db, want, season, { max = MAX_TEAMS, fresh = FRESH } = {}) {
+  const now = Date.now();
+  const had = await db.getAll(...want.map((n) => db.doc(`teamStats/${n}`)));
+  const stale = want
+    .filter((n, i) => {
+      const d = had[i].data();
+      return !d || d.season !== season || now - (d.syncedAt || 0) > fresh;
+    })
+    .slice(0, max);
+  let got = 0;
+  const missing = [];
+  let kinds = [season, season - 1];
+  for (let i = 0; i < stale.length; i += PER_REQUEST) {
+    const batch = stale.slice(i, i + PER_REQUEST);
+    let body = await ask(teamsQuery(batch, season, kinds));
+    // A season FTCScout doesn't have types for yet: ask without it.
+    if (!body.data && JSON.stringify(body.errors || '').includes(`${kinds[0]}`) && kinds.length > 1) {
+      kinds = kinds.slice(1);
+      body = await ask(teamsQuery(batch, season, kinds));
+    }
+    if (!body.data) {
+      logger.warn('ftcscout errors', JSON.stringify(body.errors || '').slice(0, 500));
+      throw new HttpsError('unavailable', 'FTCScout couldn’t answer that. Try again in a bit.');
+    }
+    const write = db.batch();
+    const index = {};
+    for (const n of batch) {
+      const doc = statsFromScout(body.data[`t${n}`], season);
+      if (!doc) {
+        missing.push(n);
+        continue;
+      }
+      write.set(db.doc(`teamStats/${n}`), { ...doc, syncedAt: now });
+      index[n] = { ...summaryOf(doc), syncedAt: now };
+      got++;
+    }
+    // Every team's line for the rankings list, on one small doc.
+    if (Object.keys(index).length) write.set(db.doc(`teamStatsIndex/${season}`), { season, teams: index, updatedAt: now }, { merge: true });
+    await write.commit();
+  }
+  return { updated: got, fresh: want.length - stale.length, missing };
+}
+
 export function teamStatsFunctions({ db }) {
   const teamStats = onCall({ maxInstances: 2, timeoutSeconds: 120, invoker: 'public' }, async (req) => {
     const uid = req.auth?.uid;
@@ -54,44 +102,8 @@ export function teamStatsFunctions({ db }) {
     }
     want = [...new Set(want)].slice(0, manager ? MAX_TEAMS : 6);
     if (!want.length) throw new HttpsError('invalid-argument', 'No teams to look up yet. Pull from FTC Events first.');
-    const now = Date.now();
-    const had = await db.getAll(...want.map((n) => db.doc(`teamStats/${n}`)));
-    const stale = want.filter((n, i) => {
-      const d = had[i].data();
-      return !d || d.season !== season || now - (d.syncedAt || 0) > FRESH;
-    });
-    let got = 0;
-    const missing = [];
-    let kinds = [season, season - 1];
-    for (let i = 0; i < stale.length; i += PER_REQUEST) {
-      const batch = stale.slice(i, i + PER_REQUEST);
-      let body = await ask(teamsQuery(batch, season, kinds));
-      // A season FTCScout doesn't have types for yet: ask without it.
-      if (!body.data && JSON.stringify(body.errors || '').includes(`${kinds[0]}`) && kinds.length > 1) {
-        kinds = kinds.slice(1);
-        body = await ask(teamsQuery(batch, season, kinds));
-      }
-      if (!body.data) {
-        logger.warn('ftcscout errors', JSON.stringify(body.errors || '').slice(0, 500));
-        throw new HttpsError('unavailable', 'FTCScout couldn’t answer that. Try again in a bit.');
-      }
-      const write = db.batch();
-      const index = {};
-      for (const n of batch) {
-        const doc = statsFromScout(body.data[`t${n}`], season);
-        if (!doc) {
-          missing.push(n);
-          continue;
-        }
-        write.set(db.doc(`teamStats/${n}`), { ...doc, syncedAt: now });
-        index[n] = { ...summaryOf(doc), syncedAt: now };
-        got++;
-      }
-      // Every team's line for the rankings list, on one small doc.
-      if (Object.keys(index).length) write.set(db.doc(`teamStatsIndex/${season}`), { season, teams: index, updatedAt: now }, { merge: true });
-      await write.commit();
-    }
-    return { ok: true, asked: want.length, updated: got, fresh: want.length - stale.length, missing };
+    const r = await refreshTeams(db, want, season);
+    return { ok: true, asked: want.length, ...r };
   });
   return { teamStats };
 }
