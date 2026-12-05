@@ -27,6 +27,8 @@ export function recordLocal(name, game, level, value, mode = 'normal', extra = {
     const had = cur.inf[game];
     if (!had || value > had.best) next = { ...cur, inf: { ...cur.inf, [game]: { best: value, ms: extra.ms, ...(extra.seed != null ? { seed: extra.seed } : {}) } } };
   } else if (game === 'jam') next = { ...cur, jam: { ...cur.jam, [k]: Math.max(cur.jam[k] || 0, value) } };
+  // 3.8: Beat Run, Beat Pads, Pit Drums: a best for each song and difficulty (like Pet Jam).
+  else if (game === 'run' || game === 'pads' || game === 'drums') next = { ...cur, [game]: { ...cur[game], [k]: Math.max(cur[game][k] || 0, value) } };
   else if (game === 'stack' || game === 'catch') {
     // 3.6: { best, ms } for each difficulty (the server checks one against the other).
     const had = cur[game][mode];
