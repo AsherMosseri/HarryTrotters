@@ -493,7 +493,7 @@
   font-size: clamp(30px, 9vw, 54px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 16px rgba(0, 0, 0, 0.25);
 }
 :root[data-anim~='move'] .pc-wave { animation: pj-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1); }
-.pc-hint { bottom: calc(126px + env(safe-area-inset-bottom)); }
+.pc-hint { bottom: auto; top: 42%; }
 .pc-pads {
   position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; pointer-events: none;
   padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -507,12 +507,11 @@
 .pc-pad.on { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22); background: color-mix(in srgb, var(--accent) 30%, var(--pg-glass)); }
 @media (orientation: landscape) and (max-height: 560px) {
   .pc-pad { height: 64px; width: min(18%, 140px); }
-  .pc-hint { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 .pg-putt .pg-stage { cursor: crosshair; }
 .pu-top { max-width: 460px; }
 .pu-intro {
-  position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px;
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px;
   width: max-content; max-width: min(420px, calc(100% - 32px)); padding: 14px 20px; border-radius: 16px; text-align: center; pointer-events: none;
   background: var(--pg-glass); color: var(--pg-glass-text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }

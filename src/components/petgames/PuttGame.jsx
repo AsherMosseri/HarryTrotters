@@ -181,7 +181,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
     // The pet stands beside the ball while you aim, and by the cup when it drops.
     const el = sprite.current;
     if (el) {
-      const v = viewOf(w, h);
+      const v = viewOf(w, h, g.hole);
       const a = aim.current;
       const b = g.ball;
       let x;
@@ -202,9 +202,9 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
     }
   });
 
-  const v = viewOf(size.w || 1, size.h || 1);
-  const px = Math.round(PET * v.s) || 32;
   const g = game.current;
+  const v = viewOf(size.w || 1, size.h || 1, g.hole);
+  const px = Math.round(PET * v.s) || 32;
   const hole = g.hole;
   const st = hud.status;
   const sunk = st === 'sunk';
@@ -236,7 +236,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
         onPointerMove={(e) => {
           const a = aim.current;
           if (!a.on || a.id !== e.pointerId) return;
-          const s = viewOf(live.current.w, live.current.h).s;
+          const s = viewOf(live.current.w, live.current.h, game.current.hole).s;
           const dx = (a.from[0] - e.clientX) / s;
           const dy = (a.from[1] - e.clientY) / s;
           const d = Math.hypot(dx, dy);
@@ -365,12 +365,25 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
 }
 
 // ---------- the view ----------
-// The hole (100 × 150 units) as big as fits under the top bar.
+// The hole as big as fits under the top bar: its own outline (and a
+// little room around it), not the whole 100 × 150 it's laid out in.
 const TOP = 78;
-function viewOf(w, h) {
-  const s = Math.max(1, Math.min((w - 12) / PUTT_W, (h - TOP - 12) / PUTT_H));
-  const ox = (w - PUTT_W * s) / 2;
-  const oy = TOP + Math.max(0, (h - TOP - 12 - PUTT_H * s) / 2);
+const BOUNDS = new WeakMap();
+function boundsOf(hole) {
+  if (!hole) return [0, 0, PUTT_W, PUTT_H];
+  if (BOUNDS.has(hole)) return BOUNDS.get(hole);
+  const pts = hole.floor.flat();
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const b = [Math.min(...xs) - 6, Math.min(...ys) - 6, Math.max(...xs) + 6, Math.max(...ys) + 6];
+  BOUNDS.set(hole, b);
+  return b;
+}
+function viewOf(w, h, hole) {
+  const [x0, y0, x1, y1] = boundsOf(hole);
+  const s = Math.max(1, Math.min((w - 12) / (x1 - x0), (h - TOP - 12) / (y1 - y0)));
+  const ox = (w - (x1 + x0) * s) / 2;
+  const oy = TOP + (h - TOP - (y1 + y0) * s) / 2;
   return { s, ox, oy, sx: (x) => ox + x * s, sy: (y) => oy + y * s };
 }
 
@@ -391,7 +404,7 @@ function draw(ctx, g, w, h, dpr, aim, fx, calm, el) {
   const dark = (el.pgDark ??= isDark(el));
   const hole = g.hole;
   const C = LOOK[dark ? 'dark' : 'light'][hole.where === 'field' ? 'field' : 'lab'];
-  const v = viewOf(w, h);
+  const v = viewOf(w, h, hole);
   const { s } = v;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Around the hole: the bench top (wood) or the field's edge.

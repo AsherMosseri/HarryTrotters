@@ -54,7 +54,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
   if (!game.current) game.current = Ca.newCatch({ seed: newSeed(), mode });
 
   useEffect(() => {
-    if (size.h) colors.current = sceneColors(wrap.current);
+    if (size.h) colors.current = catchColors(wrap.current);
   }, [size]);
 
   const pause = useCallback((on) => {
@@ -176,7 +176,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
         onEnd?.(g.score, { ms: Math.max(1000, Math.round(g.t * 1000)), mode, seed: g.seed, status: g.status });
       }
     }
-    draw(canvas.current.getContext('2d'), g, w, h, dpr, v, fx.current, dt, calm, colors.current || sceneColors(wrap.current));
+    draw(canvas.current.getContext('2d'), g, w, h, dpr, v, fx.current, dt, calm, colors.current || catchColors(wrap.current));
     const el = sprite.current;
     if (el) {
       const px = PET * v.s;
@@ -308,28 +308,56 @@ function viewOf(w, h) {
   return { s, ox, oy, sx: (x) => ox + x * s, sy: (y) => oy + y * s, wide };
 }
 
+// The scene's colors: the pet games' --pg-* tokens, and the lab's own for light or dark.
+function catchColors(el) {
+  const C = sceneColors(el);
+  const dark = getComputedStyle(el).getPropertyValue('--pg-night').trim() === '1';
+  return dark
+    ? { ...C, labWall: '#2b303c', peg: 'rgba(200,210,230,0.1)', panel: 'rgba(120,150,190,0.14)', glint: 'rgba(255,255,255,0.05)' }
+    : { ...C, labWall: '#ece6db', peg: 'rgba(120,104,84,0.22)', panel: 'rgba(200,225,250,0.45)', glint: 'rgba(255,255,255,0.45)' };
+}
+
 const TAU = Math.PI * 2;
 function draw(ctx, g, w, h, dpr, v, fx, dt, calm, C) {
   const { s } = v;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // The lab around the pit.
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, C.sky1);
-  bg.addColorStop(1, C.sky2);
-  ctx.fillStyle = bg;
+  // The lab around the pit: a pegboard wall.
+  ctx.fillStyle = C.labWall;
   ctx.fillRect(0, 0, w, h);
   ctx.save();
   ctx.translate(v.ox, v.oy);
   ctx.scale(s, s);
-  // Beyond the pit's sides (wide screens): the lab floor and benches.
+  const L = -v.ox / s;
+  const Rt = (w - v.ox) / s;
+  ctx.fillStyle = C.peg;
+  for (let y = -v.oy / s + 3; y < Ca.FLOOR; y += 5) for (let x = Math.ceil(L / 5) * 5; x < Rt; x += 5) ctx.fillRect(x - 0.3, y - 0.3, 0.6, 0.6);
+  // Beyond the pit's sides (wide screens): the lab floor.
   ctx.fillStyle = C.tile;
-  ctx.fillRect(-v.ox / s, Ca.FLOOR, w / s, (h - v.oy) / s - Ca.FLOOR + 2);
-  // The pit: a back wall of clear field panels on a frame.
-  ctx.fillStyle = C.wall;
+  ctx.fillRect(L, Ca.FLOOR, Rt - L, (h - v.oy) / s - Ca.FLOOR + 2);
+  // The pit: clear field panels on an aluminum frame, the wall showing through.
+  ctx.fillStyle = C.panel;
   ctx.fillRect(0, 0, Ca.W, Ca.FLOOR);
+  ctx.fillStyle = C.glint;
+  for (let x = 4; x < Ca.W; x += 25) {
+    ctx.beginPath();
+    ctx.moveTo(x, 70);
+    ctx.lineTo(x + 6, 70);
+    ctx.lineTo(x + 14, 30);
+    ctx.lineTo(x + 8, 30);
+    ctx.closePath();
+    ctx.fill();
+  }
   ctx.fillStyle = C.frame;
   for (let x = 0; x <= Ca.W; x += 25) ctx.fillRect(x - 0.5, 0, 1, Ca.FLOOR);
   ctx.fillRect(0, 60, Ca.W, 0.8);
+  // A team banner on the back panel.
+  ctx.fillStyle = 'rgba(255,138,31,0.85)';
+  ctx.fillRect(34, 16, 32, 8);
+  ctx.fillStyle = '#fff';
+  ctx.font = '800 5.4px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('32313', 50, 20.4);
   // The parts shelf up top, where things fall from.
   ctx.fillStyle = '#7f8a99';
   ctx.fillRect(-2, -2, Ca.W + 4, 5);
@@ -349,8 +377,8 @@ function draw(ctx, g, w, h, dpr, v, fx, dt, calm, C) {
   ctx.fillRect(0, Ca.FLOOR + 4, Ca.W, 0.7);
   // The pit's side walls.
   ctx.fillStyle = C.frame;
-  ctx.fillRect(-2, 0, 2, Ca.H);
-  ctx.fillRect(Ca.W, 0, 2, Ca.H);
+  ctx.fillRect(-2, -2, 2, Ca.FLOOR + 2);
+  ctx.fillRect(Ca.W, -2, 2, Ca.FLOOR + 2);
   // Oil puddles.
   for (const p of g.puddles) {
     const a = Math.max(0, Math.min(1, (p.until - g.t) / 0.5));
