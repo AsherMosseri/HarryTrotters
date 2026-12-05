@@ -4,6 +4,16 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.4',
+    date: '2026-12-05',
+    title: 'When we’re heading home',
+    items: [
+      'The pit screen shows about when we’ll leave the competition: when the matches end (with any delay), then alliance selection, the playoffs if we’re in them, awards, and packing up.',
+      'Until we know if we’re in the playoffs, it shows both times.',
+      'Team management can tap Change to set how long each part takes, whether we’re in the playoffs, or when the matches end.',
+    ],
+  },
+  {
     version: '3.7.3',
     date: '2026-12-05',
     title: 'Say which match is on the field',

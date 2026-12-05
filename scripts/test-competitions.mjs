@@ -22,7 +22,7 @@ import {
   todaysCompetition,
   withCompetition,
 } from '../functions/shared/competitions.js';
-import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf } from '../functions/shared/matches.js';
+import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf, leaveEstimate, leaveMins } from '../functions/shared/matches.js';
 import { teamDay } from '../functions/shared/coins.js';
 import { packOn, PACKS } from '../src/adPacks.js';
 
@@ -248,6 +248,33 @@ eq(kindFromName('Robot Expo'), '', 'unknown: no kind');
   eq(r.added, [{ id: 'ftc-USNYQ9', name: 'NYC Qualifier', start: '2027-02-13', end: '2027-02-14', kind: 'qualifier', place: 'New York, NY', code: 'USNYQ9' }], 'fills name, dates, kind, place and code');
   eq(ids(r.list), ['s', 'm', 'ftc-USNYQ9'], 'the new list, sorted');
   eq(mergeFtcEvents([scrim], []).added.length, 0, 'no events: nothing added');
+}
+
+// ---------- when we leave ----------
+{
+  const min = 60000;
+  const base = Date.parse('2027-01-17T16:00:00Z');
+  const today = teamDay(base);
+  const q = (number, time, extra = {}) => ({ id: `x-q${number}`, event: 'X', label: `Q${number}`, level: 'qual', number, time, ...extra });
+  const ours = [q(8, base), q(26, base + 126 * min)];
+  const settings = { compEvent: { code: 'X' } };
+  eq(leaveEstimate({ matches: [], settings, today }), null, 'leave: nothing to go by');
+  const a = leaveEstimate({ matches: ours, settings, today });
+  eq([a.how, a.qualsEnd, a.playoffs], ['ours', base + 126 * min, 'maybe'], 'leave: from our last match, playoffs unknown');
+  eq(a.steps.map((x) => x.id), ['lastMatch', 'selection', 'playoffs', 'awards', 'packUp'], 'leave: every step');
+  eq([(a.leave - a.qualsEnd) / min, (a.leaveWithout - a.qualsEnd) / min], [178, 88], 'leave: 8+20+90+30+30, or without playoffs');
+  const full = { ...settings, compSchedule: { event: 'X', times: { 1: base - 60 * min, 40: base + 200 * min } } };
+  eq(leaveEstimate({ matches: ours, settings: full, today }).qualsEnd, base + 200 * min, 'leave: the event\'s last match from FTC Events');
+  const late = { ...full, compDelay: { mins: 45, day: today } };
+  eq(leaveEstimate({ matches: withDelay(ours, late, today), settings: late, today }).qualsEnd, base + 245 * min, 'leave: the delay moves it (moved matches too)');
+  const no = leaveEstimate({ matches: ours, settings: { ...full, compLeave: { inPlayoffs: 'no', playoffs: 90, awards: 15, packUp: '0' } }, today });
+  eq([no.playoffs, no.steps.map((x) => x.id).includes('playoffs'), (no.leave - no.qualsEnd) / min, no.leaveWithout], ['no', false, 43, undefined], 'leave: not in playoffs, changed minutes');
+  const po = leaveEstimate({ matches: [...ours, { id: 'x-p1', event: 'X', label: 'P1', level: 'playoff', number: 11, time: base + 300 * min }], settings: full, today });
+  eq(po.playoffs, 'yes', 'leave: a playoff match on our schedule means playoffs');
+  const typed = leaveEstimate({ matches: ours, settings: { ...full, compLeave: { qualsEnd: { day: today, time: '15:30' } } }, today });
+  eq([typed.how, new Date(typed.qualsEnd).toISOString()], ['typed', '2027-01-17T20:30:00.000Z'], 'leave: quals end typed in (team time)');
+  eq(leaveEstimate({ matches: ours, settings: { ...full, compLeave: { qualsEnd: { day: '2027-01-16', time: '15:30' } } }, today }).how, 'schedule', 'leave: yesterday\'s typed end is ignored');
+  eq([leaveMins({}, 'awards'), leaveMins({ compLeave: { awards: -3 } }, 'awards'), leaveMins({ compLeave: { awards: 9999 } }, 'awards')], [30, 30, 600], 'leave: minutes default and bounds');
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

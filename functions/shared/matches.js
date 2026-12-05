@@ -296,6 +296,67 @@ export function scheduledTime(n, matches, settings) {
 // Minutes behind if match n is on the field at `now` (0 when on time or ahead).
 export const behindBy = (scheduled, now) => Math.max(0, Math.min(MAX_DELAY, Math.round((now - scheduled) / 60000)));
 
+// ---------- when we leave ----------
+
+// An estimate of when the team heads home (settings/team.compLeave holds the
+// pieces team management can change): the last qualification match (FTC
+// Events' full schedule, else our own last one; plus the delay), then the
+// time to finish it, alliance selection, playoffs if we're in them, awards,
+// and packing up (`inPlayoffs`: 'yes', 'no' or 'auto'). Before alliance selection we can't know about playoffs, so
+// "maybe" gives both times. `qualsEnd` typed by hand ({ day, time: 'HH:MM' },
+// today only) replaces the schedule's.
+export const LEAVE_STEPS = [
+  ['lastMatch', 'Last match played and scored', 8],
+  ['selection', 'Alliance selection', 20],
+  ['playoffs', 'Playoffs', 90],
+  ['awards', 'Awards', 30],
+  ['packUp', 'Pack up and load out', 30],
+];
+export const leaveMins = (settings, id) => {
+  const v = parseInt(settings?.compLeave?.[id], 10);
+  const def = LEAVE_STEPS.find((x) => x[0] === id)?.[2] || 0;
+  return Number.isFinite(v) && v >= 0 ? Math.min(600, v) : def;
+};
+export function leaveEstimate({ matches, settings = {}, today }) {
+  const code = settings.compEvent?.code;
+  const leave = settings.compLeave || {};
+  const delay = delayOf(settings, today) * 60000;
+  const mine = eventMatches(matches, code);
+  // Where the qualification matches end.
+  let start = null;
+  let how = '';
+  const typed = leave.qualsEnd?.day === today && /^\d\d:\d\d$/.test(leave.qualsEnd?.time || '') ? zonedMs(`${today}T${leave.qualsEnd.time}`) : null;
+  const sch = settings.compSchedule;
+  const fromSchedule = sch?.times && (!code || !sch.event || sch.event === code) ? Math.max(0, ...Object.values(sch.times).map(Number).filter((t) => t > 0)) : 0;
+  const ours = mine.filter((m) => m.level === 'qual' && (m.was || m.time)).map((m) => m.was || m.time);
+  if (typed) [start, how] = [typed, 'typed'];
+  else if (fromSchedule) [start, how] = [fromSchedule + delay, 'schedule'];
+  else if (ours.length) [start, how] = [Math.max(...ours) + delay, 'ours'];
+  if (!start) return null;
+  // Playoffs: yes or no by hand; on its own, yes once we have a playoff match.
+  const set = leave.inPlayoffs === 'yes' || leave.inPlayoffs === 'no' ? leave.inPlayoffs : 'auto';
+  const playoffs = set !== 'auto' ? set : mine.some((m) => m.level === 'playoff') ? 'yes' : 'maybe';
+  const steps = [];
+  let at = start;
+  for (const [id, label] of LEAVE_STEPS) {
+    const mins = leaveMins(settings, id);
+    if (id === 'playoffs' && playoffs === 'no') continue;
+    const step = { id, label, mins, from: at, at: at + mins * 60000 };
+    steps.push(step);
+    at = step.at;
+  }
+  const playoffMins = steps.find((x) => x.id === 'playoffs')?.mins || 0;
+  return {
+    qualsEnd: start,
+    how,
+    playoffs,
+    steps,
+    leave: at,
+    // Not in the playoffs after all: the same minus them.
+    ...(playoffs === 'maybe' ? { leaveWithout: at - playoffMins * 60000 } : {}),
+  };
+}
+
 // "45 min", "1 hr", "1 hr 15 min"
 export function delayWords(mins) {
   const h = Math.floor(mins / 60);

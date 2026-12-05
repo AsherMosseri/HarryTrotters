@@ -29,6 +29,9 @@ import {
   onFieldOf,
   scheduledTime,
   zonedMs,
+  LEAVE_STEPS,
+  leaveEstimate,
+  leaveMins,
 } from '../../../functions/shared/matches.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -431,6 +434,124 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
             {handMins ? `Save · ${delayWords(handMins)} behind` : 'Save'}
           </button>
         )}
+      </div>
+    </form>
+  );
+}
+
+// ---------- When we leave ----------
+// Everyone sees the estimate; team management changes the minutes each part
+// takes, whether we're in the playoffs, and when the matches end.
+const ENDS = { schedule: 'the event’s last match (FTC Events)', ours: 'our last match', typed: 'typed in' };
+const about = (ms) => clock(Math.round(ms / (5 * 60000)) * 5 * 60000);
+function LeaveCard({ matches, settings, now, isManager, api }) {
+  const [editing, setEditing] = useState(false);
+  const today = teamDay(now);
+  const est = leaveEstimate({ matches, settings, today });
+  return (
+    <section className="today-sec pit-sec pm-leave">
+      <div className="sec-head">
+        <h2>Heading home</h2>
+        {isManager && !editing && (
+          <button className="text-btn" onClick={() => setEditing(true)}>
+            <Icon name="edit" size={16} /> Change
+          </button>
+        )}
+      </div>
+      {editing ? (
+        <LeaveForm settings={settings} today={today} api={api} onDone={() => setEditing(false)} />
+      ) : est ? (
+        <>
+          <p className="pm-leave-at">
+            <span className="pm-cd-label">Leaving about</span> <span className="mono">{about(est.playoffs === 'maybe' ? est.leaveWithout : est.leave)}</span>
+          </p>
+          {est.playoffs === 'maybe' && (
+            <p className="pm-leave-or">
+              or about <b className="mono">{about(est.leave)}</b> if we make the playoffs
+            </p>
+          )}
+          <ol className="pm-leave-steps">
+            <li>
+              <span>Matches end</span>
+              <span className="muted small">{ENDS[est.how]}</span>
+              <span className="mono">{clock(est.qualsEnd)}</span>
+            </li>
+            {/* Not sure about the playoffs: the times go without them, and
+                the playoffs line says what they'd add. */}
+            {est.steps.map((x, i) => {
+              const maybe = est.playoffs === 'maybe';
+              const po = est.steps.find((y) => y.id === 'playoffs');
+              const skip = maybe && po && i > est.steps.indexOf(po) ? po.mins * 60000 : 0;
+              return (
+                <li key={x.id} className={maybe && x.id === 'playoffs' ? 'pm-leave-if' : ''}>
+                  <span>{maybe && x.id === 'playoffs' ? 'Playoffs, if we’re in' : x.label}</span>
+                  <span className="muted small">{x.mins} min</span>
+                  <span className="mono">{maybe && x.id === 'playoffs' ? `+${x.mins}m` : clock(x.at - skip)}</span>
+                </li>
+              );
+            })}
+          </ol>
+          {est.how === 'ours' && <p className="muted small">Other teams’ matches can run after our last one. Pull from FTC Events for the event’s last match.</p>}
+        </>
+      ) : (
+        <p className="today-empty">Add our matches or pull them from FTC Events to see when we’ll leave.</p>
+      )}
+    </section>
+  );
+}
+function LeaveForm({ settings, today, api, onDone }) {
+  const leave = settings.compLeave || {};
+  const [mins, setMins] = useState(() => Object.fromEntries(LEAVE_STEPS.map(([id]) => [id, String(leaveMins(settings, id))])));
+  const [playoffs, setPlayoffs] = useState(leave.inPlayoffs === 'yes' || leave.inPlayoffs === 'no' ? leave.inPlayoffs : 'auto');
+  const [end, setEnd] = useState(leave.qualsEnd?.day === today ? leave.qualsEnd.time || '' : '');
+  const save = (e) => {
+    e.preventDefault();
+    const next = { inPlayoffs: playoffs, qualsEnd: end ? { day: today, time: end } : null };
+    for (const [id, , def] of LEAVE_STEPS) {
+      const v = parseInt(mins[id], 10);
+      next[id] = Number.isFinite(v) && v >= 0 ? Math.min(600, v) : def;
+    }
+    api.saveSettings({ compLeave: next });
+    onDone();
+  };
+  return (
+    <form className="pm-delay" onSubmit={save}>
+      <span className="mf-label">Are we in the playoffs?</span>
+      <div className="segmented" role="radiogroup" aria-label="Are we in the playoffs?">
+        {[
+          ['auto', 'Not sure yet'],
+          ['yes', 'Yes'],
+          ['no', 'No'],
+        ].map(([id, label]) => (
+          <button key={id} type="button" role="radio" aria-checked={playoffs === id} className={`plain-seg${playoffs === id ? ' on' : ''}`} onClick={() => setPlayoffs(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <span className="mf-label">How long each part takes (minutes)</span>
+      <div className="pm-leave-mins">
+        {LEAVE_STEPS.map(([id, label]) => (
+          <label key={id} className="mf-field">
+            <span>{label}</span>
+            <input className="input mono" inputMode="numeric" value={mins[id]} onChange={(e) => setMins((x) => ({ ...x, [id]: e.target.value.replace(/\D/g, '').slice(0, 3) }))} />
+          </label>
+        ))}
+      </div>
+      <div className="pm-onfield-sched">
+        <label className="mf-field small">
+          <span>Matches end at (optional)</span>
+          <input className="input mono" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+        <p className="muted small">Leave it empty to use the schedule and the delay. A time typed here is for today only.</p>
+      </div>
+      <div className="pm-delay-acts">
+        <span className="grow" />
+        <button type="button" className="btn" onClick={onDone}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary">
+          Save
+        </button>
       </div>
     </form>
   );
@@ -914,6 +1035,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             api={api}
             onSync={<SyncButton settings={settings} api={api} />}
           />
+          <LeaveCard matches={ours} settings={settings} now={now} isManager={isManager} api={api} />
           {isManager && <Setup settings={settings} comp={competition} roster={roster} api={api} />}
           <button className="text-btn pm-usual" onClick={onUsual}>
             Show the usual Today
