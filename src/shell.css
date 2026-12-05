@@ -769,22 +769,28 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .chat-title h2 .hash { font-weight: 500; color: var(--muted); font-size: 22px; }
 
 /* ---------- color themes: each recolors the whole app ---------- */
-:root[data-palette] { --accent: var(--accent-base, #14284b); --sidebar: linear-gradient(175deg, var(--sb1, #14284b), var(--sb2, #14284b)); }
+/* Readable versions of the theme's strength, gray text and accent for light and
+   dark (src/themeMath.js, set by applyThemeVars); the fallbacks are the plain mixes. */
+:root[data-palette] {
+  --accent: var(--accent-light, var(--accent-base, #14284b)); --sidebar: linear-gradient(175deg, var(--sb1, #14284b), var(--sb2, #14284b));
+  --tint: var(--tint-light, 16%); --muted: var(--muted-light, #5d6879);
+}
 @media (prefers-color-scheme: dark) {
   :root[data-palette]:not([data-theme='light']) {
-    --accent: color-mix(in srgb, var(--accent-base, #14284b) 62%, #fff);
+    --accent: var(--accent-dark, color-mix(in srgb, var(--accent-base, #14284b) 62%, #fff));
     --sidebar: linear-gradient(175deg, color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a), color-mix(in srgb, var(--sb2, #14284b) 72%, #03050a));
+    --tint: var(--tint-dark, 16%); --muted: var(--muted-dark, #91a0b6);
   }
-  :root[data-palette]:not([data-theme='light']) .btn.primary { background: color-mix(in srgb, var(--accent-base, #14284b) 85%, #000); border-color: transparent; }
+  :root[data-palette]:not([data-theme='light']) .btn.primary { background: var(--button-dark, color-mix(in srgb, var(--accent-base, #14284b) 85%, #000)); border-color: transparent; }
 }
 :root[data-palette][data-theme='dark'] {
-  --accent: color-mix(in srgb, var(--accent-base, #14284b) 62%, #fff);
+  --accent: var(--accent-dark, color-mix(in srgb, var(--accent-base, #14284b) 62%, #fff));
   --sidebar: linear-gradient(175deg, color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a), color-mix(in srgb, var(--sb2, #14284b) 72%, #03050a));
+  --tint: var(--tint-dark, 16%); --muted: var(--muted-dark, #91a0b6);
 }
-:root[data-palette][data-theme='dark'] .btn.primary { background: color-mix(in srgb, var(--accent-base, #14284b) 85%, #000); border-color: transparent; }
+:root[data-palette][data-theme='dark'] .btn.primary { background: var(--button-dark, color-mix(in srgb, var(--accent-base, #14284b) 85%, #000)); border-color: transparent; }
 /* Pages show the theme's tint (and a custom theme's picture or floating things). */
 :root[data-palette] .shell-main { background: transparent; }
-:root[data-palette] .phone-top, :root[data-palette] .bottom-nav { background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 
 .theme-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .theme-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); text-align: left; color: var(--text); }
@@ -3553,22 +3559,6 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
    Leave room for both. */
 .phone-top { padding-top: max(30px, var(--sat)); }
 
-/* Color themes on a phone: the top bar, the strip above it, and the full-screen
-   pop-ups take the theme's tinted page instead of staying the plain surface color
-   (which showed as a navy band over a crimson page, and a navy Appearance screen). */
-:root[data-palette] .phone-top { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
-:root[data-palette] .status-bar-band, :root[data-palette] .status-band-probe { background: color-mix(in srgb, var(--p1) var(--tint, 16%), var(--bg)); }
-@media (max-width: 760px) {
-  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) {
-    background: var(--theme-grad, linear-gradient(160deg, color-mix(in srgb, var(--p1) var(--tint, 16%), var(--bg)), color-mix(in srgb, var(--p2) var(--tint, 16%), var(--bg))));
-  }
-  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { background: transparent; box-shadow: none; }
-  /* The sticky title bar of those pop-ups: the page's top tint, so scrolled things still hide behind it. */
-  :root[data-palette] .panel-backdrop.center > .dialog > .panel-head:first-child,
-  :root[data-palette] .dialog.profile-editor > .panel-head,
-  :root[data-palette] .dialog.theme-studio > .panel-head { background: color-mix(in srgb, var(--p1) var(--tint, 16%), var(--bg)); }
-}
-
 /* An unsent draft waiting in a channel or DM. */
 .sb-draft { display: inline-flex; flex: none; margin-left: 6px; opacity: 0.7; }
 .sb-row.strong .sb-draft, .sb-row:hover .sb-draft { opacity: 1; }
@@ -5827,3 +5817,116 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 @media (max-width: 420px) {
   .pd-memorials { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ==========================================================================
+   Themes line up (3.7): one theme background behind the whole app, and a top
+   that matches the status bar strip everywhere.
+
+   The strip (.status-bar-band, index.html) keeps one color for the whole
+   visit (iPadOS blurs the app's top if it changes; see statusBand.js), so
+   everything touching it uses that same pinned color, --band (set on <html>
+   by index.html; dropped by statusBand.js if it would make the header's text
+   hard to read). Without one, it's the page's own top color.
+     --page-top   the top of this theme's page (live)
+     --band-live  what the strip should be for this theme (saved for next time)
+     --top        what the phone header and pop-up title bars use
+     --band-h     the status bar area (iPad Home Screen: plus the 2rem iPadOS
+                  blurs, so the whole blurred area is one color)
+     --app-bg     the one theme background: --top down to the bottom of the
+                  header (--hold), blending into the theme's colors below, so
+                  nothing meets at a hard edge (after a theme change, too, or
+                  with three colors on a wide screen). A background picture,
+                  emoji pattern or moving colors (.app-backdrop) fade in below
+                  the header the same way.
+   ========================================================================== */
+:root {
+  --page-top: var(--surface);
+  --band-live: var(--page-top);
+  --top: var(--band, var(--page-top));
+  --band-h: max(11px, var(--sat));
+  --hold: var(--band-h);
+}
+:root[data-palette] {
+  --page-top: color-mix(in srgb, var(--p1, var(--bg)) var(--tint, 16%), var(--bg));
+  --page-end: color-mix(in srgb, var(--p-end, var(--p2, var(--bg))) var(--tint, 16%), var(--bg));
+  --app-bg:
+    linear-gradient(to bottom, var(--top) 0 var(--hold), transparent calc(var(--hold) + 140px)),
+    var(--theme-grad, linear-gradient(160deg, var(--page-top), var(--page-end)));
+}
+/* The demo: the strip and the demo banner under it are yellow; the header is below the banner. */
+:root[data-demo] { --band-live: #fef3c7; --top: var(--page-top); }
+
+/* Phone: the header is the top color, from the very top (under the strip and
+   the status bar) to its bottom edge; the page carries on below it. */
+.phone-top, :root[data-palette] .phone-top { background: var(--top); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (max-width: 760px) {
+  :root { --hold: calc(max(30px, var(--sat)) + 60px); }
+}
+
+/* Picture, emoji pattern, moving colors and floating things: from below the header. */
+.app-backdrop {
+  -webkit-mask-image: linear-gradient(to bottom, transparent var(--hold), #000 calc(var(--hold) + 140px));
+  mask-image: linear-gradient(to bottom, transparent var(--hold), #000 calc(var(--hold) + 140px));
+}
+
+/* Phone tab bar: a theme's own page color at the bottom (it was a white bar on a
+   tinted page), with its hairline on top. */
+:root[data-palette] .bottom-nav { background: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* Full-screen pop-ups on a phone: the same background as the page (they
+   restarted the colors in their own box), and their sticky title bar is the top color. */
+@media (max-width: 760px) {
+  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) { background: var(--app-bg); }
+  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { background: transparent; box-shadow: none; }
+  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog > .panel-head:first-child,
+  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.profile-editor > .panel-head,
+  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.theme-studio > .panel-head { background: var(--top); }
+  /* The profile card floats in the middle: clear of the status bar. */
+  .panel-backdrop.center:has(> .dialog.profile-card) { padding-top: max(16px, calc(var(--sat) + 8px)); }
+  /* Pop-ups leave the status bar area alone: the header's top (the top color,
+     like the strip) shows there, never dimmed or covered by a game's sky, so
+     the strip doesn't sit alone over a dimmed or different top. Everything in
+     a pop-up already starts below it (not while the keyboard is up: then
+     pop-ups move up into that room). */
+  html:not(.kb-open) .panel-backdrop {
+    -webkit-mask-image: linear-gradient(to bottom, transparent var(--band-h), #000 var(--band-h));
+    mask-image: linear-gradient(to bottom, transparent var(--band-h), #000 var(--band-h));
+  }
+}
+
+/* iPad and computer: one band of the top color across the whole width, over
+   the sidebar's top and the page's (the strip's color used to sit on top of the
+   navy or themed sidebar). Pages scroll under it. In a browser it's just the
+   strip's 11px; on a Home Screen iPad it's the status bar and the 2rem iPadOS
+   blurs below it, so that blurred area is one calm color. (The strip itself
+   stays 11px: pop-ups and games that reach into the blurred area stay visible.) */
+@media (min-width: 761px) {
+  .sidebar { background: linear-gradient(var(--top), var(--top)) top / 100% var(--band-h) no-repeat border-box, var(--sidebar); }
+  :root[data-demo] .sidebar { background: var(--sidebar); }
+  .shell-main { position: relative; }
+  .shell-main::before {
+    content: ''; position: absolute; z-index: 25; top: 0; left: 0; right: 0; height: var(--band-h);
+    background: var(--top); pointer-events: none;
+  }
+  :root[data-demo] .shell-main::before { display: none; }
+  /* A pet game fills the screen: the status bar above it is the top color, not the strip over the game's sky. */
+  .panel-backdrop.center > .dialog.pg-dialog.playing { position: relative; }
+  .panel-backdrop.center > .dialog.pg-dialog.playing::before {
+    content: ''; position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: max(11px, env(safe-area-inset-top));
+    background: var(--top); pointer-events: none;
+  }
+}
+
+/* The demo: the yellow banner sits right under the strip and takes the status
+   bar's room, so the app under it doesn't leave that room again. */
+.demo-banner { padding-top: max(12px, var(--band-h)); }
+:root[data-demo] .shell { --sat: 0px; }
+
+/* Appearance: after a theme change the very top keeps the old color until the app is opened again. */
+.band-note { display: none; }
+:root[data-band-old] .band-note { display: block; }
+
+/* Phone chat: its title row sits under the page header, not at the top of the
+   screen, so it doesn't leave room for the status bar (the iPad's top-band rule,
+   .shell .chat-head, reached the phone too and left a gap over "The whole team"). */
+.phone-shell .chat-head { min-height: 0; padding-top: 10px; }

@@ -1594,7 +1594,8 @@ h3.md-h { font-size: 16.5px; }
 
 /* app color themes */
 :root[data-palette] { --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
-:root[data-palette] body { background: var(--theme-grad, linear-gradient(160deg, color-mix(in srgb, var(--p1) var(--tint, 16%), var(--bg)), color-mix(in srgb, var(--p2) var(--tint, 16%), var(--bg)))) fixed; }
+/* One theme background behind the whole app (--app-bg, shell.css "Themes line up"). */
+:root[data-palette] body { background: var(--app-bg); background-attachment: fixed; }
 
 @media (max-width: 760px) {
   .editor-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1634,9 +1635,10 @@ h3.md-h { font-size: 16.5px; }
 .status-bar-band { position: fixed; top: 0; left: 0; right: 0; height: 11px; z-index: 2147483647; }
 /* Its color (and the hidden probe's, which statusBand.js reads to save it for
    the next launch; index.html pins the live strip to the saved color). */
-.status-bar-band, .status-band-probe { background: var(--surface); }
-:root[data-demo] .status-bar-band, :root[data-demo] .status-band-probe { background: #fef3c7; }
-.status-band-probe { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; }
+/* --band-live: the top of the page for this theme (shell.css, "Themes line up"). */
+.status-bar-band, .status-band-probe { background: var(--band-live); }
+.status-band-probe, .status-band-ink { position: absolute; left: -9999px; top: 0; width: 1px; height: 1px; pointer-events: none; visibility: hidden; }
+.status-band-ink { color: var(--text); }
 
 /* custom profile effect */
 .profile-effect img { width: 22px; height: 22px; object-fit: contain; display: block; }
@@ -1809,7 +1811,8 @@ h3.md-h { font-size: 16.5px; }
 .app-bg-pic, .app-bg-pattern, .app-bg-veil { position: absolute; inset: 0; }
 .app-bg-pic { background: center / cover no-repeat; }
 .app-bg-pattern { background-repeat: repeat; background-size: 76px 76px; }
-.app-bg-veil { background: var(--bg); }
+/* The veil is the theme's own colors (not plain gray), so the picture reads as part of the theme. */
+.app-bg-veil { background: var(--theme-grad, var(--bg)); }
 .app-fx .profile-effect { opacity: 0.7; }
 .app-fx .profile-effect span { font-size: 26px; animation-duration: calc(var(--d) * 2.5); }
 .app-fx .profile-effect img { width: 40px; height: 40px; }

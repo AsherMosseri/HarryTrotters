@@ -71,6 +71,10 @@
           var dark = theme ? theme === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
           var saved = localStorage.getItem('status-band:' + (root.hasAttribute('data-demo') ? 'demo' : 'app') + ':' + (dark ? 'dark' : 'light'));
           band.style.backgroundColor = saved || getComputedStyle(band).backgroundColor;
+          // The header and the other things touching the strip take this
+          // same color (--band, read by styles.css), so they line up with it
+          // for the whole visit, even after a theme change (statusBand.js).
+          root.style.setProperty('--band', band.style.backgroundColor);
         } catch (e) {}
       })();
     </script>

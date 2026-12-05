@@ -216,6 +216,8 @@ function ThemeMenu({
             />
             <ThemeTile label="Custom" on={palette === 'custom'} onClick={onCustom} t={{ accent: customColors[0], colors: customColors, tint: 22 }} edit />
           </div>
+          {/* Shown only while the top keeps the color it opened with (statusBand.js, data-band-old). */}
+          <p className="muted tiny band-note">The very top of the screen takes the new colors the next time you open the app.</p>
         </>
       )}
       <label className="calm-toggle">

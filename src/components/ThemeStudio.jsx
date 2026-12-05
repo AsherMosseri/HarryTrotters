@@ -6,6 +6,7 @@ import { EmojiPicker, GifPicker } from './chat/Pickers.jsx';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { CustomEffect, ProfileEffect } from './People.jsx';
 import { FX } from '../fx/effects.js';
+import { themeLook } from '../themeMath.js';
 
 // A custom app theme (per device, in localStorage 'custom-theme'):
 //   accent, colors [a, b], tint (how strongly the colors show, %), motion
@@ -45,8 +46,13 @@ const emojiTile = (emoji) =>
 
 // The theme's colors, as CSS variables on <html> (read by styles.css and
 // shell.css): the accent, the page tint, and the sidebar (its own colors, or
-// deep versions of the theme's).
-const THEME_VARS = ['--accent', '--accent-base', '--p1', '--p2', '--tint', '--theme-grad', '--theme-grad-shift', '--sb1', '--sb2'];
+// deep versions of the theme's). The strength, gray text and accent each light
+// and dark look uses are the readable versions from themeMath.js (CSS picks
+// --*-light or --*-dark, and --tint, by the current look).
+const THEME_VARS = [
+  '--accent', '--accent-base', '--p1', '--p2', '--p-end', '--tint', '--theme-grad', '--theme-grad-shift', '--sb1', '--sb2',
+  '--tint-light', '--tint-dark', '--accent-light', '--accent-dark', '--button-dark', '--muted-light', '--muted-dark',
+];
 export function applyThemeVars(t) {
   const root = document.documentElement.style;
   if (!t) {
@@ -54,15 +60,29 @@ export function applyThemeVars(t) {
     return;
   }
   root.removeProperty('--accent');
+  root.removeProperty('--tint');
   root.setProperty('--accent-base', t.accent);
   const [s1, s2] = t.sidebar || [t.colors[0], t.colors[t.colors.length - 1] || t.colors[0]].map((c) => `color-mix(in srgb, ${c} 55%, #0b1020)`);
   root.setProperty('--sb1', s1);
   root.setProperty('--sb2', s2 || s1);
-  root.setProperty('--p1', t.colors[0]);
-  root.setProperty('--p2', t.colors[1]);
-  root.setProperty('--tint', `${t.tint}%`);
-  // Up to three colors, each mixed into the page color.
-  const mixed = t.colors.filter(Boolean).map((c) => `color-mix(in srgb, ${c} ${t.tint}%, var(--bg))`);
+  const colors = t.colors.filter(Boolean);
+  root.setProperty('--p1', colors[0]);
+  root.setProperty('--p2', colors[1] || colors[0]);
+  root.setProperty('--p-end', colors[colors.length - 1]);
+  for (const scheme of ['light', 'dark']) {
+    const look = themeLook(t, scheme);
+    root.setProperty(`--tint-${scheme}`, `${look ? look.tint : t.tint}%`);
+    for (const [k, v] of [
+      [`--accent-${scheme}`, look?.accent],
+      [`--muted-${scheme}`, look?.muted],
+      ...(scheme === 'dark' ? [['--button-dark', look?.button]] : []),
+    ])
+      if (v) root.setProperty(k, v);
+      else root.removeProperty(k);
+  }
+  // Up to three colors, each mixed into the page color at this look's strength
+  // (--tint). --app-bg (shell.css) lays the top color over the top of it.
+  const mixed = colors.map((c) => `color-mix(in srgb, ${c} var(--tint), var(--bg))`);
   root.setProperty('--theme-grad', `linear-gradient(160deg, ${gradientStops(mixed, 0.2)})`);
   root.setProperty('--theme-grad-shift', `linear-gradient(120deg, ${[...mixed, mixed[0]].join(', ')})`);
 }
