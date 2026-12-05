@@ -9,6 +9,8 @@
 // - Scores (shared/petgames.js, the server's checks): ranges, possible
 //   times, levels in order, only a better best is written, the boards' order,
 //   and the best of the phone's record and the server's.
+// - Nightmare (3.9): its own Hop best and board, and a Nightmare Rally
+//   clear opens the next level at every difficulty.
 // Run: node scripts/test-pet-games.mjs
 import * as Hop from '../src/petgames/hop.js';
 import * as Rally from '../src/petgames/rally.js';
@@ -139,6 +141,29 @@ ok(S.cleanScore({ game: 'rally', level: 1, value: 7900 }).value === 7900, 'Score
   const m = S.mergeBests({ hop: 5, rally: { 1: 9000 } }, { hop: { best: 7 }, rally: { 1: { ms: 9500 }, 2: { ms: 11000 } } });
   ok(m.hop === 7 && m.rally['1'] === 9000 && m.rally['2'] === 11000, 'Bests: the phone and the server, the better of each');
   ok(S.rallyTime(7912) === '7.91 s' && S.rallyTime(62500) === '1:02.50', 'Times read like 7.91 s and 1:02.50');
+}
+
+// ---------- Nightmare (3.9) ----------
+{
+  const me = 'Pat';
+  // A Nightmare Hop best is its own; the classic (Normal) best is untouched.
+  let r = S.scoreAfter({ person: me, hop: { best: 20, at: 1 } }, S.cleanScore({ game: 'hop', mode: 'nightmare', value: 3 }), { me, now: 2 });
+  ok(r.better && r.doc.hop.best === 20 && r.doc.hopBy.nightmare.best === 3, 'Nightmare: a Hop best of its own, the old best kept');
+  // Rally: a Nightmare clear opens the next level at every difficulty; an
+  // Impossible clear doesn't open it at Nightmare.
+  r = S.scoreAfter(null, S.cleanScore({ game: 'rally', mode: 'nightmare', level: 1, value: 9000 }), { me, now: 3 });
+  ok(r.better && S.DIFFS.every((m) => !bad(S.scoreAfter(r.doc, S.cleanScore({ game: 'rally', mode: m, level: 2, value: 12000 }), { me, now: 4 }))), 'Nightmare: clearing Rally level 1 opens level 2 at every difficulty');
+  const imp = S.scoreAfter(null, S.cleanScore({ game: 'rally', mode: 'impossible', level: 1, value: 9000 }), { me, now: 3 });
+  ok(bad(S.scoreAfter(imp.doc, S.cleanScore({ game: 'rally', mode: 'nightmare', level: 2, value: 12000 }), { me, now: 4 })), 'Nightmare: an Impossible clear doesn’t open the next level at Nightmare');
+  ok(S.rallyMinMs(1, 'nightmare') > 0 && bad(S.cleanScore({ game: 'rally', mode: 'nightmare', level: 1, value: S.rallyMinMs(1, 'nightmare') - 1 })), 'Nightmare: Rally times have a floor too');
+  // Boards: Nightmare's own, apart from Impossible's.
+  const docs = [
+    { person: 'A', hopBy: { nightmare: { best: 4, at: 1 }, impossible: { best: 9, at: 1 } } },
+    { person: 'B', hopBy: { nightmare: { best: 6, at: 2 } } },
+  ];
+  ok(S.boardOf(docs, 'hop', { mode: 'nightmare' }).map((x) => x.name).join() === 'B,A' && S.boardOf(docs, 'hop', { mode: 'impossible' }).map((x) => x.name).join() === 'A', 'Nightmare: Hop has its own board');
+  const m = S.mergeBests({ hopBy: { nightmare: { best: 5 } } }, { hopBy: { nightmare: { best: 4 }, impossible: { best: 8 } } });
+  ok(m.hopBy.nightmare === 5 && m.hopBy.impossible === 8, 'Nightmare: the phone’s and the server’s Hop bests merge');
 }
 
 console.log(failures ? `${failures} FAILED, ${passes} passed` : `ALL OK (${passes} checks)`);
