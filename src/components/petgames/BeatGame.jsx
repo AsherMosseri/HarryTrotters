@@ -151,7 +151,7 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
     g.practice = practice;
     g.spb = 60 / (song.bpm * rate);
     g.length = chart.seconds / rate;
-    if (own) g.clock.startBuffer(own.buffer, { rate, offset: own.offset || 0, bpm: song.bpm });
+    if (own) g.clock.startBuffer(own.buffer, { rate, bpm: song.bpm, lead: song.own.lead });
     else g.clock.start(song, { rate, voices: { you: 'pet', rival: 'bot' }, voice });
     g.run = Beat.newBeatRun(chart, { rate, ghostTap: st.ghostTap, noFail: practice, diff });
     g.first = 0;
@@ -188,7 +188,6 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
       }
       if (gone) return a?.close();
       G.current.clock = a || new SilentClock();
-      if (!a && own) G.current.clock.startBuffer = (buf, o) => G.current.clock.start({ bpm: o.bpm }, o);
       setQuiet(!a);
       begin();
     })();

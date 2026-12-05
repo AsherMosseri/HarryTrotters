@@ -74,7 +74,7 @@ export class JamAudio {
     }
     // A little room sound for the voices and pads (off in performance mode).
     this.wet = null;
-    if (!this.light) {
+    if (!this.light && style !== 'own') {
       const conv = c.createConvolver();
       conv.buffer = makeRoom(c, 1.6);
       this.wet = c.createGain();
@@ -119,6 +119,47 @@ export class JamAudio {
     const lead = COUNT_IN_BEATS * STEPS_PER_BEAT * this.sps;
     this.startAt = this.ctx.currentTime + 0.12 + lead; // the first beat, in audio time
     this.events = buildEvents(this, song, voices, { sps: this.sps, voice, finish });
+    this.track = null;
+    this.next = 0;
+    this.k = null;
+    this.frozen = null;
+    this.pump();
+    this.timer = setInterval(() => this.pump(), 25);
+  }
+
+  // 3.8: a song of your own (decoded on this device), on the same clock.
+  // Song time 0 is the bar's first beat at or before the file's start
+  // (`lead`, 0 or less, seconds into the file), after a count-in of four
+  // clicks on its beats. clicks: a click on every beat too (the beat
+  // check). from: start this far into the file (seconds), no count-in.
+  startBuffer(buffer, { rate = 1, bpm = 120, lead = 0, clicks = false, from = null } = {}) {
+    this.stopMusic();
+    this.newBus('own');
+    this.song = null;
+    this.rate = rate;
+    const spb = 60 / (bpm * rate);
+    this.sps = spb / STEPS_PER_BEAT;
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    src.connect(this.bus);
+    this.src = src;
+    const now = c.currentTime + 0.12;
+    this.events = [];
+    if (from == null) {
+      this.startAt = now + COUNT_IN_BEATS * spb;
+      for (let i = COUNT_IN_BEATS; i > 0; i--) this.events.push({ t: -i * spb, play: (at) => click(this, at, i === COUNT_IN_BEATS) });
+      src.start(this.startAt - lead / rate);
+    } else {
+      this.startAt = now - (from - lead) / rate;
+      src.start(now, Math.max(0, from));
+    }
+    if (clicks) {
+      const end = (buffer.duration - lead) / rate;
+      const k0 = Math.max(0, Math.ceil((now - this.startAt) / spb));
+      for (let k = k0; k * spb < end; k++) this.events.push({ t: k * spb, play: (at) => click(this, at, k % 4 === 0) });
+    }
     this.track = null;
     this.next = 0;
     this.k = null;
@@ -211,6 +252,13 @@ export class JamAudio {
     this.events = null;
     this.track = null;
     this.startAt = null;
+    try {
+      this.src?.stop();
+    } catch {
+      /* not started */
+    }
+    this.src?.disconnect();
+    this.src = null;
     try {
       this.bus?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
     } catch {
@@ -813,6 +861,9 @@ export class SilentClock {
   startEndless(track) {
     track.upTo(0);
     this.start(track.parts[0].song);
+  }
+  startBuffer(buffer, { rate = 1, bpm = 120 } = {}) {
+    this.start({ bpm }, { rate });
   }
   start(song, { rate = 1 } = {}) {
     const sps = 60 / (song.bpm * rate * STEPS_PER_BEAT);

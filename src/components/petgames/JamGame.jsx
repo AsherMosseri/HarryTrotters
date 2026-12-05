@@ -34,12 +34,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const newSeed = () => 1 + Math.floor(Math.random() * (2 ** 32 - 2));
 const frac = (x) => x - Math.floor(x);
 
-export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, mode = 'normal', settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
+// own (3.8, a song of your own): { song, chart, buffer, name } in place of
+// songId: the music is your file, played from this device, and every
+// note is yours (the rival just dances along).
+export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, own = null, mode = 'normal', settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
   const inf = mode === 'infinite';
   // Infinite starts at Easy (each part then plays at its own difficulty).
   const diff = inf ? 'easy' : mode;
-  const song = inf ? null : songOf(songId);
-  const chart = useMemo(() => (inf ? null : chartOf(songId, diff)), [inf, songId, diff]);
+  const song = inf ? null : own ? own.song : songOf(songId);
+  const chart = useMemo(() => (inf ? null : own ? own.chart : chartOf(songId, diff)), [inf, own, songId, diff]);
   const label = inf ? 'Infinite' : DIFF_NAMES[diff];
   const wrap = useRef(null);
   const bgCv = useRef(null);
@@ -166,7 +169,8 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       g.spb = 60 / (song.bpm * rate);
       g.sps = g.spb / STEPS_PER_BEAT;
       g.length = chart.seconds / rate;
-      g.clock.start(song, { rate, voices, voice: chart.voice });
+      if (own) g.clock.startBuffer(own.buffer, { rate, bpm: song.bpm, lead: song.own.lead });
+      else g.clock.start(song, { rate, voices, voice: chart.voice });
       g.run = Jam.newRun(chart, { rate, ghostTap: st.ghostTap, noFail: practice, diff });
     }
     g.first = 0;
@@ -180,7 +184,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     before.current = Math.max(before.current, best || 0);
     setResult(null);
     setPhase('play');
-  }, [inf, chart, song, diff, rival.kind, best, setPhase]);
+  }, [inf, own, chart, song, diff, rival.kind, best, setPhase]);
 
   useEffect(() => {
     let gone = false;
@@ -386,7 +390,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   });
 
   // ---------- every frame ----------
-  const blocks = useMemo(() => (song ? songLayout(song).blocks : null), [song]);
+  const blocks = useMemo(() => (song ? (song.own ? [{ start: 0, who: 'p' }] : songLayout(song).blocks) : null), [song]);
   useFrames((dt) => {
     const g = G.current;
     const { w, h, dpr } = live.current;
@@ -617,10 +621,10 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               )}
             </div>
             {result.practice ? (
-              <span className="muted small">Practice at {Math.round(result.rate * 100)}% speed: not on the board.</span>
+              <span className="muted small">Practice at {Math.round(result.rate * 100)}% speed: {own ? 'not kept as a best.' : 'not on the board.'}</span>
             ) : (
               <span className="muted small">
-                Best <span className="mono">{Math.max(before.current, result.score).toLocaleString()}</span> · {pet.name} vs {rivalName}
+                Best <span className="mono">{Math.max(before.current, result.score).toLocaleString()}</span> · {own ? 'kept on this device' : `${pet.name} vs ${rivalName}`}
               </span>
             )}
             <div className="pg-panel-btns">

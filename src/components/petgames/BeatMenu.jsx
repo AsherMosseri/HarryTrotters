@@ -10,12 +10,13 @@ import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import JamSettings from './JamSettings.jsx';
 import { STAGE_LOOK, Stars } from './JamMenu.jsx';
+import OwnSongs from './OwnSongs.jsx';
 
 // The song list for Beat Run, Beat Pads and Pit Drums (3.8), on the Pet
 // games screen: Pet Jam's songs, the six difficulties (no Infinite), the
 // stars and your best grade for each song at that difficulty, Pet Jam's
 // settings (keys, timing, practice), and the team board for the song.
-// ownSongs (OwnSongs.jsx): a song of your own, from this device.
+// Under the list, a song of your own from this device (OwnSongs.jsx).
 
 export const BEAT_LINES = {
   run: 'Your pet runs to the music. Jump over what’s on the ground on each sung note, hold to glide over a gap, and duck under a drone on the snare.',
@@ -52,7 +53,7 @@ export function newAudio(settings) {
   }
 }
 
-export default function BeatMenu({ game, me, market, bests, docs, settings, setSettings, onPlay, ownSongs = null }) {
+export default function BeatMenu({ game, me, market, bests, docs, settings, setSettings, onPlay }) {
   const last = useMemo(() => readLast(game), [game]);
   const [songId, setSongId] = useState(SONGS.some((s) => s.id === last.song) ? last.song : SONGS[0].id);
   const [mode, setModeState] = useState(() => readMode(game, DIFFS));
@@ -102,7 +103,7 @@ export default function BeatMenu({ game, me, market, bests, docs, settings, setS
             );
           })}
         </ol>
-        {ownSongs}
+        <OwnSongs game={game} mode={mode} settings={settings} onPlay={(p) => onPlay({ ...p, songId: null, mode, audio: newAudio(settings) })} />
         {settings.practice && (
           <p className="pj-practice small">
             <Icon name="learn" size={16} /> Practice mode is on ({Math.round(settings.practiceRate * 100)}% speed), and you can’t run out of steam. Practice runs aren’t on the board.

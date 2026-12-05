@@ -275,14 +275,17 @@ export default function PetGames({ actor, start = {}, onClose }) {
               chubby={st.chubby}
               rival={playing.rival}
               songId={playing.songId}
+              own={playing.own}
               mode={playing.mode}
               audio={playing.audio}
               settings={jamSettings}
               setSettings={setJamSettings}
-              best={playing.mode === 'infinite' ? bests.inf.jam?.best : bests.jam[String(jamLevel(playing.songId, playing.mode))]}
+              best={playing.own ? playing.own.best : playing.mode === 'infinite' ? bests.inf.jam?.best : bests.jam[String(jamLevel(playing.songId, playing.mode))]}
               onQuit={quit}
               onEnd={(r) => {
-                if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
+                // A song of your own: its best stays on this device (never the board).
+                if (playing.own) r.score > 0 && playing.own.onBest?.(r.score);
+                else if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
                 else if (r.score > 0) record('jam', jamLevel(playing.songId, playing.mode), r.score);
               }}
             />
