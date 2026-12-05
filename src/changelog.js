@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.8.0',
+    date: '2026-12-05',
+    title: 'Beat games and your own songs',
+    items: [
+      'Pet Jam has four new songs: Kernel Panic and Strobe Light Protocol (breakcore), Pixel Parade (chiptune) and Long Drive Home (synthwave), each with its own stage.',
+      'New in Pet games: Beat Run. Your pet runs to the music: jump the crates, glide over gaps and duck under drones.',
+      'New in Pet games: Beat Pads. Tap targets as their rings close, and follow the slides.',
+      'New in Pet games: Pit Drums. Play the band’s drums with two drums, big hits and drumrolls.',
+      'Play your own song: pick a song file on your device and play it in Pet Jam, Beat Run, Beat Pads or Pit Drums. It stays on your device, and you can check the beat with clicks, ×2, ÷2, tap tempo and an offset slider.',
+      'The Pet games picker now groups the rhythm games together.',
+      'Fixed: after Resume, the song now stays paused during the 3-2-1 countdown instead of playing on.',
+    ],
+  },
+  {
     version: '3.7.13',
     date: '2026-12-05',
     title: 'Normal-size text on iPhone',
