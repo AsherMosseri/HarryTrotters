@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.1',
+    date: '2026-12-05',
+    title: 'Color themes line up',
+    items: [
+      'Color themes line up at the top: the status bar, header and sidebar are now one color on phone and iPad.',
+      'Each theme’s colors now flow down the whole page instead of restarting inside boxes and pop-ups.',
+      'The phone tab bar now matches your theme instead of a plain white bar.',
+      'Text, links and buttons are easier to read in every color theme, light and dark.',
+      'If you change your theme, the very top of the screen updates the next time you open the app.',
+      'On iPad, pop-ups no longer darken the very top of the screen.',
+      'Fixed an empty gap under the chat header on phones, and the profile card going under the status bar.',
+    ],
+  },
+  {
     version: '3.7',
     date: '2026-12-05',
     title: 'The robot wishlist',
