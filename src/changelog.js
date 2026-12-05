@@ -4,6 +4,23 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.9.0',
+    date: '2026-12-05',
+    title: 'Nightmare',
+    items: [
+      'New difficulty in every pet game: Nightmare, way past Impossible. Only for the best: almost nobody will finish it. It has its own team board in every game.',
+      'Pet Hop on Nightmare: the tiniest gaps, top speed, towers that slide out of step, and gusts of wind.',
+      'Pet Rally on Nightmare: the loosest seat (even a medium bump can bounce your pet out), the least grip and the strongest wind.',
+      'Pet Jam on Nightmare: the singers also sing the band’s riff, with the tightest timing, the fastest notes and misses that cost the most breath.',
+      'Beat Run, Beat Pads and Pit Drums have Nightmare too, and so do songs you play from your device.',
+      'Pet Stack on Nightmare: parts speed up and slow down as they slide, and nothing grows back.',
+      'Pet Catch on Nightmare: faster parts, a smaller bin, a heart for every miss, and fake gold gears to dodge.',
+      'Pet Putt on Nightmare: no aiming guide, a tiny cup, a fast green, and par is the limit.',
+      'Every Pet Putt hole is now a par 2, so par is a real target. Your old bests still count.',
+      'Infinite in Hop, Jam, Stack, Catch and Putt now keeps going past Nightmare.',
+    ],
+  },
+  {
     version: '3.8.0',
     date: '2026-12-05',
     title: 'Beat games and your own songs',
