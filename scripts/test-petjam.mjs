@@ -46,7 +46,7 @@ ok(
   'there is a boss song',
 );
 for (const s of J.SONGS) {
-  ok(s.bpm >= 70 && s.bpm <= 180, `${s.name}: a sane tempo (${s.bpm})`);
+  ok(s.bpm >= 70 && s.bpm <= 200, `${s.name}: a sane tempo (${s.bpm})`);
   ok(s.drums.main.k.length === 16 && s.drums.main.s.length === 16 && s.drums.main.h.length === 16 && s.bass.length === 16, `${s.name}: one bar of drums and bass`);
   const L = J.layoutOf(s);
   ok(L.blocks.some((b) => b.who === 'r') && L.blocks.some((b) => b.who === 'p'), `${s.name}: both singers get turns`);
@@ -101,7 +101,7 @@ for (const s of J.SONGS) {
   const L = J.layoutOf(s);
   ok(band.length > 0 && band.every((e, i) => i === 0 || e.step >= band[i - 1].step), `${s.name}: the band's sounds, in order`);
   ok(band.every((e) => e.step >= 0 && e.step < L.steps && near(e.step * 2, Math.round(e.step * 2))), `${s.name}: the band plays on sixteenths (32nds in fills)`);
-  ok(band.every((e) => ['kick', 'snare', 'hat', 'open', 'crash', 'tom', 'bass', 'chord', 'arp', 'bell'].includes(e.part)), `${s.name}: known band parts`);
+  ok(band.every((e) => ['kick', 'snare', 'hat', 'open', 'crash', 'tom', 'bass', 'chord', 'arp', 'bell', 'glitch'].includes(e.part)), `${s.name}: known band parts`);
   ok(
     band.filter((e) => e.part === 'bass' || e.part === 'chord').every((e) => e.len > 0 && (e.part === 'bass' ? Number.isInteger(e.midi) : e.midis.every(Number.isInteger))),
     `${s.name}: bass and chords have notes and lengths`,
@@ -654,7 +654,7 @@ for (const [v, why] of [
   [Infinity, 'infinite'],
 ])
   ok(P.cleanScore({ game: 'jam', level: 11, value: v }).note, `jam: ${why} score refused`);
-for (const lv of [0, 1, 9, 16, 19, 60, 61, 10.5, '11', null, -11]) ok(P.cleanScore({ game: 'jam', level: lv, value: 300 }).note, `jam: level ${String(lv)} refused`);
+for (const lv of [0, 1, 9, 16, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.cleanScore({ game: 'jam', level: lv, value: 300 }).note, `jam: level ${String(lv)} refused`);
 {
   const now = 1000;
   let r = P.scoreAfter(null, P.cleanScore({ game: 'jam', level: 21, value: 5000 }), { me: 'Cooper Mlezcko', now });
@@ -753,9 +753,12 @@ for (const s of J.SONGS)
   const infContour = { good: 0, all: 0 };
   ok(P0.length >= 15, `Infinite: parts keep coming (${P0.length} in 400 s)`);
   ok(P0.every((p, i) => i === 0 || p.plan.song.id !== P0[i - 1].plan.song.id), 'Infinite: each part moves to another song’s style');
-  ok(new Set(P0.slice(0, 5).map((p) => p.plan.song.id)).size === 5, 'Infinite: all five styles come by in the first five parts');
+  ok(new Set(P0.slice(0, J.SONGS.length).map((p) => p.plan.song.id)).size === J.SONGS.length, `Infinite: all ${J.SONGS.length} styles come by in the first ${J.SONGS.length} parts`);
   ok(P0.every((p, i) => i === 0 || near(p.start, P0[i - 1].start + P0[i - 1].seconds, 1e-9)), 'Infinite: parts follow each other with no gaps');
-  ok(new Set(P0.slice(5, 10).map((p) => p.plan.root)).size >= 1 && P0[5].plan.root !== SONGS_BY_ID[P0[5].plan.song.id].root, 'Infinite: the second round is in other keys');
+  {
+    const n = J.SONGS.length;
+    ok(P0[n].plan.root !== SONGS_BY_ID[P0[n].plan.song.id].root, 'Infinite: the second round is in other keys');
+  }
   // It gets harder: the difficulty climbs, and so does the tempo against each song's own.
   const lv = P0.map((p) => J.DIFFS.indexOf(p.plan.level));
   ok(lv[0] === 0 && lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv[lv.length - 1] === 5, 'Infinite: Easy first, a step harder every two parts, up to Impossible');

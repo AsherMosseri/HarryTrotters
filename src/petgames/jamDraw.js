@@ -282,6 +282,11 @@ export const STAGE_INFO = {
   field: { day: true, floor: '#7d8592' },
   night: { day: false, floor: '#1c2233' },
   server: { day: false, floor: '#121826' },
+  // 3.8
+  glitch: { day: false, floor: '#0c0f18' },
+  strobe: { day: false, floor: '#14121c' },
+  arcade: { day: false, floor: '#1a1230' },
+  drive: { day: false, floor: '#140c2a' },
 };
 const PAD = 36; // extra width each side, for the sliding
 
@@ -300,7 +305,7 @@ export function makeStage(kind, w, h, dpr, { dark = false, floorY, clear = [] })
   const lights = [];
   const fy = floorY;
   const R = rng(kind.length * 997 + 31);
-  const draw = { bench: benchStage, pit: pitStage, field: fieldStage, night: nightStage, server: serverStage }[kind] || benchStage;
+  const draw = { bench: benchStage, pit: pitStage, field: fieldStage, night: nightStage, server: serverStage, glitch: glitchStage, strobe: strobeStage, arcade: arcadeStage, drive: driveStage }[kind] || benchStage;
   draw(b, m, W, h, fy, R, lights, clear);
   // Dark mode: the daytime stages at dusk.
   if (dark && STAGE_INFO[kind]?.day) {
@@ -377,6 +382,9 @@ export function drawStage(ctx, st, w, h, dpr, { camX = 0, pulse = 0, beat = 0, s
       a *= on ? 1 : 0.15;
     }
     if (l.flicker && !still) a *= 0.75 + 0.25 * Math.sin(beat * 9.1 + l.flicker) * Math.sin(beat * 3.7);
+    // A strobe (3.8): a short, soft flash every other beat (never faster
+    // than twice a second, and steady when things shouldn't move).
+    if (l.strobe) a *= still ? 0.25 : (beat % 2) < 0.12 ? 1 : 0.06;
     if (a <= 0.01) continue;
     ctx.globalAlpha = Math.min(1, a);
     ctx.drawImage(l.img, ox + l.x - l.r, l.y - (l.kind === 'beam' ? 0 : l.r), l.r * 2, l.kind === 'beam' ? l.len : l.r * 2);
@@ -933,4 +941,232 @@ function serverStage(b, m, W, h, fy, R, lights) {
   }
   b.fillRect(sx + sw * 0.36, sy + sw * 0.36, sw * 0.28, 4);
   lights.push({ x: W / 2, y: sy + sw * 0.25, r: sw * 0.75, color: '#2fd3ff', a: 0.35, pulse: true });
+}
+
+// ---------- 3.8 ----------
+// The data closet, glitching: racks, a wall of screens with broken
+// blocks of color, cables everywhere, and lights that skip around.
+function glitchStage(b, m, W, h, fy, R, lights) {
+  b.fillStyle = '#05070d';
+  b.fillRect(0, 0, W, h);
+  // A wall of screens, some showing junk blocks.
+  const cols = Math.ceil(W / 70);
+  const top = h * 0.06;
+  const bot = fy - 60;
+  const sh = Math.max(30, (bot - top) / 4);
+  for (let r = 0; r < 4; r++)
+    for (let i = 0; i < cols; i++) {
+      const x = i * 70 + 4;
+      const y = top + r * sh;
+      b.fillStyle = '#0d1220';
+      b.fillRect(x, y, 62, sh - 8);
+      const tone = ['#10304a', '#122a1e', '#2a1036', '#0e2230'][Math.floor(R() * 4)];
+      b.fillStyle = tone;
+      b.fillRect(x + 3, y + 3, 56, sh - 14);
+      // Torn stripes and blocks: the glitch.
+      for (let k = 0; k < 4; k++) {
+        b.fillStyle = ['#ff2d6f', '#2fd3ff', '#c6ff3d', '#ffffff'][Math.floor(R() * 4)];
+        b.globalAlpha = 0.25 + R() * 0.5;
+        b.fillRect(x + 3 + R() * 40, y + 3 + R() * (sh - 20), 6 + R() * 22, 2 + R() * 5);
+      }
+      b.globalAlpha = 1;
+      if (R() < 0.18) lights.push({ x: x + 31, y: y + sh / 2 - 4, r: 46, color: ['#ff2d6f', '#2fd3ff', '#c6ff3d'][Math.floor(R() * 3)], a: 0.5, blink: Math.floor(R() * 3), rate: [1, 2, 4][Math.floor(R() * 3)] });
+    }
+  // Scanlines over the screens.
+  b.fillStyle = 'rgba(0,0,0,0.28)';
+  for (let y = top; y < bot; y += 3) b.fillRect(0, y, W, 1);
+  // Cables hanging down.
+  b.lineWidth = 3;
+  for (let i = 0; i < 10; i++) {
+    const x = R() * W;
+    b.strokeStyle = ['#2b3346', '#3a2034', '#1f3a33'][i % 3];
+    b.beginPath();
+    b.moveTo(x, 0);
+    b.quadraticCurveTo(x + 30 - R() * 60, h * 0.25, x + 20 - R() * 40, h * 0.12);
+    b.stroke();
+  }
+  floor(m, W, h, fy, '#0c0f18', '#05070c', 'rgba(255,45,111,0.14)', '#ff2d6f');
+  // Two racks at the sides with blinking lights.
+  for (const x0 of [W * 0.03, W * 0.97 - 70]) {
+    m.fillStyle = '#121725';
+    m.fillRect(x0, fy - 40 - h * 0.45, 70, h * 0.45);
+    for (let y = fy - 40 - h * 0.45 + 8; y < fy - 50; y += 14) {
+      m.fillStyle = '#080b13';
+      m.fillRect(x0 + 6, y, 58, 9);
+      if (R() < 0.25) lights.push({ x: x0 + 14 + R() * 40, y: y + 4.5, r: 8, color: R() < 0.5 ? '#c6ff3d' : '#ff2d6f', a: 1, blink: Math.floor(R() * 3), rate: 2 });
+    }
+  }
+  lights.push({ x: W / 2, y: top, r: W * 0.5, len: fy - top, color: '#ff2d6f', a: 0.12, pulse: true, kind: 'beam' });
+}
+
+// The robotics lab at midnight: the robot on its cart, tool walls, and a
+// strobe on the ceiling (soft, and steady when motion is off).
+function strobeStage(b, m, W, h, fy, R, lights) {
+  const g = b.createLinearGradient(0, 0, 0, fy);
+  g.addColorStop(0, '#0a0912');
+  g.addColorStop(1, '#1a1626');
+  b.fillStyle = g;
+  b.fillRect(0, 0, W, h);
+  // Pegboard with tools as shadows.
+  b.fillStyle = '#16131f';
+  b.fillRect(W * 0.04, h * 0.1, W * 0.92, h * 0.3);
+  b.fillStyle = '#0d0b14';
+  for (let x = W * 0.05; x < W * 0.95; x += 14) for (let y = h * 0.11; y < h * 0.39; y += 14) b.fillRect(x, y, 2, 2);
+  b.fillStyle = '#272235';
+  for (let i = 0; i < 12; i++) {
+    const x = W * 0.07 + i * W * 0.075;
+    const k = i % 3;
+    if (k === 0) b.fillRect(x, h * 0.14, 6, h * 0.16);
+    else if (k === 1) {
+      b.beginPath();
+      b.arc(x + 4, h * 0.18, 10, 0, TAU);
+      b.fill();
+    } else b.fillRect(x - 6, h * 0.15, 20, 8);
+  }
+  // Ceiling lights: two strobes and a red warning beacon.
+  for (const x of [W * 0.25, W * 0.75]) {
+    b.fillStyle = '#2a2638';
+    b.fillRect(x - 20, 0, 40, 10);
+    lights.push({ x, y: 4, r: W * 0.35, len: fy, color: '#e9ecff', a: 0.3, kind: 'beam', strobe: true });
+  }
+  lights.push({ x: W * 0.5, y: h * 0.06, r: 40, color: '#ff3b3b', a: 0.8, blink: 0, rate: 1 });
+  floor(m, W, h, fy, '#1b1726', '#0c0a12', 'rgba(255,255,255,0.05)', 'rgba(255,59,59,0.5)');
+  // The robot on its cart, wheels and an arm up.
+  const cx = W * 0.5;
+  const cy = fy - 40;
+  m.fillStyle = '#2c2a3a';
+  m.fillRect(cx - 70, cy - 26, 140, 14);
+  m.fillStyle = '#3a3850';
+  rr(m, cx - 52, cy - 76, 104, 50, 8);
+  m.fill();
+  m.fillStyle = '#ffb020';
+  m.fillRect(cx - 52, cy - 40, 104, 5);
+  m.fillStyle = '#20202c';
+  for (const wx of [cx - 40, cx - 14, cx + 14, cx + 40]) {
+    m.beginPath();
+    m.arc(wx, cy - 6, 9, 0, TAU);
+    m.fill();
+  }
+  m.strokeStyle = '#55526e';
+  m.lineWidth = 8;
+  m.beginPath();
+  m.moveTo(cx + 20, cy - 76);
+  m.lineTo(cx + 44, cy - 128);
+  m.lineTo(cx + 76, cy - 120);
+  m.stroke();
+  lights.push({ x: cx - 30, y: cy - 60, r: 10, color: '#2fff9a', a: 1, blink: 1, rate: 2 });
+  lights.push({ x: cx - 12, y: cy - 60, r: 10, color: '#2fff9a', a: 1, blink: 2, rate: 2 });
+}
+
+// The arcade corner: cabinets with pixel screens, a checkered floor and
+// little pixel stars.
+function arcadeStage(b, m, W, h, fy, R, lights) {
+  const g = b.createLinearGradient(0, 0, 0, fy);
+  g.addColorStop(0, '#120a28');
+  g.addColorStop(1, '#2a1650');
+  b.fillStyle = g;
+  b.fillRect(0, 0, W, h);
+  for (let i = 0; i < 70; i++) {
+    b.fillStyle = ['#ffffff', '#ffe066', '#7cf7ff'][i % 3];
+    const sz = R() < 0.2 ? 4 : 2;
+    b.fillRect(Math.round(R() * W), Math.round(R() * fy * 0.6), sz, sz);
+  }
+  // A blocky neon sign: a heart, a coin and a star.
+  const sy = h * 0.12;
+  const px = 5;
+  const icons = [
+    ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'],
+    ['..xxx..', '.xx.xx.', 'xx.x.xx', 'xx.x.xx', '.xx.xx.', '..xxx..'],
+    ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '.xx.xx.', 'xx...xx'],
+  ];
+  const colors = ['#ff4f9a', '#ffd23f', '#7cf7ff'];
+  icons.forEach((rows, k) => {
+    const x0 = W / 2 + (k - 1) * 70 - 17;
+    b.fillStyle = colors[k];
+    rows.forEach((row, y) => [...row].forEach((ch, x) => ch === 'x' && b.fillRect(x0 + x * px, sy + y * px, px - 1, px - 1)));
+    lights.push({ x: x0 + 17, y: sy + 15, r: 48, color: colors[k], a: 0.6, pulse: true });
+  });
+  // Checkered floor.
+  m.fillStyle = '#1a1230';
+  m.fillRect(0, fy - 40, W, h - fy + 40);
+  const rows = 7;
+  for (let r = 0; r < rows; r++) {
+    const y0 = fy - 40 + (h - fy + 40) * (r / rows) ** 1.5;
+    const y1 = fy - 40 + (h - fy + 40) * ((r + 1) / rows) ** 1.5;
+    const cw = 24 + r * 12;
+    for (let x = -((r * cw) / 2) % (cw * 2); x < W; x += cw * 2) {
+      m.fillStyle = r % 2 ? '#2b1d52' : '#3a2770';
+      m.fillRect(x + (r % 2 ? cw : 0), y0, cw, y1 - y0);
+    }
+  }
+  // Cabinets at the sides.
+  const cab = (x, color) => {
+    const y = fy - 40 - h * 0.36;
+    m.fillStyle = '#1b1430';
+    m.fillRect(x, y, 78, h * 0.36);
+    m.fillStyle = color;
+    m.fillRect(x, y, 78, 10);
+    m.fillStyle = '#0a0716';
+    m.fillRect(x + 9, y + 18, 60, 46);
+    for (let k = 0; k < 9; k++) {
+      m.fillStyle = ['#7cf7ff', '#ffd23f', '#ff4f9a'][k % 3];
+      m.fillRect(x + 14 + (k % 3) * 18, y + 24 + Math.floor(k / 3) * 13, 10, 8);
+    }
+    m.fillStyle = '#2b2148';
+    m.fillRect(x + 6, y + 74, 66, 12);
+    m.fillStyle = '#ff4f9a';
+    m.beginPath();
+    m.arc(x + 24, y + 80, 4, 0, TAU);
+    m.fill();
+    lights.push({ x: x + 39, y: y + 41, r: 60, color, a: 0.45, blink: x > W / 2 ? 1 : 0, rate: 1 });
+  };
+  cab(W * 0.03, '#ff4f9a');
+  cab(W * 0.97 - 78, '#7cf7ff');
+}
+
+// The drive home: a sunset sky, mountains, a striped sun and a road of
+// grid lines to the horizon, with streetlights going by.
+function driveStage(b, m, W, h, fy, R, lights) {
+  const hy = fy - 40;
+  const g = b.createLinearGradient(0, 0, 0, hy);
+  g.addColorStop(0, '#120a2a');
+  g.addColorStop(0.55, '#3b1559');
+  g.addColorStop(1, '#ff6f61');
+  b.fillStyle = g;
+  b.fillRect(0, 0, W, h);
+  for (let i = 0; i < 50; i++) {
+    b.fillStyle = `rgba(255,255,255,${0.3 + R() * 0.5})`;
+    b.fillRect(R() * W, R() * hy * 0.45, 1.5, 1.5);
+  }
+  // The sun, with stripes cut out near the bottom.
+  const sr = Math.min(W * 0.16, 110);
+  const sx = W / 2;
+  const sy = hy - sr * 0.35;
+  const sg = b.createLinearGradient(0, sy - sr, 0, sy + sr);
+  sg.addColorStop(0, '#ffe066');
+  sg.addColorStop(1, '#ff4f9a');
+  b.fillStyle = sg;
+  b.beginPath();
+  b.arc(sx, sy, sr, 0, TAU);
+  b.fill();
+  b.fillStyle = '#5a1a5e';
+  for (let k = 0; k < 5; k++) b.fillRect(sx - sr, sy + sr * (0.1 + k * 0.17), sr * 2, 2 + k * 1.6);
+  lights.push({ x: sx, y: sy, r: sr * 2.4, color: '#ff6fa6', a: 0.35, pulse: true });
+  // Mountains.
+  b.fillStyle = '#24113f';
+  b.beginPath();
+  b.moveTo(0, hy);
+  for (let x = 0; x <= W; x += 40) b.lineTo(x, hy - 20 - Math.abs(Math.sin(x * 0.013 + 1)) * h * 0.12 - R() * 14);
+  b.lineTo(W, hy);
+  b.closePath();
+  b.fill();
+  // The road: a grid to the horizon.
+  floor(m, W, h, fy, '#1c0d36', '#0b0518', 'rgba(255,79,154,0.45)', '#ff9bd0');
+  // Streetlights at the sides.
+  for (const x of [W * 0.08, W * 0.92]) {
+    m.fillStyle = '#2a1b40';
+    m.fillRect(x - 3, hy - h * 0.32, 6, h * 0.32);
+    m.fillRect(x - (x < W / 2 ? 0 : 30), hy - h * 0.32, 33, 5);
+    lights.push({ x: x + (x < W / 2 ? 28 : -28), y: hy - h * 0.31, r: 46, color: '#ffc46b', a: 0.7, pulse: true });
+  }
 }

@@ -289,6 +289,10 @@
 .pj-mood-chip.fast { background: #ffe0dc; color: #a8322a; }
 .pj-mood-chip.spooky { background: #ece0ff; color: #5b2fb0; }
 .pj-mood-chip.boss { background: #d6f6ff; color: #0b6a85; }
+.pj-mood-chip.glitchy { background: #ffe0ef; color: #a3165a; }
+.pj-mood-chip.intense { background: #ffe4d6; color: #9a3412; }
+.pj-mood-chip.happy { background: #fff6c7; color: #7a5b00; }
+.pj-mood-chip.dreamy { background: #f3e1ff; color: #7b2a9e; }
 :root[data-theme='dark'] .pj-mood-chip:not(.x) { background: var(--surface-2); color: var(--text); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .pj-mood-chip:not(.x) { background: var(--surface-2); color: var(--text); }

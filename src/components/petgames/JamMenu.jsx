@@ -40,6 +40,11 @@ const STAGE_LOOK = {
   field: ['#3a4566', '#0f1424', 'trophy'],
   night: ['#2b3a66', '#0b1020', 'bulb'],
   server: ['#103a4c', '#070b14', 'chip'],
+  // 3.8
+  glitch: ['#3a0f2c', '#05070d', 'code'],
+  strobe: ['#2a2638', '#0a0912', 'robot'],
+  arcade: ['#3a2770', '#120a28', 'game'],
+  drive: ['#ff6f61', '#3b1559', 'car'],
 };
 
 export function Stars({ n, of = 5 }) {
@@ -123,7 +128,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
             </span>
             <span className="pj-song-text">
               <b>The endless song</b>
-              <span className="muted tiny">All five styles, a new song every time. It starts easy and keeps getting faster and busier.</span>
+              <span className="muted tiny">Every style, a new song every time. It starts easy and keeps getting faster and busier.</span>
               <span className="muted tiny mono">{infBest ? `Your best ${infBest.best.toLocaleString()} · lasted ${clockText(infBest.ms / 1000)}` : 'Not played yet'}</span>
             </span>
           </div>

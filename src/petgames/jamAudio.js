@@ -47,12 +47,31 @@ export class JamAudio {
     }
   }
 
-  newBus() {
+  newBus(style = null) {
     const c = this.ctx;
     this.bus?.disconnect();
     this.bus = c.createGain();
     this.bus.gain.value = this.musicVol;
     this.bus.connect(this.out);
+    // 3.8: the loud styles' shared effects, made once a song (never per
+    // note, so a busy song stays light on a phone): drive (a soft clip for
+    // kicks, bass and the singers), crush (fewer loudness steps: a crunchy,
+    // 8-bit edge) and their own little mixers. Everything hangs off this
+    // song's bus, so it all goes when the song stops.
+    this.fx = null;
+    if (style === 'breakcore' || style === 'chip') {
+      const drive = c.createWaveShaper();
+      drive.curve = driveCurve(style === 'chip' ? 1.2 : 3.2);
+      const crush = c.createWaveShaper();
+      crush.curve = crushCurve(style === 'chip' ? 16 : 10);
+      const dIn = c.createGain();
+      const xIn = c.createGain();
+      dIn.gain.value = style === 'chip' ? 0.9 : 0.75;
+      xIn.gain.value = 0.9;
+      dIn.connect(drive).connect(this.bus);
+      xIn.connect(crush).connect(this.bus);
+      this.fx = { drive: dIn, crush: xIn };
+    }
     // A little room sound for the voices and pads (off in performance mode).
     this.wet = null;
     if (!this.light) {
@@ -66,7 +85,8 @@ export class JamAudio {
     this.pBus = c.createGain(); // your singing (dips when you miss)
     this.rBus = c.createGain(); // the rival's singing
     for (const b of [this.pBus, this.rBus]) {
-      b.connect(this.bus);
+      // The loud styles' singers go through the drive (a gritty lead).
+      b.connect(style === 'breakcore' && this.fx ? this.fx.drive : this.bus);
       if (this.wet) b.connect(this.wet);
     }
   }
@@ -92,7 +112,7 @@ export class JamAudio {
   // so a busier difficulty sings busier, 3.7).
   start(song, { rate = 1, voices = {}, voice = null, finish = true } = {}) {
     this.stopMusic();
-    this.newBus();
+    this.newBus(song.style);
     this.song = song;
     this.rate = rate;
     this.sps = 60 / (song.bpm * rate * STEPS_PER_BEAT);
@@ -292,6 +312,50 @@ function makeRoom(c, sec) {
   }
   return b;
 }
+// A soft clip: louder in, rounder out (k: how hard).
+const curves = new Map();
+function driveCurve(k) {
+  const key = `d${k}`;
+  if (!curves.has(key)) {
+    const n = 1024;
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      c[i] = Math.tanh(k * x) / Math.tanh(k);
+    }
+    curves.set(key, c);
+  }
+  return curves.get(key);
+}
+// Fewer loudness steps (a bit crusher, without the cost of a worklet).
+function crushCurve(steps) {
+  const key = `c${steps}`;
+  if (!curves.has(key)) {
+    const n = 1024;
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1;
+      c[i] = Math.round(x * steps) / steps;
+    }
+    curves.set(key, c);
+  }
+  return curves.get(key);
+}
+// A thin pulse wave (an 8-bit game's lead), made once a context.
+function pulseWave(a) {
+  if (!a.pulse) {
+    const n = 32;
+    const re = new Float32Array(n);
+    const im = new Float32Array(n);
+    const duty = 0.25;
+    for (let k = 1; k < n; k++) {
+      re[k] = (2 / (k * Math.PI)) * Math.sin(2 * Math.PI * k * duty);
+      im[k] = (2 / (k * Math.PI)) * (1 - Math.cos(2 * Math.PI * k * duty));
+    }
+    a.pulse = a.ctx.createPeriodicWave(re, im);
+  }
+  return a.pulse;
+}
 function env(g, at, peak, attack, hold, release) {
   g.gain.setValueAtTime(0.0001, at);
   g.gain.linearRampToValueAtTime(peak, at + attack);
@@ -410,13 +474,13 @@ function pad(a, at, midis, dur, style) {
   const end = at + dur + 0.6;
   const f = c.createBiquadFilter();
   f.type = 'lowpass';
-  f.frequency.value = style === 'spooky' ? 700 : style === 'rock' ? 2200 : 1100;
+  f.frequency.value = style === 'spooky' ? 700 : style === 'rock' ? 2200 : style === 'synthwave' ? 1700 : 1100;
   const g = c.createGain();
   const peak = style === 'rock' ? 0.1 : 0.07;
   env(g, at, peak, style === 'rock' ? 0.01 : 0.35, dur - 0.4, 0.6);
   for (const [i, m] of midis.entries()) {
     const o = osc(c, style === 'lofi' ? 'triangle' : 'sawtooth', hz(m), at, end);
-    o.detune.value = (i % 2 ? 7 : -7) * (style === 'rock' ? 0.5 : 1);
+    o.detune.value = (i % 2 ? 7 : -7) * (style === 'rock' ? 0.5 : style === 'synthwave' ? 2 : 1);
     o.connect(f);
   }
   f.connect(g);
@@ -474,16 +538,137 @@ function arp(a, at, midi, dur) {
   env(g, at, 0.05, 0.002, 0, dur);
   o.connect(f).connect(g).connect(a.bus);
 }
+// ---------- 3.8: the new styles' sounds ----------
+// The loud ones (breakcore): a punchy kick with a click, through the drive
+// (hardcore: a longer, booming one); a bright snare with a body (ghost
+// notes are just quieter hits); short crushed hats; a wide, growling bass
+// (two saws a little apart); crushed chord stabs; stutters.
+function bcKick(a, at, vol, hard) {
+  const c = a.ctx;
+  const len = hard ? 0.32 : 0.2;
+  const o = osc(c, 'sine', hard ? 170 : 210, at, at + len + 0.02);
+  o.frequency.exponentialRampToValueAtTime(hard ? 48 : 52, at + (hard ? 0.16 : 0.07));
+  const g = c.createGain();
+  env(g, at, vol, 0.001, hard ? 0.08 : 0.02, len);
+  o.connect(g).connect(a.fx?.drive || a.bus);
+  const k = osc(c, 'square', 1400, at, at + 0.012);
+  const kg = c.createGain();
+  env(kg, at, vol * 0.18, 0.0005, 0, 0.01);
+  k.connect(kg).connect(a.bus);
+}
+function bcSnare(a, at, vol) {
+  noiseHit(a, at, { vol: vol * 0.9, type: 'bandpass', freq: 2600, q: 0.6, dur: vol < 0.3 ? 0.06 : 0.14, dest: a.fx?.crush });
+  if (vol < 0.3) return;
+  const c = a.ctx;
+  const o = osc(c, 'triangle', 240, at, at + 0.09);
+  o.frequency.exponentialRampToValueAtTime(170, at + 0.07);
+  const g = c.createGain();
+  env(g, at, vol * 0.7, 0.001, 0, 0.07);
+  o.connect(g).connect(a.fx?.drive || a.bus);
+}
+function reese(a, at, midi, dur) {
+  const c = a.ctx;
+  const end = at + dur + 0.06;
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(1400, at);
+  f.frequency.exponentialRampToValueAtTime(380, at + Math.min(0.25, dur));
+  f.Q.value = 3;
+  const g = c.createGain();
+  env(g, at, 0.3, 0.004, dur * 0.7, dur * 0.3 + 0.04);
+  for (const d of [-14, 14]) {
+    const o = osc(c, 'sawtooth', hz(midi), at, end);
+    o.detune.value = d;
+    o.connect(f);
+  }
+  f.connect(g).connect(a.fx?.drive || a.bus);
+}
+function crushStab(a, at, midis, dur) {
+  const c = a.ctx;
+  const g = c.createGain();
+  env(g, at, 0.07, 0.002, 0, dur);
+  for (const m of midis.slice(0, 3)) osc(c, 'square', hz(m + 12), at, at + dur + 0.03).connect(g);
+  g.connect(a.fx?.crush || a.bus);
+}
+function glitchBlip(a, at, midi, dur, vol) {
+  const c = a.ctx;
+  const o = osc(c, 'square', hz(midi), at, at + dur + 0.01);
+  const g = c.createGain();
+  env(g, at, 0.12 * vol, 0.001, dur * 0.6, dur * 0.3);
+  o.connect(g).connect(a.fx?.crush || a.bus);
+}
+// Chiptune: an 8-bit game's sounds: a triangle bass, a pulse arpeggio,
+// noise drums and a kick that drops in pitch.
+function chipKick(a, at, vol) {
+  const c = a.ctx;
+  const o = osc(c, 'triangle', 260, at, at + 0.12);
+  o.frequency.exponentialRampToValueAtTime(50, at + 0.09);
+  const g = c.createGain();
+  env(g, at, vol, 0.001, 0.02, 0.08);
+  o.connect(g).connect(a.fx?.drive || a.bus);
+}
+function chipNoise(a, at, vol, dur, freq) {
+  noiseHit(a, at, { vol, type: 'highpass', freq, q: 0.3, dur, dest: a.fx?.crush });
+}
+function chipTone(a, at, midi, dur, vol, wave) {
+  const c = a.ctx;
+  const o = c.createOscillator();
+  if (wave === 'pulse') o.setPeriodicWave(pulseWave(a));
+  else o.type = wave;
+  o.frequency.setValueAtTime(hz(midi), at);
+  o.start(at);
+  o.stop(at + dur + 0.03);
+  const g = c.createGain();
+  env(g, at, vol, 0.002, dur * 0.7, dur * 0.3);
+  o.connect(g).connect(a.fx?.crush || a.bus);
+}
+// Synthwave: a plucked saw bass, a big snare with a long room.
+function synthBass(a, at, midi, dur) {
+  const c = a.ctx;
+  const o = osc(c, 'sawtooth', hz(midi), at, at + dur + 0.05);
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(1500, at);
+  f.frequency.exponentialRampToValueAtTime(260, at + Math.min(0.2, dur));
+  f.Q.value = 4;
+  const g = c.createGain();
+  env(g, at, 0.3, 0.003, dur * 0.4, dur * 0.6);
+  o.connect(f).connect(g).connect(a.bus);
+}
+function bigSnare(a, at, vol) {
+  noiseHit(a, at, { vol: vol * 0.8, type: 'bandpass', freq: 1800, q: 0.5, dur: 0.32, dest: a.wet || a.bus });
+  snare(a, at, vol * 0.7);
+}
+
 // A singing voice. voice: 'pet' (a round, flute-like voice), 'rival' (a
 // reedy one) or 'bot' (Trotbot: buzzy, with a robot wobble).
-function sing(a, at, midi, dur, voice, dest) {
+function sing(a, at, midi, dur, voice, dest, style) {
   const c = a.ctx;
   const end = at + dur + 0.12;
   const f = c.createBiquadFilter();
   f.type = 'lowpass';
   const g = c.createGain();
   const oscs = [];
-  if (voice === 'bot') {
+  if (style === 'chip' && voice !== 'bot') {
+    // 3.8: in an 8-bit song the singers are 8-bit too (yours a thin pulse,
+    // the rival a square), with a quick, game-like vibrato.
+    const o = c.createOscillator();
+    if (voice === 'pet') o.setPeriodicWave(pulseWave(a));
+    else o.type = 'square';
+    o.frequency.setValueAtTime(hz(midi), at);
+    o.start(at);
+    o.stop(end);
+    oscs.push(o);
+    f.frequency.value = 6000;
+    env(g, at, voice === 'pet' ? 0.11 : 0.075, 0.004, dur * 0.85, 0.05);
+  } else if (style === 'breakcore' && voice !== 'bot') {
+    // 3.8: a gritty synth lead (it goes through the song's drive).
+    oscs.push(osc(c, 'sawtooth', hz(midi), at, end), osc(c, voice === 'pet' ? 'square' : 'sawtooth', hz(midi) * 1.004, at, end));
+    f.frequency.setValueAtTime(voice === 'pet' ? 3200 : 2400, at);
+    f.frequency.setTargetAtTime(voice === 'pet' ? 2200 : 1600, at + 0.04, 0.08);
+    f.Q.value = 2;
+    env(g, at, voice === 'pet' ? 0.11 : 0.09, 0.005, dur * 0.85, 0.06);
+  } else if (voice === 'bot') {
     oscs.push(osc(c, 'square', hz(midi), at, end), osc(c, 'square', hz(midi) * 1.003, at, end));
     f.frequency.value = 2400;
     f.Q.value = 4;
@@ -508,7 +693,7 @@ function sing(a, at, midi, dur, voice, dest) {
     lfo.connect(lg);
     for (const o of oscs) lg.connect(o.detune);
   }
-  const mix = [1, 0.18, 0.12];
+  const mix = style === 'breakcore' ? [1, 0.7] : [1, 0.18, 0.12];
   oscs.forEach((o, i) => {
     if (i === 0) return o.connect(f);
     const gg = c.createGain();
@@ -517,6 +702,39 @@ function sing(a, at, midi, dur, voice, dest) {
   });
   f.connect(g).connect(dest);
 }
+
+// The 3.8 styles' band: a band event to its sound (play(audioTime)), or
+// null for the usual one.
+const NEW_STYLES = {
+  breakcore: (a, e, v, len, hard) => {
+    if (e.part === 'kick') return (x) => bcKick(a, x, 0.8 * v, hard);
+    if (e.part === 'snare') return (x) => bcSnare(a, x, 0.5 * v);
+    if (e.part === 'hat') return (x) => noiseHit(a, x, { vol: 0.12 * v, type: 'highpass', freq: 8500, q: 0.4, dur: 0.025, dest: a.fx?.crush });
+    if (e.part === 'bass') return (x) => reese(a, x, e.midi, len * 0.92);
+    if (e.part === 'chord' && e.kind === 'crush') return (x) => crushStab(a, x, e.midis, len);
+    if (e.part === 'chord') return (x) => pad(a, x, e.midis, len, 'spooky');
+    if (e.part === 'glitch') return (x) => glitchBlip(a, x, e.midi, len, v);
+    return null;
+  },
+  chip: (a, e, v, len) => {
+    if (e.part === 'kick') return (x) => chipKick(a, x, 0.6 * v);
+    if (e.part === 'snare') return (x) => chipNoise(a, x, 0.3 * v, 0.09, 1200);
+    if (e.part === 'hat') return (x) => chipNoise(a, x, 0.09 * v, 0.02, 7000);
+    if (e.part === 'open') return (x) => chipNoise(a, x, 0.07 * v, 0.12, 6000);
+    if (e.part === 'crash') return (x) => chipNoise(a, x, 0.12 * v, 0.6, 4000);
+    if (e.part === 'tom') return (x) => chipTone(a, x, e.pitch === 'h' ? 57 : e.pitch === 'm' ? 52 : 47, 0.12, 0.3, 'triangle');
+    if (e.part === 'bass') return (x) => chipTone(a, x, e.midi + 12, len * 0.85, 0.28, 'triangle');
+    if (e.part === 'arp') return (x) => chipTone(a, x, e.midi, len * 0.9, 0.045, 'pulse');
+    return null;
+  },
+  synthwave: (a, e, v, len) => {
+    if (e.part === 'snare') return (x) => bigSnare(a, x, 0.5 * v);
+    if (e.part === 'bass') return (x) => synthBass(a, x, e.midi, len * 0.9);
+    if (e.part === 'chord') return (x) => pad(a, x, e.midis, len, 'synthwave');
+    if (e.part === 'arp') return (x) => arp(a, x, e.midi, len * 0.8);
+    return null;
+  },
+};
 
 // ---------- a song to a list of sounds ----------
 // [{ t (seconds from the first beat, at the speed played), play(audioTime) }], in order.
@@ -535,11 +753,14 @@ function buildEvents(a, song, voices, { sps, offset = 0, countIn = true, finish 
   // The band: plain data (shared/petjam.js bandOf), under the singers.
   const drumVol = style === 'lofi' ? 0.7 : style === 'spooky' ? 0.6 : 0.9;
   const hatVol = style === 'lofi' || style === 'spooky' ? 0.112 : 0.16;
+  const hard = song.flavor === 'hardcore';
   for (const e of bandOf(song)) {
     const t = at(e.step);
     const v = e.v ?? 1;
     const len = (e.len || 1) * sps;
-    if (e.part === 'kick') push(t, (x) => kick(a, x, drumVol * v));
+    const own = NEW_STYLES[style]?.(a, e, v, len, hard);
+    if (own) push(t, own);
+    else if (e.part === 'kick') push(t, (x) => kick(a, x, drumVol * v));
     else if (e.part === 'snare')
       push(t, (x) => (style === 'edm' ? (v < 1 ? snare(a, x, 0.45 * v) : clap(a, x, 0.45)) : style === 'spooky' ? rim(a, x, 0.35 * v) : style === 'lofi' ? snare(a, x, 0.3 * v) : snare(a, x, 0.5 * v)));
     else if (e.part === 'hat') push(t, (x) => hat(a, x, hatVol * v));
@@ -560,7 +781,7 @@ function buildEvents(a, song, voices, { sps, offset = 0, countIn = true, finish 
     const voice = n.who === 'p' ? voices.you || 'pet' : voices.rival || 'rival';
     const dur = n.len * sps * 0.9;
     const m = n.midi + (voice === 'bot' ? -12 : 0);
-    push(at(n.step), (x) => sing(a, x, m, dur, voice, dest));
+    push(at(n.step), (x) => sing(a, x, m, dur, voice, dest, style));
   }
   // The big finish.
   const endT = at(steps);
