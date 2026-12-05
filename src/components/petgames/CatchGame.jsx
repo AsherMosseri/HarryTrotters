@@ -544,6 +544,10 @@ function item(ctx, it, spin, t, calm) {
       ctx.quadraticCurveTo(r * 0.95, r * 0.1, 0, r * 0.85);
       ctx.quadraticCurveTo(-r * 0.95, r * 0.1, 0, -r * 1.2);
       ctx.fill();
+      // A light rim, so the drop shows on the dark pit too.
+      ctx.strokeStyle = 'rgba(200,185,255,0.75)';
+      ctx.lineWidth = 0.35;
+      ctx.stroke();
       ctx.fillStyle = 'rgba(170,140,255,0.6)';
       ctx.beginPath();
       ctx.arc(-r * 0.25, r * 0.15, r * 0.22, 0, TAU);
