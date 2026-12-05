@@ -62,6 +62,8 @@ export const SONGS = [
     blurb: 'A slow, sunny groove while the solder cools.',
     stage: 'bench',
     style: 'lofi',
+    // A loose, swung feel: from Way harder its runs can come in triplets.
+    feel: 'swing',
     bpm: 90,
     root: 65, // F
     scale: 'major',
@@ -216,6 +218,7 @@ export const SONGS = [
     blurb: 'Just one more test run. Did that robot just blink?',
     stage: 'night',
     style: 'spooky',
+    feel: 'swing',
     bpm: 100,
     root: 69, // A
     scale: 'harmonic',
@@ -573,6 +576,8 @@ const TRILLS = {
   ],
   2: [{ need: 6, at: [[1, 1], [2, 0], [3, 1], [4, 0]] }],
   3: [{ need: 4, at: [[0.5, 1], [1, 0], [1.5, 1], [2, 0]] }],
+  // A swung song's, from Way harder: in triplets.
+  swing: { need: 4, at: [[2 / 3, 1], [4 / 3, 0], [2, 1], [8 / 3, 0]] },
 };
 
 // The tune notes a difficulty keeps from a phrase (each { ...note, t }).
@@ -640,7 +645,12 @@ function singLine(song, p, chords, who, rules, sps, off) {
   const hit = (st, parts) => G.has(st) && (!parts || parts.some((x) => G.get(st).has(x)));
   // Touches sit on the eighths, and on a sixteenth where the drums hit
   // (from Way harder, on any sixteenth; on Impossible, 32nds too).
-  const onGrid = (st) => st >= 0 && (Number.isInteger(st) || T.fine) && (T.free || st % 2 === 0 || hit(st));
+  // A swung song's runs, from Way harder: triplets first (three notes to an
+  // eighth, or to a beat).
+  const swing = T.free && song.feel === 'swing';
+  const third = (st) => Math.abs(st * 3 - Math.round(st * 3)) < 1e-6;
+  const onGrid = (st) => st >= 0 && (Number.isInteger(st) || T.fine || (swing && third(st))) && (T.free || st % 2 === 0 || hit(st));
+  const runBy = (units, n) => (swing && n >= 2 ? [2 / 3, 4 / 3, ...units] : units);
   const chordOf = (st) => chords[Math.floor(st / STEPS_PER_BAR) % chords.length];
   const ev = [];
   const add = (step, degree, src, key, end, mi) => ev.push({ step, degree, src, key, end, mi });
@@ -657,9 +667,10 @@ function singLine(song, p, chords, who, rules, sps, off) {
       let first = null;
       if (span >= 2 && span <= T.pass && !off.has(`pass:${a.i}`)) {
         const n = span - 1;
-        for (const u of T.fine ? [1, 0.5] : [1, 2]) {
-          const pos = Array.from({ length: n }, (_, j) => b.step - (n - j) * u);
-          if (pos[0] < lo || !pos.every(onGrid)) continue;
+        for (const u of runBy(T.fine ? [1, 0.5] : [1, 2], n)) {
+          const pos = Array.from({ length: n }, (_, j) => round6(b.step - (n - j) * u));
+          // (A triplet run can start a triplet after the note: three to the eighth.)
+          if (pos[0] < (u === 2 / 3 ? a.step + u - 1e-6 : lo) || !pos.every(onGrid)) continue;
           pos.forEach((st, j) => add(st, a.degree + Math.sign(dd) * (j + 1), 'pass', `pass:${a.i}`, b.step));
           first = pos[0];
           break;
@@ -686,8 +697,8 @@ function singLine(song, p, chords, who, rules, sps, off) {
       while (!isChordTone(song, target, c)) target--;
       const n = a.degree - target;
       if (n <= T.fall)
-        for (const u of T.fallBy) {
-          const pos = Array.from({ length: n }, (_, j) => tail - (n - j) * u);
+        for (const u of runBy(T.fallBy, n)) {
+          const pos = Array.from({ length: n }, (_, j) => round6(tail - (n - j) * u));
           if (pos[0] < a.step + 3 || !pos.every(onGrid)) continue;
           pos.forEach((st, j) => add(st, a.degree - j - 1, 'fall', `fall:${a.i}`, tail));
           body = pos[0];
@@ -697,10 +708,10 @@ function singLine(song, p, chords, who, rules, sps, off) {
     // 3. A long note's own touch: a trill (the note and the one above), or
     // the note sung again where the drums hit.
     // (A 32nd trill only where one lane can take every other 32nd.)
-    const shapes = T.trill === 3 && sps < MIN_LANE_GAP + 0.01 ? TRILLS[2] : TRILLS[T.trill] || [];
-    const tr = off.has(`trill:${a.i}`) ? null : shapes.find((x) => body - a.step >= x.need && x.at.every(([o]) => onGrid(a.step + o)));
+    const shapes = [...(swing ? [TRILLS.swing] : []), ...((T.trill === 3 && sps < MIN_LANE_GAP + 0.01 ? TRILLS[2] : TRILLS[T.trill]) || [])];
+    const tr = off.has(`trill:${a.i}`) ? null : shapes.find((x) => body - a.step >= x.need && x.at.every(([o]) => onGrid(round6(a.step + o))));
     const trilled = !!tr;
-    if (tr) for (const [o, up] of tr.at) add(a.step + o, a.degree + up, 'trill', `trill:${a.i}`, body);
+    if (tr) for (const [o, up] of tr.at) add(round6(a.step + o), a.degree + up, 'trill', `trill:${a.i}`, body);
     if (!trilled && T.split && !off.has(`split:${a.i}`)) {
       const parts = T.split === 'snare' ? ['s'] : ['s', 'k'];
       let last = a.step;

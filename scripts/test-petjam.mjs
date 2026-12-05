@@ -172,7 +172,9 @@ for (const s of J.SONGS) {
       if (!Number.isInteger(n.midi) || degreeOf(s, n.midi) == null) inScale = false;
       const b = blockOf(n.step);
       if (!b || b.who !== n.who || n.step + n.len > b.start + b.bars * J.STEPS_PER_BAR + 1e-6) ownBlock = false;
-      if (!near(n.t, n.step * sps, 1e-5) || !near(n.step * 2, Math.round(n.step * 2))) onBeat = false;
+      // (A swung song's runs can be triplets from Way harder.)
+      const trip = s.feel === 'swing' && di >= 4 && near(n.step * 3, Math.round(n.step * 3), 1e-5);
+      if (!near(n.t, n.step * sps, 1e-5) || !(near(n.step * 2, Math.round(n.step * 2)) || trip)) onBeat = false;
       if (!(n.lane >= 0 && n.lane <= 3)) inLane = false;
       if (!(n.len > 0) || n.hold < 0 || n.hold >= n.len * sps) lens = false;
       if (n.who === 'p') {
@@ -182,7 +184,7 @@ for (const s of J.SONGS) {
     }
     ok(sungOnly, `${tag}: no band notes, only sung ones`);
     ok(inScale, `${tag}: every note in the song's scale`);
-    ok(onBeat, `${tag}: every note on the song's sixteenths (or a 32nd)`);
+    ok(onBeat, `${tag}: every note on the song's sixteenths (or a 32nd, or a triplet in a swung song)`);
     ok(inLane && ownBlock, `${tag}: lanes 0 to 3, each note sung in its own singer's turn`);
     ok(lens, `${tag}: every note sung for a while, holds shorter than the note`);
     // What each difficulty sings.
@@ -197,7 +199,7 @@ for (const s of J.SONGS) {
       [...srcs].every((k) => k === 'lead' || di >= TOUCH_FROM[k]),
       `${tag}: only the touches for this difficulty (${[...srcs].join(' ')})`,
     );
-    if (di < 5) ok(mine.every((n) => Number.isInteger(n.step)), `${tag}: no 32nds below Impossible`);
+    if (di < 5) ok(mine.every((n) => Number.isInteger(n.step) || (s.feel === 'swing' && di === 4 && !near(n.step * 2, Math.round(n.step * 2)))), `${tag}: no 32nds below Impossible`);
     // Hard and Harder: touches on the eighths, or a sixteenth where the drums hit.
     if (di === 2 || di === 3) ok(mine.every((n) => n.src === 'lead' || n.step % 2 === 0 || drumAt.has(n.step)), `${tag}: touches lock to the drums`);
     // The sung lines, block by block.
@@ -327,7 +329,7 @@ for (const s of J.SONGS) {
     ok(units, `${tag}: runs are stairs, trills two lanes side by side, grace notes next door`);
     // The same phrase is charted the same way every time it comes back.
     const shape = (b) =>
-      JSON.stringify(c.notes.filter((n) => n.who === b.who && n.step >= b.start && n.step < b.start + b.bars * 16).map((n) => [n.step - b.start, n.lane, n.hold, n.src, n.midi, n.len]));
+      JSON.stringify(c.notes.filter((n) => n.who === b.who && n.step >= b.start && n.step < b.start + b.bars * 16).map((n) => [Math.round((n.step - b.start) * 1e4), n.lane, n.hold, n.src, n.midi, n.len]));
     const seen = new Map();
     let same = true;
     for (const b of L.blocks) {
@@ -390,8 +392,13 @@ for (let i = 3; i < J.DIFFS.length; i++) {
   ok(touches(b) > touches(a), `${J.DIFFS[i]}: more touches than ${J.DIFFS[i - 1]} (${touches(b)} > ${touches(a)})`);
 }
 ok(
-  J.SONGS.some((s) => J.chartOf(s.id, 'impossible').notes.some((n) => n.step % 1)),
+  J.SONGS.some((s) => J.chartOf(s.id, 'impossible').notes.some((n) => near(n.step % 1, 0.5))),
   'Impossible has 32nd notes',
+);
+ok(
+  J.SONGS.filter((s) => s.feel === 'swing').every((s) => ['wayharder', 'impossible'].some((d) => J.chartOf(s.id, d).notes.some((n) => !near(n.step * 2, Math.round(n.step * 2))))) &&
+    J.SONGS.filter((s) => s.feel !== 'swing').every((s) => J.DIFFS.every((d) => J.chartOf(s.id, d).notes.every((n) => near(n.step * 2, Math.round(n.step * 2))))),
+  'triplet runs in the swung songs (Way harder and up), and only there',
 );
 ok(
   J.SONGS.filter((s) => s.style !== 'lofi' && s.style !== 'spooky').every((s) => J.chartOf(s.id, 'impossible').notes.some((n, i, a) => n.who === 'p' && a.filter((x) => x.who === 'p' && x.t === n.t).length === 3)),
