@@ -4,7 +4,9 @@
 // new melody: band bars, then the rival sings and you answer, twice. Each
 // part moves on to another song's style and key, a little faster than the
 // last, and its chart gets busier: two parts at each difficulty, Easy to
-// Impossible, then Impossible getting faster still.
+// Impossible, then Impossible getting faster still. A part is charted like
+// the five songs (petjam.js chartFor, 3.6): from its new lead and its
+// style's band (drums, bass, chords, fills), so its notes are sounds you hear.
 //
 // Everything comes from the seed (no Math.random), so the same seed always
 // gives the same song on any device, and the server can trust the most a

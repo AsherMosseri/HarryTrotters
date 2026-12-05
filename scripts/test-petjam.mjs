@@ -639,6 +639,7 @@ for (const s of J.SONGS)
   const again = I.infPart(4242, 7, a.parts[7].start);
   ok(JSON.stringify(again.chart.notes) === JSON.stringify(a.parts[7].chart.notes) && near(I.infStart(4242, 7), a.parts[7].start, 1e-9), 'Infinite: any part can be made on its own, the same');
   const P0 = a.parts;
+  const infContour = { good: 0, all: 0 };
   ok(P0.length >= 15, `Infinite: parts keep coming (${P0.length} in 400 s)`);
   ok(P0.every((p, i) => i === 0 || p.plan.song.id !== P0[i - 1].plan.song.id), 'Infinite: each part moves to another song’s style');
   ok(new Set(P0.slice(0, 5).map((p) => p.plan.song.id)).size === 5, 'Infinite: all five styles come by in the first five parts');
@@ -662,7 +663,27 @@ for (const s of J.SONGS)
       }
     ok(spaced, `Infinite part ${p.k}: at least ${J.MIN_LANE_GAP * 1000} ms between notes in a lane`);
     ok(p.song.fresh && !J.SONGS.includes(p.song), `Infinite part ${p.k}: a song of its own`);
+    // Charted by the same charter from its own music: every note a sound
+    // you hear (its new lead, or its style's band), the singers sing only the lead.
+    const L = J.layoutOf(p.song);
+    const heard = new Set(J.bandOf(p.song).map((e) => `${e.step}:${e.part}`));
+    const sung = new Map(L.melody.map((n) => [`${n.who}:${n.step}`, n.midi]));
+    ok(
+      p.chart.notes.every((n) => (n.src === 'lead' ? sung.get(`${n.who}:${n.step}`) === n.midi : heard.has(`${n.step}:${n.src}`))),
+      `Infinite part ${p.k}: every note is a sound you hear`,
+    );
+    ok(p.chart.voice.length === L.melody.length, `Infinite part ${p.k}: the singers sing the lead`);
+    for (const b of L.blocks) {
+      if (b.who === 'n') continue;
+      const ls = p.chart.notes.filter((n) => n.who === b.who && n.src === 'lead' && n.step >= b.start && n.step < b.start + b.bars * 16);
+      for (let i = 1; i < ls.length; i++) {
+        const dm = Math.sign(ls[i].midi - ls[i - 1].midi);
+        infContour.all++;
+        if (dm === Math.sign(ls[i].lane - ls[i - 1].lane) || (dm === 0 && ls[i].t - ls[i - 1].t - ls[i - 1].hold < J.MIN_LANE_GAP)) infContour.good++;
+      }
+    }
   }
+  ok(infContour.good / infContour.all >= 0.85, `Infinite: the lead's lanes follow its tune (${((100 * infContour.good) / infContour.all).toFixed(1)}%)`);
   // A perfect player never runs out of breath, and keeps scoring.
   const s = E.newRun({ notes: [], seconds: Infinity }, { diff: 'easy' });
   for (const p of P0) E.extendRun(s, p.chart.notes, { offset: p.start, diff: p.plan.level });
@@ -695,6 +716,7 @@ for (const s of J.SONGS)
   }
   ok(worst <= 0, `Infinite: never more than ${I.JAM_INF_ITEMS_PER_SEC} notes a second (+${I.JAM_INF_ITEMS_EXTRA}) from the start (busiest ${worstRate.toFixed(2)} a second)`);
   ok(worstRate < I.JAM_INF_ITEMS_PER_SEC * 0.75, 'Infinite: the cap has room');
+  console.log(`  Infinite: lead follows its tune ${((100 * infContour.good) / infContour.all).toFixed(1)}%; busiest ${worstRate.toFixed(2)} items a second from the start (cap ${I.JAM_INF_ITEMS_PER_SEC} + ${I.JAM_INF_ITEMS_EXTRA}); notes a second ${rate(0).toFixed(1)} → ${rate(4).toFixed(1)} → ${rate(10).toFixed(1)}`);
   // cleanScore and the board for Infinite.
   const okScore = P.cleanScore({ game: 'jam', mode: 'infinite', value: 12300, ms: 95000, seed: 4242 });
   ok(!okScore.note && okScore.value === 12300 && okScore.ms === 95000 && okScore.seed === 4242 && okScore.level === 0, 'Infinite: a real score is fine');
