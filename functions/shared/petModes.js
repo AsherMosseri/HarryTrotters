@@ -37,7 +37,7 @@ export const MODE_BLURBS = {
   infinite: 'No end: it starts easy and gets harder the further you go.',
 };
 
-// Each game's own lines (Pet Jam adds its own: MODE_LINES.jam = { … }).
+// Each game's own lines.
 export const MODE_LINES = {
   hop: {
     easy: 'Slow, wide gaps and a soft fall.',
@@ -56,6 +56,15 @@ export const MODE_LINES = {
     wayharder: 'Your pet barely stays in. Land every jump softly.',
     impossible: 'Ice-slick tires, a very loose pet and no room for error. Brutal, but it can be beaten.',
     infinite: 'One endless track. The further you drive, the harder it gets.',
+  },
+  jam: {
+    easy: 'A few notes, far apart. Learn the song.',
+    normal: 'The song as it was written.',
+    hard: 'Every note of the melody, and some doubles.',
+    harder: 'Extra notes, triplets and more doubles. The notes come faster.',
+    wayharder: 'Runs of notes, taps while you hold, doubles on every beat, and misses cost more.',
+    impossible: 'Every sixteenth, quick rolls, three-note chords and tight timing. Brutal, but it can be beaten.',
+    infinite: 'One endless song through every style, faster and busier until you run out of breath.',
   },
 };
 

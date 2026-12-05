@@ -434,7 +434,8 @@ function plan(level, mode, budget = 3000) {
   ok(S.cleanScore({ game: 'rally', value: 900, mode: 'infinite', ms: 120000, seed: 77 }).seed === 77, 'Scores: Infinite Rally with a time and its track');
   ok(bad(S.cleanScore({ game: 'rally', value: 900, mode: 'infinite', ms: 120000 })) && bad(S.cleanScore({ game: 'rally', value: 900, mode: 'infinite', ms: 120000, seed: 0 })) && bad(S.cleanScore({ game: 'rally', value: 900, mode: 'infinite', ms: 120000, seed: 2 ** 32 })), 'Scores: Infinite Rally needs a real seed');
   ok(bad(S.cleanScore({ game: 'rally', value: 2000, mode: 'infinite', ms: 30000, seed: 5 })) && bad(S.cleanScore({ game: 'rally', value: S.INF_RALLY_MAX + 1, mode: 'infinite', ms: S.INF_MAX_MS, seed: 5 })), 'Scores: Infinite Rally: no farther than the car can go in that time');
-  ok(bad(S.cleanScore({ game: 'jam', level: 11, value: 300, mode: 'infinite', ms: 60000 })), 'Scores: Pet Jam has no Infinite yet');
+  ok(bad(S.cleanScore({ game: 'jam', level: 11, value: 300, mode: 'infinite', ms: 60000 })), 'Scores: Infinite Jam needs its song’s seed');
+  ok(S.cleanScore({ game: 'jam', value: 300, mode: 'infinite', ms: 60000, seed: 9 }).seed === 9, 'Scores: Infinite Jam with a time and its song');
   ok(S.cleanScore({ game: 'jam', level: 11, value: 300 }).value === 300, 'Scores: Pet Jam as before');
 }
 {

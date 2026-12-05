@@ -8,14 +8,19 @@
 // the games never touch coins or a pet's food, fun or level.
 // 3.5: a best for each difficulty and for Infinite (shared/petModes.js);
 // the ones from before count as Normal. An Infinite score comes with the
-// run's time, so it can't be more than that time allows.
+// run's time, so it can't be more than that time allows. Pet Jam's new
+// difficulties are new levels (song × 10 + 3, 4, 5); its Infinite is in
+// inf.jam like the others'. A Jam best is stored with the chart generation
+// it was set on (v, shared/petjam.js JAM_GEN): a best from a chart that has
+// changed since no longer counts and drops off the board.
 //
-//   petGames/{personId}  { person, hop: { best, at }, rally: { [level]: { ms, at } }, jam: { [level]: { score, at } },
+//   petGames/{personId}  { person, hop: { best, at }, rally: { [level]: { ms, at } }, jam: { [level]: { score, at, v } },
 //                          hopBy, rallyBy, inf (3.5: see scoreAfter) }
 //   (written only by the server; everyone on the team reads them)
 
 import { RALLY_COUNT, RALLY_LENGTHS, RALLY_MODES, rallyLength } from './petRally.js';
-import { JAM_LEVELS, POINTS, jamMax } from './petjam.js';
+import { JAM_GEN, JAM_LEVELS, POINTS, jamFits, jamMax } from './petjam.js';
+import { JAM_INF_ITEMS_EXTRA, JAM_INF_ITEMS_PER_SEC } from './petjamInf.js';
 import { DIFFS, INFINITE, MODES, diffIndex, isDiff } from './petModes.js';
 
 export { DIFFS, INFINITE, MODES } from './petModes.js';
@@ -34,17 +39,24 @@ export const BOARD_SIZE = 10;
 
 // Infinite (3.5): a run's score with how long it took (ms), so the server can
 // tell if it's possible. Pet Hop: gaps passed; Pet Rally: meters, on the
-// track from `seed`. Pet Jam adds its own when its endless song comes.
+// track from `seed`; Pet Jam: points, on the endless song from `seed`.
 export const INF_MAX_MS = 3 * 60 * 60 * 1000;
 export const INF_RALLY_MAX = 100000;
 // The most gaps a second at Infinite's fastest (Pet Hop: 56 units/s, 40 apart), with room.
 export const HOP_GAPS_PER_SEC = 1.6;
 export const infHopMax = (ms) => Math.min(HOP_MAX, Math.floor((ms / 1000) * HOP_GAPS_PER_SEC) + 2);
 export const infRallyMax = (ms) => Math.min(INF_RALLY_MAX, Math.floor((ms / 1000) * RALLY_TOP_SPEED) + 10);
+// Pet Jam: at most JAM_INF_ITEMS_PER_SEC notes a second (all Perfect), with a few extra.
+export const infJamMax = (ms) => (Math.floor((ms / 1000) * JAM_INF_ITEMS_PER_SEC) + JAM_INF_ITEMS_EXTRA) * POINTS.perfect;
+export const INF_JAM_MAX = infJamMax(INF_MAX_MS);
+const INF_TOP = { hop: HOP_MAX, rally: INF_RALLY_MAX, jam: INF_JAM_MAX };
 const INF_CHECKS = {
   hop: (v, ms) => v <= infHopMax(ms),
   rally: (v, ms) => v <= infRallyMax(ms),
+  jam: (v, ms) => v % JAM_STEP === 0 && v <= infJamMax(ms),
 };
+// The games whose Infinite is played on a track or song from a seed.
+const SEEDED = ['rally', 'jam'];
 
 const note = (title, body = '') => ({ note: { title, body } });
 const whole = (v) => typeof v === 'number' && Number.isInteger(v);
@@ -64,10 +76,9 @@ export function cleanScore(input = {}) {
     if (!INF_CHECKS[game]) return note('That game has no Infinite yet.');
     const ms = input.ms;
     if (!whole(ms) || ms < 1000 || ms > INF_MAX_MS) return note('How long was that run?');
-    const top = game === 'hop' ? HOP_MAX : INF_RALLY_MAX;
-    if (value < 1 || value > top || !INF_CHECKS[game](value, ms)) return note('That score is out of range.');
-    if (game === 'rally') {
-      if (!whole(input.seed) || input.seed < 1 || input.seed > SEED_MAX) return note('Which track?');
+    if (value < 1 || value > INF_TOP[game] || !INF_CHECKS[game](value, ms)) return note('That score is out of range.');
+    if (SEEDED.includes(game)) {
+      if (!whole(input.seed) || input.seed < 1 || input.seed > SEED_MAX) return note(game === 'jam' ? 'Which song?' : 'Which track?');
       return { game, mode, level: 0, value, ms, seed: input.seed };
     }
     return { game, mode, level: 0, value, ms };
@@ -78,7 +89,8 @@ export function cleanScore(input = {}) {
   }
   const level = input.level;
   if (game === 'jam') {
-    // Pet Jam keeps its difficulty in the level (song × 10 + difficulty).
+    // Pet Jam keeps its difficulty in the level (song × 10 + difficulty),
+    // so a score is sent without a mode (a mode sent along is not used).
     if (!whole(level) || !JAM_LEVELS.includes(level)) return note('Which song?');
     if (value < JAM_STEP || value > jamMax(level) || value % JAM_STEP !== 0) return note('That score is out of range.');
     return { game, mode: 'normal', level, value };
@@ -120,8 +132,9 @@ export function scoreAfter(doc, score, { me, now = Date.now() }) {
   if (score.game === 'jam') {
     const k = String(score.level);
     const had = d.jam[k];
-    if (had && had.score >= score.value) return { doc: d, better: false };
-    return { doc: { ...d, jam: { ...d.jam, [k]: { score: score.value, at: now } } }, better: true };
+    // A best from a chart that has changed since doesn't count (it's replaced).
+    if (had && had.score >= score.value && jamFits(score.level, had.v)) return { doc: d, better: false };
+    return { doc: { ...d, jam: { ...d.jam, [k]: { score: score.value, at: now, v: JAM_GEN } } }, better: true };
   }
   if (score.game === 'hop') {
     const had = mode === 'normal' ? d.hop : d.hopBy?.[mode];
@@ -139,11 +152,14 @@ export function scoreAfter(doc, score, { me, now = Date.now() }) {
 }
 
 // The best of a phone's own record and the server's, for one person:
-// { hop, rally: { [level]: ms }, jam: { [level]: score }, hopBy: { [mode]: best },
-//   rallyBy: { [mode]: { [level]: ms } }, inf: { hop: { best, ms }, rally: { best, ms, seed } } }.
-// hop and rally are Normal (and everything from before 3.5).
+// { hop, rally: { [level]: ms }, jam: { [level]: score }, jamV, hopBy: { [mode]: best },
+//   rallyBy: { [mode]: { [level]: ms } }, inf: { hop: { best, ms }, rally: { best, ms, seed }, jam: { best, ms, seed } } }.
+// hop and rally are Normal (and everything from before 3.5). Jam bests from
+// a chart that has changed since are left out: the server's carry their
+// generation (v), a phone's plain numbers the record's (jamV, missing
+// before 3.5); what comes out is all on today's charts (jamV: JAM_GEN).
 export function mergeBests(...docs) {
-  const out = { hop: 0, rally: {}, jam: {}, hopBy: {}, rallyBy: {}, inf: {} };
+  const out = { hop: 0, rally: {}, jam: {}, jamV: JAM_GEN, hopBy: {}, rallyBy: {}, inf: {} };
   const keepRally = (into, rally) => {
     for (const [k, v] of Object.entries(rally || {})) {
       const ms = typeof v === 'number' ? v : v?.ms;
@@ -158,7 +174,8 @@ export function mergeBests(...docs) {
     keepRally(out.rally, d.rally);
     for (const [k, v] of Object.entries(d.jam || {})) {
       const sc = typeof v === 'number' ? v : v?.score;
-      if (!whole(sc) || sc <= 0 || !JAM_LEVELS.includes(Number(k))) continue;
+      const gen = typeof v === 'number' ? d.jamV : v?.v;
+      if (!whole(sc) || sc <= 0 || !jamFits(Number(k), gen)) continue;
       const capped = Math.min(sc, jamMax(Number(k)));
       if (!out.jam[k] || capped > out.jam[k]) out.jam[k] = capped;
     }
@@ -199,8 +216,9 @@ export function rallyCleared(rally = {}) {
 // hop: [{ name, best }] highest first; rally: [{ name, cleared, total }],
 // most levels first, then the fastest total time over those levels;
 // jam (one song and difficulty: level): [{ name, best }] highest first;
-// Infinite (mode: 'infinite'): [{ name, best }] farthest first (gaps, or
-// meters). mode: the difficulty (Normal when left out). Ties go to whoever
+// Infinite (mode: 'infinite'): [{ name, best, ms }] farthest first (gaps,
+// meters or points; ms: how long the run lasted). mode: the difficulty
+// (Normal when left out; Pet Jam's is in the level). Ties go to whoever
 // got there first.
 export function boardOf(docs, game, { rename = (n) => n, size = BOARD_SIZE, level = 0, mode = 'normal' } = {}) {
   const rows = [];
@@ -209,15 +227,15 @@ export function boardOf(docs, game, { rename = (n) => n, size = BOARD_SIZE, leve
     const name = rename(d.person || '');
     if (!name || seen.has(name)) continue;
     seen.add(name);
-    if (mode === INFINITE && game !== 'jam') {
+    if (mode === INFINITE) {
       const v = mergeBests({ inf: d.inf }).inf[game];
-      if (v) rows.push({ name, best: v.best, at: d.inf[game].at || 0 });
+      if (v) rows.push({ name, best: v.best, ms: v.ms, at: d.inf[game].at || 0 });
       continue;
     }
     if (game === 'jam') {
       const v = d.jam?.[String(level)];
       const best = v?.score;
-      if (whole(best) && best > 0 && JAM_LEVELS.includes(level)) rows.push({ name, best: Math.min(best, jamMax(level)), at: v.at || 0 });
+      if (whole(best) && best > 0 && jamFits(level, v.v)) rows.push({ name, best: Math.min(best, jamMax(level)), at: v.at || 0 });
       continue;
     }
     if (game === 'hop') {
