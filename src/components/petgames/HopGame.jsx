@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Hop from '../../petgames/hop.js';
+import { DIFFS, modeName } from '../../../functions/shared/petModes.js';
+import { ModeChip } from './ModePicker.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
@@ -9,10 +11,12 @@ import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide 
 // the gaps in the field towers. The rules are in src/petgames/hop.js; this
 // draws them on a canvas, with the pet itself (PetArt, in its colors and
 // gear) moved over it.
+// 3.5: a difficulty (mode) for each game, or Infinite, which starts easy and
+// gets harder with every few gaps (its HUD says how hard it is right now).
 
 const SPRITE = 13; // the pet's size in world units
 
-export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
+export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', best, onEnd, onQuit }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const sprite = useRef(null);
@@ -33,12 +37,12 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
   const fresh = useCallback(() => {
     before.current = Math.max(before.current, game.current?.score || 0, best || 0);
     const { w, h } = live.current;
-    game.current = Hop.newHop({ width: h ? (w / h) * Hop.H : 60, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 });
+    game.current = Hop.newHop({ width: h ? (w / h) * Hop.H : 60, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode });
     acc.current = 0;
     ended.current = false;
     setHud({ score: 0, status: 'ready' });
-  }, [live, best]);
-  if (!game.current) game.current = Hop.newHop({ width: 60 });
+  }, [live, best, mode]);
+  if (!game.current) game.current = Hop.newHop({ width: 60, mode });
 
   // The world is as wide as the screen's shape; it follows a turned device.
   useEffect(() => {
@@ -108,7 +112,7 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
           overAt.current = Date.now();
           if (!ended.current) {
             ended.current = true;
-            onEnd?.(g.score);
+            onEnd?.(g.score, { ms: Math.round(g.t * 1000), mode });
           }
         }
       }
@@ -141,7 +145,7 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
         <canvas ref={canvas} className="pg-canvas" aria-label="Pet Hop" role="img" />
         <div ref={sprite} className="pg-sprite" style={{ width: px, height: px }} aria-hidden="true">
           {(() => {
-            const drawn = <PetWithGear species={pet.species} gear={pet.gear} stage={stage} mood={hud.status === 'over' ? 'sad' : 'happy'} size={px} still={!movingOn()} />;
+            const drawn = <PetWithGear species={pet.species} gear={pet.gear} stage={stage} chubby={chubby} mood={hud.status === 'over' ? 'sad' : 'happy'} size={px} still={!movingOn()} />;
             return photo ? <PhotoPet photo={photo} size={px} fit fallback={drawn} className="pg-photo" /> : drawn;
           })()}
         </div>
@@ -152,6 +156,10 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
           <div className="pg-score" aria-live="polite">
             <b>{hud.score}</b>
             <span className="mono">Best {Math.max(best || 0, hud.score)}</span>
+            <span className="pg-score-mode">
+              <ModeChip mode={mode} />
+              {mode === 'infinite' && <span className="pg-score-now">now {modeName(DIFFS[Math.min(DIFFS.length - 1, Math.floor(hud.score / Hop.INF_STEP))]).toLowerCase()}</span>}
+            </span>
           </div>
           <span className="pg-hud-gap" />
         </div>
@@ -159,6 +167,8 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
           <div className="pg-hint">
             <b>Tap to hop</b>
             <span>Fly {pet.name} through the gaps. Space or Up works too.</span>
+            {mode === 'impossible' && <span className="pr-hint-sub">Impossible: brutal, but it can be beaten.</span>}
+            {mode === 'infinite' && <span className="pr-hint-sub">It starts easy and gets harder as you go.</span>}
           </div>
         )}
         {paused && (
@@ -179,7 +189,7 @@ export default function HopGame({ pet, photo, stage, best, onEnd, onQuit }) {
             <b className="pg-panel-title">{isBest ? 'New best!' : 'Bonk!'}</b>
             <span className="pg-panel-big mono">{hud.score}</span>
             <span className="muted">
-              {hud.score === 1 ? '1 gap' : `${hud.score} gaps`} · best <span className="mono">{Math.max(best || 0, hud.score)}</span>
+              {hud.score === 1 ? '1 gap' : `${hud.score} gaps`} · {modeName(mode)} · best <span className="mono">{Math.max(best || 0, hud.score)}</span>
             </span>
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={fresh} autoFocus>

@@ -124,6 +124,11 @@ export function sceneColors(el) {
     wall: v('--pg-wall', 'rgba(255,255,255,0.35)'),
     frame: v('--pg-frame', '#8c96a3'),
     ink: v('--pg-ink', '#2a2730'),
+    ice: v('--pg-ice', '#bfe9ff'),
+    ice2: v('--pg-ice2', 'rgba(255,255,255,0.85)'),
+    mud: v('--pg-mud', '#6b4a2b'),
+    mud2: v('--pg-mud2', 'rgba(60,38,20,0.7)'),
+    wind: v('--pg-wind', 'rgba(255,255,255,0.7)'),
   };
 }
 

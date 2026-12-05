@@ -1,29 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RALLY_COUNT, buildLevel } from '../../../functions/shared/petRally.js';
+import { RALLY_COUNT, buildInfinite, buildLevel, groundAt } from '../../../functions/shared/petRally.js';
 import { rallyTime } from '../../../functions/shared/petgames.js';
+import { modeName } from '../../../functions/shared/petModes.js';
 import * as Rally from '../../petgames/rally.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
+import { ModeChip } from './ModePicker.jsx';
 import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
 
 // Pet Rally (3.2): your pet drives a little car over hills, bumps, bridges
 // and jumps to the flag. Gas and Brake (on screen, or the arrow keys) drive
 // it and tip it. The physics is src/petgames/rally.js; this draws the ground
-// on a canvas, the wheels too, and moves the car body with the pet in it
-// (PetArt, in its colors and gear) over them.
+// on a canvas, the wheels too, and moves the car body and the pet (PetArt,
+// in its colors and gear) over them.
+//
+// 3.5: a difficulty for every run (mode), and Infinite: one endless track
+// from a new seed each run; the score is how far you got. Your pet rides in
+// the seat as its own body now, and can be bounced out ('fell').
 
-const FAIL = {
-  flipped: ['Flipped!', (n) => `${n} bumped its head. Ease off the gas on big hills, and tap Brake in the air to level out.`],
-  splash: ['Splash!', (n) => `${n} went for a swim. Go full speed off the ramp.`],
-  stuck: ['Stuck!', (n) => `${n} can’t get going from there. Try it again.`],
-};
+const newSeed = () => (((Date.now() ^ (Math.random() * 4294967296)) >>> 0) % 4294967295) + 1;
 
-export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, onQuit, onLevel }) {
-  const level = useMemo(() => buildLevel(n), [n]);
+export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', level: n, best, onEnd, onQuit, onLevel }) {
+  const infinite = mode === 'infinite';
+  const fixed = useMemo(() => (infinite ? null : buildLevel(n, mode)), [n, mode, infinite]);
+  const levelRef = useRef(null);
+  if (!levelRef.current) levelRef.current = fixed || buildInfinite(newSeed());
   const wrap = useRef(null);
   const canvas = useRef(null);
-  const carEl = useRef(null);
+  const backEl = useRef(null);
+  const frontEl = useRef(null);
+  const petEl = useRef(null);
   const [size, live] = useFitCanvas(wrap, canvas);
   const car = useRef(null);
   const cam = useRef({ x: 0, y: 0, lead: 0 });
@@ -32,7 +39,7 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
   const [pressed, setPressed] = useState({ gas: false, brake: false });
   const acc = useRef(0);
   const colors = useRef(null);
-  const [hud, setHud] = useState({ status: 'ready', t: 0, pct: 0 });
+  const [hud, setHud] = useState({ status: 'ready', t: 0, m: 0 });
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const ended = useRef(false);
@@ -40,22 +47,28 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
   // The best before this run (the parent's changes as soon as it ends).
   const before = useRef(best);
   const barEl = useRef(null);
+  const outRef = useRef(false);
+  const [out, setOut] = useState(false);
   useNoScroll(wrap);
 
   const fresh = useCallback(() => {
     before.current = best;
-    car.current = Rally.newCar(level);
+    // Infinite: a new track each run.
+    if (infinite) levelRef.current = buildInfinite(newSeed());
+    car.current = Rally.newCar(levelRef.current, mode);
     cam.current = { x: car.current.x, y: car.current.y, lead: 0 };
     acc.current = 0;
     ended.current = false;
+    outRef.current = false;
+    setOut(false);
     keys.current = { gas: false, brake: false };
     pads.current = { gas: new Set(), brake: new Set() };
     setPressed({ gas: false, brake: false });
-    setHud({ status: 'ready', t: 0, pct: 0 });
-  }, [level, best]);
-  // One level a screen (the parent keys this by level).
+    setHud({ status: 'ready', t: 0, m: 0 });
+  }, [best, infinite, mode]);
+  // One level a screen (the parent keys this by level and mode).
   if (!car.current) {
-    car.current = Rally.newCar(level);
+    car.current = Rally.newCar(levelRef.current, mode);
     cam.current = { x: car.current.x, y: car.current.y, lead: 0 };
   }
 
@@ -127,10 +140,12 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
 
   useFrames((dt) => {
     const c = car.current;
+    const level = levelRef.current;
     const { w, h, dpr } = live.current;
     if (!h || !canvas.current) return;
     wrap.current.pgState = c; // read by the Playwright check (scripts) only
-    const input = { gas: keys.current.gas || pads.current.gas.size > 0, brake: keys.current.brake || pads.current.brake.size > 0 };
+    wrap.current.pgLevel = level;
+    const input = wrap.current.pgDrive?.(c, level) || { gas: keys.current.gas || pads.current.gas.size > 0, brake: keys.current.brake || pads.current.brake.size > 0 };
     if (!pausedRef.current) {
       acc.current += dt;
       let k = 0;
@@ -140,52 +155,60 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
         acc.current -= Rally.DT;
         k++;
       }
+      if (!c.pet.seated !== outRef.current) {
+        outRef.current = !c.pet.seated;
+        setOut(outRef.current);
+      }
       if (c.status !== was) {
-        setHud({ status: c.status, t: c.t, pct: Math.min(1, (c.x - level.startX) / (level.flagX - level.startX)) });
+        const m = Rally.metersOf(c, level);
+        setHud({ status: c.status, t: c.t, m });
         if (c.status !== 'go' && !ended.current) {
           ended.current = true;
-          onEnd?.({ status: c.status, ms: Math.round(c.t * 1000), level: n });
+          onEnd?.({ status: c.status, ms: Math.round(c.t * 1000), level: n, mode, meters: m, seed: level.seed });
         }
       }
     }
     // The timer and the progress bar without re-rendering anything.
-    if (timeEl.current) timeEl.current.textContent = rallyTime(c.t * 1000);
-    if (barEl.current) barEl.current.style.transform = `scaleX(${Math.max(0.01, Math.min(1, (c.x - level.startX) / (level.flagX - level.startX))).toFixed(3)})`;
+    if (timeEl.current) timeEl.current.textContent = infinite ? `${Rally.metersOf(c, level)} m` : rallyTime(c.t * 1000);
+    if (barEl.current && !infinite) barEl.current.style.transform = `scaleX(${Math.max(0.01, Math.min(1, (c.x - level.startX) / (level.flagX - level.startX))).toFixed(3)})`;
     const view = camera(cam.current, c, w, h, dt);
     draw(canvas.current.getContext('2d'), level, c, view, w, h, dpr, colors.current || sceneColors(wrap.current));
-    const el = carEl.current;
-    if (el) {
-      const { ppm } = view;
-      const k = ppm / 100;
-      const sx = view.sx(c.x);
-      const sy = view.sy(c.y);
-      el.style.transform = `translate3d(${(sx - 140 * k).toFixed(1)}px, ${(sy - 175 * k).toFixed(1)}px, 0) rotate(${(-c.a).toFixed(4)}rad)`;
+    const { ppm } = view;
+    const k = ppm / 100;
+    const body = `translate3d(${(view.sx(c.x) - 140 * k).toFixed(1)}px, ${(view.sy(c.y) - 175 * k).toFixed(1)}px, 0) rotate(${(-c.a).toFixed(4)}rad)`;
+    if (backEl.current) backEl.current.style.transform = body;
+    if (frontEl.current) frontEl.current.style.transform = body;
+    const pe = petEl.current;
+    if (pe) {
+      const half = (PET * k) / 2;
+      pe.style.transform = `translate3d(${(view.sx(c.pet.x) - half).toFixed(1)}px, ${(view.sy(c.pet.y) - half).toFixed(1)}px, 0) rotate(${(-c.pet.a).toFixed(4)}rad)`;
     }
   });
 
+  const level = levelRef.current;
   const ppm = scaleOf(size.w, size.h);
   const k = ppm / 100;
   const st = hud.status;
   const won = st === 'won';
   const failed = FAIL[st];
-  const newBest = won && (!before.current || Math.round(hud.t * 1000) < before.current);
+  const endedInf = infinite && st !== 'go' && st !== 'ready';
+  const newBest = won ? !before.current || Math.round(hud.t * 1000) < before.current : endedInf && hud.m > 0 && hud.m > (before.current || 0);
+  const carStyle = { width: 280 * k, height: 235 * k, transformOrigin: `${140 * k}px ${175 * k}px` };
+  const sad = !!failed || out;
   return (
     <div className="pg-play pg-rally">
       <div ref={wrap} className="pg-stage" onContextMenu={(e) => e.preventDefault()}>
-        <canvas ref={canvas} className="pg-canvas" aria-label={`Pet Rally, level ${n}`} role="img" />
-        <div
-          ref={carEl}
-          className="pr-car"
-          style={{ width: 280 * k, height: 235 * k, transformOrigin: `${140 * k}px ${175 * k}px` }}
-          aria-hidden="true"
-        >
+        <canvas ref={canvas} className="pg-canvas" aria-label={infinite ? 'Pet Rally, Infinite' : `Pet Rally, level ${n}`} role="img" />
+        <div ref={backEl} className="pr-car" style={carStyle} aria-hidden="true">
           <CarBack />
-          <div className="pr-pet" style={{ left: (140 - 12 - PET / 2) * k, top: (175 - PET_Y - PET / 2) * k, width: PET * k, height: PET * k }}>
-            {(() => {
-              const drawn = <PetWithGear species={pet.species} gear={pet.gear} stage={stage} mood={failed ? 'sad' : 'happy'} size={PET * k} still={!movingOn()} />;
-              return photo ? <PhotoPet photo={photo} size={PET * k} fit fallback={drawn} className="pg-photo" /> : drawn;
-            })()}
-          </div>
+        </div>
+        <div ref={petEl} className="pr-pet" style={{ width: PET * k, height: PET * k }} aria-hidden="true">
+          {(() => {
+            const drawn = <PetWithGear species={pet.species} gear={pet.gear} stage={stage} chubby={chubby} mood={sad ? 'sad' : 'happy'} size={PET * k} still={!movingOn()} />;
+            return photo ? <PhotoPet photo={photo} size={PET * k} fit fallback={drawn} className="pg-photo" /> : drawn;
+          })()}
+        </div>
+        <div ref={frontEl} className="pr-car" style={carStyle} aria-hidden="true">
           <CarFront />
         </div>
         <div className="pg-hud">
@@ -194,14 +217,16 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
           </button>
           <div className="pr-top">
             <span className="pr-level">
-              <b>Level {n}</b> <span className="pr-name">{level.name}</span>
+              {infinite ? <b>Infinite</b> : <b>Level {n}</b>} <span className="pr-name">{infinite ? 'endless track' : level.name}</span> <ModeChip mode={mode} />
             </span>
-            <span className="pr-bar" aria-hidden="true">
-              <span ref={barEl} />
-            </span>
+            {!infinite && (
+              <span className="pr-bar" aria-hidden="true">
+                <span ref={barEl} />
+              </span>
+            )}
             <span className="pr-times mono">
-              <span ref={timeEl}>0.00 s</span>
-              {best ? <span className="pr-best"> · best {rallyTime(best)}</span> : null}
+              <span ref={timeEl}>{infinite ? '0 m' : '0.00 s'}</span>
+              {best ? <span className="pr-best"> · best {infinite ? `${best} m` : rallyTime(best)}</span> : null}
             </span>
           </div>
           <button className="pg-hud-btn" onClick={fresh} aria-label="Start over">
@@ -211,7 +236,9 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
         {st === 'ready' && !paused && (
           <div className="pg-hint pr-hint">
             <b>Hold Gas to go</b>
-            <span>{level.tip}</span>
+            <span>{infinite ? 'One endless track. It gets harder the further you go.' : level.tip}</span>
+            {mode === 'easy' && <span className="pr-hint-sub">Seat belt on: {pet.name} stays in.</span>}
+            {mode !== 'easy' && <span className="pr-hint-sub">Land softly, or {pet.name} can bounce out.</span>}
           </div>
         )}
         <div className="pr-pedals">
@@ -246,7 +273,7 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
             <b className="pg-panel-title">{newBest ? 'New best!' : 'Finished!'}</b>
             <span className="pg-panel-big mono">{rallyTime(hud.t * 1000)}</span>
             <span className="muted">
-              Level {n}, {level.name}
+              Level {n}, {level.name} · {modeName(mode)}
               {!newBest && best ? ` · best ${rallyTime(best)}` : ''}
             </span>
             <div className="pg-panel-btns">
@@ -267,15 +294,21 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
           </div>
         )}
         {failed && (
-          <div className="pg-panel" role="dialog" aria-label={failed[0]}>
-            <b className="pg-panel-title">{failed[0]}</b>
-            <span className="muted pg-panel-body">{failed[1](pet.name)}</span>
+          <div className="pg-panel" role="dialog" aria-label={failed[0](pet.name)}>
+            <b className="pg-panel-title">{failed[0](pet.name)}</b>
+            {infinite && (
+              <>
+                <span className="pg-panel-big mono">{hud.m} m</span>
+                <span className="muted">{newBest ? 'Your farthest yet!' : before.current ? `Best ${before.current} m` : 'Your first Infinite run'}</span>
+              </>
+            )}
+            <span className="muted pg-panel-body">{failed[1](pet.name, car.current, mode)}</span>
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={fresh} autoFocus>
                 Try again
               </button>
               <button className="btn" onClick={onQuit}>
-                Levels
+                {infinite ? 'Back' : 'Levels'}
               </button>
             </div>
           </div>
@@ -285,10 +318,28 @@ export default function RallyGame({ pet, photo, stage, level: n, best, onEnd, on
   );
 }
 
+// How a run ended: the title and a kind tip.
+const FAIL = {
+  fell: [
+    (n) => `${n} fell out!`,
+    (n, c, mode) =>
+      c && Math.abs(Math.atan2(Math.sin(c.a), Math.cos(c.a))) > 1.3
+        ? `The car tipped over. Ease off the gas on steep climbs, and tap Brake in the air to bring the nose down.`
+        : c && c.landed > 8
+          ? `That landing was a big one. In the air, tap Gas or Brake so both wheels touch down together, and ${n} stays put.`
+          : mode === 'easy'
+            ? `Slow down a little before big bumps.`
+            : `Big bumps bounce ${n} up. Slow down a little before them, or try an easier difficulty.`,
+  ],
+  flipped: [() => 'Flipped!', (n) => `${n} bumped its head. Ease off the gas on big hills, and tap Brake in the air to level out.`],
+  splash: [() => 'Splash!', (n) => `${n} went for a swim. Go full speed off the ramp, and don’t stop on the boards that drop.`],
+  stuck: [() => 'Stuck!', (n) => `${n} can’t get going from there. Try it again.`],
+};
+
 // ---------- the car (drawn in cm, 0,0 at the body's middle, y down) ----------
-// The pet sits in it: PET cm tall, its middle PET_Y cm above the body's.
+// The pet rides in it: PET cm tall, drawn over its body in the seat
+// (rally.js CAR.pet.seat: 12 cm back, 60 cm up from the body's middle).
 const PET = 148;
-const PET_Y = 60;
 const RED = '#e0475b';
 const RED_DARK = '#9b2335';
 function CarBack() {
@@ -487,6 +538,105 @@ function draw(ctx, level, c, v, w, h, dpr, C) {
   }
   ctx.stroke();
 
+  // Ice and mud (3.5): a shiny or a muddy top instead of grass.
+  ctx.lineWidth = Math.max(3, ppm * 0.2);
+  for (const [mat, color] of [
+    ['ice', C.ice],
+    ['mud', C.mud],
+  ]) {
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    let any = false;
+    for (let i = i0; i < i1; i++) {
+      if (kind[i] !== mat) continue;
+      any = true;
+      ctx.moveTo(v.sx(pts[i][0]), v.sy(pts[i][1]));
+      ctx.lineTo(v.sx(pts[i + 1][0]), v.sy(pts[i + 1][1]));
+    }
+    if (any) ctx.stroke();
+  }
+  ctx.fillStyle = C.ice2;
+  for (let i = i0; i < i1; i++) {
+    if (kind[i] !== 'ice' || i % 3) continue;
+    const x = v.sx(pts[i][0]);
+    const y = v.sy(pts[i][1]);
+    ctx.fillRect(x, y - ppm * 0.05, ppm * 0.35, Math.max(1, ppm * 0.035));
+  }
+  ctx.fillStyle = C.mud2;
+  for (let i = i0; i < i1; i++) {
+    if (kind[i] !== 'mud' || i % 2) continue;
+    ctx.beginPath();
+    ctx.arc(v.sx(pts[i][0]) + ppm * 0.2, v.sy(pts[i][1]) + ppm * 0.12, ppm * 0.07, 0, TAU);
+    ctx.fill();
+  }
+
+  // The moving pieces (3.5): seesaws, pistons and boards that drop.
+  const live = Rally.pieces(c, level);
+  level.seesaws.forEach((sw, i) => {
+    if (sw.px + sw.half < v.x0 - 1 || sw.px - sw.half > v.x1 + 1) return;
+    const [ax, ay, bx, by] = Rally.seesawEnds(sw, live.saw(i));
+    // The stand, from the pit's floor up to the pivot.
+    const base = groundAt(level, sw.px);
+    ctx.fillStyle = '#5d6878';
+    ctx.beginPath();
+    ctx.moveTo(v.sx(sw.px - 0.5), v.sy(base));
+    ctx.lineTo(v.sx(sw.px + 0.5), v.sy(base));
+    ctx.lineTo(v.sx(sw.px + 0.08), v.sy(sw.py));
+    ctx.lineTo(v.sx(sw.px - 0.08), v.sy(sw.py));
+    ctx.fill();
+    beam(ctx, v, ax, ay, bx, by, ppm, '#f2b82e', '#a8741a');
+    ctx.fillStyle = '#4a5363';
+    ctx.beginPath();
+    ctx.arc(v.sx(sw.px), v.sy(sw.py) + ppm * 0.08, ppm * 0.12, 0, TAU);
+    ctx.fill();
+  });
+  for (const p of level.pistons) {
+    if (p.x1 < v.x0 - 1 || p.x0 > v.x1 + 1) continue;
+    const y = live.piston(p);
+    const mid = (p.x0 + p.x1) / 2;
+    ctx.fillStyle = '#9aa4b1';
+    ctx.fillRect(v.sx(mid - 0.12), v.sy(y), ppm * 0.24, v.sy(groundAt(level, mid)) - v.sy(y));
+    beam(ctx, v, p.x0, y, p.x1, y, ppm, '#b9c2ce', '#7f8a99');
+    ctx.fillStyle = '#ff8a1f';
+    ctx.fillRect(v.sx(p.x0), v.sy(y) - 1, (p.x1 - p.x0) * ppm, Math.max(2, ppm * 0.06));
+  }
+  level.planks.forEach((p, i) => {
+    if (p.x1 < v.x0 - 1 || p.x0 > v.x1 + 1) return;
+    const drop = live.plank(i);
+    if (drop > 12) return;
+    const wob = live.shaking(i) ? Math.sin(c.t * 60 + i) * ppm * 0.02 : 0;
+    const y = p.y - drop;
+    ctx.save();
+    if (drop) {
+      ctx.translate(v.sx((p.x0 + p.x1) / 2), v.sy(y));
+      ctx.rotate(drop * 0.25 * (i % 2 ? 1 : -1));
+      ctx.translate(-v.sx((p.x0 + p.x1) / 2), -v.sy(y));
+    }
+    ctx.fillStyle = drop || wob ? '#8a5a2e' : '#a87442';
+    ctx.fillRect(v.sx(p.x0), v.sy(y) + wob, (p.x1 - p.x0) * ppm, Math.max(4, ppm * 0.2));
+    ctx.fillStyle = 'rgba(60,35,15,0.55)';
+    ctx.fillRect(v.sx(p.x0) + ppm * 0.25, v.sy(y) + wob + ppm * 0.05, Math.max(1, ppm * 0.04), Math.max(2, ppm * 0.1));
+    ctx.fillRect(v.sx(p.x1) - ppm * 0.29, v.sy(y) + wob + ppm * 0.05, Math.max(1, ppm * 0.04), Math.max(2, ppm * 0.1));
+    ctx.restore();
+  });
+  // Wind: streaks blowing the way it pushes.
+  for (const [x0, x1, f] of level.wind) {
+    if (x1 < v.x0 || x0 > v.x1) continue;
+    ctx.strokeStyle = C.wind;
+    ctx.lineWidth = Math.max(1.5, ppm * 0.05);
+    ctx.beginPath();
+    const len = ppm * (0.6 + Math.min(1.2, Math.abs(f) * 0.12));
+    for (let i = 0; i < 14; i++) {
+      const span = (x1 - x0) * ppm;
+      const sx = v.sx(x0) + ((((i * 97 + c.t * f * ppm * 1.4) % span) + span) % span);
+      const gy = groundAt(level, v.x0 + sx / ppm);
+      const sy = v.sy(gy) - ppm * (0.8 + ((i * 37) % 30) / 10);
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (f > 0 ? len : -len), sy);
+    }
+    ctx.stroke();
+  }
+
   // Field things along the way.
   for (const p of level.props) {
     if (p.x < v.x0 - 3 || p.x > v.x1 + 3) continue;
@@ -495,6 +645,29 @@ function draw(ctx, level, c, v, w, h, dpr, C) {
 
   // The wheels (the car body is drawn over them, outside the canvas).
   for (const wh of c.wheels) wheel(ctx, v.sx(wh.x), v.sy(wh.y), Rally.CAR.wheelR * ppm, wh.turn);
+}
+
+// A plank from (ax, ay) to (bx, by) in meters, its top on that line.
+function beam(ctx, v, ax, ay, bx, by, ppm, fill, edge) {
+  const th = Math.max(4, ppm * 0.2);
+  const x0 = v.sx(ax);
+  const y0 = v.sy(ay);
+  const x1 = v.sx(bx);
+  const y1 = v.sy(by);
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const nx = (-(y1 - y0) / l) * th;
+  const ny = ((x1 - x0) / l) * th;
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = Math.max(1, ppm * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  ctx.lineTo(x1, y1);
+  ctx.lineTo(x1 + nx, y1 + ny);
+  ctx.lineTo(x0 + nx, y0 + ny);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 }
 
 function wheel(ctx, x, y, r, turn) {
@@ -580,6 +753,35 @@ function prop(ctx, p, v, c) {
     ctx.fillRect(x - ppm * 0.08, y - ppm * 1.0, ppm * 0.16, ppm * 2.4);
     ctx.fillStyle = '#5e3d1d';
     ctx.fillRect(x - ppm * 0.12, y - ppm * 1.05, ppm * 0.24, ppm * 0.12);
+    return;
+  }
+  if (p.kind === 'edge') {
+    // A drop ahead: a striped marker at the lip.
+    ctx.fillStyle = '#4a5363';
+    ctx.fillRect(x - ppm * 0.04, y - ppm * 1.1, ppm * 0.08, ppm * 1.1);
+    ctx.fillStyle = '#ffd84d';
+    ctx.fillRect(x - ppm * 0.3, y - ppm * 1.3, ppm * 0.6, ppm * 0.3);
+    ctx.fillStyle = '#2a2730';
+    ctx.beginPath();
+    ctx.moveTo(x - ppm * 0.12, y - ppm * 1.25);
+    ctx.lineTo(x + ppm * 0.12, y - ppm * 1.25);
+    ctx.lineTo(x, y - ppm * 1.05);
+    ctx.fill();
+    return;
+  }
+  if (p.kind === 'sign') {
+    // Infinite: a sign every 100 m.
+    ctx.fillStyle = '#4a5363';
+    ctx.fillRect(x - ppm * 0.04, y - ppm * 1.4, ppm * 0.08, ppm * 1.4);
+    const fs = Math.max(10, Math.round(ppm * 0.32));
+    ctx.font = `800 ${fs}px system-ui, sans-serif`;
+    const tw = ctx.measureText(p.text).width + fs;
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(x - tw / 2, y - ppm * 1.4 - fs * 1.3, tw, fs * 1.4);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(p.text, x, y - ppm * 1.4 - fs * 0.6);
     return;
   }
   if (p.kind === 'ramp') {

@@ -405,6 +405,7 @@ const PATHS = {
       <path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" />
     </>
   ),
+  infinity: <path d="M10 10c-1.6-2-3-3-4.5-3a3 3 0 0 0 0 6c1.5 0 2.9-1 4.5-3s3-3 4.5-3a3 3 0 0 1 0 6c-1.5 0-2.9-1-4.5-3z" />,
   repeat: <path d="M4 9V7.5A2.5 2.5 0 0 1 6.5 5H16m-2.5-2.5L16 5l-2.5 2.5M16 11v1.5a2.5 2.5 0 0 1-2.5 2.5H4m2.5 2.5L4 15l2.5-2.5" />,
   // Team life: lab bingo, the weekly recap, score guesses, streaks.
   grid: (

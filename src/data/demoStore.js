@@ -943,9 +943,22 @@ function seedMarket() {
       hop: { best: 23, at: now - day },
       rally: { 1: lap(8420, 2 * day), 2: lap(12950, 2 * day), 3: lap(19310, day) },
       jam: { ...jam(11, 0.93, day), ...jam(21, 0.86, day), ...jam(52, 0.71, 3600000) },
+      // The difficulties and Infinite (3.5).
+      hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },
+      rallyBy: { hard: { 1: lap(8650, day), 2: lap(13400, day) } },
+      inf: { hop: { best: 41, ms: 52000, at: now - day }, rally: { best: 612, ms: 84000, seed: 20251, at: now - 2 * 3600000 } },
     },
-    { id: 'sophia-bermudez', person: 'Sophia Bermudez', hop: { best: 31, at: now - 5 * 3600000 }, rally: { 1: lap(7990, day) }, jam: { ...jam(11, 0.97, 2 * day), ...jam(31, 0.9, day) } },
-    { id: 'cooper-mlezcko', person: 'Cooper Mlezcko', hop: { best: 12, at: now - 2 * day }, rally: {} },
+    {
+      id: 'sophia-bermudez',
+      person: 'Sophia Bermudez',
+      hop: { best: 31, at: now - 5 * 3600000 },
+      rally: { 1: lap(7990, day) },
+      jam: { ...jam(11, 0.97, 2 * day), ...jam(31, 0.9, day) },
+      hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
+      rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
+      inf: { rally: { best: 935, ms: 131000, seed: 777, at: now - day } },
+    },
+    { id: 'cooper-mlezcko', person: 'Cooper Mlezcko', hop: { best: 12, at: now - 2 * day }, rally: {}, inf: { hop: { best: 23, ms: 31000, at: now - 2 * day } } },
   ];
   const players = {
     'Jackson Lucks': { joinedAt: now - day, best: 4200, at: now - 20 * 3600000 },

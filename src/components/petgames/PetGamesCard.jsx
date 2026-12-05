@@ -9,7 +9,7 @@ import { useControls } from '../../controls.js';
 import './petgames.css';
 
 // The way into the pet games (3.2), on the Pets shelf under the park: Pet Hop,
-// Pet Rally and Pet Jam (3.4), with your bests on this device. The games themselves
+// Pet Rally and Pet Jam (3.4), with your bests on this device (Normal's). The games themselves
 // (PetGames.jsx) load only when one opens.
 const PetGames = lazy(() => import('./PetGames.jsx'));
 
@@ -58,7 +58,7 @@ export function PetGamesSection({ actor, petName, onOpen }) {
           </span>
           <span className="pg-tile-text">
             <b>Pet Rally</b>
-            <span className="muted small">Drive {petName} over hills and jumps to the flag.</span>
+            <span className="muted small">Drive {petName} to the flag, and don’t let it bounce out.</span>
             <span className="pg-tile-best mono">{cleared ? `${cleared}/${RALLY_COUNT} levels` : `${RALLY_COUNT} levels`}</span>
           </span>
           <Icon name="play" size={18} />
@@ -87,7 +87,7 @@ export function PetGamesSection({ actor, petName, onOpen }) {
           </button>
         )}
       </div>
-      <p className="muted small">Just for fun: no coins (a pet battle can have a bet), and your pet still grows with your lab time.</p>
+      <p className="muted small">Easy to Impossible, and Infinite. Just for fun: no coins (a pet battle can have a bet), and your pet still grows with your lab time.</p>
     </section>
   );
 }

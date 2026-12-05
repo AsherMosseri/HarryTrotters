@@ -20,6 +20,11 @@
   --pg-frame: #8c96a3;
   --pg-glass: rgba(255, 255, 255, 0.86);
   --pg-glass-text: #24212b;
+  --pg-ice: #bfe9ff;
+  --pg-ice2: rgba(255, 255, 255, 0.9);
+  --pg-mud: #6b4a2b;
+  --pg-mud2: rgba(60, 38, 20, 0.7);
+  --pg-wind: rgba(255, 255, 255, 0.75);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -39,6 +44,11 @@
     --pg-frame: #5d6878;
     --pg-glass: rgba(22, 26, 36, 0.82);
     --pg-glass-text: #eef1f7;
+    --pg-ice: #8fc9e8;
+    --pg-ice2: rgba(225, 245, 255, 0.7);
+    --pg-mud: #4a321d;
+    --pg-mud2: rgba(25, 15, 8, 0.7);
+    --pg-wind: rgba(200, 220, 255, 0.45);
   }
 }
 :root[data-theme='dark'] {
@@ -58,6 +68,11 @@
   --pg-frame: #5d6878;
   --pg-glass: rgba(22, 26, 36, 0.82);
   --pg-glass-text: #eef1f7;
+  --pg-ice: #8fc9e8;
+  --pg-ice2: rgba(225, 245, 255, 0.7);
+  --pg-mud: #4a321d;
+  --pg-mud2: rgba(25, 15, 8, 0.7);
+  --pg-wind: rgba(200, 220, 255, 0.45);
 }
 
 /* ---------- on the Pets shelf ---------- */
@@ -116,6 +131,31 @@
 .pg-board-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-board-val { font-size: 14px; white-space: nowrap; }
 
+/* The difficulty picker (3.5): six difficulties and Infinite. */
+.pg-modes { display: flex; flex-direction: column; gap: 8px; }
+.pg-mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 6px; }
+.pg-mode {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+  font-size: 14px; white-space: nowrap; cursor: pointer; touch-action: manipulation;
+}
+.pg-mode:hover { border-color: color-mix(in srgb, var(--mc) 55%, var(--border)); }
+.pg-mode.on {
+  border-color: var(--mc); box-shadow: inset 0 0 0 1px var(--mc); font-weight: 700;
+  background: color-mix(in srgb, var(--mc) 10%, var(--surface));
+}
+.pg-mode-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mc); flex: none; }
+.pg-mode.inf .icon { color: var(--mc); }
+.pg-mode-line { min-height: 2.6em; }
+.pg-mode-line.brutal b { color: #be123c; }
+.pg-mode-chip {
+  display: inline-block; vertical-align: 1px; font-size: 11px; font-weight: 750; padding: 1px 7px; border-radius: 999px;
+  color: #fff; background: var(--mc); white-space: nowrap; letter-spacing: 0.01em;
+}
+.pg-board-mode { display: inline-flex; align-items: center; gap: 6px; }
+.pr-hint-sub { font-size: 13px; opacity: 0.8; }
+.pr-inf-best { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
 /* ---------- playing: the whole screen ---------- */
 .panel-backdrop.center.pg-backdrop.playing { padding: 0; overflow: hidden; align-items: stretch; }
 .panel-backdrop.center > .dialog.pg-dialog.playing {
@@ -135,7 +175,7 @@
 /* No ground shadow under a pet in the air or in a car. */
 .pg-sprite svg.pet-art > ellipse, .pr-pet svg.pet-art > ellipse { display: none; }
 .pr-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.pr-pet { position: absolute; }
+.pr-pet { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; display: grid; place-items: center; }
 
 .pg-hud {
   position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: flex-start; gap: 8px; pointer-events: none;
@@ -149,6 +189,9 @@
 .pg-score { flex: 1; display: flex; flex-direction: column; align-items: center; color: #fff; pointer-events: none; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 8px rgba(0, 0, 0, 0.25); }
 .pg-score b { font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .pg-score span { font-size: 14px; font-weight: 650; }
+.pg-score .pg-score-mode { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; text-shadow: none; }
+.pg-score .pg-mode-chip { font-size: 11px; }
+.pg-score .pg-score-now { font-size: 12px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
 .pg-hud-gap { width: 44px; flex: none; }
 .pg-hint {
   position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 2px; align-items: center;
