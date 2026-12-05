@@ -66,6 +66,31 @@ export const MODE_LINES = {
     impossible: 'The fastest runs and trills, harmonies on the big hits and tight timing. Brutal, but it can be beaten.',
     infinite: 'One endless song through every style, faster and busier until you run out of breath.',
   },
+  // 3.8: Beat Run, Beat Pads and Pit Drums (no Infinite yet).
+  run: {
+    easy: 'The main sung notes to jump, far apart, and no ducking.',
+    normal: 'Jump on the tune, glide over long notes and duck on the backbeat.',
+    hard: 'More of the tune to jump, closer together.',
+    harder: 'Duck on every snare, and the notes come quicker.',
+    wayharder: 'Quick jumps all the way through, and misses cost more.',
+    impossible: 'Every note you can fit, at top speed with tight timing. Brutal, but it can be beaten.',
+  },
+  pads: {
+    easy: 'One target at a time, far apart, with plenty of warning.',
+    normal: 'The whole tune, with slides on the long notes.',
+    hard: 'Every note of the tune, closer together.',
+    harder: 'Two targets at once on the harmonies, and less warning.',
+    wayharder: 'Quick runs of targets, and misses cost more.',
+    impossible: 'The fastest runs, the least warning and tight timing. Brutal, but it can be beaten.',
+  },
+  drums: {
+    easy: 'The kick and the snare on the beat.',
+    normal: 'The eighth notes, crashes and short drumrolls.',
+    hard: 'Sixteenths, and a kick with a snare is a big hit.',
+    harder: 'The toms join in.',
+    wayharder: 'Quiet snares and longer rolls, and misses cost more.',
+    impossible: 'The whole kit and the fastest fills, with tight timing. Brutal, but it can be beaten.',
+  },
   // 3.6
   stack: {
     easy: 'Slow parts, a wide start and a big window for a perfect drop.',

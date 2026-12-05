@@ -16,12 +16,16 @@ import HopGame from './HopGame.jsx';
 import RallyGame from './RallyGame.jsx';
 import JamGame from './JamGame.jsx';
 import JamMenu from './JamMenu.jsx';
+import BeatGame from './BeatGame.jsx';
+import BeatMenu from './BeatMenu.jsx';
+import { BEAT_GAMES, BEAT_LEVELS, BEAT_NAMES } from '../../../functions/shared/beatGames.js';
 import StackGame from './StackGame.jsx';
 import CatchGame from './CatchGame.jsx';
 import PuttGame, { scoreName } from './PuttGame.jsx';
-import { BattleArt, CatchArt, HopArt, JamArt, PuttArt, RallyArt, StackArt } from './GameArt.jsx';
+import { BattleArt, CatchArt, DrumsArt, HopArt, JamArt, PadsArt, PuttArt, RallyArt, RunArt, StackArt } from './GameArt.jsx';
 import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
 import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
+import { forgetCurrent } from '../../petgames/ownSong/load.js';
 import { useControls } from '../../controls.js';
 import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 
@@ -32,6 +36,8 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 // each has its own bests and board.
 // 3.6: Pet Stack, Pet Catch and Pet Putt; the games are a grid of cards
 // with pictures now (seven of them, with Battles), so they fit a phone.
+// 3.8: Beat Run, Beat Pads and Pit Drums play Pet Jam's songs; the four
+// rhythm games are grouped on the picker (ten cards, with Battles).
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
@@ -44,8 +50,13 @@ export const GAME_INFO = {
   stack: { name: 'Pet Stack', line: 'Tap to drop each robot part on the tower. What hangs over the edge falls off; a perfect drop keeps it whole.' },
   catch: { name: 'Pet Catch', line: 'Run your pet under the falling parts to catch them in its bin. Golden gears are worth the most.' },
   putt: { name: 'Pet Putt', line: `Mini golf around the lab and the field. ${PUTT_COUNT} holes, each with a par.` },
+  run: { name: BEAT_NAMES.run, line: 'Run, jump and duck to Pet Jam’s songs.' },
+  pads: { name: BEAT_NAMES.pads, line: 'Tap the targets to Pet Jam’s songs.' },
+  drums: { name: BEAT_NAMES.drums, line: 'Play the drums to Pet Jam’s songs.' },
 };
-const TABS = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt'];
+const TABS = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', ...BEAT_GAMES];
+// The picker's groups: the rhythm games, then the rest.
+const RHYTHM = ['jam', ...BEAT_GAMES];
 // The picture and short name on each card of the game picker.
 const CARDS = {
   hop: [HopArt, 'Hop'],
@@ -54,6 +65,9 @@ const CARDS = {
   stack: [StackArt, 'Stack'],
   catch: [CatchArt, 'Catch'],
   putt: [PuttArt, 'Putt'],
+  run: [RunArt, 'Run'],
+  pads: [PadsArt, 'Pads'],
+  drums: [DrumsArt, 'Drums'],
   battles: [BattleArt, 'Battles'],
 };
 // What a best means in each game, for the boards.
@@ -110,6 +124,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
     },
     [actor.preview, market],
   );
+  // A song of your own is kept in memory only while Pet games is open.
+  useEffect(() => forgetCurrent, []);
   useEffect(() => {
     if (!docs) return;
     const theirs = mergeBests(mineOnServer);
@@ -150,6 +166,12 @@ export default function PetGames({ actor, start = {}, onClose }) {
         const k = String(lv);
         if (mine.jam[k] && !(theirs.jam[k] >= mine.jam[k])) await send('jam', lv, mine.jam[k]);
       }
+      // 3.8: the beat games, a best for each song and difficulty.
+      for (const g of BEAT_GAMES)
+        for (const lv of BEAT_LEVELS) {
+          const k = String(lv);
+          if (mine[g][k] && !(theirs[g][k] >= mine[g][k])) await send(g, lv, mine[g][k]);
+        }
     })();
   }, [docs, local, mineOnServer, send]);
 
@@ -178,7 +200,29 @@ export default function PetGames({ actor, start = {}, onClose }) {
     return (
       <div className="panel-backdrop center pg-backdrop playing">
         <div className="dialog pg-dialog playing" role="dialog" aria-label={GAME_INFO[playing.game].name}>
-          {playing.game === 'stack' ? (
+          {BEAT_GAMES.includes(playing.game) ? (
+            <BeatGame
+              key={playing.n}
+              game={playing.game}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              songId={playing.songId}
+              own={playing.own}
+              mode={playing.mode}
+              audio={playing.audio}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={playing.own ? playing.own.best : bests[playing.game][String(jamLevel(playing.songId, playing.mode))]}
+              onQuit={quit}
+              onEnd={(r) => {
+                if (r.score <= 0) return;
+                if (playing.own) playing.own.onBest?.(r.score);
+                else record(playing.game, jamLevel(playing.songId, playing.mode), r.score);
+              }}
+            />
+          ) : playing.game === 'stack' ? (
             <StackGame
               key={playing.n}
               pet={pet}
@@ -234,14 +278,17 @@ export default function PetGames({ actor, start = {}, onClose }) {
               chubby={st.chubby}
               rival={playing.rival}
               songId={playing.songId}
+              own={playing.own}
               mode={playing.mode}
               audio={playing.audio}
               settings={jamSettings}
               setSettings={setJamSettings}
-              best={playing.mode === 'infinite' ? bests.inf.jam?.best : bests.jam[String(jamLevel(playing.songId, playing.mode))]}
+              best={playing.own ? playing.own.best : playing.mode === 'infinite' ? bests.inf.jam?.best : bests.jam[String(jamLevel(playing.songId, playing.mode))]}
               onQuit={quit}
               onEnd={(r) => {
-                if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
+                // A song of your own: its best stays on this device (never the board).
+                if (playing.own) r.score > 0 && playing.own.onBest?.(r.score);
+                else if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
                 else if (r.score > 0) record('jam', jamLevel(playing.songId, playing.mode), r.score);
               }}
             />
@@ -282,7 +329,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
 
   const isNew = SCORE_GAMES.includes(tab) || tab === 'putt';
   const boardMode = tab === 'hop' ? hopMode : isNew ? newModes[tab] : rallyMode;
-  const board = docs && tab !== 'jam' && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename, mode: boardMode }) : null;
+  const rhythm = RHYTHM.includes(tab);
+  const board = docs && !rhythm && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename, mode: boardMode }) : null;
   const hopBest = hopMode === 'infinite' ? bests.inf.hop?.best : bestsAt(bests, 'hop', hopMode);
   const games = [...TABS, ...(battlesOn ? ['battles'] : [])];
   // The value on a board row.
@@ -324,18 +372,28 @@ export default function PetGames({ actor, start = {}, onClose }) {
             </div>
           )}
         </div>
-        <div className="pg-games" role="tablist" aria-label="Games" style={{ '--n': games.length }}>
-          {games.map((g) => {
-            const [Art, short] = CARDS[g];
-            return (
-              <button key={g} role="tab" aria-selected={tab === g} aria-label={g === 'battles' ? 'Pet battles' : GAME_INFO[g].name} className={`pg-game${tab === g ? ' on' : ''}`} onClick={() => setTab(g)}>
-                <span className="pg-game-art">
-                  <Art size={52} />
-                </span>
-                <span className="pg-game-name">{short}</span>
-              </button>
-            );
-          })}
+        <div className="pg-game-groups" role="tablist" aria-label="Games">
+          {[
+            ['Rhythm', RHYTHM],
+            ['More games', games.filter((g) => !RHYTHM.includes(g))],
+          ].map(([title, list]) => (
+            <div key={title} className="pg-game-group" style={{ '--n': list.length }}>
+              <span className="fun-cap pg-game-group-name">{title}</span>
+              <div className="pg-games">
+                {list.map((g) => {
+                  const [Art, short] = CARDS[g];
+                  return (
+                    <button key={g} role="tab" aria-selected={tab === g} aria-label={g === 'battles' ? 'Pet battles' : GAME_INFO[g].name} className={`pg-game${tab === g ? ' on' : ''}`} onClick={() => setTab(g)}>
+                      <span className="pg-game-art">
+                        <Art size={52} />
+                      </span>
+                      <span className="pg-game-name">{short}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
         {tab === 'jam' ? (
           <JamMenu
@@ -346,6 +404,18 @@ export default function PetGames({ actor, start = {}, onClose }) {
             settings={jamSettings}
             setSettings={setJamSettings}
             onPlay={(p) => setPlaying({ game: 'jam', n: Date.now(), ...p })}
+          />
+        ) : BEAT_GAMES.includes(tab) ? (
+          <BeatMenu
+            key={tab}
+            game={tab}
+            me={me}
+            market={market}
+            bests={bests}
+            docs={docs}
+            settings={jamSettings}
+            setSettings={setJamSettings}
+            onPlay={(p) => setPlaying({ game: tab, n: Date.now(), ...p })}
           />
         ) : tab === 'battles' && battlesOn ? (
           <section className="pg-sec">
@@ -465,7 +535,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
             )}
           </section>
         )}
-        {tab !== 'jam' && (
+        {!rhythm && (
           <section className="pg-sec">
             <div className="pg-board-head">
               <h3 className="fun-cap pg-board-mode">

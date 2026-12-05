@@ -10,6 +10,7 @@ import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import JamSettings from './JamSettings.jsx';
 import { TrotbotArt } from './JamGame.jsx';
+import OwnSongs from './OwnSongs.jsx';
 
 // Pet Jam's song list (3.4), on the Pet games screen: pick a song, a
 // difficulty and who to sing against, then Play. Below it, the team board
@@ -34,12 +35,17 @@ function saveLast(v) {
   }
 }
 
-const STAGE_LOOK = {
+export const STAGE_LOOK = {
   bench: ['#f6d9a8', '#c99a62', 'wrench'],
   pit: ['#2a4f9a', '#14284b', 'battery'],
   field: ['#3a4566', '#0f1424', 'trophy'],
   night: ['#2b3a66', '#0b1020', 'bulb'],
   server: ['#103a4c', '#070b14', 'chip'],
+  // 3.8
+  glitch: ['#3a0f2c', '#05070d', 'code'],
+  strobe: ['#2a2638', '#0a0912', 'robot'],
+  arcade: ['#3a2770', '#120a28', 'game'],
+  drive: ['#ff6f61', '#3b1559', 'car'],
 };
 
 export function Stars({ n, of = 5 }) {
@@ -95,7 +101,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
   };
   const infBest = bests.inf?.jam;
 
-  const play = () => {
+  const play = (own = null) => {
     // Sound has to start from a tap, so the band is set up right here.
     let audio = null;
     if (audioSupported()) {
@@ -106,7 +112,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
         audio = null;
       }
     }
-    onPlay({ songId, mode, rival, audio });
+    onPlay({ songId: own ? null : songId, mode, rival, audio, ...(own ? { own } : {}) });
   };
 
   return (
@@ -123,7 +129,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
             </span>
             <span className="pj-song-text">
               <b>The endless song</b>
-              <span className="muted tiny">All five styles, a new song every time. It starts easy and keeps getting faster and busier.</span>
+              <span className="muted tiny">Every style, a new song every time. It starts easy and keeps getting faster and busier.</span>
               <span className="muted tiny mono">{infBest ? `Your best ${infBest.best.toLocaleString()} · lasted ${clockText(infBest.ms / 1000)}` : 'Not played yet'}</span>
             </span>
           </div>
@@ -159,6 +165,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
           </ol>
         )}
         {!inf && <p className="muted small pj-blurb">{song.blurb}</p>}
+        {!inf && <OwnSongs game="jam" mode={diff} settings={settings} onPlay={(p) => play(p.own)} />}
         <div className="pj-vs">
           <span className="fun-cap">Sing against</span>
           {song.boss && !inf ? (
@@ -207,7 +214,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
           <button className="btn pj-settings-btn" onClick={() => setPanel(true)}>
             <Icon name="sliders" size={18} /> Settings
           </button>
-          <button className="btn primary pg-go" onClick={play}>
+          <button className="btn primary pg-go" onClick={() => play()}>
             <Icon name="play" size={18} /> Play
           </button>
         </div>

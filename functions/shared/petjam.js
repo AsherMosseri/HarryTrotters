@@ -311,6 +311,233 @@ export const SONGS = [
       ['n', 2, [1, 1]],
     ],
   },
+  // ---------- 3.8 ----------
+  // Two fast, loud ones (chopped-up breakbeats played on the synth drums,
+  // a crushed bass and stabs, half-time drops and stutters), a chiptune
+  // and a slow synthwave drive. All our own, like the five above.
+  {
+    id: 6,
+    slug: 'glitch',
+    name: 'Kernel Panic',
+    mood: 'Glitchy',
+    place: 'The data closet',
+    blurb: 'Something in the server rack is very, very awake.',
+    stage: 'glitch',
+    style: 'breakcore',
+    bpm: 180,
+    root: 62, // D
+    scale: 'minor',
+    drums: {
+      // A chopped break: the kick skips around, ghost snares in between.
+      main: { k: 'x..x......x..x..', s: '....x.gx.g..x.gx', h: 'x.x.x.x.x.x.x.x.' },
+      soft: { k: 'x.......x.......', s: '................', h: 'x...x...x...x...' },
+      // The break on its own (no singing): two bars, the second with a roll.
+      break: [
+        { k: 'x.x.......x..x..', s: '....x..g.gx.x..x', h: 'x.x.x.x.x.x.x.x.' },
+        { k: 'x.x...x...x.....', s: '........x.....g...g...x.xxxxxxxx', h: 'x.x.x.x.x.x.....' },
+      ],
+      // The drop: half time, the snare on beat three.
+      half: { k: 'x.........x.....', s: '........x.......', h: 'x...x...x...x...' },
+      // A 32nd-note snare roll into your answer.
+      pickup: { k: 'x..x......x.....', s: '........x...g.x.x.x.x.x.xxxxxxxx', h: 'x.x.x.x.x.x.....' },
+      // Your answer ends on a tom run down.
+      fill: { k: 'x..x......x.....', s: '....x.gx........', h: 'x.x.x.x.........', t: '....................hhmmllhhmmll' },
+    },
+    bass: 'R-----R-R-F---O-',
+    phrases: {
+      a: '8: 5 - 1 5 ^1 - 7 5 | 6 - 5 4 3 - . .',
+      a2: '8: 5 - 1 5 ^1 - ^2 ^3 | ^2 - ^1 7 ^1 - . .',
+      b: '3 4 5 . 5 . 3 4 5 . ^1 . 7 . 5 . | 6 5 4 . 4 . 3 4 3 2 1 . . . . .',
+      b2: '3 4 5 . 5 . 3 4 5 . ^1 . ^2 . ^3 . | ^2 ^1 7 . 7 . 6 5 6 . 5 . . . . .',
+      c: '8: ^1 - - - 7 - 6 - | 5 - - - - - . .',
+      c2: '8: ^1 - - - ^2 - ^3 - | ^2 - - - ^1 - . .',
+      d: '8: 5 5 ^1 5 6 5 4 3 | 2 3 4 2 1 - . .',
+      d2: '8: 5 5 ^1 5 ^2 ^1 7 6 | 5 6 7 5 ^1 - . .',
+      e: '8: ^1 7 ^1 ^2 ^3 - ^2 ^1 | 7 ^1 ^2 7 ^1 - - -',
+    },
+    form: [
+      ['n', 4, [1, 6, 3, 7], { kit: 'break' }],
+      ['r', 'a', [1, 6]],
+      ['p', 'a2', [3, 7]],
+      ['r', 'b', [1, 6]],
+      ['p', 'b2', [3, 7]],
+      ['n', 2, [6, 7], { kit: 'half', glitch: true }],
+      ['r', 'c', [6, 7], { kit: 'half' }],
+      ['p', 'c2', [6, 7], { kit: 'half' }],
+      ['n', 4, [1, 6, 3, 7], { kit: 'break', glitch: true }],
+      ['r', 'a', [1, 6]],
+      ['p', 'a2', [3, 7]],
+      ['r', 'd', [1, 6]],
+      ['p', 'd2', [3, 7]],
+      ['n', 2, [6, 7], { kit: 'half', glitch: true }],
+      ['r', 'c', [6, 7], { kit: 'half' }],
+      ['p', 'c2', [6, 7], { kit: 'half' }],
+      ['r', 'b', [1, 6]],
+      ['p', 'b2', [3, 7]],
+      ['r', 'a', [1, 6]],
+      ['p', 'e', [3, 1]],
+      ['n', 2, [1, 1]],
+    ],
+  },
+  {
+    id: 7,
+    slug: 'strobe',
+    name: 'Strobe Light Protocol',
+    mood: 'Intense',
+    place: 'The robotics lab at midnight',
+    blurb: 'Lights off, strobe on, and the drive train is screaming.',
+    stage: 'strobe',
+    style: 'breakcore',
+    // Harder and louder: a pounding four-to-the-floor kick under the break.
+    flavor: 'hardcore',
+    bpm: 192,
+    root: 66, // F sharp
+    scale: 'harmonic',
+    drums: {
+      main: { k: 'x.x...x.x.x...x.', s: '....x..g.g..x..g', h: '..x...x...x...x.' },
+      soft: { k: 'x...x...x...x...', s: '................', h: '..x...x...x...x.' },
+      break: [
+        { k: 'x...x...x..xx...', s: '....x.g...g.x.gg', h: 'x.xxx.xxx.xxx.xx' },
+        { k: 'x...x...x...x...', s: '........x...g.....x...x.xxxxxxxx', h: 'x.xxx.xxx.......' },
+      ],
+      half: { k: 'x.........x.x...', s: '........x.......', h: 'x.......x.......' },
+      pickup: { k: 'x...x...x...x...', s: '........x.....g.x.x.x.x.xxxxxxxx', h: '..x...x...x.....' },
+      fill: { k: 'x...x...x.......', s: '....x..g....x...', h: '..x...x.........', t: '........................hmlhmlhm' },
+    },
+    bass: 'R.R.R.R.F.F.O.R.',
+    phrases: {
+      a: '8: 1 1 1 ^1 7 - 5 3 | 4 4 4 3 2 - . .',
+      a2: '8: 1 1 1 ^1 7 - ^1 ^2 | ^3 ^3 ^3 ^2 ^1 - . .',
+      b: '8: 5 . 5 6 7 - 6 5 | 4 . 4 5 6 - 5 4',
+      b2: '8: 5 . 5 6 7 - ^1 ^2 | ^3 . ^3 ^2 ^1 - 7 5',
+      c: '8: ^1 - - - - - 7 - | 6 - - - 5 - . .',
+      c2: '8: ^3 - - - - - ^2 - | ^1 - - - 7 - . .',
+      d: '1 . 3 . 5 . 1 3 5 . ^1 . 7 . 5 . | 6 . 4 . 2 . 6 4 2 . 5 . . . . .',
+      d2: '1 . 3 . 5 . 1 3 5 . ^1 . ^2 . ^3 . | ^2 . 7 . 5 . ^2 7 5 . ^1 . . . . .',
+    },
+    form: [
+      ['n', 2, [1, 6], { kit: 'break' }],
+      ['r', 'a', [1, 6]],
+      ['p', 'a2', [4, 5]],
+      ['r', 'b', [1, 6]],
+      ['p', 'b2', [4, 5]],
+      ['n', 2, [6, 5], { kit: 'half', glitch: true }],
+      ['r', 'c', [6, 5], { kit: 'half' }],
+      ['p', 'c2', [6, 5], { kit: 'half' }],
+      ['n', 4, [1, 6, 4, 5], { kit: 'break', glitch: true }],
+      ['r', 'd', [1, 4]],
+      ['p', 'd2', [6, 5]],
+      ['r', 'a', [1, 6]],
+      ['p', 'a2', [4, 5]],
+      ['r', 'b', [1, 6]],
+      ['p', 'b2', [4, 5]],
+      ['n', 2, [6, 5], { kit: 'half', glitch: true }],
+      ['r', 'c', [6, 5], { kit: 'half' }],
+      ['p', 'c2', [6, 5], { kit: 'half' }],
+      ['r', 'd', [1, 4]],
+      ['p', 'd2', [6, 5]],
+      ['r', 'a', [1, 6]],
+      ['p', 'a2', [4, 1]],
+      ['n', 2, [1, 1]],
+    ],
+  },
+  {
+    id: 8,
+    slug: 'arcade',
+    name: 'Pixel Parade',
+    mood: 'Happy',
+    place: 'The arcade corner',
+    blurb: 'Insert coin. Press start. Collect every power-up.',
+    stage: 'arcade',
+    style: 'chip',
+    bpm: 150,
+    root: 68, // A flat
+    scale: 'major',
+    drums: {
+      main: { k: 'x.......x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+      soft: { k: 'x.......x.......', s: '................', h: 'x...x...x...x...' },
+      pickup: { k: 'x.......x.x.....', s: '....x.......x.xx', h: 'x.x.x.x.x.x.....' },
+      fill: { k: 'x.......x.......', s: '....x...........', h: 'x.x.x.x.........', t: '........h.h.m.l.' },
+    },
+    bass: 'R.R.O.R.R.R.O.F.',
+    phrases: {
+      a: '8: 1 3 5 3 6 5 3 . | 2 4 6 4 5 - . .',
+      a2: '8: 1 3 5 3 6 5 ^1 . | 7 6 5 7 ^1 - . .',
+      b: '5 . 5 . 6 5 . 3 . 5 . . 3 . 2 . | 1 . 2 . 3 . 5 . 6 . 5 . . . . .',
+      b2: '5 . 5 . 6 5 . 3 . 5 . . ^1 . 7 . | 6 . 7 . ^1 . ^2 . ^1 . . . . . . .',
+      c: '8: 3 3 4 5 5 4 3 2 | 1 1 2 3 3 - 2 .',
+      c2: '8: 3 3 4 5 5 4 3 2 | 1 1 2 3 2 - 1 .',
+      d: '8: ^1 - 5 - 6 7 ^1 . | ^2 - 6 - 7 ^1 ^2 .',
+      d2: '8: ^3 - ^2 - ^1 7 6 . | 5 6 7 ^2 ^1 - - .',
+    },
+    form: [
+      ['n', 2, [1, 4]],
+      ['r', 'a', [1, 4]],
+      ['p', 'a2', [1, 5]],
+      ['r', 'b', [6, 4]],
+      ['p', 'b2', [5, 1]],
+      ['r', 'c', [1, 5]],
+      ['p', 'c2', [1, 5]],
+      ['n', 2, [4, 5]],
+      ['r', 'd', [4, 5]],
+      ['p', 'd2', [4, 1]],
+      ['r', 'a', [1, 4]],
+      ['p', 'a2', [1, 5]],
+      ['r', 'b', [6, 4]],
+      ['p', 'b2', [5, 1]],
+      ['r', 'c', [1, 5]],
+      ['p', 'c2', [1, 5]],
+      ['r', 'd', [4, 5]],
+      ['p', 'd2', [4, 1]],
+      ['n', 2, [1, 1]],
+    ],
+  },
+  {
+    id: 9,
+    slug: 'drive',
+    name: 'Long Drive Home',
+    mood: 'Dreamy',
+    place: 'The highway home, after the event',
+    blurb: 'Trophy in the back seat, neon on the road, nobody talking.',
+    stage: 'drive',
+    style: 'synthwave',
+    bpm: 104,
+    root: 64, // E
+    scale: 'dorian',
+    sevenths: true,
+    drums: {
+      main: { k: 'x.......x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.' },
+      soft: { k: 'x.......x.......', s: '................', h: '..x...x...x...x.' },
+      pickup: { k: 'x.......x.......', s: '....x.......x.xx', h: 'x.x.x.x.x.x.....' },
+      fill: { k: 'x.......x.......', s: '....x...........', h: 'x.x.x.x.........', t: '........h...m.l.' },
+    },
+    bass: 'R.O.R.O.R.O.F.O.',
+    phrases: {
+      a: '8: 5 - - 6 7 - 5 . | 4 - 3 4 3 - - .',
+      a2: '8: 5 - - 4 3 - 1 . | 2 - 3 2 1 - - .',
+      b: '8: 1 2 3 5 - - 4 3 | 2 - - 1 v7 - - .',
+      b2: '8: 1 2 3 5 - - 6 7 | ^1 - - 7 5 - - .',
+      c: '3 . 3 . 3 . 4 5 - - 3 . 1 - - . | 2 . 2 . 2 . 3 4 - - 2 . v7 - - .',
+      c2: '3 . 3 . 3 . 4 5 - - 4 . 3 - - . | 2 . 2 . 2 . 3 4 - - 2 . 1 - - .',
+    },
+    form: [
+      ['n', 2, [1, 4]],
+      ['r', 'a', [1, 4]],
+      ['p', 'a2', [6, 5]],
+      ['r', 'b', [1, 4]],
+      ['p', 'b2', [6, 5]],
+      ['r', 'c', [4, 1]],
+      ['p', 'c2', [4, 5]],
+      ['n', 2, [6, 5]],
+      ['r', 'a', [1, 4]],
+      ['p', 'a2', [6, 5]],
+      ['r', 'b', [1, 4]],
+      ['p', 'b2', [6, 5]],
+      ['r', 'c', [4, 1]],
+      ['p', 'c2', [4, 1]],
+      ['n', 2, [1, 1]],
+    ],
+  },
 ];
 
 export const SONG_IDS = SONGS.map((s) => s.id);
@@ -374,7 +601,7 @@ function makeLayout(song) {
   const blocks = [];
   const melody = [];
   let at = 0;
-  song.form.forEach(([who, what, chords], i) => {
+  song.form.forEach(([who, what, chords, opts], i) => {
     let bars;
     let notes = [];
     if (who === 'n') bars = what;
@@ -384,7 +611,10 @@ function makeLayout(song) {
       notes = p.notes.map((n) => ({ ...n, step: at + n.step, who, block: i }));
       melody.push(...notes);
     }
-    blocks.push({ who, start: at, bars, chords: chords || [1], phrase: who === 'n' ? null : what, notes });
+    // opts (3.8): kit, the drum set the band plays in this block instead of
+    // the usual one (a half-time drop, a full break with no singing); glitch,
+    // stutters at the end of a band-only block.
+    blocks.push({ who, start: at, bars, chords: chords || [1], phrase: who === 'n' ? null : what, notes, kit: opts?.kit || null, glitch: !!opts?.glitch });
     at += bars * STEPS_PER_BAR;
   });
   return { blocks, melody, steps: at, bars: at / STEPS_PER_BAR };
@@ -419,13 +649,17 @@ export const stepSeconds = secPerStep;
 // (steps), tone R/F/O }; 'chord' { midis, len, kind keys/stab/pad/power }; and
 // 'arp' or 'bell' { midi, len, v } (single notes of the chord, played as a
 // pattern).
-const CRASH_STYLES = ['funk', 'rock', 'edm'];
+const CRASH_STYLES = ['funk', 'rock', 'edm', 'breakcore', 'chip', 'synthwave'];
 const bandCache = new Map();
 export function bandOf(song) {
   if (song.fresh) return song.band || (song.band = makeBand(song));
   if (!bandCache.has(song.id)) bandCache.set(song.id, makeBand(song));
   return bandCache.get(song.id);
 }
+// A drum set's bar: a set can be one bar, or a list of bars played in turn (3.8).
+const barOf = (set, bar) => (Array.isArray(set) ? set[bar % set.length] : set);
+// A snare mark's loudness: g is a ghost note (3.8), anything else a full hit.
+const GHOST = 0.3;
 // A pattern's hits: [[step in the bar, mark]].
 function hitsOf(pat) {
   if (!pat) return [];
@@ -439,16 +673,18 @@ function makeBand(song) {
   const style = song.style;
   const { blocks } = layoutOf(song);
   for (const blk of blocks) {
-    const soft = blk.who === 'n';
+    // A band-only block plays softly, unless it has its own drum set (3.8).
+    const soft = blk.who === 'n' && !blk.kit;
+    const half = blk.kit === 'half';
     for (let bar = 0; bar < blk.bars; bar++) {
       const s0 = blk.start + bar * STEPS_PER_BAR;
       const chord = chordAt(song, s0);
-      const special = !soft && bar === blk.bars - 1 ? song.drums[blk.who === 'p' ? 'fill' : 'pickup'] : null;
-      const pat = special || song.drums[soft ? 'soft' : 'main'];
+      const special = blk.who !== 'n' && bar === blk.bars - 1 ? song.drums[blk.who === 'p' ? 'fill' : 'pickup'] : null;
+      const pat = special || barOf(blk.kit ? song.drums[blk.kit] : song.drums[soft ? 'soft' : 'main'], bar);
       const add = (part, at, extra = {}) => ev.push({ step: s0 + at, part, ...extra });
       for (const [i] of hitsOf(pat.k)) add('kick', i, { v: 1 });
-      // A snare run into the next phrase grows louder.
-      for (const [i] of hitsOf(pat.s)) add('snare', i, { v: special && i >= 12 ? round6(0.5 + (i - 12) / 8) : 1 });
+      // A snare run into the next phrase grows louder; g is a ghost note.
+      for (const [i, c] of hitsOf(pat.s)) add('snare', i, { v: c === 'g' ? GHOST : special && i >= 12 ? round6(0.5 + (i - 12) / 8) : 1 });
       for (const [i] of hitsOf(pat.h)) add('hat', i, { v: i % 4 === 0 ? 1 : 0.62 });
       for (const [i] of hitsOf(pat.o)) add('open', i, { v: 1 });
       for (const [i, c] of hitsOf(pat.t)) add('tom', i, { pitch: c, v: 1 });
@@ -460,6 +696,8 @@ function makeBand(song) {
         const ch = song.bass[i];
         if (!'RFO'.includes(ch)) continue;
         if (soft && style !== 'lofi' && style !== 'spooky' && i % 8 !== 0) continue;
+        // A half-time drop: the bass only on the bar's two big beats.
+        if (half && i % 8 !== 0) continue;
         let len = 1;
         while (i + len < STEPS_PER_BAR && song.bass[i + len] === '-') len++;
         add('bass', i, { midi: ch === 'R' ? root : ch === 'F' ? fifth : root + 12, len, tone: ch });
@@ -483,7 +721,28 @@ function makeBand(song) {
           const order = [0, 1, 2, 3, 2, 1];
           for (let i = 0; i < STEPS_PER_BAR; i++) add('arp', i, { midi: tones[order[i % order.length] % tones.length] + 12, len: 0.9 });
         }
+      } else if (style === 'breakcore') {
+        // 3.8: crushed stabs on the off-beats, a dark pad in a drop.
+        if (half || soft) {
+          if (bar % 2 === 0 || blk.bars === 1) add('chord', 0, { kind: 'pad', midis: tones, len: 16 * Math.min(2, blk.bars - bar) });
+        } else for (const i of [0, 3, 6, 10]) add('chord', i, { kind: 'crush', midis: tones, len: 1.4 });
+      } else if (style === 'chip') {
+        // 3.8: a fast arpeggio up and down the chord (every sixteenth).
+        const order = [0, 1, 2, 3, 2, 1];
+        const ts = [...tones.slice(0, 3), tones[0] + 12];
+        for (let i = 0; i < STEPS_PER_BAR; i++) if (!soft || i % 4 === 0) add('arp', i, { midi: ts[order[i % order.length]] + 12, len: 0.8 });
+      } else if (style === 'synthwave') {
+        // 3.8: a wide pad, and an arpeggio in eighths an octave up.
+        add('chord', 0, { kind: 'pad', midis: tones, len: 16 });
+        if (!soft) {
+          const order = [0, 1, 2, 1];
+          for (let i = 0; i < STEPS_PER_BAR; i += 2) add('arp', i, { midi: tones[order[(i / 2) % order.length]] + 12, len: 1.6 });
+        }
       }
+      // Stutters (3.8): the last half bar of a band-only block, the chord
+      // chopped into 32nds that drop in pitch, like a tape stopping.
+      if (blk.glitch && bar === blk.bars - 1)
+        for (let k = 0; k < 16; k++) add('glitch', 8 + k / 2, { midi: tones[k % 3] + 12 - Math.floor(k / 4) * 2, len: 0.4, v: round6(1 - k / 24) });
     }
   }
   return ev.sort((a, b) => a.step - b.step);
@@ -613,12 +872,12 @@ export function isChordTone(song, d, c) {
 // The drums' hits in one phrase (steps from its start → the parts that hit:
 // k kick, s snare, h hat, o open hat, t tom). The last bar of the rival's
 // call plays the song's pickup bar and the last of your answer its fill.
-function grooveOf(song, who, steps) {
+function grooveOf(song, who, steps, kit = null) {
   const hits = new Map();
   const bars = steps / STEPS_PER_BAR;
   for (let bar = 0; bar < bars; bar++) {
     const special = bar === bars - 1 ? song.drums[who === 'p' ? 'fill' : 'pickup'] : null;
-    const pat = special || song.drums.main;
+    const pat = special || barOf(kit ? song.drums[kit] : song.drums.main, bar);
     for (const part of ['k', 's', 'h', 'o', 't'])
       for (const [i] of hitsOf(pat[part])) {
         const st = bar * STEPS_PER_BAR + i;
@@ -637,7 +896,7 @@ function grooveOf(song, who, steps) {
 // note sung again), 'fall' (the run at a phrase's end). key names the
 // touch, so it can be left out (off: keys to leave out; 'merge:i' sings
 // tune note i as part of the one before; mi: a tune note's place).
-function singLine(song, p, chords, who, rules, sps, off, base = null) {
+function singLine(song, p, chords, who, rules, sps, off, base = null, kit = null) {
   const mel = [];
   for (const [i, n] of leadPick(p.notes, rules, sps).entries()) {
     const prev = mel[mel.length - 1];
@@ -647,7 +906,7 @@ function singLine(song, p, chords, who, rules, sps, off, base = null) {
   }
   const T = base && TOUCHES[rules.level];
   if (!T) return mel.map((n) => ({ step: n.step, len: n.len, degree: n.degree, src: 'lead', key: null, mi: n.i }));
-  const G = grooveOf(song, who, p.steps);
+  const G = grooveOf(song, who, p.steps, kit);
   const hit = (st, parts) => G.has(st) && (!parts || parts.some((x) => G.get(st).has(x)));
   // Touches sit on the eighths, and on a sixteenth where the drums hit
   // (from Way harder, on any sixteenth; on Impossible, 32nds too).
@@ -993,7 +1252,7 @@ function clashOf(notes, most) {
 // lanes, then the harmonies. Steps and times from the phrase's start.
 // echo/from: the call's lanes and homes (for an answer); center: the
 // song's middle pitch (a degree). Returns { notes, home }.
-function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, center, shapes }) {
+function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, center, shapes, kit = null }) {
   const p = parsePhrase(song, song.phrases[phrase]);
   const T = TOUCHES[rules.level];
   const crash = CRASH_STYLES.includes(song.style);
@@ -1012,7 +1271,7 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
       continue;
     }
     const base = new Map(tune.map((x, i) => [x.mi, alone.lanes[i]]));
-    const line = singLine(song, p, chords, who, rules, sps, off, base);
+    const line = singLine(song, p, chords, who, rules, sps, off, base, kit);
     const notes = timed(line);
     const { lanes, home, dead } = laneLine(notes, { echo, from, seed, center, shapes });
     if (!lanes) {
@@ -1048,7 +1307,7 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
     // Harmonies: the chord notes just above (to the right) or below (left).
     const all = [...notes];
     if (T?.dbl) {
-      const G = grooveOf(song, who, p.steps);
+      const G = grooveOf(song, who, p.steps, kit);
       const firstStep = notes.find((x) => x.src === 'lead')?.step;
       for (const x of notes) {
         if (x.src !== 'lead') continue;
@@ -1136,14 +1395,14 @@ function buildChart(song, diff, rules, salt) {
   const memo = new Map();
   // Each singer's half bars charted so far, as lane moves (for sequences).
   const shapes = { p: new Map(), r: new Map() };
-  const phraseFor = (who, phrase, chords) => {
-    const key = `${who}:${phrase}:${chords.join()}`;
+  const phraseFor = (who, phrase, chords, kit = null) => {
+    const key = `${who}:${phrase}:${chords.join()}${kit ? `:${kit}` : ''}`;
     if (memo.has(key)) return memo.get(key);
     let echo = null;
     let from = null;
     const call = who === 'p' ? echoOf[phrase] : null;
     if (call) {
-      const c = phraseFor('r', call.phrase, call.chords);
+      const c = phraseFor('r', call.phrase, call.chords, call.kit);
       echo = {};
       let prev = null;
       for (const x of c.notes) {
@@ -1153,7 +1412,7 @@ function buildChart(song, diff, rules, salt) {
       }
       from = c.home;
     }
-    const out = chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, center, shapes: shapes[who], seed: `${song.phrases[phrase]}:${diff}${salt}` });
+    const out = chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, center, kit, shapes: shapes[who], seed: `${song.phrases[phrase]}:${diff}${salt}` });
     memo.set(key, out);
     const line = out.notes.filter((x) => x.src !== 'harmony');
     for (const u of unitsOf(line)) if (!shapes[who].has(u.key)) shapes[who].set(u.key, u.idx.map((i, k) => (k ? line[i].lane - line[u.idx[k - 1]].lane : 0)));
@@ -1163,7 +1422,7 @@ function buildChart(song, diff, rules, salt) {
   for (const b of blocks) {
     if (b.who === 'n') continue;
     const at = b.start * sps;
-    for (const x of phraseFor(b.who, b.phrase, b.chords).notes)
+    for (const x of phraseFor(b.who, b.phrase, b.chords, b.kit).notes)
       notes.push({ who: b.who, lane: x.lane, step: round6(b.start + x.step), len: x.len, t: round6(at + x.t), hold: x.hold, midi: x.midi, src: x.src });
   }
   notes.sort((a, b) => a.t - b.t || (a.who === b.who ? 0 : a.who === 'r' ? -1 : 1) || a.lane - b.lane);

@@ -127,3 +127,56 @@ export function PuttArt({ size = 64 }) {
     </svg>
   );
 }
+// 3.8: a pet jumping a crate on a running track, with a drone overhead.
+export function RunArt({ size = 64 }) {
+  return (
+    <svg viewBox="0 0 64 48" width={size} height={(size * 3) / 4} aria-hidden="true">
+      <rect width="64" height="48" rx="8" fill="#24204a" />
+      <rect y="36" width="64" height="12" fill="#14122b" />
+      <rect y="36" width="64" height="2" fill="#ffc23d" />
+      <rect x="8" y="41" width="8" height="1.6" fill="rgba(255,255,255,0.2)" />
+      <rect x="28" y="41" width="8" height="1.6" fill="rgba(255,255,255,0.2)" />
+      <rect x="48" y="41" width="8" height="1.6" fill="rgba(255,255,255,0.2)" />
+      <rect x="38" y="27" width="9" height="9" rx="1.5" fill="#e0913a" stroke="#8c4f16" strokeWidth="1.2" />
+      <path d="M39.5 28.5 l6 6 M45.5 28.5 l-6 6" stroke="#8c4f16" strokeWidth="1.1" />
+      <ellipse cx="50" cy="11" rx="6" ry="3" fill="#3b4a6b" />
+      <rect x="43" y="7" width="5" height="1.4" fill="#c9d3e6" />
+      <rect x="52" y="7" width="5" height="1.4" fill="#c9d3e6" />
+      <circle cx="48" cy="11" r="1.1" fill="#ff7d3a" />
+      <circle cx="22" cy="22" r="7" fill="#f6a85c" stroke="#a85a26" strokeWidth="1.2" />
+      <circle cx="24.5" cy="20.5" r="1.3" fill="#2a2730" />
+      <path d="M12 30 q4 -2 6 1" stroke="#fff" strokeWidth="1.4" fill="none" strokeLinecap="round" opacity="0.7" />
+    </svg>
+  );
+}
+// Round targets with a ring closing on the next one, and a slide.
+export function PadsArt({ size = 64 }) {
+  return (
+    <svg viewBox="0 0 64 48" width={size} height={(size * 3) / 4} aria-hidden="true">
+      <rect width="64" height="48" rx="8" fill="#16324a" />
+      <path d="M14 34 L30 16" stroke="rgba(255,255,255,0.25)" strokeWidth="1.2" strokeDasharray="2 3" />
+      <path d="M38 30 L52 30" stroke="#4aa3ff" strokeWidth="7" strokeLinecap="round" opacity="0.55" />
+      <circle cx="52" cy="30" r="2" fill="#fff" />
+      <circle cx="38" cy="30" r="5" fill="#4aa3ff" stroke="#fff" strokeWidth="1.3" />
+      <circle cx="14" cy="34" r="5" fill="#ffc23d" stroke="#fff" strokeWidth="1.3" />
+      <circle cx="30" cy="16" r="5" fill="#ff7d3a" stroke="#fff" strokeWidth="1.3" />
+      <circle cx="30" cy="16" r="9.5" fill="none" stroke="#ffd2b8" strokeWidth="1.3" />
+    </svg>
+  );
+}
+// Two drums with notes coming down to them.
+export function DrumsArt({ size = 64 }) {
+  return (
+    <svg viewBox="0 0 64 48" width={size} height={(size * 3) / 4} aria-hidden="true">
+      <rect width="64" height="48" rx="8" fill="#2a1d3a" />
+      <rect x="12" y="0" width="18" height="40" rx="4" fill="rgba(255,255,255,0.07)" />
+      <rect x="34" y="0" width="18" height="40" rx="4" fill="rgba(255,255,255,0.07)" />
+      <circle cx="21" cy="10" r="4" fill="#ff7d3a" stroke="#fff" strokeWidth="1.1" />
+      <circle cx="43" cy="20" r="4" fill="#4aa3ff" stroke="#fff" strokeWidth="1.1" />
+      <ellipse cx="21" cy="36" rx="8" ry="3.4" fill="#ff7d3a" stroke="#fff" strokeWidth="1.2" />
+      <rect x="13.5" y="37.5" width="15" height="5" fill="#5a2a14" />
+      <ellipse cx="43" cy="36" rx="8" ry="3.4" fill="#4aa3ff" stroke="#fff" strokeWidth="1.2" />
+      <rect x="35.5" y="37.5" width="15" height="5" fill="#143a6a" />
+    </svg>
+  );
+}

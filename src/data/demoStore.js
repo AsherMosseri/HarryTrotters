@@ -36,6 +36,7 @@ import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
+import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
 import { ROSTER, SUBTEAMS, cleanName, sameName } from '../../functions/shared/team.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
@@ -1074,6 +1075,8 @@ function seedMarket() {
   const run = (best, sec, ago) => ({ best, ms: sec * 1000, at: now - ago });
   const holes = (strokes, ago) => Object.fromEntries(strokes.map((s, i) => [i + 1, { s, at: now - ago }]));
   const jam = (level, share, ago, v) => ({ [level]: { score: Math.floor((jamMax(level) * share) / 100) * 100, at: now - ago, ...(v ? { v } : {}) } });
+  // Beat Run, Beat Pads and Pit Drums (3.8): the same, per game.
+  const beat = (game, level, share, ago) => ({ [level]: { score: Math.floor((beatMax(game, level) * share) / 100) * 100, at: now - ago, v: BEAT_GEN } });
   state.petGames = [
     {
       id: 'jackson-lucks',
@@ -1088,7 +1091,14 @@ function seedMarket() {
         ...jam(33, 0.88, 3600000, JAM_GEN),
         ...jam(35, 0.64, 1800000, JAM_GEN),
         24: { score: 61200, at: now - 4 * day, v: 3 },
+        // 3.8's songs.
+        ...jam(61, 0.84, 3600000, JAM_GEN),
+        ...jam(71, 0.79, 2 * 3600000, JAM_GEN),
+        ...jam(81, 0.95, day, JAM_GEN),
       },
+      run: { ...beat('run', 11, 0.96, day), ...beat('run', 61, 0.81, 3600000), ...beat('run', 82, 0.9, 2 * 3600000) },
+      pads: { ...beat('pads', 11, 0.93, day), ...beat('pads', 21, 0.88, day), ...beat('pads', 91, 0.97, 3600000) },
+      drums: { ...beat('drums', 61, 0.86, 3600000), ...beat('drums', 71, 0.74, 1800000), ...beat('drums', 21, 0.91, day) },
       // The difficulties and Infinite (3.5).
       hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },
       rallyBy: { hard: { 1: lap(8650, day), 2: lap(13400, day) } },
@@ -1110,7 +1120,20 @@ function seedMarket() {
       hop: { best: 31, at: now - 5 * 3600000 },
       rally: { 1: lap(7990, day) },
       // Her 3.4 Bench Warmup Easy best (10) was on an old chart: it's off the board now.
-      jam: { ...jam(11, 0.97, 2 * day, JAM_GEN), ...jam(31, 0.9, day, JAM_GEN), 10: { score: 12000, at: now - 3 * day }, ...jam(14, 0.91, day, JAM_GEN), ...jam(33, 0.93, day, JAM_GEN) },
+      jam: {
+        ...jam(11, 0.97, 2 * day, JAM_GEN),
+        ...jam(31, 0.9, day, JAM_GEN),
+        10: { score: 12000, at: now - 3 * day },
+        ...jam(14, 0.91, day, JAM_GEN),
+        ...jam(33, 0.93, day, JAM_GEN),
+        ...jam(91, 0.98, 3600000, JAM_GEN),
+        ...jam(92, 0.9, 3600000, JAM_GEN),
+        ...jam(82, 0.87, day, JAM_GEN),
+        ...jam(61, 0.9, 1800000, JAM_GEN),
+      },
+      run: { ...beat('run', 11, 0.99, day), ...beat('run', 91, 0.94, 3600000), ...beat('run', 61, 0.77, 1800000) },
+      pads: { ...beat('pads', 11, 0.9, day), ...beat('pads', 81, 0.92, 3600000) },
+      drums: { ...beat('drums', 21, 0.95, day), ...beat('drums', 61, 0.89, 3600000), ...beat('drums', 92, 0.83, 3600000) },
       hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
       rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
       inf: {
@@ -1132,6 +1155,9 @@ function seedMarket() {
       stack: { easy: run(97, 70, 2 * day), normal: run(51, 47, day) },
       catch: { easy: run(2210, 79, 2 * day), hard: run(2540, 79, day) },
       putt: { easy: holes([3, 2, 4, 2, 3], 2 * day), harder: holes([4], day) },
+      jam: { ...jam(71, 0.82, day, JAM_GEN), ...jam(80, 0.99, 2 * day, JAM_GEN) },
+      run: { ...beat('run', 81, 0.88, day) },
+      drums: { ...beat('drums', 61, 0.93, day), ...beat('drums', 71, 0.81, 3600000) },
     },
   ];
   const players = {
