@@ -34,7 +34,7 @@ import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
-import { jamMax } from '../../functions/shared/petjam.js';
+import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { ROSTER, SUBTEAMS, cleanName, sameName } from '../../functions/shared/team.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
@@ -934,29 +934,35 @@ function seedMarket() {
   ];
   // Pet games' best scores (functions/petgames.js), for the team boards.
   const lap = (ms, ago) => ({ ms, at: now - ago });
-  // Pet Jam bests: a share of the most each song and difficulty can score.
-  const jam = (level, share, ago) => ({ [level]: { score: Math.floor((jamMax(level) * share) / 100) * 100, at: now - ago } });
+  // Pet Jam bests: a share of the most each song and difficulty can score
+  // (3.5's carry the chart generation, v; the ones without are from 3.4).
+  const jam = (level, share, ago, v) => ({ [level]: { score: Math.floor((jamMax(level) * share) / 100) * 100, at: now - ago, ...(v ? { v } : {}) } });
   state.petGames = [
     {
       id: 'jackson-lucks',
       person: 'Jackson Lucks',
       hop: { best: 23, at: now - day },
       rally: { 1: lap(8420, 2 * day), 2: lap(12950, 2 * day), 3: lap(19310, day) },
-      jam: { ...jam(11, 0.93, day), ...jam(21, 0.86, day), ...jam(52, 0.71, 3600000) },
+      jam: { ...jam(11, 0.93, day), ...jam(21, 0.86, day), ...jam(52, 0.71, 3600000), ...jam(33, 0.88, 3600000, JAM_GEN), ...jam(35, 0.64, 1800000, JAM_GEN) },
       // The difficulties and Infinite (3.5).
       hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },
       rallyBy: { hard: { 1: lap(8650, day), 2: lap(13400, day) } },
-      inf: { hop: { best: 41, ms: 52000, at: now - day }, rally: { best: 612, ms: 84000, seed: 20251, at: now - 2 * 3600000 } },
+      inf: {
+        hop: { best: 41, ms: 52000, at: now - day },
+        rally: { best: 612, ms: 84000, seed: 20251, at: now - 2 * 3600000 },
+        jam: { best: 18400, ms: 141000, seed: 4242, at: now - 3600000 },
+      },
     },
     {
       id: 'sophia-bermudez',
       person: 'Sophia Bermudez',
       hop: { best: 31, at: now - 5 * 3600000 },
       rally: { 1: lap(7990, day) },
-      jam: { ...jam(11, 0.97, 2 * day), ...jam(31, 0.9, day) },
+      // Her 3.4 Bench Warmup Easy best (10) was on the old, busier chart: it's off the board now.
+      jam: { ...jam(11, 0.97, 2 * day), ...jam(31, 0.9, day), 10: { score: 12000, at: now - 3 * day }, ...jam(14, 0.91, day, JAM_GEN), ...jam(33, 0.93, day, JAM_GEN) },
       hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
       rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
-      inf: { rally: { best: 935, ms: 131000, seed: 777, at: now - day } },
+      inf: { rally: { best: 935, ms: 131000, seed: 777, at: now - day }, jam: { best: 9100, ms: 88000, seed: 99, at: now - day } },
     },
     { id: 'cooper-mlezcko', person: 'Cooper Mlezcko', hop: { best: 12, at: now - 2 * day }, rally: {}, inf: { hop: { best: 23, ms: 31000, at: now - 2 * day } } },
   ];

@@ -22,8 +22,9 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 
 // The pet games screen (3.2): pick Pet Hop, Pet Rally or Pet Jam (3.4), play
 // with your own pet, and see your bests and the team's. Loaded only when it opens.
-// 3.5: pick a difficulty (Easy to Impossible) or Infinite for Hop and Rally
-// (ModePicker, remembered on this device); each has its own bests and board.
+// 3.5: pick a difficulty (Easy to Impossible) or Infinite for each game
+// (ModePicker, remembered on this device; Pet Jam's is on its song list);
+// each has its own bests and board.
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
@@ -99,9 +100,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
           if (a[k] && (!b[k] || a[k] < b[k])) await send('rally', lv, a[k], m);
         }
       }
-      for (const g of ['hop', 'rally']) {
+      for (const g of ['hop', 'rally', 'jam']) {
         const a = mine.inf[g];
-        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'rally' ? { ms: a.ms, seed: a.seed } : { ms: a.ms });
+        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'hop' ? { ms: a.ms } : { ms: a.ms, seed: a.seed });
       }
       for (const lv of JAM_LEVELS) {
         const k = String(lv);
@@ -144,13 +145,16 @@ export default function PetGames({ actor, start = {}, onClose }) {
               chubby={st.chubby}
               rival={playing.rival}
               songId={playing.songId}
-              diff={playing.diff}
+              mode={playing.mode}
               audio={playing.audio}
               settings={jamSettings}
               setSettings={setJamSettings}
-              best={bests.jam[String(jamLevel(playing.songId, playing.diff))]}
+              best={playing.mode === 'infinite' ? bests.inf.jam?.best : bests.jam[String(jamLevel(playing.songId, playing.mode))]}
               onQuit={quit}
-              onEnd={(r) => r.score > 0 && record('jam', jamLevel(playing.songId, playing.diff), r.score)}
+              onEnd={(r) => {
+                if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
+                else if (r.score > 0) record('jam', jamLevel(playing.songId, playing.mode), r.score);
+              }}
             />
           ) : playing.game === 'hop' ? (
             <HopGame

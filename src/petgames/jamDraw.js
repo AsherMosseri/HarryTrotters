@@ -285,7 +285,9 @@ export const STAGE_INFO = {
 };
 const PAD = 36; // extra width each side, for the sliding
 
-export function makeStage(kind, w, h, dpr, { dark = false, floorY }) {
+// band: [top, bottom] of the targets' row (CSS pixels), kept clear of
+// anything busy behind it (Match Day's big screen moves below it).
+export function makeStage(kind, w, h, dpr, { dark = false, floorY, band = null }) {
   const W = w + PAD * 2;
   const mk = () => {
     const c = offscreen(W * dpr, h * dpr);
@@ -299,7 +301,7 @@ export function makeStage(kind, w, h, dpr, { dark = false, floorY }) {
   const fy = floorY;
   const R = rng(kind.length * 997 + 31);
   const draw = { bench: benchStage, pit: pitStage, field: fieldStage, night: nightStage, server: serverStage }[kind] || benchStage;
-  draw(b, m, W, h, fy, R, lights);
+  draw(b, m, W, h, fy, R, lights, band);
   // Dark mode: the daytime stages at dusk.
   if (dark && STAGE_INFO[kind]?.day) {
     for (const x of [b, m]) {
@@ -661,7 +663,10 @@ function pitStage(b, m, W, h, fy, R, lights) {
 }
 
 // The competition field: the crowd, the big screen, the field wall and tiles.
-function fieldStage(b, m, W, h, fy, R, lights) {
+// The big screen hangs at the top, unless the targets are up there
+// (upscroll): then it hangs lower, under them, and a little dimmer, so the
+// targets always sit on the plain dark sky.
+function fieldStage(b, m, W, h, fy, R, lights, band) {
   const g = b.createLinearGradient(0, 0, 0, fy);
   g.addColorStop(0, '#0f1424');
   g.addColorStop(1, '#2a3350');
@@ -700,7 +705,11 @@ function fieldStage(b, m, W, h, fy, R, lights) {
   // The big screen.
   const sw = Math.min(W * 0.46, 340);
   const sx = (W - sw) / 2;
-  const sy = h * 0.075;
+  let sy = h * 0.075;
+  const clash = band && sy - 6 < band[1] && sy + 68 > band[0];
+  if (clash) sy = band[1] + 14;
+  b.save();
+  if (clash) b.globalAlpha = 0.6;
   b.fillStyle = '#0b0e16';
   rr(b, sx - 6, sy - 6, sw + 12, 74, 6);
   b.fill();
@@ -717,7 +726,8 @@ function fieldStage(b, m, W, h, fy, R, lights) {
   b.fillText('QUALIFICATION 12', W / 2, sy + 31);
   b.textAlign = 'left';
   b.textBaseline = 'alphabetic';
-  lights.push({ x: W / 2, y: sy + 31, r: sw * 0.6, color: '#7da2ff', a: 0.25, pulse: true });
+  b.restore();
+  lights.push({ x: W / 2, y: sy + 31, r: sw * 0.6, color: '#7da2ff', a: clash ? 0.12 : 0.25, pulse: true });
   // Spotlights from the truss.
   const n = Math.max(3, Math.round(W / 220));
   for (let i = 0; i < n; i++) {

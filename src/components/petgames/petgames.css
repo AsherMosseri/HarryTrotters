@@ -278,7 +278,13 @@
 }
 .pj-best-grade.none { font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); }
 .pj-blurb { font-style: italic; }
-.pj-diffs button { min-width: 76px; justify-content: center; }
+/* 3.5: Infinite's card, in place of the song list. */
+.pj-inf {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; min-height: 64px;
+  border: 1px solid color-mix(in srgb, #7c3aed 45%, var(--border)); border-radius: 14px; background: color-mix(in srgb, #7c3aed 6%, var(--surface));
+}
+.pj-inf-art { background: linear-gradient(160deg, #8b5cf6, #3b1d8f); }
+.pj-inf .pj-song-text > .muted { white-space: normal; }
 .pj-vs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pj-rivals { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
 .pj-rival {
@@ -292,6 +298,7 @@
 .pj-practice { margin: 0; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, #3b82f6 12%, var(--surface)); }
 .pj-settings-btn { min-height: 48px; display: inline-flex; align-items: center; gap: 6px; }
 .pj-board-grade { font-weight: 800; font-size: 13px; color: #b7791f; min-width: 22px; text-align: center; }
+.pj-board-grade.mono { font-weight: 650; color: var(--muted); min-width: 34px; }
 
 /* The settings sheet (from the list, or over a paused song). */
 .pj-sheet-wrap {
@@ -382,6 +389,7 @@
 .pj-top-line.mono { font-size: 15px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .pj-song { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .pj-diff { flex: none; opacity: 0.75; font-size: 12px; }
+.pj-diff.brutal { opacity: 1; color: #ff8a9e; font-weight: 700; }
 .pj-prog { height: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 16%, transparent); overflow: hidden; }
 .pj-prog span { display: block; height: 100%; background: #f2b82e; transform-origin: left; transform: scaleX(0); }
 .pj-health {

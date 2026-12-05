@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { COUNT_IN_BEATS, DIFF_NAMES, STEPS_PER_BEAT, chartOf, clockText, layoutOf as songLayout, songOf } from '../../../functions/shared/petjam.js';
+import { infTrack } from '../../../functions/shared/petjamInf.js';
 import * as Jam from '../../petgames/jam.js';
 import { JamAudio, SilentClock, audioSupported } from '../../petgames/jamAudio.js';
 import { drawStage, layoutOf, makeSprites, makeStage, mix, rgba } from '../../petgames/jamDraw.js';
@@ -15,6 +16,9 @@ import JamSettings from './JamSettings.jsx';
 // rules are in src/petgames/jam.js, the music in jamAudio.js (made right
 // here, timed by the audio clock), the pictures in jamDraw.js. The two
 // singers are page elements over the stage canvas, moved with transforms.
+// 3.5: six difficulties (each with its own timing, health and slowest note
+// speed, Jam.PLAY_RULES) and Infinite: one endless song (petjamInf.js),
+// made a part at a time and played until you run out of breath.
 
 const JUDGE = {
   perfect: ['Perfect!', '#ffd34d'],
@@ -26,11 +30,17 @@ const JUDGE = {
 };
 const GRADE_COLORS = { 'S+': '#f2b82e', S: '#f2b82e', A: '#16a34a', B: '#3b82f6', C: '#8b5cf6', D: '#9aa4b1' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// A new endless song each time (1 to 2^32 − 1, like the server checks).
+const newSeed = () => 1 + Math.floor(Math.random() * (2 ** 32 - 2));
 const frac = (x) => x - Math.floor(x);
 
-export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, diff, settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
-  const song = songOf(songId);
-  const chart = useMemo(() => chartOf(songId, diff), [songId, diff]);
+export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, mode = 'normal', settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
+  const inf = mode === 'infinite';
+  // Infinite starts at Easy (each part then plays at its own difficulty).
+  const diff = inf ? 'easy' : mode;
+  const song = inf ? null : songOf(songId);
+  const chart = useMemo(() => (inf ? null : chartOf(songId, diff)), [inf, songId, diff]);
+  const label = inf ? 'Infinite' : DIFF_NAMES[diff];
   const wrap = useRef(null);
   const bgCv = useRef(null);
   const fgCv = useRef(null);
@@ -71,15 +81,21 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       first: 0,
       fps: [],
       still: !movingOn(),
+      track: inf ? infTrack(newSeed()) : null,
+      fed: 0,
     };
-  const L = useMemo(() => (size.w ? layoutOf(size.w, size.h, settings, insets) : null), [size, settings, insets]);
+  // Harder and up: the notes never scroll slower than the difficulty's slowest.
+  const L = useMemo(() => (size.w ? layoutOf(size.w, size.h, { ...settings, speed: Jam.speedFor(diff, settings.speed) }, insets) : null), [size, settings, insets, diff]);
   const Lref = useRef(L);
   Lref.current = L;
   const isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-  // The stage and note pictures, drawn once for this size and these settings.
+  // The stage and note pictures, drawn once for this size and these settings
+  // (in Infinite, again when a part in another song's style starts).
+  const stageKind = inf ? 'inf' : song.stage;
   useEffect(() => {
     if (!L) return;
+    const g = G.current;
     const dpr = Math.min(1.5, live.current.dpr);
     const cv = bgCv.current;
     cv.width = Math.round(size.w * dpr);
@@ -90,10 +106,14 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       getComputedStyle(document.documentElement).colorScheme?.includes('dark') ||
       document.documentElement.dataset.theme === 'dark' ||
       (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-    G.current.stage = makeStage(song.stage, size.w, size.h, dpr, { dark, floorY: L.floorY });
-    G.current.still = !movingOn();
-    G.current.font = getComputedStyle(wrap.current).fontFamily || 'system-ui, sans-serif';
-  }, [L && L.floorY, size, song.stage]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The targets' row, kept clear (Match Day's big screen moves out of it).
+    const band = [L.hitY - L.size * 0.8, L.hitY + L.size * 0.8];
+    g.stageArgs = { w: size.w, h: size.h, dpr, opts: { dark, floorY: L.floorY, band } };
+    const kind = inf ? (g.part || g.track.at(0)).song.stage : song.stage;
+    g.stage = makeStage(kind, size.w, size.h, dpr, g.stageArgs.opts);
+    g.still = !movingOn();
+    g.font = getComputedStyle(wrap.current).fontFamily || 'system-ui, sans-serif';
+  }, [L && L.floorY, L && L.hitY, size, stageKind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!L) return;
     G.current.sprites = makeSprites(settings.skin, settings.colors, L.size, live.current.dpr, settings.performance);
@@ -115,15 +135,32 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   const begin = useCallback(() => {
     const g = G.current;
     const st = S.current;
-    const practice = st.practice;
+    // Infinite is always at full speed, and you can run out of breath.
+    const practice = !inf && st.practice;
     const rate = practice ? st.practiceRate : 1;
     g.rate = rate;
     g.practice = practice;
-    g.spb = 60 / (song.bpm * rate);
-    g.sps = g.spb / STEPS_PER_BEAT;
-    g.length = chart.seconds / rate;
-    g.clock.start(song, { rate, voices: { you: 'pet', rival: rival.kind === 'bot' ? 'bot' : 'rival' } });
-    g.run = Jam.newRun(chart, { rate, ghostTap: st.ghostTap, noFail: practice });
+    const voices = { you: 'pet', rival: rival.kind === 'bot' ? 'bot' : 'rival' };
+    if (inf) {
+      // A new endless song for every run (the first one is already made).
+      if (g.track.used) g.track = infTrack(newSeed());
+      g.track.used = true;
+      g.fed = 0;
+      g.part = g.track.at(0);
+      g.spb = 60 / g.part.song.bpm;
+      g.sps = g.spb / STEPS_PER_BEAT;
+      g.length = Infinity;
+      g.clock.startEndless(g.track, { voices });
+      g.run = Jam.newRun({ notes: [], seconds: Infinity }, { ghostTap: st.ghostTap, diff: 'easy' });
+      feedRun(g, 0);
+      if (g.stage && g.stage.kind !== g.part.song.stage) g.stage = makeStage(g.part.song.stage, g.stageArgs.w, g.stageArgs.h, g.stageArgs.dpr, g.stageArgs.opts);
+    } else {
+      g.spb = 60 / (song.bpm * rate);
+      g.sps = g.spb / STEPS_PER_BEAT;
+      g.length = chart.seconds / rate;
+      g.clock.start(song, { rate, voices, voice: chart.voice });
+      g.run = Jam.newRun(chart, { rate, ghostTap: st.ghostTap, noFail: practice, diff });
+    }
     g.first = 0;
     g.parts = [];
     g.pop = null;
@@ -135,7 +172,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     before.current = Math.max(before.current, best || 0);
     setResult(null);
     setPhase('play');
-  }, [chart, song, rival.kind, best, setPhase]);
+  }, [inf, chart, song, diff, rival.kind, best, setPhase]);
 
   useEffect(() => {
     let gone = false;
@@ -196,6 +233,16 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       if (g.ended) return;
       g.ended = true;
       const r = Jam.resultOf(g.run);
+      if (inf) {
+        // Infinite always ends here: your score and how long you lasted.
+        const ms = Math.floor(r.t * 1000);
+        const counts = r.score > 0 && ms >= 1000;
+        setResult({ ...r, inf: true, ms, part: g.part, newBest: counts && r.score > before.current });
+        setPhase('failed');
+        g.clock.stopMusic();
+        if (counts) onEnd?.({ score: r.score, ms, seed: g.track.seed });
+        return;
+      }
       const out = { ...r, practice: g.practice, rate: g.rate, newBest: !failed && !g.practice && r.score > before.current };
       setResult(out);
       setPhase(failed ? 'failed' : 'done');
@@ -203,8 +250,19 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       else setTimeout(() => phaseRef.current === 'done' && g.clock.stopMusic(), 2200);
       if (!failed && !g.practice) onEnd?.(r);
     },
-    [onEnd, setPhase],
+    [inf, onEnd, setPhase],
   );
+  // Leaving Infinite part way counts as the end of the run.
+  const quit = useCallback(() => {
+    const g = G.current;
+    if (inf && g.run && !g.ended && (phaseRef.current === 'paused' || phaseRef.current === 'play' || phaseRef.current === 'resuming')) {
+      g.ended = true;
+      const r = Jam.resultOf(g.run);
+      const ms = Math.floor(r.t * 1000);
+      if (r.score > 0 && ms >= 1000) onEnd?.({ score: r.score, ms, seed: g.track.seed });
+    }
+    onQuit();
+  }, [inf, onEnd, onQuit]);
 
   // ---------- input ----------
   const show = useCallback((res, now) => {
@@ -272,7 +330,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
         if (ph === 'play') pause();
         else if (ph === 'paused') resume();
         else if ((ph === 'done' || ph === 'failed') && e.key === 'Enter') restart();
-        else if ((ph === 'done' || ph === 'failed') && e.key === 'Escape') onQuit();
+        else if ((ph === 'done' || ph === 'failed') && e.key === 'Escape') quit();
         return;
       }
       const lane = laneOfKey(S.current.keys, e.code);
@@ -299,7 +357,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
       window.removeEventListener('keyup', up, true);
       window.removeEventListener('blur', blur);
     };
-  }, [pause, resume, restart, onQuit, pressLane, releaseLane]);
+  }, [pause, resume, restart, quit, pressLane, releaseLane]);
 
   // Touch: each lane's zone takes any number of fingers.
   const zone = (lane) => ({
@@ -320,7 +378,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   });
 
   // ---------- every frame ----------
-  const blocks = useMemo(() => songLayout(song).blocks, [song]);
+  const blocks = useMemo(() => (song ? songLayout(song).blocks : null), [song]);
   useFrames((dt) => {
     const g = G.current;
     const { w, h, dpr } = live.current;
@@ -338,6 +396,8 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     const st = S.current;
     g.perfLight = st.performance;
     const t = g.clock.songTime(now) - st.offsetMs / 1000;
+    // Infinite: the parts coming up are made a few seconds early.
+    if (inf && ph === 'play') feedRun(g, t + Lv.lead + 3);
     if (ph === 'play') {
       for (const e of Jam.advance(g.run, t)) {
         if (e.kind === 'miss') {
@@ -355,12 +415,26 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     }
     g.t = t;
     const still = g.still;
-    // The beat, and who's singing (the camera leans that way).
-    const beat = t / g.spb;
+    // The beat, and who's singing (the camera leans that way). Infinite:
+    // each part has its own tempo, and its own stage.
+    let beat = t / g.spb;
+    let step = Math.floor(t / g.sps);
+    let parts = blocks;
+    if (inf && t >= 0) {
+      const p = g.track.at(t);
+      const spb = 60 / p.song.bpm;
+      beat = p.beat0 + (t - p.start) / spb;
+      step = Math.floor(((t - p.start) / spb) * STEPS_PER_BEAT);
+      parts = songLayout(p.song).blocks;
+      g.progress = (t - p.start) / p.seconds;
+      if (g.part !== p) {
+        g.part = p;
+        if (g.stage.kind !== p.song.stage) g.stage = makeStage(p.song.stage, g.stageArgs.w, g.stageArgs.h, g.stageArgs.dpr, g.stageArgs.opts);
+      }
+    } else if (inf) parts = g.track.parts[0] ? songLayout(g.track.parts[0].song).blocks : [];
     const pulse = t >= 0 && ph !== 'failed' ? Math.exp(-frac(beat) * 5) : 0;
-    const step = Math.floor(t / g.sps);
     let who = g.who || 'r';
-    for (const b of blocks) if (b.start <= step && b.who !== 'n') who = b.who;
+    for (const b of parts) if (b.start <= step && b.who !== 'n') who = b.who;
     g.who = who;
     const cam = g.cam;
     const target = still ? 0 : who === 'r' ? 16 : -16;
@@ -379,7 +453,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
     poseChar(rivalEl.current, g.poses.r, now, beat, still, true);
     // Lanes and notes.
     drawPlay(fgCv.current.getContext('2d'), g, Lv, st, t, now, dt, w, h, dpr, isTouch);
-    updateHud(hud.current, g, t, now, ph);
+    updateHud(hud.current, g, t, now, ph, inf);
   });
 
   // ---------- the screen ----------
@@ -416,7 +490,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
             </div>
           </div>
         </div>
-        <canvas ref={fgCv} className="pg-canvas pj-fg" role="img" aria-label={`Pet Jam: ${song.name}`} />
+        <canvas ref={fgCv} className="pg-canvas pj-fg" role="img" aria-label={`Pet Jam: ${inf ? 'Infinite' : song.name}`} />
         <div className="pj-zones">
           {zones.map((z, i) => (
             <div key={i} className="pj-zone" style={{ left: z.x, width: z.w }} data-lane={i} {...zone(i)} />
@@ -444,23 +518,36 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
           </div>
         </div>
         <div className="pg-hud pj-hud">
-          <button className="pg-hud-btn" onClick={() => (phase === 'play' ? pause() : phase === 'paused' ? resume() : onQuit())} aria-label={phase === 'play' ? 'Pause' : 'Back'}>
+          <button className="pg-hud-btn" onClick={() => (phase === 'play' ? pause() : phase === 'paused' ? resume() : quit())} aria-label={phase === 'play' ? 'Pause' : 'Back'}>
             <Icon name={phase === 'play' || phase === 'resuming' ? 'pause' : 'left'} size={20} />
           </button>
           <div className="pj-top">
             <div className="pj-top-line">
-              <b className="pj-song">{song.name}</b>
-              <span className="pj-diff">
-                {DIFF_NAMES[diff]}
-                {result?.practice || settings.practice ? ' · Practice' : ''}
-              </span>
+              {inf ? (
+                <>
+                  <b className="pj-song" ref={(el) => (hud.current.song = el)}>
+                    Infinite
+                  </b>
+                  <span className="pj-diff" ref={(el) => (hud.current.diff = el)}>
+                    Easy
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b className="pj-song">{song.name}</b>
+                  <span className={`pj-diff${diff === 'impossible' ? ' brutal' : ''}`}>
+                    {label}
+                    {result?.practice || settings.practice ? ' · Practice' : ''}
+                  </span>
+                </>
+              )}
             </div>
             <div className="pj-prog">
               <span ref={(el) => (hud.current.prog = el)} />
             </div>
             <div className="pj-top-line mono">
               <span ref={(el) => (hud.current.score = el)}>0</span>
-              {settings.showAccuracy && <span ref={(el) => (hud.current.acc = el)}>100%</span>}
+              {inf ? <span ref={(el) => (hud.current.clock = el)}>0:00</span> : settings.showAccuracy && <span ref={(el) => (hud.current.acc = el)}>100%</span>}
             </div>
           </div>
           <span className="pg-hud-gap" />
@@ -471,7 +558,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
           <div className="pg-panel pj-menu" role="dialog" aria-label="Paused">
             <b className="pg-panel-title">Paused</b>
             <span className="muted small">
-              {song.name} · {DIFF_NAMES[diff]}
+              {inf ? `Infinite · ${clockText(Math.max(0, G.current.t || 0))} so far` : `${song.name} · ${label}`}
             </span>
             <div className="pj-menu-btns">
               <button className="btn primary" onClick={resume} autoFocus>
@@ -483,8 +570,8 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               <button className="btn" onClick={() => setPanel(true)}>
                 <Icon name="sliders" size={18} /> Settings
               </button>
-              <button className="btn" onClick={onQuit}>
-                <Icon name="left" size={18} /> Quit
+              <button className="btn" onClick={quit}>
+                <Icon name="left" size={18} /> {inf ? 'End run' : 'Quit'}
               </button>
             </div>
             <span className="muted tiny">Esc or Enter resumes too.</span>
@@ -538,7 +625,41 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
             </div>
           </div>
         )}
-        {phase === 'failed' && result && (
+        {phase === 'failed' && result?.inf && (
+          <div className="pg-panel pj-result" role="dialog" aria-label="Out of breath">
+            <b className="pg-panel-title">{result.newBest ? 'New best!' : 'Out of breath!'}</b>
+            <span className="pg-panel-big mono">{result.score.toLocaleString()}</span>
+            <div className="pj-stats">
+              <span>
+                Lasted <b className="mono">{clockText(result.ms / 1000)}</b>
+              </span>
+              <span>
+                Reached <b>{DIFF_NAMES[result.part?.plan.level] || 'Easy'}</b>
+              </span>
+              <span>
+                Best combo <b className="mono">{result.maxCombo}</b>
+              </span>
+              {['perfect', 'great', 'good', 'miss'].map((k) => (
+                <span key={k} className={`pj-stat-${k}`}>
+                  {JUDGE[k][0].replace('!', '')} <b className="mono">{result.counts[k]}</b>
+                </span>
+              ))}
+            </div>
+            <span className="muted small">
+              {pet.name} sang through {result.part ? result.part.k + 1 : 1} {result.part?.k ? 'parts' : 'part'} of the endless song, last in the style of {result.part?.song.name || 'Bench Warmup'}. Best{' '}
+              <span className="mono">{Math.max(before.current, result.score).toLocaleString()}</span>
+            </span>
+            <div className="pg-panel-btns">
+              <button className="btn primary" onClick={restart} autoFocus>
+                Play again
+              </button>
+              <button className="btn" onClick={onQuit}>
+                Songs
+              </button>
+            </div>
+          </div>
+        )}
+        {phase === 'failed' && result && !result.inf && (
           <div className="pg-panel pj-result" role="dialog" aria-label="Out of breath">
             <b className="pg-panel-title">Out of breath!</b>
             <span className="muted">
@@ -650,8 +771,31 @@ function poseChar(el, p, now, beat, still, flip) {
   inner.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
 }
 
-function updateHud(h, g, t, now, ph) {
+// Infinite: the parts to come, made and added to the run (and the band).
+function feedRun(g, until) {
+  g.track.upTo(until);
+  while (g.fed < g.track.parts.length) {
+    const p = g.track.parts[g.fed++];
+    Jam.extendRun(g.run, p.chart.notes, { offset: p.start, diff: p.plan.level });
+  }
+}
+
+function updateHud(h, g, t, now, ph, inf) {
   const run = g.run;
+  if (inf) {
+    const c = clockText(Math.max(0, t));
+    if (h.clock && g.hud.clock !== c) {
+      g.hud.clock = c;
+      h.clock.textContent = c;
+    }
+    const p = g.part;
+    if (p && g.hud.part !== p && h.song && h.diff) {
+      g.hud.part = p;
+      h.song.textContent = `Infinite · ${p.song.name}`;
+      h.diff.textContent = DIFF_NAMES[p.plan.level];
+      h.diff.classList.toggle('brutal', p.plan.level === 'impossible');
+    }
+  }
   if (h.score && g.hud.score !== run.score) {
     g.hud.score = run.score;
     h.score.textContent = run.score.toLocaleString();
@@ -679,7 +823,7 @@ function updateHud(h, g, t, now, ph) {
       h.knot.classList.toggle('low', v < 0.2);
     }
   }
-  if (h.prog) h.prog.style.transform = `scaleX(${Math.max(0, Math.min(1, t / g.length)).toFixed(4)})`;
+  if (h.prog) h.prog.style.transform = `scaleX(${Math.max(0, Math.min(1, inf ? g.progress || 0 : t / g.length)).toFixed(4)})`;
   if (h.countIn) {
     let text = '';
     if (ph === 'resuming') text = String(Math.max(1, Math.ceil((g.resumeAt - now) / 500)));

@@ -139,16 +139,19 @@ export function infPart(seed, k, start = 0, order = orderOf(seed)) {
 }
 
 // An endless song: parts made as they're needed. track.upTo(t) makes sure
-// every part that starts by song time t exists; track.parts lists them;
-// track.at(t) is the part playing at t.
+// every part that starts by song time t exists; track.parts lists them
+// (each with beat0, the beats before it); track.at(t) is the part playing at t.
 export function infTrack(seed) {
   const order = orderOf(seed);
   const parts = [];
   let end = 0;
+  let beats = 0;
   const add = () => {
     const p = infPart(seed, parts.length, end, order);
+    p.beat0 = beats;
     parts.push(p);
     end += p.seconds;
+    beats += p.plan.bars * 4;
     return p;
   };
   return {

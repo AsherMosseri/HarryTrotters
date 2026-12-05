@@ -5,7 +5,8 @@
 //
 // One JamAudio a game screen. start(song) plays it from a four-beat count-in;
 // songTime() is seconds from the first beat (negative during the count-in),
-// at the speed played (practice at 0.5x is twice as long).
+// at the speed played (practice at 0.5x is twice as long). startEndless(track)
+// plays Infinite's endless song (shared/petjamInf.js), a part at a time.
 
 import { COUNT_IN_BEATS, STEPS_PER_BAR, STEPS_PER_BEAT, chordAt, degreeToMidi, layoutOf } from '../../functions/shared/petjam.js';
 
@@ -86,8 +87,10 @@ export class JamAudio {
     return this.ctx.state === 'running';
   }
 
-  // Plays a song from its count-in. voices: { you: 'pet', rival: 'pet' | 'bot' }.
-  start(song, { rate = 1, voices = {} } = {}) {
+  // Plays a song from its count-in. voices: { you: 'pet', rival: 'pet' | 'bot' };
+  // voice: the notes to sing (the chart's, which on Harder and up has more
+  // than the melody).
+  start(song, { rate = 1, voices = {}, voice = null, finish = true } = {}) {
     this.stopMusic();
     this.newBus();
     this.song = song;
@@ -95,7 +98,8 @@ export class JamAudio {
     this.sps = 60 / (song.bpm * rate * STEPS_PER_BEAT);
     const lead = COUNT_IN_BEATS * STEPS_PER_BEAT * this.sps;
     this.startAt = this.ctx.currentTime + 0.12 + lead; // the first beat, in audio time
-    this.events = buildEvents(this, song, voices);
+    this.events = buildEvents(this, song, voices, { sps: this.sps, voice, finish });
+    this.track = null;
     this.next = 0;
     this.k = null;
     this.frozen = null;
@@ -103,9 +107,37 @@ export class JamAudio {
     this.timer = setInterval(() => this.pump(), 25);
   }
 
+  // Infinite: the count-in at the first part's tempo, then each part as its
+  // own little song, made a few seconds before it's needed.
+  startEndless(track, { voices = {} } = {}) {
+    track.upTo(0);
+    const first = track.parts[0];
+    this.start(first.song, { voices, voice: first.chart.voice, finish: false });
+    this.track = track;
+    this.voices = voices;
+    this.fed = 1;
+    this.feed();
+  }
+  feed() {
+    const tr = this.track;
+    if (!tr || this.startAt == null) return;
+    tr.upTo(this.ctx.currentTime - this.startAt + 4);
+    while (this.fed < tr.parts.length) {
+      const p = tr.parts[this.fed++];
+      const sps = 60 / (p.song.bpm * STEPS_PER_BEAT);
+      this.events.push(...buildEvents(this, p.song, this.voices, { sps, offset: p.start, countIn: false, finish: false, voice: p.chart.voice }));
+    }
+    // What's been played can go.
+    if (this.next > 2000) {
+      this.events = this.events.slice(this.next);
+      this.next = 0;
+    }
+  }
+
   // Queues the music that's due in the next quarter second.
   pump() {
     if (!this.events || this.ctx.state !== 'running') return;
+    if (this.track) this.feed();
     const horizon = this.ctx.currentTime + LOOKAHEAD;
     while (this.next < this.events.length) {
       const e = this.events[this.next];
@@ -157,6 +189,7 @@ export class JamAudio {
     clearInterval(this.timer);
     this.timer = 0;
     this.events = null;
+    this.track = null;
     this.startAt = null;
     try {
       this.bus?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
@@ -476,16 +509,18 @@ function sing(a, at, midi, dur, voice, dest) {
 
 // ---------- a song to a list of sounds ----------
 // [{ t (seconds from the first beat, at the speed played), play(audioTime) }], in order.
-function buildEvents(a, song, voices) {
-  const sps = a.sps;
+// sps: seconds a step; offset: where the song starts (an Infinite part's
+// place in the endless song); voice: the notes to sing (the melody when
+// left out).
+function buildEvents(a, song, voices, { sps, offset = 0, countIn = true, finish = true, voice = null }) {
   const ev = [];
-  const at = (step) => step * sps;
+  const at = (step) => offset + step * sps;
   const push = (t, play) => ev.push({ t, play });
   const style = song.style;
   const { blocks, melody, steps } = layoutOf(song);
   const stepsPerBeat = STEPS_PER_BEAT;
   // Count-in: four clicks before the first beat.
-  for (let b = 0; b < COUNT_IN_BEATS; b++) push(at((b - COUNT_IN_BEATS) * stepsPerBeat), (x) => click(a, x, b === 0));
+  if (countIn) for (let b = 0; b < COUNT_IN_BEATS; b++) push(at((b - COUNT_IN_BEATS) * stepsPerBeat), (x) => click(a, x, b === 0));
   const last = blocks.length - 1;
   blocks.forEach((blk, bi) => {
     const soft = blk.who === 'n';
@@ -552,7 +587,7 @@ function buildEvents(a, song, voices) {
     }
   });
   // The voices.
-  for (const n of melody) {
+  for (const n of voice || melody) {
     const dest = n.who === 'p' ? a.pBus : a.rBus;
     const voice = n.who === 'p' ? voices.you || 'pet' : voices.rival || 'rival';
     const dur = n.len * sps * 0.9;
@@ -561,11 +596,13 @@ function buildEvents(a, song, voices) {
   }
   // The big finish.
   const endT = at(steps);
-  push(endT, (x) => {
-    kick(a, x, 0.9);
-    if (style !== 'lofi' && style !== 'spooky') crash(a, x, 0.2);
-    pad(a, x, [degreeToMidi(song, 1, -1), degreeToMidi(song, 3, -1), degreeToMidi(song, 5, -1), degreeToMidi(song, 8, -1)], 1.4, style === 'rock' ? 'rock' : 'edm');
-  });
+  if (finish) {
+    push(endT, (x) => {
+      kick(a, x, 0.9);
+      if (style !== 'lofi' && style !== 'spooky') crash(a, x, 0.2);
+      pad(a, x, [degreeToMidi(song, 1, -1), degreeToMidi(song, 3, -1), degreeToMidi(song, 5, -1), degreeToMidi(song, 8, -1)], 1.4, style === 'rock' ? 'rock' : 'edm');
+    });
+  }
   ev.sort((x, y) => x.t - y.t);
   return ev;
 }
@@ -583,6 +620,10 @@ export class SilentClock {
   }
   get running() {
     return this.pausedAt == null;
+  }
+  startEndless(track) {
+    track.upTo(0);
+    this.start(track.parts[0].song);
   }
   start(song, { rate = 1 } = {}) {
     const sps = 60 / (song.bpm * rate * STEPS_PER_BEAT);

@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
-import { DIFFS, DIFF_NAMES, SONGS, chartOf, clockText, jamGrade, jamLevel, songSeconds, starsOf } from '../../../functions/shared/petjam.js';
+import { DIFFS, SONGS, chartOf, clockText, jamGrade, jamLevel, songSeconds, starsOf } from '../../../functions/shared/petjam.js';
+import { INFINITE, MODES } from '../../../functions/shared/petModes.js';
 import { boardOf } from '../../../functions/shared/petgames.js';
+import { readMode, saveMode } from '../../petgames/modes.js';
+import ModePicker, { ModeChip } from './ModePicker.jsx';
 import { JamAudio, audioSupported } from '../../petgames/jamAudio.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
@@ -10,7 +13,10 @@ import { TrotbotArt } from './JamGame.jsx';
 
 // Pet Jam's song list (3.4), on the Pet games screen: pick a song, a
 // difficulty and who to sing against, then Play. Below it, the team board
-// for that song and difficulty.
+// for that song and difficulty. 3.5: the shared picker (six difficulties
+// and Infinite, remembered on this device like the other games); Infinite
+// is one endless song, so it has no song list, and its board shows how long
+// each run lasted.
 
 const LAST_KEY = 'pet-jam-last-v1';
 function readLast() {
@@ -51,7 +57,13 @@ export function Stars({ n, of = 5 }) {
 export default function JamMenu({ me, market, bests, docs, settings, setSettings, onPlay }) {
   const last = useMemo(readLast, []);
   const [songId, setSongId] = useState(SONGS.some((s) => s.id === last.song) ? last.song : SONGS[0].id);
-  const [diff, setDiff] = useState(DIFFS.includes(last.diff) ? last.diff : 'normal');
+  // The difficulty: as last picked (before 3.5 it was kept with the song).
+  const [mode, setModeState] = useState(() => {
+    const m = readMode('jam', MODES);
+    return m === 'normal' && DIFFS.includes(last.diff) ? last.diff : m;
+  });
+  const inf = mode === INFINITE;
+  const diff = inf ? 'normal' : mode;
   const [rivalName, setRivalName] = useState(typeof last.rival === 'string' ? last.rival : 'trotbot');
   const [panel, setPanel] = useState(false);
   const song = SONGS.find((s) => s.id === songId);
@@ -66,18 +78,22 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
     }
     return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 30);
   }, [market, me]);
-  const chosen = song.boss ? null : rivals.find((r) => r.name === rivalName) || null;
+  const chosen = song.boss && !inf ? null : rivals.find((r) => r.name === rivalName) || null;
   const rival = chosen ? { kind: 'pet', name: chosen.name, pet: chosen.pet, st: chosen.st, photo: chosen.photo } : { kind: 'bot' };
 
   const level = jamLevel(songId, diff);
-  const board = docs ? boardOf(docs, 'jam', { rename: market.rename, level }) : null;
+  const board = docs ? boardOf(docs, 'jam', inf ? { rename: market.rename, mode: INFINITE } : { rename: market.rename, level }) : null;
   const pick = (patch) => {
     const next = { song: songId, diff, rival: rivalName, ...patch };
     saveLast(next);
     if (patch.song != null) setSongId(patch.song);
-    if (patch.diff) setDiff(patch.diff);
     if (patch.rival != null) setRivalName(patch.rival);
   };
+  const setMode = (m) => {
+    setModeState(saveMode('jam', m));
+    if (m !== INFINITE) pick({ diff: m });
+  };
+  const infBest = bests.inf?.jam;
 
   const play = () => {
     // Sound has to start from a tap, so the band is set up right here.
@@ -90,7 +106,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
         audio = null;
       }
     }
-    onPlay({ songId, diff, rival, audio });
+    onPlay({ songId, mode, rival, audio });
   };
 
   return (
@@ -99,46 +115,53 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
         <p className="muted small">
           A sing-off: your rival sings, then it’s your turn. Hit your notes as they reach the targets, on the beat. Keys, touch, or a keyboard on an iPad.
         </p>
-        <ol className="pj-songs" role="radiogroup" aria-label="Songs">
-          {SONGS.map((s) => {
-            const lv = jamLevel(s.id, diff);
-            const best = bests.jam?.[String(lv)];
-            const [c1, c2, icon] = STAGE_LOOK[s.stage];
-            return (
-              <li key={s.id}>
-                <button role="radio" aria-checked={s.id === songId} className={`pj-song-tile${s.id === songId ? ' on' : ''}`} onClick={() => pick({ song: s.id })}>
-                  <span className="pj-song-art" style={{ background: `linear-gradient(160deg, ${c1}, ${c2})` }} aria-hidden="true">
-                    <Icon name={icon} size={20} />
-                  </span>
-                  <span className="pj-song-text">
-                    <span className="pj-song-name">
-                      <b>{s.name}</b>
-                      <span className={`pj-mood-chip ${s.mood.toLowerCase()}`}>{s.mood}</span>
+        <ModePicker game="jam" mode={mode} onChange={setMode} />
+        {inf ? (
+          <div className="pj-inf">
+            <span className="pj-song-art pj-inf-art" aria-hidden="true">
+              <Icon name="infinity" size={22} />
+            </span>
+            <span className="pj-song-text">
+              <b>The endless song</b>
+              <span className="muted tiny">All five styles, a new song every time. It starts easy and keeps getting faster and busier.</span>
+              <span className="muted tiny mono">{infBest ? `Your best ${infBest.best.toLocaleString()} · lasted ${clockText(infBest.ms / 1000)}` : 'Not played yet'}</span>
+            </span>
+          </div>
+        ) : (
+          <ol className="pj-songs" role="radiogroup" aria-label="Songs">
+            {SONGS.map((s) => {
+              const lv = jamLevel(s.id, diff);
+              const best = bests.jam?.[String(lv)];
+              const [c1, c2, icon] = STAGE_LOOK[s.stage];
+              return (
+                <li key={s.id}>
+                  <button role="radio" aria-checked={s.id === songId} className={`pj-song-tile${s.id === songId ? ' on' : ''}`} onClick={() => pick({ song: s.id })}>
+                    <span className="pj-song-art" style={{ background: `linear-gradient(160deg, ${c1}, ${c2})` }} aria-hidden="true">
+                      <Icon name={icon} size={20} />
                     </span>
-                    <span className="muted tiny">
-                      {s.place} · {s.bpm} BPM · {clockText(songSeconds(s))}
+                    <span className="pj-song-text">
+                      <span className="pj-song-name">
+                        <b>{s.name}</b>
+                        <span className={`pj-mood-chip ${s.mood.toLowerCase()}`}>{s.mood}</span>
+                      </span>
+                      <span className="muted tiny">
+                        {s.place} · {s.bpm} BPM · {clockText(songSeconds(s))}
+                      </span>
+                      <Stars n={starsOf(chartOf(s.id, diff))} />
                     </span>
-                    <Stars n={starsOf(chartOf(s.id, diff))} />
-                  </span>
-                  <span className={`pj-best-grade${best ? '' : ' none'}`} title={best ? `Best ${best.toLocaleString()}` : 'Not played yet'}>
-                    {best ? jamGrade(lv, best) : 'New'}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="muted small pj-blurb">{song.blurb}</p>
-        <div className="segmented pg-tabs pj-diffs" role="radiogroup" aria-label="Difficulty">
-          {DIFFS.map((d) => (
-            <button key={d} role="radio" aria-checked={diff === d} className={`plain-seg${diff === d ? ' on' : ''}`} onClick={() => pick({ diff: d })}>
-              {DIFF_NAMES[d]}
-            </button>
-          ))}
-        </div>
+                    <span className={`pj-best-grade${best ? '' : ' none'}`} title={best ? `Best ${best.toLocaleString()}` : 'Not played yet'}>
+                      {best ? jamGrade(lv, best) : 'New'}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {!inf && <p className="muted small pj-blurb">{song.blurb}</p>}
         <div className="pj-vs">
           <span className="fun-cap">Sing against</span>
-          {song.boss ? (
+          {song.boss && !inf ? (
             <p className="muted small pj-boss">
               <span className="pj-rival-pic">
                 <TrotbotArt size={28} />
@@ -174,7 +197,10 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
         </div>
         {settings.practice && (
           <p className="pj-practice small">
-            <Icon name="learn" size={16} /> Practice mode is on ({Math.round(settings.practiceRate * 100)}% speed). Practice runs aren’t on the board.
+            <Icon name="learn" size={16} />{' '}
+            {inf
+              ? 'Practice mode is on, but Infinite always plays at full speed (and counts for the board).'
+              : `Practice mode is on (${Math.round(settings.practiceRate * 100)}% speed). Practice runs aren’t on the board.`}
           </p>
         )}
         <div className="pg-best-row">
@@ -188,10 +214,10 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
       </section>
       <section className="pg-sec">
         <div className="pg-board-head">
-          <h3 className="fun-cap">Team board, for fun</h3>
-          <span className="muted tiny">
-            {song.name} · {DIFF_NAMES[diff]}
-          </span>
+          <h3 className="fun-cap pg-board-mode">
+            Team board, for fun <ModeChip mode={mode} />
+          </h3>
+          <span className="muted tiny">{inf ? 'Highest score, and how long it lasted' : song.name}</span>
         </div>
         {!board ? (
           <p className="muted small">Loading…</p>
@@ -213,7 +239,7 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
                       })()}
                   </span>
                   <span className="pg-board-name">{r.name}</span>
-                  <span className="pj-board-grade">{jamGrade(level, r.best)}</span>
+                  {inf ? <span className="pj-board-grade mono">{clockText(r.ms / 1000)}</span> : <span className="pj-board-grade">{jamGrade(level, r.best)}</span>}
                   <span className="pg-board-val mono">{r.best.toLocaleString()}</span>
                 </li>
               );
