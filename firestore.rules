@@ -549,10 +549,12 @@ service cloud.firestore {
     }
     function wishChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function onlyMyWishVote() {
-      let mine = request.resource.data.votes.diff(resource.data.votes).affectedKeys();
       return wishChanged().hasOnly(['votes']) && request.resource.data.votes is map
         && request.resource.data.votes.size() <= 200
-        && (mine.hasOnly([myName()]) || (renamedMe() != '' && mine.hasOnly([renamedMe()])))
+        && myVoteOnly(request.resource.data.votes.diff(resource.data.votes).affectedKeys());
+    }
+    function myVoteOnly(mine) {
+      return (mine.hasOnly([myName()]) || (renamedMe() != '' && mine.hasOnly([renamedMe()])))
         && request.resource.data.votes.get(myName(), true) == true
         && (renamedMe() == '' || request.resource.data.votes.get(renamedMe(), true) == true);
     }
@@ -564,14 +566,16 @@ service cloud.firestore {
         && request.resource.data.status == 'wished' && request.resource.data.statusBy == ''
         && request.resource.data.reason == '' && request.resource.data.partId == ''
         && request.resource.data.votes.size() == 0;
-      // Your own wish: its details only.
-      allow update: if isMember() && isMe(resource.data.by) && validWish(request.resource.data) && stampedIfChanged('updatedAt')
-        && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'status', 'statusBy', 'statusAt', 'reason', 'partId', 'votes']);
-      // Team management: anything but who added it, when, and the votes.
-      allow update: if isManager() && validWish(request.resource.data) && stampedIfChanged('updatedAt')
-        && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'votes'])
-        && (!wishChanged().hasAny(['status']) || isMe(request.resource.data.statusBy));
+      // A +1 (first: it's the most common write, and the cheapest to check).
       allow update: if isMember() && onlyMyWishVote();
+      // Your own wish: its details only.
+      allow update: if isMember() && isMe(resource.data.by)
+        && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'status', 'statusBy', 'statusAt', 'reason', 'partId', 'votes'])
+        && stampedIfChanged('updatedAt') && validWish(request.resource.data);
+      // Team management: anything but who added it, when, and the votes.
+      allow update: if isManager() && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'votes'])
+        && (!wishChanged().hasAny(['status']) || isMe(request.resource.data.statusBy))
+        && stampedIfChanged('updatedAt') && validWish(request.resource.data);
       allow delete: if isManager() || (isMember() && isMe(resource.data.by));
     }
 
