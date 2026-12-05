@@ -174,6 +174,14 @@ for (const name of Object.keys(TRACKS)) {
   report.push(row);
 }
 
+// 3.9: a Nightmare chart from the same table (every difficulty has a row),
+// never looser than Impossible.
+{
+  const [i, n] = [OWN_RULES.impossible, OWN_RULES.nightmare];
+  ok(J.DIFFS.every((d) => OWN_RULES[d]), 'own songs: a chart rule for every difficulty, Nightmare too');
+  ok(n.grid <= i.grid && n.strong < i.strong && n.gap <= i.gap && n.gap >= J.MIN_LANE_GAP && n.hold < i.hold && n.most >= i.most && n.dbl < i.dbl, 'own songs: Nightmare takes softer sounds, shorter holds and more two at once than Impossible');
+}
+
 // Tap tempo: the middle gap.
 ok(tapTempo([0, 0.5, 1, 1.5, 2.01]) === 120, 'tap tempo 120');
 ok(tapTempo([0, 0.5]) === null, 'tap tempo needs four taps');

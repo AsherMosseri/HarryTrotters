@@ -547,7 +547,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               ) : (
                 <>
                   <b className="pj-song">{song.name}</b>
-                  <span className={`pj-diff${diff === 'impossible' ? ' brutal' : ''}`}>
+                  <span className={`pj-diff${diff === 'impossible' || diff === 'nightmare' ? ' brutal' : ''}`}>
                     {label}
                     {result?.practice || settings.practice ? ' · Practice' : ''}
                   </span>
@@ -806,7 +806,7 @@ function updateHud(h, g, t, now, ph, inf) {
       g.hud.part = p;
       h.song.textContent = `Infinite · ${p.song.name}`;
       h.diff.textContent = DIFF_NAMES[p.plan.level];
-      h.diff.classList.toggle('brutal', p.plan.level === 'impossible');
+      h.diff.classList.toggle('brutal', p.plan.level === 'impossible' || p.plan.level === 'nightmare');
     }
   }
   if (h.score && g.hud.score !== run.score) {

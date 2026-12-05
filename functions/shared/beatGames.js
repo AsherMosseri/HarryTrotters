@@ -45,6 +45,8 @@ export const RUN_RULES = {
   harder: { gap: 0.24, glide: 0.36, duck: 'all' },
   wayharder: { gap: 0.19, glide: 0.32, duck: 'all' },
   impossible: { gap: 0.15, glide: 0.28, duck: 'all' },
+  // 3.9: closer still, and a duck on every full snare, sixteenths too.
+  nightmare: { gap: 0.1, glide: 0.2, duck: 'sixteenths' },
 };
 // Pads: gap between taps, slide (the shortest held note that is a slide),
 // most (targets at once), approach (seconds a target shows before its time).
@@ -55,6 +57,7 @@ export const PAD_RULES = {
   harder: { gap: 0.15, slide: 0.32, most: 2, approach: 0.8 },
   wayharder: { gap: 0.12, slide: 0.28, most: 2, approach: 0.68 },
   impossible: { gap: 0.1, slide: 0.24, most: 2, approach: 0.56 },
+  nightmare: { gap: 0.09, slide: 0.2, most: 2, approach: 0.5 },
 };
 // Drums: grid (only hits on every `grid` steps: 4 beats, 2 eighths, 1
 // sixteenths, 0.5 32nds), lane (least time between hits on one paw), any
@@ -68,6 +71,8 @@ export const DRUM_RULES = {
   harder: { grid: 1, lane: 0.15, any: 0.11, both: 'all', toms: true, ghosts: false, roll: { min: 0.22, rate: 7 } },
   wayharder: { grid: 1, lane: 0.12, any: 0.09, both: 'all', toms: true, ghosts: true, roll: { min: 0.2, rate: 8 } },
   impossible: { grid: 0.5, lane: MIN_LANE_GAP, any: 0.07, both: 'all', toms: true, ghosts: true, roll: { min: 0.18, rate: 10 } },
+  // 3.9: closer hits, quicker rolls, and the hi-hat's off-beats on the right paw.
+  nightmare: { grid: 0.5, lane: MIN_LANE_GAP, any: 0.05, both: 'all', toms: true, ghosts: true, roll: { min: 0.15, rate: 12 }, hats: 8 },
 };
 const RULES = { run: RUN_RULES, pads: PAD_RULES, drums: DRUM_RULES };
 export const beatRules = (game, diff) => RULES[game]?.[diff] || null;
@@ -444,8 +449,11 @@ function superset(game, song, below, rules, jam, range) {
   // Only what's sung at this difficulty (the singers sing this chart's tune).
   const sung = new Set((jam?.notes || []).map((n) => `${n.t.toFixed(5)}:${n.midi}`));
   const heard = (n) => sung.has(`${n.t.toFixed(5)}:${n.midi}`);
+  // A glide is kept only where this tune holds that note just as long.
+  const held = new Set((jam?.notes || []).map((n) => `${n.t.toFixed(5)}:${n.midi}:${n.hold.toFixed(5)}`));
+  const glides = (n) => n.kind !== 'hold' || held.has(`${n.t.toFixed(5)}:${n.midi}:${n.hold.toFixed(5)}`);
   if (game === 'run') {
-    const notes = below.notes.filter((n) => n.lane === 1 || heard(n)).map((n) => ({ ...n }));
+    const notes = below.notes.filter((n) => n.lane === 1 || (heard(n) && glides(n))).map((n) => ({ ...n }));
     const line = sungLine(jam).sort((a, b) => (a.src === 'lead' ? 0 : 1) - (b.src === 'lead' ? 0 : 1) || a.t - b.t);
     for (const n of line) {
       const c = { t: n.t, step: n.step, lane: 0, kind: 'tap', hold: 0, src: 'sung', midi: n.midi };

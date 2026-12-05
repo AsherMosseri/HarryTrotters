@@ -22,6 +22,8 @@ export const PLAY_RULES = {
   harder: { windows: 1, drain: 1.3, speed: 2.4 },
   wayharder: { windows: 1, drain: 1.6, speed: 2.8 },
   impossible: { windows: 0.75, drain: 2, speed: 3.2 },
+  // 3.9: way past Impossible.
+  nightmare: { windows: 0.6, drain: 2.75, speed: 3.6 },
 };
 export const playRules = (diff) => PLAY_RULES[diff] || PLAY_RULES.normal;
 export const windowsFor = (diff) => {

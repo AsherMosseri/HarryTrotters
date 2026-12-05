@@ -8,6 +8,7 @@
 // from the seed when it starts (the same seed plays the same), and planned
 // to be fair: every part can be reached from the one before it, and nothing
 // harmful falls where you'd have to stand.
+// 3.9: Nightmare drops fake golden gears too: catching one is a zap.
 import { CATCH_WAVES, COMBO_STEP, HAZARDS, HEARTS, PARTS, PART_POINTS, WAVE_BREAK, WAVE_LEN, catchRules, multOf } from '../../functions/shared/petCatch.js';
 import { INFINITE, modeOr } from '../../functions/shared/petModes.js';
 import { rng } from './hop.js';
@@ -74,7 +75,8 @@ function planWave(g) {
     const vy = R.fall * (0.86 + rand() * 0.28);
     const hazard = !(g.wave === 0 && at < 1.5) && rand() < R.hazard;
     let kind;
-    if (hazard) kind = rand() < R.spark ? 'spark' : rand() < 0.5 ? 'wrench' : 'oil';
+    // (Nightmare: some hazards are fake golden gears.)
+    if (hazard) kind = R.fake && rand() < R.fake ? 'fake' : rand() < R.spark ? 'spark' : rand() < 0.5 ? 'wrench' : 'oil';
     else kind = rand() < R.gold ? 'golden' : PARTS[Math.floor(rand() * PARTS.length)];
     list.push({ at, vy, kind, hazard, land: at + (CATCH_Y - SPAWN_Y) / vy, x: 0 });
   }
@@ -193,12 +195,12 @@ export function step(g, input = {}) {
         g.caught++;
         g.bestCombo = Math.max(g.bestCombo, g.combo);
         event(g, 'catch', { kind: it.kind, pts, x: it.x, mult, up: g.combo % COMBO_STEP === 0 && multOf(g.combo) > mult });
-      } else if (it.kind === 'spark') {
+      } else if (it.kind === 'spark' || it.kind === 'fake') {
         if (g.safe <= 0) {
           g.hearts--;
           g.safe = SAFE;
           g.combo = 0;
-          event(g, 'zap', { x: it.x });
+          event(g, 'zap', { x: it.x, fake: it.kind === 'fake' });
         } else event(g, 'fizz', { x: it.x });
       } else if (it.kind === 'wrench') {
         g.stun = STUN;

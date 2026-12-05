@@ -286,6 +286,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
             <b>Pull back to aim</b>
             <span>Drag back from anywhere, then let go. The further you pull, the harder the putt.</span>
             {mode === 'impossible' && <span className="pr-hint-sub">Impossible: brutal, but it can be beaten.</span>}
+            {mode === 'nightmare' && <span className="pr-hint-sub">Nightmare: almost nobody will finish this.</span>}
           </div>
         )}
         {paused && (
@@ -512,7 +513,8 @@ function draw(ctx, g, w, h, dpr, aim, fx, calm, el) {
   const b = g.ball;
   const aiming = Pu.canPutt(g) && (aim.on || aim.keys) && aim.power >= 0.04;
   if (aiming) {
-    const P = Pu.pathOf(g, aim.angle, aim.power, g.R.guide, 5);
+    // (Nightmare has no guide at all: only the pull.)
+    const P = g.R.guide > 0 ? Pu.pathOf(g, aim.angle, aim.power, g.R.guide, 5) : { pts: [] };
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
     let run = 0;
     for (let i = 1; i < P.pts.length; i++) {

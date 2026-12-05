@@ -9,7 +9,7 @@
 // part is only as wide as what stayed on. A perfect drop (within tol) keeps
 // the whole width, and a run of them grows it back a little. A drop that
 // misses the tower ends the run.
-import { STACK_LOCK, STACK_SETTLE, stackRules } from '../../functions/shared/petStack.js';
+import { STACK_LOCK, STACK_SETTLE, STACK_WOBBLE_HZ, stackRules } from '../../functions/shared/petStack.js';
 import { modeOr } from '../../functions/shared/petModes.js';
 import { rng } from './hop.js';
 
@@ -60,8 +60,14 @@ function spawn(g) {
     v: R.speedNow * jit,
     kind: KINDS[Math.floor(g.rand() * KINDS.length)],
     age: 0,
+    // Nightmare: its speed swings up and down as it slides (from its own start).
+    wob: R.wobble || 0,
+    ph: R.wobble ? g.rand() * Math.PI * 2 : 0,
   };
 }
+
+// How fast a part slides at its age (its speed swings when it wobbles).
+export const speedOf = (p, age = p.age) => (p.wob ? p.v * (1 + p.wob * Math.sin(p.ph + age * STACK_WOBBLE_HZ * Math.PI * 2)) : p.v);
 
 // The part's middle after moving `dist` along its back-and-forth path.
 function slide(p, dist) {
@@ -110,7 +116,7 @@ export function step(g, drop = false) {
   const p = g.piece;
   if (!p) return g;
   p.age += DT;
-  const s = slide(p, p.v * DT);
+  const s = slide(p, speedOf(p) * DT);
   p.x = s.x;
   p.dir = s.dir;
   if (drop && p.age >= STACK_LOCK) place(g);
@@ -180,7 +186,27 @@ export function botDrop(g, errOf) {
     p.botErr = errOf();
     p.botSeen = false;
   }
-  const ttc = (t.x - p.x) / (p.dir * p.v); // seconds to the perfect spot
+  let ttc = (t.x - p.x) / (p.dir * p.v); // seconds to the perfect spot
+  if (p.wob) {
+    // A wobbling part (it can't be read off its speed): just past the spot,
+    // the time since; else follow it ahead to when it gets there.
+    if (p.botX != null && (p.botX - t.x) * (p.x - t.x) <= 0) p.botPast = p.age;
+    p.botX = p.x;
+    const q = { ...p };
+    ttc = -1;
+    for (let k = 1; k < 240; k++) {
+      const s = slide(q, speedOf(q, q.age + DT) * DT);
+      q.age += DT;
+      if ((s.x - t.x) * (q.x - t.x) <= 0) {
+        ttc = k * DT;
+        break;
+      }
+      q.x = s.x;
+      q.dir = s.dir;
+    }
+    if (ttc < 0) ttc = (t.x - p.x) / (p.dir * p.v);
+    if (p.botPast != null && p.age - p.botPast < 0.25) ttc = Math.min(ttc, p.botPast - p.age);
+  }
   if (ttc > -p.botErr) p.botSeen = true;
   if (!p.botSeen || p.age < STACK_LOCK) return false;
   return ttc <= -p.botErr;

@@ -13,16 +13,18 @@
 // rateUp more each wave; hazard: the share that are hazards; spark: the share
 // of hazards that are sparks; gold: the share of parts that are golden;
 // bin: half the bin's width; miss: what a missed part costs ('none', 'combo'
-// or 'heart').
+// or 'heart'); fake (3.9, Nightmare): the share of hazards that are fake
+// golden gears (they look like gold; catching one is a zap, a heart).
 import { DIFFS, INFINITE, modeOr } from './petModes.js';
 
 export const CATCH_MODES = {
-  easy: { pet: 88, fall: 34, rate: 0.85, rateUp: 0.1, hazard: 0.1, spark: 0.25, gold: 0.05, bin: 9.5, miss: 'none' },
-  normal: { pet: 94, fall: 42, rate: 1.05, rateUp: 0.11, hazard: 0.16, spark: 0.3, gold: 0.045, bin: 8.5, miss: 'combo' },
-  hard: { pet: 100, fall: 50, rate: 1.25, rateUp: 0.12, hazard: 0.21, spark: 0.35, gold: 0.04, bin: 8, miss: 'combo' },
-  harder: { pet: 106, fall: 58, rate: 1.45, rateUp: 0.13, hazard: 0.25, spark: 0.38, gold: 0.035, bin: 7.5, miss: 'heart' },
-  wayharder: { pet: 112, fall: 66, rate: 1.65, rateUp: 0.14, hazard: 0.29, spark: 0.42, gold: 0.03, bin: 7, miss: 'heart' },
-  impossible: { pet: 118, fall: 76, rate: 1.9, rateUp: 0.15, hazard: 0.33, spark: 0.46, gold: 0.03, bin: 6.5, miss: 'heart' },
+  easy: { pet: 88, fall: 34, rate: 0.85, rateUp: 0.1, hazard: 0.1, spark: 0.25, gold: 0.05, bin: 9.5, miss: 'none', fake: 0 },
+  normal: { pet: 94, fall: 42, rate: 1.05, rateUp: 0.11, hazard: 0.16, spark: 0.3, gold: 0.045, bin: 8.5, miss: 'combo', fake: 0 },
+  hard: { pet: 100, fall: 50, rate: 1.25, rateUp: 0.12, hazard: 0.21, spark: 0.35, gold: 0.04, bin: 8, miss: 'combo', fake: 0 },
+  harder: { pet: 106, fall: 58, rate: 1.45, rateUp: 0.13, hazard: 0.25, spark: 0.38, gold: 0.035, bin: 7.5, miss: 'heart', fake: 0 },
+  wayharder: { pet: 112, fall: 66, rate: 1.65, rateUp: 0.14, hazard: 0.29, spark: 0.42, gold: 0.03, bin: 7, miss: 'heart', fake: 0 },
+  impossible: { pet: 118, fall: 76, rate: 1.9, rateUp: 0.15, hazard: 0.33, spark: 0.46, gold: 0.03, bin: 6.5, miss: 'heart', fake: 0 },
+  nightmare: { pet: 130, fall: 100, rate: 2.4, rateUp: 0.16, hazard: 0.38, spark: 0.5, gold: 0.03, bin: 5.2, miss: 'heart', fake: 0.3 },
 };
 export const CATCH_WAVES = 6;
 export const WAVE_LEN = 10; // seconds of falling things a wave
@@ -31,16 +33,16 @@ export const HEARTS = 3;
 // Points for each kind of part; a streak multiplies them (×1 to ×4).
 export const PART_POINTS = { bolt: 5, gear: 10, wheel: 15, battery: 20, golden: 50 };
 export const PARTS = ['bolt', 'gear', 'wheel', 'battery'];
-export const HAZARDS = ['wrench', 'oil', 'spark'];
+export const HAZARDS = ['wrench', 'oil', 'spark', 'fake'];
 export const COMBO_STEP = 8; // catches for each step up in the multiplier
 export const MULT_MAX = 4;
 export const multOf = (combo) => Math.min(MULT_MAX, 1 + Math.floor(combo / COMBO_STEP));
 
-// Infinite: wave k is at tier k × CATCH_INF_PER_WAVE (0 Easy … 5 Impossible),
-// then on past Impossible up to CATCH_INF_TOP.
+// Infinite: wave k is at tier k × CATCH_INF_PER_WAVE (0 Easy … 5 Impossible,
+// 6 Nightmare), then on past Nightmare up to CATCH_INF_TOP.
 export const CATCH_INF_PER_WAVE = 0.6;
-export const CATCH_INF_TOP = 8;
-const NUMS = ['pet', 'fall', 'rate', 'rateUp', 'hazard', 'spark', 'gold', 'bin'];
+export const CATCH_INF_TOP = 9;
+const NUMS = ['pet', 'fall', 'rate', 'rateUp', 'hazard', 'spark', 'gold', 'bin', 'fake'];
 
 // The rules for a mode in wave k (0 is the first): the table's numbers,
 // plus rateNow (things a second in this wave).
@@ -50,9 +52,9 @@ export function catchRules(mode, wave = 0) {
     const t = Math.min(CATCH_INF_TOP, wave * CATCH_INF_PER_WAVE);
     const last = DIFFS.length - 1;
     if (t >= last) {
-      const r = CATCH_MODES.impossible;
+      const r = CATCH_MODES[DIFFS[last]];
       const f = t - last;
-      return { ...r, fall: r.fall + 4 * f, rateNow: r.rate * (1 + 0.12 * f), hazard: Math.min(0.4, r.hazard + 0.02 * f), miss: 'heart', tier: t };
+      return { ...r, fall: r.fall + 4 * f, rateNow: r.rate * (1 + 0.12 * f), hazard: Math.min(0.45, r.hazard + 0.02 * f), miss: 'heart', tier: t };
     }
     const i = Math.floor(t);
     const f = t - i;

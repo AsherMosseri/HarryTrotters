@@ -48,6 +48,8 @@ export const RALLY_MODES = {
   harder: { grip: 0.95, drive: 2.9, spinMax: 35, airTilt: 13, belt: false, rim: 0.2, toss: 1.4, hold: 0.6, bounce: 0.6, gapScale: 1.06, wind: 1.3, crumble: 0.62, pistons: 1.2, ice: 0.26 },
   wayharder: { grip: 0.86, drive: 3.0, spinMax: 36, airTilt: 14.5, belt: false, rim: 0.18, toss: 1.45, hold: 0.5, bounce: 0.65, gapScale: 1.09, wind: 1.45, crumble: 0.52, pistons: 1.3, ice: 0.23 },
   impossible: { grip: 0.76, drive: 3.1, spinMax: 37, airTilt: 16, belt: false, rim: 0.15, toss: 1.5, hold: 0.4, bounce: 0.7, gapScale: 1.12, wind: 1.6, crumble: 0.44, pistons: 1.45, ice: 0.2 },
+  // 3.9: way past Impossible.
+  nightmare: { grip: 0.62, drive: 3.25, spinMax: 38.5, airTilt: 18.5, belt: false, rim: 0.1, toss: 3.5, hold: 0.25, bounce: 0.8, gapScale: 1.17, wind: 2, crumble: 0.36, pistons: 1.7, ice: 0.16 },
 };
 // Infinite drives like Normal; the track itself gets harder.
 RALLY_MODES.infinite = { ...RALLY_MODES.normal };

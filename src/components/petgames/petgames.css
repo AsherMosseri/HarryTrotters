@@ -184,6 +184,26 @@
   display: inline-block; vertical-align: 1px; font-size: 11px; font-weight: 750; padding: 1px 7px; border-radius: 999px;
   color: #fff; background: var(--mc); white-space: nowrap; letter-spacing: 0.01em;
 }
+/* 3.9: Nightmare, way past Impossible: a near-black chip with a deep red-purple glow (the same in light and dark). */
+.pg-mode.nm {
+  background: #120a12; color: #f6e7f1; border-color: #3a1030;
+  box-shadow: 0 0 0 1px rgba(127, 18, 70, 0.35), 0 0 10px rgba(127, 18, 70, 0.35);
+}
+.pg-mode.nm .pg-mode-dot { background: #e11d48; box-shadow: 0 0 6px #e11d48; }
+.pg-mode.nm:hover { border-color: #7f1246; }
+.pg-mode.nm.on {
+  background: #1a0714; border-color: #be185d; font-weight: 800;
+  box-shadow: inset 0 0 0 1px #be185d, 0 0 14px rgba(190, 24, 93, 0.55);
+  animation: pg-nm-glow 2.4s ease-in-out infinite;
+}
+@keyframes pg-nm-glow {
+  0%, 100% { box-shadow: inset 0 0 0 1px #be185d, 0 0 10px rgba(190, 24, 93, 0.4); }
+  50% { box-shadow: inset 0 0 0 1px #be185d, 0 0 18px rgba(147, 51, 234, 0.6); }
+}
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .pg-mode.nm.on { animation: none; } }
+:root[data-motion='off'] .pg-mode.nm.on { animation: none; }
+.pg-mode-line.brutal.nm b { color: #be185d; }
+.pg-mode-chip.nm { background: #1a0714; color: #f9d4e6; box-shadow: 0 0 0 1px #be185d, 0 0 6px rgba(190, 24, 93, 0.5); }
 .pg-board-mode { display: inline-flex; align-items: center; gap: 6px; }
 .pr-hint-sub { font-size: 13px; opacity: 0.8; }
 .pr-inf-best { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

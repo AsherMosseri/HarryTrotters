@@ -41,12 +41,14 @@ export const PUTT_MODES = {
   harder: { cupR: 2.6, capture: 29, mu: 26, guide: 21, move: 1.15, limit: 'par+2' },
   wayharder: { cupR: 2.4, capture: 26, mu: 23, guide: 13, move: 1.3, limit: 'par+2' },
   impossible: { cupR: 2.2, capture: 23, mu: 20, guide: 7, move: 1.45, limit: 'par+1' },
+  // 3.9: no guide at all, and par is the most.
+  nightmare: { cupR: 1.95, capture: 20, mu: 17, guide: 0, move: 1.7, limit: 'par+0' },
 };
 export const PUTT_VMAX = 135; // the hardest putt (units/s)
 // Infinite: hole k (0 is the first) is at tier k × PUTT_INF_PER_HOLE
-// (0 Easy … 5 Impossible), then a little past it, up to PUTT_INF_TOP.
+// (0 Easy … 5 Impossible, 6 Nightmare), then a little past it, up to PUTT_INF_TOP.
 export const PUTT_INF_PER_HOLE = 0.4;
-export const PUTT_INF_TOP = 7;
+export const PUTT_INF_TOP = 8;
 // Infinite's spare strokes: a hole can take par + spare; a hole sunk in
 // fewer than par adds what's left, more takes it away. None left: done.
 export const PUTT_INF_SPARE = 4;
@@ -60,7 +62,7 @@ export function puttRules(mode, k = 0) {
     const t = Math.min(PUTT_INF_TOP, k * PUTT_INF_PER_HOLE);
     const last = DIFFS.length - 1;
     if (t >= last) {
-      const r = PUTT_MODES.impossible;
+      const r = PUTT_MODES[DIFFS[last]];
       const f = t - last;
       return { ...r, move: r.move + 0.08 * f, cupR: r.cupR - 0.05 * f, tier: t };
     }
@@ -189,7 +191,7 @@ export const PUTT_HOLES = [
     id: 7,
     name: 'Spinning Intake',
     where: 'field',
-    par: 3,
+    par: 2,
     tip: 'The intake spins in the gap. Wait for it to open up.',
     outline: rect(24, 16, 76, 136),
     blocks: [rect(24, 72, 41, 80), rect(59, 72, 76, 80)],
@@ -201,7 +203,7 @@ export const PUTT_HOLES = [
     id: 8,
     name: 'Conveyor Run',
     where: 'lab',
-    par: 3,
+    par: 2,
     tip: 'The belt carries the ball to the right. Aim left of the cup.',
     outline: rect(14, 16, 86, 136),
     tee: [72, 124],
@@ -212,7 +214,7 @@ export const PUTT_HOLES = [
     id: 9,
     name: 'Toolbox Maze',
     where: 'lab',
-    par: 3,
+    par: 2,
     tip: 'Two toolboxes block the way. Go around them, one at a time.',
     outline: rect(14, 16, 86, 136),
     blocks: [rect(14, 96, 62, 104), rect(38, 54, 86, 62)],
@@ -275,7 +277,7 @@ export const PUTT_HOLES = [
     id: 13,
     name: 'Pit Lane',
     where: 'field',
-    par: 3,
+    par: 2,
     tip: 'Through the pit lane, past the cart, and up to the top.',
     outline: rect(10, 16, 90, 136),
     blocks: [rect(10, 48, 68, 56), rect(32, 96, 90, 104)],
@@ -287,7 +289,7 @@ export const PUTT_HOLES = [
     id: 14,
     name: 'Belt Swap',
     where: 'lab',
-    par: 3,
+    par: 2,
     tip: 'Two belts, two ways. Straight up the middle is the quick way.',
     outline: rect(16, 16, 84, 136),
     tee: [50, 124],
@@ -301,7 +303,7 @@ export const PUTT_HOLES = [
     id: 15,
     name: 'Double Intake',
     where: 'field',
-    par: 3,
+    par: 2,
     tip: 'Two intakes spin side by side. Pick a gap.',
     outline: rect(16, 16, 84, 136),
     blocks: [rect(16, 72, 25.5, 80), rect(43.5, 72, 56.5, 80), rect(74.5, 72, 84, 80)],
@@ -342,7 +344,7 @@ export const PUTT_HOLES = [
     id: 18,
     name: 'Final Match',
     where: 'field',
-    par: 3,
+    par: 2,
     tip: 'Everything at once: the ramp, the cart and the intake.',
     outline: rect(14, 16, 86, 136),
     blocks: [rect(14, 44, 41, 51), rect(59, 44, 86, 51)],
@@ -355,9 +357,15 @@ export const PUTT_HOLES = [
 ];
 export const PUTT_COUNT = PUTT_HOLES.length;
 export const PUTT_PARS = PUTT_HOLES.map((h) => h.par);
+// 3.9: every hole is par 2 (a careful player sinks each in 1 or 2). The pars
+// before, kept so a best made under them still counts (a best is strokes,
+// so an old one is never better than it could be today).
+export const PUTT_PARS_V1 = [2, 2, 2, 2, 2, 2, 3, 3, 3, 2, 2, 2, 3, 3, 3, 2, 2, 3];
 export const puttHole = (n) => PUTT_HOLES[n - 1] || null;
 // The fewest strokes a hole can take, and the most at a difficulty.
 export const puttMaxStrokes = (n, mode) => puttLimit(PUTT_PARS[n - 1] || 3, mode);
+// The most a kept best can be: the limit then or now, whichever is more.
+export const puttKeptMax = (n, mode) => puttLimit(Math.max(PUTT_PARS[n - 1] || 3, PUTT_PARS_V1[n - 1] || 3), mode);
 
 // ---------- Infinite ----------
 // Hole k (0, 1, 2…) of the endless course from `seed`: the same seed and k

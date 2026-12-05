@@ -75,7 +75,7 @@ ok(threw, 'parse: a bad token is an error, not a silent note');
 
 // ---------- charts ----------
 const fresh = await import(`../functions/shared/petjam.js?again=${Date.now()}`);
-ok(J.DIFFS.join() === 'easy,normal,hard,harder,wayharder,impossible', 'the six shared difficulties, in order');
+ok(J.DIFFS.join() === 'easy,normal,hard,harder,wayharder,impossible,nightmare', 'the seven shared difficulties, in order (3.9: Nightmare at the end)');
 ok(J.DIFF_NAMES.wayharder === 'Way harder' && J.DIFF_NAMES.easy === 'Easy', 'difficulty names');
 // The 3.6 charts (a hash of each one's notes): 3.7 charts what the singers
 // sing, so each one changed (and JAM_KEPT, the charts still the same as
@@ -127,9 +127,10 @@ ok(bassNotes(J.SONGS.find((s) => s.boss)) > Math.max(...J.SONGS.filter((s) => !s
 // steps through the scale from one tune note toward the next, a trill is the
 // note and the one above it, a note sung again keeps its pitch, a fall steps
 // down to a note of the chord, a harmony is a note of the chord on the side
-// of its lane.
-const SRCS = ['lead', 'pickup', 'pass', 'trill', 'split', 'fall', 'harmony'];
-const TOUCH_FROM = { pickup: 2, pass: 2, split: 2, trill: 3, fall: 3, harmony: 3 };
+// of its lane; a riff (Nightmare) is the band's bass note at that moment
+// (the chord's root, fifth or octave), sung in a rest.
+const SRCS = ['lead', 'pickup', 'pass', 'trill', 'split', 'fall', 'harmony', 'riff'];
+const TOUCH_FROM = { pickup: 2, pass: 2, split: 2, trill: 3, fall: 3, harmony: 3, riff: 6 };
 const degreeOf = (s, midi) => {
   for (let d = -21; d <= 42; d++) if (J.degreeToMidi(s, d) === midi) return d;
   return null;
@@ -145,6 +146,8 @@ for (const s of J.SONGS) {
   const L = J.layoutOf(s);
   const band = J.bandOf(s);
   const drumAt = new Set(band.filter((e) => ['kick', 'snare', 'hat', 'open', 'tom'].includes(e.part)).map((e) => e.step));
+  // The bass's notes (step → its pitch class), for Nightmare's riffs.
+  const bassAt = new Map(band.filter((e) => e.part === 'bass').map((e) => [e.step, ((e.midi % 12) + 12) % 12]));
   const sung = new Map(L.melody.map((n) => [`${n.who}:${n.step}`, n]));
   const blockOf = (step) => L.blocks.filter((b) => b.start <= step + 1e-9).pop();
   let prev = null;
@@ -237,6 +240,8 @@ for (const s of J.SONGS) {
         else if (n.src === 'trill') good &&= !!before && Math.abs(deg - dB) <= 1; // the note and the one above (or below, at the right edge)
         else if (n.src === 'split') good &&= !!before && deg === dB;
         else if (n.src === 'fall') good &&= !!before && degreeOf(s, p.midi) - deg === 1 && deg < dB && (q?.src === 'fall' || J.isChordTone(s, deg, J.chordAt(s, n.step)));
+        // A riff: the band's bass plays this very note (an octave or more down) right then.
+        else if (n.src === 'riff') good &&= bassAt.get(n.step) === ((n.midi % 12) + 12) % 12 && J.isChordTone(s, deg, J.chordAt(s, n.step));
         if (!good) {
           touchOk = false;
           bad.push(`${n.src}@${n.step}`);
@@ -250,13 +255,13 @@ for (const s of J.SONGS) {
     ok(tuneOk && oneAtATime, `${tag}: tune notes are the written tune, sung one at a time`);
     ok(touchOk, `${tag}: every touch is a neighbor, passing or chord note of the tune (${bad.slice(0, 4).join(' ')})`);
     ok(harmOk, `${tag}: harmonies are chord notes with a tune note, on their own side`);
-    // Notes at once: one up to Hard, two on Harder and Way harder, three on Impossible (holds count).
+    // Notes at once: one up to Hard, two on Harder and Way harder, three on Impossible and Nightmare (holds count).
     let crowd = 0;
     for (const n of mine) {
       const at = mine.filter((x) => near(x.t, n.t, 1e-6) || (x.hold > 0 && x.t < n.t - 1e-6 && x.t + x.hold > n.t - 1e-6)).length;
       crowd = Math.max(crowd, at);
     }
-    ok(crowd <= rules.most && rules.most === [1, 1, 1, 2, 2, 3][di], `${tag}: at most ${rules.most} at once (most ${crowd})`);
+    ok(crowd <= rules.most && rules.most === [1, 1, 1, 2, 2, 3, 3][di], `${tag}: at most ${rules.most} at once (most ${crowd})`);
     // Harmonies only on accents: Harder the phrase's first note; three at
     // once only on the first note of a phrase that starts with a crash.
     const starts = new Set(L.blocks.filter((b) => b.who !== 'n').map((b) => b.notes[0]?.step));
@@ -383,6 +388,10 @@ for (const s of J.SONGS) {
     ok(stars >= 1 && stars <= 5 && stars >= prevStars, `${tag}: 1-5 stars, not fewer than easier (${stars})`);
     if (d === 'easy') ok(stars === 1, `${tag}: Easy is one star`);
     if (d === 'impossible') ok(stars >= 4, `${tag}: Impossible is four or five stars`);
+    if (d === 'nightmare') {
+      const imp = J.chartOf(s.id, 'impossible');
+      ok(stars >= 4 && c.player >= imp.player * 1.1 && c.rating >= imp.rating * 1.15, `${tag}: Nightmare is a lot busier than Impossible (${c.player} notes to ${imp.player}, rating ${c.rating.toFixed(1)} to ${imp.rating.toFixed(1)}, ${stars} stars)`);
+    }
     prevStars = stars;
   }
   table.push(row);
@@ -633,7 +642,7 @@ ok(J.gradeOf(0, 0) === 'D' && J.accuracyOf(1, 3) === 33.33, 'grade and accuracy 
 
 // ---------- scores (the server's checks) ----------
 ok(P.GAMES.includes('jam'), "'jam' is a pet game");
-ok(J.JAM_LEVELS.length === J.SONGS.length * 6, 'a board for every song and difficulty (six each)');
+ok(J.JAM_LEVELS.length === J.SONGS.length * 7 && J.JAM_LEVELS.every((lv) => lv % 10 <= 6), 'a board for every song and difficulty (seven each; Nightmare is song × 10 + 6)');
 for (const lv of J.JAM_LEVELS) {
   const j = J.jamOfLevel(lv);
   const max = J.jamMax(lv);
@@ -654,7 +663,7 @@ for (const [v, why] of [
   [Infinity, 'infinite'],
 ])
   ok(P.cleanScore({ game: 'jam', level: 11, value: v }).note, `jam: ${why} score refused`);
-for (const lv of [0, 1, 9, 16, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.cleanScore({ game: 'jam', level: lv, value: 300 }).note, `jam: level ${String(lv)} refused`);
+for (const lv of [0, 1, 9, 17, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.cleanScore({ game: 'jam', level: lv, value: 300 }).note, `jam: level ${String(lv)} refused`);
 {
   const now = 1000;
   let r = P.scoreAfter(null, P.cleanScore({ game: 'jam', level: 21, value: 5000 }), { me: 'Cooper Mlezcko', now });
@@ -700,12 +709,15 @@ for (const lv of [0, 1, 9, 16, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.c
     ok(r.windows === 1 && r.drain === 1 && r.speed === 0, `${d}: plays as in 3.4 (same windows, health and speed)`);
   }
   const drains = J.DIFFS.map((d) => E.playRules(d).drain);
-  ok(drains.every((x, i) => i === 0 || x >= drains[i - 1]) && E.playRules('harder').drain > 1 && E.playRules('impossible').drain > E.playRules('wayharder').drain, 'a miss costs more from Harder up, most on Impossible');
+  ok(drains.every((x, i) => i === 0 || x >= drains[i - 1]) && E.playRules('harder').drain > 1 && E.playRules('impossible').drain > E.playRules('wayharder').drain && E.playRules('nightmare').drain > E.playRules('impossible').drain, 'a miss costs more from Harder up, more on Impossible, most on Nightmare');
   const speeds = J.DIFFS.map((d) => E.playRules(d).speed);
   ok(speeds.every((x, i) => i === 0 || x >= speeds[i - 1]) && speeds[3] > 0 && E.speedFor('impossible', 1) === E.playRules('impossible').speed && E.speedFor('impossible', 4) === 4 && E.speedFor('easy', 1.3) === 1.3, 'Harder and up: a faster slowest note speed (a faster setting still wins)');
   const w = E.windowsFor('impossible');
   ok(w.perfect < E.WINDOWS.perfect && w.good < E.WINDOWS.good && w.good >= J.MIN_LANE_GAP, 'Impossible: tighter timing windows (but not tighter than the closest notes in a lane)');
   ok(E.windowsFor('wayharder').good === E.WINDOWS.good, 'Way harder keeps the usual windows');
+  const nw = E.windowsFor('nightmare');
+  ok(nw.perfect < w.perfect && nw.great < w.great && nw.good < w.good && near(nw.perfect, E.WINDOWS.perfect * 0.6, 1e-9), `Nightmare: tighter windows still (${Math.round(nw.perfect * 1000)} / ${Math.round(nw.great * 1000)} / ${Math.round(nw.good * 1000)} ms)`);
+  ok(E.playRules('nightmare').speed > E.playRules('impossible').speed && E.speedFor('nightmare', 1) === E.playRules('nightmare').speed, 'Nightmare: the fastest slowest note speed');
   const one = () => tiny([{ t: 1 }, { t: 2 }]);
   const imp = E.newRun(one(), { diff: 'impossible' });
   ok(E.press(imp, 0, 1.04).kind === 'great' && E.press(imp, 0, 2.11).kind === 'ghost', 'Impossible: 40 ms off is Great, 110 ms off is not a hit');
@@ -720,6 +732,9 @@ for (const lv of [0, 1, 9, 16, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.c
   };
   ok(after('normal') > after('harder') && after('harder') > after('wayharder') && after('wayharder') > after('impossible'), 'misses: Normal > Harder > Way harder > Impossible health left');
   ok(near(E.HEALTH.start - after('impossible'), (E.HEALTH.start - after('normal')) * 2, 1e-9), 'Impossible: twice the drain');
+  ok(after('impossible') > after('nightmare'), 'misses: Nightmare costs more than Impossible');
+  const nmAt = (t) => E.press(E.newRun(one(), { diff: 'nightmare' }), 0, t).kind;
+  ok(nmAt(1.03) === 'great' && nmAt(1.07) === 'good' && nmAt(1.085) === 'ghost' && nmAt(1.02) === 'perfect', 'Nightmare: 30 ms off is only Great, 70 ms Good, 85 ms off is not a hit');
 }
 // A perfect player gets every point on every song and difficulty (each at its own windows).
 for (const s of J.SONGS)
@@ -761,7 +776,7 @@ for (const s of J.SONGS)
   }
   // It gets harder: the difficulty climbs, and so does the tempo against each song's own.
   const lv = P0.map((p) => J.DIFFS.indexOf(p.plan.level));
-  ok(lv[0] === 0 && lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv[lv.length - 1] === 5, 'Infinite: Easy first, a step harder every two parts, up to Impossible');
+  ok(lv[0] === 0 && lv.every((x, i) => i === 0 || x >= lv[i - 1]) && lv.includes(5) && lv[lv.length - 1] === 6, 'Infinite: Easy first, a step harder every two parts, past Impossible to Nightmare');
   // Each round of five against each song's own tempo, on average.
   const fac = (from) => P0.slice(from, from + 5).reduce((x, p) => x + p.plan.bpm / p.plan.song.bpm, 0) / 5;
   ok(fac(0) < 1 && fac(0) < fac(5) && fac(5) < fac(10) && fac(10) > 1.2 && P0.every((p) => p.plan.bpm <= I.BPM_TOP), `Infinite: faster and faster (${fac(0).toFixed(2)}×, ${fac(5).toFixed(2)}×, ${fac(10).toFixed(2)}×; never past ${I.BPM_TOP} BPM)`);
@@ -913,7 +928,7 @@ for (const s of J.SONGS)
   ok(!threw && P.mergeBests(junk).jam['15'] === 300 && !('14' in P.mergeBests(junk).jam), 'junk bests never crash');
 }
 // The new difficulties are boards of their own.
-for (const d of ['harder', 'wayharder', 'impossible']) {
+for (const d of ['harder', 'wayharder', 'impossible', 'nightmare']) {
   const lv = J.jamLevel(3, d);
   const c = P.cleanScore({ game: 'jam', level: lv, value: J.jamMax(lv) });
   ok(!c.note && c.level === lv && lv === 30 + J.DIFFS.indexOf(d), `Match Day ${d}: level ${lv}, its top score is fine`);

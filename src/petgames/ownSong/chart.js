@@ -29,6 +29,8 @@ export const OWN_RULES = {
   harder: { grid: 1, strong: 0.25, gap: 0.11, hold: 0.36, most: 2, dbl: 0.95 },
   wayharder: { grid: 1, strong: 0.18, gap: 0.095, hold: 0.3, most: 2, dbl: 0.85 },
   impossible: { grid: 1, strong: 0.12, gap: MIN_LANE_GAP, hold: 0.26, most: 3, dbl: 0.75 },
+  // 3.9: softer sounds too, shorter holds, and more two at once.
+  nightmare: { grid: 1, strong: 0.07, gap: MIN_LANE_GAP, hold: 0.22, most: 3, dbl: 0.6 },
 };
 // Below this, there's not much beat to follow (findGrid's beatiness).
 export const WEAK_BEAT = 3;

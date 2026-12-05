@@ -11,6 +11,10 @@
 // still speeds up and narrows a little with the score. Infinite starts at
 // Easy and slides through every difficulty, past Impossible, as the score
 // goes up.
+// 3.9: Nightmare, way past Impossible: the smallest gaps, the fastest speed,
+// towers that move faster and each one out of step with the last (opp), and
+// gusts of wind that push the pet up and down (gust). Infinite ramps on
+// through Nightmare.
 import { DIFFS, INFINITE, modeOr } from '../../functions/shared/petModes.js';
 
 export const DT = 1 / 120;
@@ -32,19 +36,23 @@ export const HOP = {
 // Each difficulty (Normal is HOP above). move: how far a moving tower's gap
 // slides up and down (units), moving: the share of towers that move,
 // moveHz: how fast (turns a second), reach: how far a gap can be from the
-// last one (up or down).
+// last one (up or down). opp: how much each moving tower is out of step
+// with the one before (1: the opposite way); gust: the strongest push of the
+// wind (units/s², up or down; 0: no wind).
 export const HOP_MODES = {
-  easy: { g: 205, flap: -71, fall: 100, speed: 26, speedMax: 36, gap: 44, gapMin: 36, spacing: 50, move: 0, moving: 0, moveHz: 0, reach: 30 },
-  normal: { g: 230, flap: -74, fall: 110, speed: 31, speedMax: 44, gap: 36, gapMin: 27, spacing: 44, move: 0, moving: 0, moveHz: 0, reach: 30 },
-  hard: { g: 245, flap: -77, fall: 116, speed: 35, speedMax: 48, gap: 32, gapMin: 25, spacing: 42, move: 0, moving: 0, moveHz: 0, reach: 26 },
-  harder: { g: 255, flap: -79, fall: 120, speed: 38, speedMax: 50, gap: 30, gapMin: 24.5, spacing: 41, move: 4, moving: 0.35, moveHz: 0.3, reach: 22 },
-  wayharder: { g: 265, flap: -81, fall: 125, speed: 41, speedMax: 53, gap: 28, gapMin: 23, spacing: 40, move: 5, moving: 0.6, moveHz: 0.33, reach: 19 },
-  impossible: { g: 275, flap: -83, fall: 130, speed: 45, speedMax: 56, gap: 26, gapMin: 22, spacing: 40, move: 6, moving: 1, moveHz: 0.36, reach: 16 },
+  easy: { g: 205, flap: -71, fall: 100, speed: 26, speedMax: 36, gap: 44, gapMin: 36, spacing: 50, move: 0, moving: 0, moveHz: 0, reach: 30, opp: 0, gust: 0 },
+  normal: { g: 230, flap: -74, fall: 110, speed: 31, speedMax: 44, gap: 36, gapMin: 27, spacing: 44, move: 0, moving: 0, moveHz: 0, reach: 30, opp: 0, gust: 0 },
+  hard: { g: 245, flap: -77, fall: 116, speed: 35, speedMax: 48, gap: 32, gapMin: 25, spacing: 42, move: 0, moving: 0, moveHz: 0, reach: 26, opp: 0, gust: 0 },
+  harder: { g: 255, flap: -79, fall: 120, speed: 38, speedMax: 50, gap: 30, gapMin: 24.5, spacing: 41, move: 4, moving: 0.35, moveHz: 0.3, reach: 22, opp: 0, gust: 0 },
+  wayharder: { g: 265, flap: -81, fall: 125, speed: 41, speedMax: 53, gap: 28, gapMin: 23, spacing: 40, move: 5, moving: 0.6, moveHz: 0.33, reach: 19, opp: 0, gust: 0 },
+  impossible: { g: 275, flap: -83, fall: 130, speed: 45, speedMax: 56, gap: 26, gapMin: 22, spacing: 40, move: 6, moving: 1, moveHz: 0.36, reach: 16, opp: 0, gust: 0 },
+  nightmare: { g: 310, flap: -80, fall: 145, speed: 60, speedMax: 68, gap: 23, gapMin: 21, spacing: 37, move: 7, moving: 1, moveHz: 0.45, reach: 14, opp: 1, gust: 40 },
 };
 // Infinite: one difficulty step every INF_STEP gaps (Easy at 0, Impossible
-// at 5 × INF_STEP), then a little faster and tighter still, up to INF_TOP.
+// at 5 × INF_STEP, Nightmare at 6 ×), then a little faster and tighter
+// still, up to INF_TOP.
 export const INF_STEP = 12;
-export const INF_TOP = 7;
+export const INF_TOP = 8;
 const KEYS = Object.keys(HOP_MODES.normal);
 
 // The rules for a mode at a score: everything in HOP_MODES, plus speed and
@@ -55,8 +63,8 @@ export function hopRules(mode, score = 0) {
     const t = Math.min(INF_TOP, score / INF_STEP);
     const last = DIFFS.length - 1;
     if (t >= last) {
-      // Past Impossible: on to its top speed and its smallest gap.
-      const r = HOP_MODES.impossible;
+      // Past the hardest (Nightmare): on to its top speed and its smallest gap.
+      const r = HOP_MODES[DIFFS[last]];
       const f = (t - last) / (INF_TOP - last);
       return { ...r, speedNow: r.speed + (r.speedMax - r.speed) * f, gapNow: r.gap - (r.gap - r.gapMin) * f };
     }
@@ -105,6 +113,8 @@ export function newHop({ width = 60, seed = Date.now(), mode = 'normal' } = {}) 
     nextAt: w + 8, // where the next tower appears (in dist units)
     rand: rng(seed),
     lastMid: 44,
+    passMid: 44,
+    lastDir: 0,
     flaps: 0,
     bob: 0,
   };
@@ -127,11 +137,32 @@ function addTower(g) {
   // the higher difficulties: they're faster), and closer still on a narrow
   // screen, where the next tower shows up later.
   const reach = R.reach * Math.min(1, (g.w - g.x) / 40);
-  const mid = Math.max(lo, Math.min(hi, g.lastMid + (g.rand() * 2 - 1) * reach));
-  g.lastMid = mid;
+  const rm = g.rand();
   const kind = KINDS[Math.floor(g.rand() * KINDS.length)];
-  const phase = g.rand() * Math.PI * 2;
-  g.towers.push({ x: g.w + 4, mid, half, amp, hz: R.moveHz, phase, top: mid - half + amp * Math.sin(phase), bottom: mid + half + amp * Math.sin(phase), kind, passed: false, spin: g.rand() * Math.PI * 2 });
+  const rp = g.rand();
+  let mid = Math.max(lo, Math.min(hi, g.lastMid + (rm * 2 - 1) * reach));
+  let phase = rp * Math.PI * 2;
+  g.lastMid = mid;
+  if (amp && R.opp >= 0.5) {
+    // Nightmare: each gap is out of step with the last one (as the pet gets
+    // to it, it's turning at one end of its slide, the last one at the
+    // other end), and it's placed by where it will be then, so it's still
+    // in reach of the last one: hard, but fair.
+    const w = R.moveHz * Math.PI * 2;
+    const at = g.t + (g.w + 4 - g.x) / R.speedNow;
+    const dir = -(g.lastDir || -1);
+    const th = (dir > 0 ? 0.5 : -0.5) * Math.PI + (rp - 0.5) * 0.6;
+    const off = amp * Math.sin(th);
+    // (The first one is right where the first hop takes the pet.)
+    const pass = Math.max(lo + off, Math.min(hi + off, g.towers.length ? g.passMid + (rm * 2 - 1) * reach : 40));
+    mid = pass - off;
+    phase = th - at * w;
+    g.lastMid = mid;
+    g.passMid = pass;
+    g.lastDir = dir;
+  } else g.passMid = mid;
+  const off0 = amp * Math.sin(phase + g.t * R.moveHz * Math.PI * 2);
+  g.towers.push({ x: g.w + 4, mid, half, amp, hz: R.moveHz, phase, top: mid - half + off0, bottom: mid + half + off0, kind, passed: false, spin: g.rand() * Math.PI * 2 });
 }
 
 const hitsBox = (cx, cy, r, x0, y0, x1, y1) => {
@@ -139,6 +170,15 @@ const hitsBox = (cx, cy, r, x0, y0, x1, y1) => {
   const ny = Math.max(y0, Math.min(cy, y1));
   return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r;
 };
+
+// The wind's push at time t (units/s², + is down): 0 without gusts. Two
+// slow waves from the seed, so it rises and falls in gusts and the same
+// seed blows the same.
+export function windAt(g, t, R = hopRules(g.mode, g.score)) {
+  if (!R.gust) return 0;
+  const p = ((g.seed % 997) / 997) * Math.PI * 2;
+  return R.gust * (0.62 * Math.sin(t * 1.7 + p) + 0.38 * Math.sin(t * 3.1 + p * 2.3));
+}
 
 // One fixed step; flap: a tap since the last step. Returns the game.
 export function step(g, flap = false) {
@@ -162,7 +202,7 @@ export function step(g, flap = false) {
     g.flaps++;
   }
   g.t += DT;
-  g.vy = Math.min(R.fall, g.vy + R.g * DT);
+  g.vy = Math.min(R.fall, g.vy + (R.g + windAt(g, g.t, R)) * DT);
   g.y += g.vy * DT;
   // The top is a soft ceiling, not a crash.
   if (g.y < HOP.r) {
@@ -242,7 +282,7 @@ export function smartFlap(g) {
     seen.add(key);
     if (hop) vy = R.flap;
     for (let j = 0; j < EVERY; j++) {
-      vy = Math.min(R.fall, vy + R.g * DT);
+      vy = Math.min(R.fall, vy + (R.g + windAt(g, g.t + (k + 1) * DT, R)) * DT);
       y += vy * DT;
       if (y < HOP.r) {
         y = HOP.r;

@@ -475,7 +475,7 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
           <div className="pj-top">
             <div className="pj-top-line">
               <b className="pj-song">{name}</b>
-              <span className={`pj-diff${diff === 'impossible' ? ' brutal' : ''}`}>
+              <span className={`pj-diff${diff === 'impossible' || diff === 'nightmare' ? ' brutal' : ''}`}>
                 {label}
                 {result?.practice || settings.practice ? ' · Practice' : ''}
               </span>

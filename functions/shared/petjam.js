@@ -768,6 +768,10 @@ function makeBand(song) {
 //   Impossible: 32nd-note runs and trills, grace notes into every eighth,
 //     harmonies on the snare too, and three-note chords on the phrase's
 //     first note in songs with a cymbal crash.
+//   Nightmare (3.9): all of that, a grace note into every sixteenth, a
+//     harmony on every tune note that has room for one, and in the
+//     singer's rests the bass line sung along with the band (a riff: the
+//     bass's own notes, on its own beats, in the singer's range).
 // Every touch comes from a rule about the music (nothing is left to
 // chance), so the same spot in the music always gets the same touch, and
 // its notes are passing notes, neighbor notes or chord notes in the song's
@@ -796,7 +800,7 @@ export const EASY_SHARE = 0.75;
 // Quicker than this (seconds) in one lane is a "jack"; at most JACK_MAX in a row.
 export const JACK_FAST = 0.22;
 export const JACK_MAX = 3;
-// level: 0 Easy to 5 Impossible; lead: which notes of the tune ('beats',
+// level: 0 Easy to 6 Nightmare; lead: which notes of the tune ('beats',
 // 'eighths' or 'all'); gap: Easy's shortest time between notes; hold: a
 // note at least this long (seconds) is a hold; most: the most notes at
 // once (holds count).
@@ -807,6 +811,7 @@ const DIFF_RULES = {
   harder: { level: 3, lead: 'all', hold: 0.3, most: 2 },
   wayharder: { level: 4, lead: 'all', hold: 0.26, most: 2 },
   impossible: { level: 5, lead: 'all', hold: 0.22, most: 3 },
+  nightmare: { level: 6, lead: 'all', hold: 0.2, most: 3 },
 };
 export const diffRules = (diff) => DIFF_RULES[diff] || null;
 
@@ -825,12 +830,14 @@ export const diffRules = (diff) => DIFF_RULES[diff] || null;
 //   fine: 32nds in runs;
 //   dbl: two-note harmonies on 'start' (the phrase's first note), 'bars'
 //     (also each bar's first note and kick-with-snare hits) or 'back' (the
-//     snare too); triple: a three-note chord on a crash that starts a phrase.
+//     snare too, 'all' every tune note); triple: a three-note chord on a
+//     crash that starts a phrase; riff: the bass line sung in the rests.
 const TOUCHES = {
   2: { pass: 3, pick: [4, 3], fall: 0, trill: 0, split: 'beat', free: false, fine: false, dbl: null },
   3: { pass: 4, pick: [4, 2], fall: 2, fallBy: [2, 1], trill: 1, split: 'all', free: false, fine: false, dbl: 'start' },
   4: { pass: 7, pick: [4, 1], fall: 3, fallBy: [1], trill: 2, split: 'all', free: true, fine: false, dbl: 'bars' },
   5: { pass: 9, pick: [2, 1], fall: 4, fallBy: [1, 0.5], trill: 3, split: 'all', free: true, fine: true, dbl: 'back', triple: true },
+  6: { pass: 9, pick: [1, 1], fall: 4, fallBy: [1, 0.5], trill: 3, split: 'all', free: true, fine: true, dbl: 'all', triple: true, riff: true },
 };
 // Trills, as [steps after the note starts, 1 the note above or 0 the note]:
 // the first shape that fits the grid and leaves the note `need` steps.
@@ -926,10 +933,10 @@ function singLine(song, p, chords, who, rules, sps, off, base = null, kit = null
     let tail = b ? Math.min(aEnd, b.step) : aEnd;
     const lo = a.step + 1;
     // 1. Into the next note: a run across a leap, or else a grace note.
+    let first = null;
     if (b) {
       const dd = b.degree - a.degree;
       const span = Math.abs(dd);
-      let first = null;
       // (As many of the scale steps just before b as there are lanes between them.)
       const room = Math.max(1, Math.abs(base.get(b.i) - base.get(a.i)) - 1);
       if (span >= 2 && span <= T.pass && room >= 1 && !off.has(`pass:${a.i}`)) {
@@ -961,6 +968,30 @@ function singLine(song, p, chords, who, rules, sps, off, base = null, kit = null
         }
       }
       if (first != null) tail = Math.min(tail, first);
+    }
+    // 1b. Nightmare: in a rest after the note, the bass line sung along
+    // with the band (its notes on its own beats, the chord's root, fifth or
+    // octave in the singer's range), up to whatever comes next.
+    if (T.riff && !off.has(`riff:${a.i}`)) {
+      const until = b ? (first != null ? first : b.step) : p.steps;
+      const half = kit === 'half';
+      const hits = [];
+      for (let st = Math.ceil(aEnd); st < until; st++) {
+        const ch = song.bass[st % STEPS_PER_BAR];
+        if (!'RFO'.includes(ch) || (half && st % 8 !== 0)) continue;
+        hits.push([st, ch]);
+      }
+      if (hits.length) {
+        hits.forEach(([st, ch], j) => {
+          const c = chordOf(st);
+          const tone = c + (ch === 'F' ? 4 : ch === 'O' ? 7 : 0);
+          // The octave nearest the note before (the bass's own notes, moved up to sing).
+          let d = tone;
+          while (d - a.degree > 3) d -= 7;
+          while (a.degree - d > 3) d += 7;
+          add(st, d, 'riff', `riff:${a.i}`, j + 1 < hits.length ? hits[j + 1][0] : until);
+        });
+      }
     }
     // 2. The phrase's last note: held, then a run down to the chord note below.
     let body = tail;
@@ -1316,7 +1347,8 @@ function chartPhrase(song, who, phrase, chords, rules, sps, { echo, from, seed, 
         const accent =
           big ||
           (T.dbl !== 'start' && (x.step % STEPS_PER_BAR === 0 || (has('k') && has('s')))) ||
-          (T.dbl === 'back' && has('s'));
+          (T.dbl === 'back' && has('s')) ||
+          T.dbl === 'all';
         if (!accent) continue;
         const c = chords[Math.floor(x.step / STEPS_PER_BAR) % chords.length];
         const above = [];

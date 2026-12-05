@@ -241,6 +241,39 @@ for (const g of B.BEAT_GAMES)
       const r = sloppy(g, s, d);
       ok(!r.failed && r.accuracy >= 80, `${g} ${s.id} ${d}: a player up to 30 ms off passes (${r.accuracy.toFixed(1)}%, ${r.grade})`);
     }
+// 3.9 Nightmare: a lot harder than Impossible. Tighter (or as tight) rules,
+// at least as much music, and how it plays: 0.6× the timing windows, a
+// heavier miss and the fastest notes. The same 30 ms-off player does worse.
+for (const g of B.BEAT_GAMES) {
+  const i = B.beatRules(g, 'impossible');
+  const n = B.beatRules(g, 'nightmare');
+  const tighter =
+    g === 'run' ? n.gap < i.gap && n.glide < i.glide && n.duck === 'sixteenths' :
+    g === 'pads' ? n.gap < i.gap && n.slide < i.slide && n.approach < i.approach && n.approach >= 0.5 :
+    n.any < i.any && n.lane <= i.lane && n.roll.min < i.roll.min && n.roll.rate > i.roll.rate && n.hats > 0;
+  ok(tighter, `${g}: Nightmare's rules are tighter than Impossible's`);
+  let worse = 0;
+  for (const s of J.SONGS) {
+    const ci = B.beatChartOf(g, s.id, 'impossible');
+    const cn = B.beatChartOf(g, s.id, 'nightmare');
+    ok(cn.items >= ci.items && cn.player >= ci.player && cn.rating >= ci.rating - EPS, `${g} ${s.id}: Nightmare has at least Impossible's music (${ci.items} → ${cn.items})`);
+    const ri = sloppy(g, s, 'impossible');
+    const rn = sloppy(g, s, 'nightmare');
+    if (rn.accuracy < ri.accuracy || rn.failed) worse++;
+  }
+  ok(worse === J.SONGS.length, `${g}: a player 30 ms off does worse on Nightmare on every song (${worse}/${J.SONGS.length})`);
+}
+{
+  const [pi, pn] = [E.playRules('impossible'), E.playRules('nightmare')];
+  ok(pn.windows < pi.windows && pn.drain > pi.drain && pn.speed > pi.speed, `Nightmare plays tighter (${pn.windows}×), drains more and scrolls faster`);
+}
+// Old bests keep their levels: Impossible is still song × 10 + 5, Nightmare + 6.
+ok(J.SONGS.every((s) => B.beatLevel(s.id, 'impossible') === s.id * 10 + 5 && B.beatLevel(s.id, 'nightmare') === s.id * 10 + 6), 'Levels: Impossible is still song × 10 + 5; Nightmare is + 6');
+ok(B.BEAT_LEVELS.length === J.SONGS.length * 7 && B.beatOfLevel(16)?.diff === 'nightmare', 'Levels: seven a song');
+{
+  const kept = S.mergeBests({ run: { 15: { score: 3000, at: 1, v: B.BEAT_GEN } }, drums: { 16: { score: 300, at: 1, v: B.BEAT_GEN } } });
+  ok(kept.run['15'] === 3000 && kept.drums['16'] === 300, 'Scores: an Impossible best is kept, and a Nightmare one counts');
+}
 // Pressing nothing.
 for (const g of B.BEAT_GAMES) {
   const s = J.SONGS[1];
@@ -279,7 +312,7 @@ for (const g of B.BEAT_GAMES) {
       ok(!bad(r) && r.value === max && r.mode === 'normal', `${g} level ${level}: the most is a fine score`);
       ok(bad(S.cleanScore({ game: g, level, value: max + 100 })) && bad(S.cleanScore({ game: g, level, value: 150 })) && bad(S.cleanScore({ game: g, level, value: 0 })), `${g} level ${level}: too much, not 100s, or nothing refused`);
     }
-  for (const level of [0, 1, 9, 16, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(bad(S.cleanScore({ game: g, level, value: 300 })), `${g}: level ${level} refused`);
+  for (const level of [0, 1, 9, 17, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(bad(S.cleanScore({ game: g, level, value: 300 })), `${g}: level ${level} refused`);
   ok(bad(S.cleanScore({ game: g, level: 10, value: 300, mode: 'infinite', ms: 1000 })), `${g}: no Infinite`);
   ok(bad(S.cleanScore({ game: g, level: 10, value: '300' })) && bad(S.cleanScore({ game: g, level: 10, value: 300.5 })), `${g}: junk values refused`);
 }

@@ -152,7 +152,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
         } else if (e.type === 'zap') {
           play('zap', sound.current);
           fx.current.flash = calm ? 0.5 : 1;
-          fx.current.pops.push({ x: e.x, text: 'Zap!', at: now, bad: true });
+          fx.current.pops.push({ x: e.x, text: e.fake ? 'Fake gold!' : 'Zap!', at: now, bad: true });
         } else if (e.type === 'bonk') {
           play('bonk', sound.current);
           fx.current.pops.push({ x: e.x, text: 'Bonk!', at: now, bad: true });
@@ -255,7 +255,9 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
             {R.miss === 'none' && <span className="pr-hint-sub">A missed part costs nothing here.</span>}
             {R.miss === 'combo' && <span className="pr-hint-sub">A missed part breaks your streak.</span>}
             {R.miss === 'heart' && <span className="pr-hint-sub">A missed part costs a heart.</span>}
+            {R.fake > 0 && <span className="pr-hint-sub">Watch out for fake gold gears: dull, with a crack. Catching one costs a heart.</span>}
             {mode === 'impossible' && <span className="pr-hint-sub">Impossible: brutal, but it can be beaten.</span>}
+            {mode === 'nightmare' && <span className="pr-hint-sub">Nightmare: almost nobody will finish this.</span>}
           </div>
         )}
         <div className="pc-pads">
@@ -502,6 +504,25 @@ function item(ctx, it, spin, t, calm) {
       ctx.arc(0, 0, r * 1.7, 0, TAU);
       ctx.fill();
       gear(ctx, r * 1.15, '#ffd34d', '#c58a00');
+      break;
+    }
+    case 'fake': {
+      // Nightmare's fake golden gear: nearly gold, but duller, with no
+      // sparkle and a dark crack across it.
+      ctx.rotate(spin);
+      ctx.fillStyle = 'rgba(230,200,90,0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.5, 0, TAU);
+      ctx.fill();
+      gear(ctx, r * 1.15, '#d9b440', '#6f5a12');
+      ctx.strokeStyle = '#3d3208';
+      ctx.lineWidth = 0.4;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.9, -r * 0.5);
+      ctx.lineTo(-r * 0.1, r * 0.05);
+      ctx.lineTo(r * 0.2, -r * 0.25);
+      ctx.lineTo(r * 0.95, r * 0.45);
+      ctx.stroke();
       break;
     }
     case 'wheel':

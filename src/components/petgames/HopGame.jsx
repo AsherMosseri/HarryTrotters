@@ -168,6 +168,7 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
             <b>Tap to hop</b>
             <span>Fly {pet.name} through the gaps. Space or Up works too.</span>
             {mode === 'impossible' && <span className="pr-hint-sub">Impossible: brutal, but it can be beaten.</span>}
+            {mode === 'nightmare' && <span className="pr-hint-sub">Nightmare: gusts of wind push you up and down. Almost nobody will finish this.</span>}
             {mode === 'infinite' && <span className="pr-hint-sub">It starts easy and gets harder as you go.</span>}
           </div>
         )}
@@ -228,6 +229,24 @@ function draw(ctx, g, w, h, dpr, C) {
     const cx = ((((i * 47 - g.dist * 0.15) % span) + span) % span) - 30;
     const cy = 10 + ((i * 13) % 30);
     cloud(ctx, cx, cy, 6 + (i % 3) * 2);
+  }
+  // Nightmare's gusts: streaks of wind, slanting the way it pushes, stronger as it blows harder.
+  const R = Hop.hopRules(g.mode, g.score);
+  if (R.gust) {
+    const wind = Hop.windAt(g, g.t, R) / R.gust;
+    ctx.strokeStyle = C.cloud;
+    ctx.lineWidth = 0.5;
+    ctx.globalAlpha = Math.min(0.7, 0.15 + Math.abs(wind) * 0.6);
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const span = W + 30;
+      const x = ((((i * 37 - g.dist * 1.6) % span) + span) % span) - 15;
+      const y = 6 + ((i * 29) % 70) + wind * 4 * Math.sin(g.t * 2 + i);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 9, y + wind * 5);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
   // The field wall far back: clear panels on a metal frame.
   const wallTop = Hop.GROUND - 22;

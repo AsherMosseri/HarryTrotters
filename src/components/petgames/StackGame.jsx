@@ -196,6 +196,7 @@ export default function StackGame({ pet, photo, stage, chubby, mode = 'normal', 
             <b>Tap to drop</b>
             <span>Stack each part right on the last one. Space works too.</span>
             {mode === 'impossible' && <span className="pr-hint-sub">Impossible: brutal, but it can be beaten.</span>}
+            {mode === 'nightmare' && <span className="pr-hint-sub">Nightmare: parts speed up and slow down as they slide. Almost nobody will finish this.</span>}
             {mode === 'infinite' && <span className="pr-hint-sub">It starts easy and speeds up as you climb.</span>}
           </div>
         )}

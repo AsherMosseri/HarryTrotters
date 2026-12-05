@@ -35,7 +35,7 @@ import { JAM_INF_ITEMS_EXTRA, JAM_INF_ITEMS_PER_SEC } from './petjamInf.js';
 import { DIFFS, INFINITE, MODES, diffIndex, isDiff } from './petModes.js';
 import { STACK_MAX, stackMax } from './petStack.js';
 import { CATCH_MAX, catchMax } from './petCatch.js';
-import { PUTT_COUNT, PUTT_INF_MAX, puttInfMax, puttMaxStrokes } from './petPutt.js';
+import { PUTT_COUNT, PUTT_INF_MAX, puttInfMax, puttKeptMax, puttMaxStrokes } from './petPutt.js';
 import { BEAT_GAMES, BEAT_GEN, BEAT_LEVELS, beatFits, beatMax } from './beatGames.js';
 
 export { DIFFS, INFINITE, MODES } from './petModes.js';
@@ -60,8 +60,9 @@ export const BOARD_SIZE = 10;
 // track from `seed`; Pet Jam: points, on the endless song from `seed`.
 export const INF_MAX_MS = 3 * 60 * 60 * 1000;
 export const INF_RALLY_MAX = 100000;
-// The most gaps a second at Infinite's fastest (Pet Hop: 56 units/s, 40 apart), with room.
-export const HOP_GAPS_PER_SEC = 1.6;
+// The most gaps a second at Infinite's fastest (Pet Hop: 68 units/s, 37
+// apart since 3.9's Nightmare; 56 and 40 before), with room.
+export const HOP_GAPS_PER_SEC = 2;
 export const infHopMax = (ms) => Math.min(HOP_MAX, Math.floor((ms / 1000) * HOP_GAPS_PER_SEC) + 2);
 export const infRallyMax = (ms) => Math.min(INF_RALLY_MAX, Math.floor((ms / 1000) * RALLY_TOP_SPEED) + 10);
 // Pet Jam: at most JAM_INF_ITEMS_PER_SEC notes a second (all Perfect), with a few extra.
@@ -274,7 +275,7 @@ export function mergeBests(...docs) {
       for (const [k, v] of Object.entries(holes)) {
         const n = Number(k);
         const sc = typeof v === 'number' ? v : v?.s;
-        if (!whole(sc) || sc < 1 || !whole(n) || n < 1 || n > PUTT_COUNT || sc > puttMaxStrokes(n, m)) continue;
+        if (!whole(sc) || sc < 1 || !whole(n) || n < 1 || n > PUTT_COUNT || sc > puttKeptMax(n, m)) continue;
         const into = (out.putt[m] ||= {});
         if (!into[k] || sc < into[k]) into[k] = sc;
       }
