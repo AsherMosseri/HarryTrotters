@@ -1,8 +1,8 @@
 // Pet Jam (3.4): a four-lane rhythm sing-off between your pet and a rival
 // (a teammate's pet or Trotbot). Everything here is plain data and math, so
 // the phone and the server (petgames.js cleanScore) agree: the songs, written
-// as code (tempo, key, chords, drums, bass and the lead melody), the charts
-// made from each melody, the points and the grades.
+// as code (tempo, key, chords, drums, bass and the lead melody), the band as
+// plain data, the charts made from the music, the points and the grades.
 //
 // All the music is our own and is played by the phone's synth
 // (src/petgames/jamAudio.js); nothing is recorded or sampled.
@@ -14,8 +14,8 @@
 //
 // A song's form is blocks of [who, phrase or bars, chords]: "r" the rival
 // sings, "p" you sing, "n" the band plays alone for that many bars.
-// Charts are made only from the melody (no randomness), so a song and a
-// difficulty always give the same notes.
+// Charts are made from the lead and the band (3.6, no randomness), so a song
+// and a difficulty always give the same notes.
 
 import { DIFFS, MODE_NAMES } from './petModes.js';
 import { hashSeed, seeded } from './rng.js';
@@ -50,7 +50,8 @@ const SCALES = {
 // ---------- the songs ----------
 // root: the lead's key note (MIDI). chords: scale degrees, one a bar.
 // drums/bass: one bar of 16 steps each (x a hit; for bass R root, F fifth,
-// O octave, "-" hold, "." rest). style picks the band's sounds.
+// O octave, "-" hold, "." rest); drums can also have a pickup and a fill bar
+// (bandOf). style picks the band's sounds.
 export const SONGS = [
   {
     id: 1,
