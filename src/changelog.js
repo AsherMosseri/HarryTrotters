@@ -4,6 +4,14 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.6.2',
+    date: '2026-12-05',
+    title: 'Media on the drive team',
+    items: [
+      'The drive team has a Media spot now, next to the drivers, drive coach and human player. Pick them in Competition setup on Today; they show on the pit screen and get the queue alerts too, so they know when to film.',
+    ],
+  },
+  {
     version: '3.6.1',
     date: '2026-12-05',
     title: 'Your pet’s photo is back',

@@ -60,6 +60,7 @@ const ROLES = [
   ['drivers.1', 'Driver 2'],
   ['coach', 'Drive coach'],
   ['human', 'Human player'],
+  ['media', 'Media'],
 ];
 const roleName = (team, key) => (key.startsWith('drivers.') ? team?.drivers?.[Number(key.split('.')[1])] : team?.[key]) || '';
 
@@ -494,7 +495,7 @@ function Setup({ settings, comp, roster, api }) {
     if (c !== (event.code || '') || name.trim() !== (event.name || '')) api.saveSettings({ compEvent: { ...event, code: c, name: name.trim() } });
   };
   const setRole = (key, who) => {
-    const next = { coach: team.coach || '', drivers: [...(team.drivers || ['', ''])], human: team.human || '' };
+    const next = { coach: team.coach || '', drivers: [...(team.drivers || ['', ''])], human: team.human || '', media: team.media || '' };
     if (key.startsWith('drivers.')) next.drivers[Number(key.split('.')[1])] = who;
     else next[key] = who;
     api.saveSettings({ driveTeam: next });

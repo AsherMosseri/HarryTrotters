@@ -771,7 +771,7 @@ export const queueAlert = onSchedule({ schedule: 'every 1 minutes', timeZone: TI
 
   const rename = await renamer();
   const team = settings.driveTeam || {};
-  let people = [team.coach, ...(team.drivers || []), team.human].filter(Boolean).map(rename);
+  let people = [team.coach, ...(team.drivers || []), team.human, team.media].filter(Boolean).map(rename);
   if (!people.length) {
     const admins = await db.collection('members').where('admin', '==', true).get();
     people = admins.docs.map((d) => rename(d.get('name') || '')).filter(Boolean);
