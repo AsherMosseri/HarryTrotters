@@ -1174,6 +1174,45 @@ function seedPetFamily() {
   state.petsFamilySeeded = 1;
 }
 
+function demoEventMatches() {
+  const ours = (state.matches || []).filter((m) => m.event === DEMO_EVENT && m.level === 'qual' && m.time);
+  if (!ours.length) return null;
+  const teams = [24601, 16236, 9794, 7244, 19055, 11115, 5961, 9773, 14270, 20409, 3491, 8565, 23122, 12454, 16626, 21229, 18421, 6022];
+  const byNum = new Map(ours.map((m) => [m.number, m]));
+  const sorted = [...ours].sort((a, b) => a.number - b.number);
+  const first = sorted[0];
+  const last = sorted.at(-1);
+  const pace = sorted.length > 1 ? (last.time - first.time) / (last.number - first.number) : 6 * 60000;
+  const timeOf = (n) => {
+    const after = sorted.findIndex((m) => m.number > n);
+    if (after > 0) {
+      const [a, b] = [sorted[after - 1], sorted[after]];
+      return Math.round(a.time + ((b.time - a.time) * (n - a.number)) / (b.number - a.number));
+    }
+    return Math.round(after === 0 ? first.time - pace * (first.number - n) : last.time + pace * (n - last.number));
+  };
+  const now = Date.now();
+  const matches = [];
+  for (let n = 1; n <= last.number + 4; n++) {
+    const m = byNum.get(n);
+    let red;
+    let blue;
+    if (m) {
+      const us = [32313, ...(m.partners || [])];
+      [red, blue] = m.alliance === 'blue' ? [m.opponents || [], us] : [us, m.opponents || []];
+    } else {
+      const pick = (k) => teams[(n * 7 + k * 5) % teams.length];
+      red = [pick(0), pick(1)];
+      blue = [pick(2), pick(3)];
+    }
+    const time = m ? m.time : timeOf(n);
+    const played = m ? !!m.ours : time + 8 * 60000 < now;
+    const score = played ? (m?.ours ? (m.alliance === 'blue' ? { red: 88, blue: m.ours.total } : { red: m.ours.total, blue: 88 }) : { red: 60 + ((n * 37) % 70), blue: 55 + ((n * 53) % 75) }) : null;
+    matches.push({ label: `Q${n}`, level: 'qual', number: n, time, field: String(1 + (n % 2)), red, blue, score });
+  }
+  return { event: DEMO_EVENT, matches, syncedAt: now - 20 * 60000 };
+}
+
 function seedScout() {
   const now = Date.now();
   const min = 60000;
@@ -3727,6 +3766,11 @@ export const demoStore = {
   },
 
   // Scouting (the Scout page).
+  // The demo event's full schedule: our matches as they are, the rest
+  // filled in around them from the demo teams, scores on the played ones.
+  subscribeEventMatches(event, cb) {
+    return listen(() => cb(event ? demoEventMatches() : null));
+  },
   subscribeScoutTeams(cb) {
     return listen(() => cb([...(state.scoutTeams || [])]));
   },

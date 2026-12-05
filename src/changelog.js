@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.5',
+    date: '2026-12-05',
+    title: 'Who we’re facing, and the whole event',
+    items: [
+      'Tap one of our matches on the pit screen to see both alliances, with each team’s place, record and ranking points.',
+      'New Rankings & all matches (under Our matches): everyone’s place, and every match at the event with its teams and scores.',
+      'Search either list by team number, team name, or a match like Q14. Tap a team to see all its matches.',
+      'Pull from FTC Events now gets every match and everyone’s place, not just ours.',
+    ],
+  },
+  {
     version: '3.7.4',
     date: '2026-12-05',
     title: 'When we’re heading home',

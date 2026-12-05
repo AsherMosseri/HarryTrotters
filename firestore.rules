@@ -1059,6 +1059,12 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusAt', 'statusBy', 'match', 'history'])));
     }
 
+    // eventMatches/{event}: the event's full schedule (every match, both
+    // alliances, scores), saved by the ftcEvents function. Read only.
+    match /eventMatches/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
     // Scouting (the Scout page). scoutTeams/{number}: every team at the event.
     // The ftcEvents function fills in names and rankings; team management
     // edits anything; anyone on the team can add a team that's missing and

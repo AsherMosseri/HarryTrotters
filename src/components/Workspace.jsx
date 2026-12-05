@@ -1848,6 +1848,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       // Scouting (the Scout page). Not awaited by the page: offline, a write
       // shows at once and reaches the server when the Wi-Fi comes back.
       subscribeScoutTeams: (cb) => store.subscribeScoutTeams(cb, quiet('scout teams')),
+      subscribeEventMatches: (event, cb) => store.subscribeEventMatches(event, cb, quiet('event matches')),
       subscribeScoutEntries: (cb) => store.subscribeScoutEntries(cb, quiet('scout entries')),
       subscribeScoutPicks: (cb) => store.subscribeScoutPicks(cb, quiet('scout picks')),
       saveScoutTeam: (t) => store.saveScoutTeam(t, actor).catch(fail),

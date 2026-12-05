@@ -22,7 +22,7 @@ import {
   todaysCompetition,
   withCompetition,
 } from '../functions/shared/competitions.js';
-import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf, leaveEstimate, leaveMins } from '../functions/shared/matches.js';
+import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf, leaveEstimate, leaveMins, eventMatchOf, searchEventMatches } from '../functions/shared/matches.js';
 import { teamDay } from '../functions/shared/coins.js';
 import { packOn, PACKS } from '../src/adPacks.js';
 
@@ -275,6 +275,27 @@ eq(kindFromName('Robot Expo'), '', 'unknown: no kind');
   eq([typed.how, new Date(typed.qualsEnd).toISOString()], ['typed', '2027-01-17T20:30:00.000Z'], 'leave: quals end typed in (team time)');
   eq(leaveEstimate({ matches: ours, settings: { ...full, compLeave: { qualsEnd: { day: '2027-01-16', time: '15:30' } } }, today }).how, 'schedule', 'leave: yesterday\'s typed end is ignored');
   eq([leaveMins({}, 'awards'), leaveMins({ compLeave: { awards: -3 } }, 'awards'), leaveMins({ compLeave: { awards: 9999 } }, 'awards')], [30, 30, 600], 'leave: minutes default and bounds');
+}
+
+// ---------- the whole event ----------
+{
+  const entry = (n, red, blue, level = 'Qualification', series = 0) => ({
+    tournamentLevel: level, matchNumber: n, series, startTime: '2027-01-17T10:30:00', field: '1',
+    teams: [...red.map((t, i) => ({ teamNumber: t, station: `Red${i + 1}` })), ...blue.map((t, i) => ({ teamNumber: t, station: `Blue${i + 1}` }))],
+  });
+  const m = eventMatchOf(entry(14, [7244, 32313], [3491, 14270]), 'America/New_York', { red: 80, blue: 70 });
+  eq([m.label, m.level, m.number, m.red, m.blue, m.score, new Date(m.time).toISOString()], ['Q14', 'qual', 14, [7244, 32313], [3491, 14270], { red: 80, blue: 70 }, '2027-01-17T15:30:00.000Z'], 'event: a schedule line, any teams');
+  const p = eventMatchOf(entry(2, [1, 2], [3, 4], 'Playoff', 6), 'America/New_York');
+  eq([p.label, p.number, p.score], ['P6-2', 62, null], 'event: a playoff line');
+  const list = [m, eventMatchOf(entry(15, [5961, 9794], [16236, 20409]), 'America/New_York'), eventMatchOf(entry(16, [3233, 1], [2, 3]), 'America/New_York')];
+  const names = new Map([[16236, 'Gear Goblins'], [7244, 'Byte Force']]);
+  eq(searchEventMatches(list, '').length, 3, 'search: nothing typed, every match');
+  eq(searchEventMatches(list, '7244', names).map((x) => x.label), ['Q14'], 'search: a team number');
+  eq(searchEventMatches(list, '#323', names).map((x) => x.label), ['Q14', 'Q16'], 'search: numbers match from the start');
+  eq(searchEventMatches(list, 'goblin', names).map((x) => x.label), ['Q15'], 'search: part of a team name');
+  eq(searchEventMatches(list, 'q1', names).length, 3, 'search: a match label');
+  eq(searchEventMatches(list, 'Q15', names).map((x) => x.label), ['Q15'], 'search: one match');
+  eq(searchEventMatches(list, 'zzz', names).length, 0, 'search: nothing found');
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

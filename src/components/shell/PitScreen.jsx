@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
+import { Sheet } from '../PhoneChrome.jsx';
+import { rankText } from '../../../functions/shared/scout.js';
 import { PitGuess } from '../Life.jsx';
 import Debrief from './Debrief.jsx';
 import PinnedChecklists from '../PinnedChecklists.jsx';
@@ -32,6 +34,9 @@ import {
   LEAVE_STEPS,
   leaveEstimate,
   leaveMins,
+  searchEventMatches,
+  withDelay,
+  TEAM_NUMBER,
 } from '../../../functions/shared/matches.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -439,6 +444,166 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
   );
 }
 
+// ---------- Who's in a match, and the whole event ----------
+// Places come from FTC Events (the Scout page's teams, refreshed by Pull
+// from FTC Events); the event's full schedule from eventMatches/{event}.
+
+// Both alliances of one of our matches: the event's own line when it's
+// there, else built from our match (us, partners, opponents).
+function sidesOf(match, eventMatch) {
+  if (eventMatch?.red?.length || eventMatch?.blue?.length) return { red: eventMatch.red || [], blue: eventMatch.blue || [] };
+  const us = [TEAM_NUMBER, ...(match.partners || [])];
+  const them = match.opponents || [];
+  return match.alliance === 'blue' ? { red: them, blue: us } : { red: us, blue: them };
+}
+// Our matches as event lines, for before the full schedule is pulled.
+const asEventLine = (m) => ({ label: m.label, level: m.level, number: m.number, time: m.time, was: m.was, done: m.done, ...sidesOf(m, null), score: m.score || null });
+
+function TeamLine({ n, info, onTeam }) {
+  const us = n === TEAM_NUMBER;
+  return (
+    <li>
+      <button className={`pm-team${us ? ' us' : ''}`} onClick={() => onTeam(n)} title="See their matches">
+        <span className="pm-team-rank mono">{info?.rank?.rank ? `#${info.rank.rank}` : '–'}</span>
+        <span className="pm-team-main">
+          <span className="pm-team-name">
+            <b className="mono">{n}</b> {info?.name || (us ? 'Harry Trotters' : '')}
+            {us && <span className="pm-us">Us</span>}
+          </span>
+          <span className="muted small">{info?.rank?.rank ? rankText(info.rank).replace(/^#\d+ · /, '') : 'Not ranked yet'}</span>
+        </span>
+        <Icon name="chevron" size={16} />
+      </button>
+    </li>
+  );
+}
+
+function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, onEdit, onTeam, onClose }) {
+  const sides = sidesOf(match, eventMatch);
+  const score = eventMatch?.score || match.score || null;
+  return (
+    <Sheet title={`${match.label}${match.time ? ` · ${clock(match.time)}` : ''}`} onClose={onClose} className="pm-sheet">
+      {match.was && <p className="muted small">Scheduled for {clock(match.was)}; moved by the delay.</p>}
+      {['red', 'blue'].map((c) => (
+        <section key={c} className={`pm-side ${c}`}>
+          <h3>
+            {c === 'red' ? 'Red' : 'Blue'} alliance
+            {match.alliance === c && <span className="pm-us">Ours</span>}
+            {score && <span className="pm-side-score mono">{score[c]}</span>}
+          </h3>
+          <ul className="pm-teams-list">
+            {sides[c].length ? sides[c].map((n) => <TeamLine key={n} n={n} info={teamInfo.get(n)} onTeam={onTeam} />) : <li className="muted small">Not known yet</li>}
+          </ul>
+        </section>
+      ))}
+      <p className="muted small">
+        {ranksAt ? `Places from FTC Events, pulled ${clock(ranksAt)}. ` : [...teamInfo.values()].some((t) => t.rank?.rank) ? 'Places from FTC Events. ' : 'Places show once team management taps Pull from FTC Events. '}
+        Tap a team to see all its matches.
+      </p>
+      {isManager && (
+        <button className="btn" onClick={onEdit}>
+          <Icon name="edit" size={16} /> Edit this match
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+function EventSheet({ start, list, teamInfo, eventCode, now, ranksAt, pulled, onClose }) {
+  const [tab, setTab] = useState(start.tab || 'ranks');
+  const [q, setQ] = useState(start.q || '');
+  const names = useMemo(() => new Map([...teamInfo].map(([n, t]) => [n, t.name || ''])), [teamInfo]);
+  const text = q.trim().toLowerCase().replace(/^#/, '');
+  const ranks = useMemo(() => {
+    const all = [...teamInfo.values()].filter((t) => !eventCode || !t.event || t.event === eventCode);
+    return all
+      .filter((t) => !text || String(t.number).startsWith(text) || (t.name || '').toLowerCase().includes(text))
+      .sort((a, b) => (a.rank?.rank || 9999) - (b.rank?.rank || 9999) || a.number - b.number);
+  }, [teamInfo, eventCode, text]);
+  const shown = useMemo(() => sortMatches(searchEventMatches(list, q, names)), [list, q, names]);
+  const hit = (n) => text && /^\d+$/.test(text) && String(n).startsWith(text);
+  const team = (n) => (
+    <span key={n} className={`pm-em-team mono${n === TEAM_NUMBER ? ' us' : ''}${hit(n) ? ' hit' : ''}`} title={names.get(n) || ''}>
+      {n}
+    </span>
+  );
+  return (
+    <Sheet title="Rankings & all matches" onClose={onClose} className="pm-sheet pm-event">
+      <div className="pm-event-bar">
+        <label className="sc-search">
+          <Icon name="search" size={16} />
+          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Team number, name, or Q14" inputMode="search" aria-label="Search teams and matches" />
+        </label>
+        <div className="segmented" role="tablist" aria-label="Show">
+          {[
+            ['ranks', 'Rankings'],
+            ['matches', 'All matches'],
+          ].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} className={`plain-seg${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === 'ranks' ? (
+        ranks.length ? (
+          <ol className="pm-ranks">
+            {ranks.map((t) => (
+              <li key={t.number}>
+                <button className={`pm-rank-row${t.number === TEAM_NUMBER ? ' us' : ''}`} onClick={() => (setQ(String(t.number)), setTab('matches'))} title="See their matches">
+                  <span className="pm-team-rank mono">{t.rank?.rank ? `#${t.rank.rank}` : '–'}</span>
+                  <span className="pm-team-main">
+                    <span className="pm-team-name">
+                      <b className="mono">{t.number}</b> {t.name}
+                      {t.number === TEAM_NUMBER && <span className="pm-us">Us</span>}
+                    </span>
+                    <span className="muted small">{t.rank?.rank ? rankText(t.rank).replace(/^#\d+ · /, '') + ` · ${t.rank.played} played` : 'Not ranked yet'}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="today-empty">{teamInfo.size ? 'No team matches that.' : 'Places show once team management taps Pull from FTC Events.'}</p>
+        )
+      ) : shown.length ? (
+        <ul className="pm-em-list">
+          {shown.map((m) => {
+            const ours = [...(m.red || []), ...(m.blue || [])].includes(TEAM_NUMBER);
+            const done = m.done || !!m.score || (m.time && m.time + MATCH_WINDOW < now);
+            const win = m.score ? (m.score.red > m.score.blue ? 'red' : m.score.blue > m.score.red ? 'blue' : '') : '';
+            return (
+              <li key={m.label} className={`pm-em${ours ? ' ours' : ''}${done ? ' past' : ''}`}>
+                <span className="pm-em-label mono">{m.label}</span>
+                <span className="pm-em-time mono">
+                  {m.time ? clock(m.time) : ''}
+                  {m.was && <s className="pm-row-was"> {clock(m.was)}</s>}
+                </span>
+                <span className="pm-em-sides">
+                  <span className={`pm-em-side red${win === 'red' ? ' won' : ''}`}>
+                    {(m.red || []).map(team)}
+                    {m.score && <b className="mono">{m.score.red}</b>}
+                  </span>
+                  <span className={`pm-em-side blue${win === 'blue' ? ' won' : ''}`}>
+                    {(m.blue || []).map(team)}
+                    {m.score && <b className="mono">{m.score.blue}</b>}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="today-empty">{list.length ? 'No match has that team.' : 'No matches yet.'}</p>
+      )}
+      <p className="muted small">
+        {pulled ? `Every match from FTC Events, pulled ${clock(pulled)}.` : 'Only our matches until team management taps Pull from FTC Events.'}
+        {ranksAt ? ` Places pulled ${clock(ranksAt)}.` : ''} Times include any delay.
+      </p>
+    </Sheet>
+  );
+}
+
 // ---------- When we leave ----------
 // Everyone sees the estimate; team management changes the minutes each part
 // takes, whether we're in the playoffs, and when the matches end.
@@ -652,10 +817,10 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
   );
 }
 
-function Schedule({ matches, next, now, isManager, event, delay, field, settings, api, onSync }) {
+function Schedule({ matches, next, now, isManager, event, delay, field, settings, api, onSync, onOpen, onEvent }) {
   const [editing, setEditing] = useState(null); // 'new', 'delay' or a match id
   const sorted = sortMatches(matches);
-  const Row = isManager ? 'button' : 'div';
+  const Row = 'button';
   return (
     <section className="today-sec pit-sec">
       <div className="sec-head">
@@ -715,7 +880,8 @@ function Schedule({ matches, next, now, isManager, event, delay, field, settings
               <li key={m.id}>
                 <Row
                   className={`pm-row ${m.alliance || 'none'}${next?.id === m.id ? ' next' : ''}${m.done || (m.time && m.time + MATCH_WINDOW < now) ? ' past' : ''}`}
-                  {...(isManager ? { onClick: () => setEditing(m.id), title: 'Edit' } : {})}
+                  onClick={() => onOpen(m, () => setEditing(m.id))}
+                  title="Who's in it" 
                 >
                   <span className="pm-row-label mono">{m.label}</span>
                   <span className="pm-row-main">
@@ -746,6 +912,9 @@ function Schedule({ matches, next, now, isManager, event, delay, field, settings
           {isManager ? 'No matches yet. Add them as the schedule comes out, or pull them from FTC Events below.' : 'No matches yet. Team management adds them when the schedule is out.'}
         </p>
       )}
+      <button className="btn pm-event-btn" onClick={onEvent}>
+        <Icon name="trophy" size={16} /> Rankings & all matches
+      </button>
       {isManager && onSync}
     </section>
   );
@@ -902,8 +1071,24 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   // This event's matches (all of them while no event is picked).
   const ours = useMemo(() => eventMatches(matches, event.code), [matches, event.code]);
   const next = nextMatch(ours, now);
-  const delay = delayOf(settings, teamDay(now));
-  const field = onFieldOf(settings, teamDay(now));
+  const today = teamDay(now);
+  const delay = delayOf(settings, today);
+  const field = onFieldOf(settings, today);
+  // Everyone's place (the Scout page's teams) and the event's full schedule.
+  const [scoutTeams, setScoutTeams] = useState([]);
+  useEffect(() => api.subscribeScoutTeams?.(setScoutTeams), [api]);
+  const [eventDoc, setEventDoc] = useState(null);
+  useEffect(() => api.subscribeEventMatches?.(event.code, setEventDoc), [api, event.code]);
+  const teamInfo = useMemo(
+    () => new Map(scoutTeams.filter((t) => !event.code || !t.event || t.event === event.code).map((t) => [t.number, t])),
+    [scoutTeams, event.code],
+  );
+  const eventList = useMemo(() => {
+    const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc.matches || [] : [];
+    return full.length ? withDelay(full, settings, today) : ours.map(asEventLine);
+  }, [eventDoc, event.code, settings.compDelay, today, ours]);
+  const [sheet, setSheet] = useState(null); // { match, edit } or { event: { tab, q } }
+  const ranksAt = settings.scoutSyncedAt || 0;
   const toStart = next?.time ? next.time - now : null;
   const team = settings.driveTeam || {};
   const crew = ROLES.map(([key, label]) => [label, roleName(team, key)]).filter(([, n]) => n);
@@ -1034,6 +1219,8 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             settings={settings}
             api={api}
             onSync={<SyncButton settings={settings} api={api} />}
+            onOpen={(m, edit) => setSheet({ match: m, edit })}
+            onEvent={() => setSheet({ event: { tab: 'ranks' } })}
           />
           <LeaveCard matches={ours} settings={settings} now={now} isManager={isManager} api={api} />
           {isManager && <Setup settings={settings} comp={competition} roster={roster} api={api} />}
@@ -1042,6 +1229,31 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           </button>
         </div>
       </div>
+      {sheet?.match && (
+        <MatchSheet
+          match={sheet.match}
+          eventMatch={eventList.find((x) => x.label === sheet.match.label && (x.red || x.blue))}
+          teamInfo={teamInfo}
+          isManager={isManager}
+          ranksAt={ranksAt}
+          onEdit={() => (sheet.edit(), setSheet(null))}
+          onTeam={(n) => setSheet({ event: { tab: 'matches', q: String(n) } })}
+          onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.event && (
+        <EventSheet
+          key={`${sheet.event.tab}-${sheet.event.q || ''}`}
+          start={sheet.event}
+          list={eventList}
+          teamInfo={teamInfo}
+          eventCode={event.code}
+          now={now}
+          ranksAt={ranksAt}
+          pulled={eventList.length && eventDoc?.matches?.length ? eventDoc.syncedAt : 0}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </main>
   );
 }

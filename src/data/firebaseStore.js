@@ -1205,6 +1205,12 @@ export const firebaseStore = {
   subscribeMatches(cb, onError) {
     return onSnapshot(matchesCol, (snap) => cb(snap.docs.map(readDoc)), onError);
   },
+  // The event's full schedule (eventMatches/{event}): every match, both
+  // alliances, scores. Saved by Pull from FTC Events; null until then.
+  subscribeEventMatches(event, cb, onError) {
+    if (!event) return cb(null), () => {};
+    return onSnapshot(doc(db, 'eventMatches', String(event).toUpperCase()), (snap) => cb(snap.exists() ? snap.data() : null), onError);
+  },
   // A changed label is a new id, so the old doc goes in the same write.
   saveMatch({ id, ...data }, actor, oldId = null) {
     const batch = writeBatch(db);

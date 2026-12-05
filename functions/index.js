@@ -45,6 +45,7 @@ import {
   alreadyAlerted,
   competitionOnFor,
   fromSchedule,
+  eventMatchOf,
   zonedMs as eventMs,
   queueAlertText,
   queueAlertsDue,
@@ -2657,14 +2658,15 @@ export const ftcEvents = onCall(
     const info = (await ftcGet(`/${season}/events?eventCode=${event}`, auth))?.events?.[0];
     if (!info) return { error: `FTC Events has no event ${event} in the ${season} season. Check the code.` };
     const tz = String(info.timezone || '') || 'America/New_York';
-    const team = `teamNumber=${TEAM_NUMBER}`;
     const [qual, playoff, qualScores, playoffScores, rankings] = await Promise.all([
       // Every qualification match (not just ours): their times let "the
       // field is on match 14" work out how far behind it's running.
       ftcGet(`/${season}/schedule/${event}?tournamentLevel=qual`, auth),
-      ftcGet(`/${season}/schedule/${event}?tournamentLevel=playoff&${team}`, auth),
-      ftcGet(`/${season}/matches/${event}?tournamentLevel=qual&${team}`, auth),
-      ftcGet(`/${season}/matches/${event}?tournamentLevel=playoff&${team}`, auth),
+      // Everyone's playoffs and scores too: the event's full schedule (all
+      // matches, who's in them, the scores) is saved for the pit screen.
+      ftcGet(`/${season}/schedule/${event}?tournamentLevel=playoff`, auth),
+      ftcGet(`/${season}/matches/${event}?tournamentLevel=qual`, auth),
+      ftcGet(`/${season}/matches/${event}?tournamentLevel=playoff`, auth),
       ftcGet(`/${season}/rankings/${event}`, auth),
     ]);
     const found = [...(qual?.schedule || []), ...(playoff?.schedule || [])].map((e) => fromSchedule(e, event, tz)).filter(Boolean);
@@ -2695,6 +2697,29 @@ export const ftcEvents = onCall(
       { compEvent: { code: event, name, tz }, compRank: rank, compSyncedAt: now, compSchedule: { event, times } },
       { mergeFields: ['compEvent', 'compRank', 'compSyncedAt', 'compSchedule'] },
     );
+    // The whole event: every match (teams, time, score) on one doc...
+    const all = [...(qual?.schedule || []), ...(playoff?.schedule || [])]
+      .slice(0, 600)
+      .map((e) => {
+        const m = eventMatchOf(e, tz);
+        return { ...m, score: scores.get(m.label) || null };
+      })
+      .filter((m) => m.number > 0);
+    batch.set(db.doc(`eventMatches/${event}`), { event, matches: all, syncedAt: now });
+    // ...and everyone's place, onto the Scout page's teams (as its own pull does).
+    const ranked = (rankings?.rankings || []).map((r) => ({ ...rankingFromApi(r), name: String(r.teamName || '').slice(0, 80) })).filter((r) => r.number);
+    if (ranked.length) {
+      const old = new Map((await db.collection('scoutTeams').get()).docs.map((d) => [d.id, d.data()]));
+      for (const r of ranked.slice(0, 300)) {
+        const was = old.get(String(r.number));
+        batch.set(
+          db.doc(`scoutTeams/${r.number}`),
+          { number: r.number, event, rank: r.rank, syncedAt: now, ...(r.name && !was?.nameHand ? { name: r.name } : {}), ...(was ? {} : { source: 'api' }) },
+          { merge: true },
+        );
+      }
+      batch.set(db.doc('settings/team'), { scoutSyncedAt: now }, { merge: true });
+    }
     await batch.commit();
     return {
       ok: true,

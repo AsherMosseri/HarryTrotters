@@ -1423,7 +1423,7 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
    Read from a meter away on a phone: the next match and the queue countdown
    in big monospace numbers, checklist rows and number keys sized for a
    thumb in a hurry. Alliance colors are FTC red and blue. */
-.pit-mode { --red: #e5484d; --blue: #2f6fde; }
+.pit-mode, .pm-sheet { --red: #e5484d; --blue: #2f6fde; }
 .pm-band { min-height: 0; padding: 20px 22px 18px 26px; }
 /* A stripe in our alliance color down the left edge of the band. */
 .pm-band::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: transparent; }
@@ -1583,6 +1583,40 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .pm-leave-steps li.pm-leave-if { color: var(--muted); font-style: italic; }
 .pm-leave-mins { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .pm-leave-mins .mf-field { justify-content: flex-end; }
+
+/* Who's in a match, and the whole event (rankings, all matches) */
+.pm-sheet { max-width: 640px; margin: 0 auto; }
+.pm-event { min-height: min(80dvh, 720px); }
+.pm-event-btn { align-self: flex-start; margin-top: 12px; }
+.pm-side h3 { margin: 4px 0 6px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.06em; }
+.pm-side.red h3 { color: var(--red); }
+.pm-side.blue h3 { color: var(--blue); }
+.pm-side-score { margin-left: auto; font-size: 20px; color: var(--text); }
+.pm-us { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 750; letter-spacing: 0.04em; text-transform: uppercase; background: var(--accent-soft); color: var(--accent); margin-left: 6px; }
+.pm-teams-list, .pm-ranks, .pm-em-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pm-team, .pm-rank-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.pm-side.red .pm-team { border-left: 4px solid var(--red); }
+.pm-side.blue .pm-team { border-left: 4px solid var(--blue); }
+.pm-team.us, .pm-rank-row.us { background: var(--accent-soft); border-color: var(--accent); }
+.pm-team-rank { flex: none; min-width: 44px; font-size: 20px; font-weight: 750; letter-spacing: -0.03em; }
+.pm-team-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pm-team-name { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-team .icon { flex: none; color: var(--muted); }
+.pm-event-bar { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 52px; z-index: 2; background: var(--surface); padding-bottom: 6px; }
+.pm-event-bar .sc-search { width: 100%; flex: none; }
+.pm-em { display: grid; grid-template-columns: 46px 64px 1fr; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); }
+.pm-em.ours { border-color: var(--accent); background: var(--accent-soft); }
+.pm-em.past { opacity: 0.72; }
+.pm-em-label { font-weight: 750; font-size: 15px; }
+.pm-em-time { font-size: 13px; display: flex; flex-direction: column; line-height: 1.25; }
+.pm-em-sides { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pm-em-side { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-left: 8px; border-left: 3px solid; font-size: 14px; }
+.pm-em-side.red { border-color: var(--red); }
+.pm-em-side.blue { border-color: var(--blue); }
+.pm-em-side b { margin-left: auto; font-size: 14px; color: var(--muted); }
+.pm-em-side.won b { color: var(--text); }
+.pm-em-team.us { font-weight: 800; color: var(--accent); }
+.pm-em-team.hit { background: color-mix(in srgb, #ffb020 35%, transparent); border-radius: 4px; padding: 0 3px; }
 .pm-row-teams { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pm-row-score { font-size: 18px; font-weight: 700; display: flex; align-items: baseline; gap: 5px; }
 .pm-row-score small { font-size: 12px; font-weight: 750; padding: 1px 5px; border-radius: 4px; background: var(--surface-2); color: var(--muted); }

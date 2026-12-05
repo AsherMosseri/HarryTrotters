@@ -106,6 +106,40 @@ export function fromSchedule(entry, event, tz, team = TEAM_NUMBER) {
   };
 }
 
+// Any FTC Events schedule entry (ours or not) → one line of the event's
+// full schedule (eventMatches/{event}.matches): both alliances' team
+// numbers, the time, and the final score once it's played.
+export function eventMatchOf(entry, tz, score = null) {
+  const level = levelOf(entry.tournamentLevel);
+  const number = Number(entry.matchNumber) || 0;
+  const series = Number(entry.series) || 0;
+  const side = (c) => (entry.teams || []).filter((t) => allianceOf(t.station) === c).map((t) => Number(t.teamNumber)).filter((n) => n > 0).slice(0, 4);
+  return {
+    label: matchLabel(level, number, level === 'playoff' ? series : 0),
+    level,
+    number: level === 'playoff' ? series * 10 + number : number,
+    time: zonedMs(entry.startTime, tz),
+    field: String(entry.field || '').slice(0, 8),
+    red: side('red'),
+    blue: side('blue'),
+    score: score || null,
+  };
+}
+
+// The event's matches a search finds: a team number ("32313", "#323"
+// matches from the start), part of a team's name, or a match ("Q14", "p3").
+export function searchEventMatches(list, query, names = new Map()) {
+  const text = String(query || '').trim().toLowerCase().replace(/^#/, '');
+  if (!text) return list || [];
+  const isLabel = /^[qp]\d/.test(text);
+  return (list || []).filter((m) => {
+    if (isLabel) return String(m.label || '').toLowerCase().startsWith(text);
+    return [...(m.red || []), ...(m.blue || [])].some(
+      (n) => String(n).startsWith(text) || (!/^\d+$/.test(text) && String(names.get(n) || '').toLowerCase().includes(text)),
+    );
+  });
+}
+
 // A played match from FTC Events: the label it belongs to and the final scores.
 export function scoreOf(m) {
   const level = levelOf(m.tournamentLevel);
