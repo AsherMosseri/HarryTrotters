@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS } from '../config.js';
-import { relTime, useEscape, useLocalStorage } from '../util.js';
+import { relTime, useEscape, useLocalStorage, useMedia } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
@@ -588,23 +588,26 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
   }, [wishes, f, actor.name, partsById]);
   const anyFilter = f.cats.length || f.status || f.priority || f.subteam || f.mine || f.q;
 
+  // Once per focus, as soon as that wish has loaded.
+  const focused = useRef(null);
   useEffect(() => {
-    if (!focus?.id) return;
+    if (!focus?.id || focused.current === focus.at) return;
     const w = wishes.find((x) => x.id === focus.id);
     if (!w) return;
+    focused.current = focus.at;
     setF({ ...NO_FILTERS, showClosed: CLOSED.includes(shownStatus(w, partsById)) });
     setFolded((x) => ({ ...x, [w.category]: false }));
     setFlashId(w.id);
-    const t = setTimeout(() => document.getElementById(`wish-${w.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
-    const t2 = setTimeout(() => setFlashId(null), 2000);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(t2);
-    };
-    // Only when a new focus comes in.
+    setTimeout(() => document.getElementById(`wish-${w.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
+    setTimeout(() => setFlashId(null), 2000);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focus?.at]);
+  }, [focus?.at, wishes]);
 
+  // Phones: search on its own line, the rest in one row that scrolls sideways.
+  const phone = useMedia('(max-width: 760px)');
+  const searchBox = (
+    <input className="search wish-search" type="search" placeholder="Search wishes…" value={f.q} onChange={(e) => set({ q: e.target.value })} aria-label="Search wishes" />
+  );
   const card = (w, showCat) => (
     <WishCard
       key={w.id}
@@ -654,8 +657,9 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         ))}
       </div>
 
+      {phone && searchBox}
       <div className="wish-filters">
-        <input className="search" type="search" placeholder="Search wishes…" value={f.q} onChange={(e) => set({ q: e.target.value })} aria-label="Search wishes" />
+        {!phone && searchBox}
         <div className="segmented" role="group" aria-label="Layout">
           <button className={`plain-seg${layout === 'group' ? ' on' : ''}`} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
             By category

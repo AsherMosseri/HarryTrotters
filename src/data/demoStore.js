@@ -832,6 +832,7 @@ if (!state.wishSeeded) {
     createdAt: now - ago * h,
     updatedAt: now - ago * h,
     ...extra,
+    url: wishlist.normalizeUrl(extra.url),
   });
   const moved = (status, by, agoH, reason = '') => ({ status, statusBy: by, statusAt: now - agoH * h, reason });
   const servo = (state.parts || []).find((p) => /Smart Robot Servo/.test(p.name));

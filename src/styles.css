@@ -754,7 +754,18 @@ button.wish-name:hover { color: var(--accent); }
 .wish-cat-add { align-self: flex-start; margin-bottom: 12px; }
 .tiny-link { padding: 0; font-size: inherit; font-weight: 600; }
 @media (max-width: 760px) {
-  .wish-filters .search { flex: 1 1 100%; max-width: none; }
+  /* Phones: the chips and the filters each scroll sideways in one row (inside the row, not the page). */
+  .wish-cats, .wish-filters {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px 2px;
+  }
+  .wish-cats::-webkit-scrollbar, .wish-filters::-webkit-scrollbar { display: none; }
+  .wish-cats > *, .wish-filters > * { flex: none; }
+  .wish-filters .chip { white-space: nowrap; }
+  .wish-search { width: 100%; max-width: none; margin-bottom: 8px; }
+  .wish-swatches { gap: 4px; }
+  .wish-swatch { width: 22px; height: 22px; }
+  .wish-cat-line { gap: 2px; }
+  .wish-cat-line .icon-btn { width: 30px; }
   .wish-card { padding: 10px; gap: 10px; }
   .wish-photo { width: 52px; height: 52px; }
 }
