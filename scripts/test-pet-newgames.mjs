@@ -1,6 +1,9 @@
 // Pet Stack, Pet Catch and Pet Putt (3.6):
-// - Each game's difficulties step up, and Infinite ramps from Easy to past
-//   Impossible; the same seed plays the same.
+// - Each game's difficulties step up, and Infinite ramps from Easy on into
+//   Nightmare (3.9) and past it; the same seed plays the same.
+// - Nightmare: a lot harder than Impossible in each game, and still beaten:
+//   a perfect-timing Stack player stacks 300 with no cuts, the Catch
+//   autopilot gets through, and the exact Putt solver sinks every hole in par.
 // - Pet Stack: cuts and perfect drops; a player who's off by up to 50 ms
 //   stacks a decent tower at every difficulty (Impossible included); a part
 //   can't be dropped faster than the server allows.
@@ -22,7 +25,7 @@ import * as Pu from '../src/petgames/putt.js';
 import { rng } from '../src/petgames/hop.js';
 import { STACK_INF_STEP, STACK_LOCK, STACK_MODES, STACK_SEC, stackMax, stackRules } from '../functions/shared/petStack.js';
 import { CATCH_MODES, CATCH_WAVES, HEARTS, PART_POINTS, catchMax, catchRules } from '../functions/shared/petCatch.js';
-import { BALL_R, PUTT_COUNT, PUTT_HOLES, PUTT_INF_SPARE, PUTT_MODES, buildPuttInf, puttInfMax, puttLimit, puttRules, spareAfter } from '../functions/shared/petPutt.js';
+import { BALL_R, PUTT_COUNT, PUTT_HOLES, PUTT_INF_SPARE, PUTT_MODES, PUTT_PARS_V1, buildPuttInf, puttInfMax, puttLimit, puttRules, spareAfter } from '../functions/shared/petPutt.js';
 import { DIFFS, INFINITE, MODES, MODE_LINES, modeLine } from '../functions/shared/petModes.js';
 import * as S from '../functions/shared/petgames.js';
 
@@ -61,7 +64,11 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
   ok(Math.abs(i5.speedNow - STACK_MODES.impossible.speedMax) < 1e-9 || Math.abs(i5.speed - STACK_MODES.impossible.speed) < 1e-9, 'Stack Infinite: reaches Impossible');
   let ramps = true;
   for (let h = 1; h < 200; h++) if (stackRules(INFINITE, h).speedNow < stackRules(INFINITE, h - 1).speedNow - 1e-9 || stackRules(INFINITE, h).tol > stackRules(INFINITE, h - 1).tol + 1e-9) ramps = false;
-  ok(ramps && stackRules(INFINITE, 999).speedNow > STACK_MODES.impossible.speedMax, 'Stack Infinite: never gets easier, and goes past Impossible');
+  ok(ramps && stackRules(INFINITE, 999).speedNow > STACK_MODES.nightmare.speedMax, 'Stack Infinite: never gets easier, and goes past Nightmare');
+  const i6 = stackRules(INFINITE, STACK_INF_STEP * 6);
+  ok(Math.abs(i6.speedNow - STACK_MODES.nightmare.speedMax) < 1e-9 && i6.wobble === STACK_MODES.nightmare.wobble && i6.grow === 0, 'Stack Infinite: reaches Nightmare (its top speed, the wobble, no growing back)');
+  const [si, sn] = [STACK_MODES.impossible, STACK_MODES.nightmare];
+  ok(sn.speed >= si.speed * 1.2 && sn.tol < si.tol * 0.8 && sn.width <= si.width * 0.8 && sn.grow === 0 && sn.wobble > 0 && DIFFS.every((m) => m === 'nightmare' || !STACK_MODES[m].wobble), `Stack Nightmare: a lot faster (${sn.speed} vs ${si.speed}), a smaller window, a narrower start, no regrow, and only it wobbles`);
   // A cut: the part is as wide as what stayed on; a perfect drop keeps it all.
   const g = St.newStack({ seed: 7, mode: 'normal' });
   const w0 = St.topOf(g).w;
@@ -99,7 +106,7 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
     return g;
   };
   const avg = {};
-  const NEED = { easy: 150, normal: 60, hard: 35, harder: 20, wayharder: 14, impossible: 9 };
+  const NEED = { easy: 150, normal: 60, hard: 35, harder: 20, wayharder: 14, impossible: 9, nightmare: 4 };
   for (const mode of DIFFS) {
     const scores = [1, 2, 3, 4, 5].map((s) => play(mode, s).score);
     avg[mode] = scores.reduce((a, b) => a + b, 0) / scores.length;
@@ -108,6 +115,18 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
   ok(DIFFS.every((m, i) => i === 0 || avg[m] < avg[DIFFS[i - 1]]), `Stack: the same player does worse at each step up (${DIFFS.map((m) => avg[m].toFixed(0)).join(', ')})`);
   const inf = [1, 2, 3].map((s) => play(INFINITE, s, 0.05, 999));
   ok(inf.every((g) => g.score >= 25 && g.status === 'over'), `Stack Infinite: the same player gets well up, and it ends (${inf.map((g) => g.score).join(', ')})`);
+  // Nightmare can be beaten: a player with perfect timing (drops on the step
+  // the part is nearest the spot, speed changes and all) stacks 300, no cuts.
+  for (const seed of [1, 2, 3]) {
+    const g = St.newStack({ seed, mode: 'nightmare' });
+    let cuts = 0;
+    for (let i = 0; g.status !== 'over' && g.score < 300 && i < 120 * 4000; i++) {
+      const d = perfectDrop(g);
+      St.step(g, d);
+      if (d && g.last && !g.last.perfect) cuts++;
+    }
+    ok(g.score >= 300 && g.status !== 'over' && cuts === 0, `Stack nightmare: perfect timing stacks 300 with no cuts (seed ${seed}: ${g.score}, ${cuts} cut)`);
+  }
   // Same seed and taps: the same tower.
   const a = play('impossible', 42);
   const b = play('impossible', 42);
@@ -130,6 +149,25 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
   }
 }
 
+// A perfect Stack player: drops on the step where the part will be nearest
+// the top (the part moves, then lands, in the same step).
+function perfectDrop(g) {
+  const p = g.piece;
+  if (!p || g.status !== 'go' && g.status !== 'ready') return false;
+  const t = St.topOf(g);
+  const next = (q) => {
+    const age = q.age + St.DT;
+    let x = q.x + q.dir * St.speedOf(q, age) * St.DT;
+    let dir = q.dir;
+    if (x > St.W / 2 + St.RANGE) [x, dir] = [2 * (St.W / 2 + St.RANGE) - x, -1];
+    if (x < St.W / 2 - St.RANGE) [x, dir] = [2 * (St.W / 2 - St.RANGE) - x, 1];
+    return { ...q, x, dir, age };
+  };
+  const a = next(p);
+  const b = next(a);
+  return a.age >= STACK_LOCK && Math.abs(a.x - t.x) < 3 && Math.abs(a.x - t.x) <= Math.abs(b.x - t.x);
+}
+
 // ---------- Pet Catch ----------
 {
   const R = DIFFS.map((m) => CATCH_MODES[m]);
@@ -139,7 +177,9 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
     if (!(b.fall > a.fall && b.rate > a.rate && b.hazard > a.hazard && b.bin < a.bin && b.spark >= a.spark && b.pet >= a.pet)) up = false;
   }
   ok(up, 'Catch: each difficulty drops things faster and more often, with more hazards and a smaller bin');
-  ok(CATCH_MODES.easy.miss === 'none' && CATCH_MODES.normal.miss === 'combo' && CATCH_MODES.hard.miss === 'combo' && ['harder', 'wayharder', 'impossible'].every((m) => CATCH_MODES[m].miss === 'heart'), 'Catch: a miss costs nothing at Easy, the streak at Normal and Hard, a heart from Harder up');
+  ok(CATCH_MODES.easy.miss === 'none' && CATCH_MODES.normal.miss === 'combo' && CATCH_MODES.hard.miss === 'combo' && ['harder', 'wayharder', 'impossible', 'nightmare'].every((m) => CATCH_MODES[m].miss === 'heart'), 'Catch: a miss costs nothing at Easy, the streak at Normal and Hard, a heart from Harder up');
+  const [ci, cn] = [CATCH_MODES.impossible, CATCH_MODES.nightmare];
+  ok(cn.fall >= ci.fall * 1.25 && cn.rate >= ci.rate * 1.2 && cn.bin <= ci.bin * 0.85 && cn.hazard > ci.hazard && cn.fake > 0 && DIFFS.every((m) => m === 'nightmare' || !CATCH_MODES[m].fake), `Catch Nightmare: a lot faster falls (${cn.fall} vs ${ci.fall}), more parts, a smaller bin, more hazards, and fake gold only here`);
   ok(PART_POINTS.golden > Math.max(PART_POINTS.bolt, PART_POINTS.gear, PART_POINTS.wheel, PART_POINTS.battery), 'Catch: a golden gear is worth the most');
   const i0 = catchRules(INFINITE, 0);
   ok(i0.rateNow === CATCH_MODES.easy.rate && i0.fall === CATCH_MODES.easy.fall && i0.miss === 'none', 'Catch Infinite: wave 1 is Easy');
@@ -149,7 +189,7 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
     const b = catchRules(INFINITE, w);
     if (b.rateNow < a.rateNow - 1e-9 || b.fall < a.fall - 1e-9 || b.bin > a.bin + 1e-9) ramps = false;
   }
-  ok(ramps && catchRules(INFINITE, 30).rateNow > CATCH_MODES.impossible.rate, 'Catch Infinite: every wave is at least as hard as the last, and it goes past Impossible');
+  ok(ramps && catchRules(INFINITE, 30).rateNow > CATCH_MODES.nightmare.rate && catchRules(INFINITE, 30).fake === CATCH_MODES.nightmare.fake, 'Catch Infinite: every wave is at least as hard as the last, and it goes on past Nightmare (fakes too)');
   // Fair waves: each part in reach of the one before; hazards off the way.
   let fair = true;
   let why = '';
@@ -223,6 +263,20 @@ ok(NEW.every((g) => S.GAMES.includes(g)), 'Scores: the new games are pet games')
   ok(n.seen.miss > 3 && !n.seen.heart && n.seen.broke === n.seen.miss, `Catch Normal: a missed part breaks the streak, no heart (${n.seen.miss} missed)`);
   const h = still('harder', 60);
   ok(h.seen.heart >= 1 && h.g.status === 'over' && h.g.hearts === 0, `Catch Harder: a missed part costs a heart (${h.seen.heart} of ${h.seen.miss}), and standing still runs out`);
+  // Nightmare: fake gold gears fall (a hazard), and catching one costs a heart.
+  {
+    const kinds = new Set();
+    for (const seed of [1, 2, 3]) for (let w = 0; w < CATCH_WAVES; w++) planOf(seed, 'nightmare', w).forEach((it) => kinds.add(it.kind));
+    ok(kinds.has('fake') && planOf(1, 'nightmare', 2).filter((it) => it.kind === 'fake').every((it) => it.hazard), 'Catch Nightmare: fake gold gears fall, as hazards');
+    const g = Ca.newCatch({ seed: 5, mode: 'nightmare' });
+    let zapped = null;
+    for (let i = 0; i < 120 * 200 && !zapped && (g.status === 'go' || g.status === 'ready'); i++) {
+      const fake = g.items?.find((it) => it.kind === 'fake');
+      Ca.step(g, g.status === 'ready' ? { go: true } : fake ? { target: fake.x } : Ca.botInput(g));
+      zapped = g.events.find((e) => e.at === g.t && e.type === 'zap' && e.fake) || null;
+    }
+    ok(!!zapped, 'Catch Nightmare: catching a fake gold gear is a zap (a heart)');
+  }
   const inf = [1, 2, 3].map((s) => play(INFINITE, s, Ca.botInput, 900));
   ok(inf.every((g) => g.status === 'over' && g.wave >= 6), `Catch Infinite: the autopilot gets past wave 6, and it ends (${inf.map((g) => `wave ${g.wave + 1}: ${g.score}`).join(', ')})`);
   ok(inf.every((g) => g.score <= catchMax(INFINITE, Math.round(g.t * 1000))), 'Catch Infinite: every score fits the server check');
@@ -244,6 +298,10 @@ function planOf(seed, mode, wave) {
 {
   ok(PUTT_HOLES.length === 18 && PUTT_COUNT === 18 && PUTT_HOLES.every((h, i) => h.id === i + 1), 'Putt: 18 holes, numbered in order');
   ok(new Set(PUTT_HOLES.map((h) => h.name)).size === 18 && PUTT_HOLES.every((h) => h.par >= 2 && h.par <= 5 && h.tip), 'Putt: each hole has its own name, a par of 2 to 5 and a tip');
+  // 3.9: par is what a careful player takes (1 or 2 on every hole): par 2.
+  ok(PUTT_HOLES.every((h) => h.par === 2) && PUTT_PARS_V1.reduce((a, b) => a + b, 0) === 43, 'Putt: every hole is par 2 now (36, was 43)');
+  const [pi, pn] = [PUTT_MODES.impossible, PUTT_MODES.nightmare];
+  ok(pn.guide === 0 && pn.cupR <= pi.cupR * 0.9 && pn.capture < pi.capture && pn.mu < pi.mu && pn.move > pi.move && PUTT_HOLES.every((h) => puttLimit(h.par, 'nightmare') === h.par), `Putt Nightmare: no guide, a smaller cup (${pn.cupR} vs ${pi.cupR}), a faster green, faster parts, and par is the most`);
   ok(PUTT_HOLES.every((h) => h.where === 'lab' || h.where === 'field'), 'Putt: every hole is in the lab or at the field');
   const R = DIFFS.map((m) => PUTT_MODES[m]);
   let up = true;
@@ -337,12 +395,16 @@ if (!QUICK) {
     const res = PUTT_HOLES.map((h) => [h, solve(h, mode)]);
     const badOnes = res.filter(([h, r]) => r.strokes > h.par + 2 || r.strokes > r.limit);
     ok(!badOnes.length, `Putt ${mode}: the solver sinks every hole within par + 2 and the limit (${res.map(([h, r]) => r.strokes).join(' ')}${badOnes.length ? `; not: ${badOnes.map(([h]) => h.id).join(', ')}` : ''})`);
+    if (mode === 'nightmare') ok(res.every(([h, r]) => r.strokes <= h.par), `Putt nightmare: the exact solver sinks every hole in par or better (${res.map(([, r]) => r.strokes).join(' ')})`);
   }
   for (const mode of ['normal', 'impossible']) {
     const res = PUTT_HOLES.map((h) => [h, solve(h, mode, { careful: true })]);
     const badOnes = res.filter(([h, r]) => r.strokes > h.par + 2 || r.strokes > r.limit);
     ok(!badOnes.length, `Putt ${mode}: a careful solver (any putt off by 1.5° or 4% power still works) sinks every hole within par + 2 (${res.map(([h, r]) => r.strokes).join(' ')})`);
-    console.log(`  (careful at ${mode}: ${res.reduce((n, [, r]) => n + r.strokes, 0)} strokes for a par of ${PUTT_HOLES.reduce((n, h) => n + h.par, 0)})`);
+    const total = res.reduce((n, [, r]) => n + r.strokes, 0);
+    const par = PUTT_HOLES.reduce((n, h) => n + h.par, 0);
+    ok(res.every(([h, r]) => r.strokes <= h.par) && par - total <= 12, `Putt ${mode}: par is a real target: the careful solver makes par on every hole, but beats it by only ${par - total} (12 at most)`);
+    console.log(`  (careful at ${mode}: ${total} strokes for a par of ${par})`);
   }
   console.log(`  (Putt solver runs: ${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 }
@@ -359,7 +421,7 @@ if (!QUICK) {
     const b = puttRules(INFINITE, k);
     if (b.cupR > a.cupR + 1e-9 || b.guide > a.guide + 1e-9 || b.mu > a.mu + 1e-9 || b.move < a.move - 1e-9) ramps = false;
   }
-  ok(ramps && puttRules(INFINITE, 0).cupR === PUTT_MODES.easy.cupR && puttRules(INFINITE, 40).cupR < PUTT_MODES.impossible.cupR, 'Putt Infinite: starts at Easy and gets harder every hole, past Impossible');
+  ok(ramps && puttRules(INFINITE, 0).cupR === PUTT_MODES.easy.cupR && puttRules(INFINITE, 40).cupR < PUTT_MODES.nightmare.cupR && puttRules(INFINITE, 40).guide === 0, 'Putt Infinite: starts at Easy and gets harder every hole, on past Nightmare');
   const things = (k) => [0, 1, 2, 3, 4, 5, 6, 7].map((s) => buildPuttInf(s + 1, k)).reduce((n, h) => n + h.posts.length + h.zones.length + h.carts.length + h.spinners.length, 0);
   ok(things(20) > things(0), `Putt Infinite: more in the way further on (${things(0)} → ${things(20)} over 8 courses)`);
   ok(spareAfter(PUTT_INF_SPARE, 3, 2) === PUTT_INF_SPARE + 1 && spareAfter(PUTT_INF_SPARE, 3, 5) === PUTT_INF_SPARE - 2 && puttLimit(3, INFINITE, 2) === 5, 'Putt Infinite: a birdie adds a spare stroke, a bogey takes one, a hole can take par + spare');
@@ -448,6 +510,14 @@ if (!QUICK) {
   );
   ok(m.stack.hard.best === 14 && !m.stack.nope && m.catch.easy.best === 70 && m.putt.normal['1'] === 2 && m.putt.normal['2'] === 2 && !m.putt.normal['40'] && !m.putt.normal['3'] && m.inf.catch.best === 300, 'mergeBests: the best of both, and nothing out of range');
   ok(S.puttCleared(m.putt.normal) === 2 && S.bestsAt(m, 'stack', 'hard').best === 14 && S.bestsAt(m, 'catch', 'harder') === null, 'mergeBests: holes in a row, bests at a difficulty');
+  // 3.9's par 2: a best made under the old par (6 on hole 7 at Hard, its old
+  // limit) still counts, and keeps the holes after it open; a new 6 is out.
+  {
+    const kept = S.mergeBests({ putt: { hard: { 7: 6, 8: 7 }, nightmare: { 1: 2, 2: 3 } } });
+    ok(kept.putt.hard['7'] === 6 && kept.putt.hard['8'] === undefined, 'Putt: a best from before the par change still counts (within its old limit)');
+    ok(bad(S.cleanScore({ game: 'putt', mode: 'hard', level: 7, value: 6 })) && !bad(S.cleanScore({ game: 'putt', mode: 'hard', level: 7, value: 5 })), 'Putt: a new score keeps to the new limit');
+    ok(kept.putt.nightmare['1'] === 2 && kept.putt.nightmare['2'] === undefined, 'Putt Nightmare: par is the most');
+  }
   let threw = false;
   try {
     S.mergeBests({ stack: 5, catch: { easy: null }, putt: { normal: null, hard: 'x', easy: { 1: { s: 'a' } } } });
@@ -460,7 +530,10 @@ if (!QUICK) {
     { person: 'A', stack: { normal: { best: 20, ms: 40000, at: 5 } }, putt: { normal: { 1: { s: 2, at: 1 }, 2: { s: 3, at: 2 } } }, inf: { putt: { best: 4, ms: 50000, at: 1 } } },
     { person: 'B', stack: { normal: { best: 25, ms: 50000, at: 6 }, hard: { best: 9, ms: 30000, at: 6 } }, putt: { normal: { 1: { s: 3, at: 1 }, 2: { s: 3, at: 2 }, 4: { s: 1, at: 3 } } } },
     { person: 'C', catch: { normal: { best: 700, ms: 60000, at: 1 } }, putt: { normal: { 1: { s: 2, at: 1 }, 2: { s: 2, at: 2 } } }, inf: { putt: { best: 7, ms: 80000, at: 1 } } },
+    { person: 'D', stack: { nightmare: { best: 11, ms: 30000, at: 7 } }, catch: { nightmare: { best: 900, ms: 60000, at: 7 } }, putt: { nightmare: { 1: { s: 1, at: 1 }, 2: { s: 2, at: 2 } } } },
   ];
+  ok(S.boardOf(docs, 'stack', { mode: 'nightmare' }).map((r) => `${r.name}${r.best}`).join() === 'D11' && S.boardOf(docs, 'catch', { mode: 'nightmare' }).map((r) => r.name).join() === 'D', 'Board: Stack and Catch Nightmare, their own boards');
+  ok(S.boardOf(docs, 'putt', { mode: 'nightmare' }).map((r) => `${r.name}${r.cleared}:${r.total}`).join() === 'D2:3' && !S.boardOf(docs, 'putt', { mode: 'normal' }).some((r) => r.name === 'D'), 'Board: Putt Nightmare, its own board');
   const sb = S.boardOf(docs, 'stack', { mode: 'normal' });
   ok(sb.map((r) => r.name).join() === 'B,A' && sb[0].best === 25, 'Board: Stack, highest first');
   ok(S.boardOf(docs, 'stack', { mode: 'hard' }).map((r) => r.name).join() === 'B', 'Board: Stack, per difficulty');

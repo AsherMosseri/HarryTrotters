@@ -1095,12 +1095,14 @@ function seedMarket() {
         ...jam(61, 0.84, 3600000, JAM_GEN),
         ...jam(71, 0.79, 2 * 3600000, JAM_GEN),
         ...jam(81, 0.95, day, JAM_GEN),
+        // 3.9's Nightmare (Bench Warmup).
+        ...jam(16, 0.58, 1800000, JAM_GEN),
       },
       run: { ...beat('run', 11, 0.96, day), ...beat('run', 61, 0.81, 3600000), ...beat('run', 82, 0.9, 2 * 3600000) },
       pads: { ...beat('pads', 11, 0.93, day), ...beat('pads', 21, 0.88, day), ...beat('pads', 91, 0.97, 3600000) },
       drums: { ...beat('drums', 61, 0.86, 3600000), ...beat('drums', 71, 0.74, 1800000), ...beat('drums', 21, 0.91, day) },
       // The difficulties and Infinite (3.5).
-      hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },
+      hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 }, nightmare: { best: 3, at: now - 1800000 } },
       rallyBy: { hard: { 1: lap(8650, day), 2: lap(13400, day) } },
       inf: {
         hop: { best: 41, ms: 52000, at: now - day },
@@ -1110,9 +1112,9 @@ function seedMarket() {
         catch: { best: 9450, ms: 142000, seed: 3131, at: now - 2 * 3600000 },
         putt: { best: 7, ms: 236000, seed: 9001, at: now - day },
       },
-      stack: { normal: run(64, 58, day), hard: run(37, 41, day), harder: run(22, 30, 3600000), impossible: run(9, 16, 3600000) },
+      stack: { normal: run(64, 58, day), hard: run(37, 41, day), harder: run(22, 30, 3600000), impossible: run(9, 16, 3600000), nightmare: run(6, 13, 1800000) },
       catch: { normal: run(3120, 79, day), hard: run(2860, 79, 2 * 3600000), wayharder: run(1940, 52, 3600000) },
-      putt: { normal: holes([2, 3, 2, 2, 3, 2, 3, 4, 3], day), hard: holes([2, 3, 3, 2], 3600000), impossible: holes([3], 1800000) },
+      putt: { normal: holes([2, 3, 2, 2, 3, 2, 3, 4, 3], day), hard: holes([2, 3, 3, 2], 3600000), impossible: holes([3], 1800000), nightmare: holes([2], 900000) },
     },
     {
       id: 'sophia-bermudez',
@@ -1133,7 +1135,7 @@ function seedMarket() {
       },
       run: { ...beat('run', 11, 0.99, day), ...beat('run', 91, 0.94, 3600000), ...beat('run', 61, 0.77, 1800000) },
       pads: { ...beat('pads', 11, 0.9, day), ...beat('pads', 81, 0.92, 3600000) },
-      drums: { ...beat('drums', 21, 0.95, day), ...beat('drums', 61, 0.89, 3600000), ...beat('drums', 92, 0.83, 3600000) },
+      drums: { ...beat('drums', 21, 0.95, day), ...beat('drums', 61, 0.89, 3600000), ...beat('drums', 92, 0.83, 3600000), ...beat('drums', 16, 0.71, 1800000) },
       hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
       rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
       inf: {
@@ -1142,8 +1144,8 @@ function seedMarket() {
         stack: { best: 71, ms: 83000, at: now - day },
         putt: { best: 11, ms: 402000, seed: 515, at: now - 3 * 3600000 },
       },
-      stack: { easy: run(132, 96, 2 * day), normal: run(88, 74, day), hard: run(41, 44, 5 * 3600000), wayharder: run(15, 22, 3600000) },
-      catch: { easy: run(2480, 79, 2 * day), normal: run(3390, 79, day), harder: run(3710, 79, 3600000), impossible: run(1260, 35, 1800000) },
+      stack: { easy: run(132, 96, 2 * day), normal: run(88, 74, day), hard: run(41, 44, 5 * 3600000), wayharder: run(15, 22, 3600000), nightmare: run(4, 9, 3600000) },
+      catch: { easy: run(2480, 79, 2 * day), normal: run(3390, 79, day), harder: run(3710, 79, 3600000), impossible: run(1260, 35, 1800000), nightmare: run(780, 24, 1800000) },
       putt: { easy: holes([2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 3, 3, 3, 2, 2, 3], 2 * day), normal: holes([2, 2, 3, 2, 2, 3], day), wayharder: holes([3, 3], 3600000) },
     },
     {
