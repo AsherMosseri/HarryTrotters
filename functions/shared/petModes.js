@@ -60,10 +60,10 @@ export const MODE_LINES = {
   jam: {
     easy: 'The main notes of the tune, far apart. Learn the song.',
     normal: 'The whole tune, with the long notes held.',
-    hard: 'Every note of the tune, and doubles where the music hits.',
-    harder: 'The drums join in between the tune’s notes. The notes come faster.',
-    wayharder: 'The bass line too, drum taps while you hold, and misses cost more.',
-    impossible: 'The whole band at once: hats, drum rolls, chords and tight timing. Brutal, but it can be beaten.',
+    hard: 'Every note of the tune, plus grace notes and short runs on the beat.',
+    harder: 'Faster singing: runs, trills and a few two-note harmonies.',
+    wayharder: 'Quick runs and trills all the way through, and misses cost more.',
+    impossible: 'The fastest runs and trills, harmonies on the big hits and tight timing. Brutal, but it can be beaten.',
     infinite: 'One endless song through every style, faster and busier until you run out of breath.',
   },
   // 3.6

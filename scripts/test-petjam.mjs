@@ -1,9 +1,10 @@
 // Pet Jam (3.4), the rhythm sing-off in the pet games:
 // - Songs: at least five, each with its own tempo, key, drums, bass and a
 //   melody where both singers take turns.
-// - Charts: made from the melody, the same every time, notes on the song's
-//   beat grid at each difficulty, lanes 0-3, holds that end before the next
-//   note in their lane, Easy ≤ Normal ≤ Hard.
+// - Charts (3.7): what each singer sings, the same every time, notes on the
+//   song's beat grid at each difficulty, lanes 0-3 from the tune's pitches,
+//   holds that end before the next note in their lane, strictly harder from
+//   Easy to Impossible, and how intentional they are (scripts/jam-metrics.mjs).
 // - Judging: the timing windows, combo, accuracy, score, health, grades,
 //   hold notes (held, let go early, missed), ghost tapping, the rival's turns,
 //   practice speed.
@@ -20,6 +21,7 @@ import * as K from '../src/petgames/jamSettings.js';
 import * as I from '../functions/shared/petjamInf.js';
 import { MODE_BLURBS, modeLine } from '../functions/shared/petModes.js';
 import { createHash } from 'node:crypto';
+import { allMetrics, backKind, metricsText, sequenceMetrics } from './jam-metrics.mjs';
 
 const SONGS_BY_ID = Object.fromEntries(J.SONGS.map((s) => [s.id, s]));
 
@@ -75,21 +77,21 @@ ok(threw, 'parse: a bad token is an error, not a silent note');
 const fresh = await import(`../functions/shared/petjam.js?again=${Date.now()}`);
 ok(J.DIFFS.join() === 'easy,normal,hard,harder,wayharder,impossible', 'the six shared difficulties, in order');
 ok(J.DIFF_NAMES.wayharder === 'Way harder' && J.DIFF_NAMES.easy === 'Easy', 'difficulty names');
-// The 3.5 charts (a hash of each one's notes): 3.6 charts every song again
-// from its music, so each one changed (and JAM_KEPT, the charts still the
-// same as before, is empty).
-const CHARTS_35 = {
-  10: '8a03dbf03ddd', 11: '1df087d36511', 12: 'fba5877458bd', 13: 'd39c17ecbe43', 14: '25fed347d256', 15: '744880cda238',
-  20: '52f462b0217e', 21: 'c971af0d2352', 22: '2281d05e7a01', 23: '2ea7a1ed2596', 24: 'befd18e8dd59', 25: 'dd63d26d6d4e',
-  30: 'e52a9bcd4a58', 31: 'e4468a5023db', 32: '37bb35ad40de', 33: 'c7e2478b6f42', 34: '294ecca90650', 35: '75f9e73fc522',
-  40: 'ccbf12a2b7f2', 41: 'b063fa3718bd', 42: '24ceeba59308', 43: '88f8714b883b', 44: 'c80a1f5e182d', 45: '36cacf76e53c',
-  50: '11dd3ec03dca', 51: 'f3c64539ef6a', 52: '8b55bd702467', 53: 'e7cee8820fcc', 54: '6c4f427a4fc0', 55: '7f67dbdef732',
+// The 3.6 charts (a hash of each one's notes): 3.7 charts what the singers
+// sing, so each one changed (and JAM_KEPT, the charts still the same as
+// before, is empty).
+const CHARTS_36 = {
+  10: '5289d1d8fb60', 11: '3ad5fa3c6e92', 12: '0c859451f163', 13: '8d99ba4c6113', 14: '3733b36b34d2', 15: '601c69474e96',
+  20: '65def286c434', 21: '730edd213c13', 22: 'bfc27389a53f', 23: 'ad8671dffd15', 24: '0039b9e68356', 25: 'ce628ddd68d3',
+  30: '055853b73c84', 31: 'cac7760c2351', 32: '39243b02c986', 33: 'db552a79450c', 34: 'fa05df2cfe4e', 35: 'f3d16d9e39b9',
+  40: '1fd0767b60f6', 41: '7be0ba0f7d44', 42: 'c7909213305a', 43: 'bcf3ce3a3e8c', 44: 'f5ba4dae96b4', 45: 'c2e354e7ec2f',
+  50: 'a705280a518f', 51: 'cad728839dd3', 52: '39492ce4428c', 53: 'fc5f423c8680', 54: 'ecf13c639179', 55: '2b875f33d382',
 };
 const hashOf = (c) => createHash('sha1').update(JSON.stringify(c.notes)).digest('hex').slice(0, 12);
 for (const lv of J.JAM_LEVELS) {
   const j = J.jamOfLevel(lv);
-  const same = hashOf(J.chartOf(j.song, j.diff)) === CHARTS_35[lv];
-  ok(same === lv in J.JAM_KEPT, `level ${lv}: ${same ? 'the same chart as 3.5, and kept' : 'a new chart, and marked as new'}`);
+  const same = hashOf(J.chartOf(j.song, j.diff)) === CHARTS_36[lv];
+  ok(same === lv in J.JAM_KEPT, `level ${lv}: ${same ? 'the same chart as 3.6, and kept' : 'a new chart, and marked as new'}`);
   ok(J.jamGenOf(lv) === (J.JAM_KEPT[lv] || J.JAM_GEN), `level ${lv}: its chart generation`);
 }
 
@@ -119,26 +121,32 @@ ok(
 const bassNotes = (s) => s.bass.replace(/[^RFO]/g, '').length;
 ok(bassNotes(J.SONGS.find((s) => s.boss)) > Math.max(...J.SONGS.filter((s) => !s.boss).map(bassNotes)), 'the boss song has the busiest bass');
 
-// What a chart's note stands for, at its step: the lead (the singer of that
-// block sings that pitch then) or a band part that plays then.
-const accentAt = (s, step, firstLead) => {
-  const ev = J.bandOf(s).filter((e) => e.step === step);
-  const has = (p) => ev.some((e) => e.part === p);
-  const newChord = step % 16 === 0 && step >= 16 && J.chordAt(s, step) !== J.chordAt(s, step - 16);
-  return has('crash') || (has('kick') && has('snare')) || (newChord && has('chord')) || step === firstLead;
+// What the singers sing (3.7): every note in a chart is a note its singer
+// sings. A tune note ('lead') is the written tune at that step; a touch is a
+// musical one: a pickup is a neighbor of the tune note it leads into, a run
+// steps through the scale from one tune note toward the next, a trill is the
+// note and the one above it, a note sung again keeps its pitch, a fall steps
+// down to a note of the chord, a harmony is a note of the chord on the side
+// of its lane.
+const SRCS = ['lead', 'pickup', 'pass', 'trill', 'split', 'fall', 'harmony'];
+const TOUCH_FROM = { pickup: 2, pass: 2, split: 2, trill: 3, fall: 3, harmony: 3 };
+const degreeOf = (s, midi) => {
+  for (let d = -21; d <= 42; d++) if (J.degreeToMidi(s, d) === midi) return d;
+  return null;
 };
+const between = (x, a, b) => x > Math.min(a, b) && x < Math.max(a, b);
 const table = [];
 const balance = [];
 const contour = { good: 0, all: 0 };
 const echoes = { same: 0, all: 0 };
+const kinds = Object.fromEntries(J.DIFFS.map((d) => [d, {}]));
 for (const s of J.SONGS) {
   const sps = J.stepSeconds(s);
   const L = J.layoutOf(s);
   const band = J.bandOf(s);
-  const heard = new Map();
-  for (const e of band) heard.set(`${e.step}:${e.part}`, e);
+  const drumAt = new Set(band.filter((e) => ['kick', 'snare', 'hat', 'open', 'tom'].includes(e.part)).map((e) => e.step));
   const sung = new Map(L.melody.map((n) => [`${n.who}:${n.step}`, n]));
-  const blockOf = (step) => L.blocks.filter((b) => b.start <= step).pop();
+  const blockOf = (step) => L.blocks.filter((b) => b.start <= step + 1e-9).pop();
   let prev = null;
   let prevStars = 0;
   const row = [s.name];
@@ -151,57 +159,115 @@ for (const s of J.SONGS) {
     row.push(`${c.player}${c.holds ? ` (+${c.holds} holds)` : ''}`);
     ok(JSON.stringify(c) === JSON.stringify(fresh.chartOf(s.id, d)), `${tag}: the same chart every time`);
     ok(c.player > 0 && c.notes.length > c.player, `${tag}: notes for you and the rival`);
-    let heardOk = true;
+    // The singers sing exactly the chart's notes (nothing more, nothing less).
+    ok(JSON.stringify(c.voice) === JSON.stringify(c.notes.map((n) => ({ who: n.who, step: n.step, len: n.len, midi: n.midi }))), `${tag}: the singers sing exactly the chart's notes`);
+    let sungOnly = true;
+    let inScale = true;
     let onBeat = true;
     let inLane = true;
     let ownBlock = true;
-    const missing = [];
+    let lens = true;
     for (const n of c.notes) {
+      if (!SRCS.includes(n.src)) sungOnly = false;
+      if (!Number.isInteger(n.midi) || degreeOf(s, n.midi) == null) inScale = false;
       const b = blockOf(n.step);
-      if (!b || b.who !== n.who) ownBlock = false;
-      if (n.src === 'lead') {
-        const m = sung.get(`${n.who}:${n.step}`);
-        if (!m || m.midi !== n.midi || m.len !== n.len) heardOk = false;
-      } else if (!heard.has(`${n.step}:${n.src}`)) {
-        heardOk = false;
-        missing.push(`${n.step}:${n.src}`);
-      }
-      if (n.src === 'bass' && heard.get(`${n.step}:bass`)?.midi !== n.midi) heardOk = false;
-      if (!near(n.t, n.step * sps, 1e-5) || !near(n.step * 2, Math.round(n.step * 2))) onBeat = false;
+      if (!b || b.who !== n.who || n.step + n.len > b.start + b.bars * J.STEPS_PER_BAR + 1e-6) ownBlock = false;
+      // (A swung song's runs can be triplets from Way harder.)
+      const trip = s.feel === 'swing' && di >= 4 && near(n.step * 3, Math.round(n.step * 3), 1e-5);
+      if (!near(n.t, n.step * sps, 1e-5) || !(near(n.step * 2, Math.round(n.step * 2)) || trip)) onBeat = false;
       if (!(n.lane >= 0 && n.lane <= 3)) inLane = false;
-      if (n.hold < 0 || n.hold >= n.len * sps || (n.hold > 0 && n.src !== 'lead')) heardOk = false;
-      if (n.who === 'p') lanesUsed[n.lane]++;
+      if (!(n.len > 0) || n.hold < 0 || n.hold >= n.len * sps) lens = false;
+      if (n.who === 'p') {
+        lanesUsed[n.lane]++;
+        kinds[d][n.src] = (kinds[d][n.src] || 0) + 1;
+      }
     }
-    ok(heardOk, `${tag}: every note is a sound you hear then (the lead, or the band's ${missing.slice(0, 3).join(' ') || 'parts'})`);
-    ok(onBeat, `${tag}: every note on the song's sixteenths (or a 32nd in a fill)`);
-    ok(inLane && ownBlock, `${tag}: lanes 0 to 3, each note in its own singer's turn`);
-    // What each difficulty takes from the music.
+    ok(sungOnly, `${tag}: no band notes, only sung ones`);
+    ok(inScale, `${tag}: every note in the song's scale`);
+    ok(onBeat, `${tag}: every note on the song's sixteenths (or a 32nd, or a triplet in a swung song)`);
+    ok(inLane && ownBlock, `${tag}: lanes 0 to 3, each note sung in its own singer's turn`);
+    ok(lens, `${tag}: every note sung for a while, holds shorter than the note`);
+    // What each difficulty sings.
     const mine = c.notes.filter((n) => n.who === 'p');
-    const srcs = new Set(mine.map((n) => n.src));
     const lead = mine.filter((n) => n.src === 'lead');
-    if (d === 'easy' || d === 'normal') ok(srcs.size === 1 && srcs.has('lead'), `${tag}: only the lead`);
-    if (d === 'normal') ok(lead.every((n) => n.step % 2 === 0) && lead.length === L.melody.filter((m) => m.who === 'p' && m.step % 2 === 0).length, `${tag}: the lead's whole rhythm in eighths`);
-    if (di >= 2) ok(lead.length === L.melody.filter((m) => m.who === 'p').length, `${tag}: every note of the lead`);
-    if (d === 'easy') ok(lead.every((n) => n.step % 2 === 0), `${tag}: the lead's main notes, on the beat (or long ones on an eighth)`);
-    if (d === 'hard') {
-      const extra = mine.filter((n) => n.src !== 'lead');
-      ok(extra.length > 0 && extra.every((n) => lead.some((x) => x.t === n.t)), `${tag}: second notes only with a lead note`);
-      const first = new Map();
-      for (const b of L.blocks) if (b.who === 'p') first.set(b.start, L.melody.find((m) => m.who === 'p' && m.step >= b.start)?.step);
-      ok(extra.every((n) => accentAt(s, n.step, first.get(blockOf(n.step).start))), `${tag}: second notes only where the music accents`);
+    const srcs = new Set(mine.map((n) => n.src));
+    if (di < 2) ok(srcs.size === 1 && srcs.has('lead'), `${tag}: only the written tune`);
+    if (d === 'normal') ok(lead.every((n) => n.step % 2 === 0) && lead.length === L.melody.filter((m) => m.who === 'p' && m.step % 2 === 0).length, `${tag}: the tune's whole rhythm in eighths`);
+    if (d === 'easy') ok(lead.every((n) => n.step % 2 === 0), `${tag}: the tune's main notes, on the beat (or long ones on an eighth)`);
+    if (di >= 2) ok(lead.length === L.melody.filter((m) => m.who === 'p').length, `${tag}: every note of the tune`);
+    ok(
+      [...srcs].every((k) => k === 'lead' || di >= TOUCH_FROM[k]),
+      `${tag}: only the touches for this difficulty (${[...srcs].join(' ')})`,
+    );
+    if (di < 5) ok(mine.every((n) => Number.isInteger(n.step) || (s.feel === 'swing' && di === 4 && !near(n.step * 2, Math.round(n.step * 2)))), `${tag}: no 32nds below Impossible`);
+    // Hard and Harder: touches on the eighths, or a sixteenth where the drums hit.
+    if (di === 2 || di === 3) ok(mine.every((n) => n.src === 'lead' || n.step % 2 === 0 || drumAt.has(n.step)), `${tag}: touches lock to the drums`);
+    // The sung lines, block by block.
+    let tuneOk = true;
+    let oneAtATime = true;
+    let touchOk = true;
+    let harmOk = true;
+    const bad = [];
+    for (const b of L.blocks) {
+      if (b.who === 'n') continue;
+      const ns = c.notes.filter((n) => n.who === b.who && n.step >= b.start - 1e-9 && n.step < b.start + b.bars * J.STEPS_PER_BAR - 1e-9);
+      const line = ns.filter((n) => n.src !== 'harmony');
+      line.forEach((n, i) => {
+        if (i && line[i - 1].step + line[i - 1].len > n.step + 1e-6) oneAtATime = false;
+      });
+      for (const [i, n] of line.entries()) {
+        const m = sung.get(`${n.who}:${n.step}`);
+        if (n.src === 'lead') {
+          if (!m || m.midi !== n.midi || n.len > m.len + 1e-9) tuneOk = false;
+          continue;
+        }
+        const deg = degreeOf(s, n.midi);
+        const before = line.slice(0, i).reverse().find((x) => x.src === 'lead');
+        const after = line.slice(i + 1).find((x) => x.src === 'lead');
+        const p = line[i - 1];
+        const q = line[i + 1];
+        const dB = before && degreeOf(s, before.midi);
+        const dA = after && degreeOf(s, after.midi);
+        let good = !m;
+        if (n.src === 'pickup') good &&= !!after && q === after && Math.abs(deg - dA) === 1;
+        // A run across a leap: the scale steps just before the next tune
+        // note, one step apart, heading to it (it may leave the last note
+        // with a jump, as a singer slides into the next one).
+        else if (n.src === 'pass') good &&= !!before && !!after && (p.src !== 'pass' || Math.abs(deg - degreeOf(s, p.midi)) === 1) && Math.abs(degreeOf(s, q.midi) - deg) === 1 && between(deg, dB, dA) && Math.sign(dA - deg) === Math.sign(dA - dB);
+        else if (n.src === 'trill') good &&= !!before && Math.abs(deg - dB) <= 1; // the note and the one above (or below, at the right edge)
+        else if (n.src === 'split') good &&= !!before && deg === dB;
+        else if (n.src === 'fall') good &&= !!before && degreeOf(s, p.midi) - deg === 1 && deg < dB && (q?.src === 'fall' || J.isChordTone(s, deg, J.chordAt(s, n.step)));
+        if (!good) {
+          touchOk = false;
+          bad.push(`${n.src}@${n.step}`);
+        }
+      }
+      for (const n of ns.filter((x) => x.src === 'harmony')) {
+        const main = line.find((x) => near(x.t, n.t, 1e-6));
+        if (!main || main.src !== 'lead' || n.midi === main.midi || !J.isChordTone(s, degreeOf(s, n.midi), J.chordAt(s, n.step)) || Math.sign(n.lane - main.lane) !== Math.sign(n.midi - main.midi)) harmOk = false;
+      }
     }
-    if (di >= 3) ok(['kick', 'snare', 'tom'].some((p) => srcs.has(p)), `${tag}: the drums get notes of their own`);
-    if (di >= 4) ok(srcs.has('bass'), `${tag}: the bass line gets notes`);
-    if (d === 'impossible') ok(srcs.has('hat') && srcs.has('chord'), `${tag}: hats and chords too`);
-    if (di < 5) ok(mine.every((n) => n.step % 1 === 0), `${tag}: no 32nds below Impossible`);
-    // Notes at once: one on Easy and Normal, two on Hard to Way harder, three on Impossible (holds count).
-    const most = rules.most;
+    ok(tuneOk && oneAtATime, `${tag}: tune notes are the written tune, sung one at a time`);
+    ok(touchOk, `${tag}: every touch is a neighbor, passing or chord note of the tune (${bad.slice(0, 4).join(' ')})`);
+    ok(harmOk, `${tag}: harmonies are chord notes with a tune note, on their own side`);
+    // Notes at once: one up to Hard, two on Harder and Way harder, three on Impossible (holds count).
     let crowd = 0;
     for (const n of mine) {
       const at = mine.filter((x) => near(x.t, n.t, 1e-6) || (x.hold > 0 && x.t < n.t - 1e-6 && x.t + x.hold > n.t - 1e-6)).length;
       crowd = Math.max(crowd, at);
     }
-    ok(crowd <= most, `${tag}: at most ${most} at once (most ${crowd})`);
+    ok(crowd <= rules.most && rules.most === [1, 1, 1, 2, 2, 3][di], `${tag}: at most ${rules.most} at once (most ${crowd})`);
+    // Harmonies only on accents: Harder the phrase's first note; three at
+    // once only on the first note of a phrase that starts with a crash.
+    const starts = new Set(L.blocks.filter((b) => b.who !== 'n').map((b) => b.notes[0]?.step));
+    const chordAt = new Map();
+    for (const n of mine) chordAt.set(n.t, [...(chordAt.get(n.t) || []), n]);
+    const groups = [...chordAt.values()].filter((g) => g.length > 1);
+    if (d === 'harder') ok(groups.every((g) => starts.has(g[0].step)), `${tag}: harmonies only on a phrase's first note`);
+    ok(
+      groups.filter((g) => g.length === 3).every((g) => starts.has(g[0].step) && band.some((e) => e.part === 'crash' && e.step === g[0].step)),
+      `${tag}: three at once only on a crash that starts a phrase`,
+    );
     // Within a lane: never on top of each other, at least MIN_LANE_GAP apart
     // (so a hold never blocks the next note), no long fast jacks.
     let clean = true;
@@ -233,45 +299,59 @@ for (const s of J.SONGS) {
       `${tag}: you use all four lanes`,
     );
     ok(c.items === c.player + c.holds && c.max === c.items * J.ITEM_MAX, `${tag}: the most points is 300 for each note and hold end`);
-    // The lead's lanes follow its tune: right going up, left going down,
-    // the same lane on a repeat (unless too quick for one lane).
+    // The sung line's lanes follow its tune: right going up, left going
+    // down, the same lane on a repeat (unless too quick for one lane). Where
+    // the tune runs past the edge of the board the lane may stay (flat), and
+    // a move goes against the tune only to start over: a scale run that has
+    // stepped into the edge starts a new stair two lanes back (a roll), or
+    // the line turns back where the tune breaks (a new bar, a rest, after a
+    // long note). Never anywhere else.
     let good = 0;
     let all = 0;
+    let flat = 0;
+    const stray = [];
     for (const b of L.blocks) {
       if (b.who === 'n') continue;
-      const ls = c.notes.filter((n) => n.who === b.who && n.src === 'lead' && n.step >= b.start && n.step < b.start + b.bars * 16);
+      const ls = c.notes.filter((n) => n.who === b.who && n.src !== 'harmony' && n.step >= b.start && n.step < b.start + b.bars * 16);
       for (let i = 1; i < ls.length; i++) {
         const dm = Math.sign(ls[i].midi - ls[i - 1].midi);
         const dl = Math.sign(ls[i].lane - ls[i - 1].lane);
         all++;
         if (dm === dl || (dm === 0 && ls[i].t - ls[i - 1].t - ls[i - 1].hold < J.MIN_LANE_GAP)) good++;
+        else if (dl === 0) flat++;
+        else if (dm !== 0 && backKind(ls, i) === 'stray') stray.push(`${ls[i].step}`);
       }
     }
     contour.good += good;
     contour.all += all;
-    ok(good / all >= 0.85, `${tag}: the lead's lanes follow its tune (${((100 * good) / all).toFixed(0)}%)`);
-    // The same phrase is charted the same way every time it comes back (the
-    // lead's lanes always; the whole block when its chords are the same too).
-    const shape = (b, all) =>
-      JSON.stringify(
-        c.notes
-          .filter((n) => n.who === b.who && n.step >= b.start && n.step < b.start + b.bars * 16 && (all || n.src === 'lead'))
-          .map((n) => [n.step - b.start, n.lane, n.hold, n.src]),
-      );
-    const seen = new Map();
-    let sameLead = true;
-    let sameAll = true;
-    for (const b of L.blocks) {
-      if (b.who === 'n') continue;
-      const k = `${b.who}:${b.phrase}`;
-      if (!seen.has(k)) seen.set(k, b);
-      else {
-        const a = seen.get(k);
-        if (shape(a, false) !== shape(b, false)) sameLead = false;
-        if (a.chords.join() === b.chords.join() && shape(a, true) !== shape(b, true)) sameAll = false;
+    ok(good / all >= 0.8 && flat / all <= 0.15, `${tag}: the lanes follow the tune (${((100 * good) / all).toFixed(0)}%; ${((100 * flat) / all).toFixed(0)}% stay at an edge)`);
+    ok(!stray.length, `${tag}: never against the tune except a run starting over or a turn back at a break (${stray.slice(0, 4).join(' ')})`);
+    // Touches are readable units: every step into or out of one moves one
+    // lane the tune's way (a run is a stair, a trill two lanes side by side).
+    let units = true;
+    for (const who of ['p', 'r']) {
+      const ls = c.notes.filter((n) => n.who === who && n.src !== 'harmony');
+      for (let i = 1; i < ls.length; i++) {
+        const a = ls[i - 1];
+        const b = ls[i];
+        if (blockOf(a.step) !== blockOf(b.step) || (a.src === 'lead' && b.src === 'lead')) continue;
+        const dd = degreeOf(s, b.midi) - degreeOf(s, a.midi);
+        if (Math.abs(dd) === 1 ? b.lane - a.lane !== dd : Math.sign(b.lane - a.lane) !== Math.sign(dd)) units = false;
       }
     }
-    ok(sameLead && sameAll, `${tag}: the same phrase, the same lanes, every time`);
+    ok(units, `${tag}: runs are stairs, trills two lanes side by side, grace notes next door`);
+    // The same phrase is charted the same way every time it comes back.
+    const shape = (b) =>
+      JSON.stringify(c.notes.filter((n) => n.who === b.who && n.step >= b.start && n.step < b.start + b.bars * 16).map((n) => [Math.round((n.step - b.start) * 1e4), n.lane, n.hold, n.src, n.midi, n.len]));
+    const seen = new Map();
+    let same = true;
+    for (const b of L.blocks) {
+      if (b.who === 'n') continue;
+      const k = `${b.who}:${b.phrase}:${b.chords.join()}`;
+      if (!seen.has(k)) seen.set(k, shape(b));
+      else if (seen.get(k) !== shape(b)) same = false;
+    }
+    ok(same, `${tag}: the same phrase, the same chart, every time`);
     // Your answer echoes the call: where you sing the call's tune (the same
     // note, coming from the same note), the same lanes.
     for (let i = 1; i < L.blocks.length; i++) {
@@ -289,6 +369,9 @@ for (const s of J.SONGS) {
         if (m.n.lane === n.lane) echoes.same++;
       });
     }
+    // The rival is as busy as you.
+    const theirs = c.notes.filter((n) => n.who === 'r').length;
+    ok(theirs / c.player > 0.75 && theirs / c.player < 1.35, `${tag}: the rival sings about as much as you (${theirs} to ${c.player})`);
     // Strictly harder: more notes, more of them a second, more items, a higher rating.
     if (prev) {
       ok(c.player > prev.player && c.nps > prev.nps && c.items > prev.items, `${tag}: more notes than ${J.DIFFS[di - 1]} (${c.player} > ${prev.player}, ${c.nps.toFixed(2)} a second)`);
@@ -301,8 +384,6 @@ for (const s of J.SONGS) {
     if (d === 'easy') ok(stars === 1, `${tag}: Easy is one star`);
     if (d === 'impossible') ok(stars >= 4, `${tag}: Impossible is four or five stars`);
     prevStars = stars;
-    // The singers sing the lead, only the lead, at every difficulty.
-    ok(JSON.stringify(c.voice) === JSON.stringify(L.melody.map((n) => ({ who: n.who, step: n.step, len: n.len, midi: n.midi }))), `${tag}: the singers sing the lead, nothing added`);
   }
   table.push(row);
   const sum = lanesUsed.reduce((a, b) => a + b, 0);
@@ -312,24 +393,54 @@ for (const s of J.SONGS) {
     J.DIFFS.some((d) => J.chartOf(s.id, d).holds > 0),
     `${s.name}: some hold notes`,
   );
-  const x = J.chartOf(s.id, 'impossible');
-  const three = new Map();
-  for (const n of x.notes) if (n.who === 'p') three.set(n.t, (three.get(n.t) || 0) + 1);
-  ok([...three.values()].some((k) => k >= 3), `${s.name}: Impossible has three-note chords`);
 }
-ok(contour.good / contour.all >= 0.9, `the lead's lanes follow its tune: ${((100 * contour.good) / contour.all).toFixed(1)}% of moves`);
+ok(contour.good / contour.all >= 0.9, `the lanes follow the tune: ${((100 * contour.good) / contour.all).toFixed(1)}% of moves`);
 ok(echoes.same / echoes.all >= 0.75, `answers echo the call: ${((100 * echoes.same) / echoes.all).toFixed(1)}% of shared notes in the same lane`);
+// Each difficulty's touches show up somewhere.
+ok(['pickup', 'pass', 'split'].every((k) => kinds.hard[k] > 0), `Hard: grace notes, runs and notes sung again (${JSON.stringify(kinds.hard)})`);
+ok(['trill', 'fall', 'harmony'].every((k) => kinds.harder[k] > 0), `Harder: trills, runs down at the end and harmonies (${JSON.stringify(kinds.harder)})`);
+for (let i = 3; i < J.DIFFS.length; i++) {
+  const [a, b] = [kinds[J.DIFFS[i - 1]], kinds[J.DIFFS[i]]];
+  const touches = (k) => Object.entries(k).reduce((x, [src, n]) => x + (src === 'lead' ? 0 : n), 0);
+  ok(touches(b) > touches(a), `${J.DIFFS[i]}: more touches than ${J.DIFFS[i - 1]} (${touches(b)} > ${touches(a)})`);
+}
 ok(
-  J.SONGS.some((s) => J.chartOf(s.id, 'impossible').notes.some((n) => n.step % 1)),
-  'Impossible has 32nd notes (from the fills)',
+  J.SONGS.some((s) => J.chartOf(s.id, 'impossible').notes.some((n) => near(n.step % 1, 0.5))),
+  'Impossible has 32nd notes',
+);
+ok(
+  J.SONGS.filter((s) => s.feel === 'swing').every((s) => ['wayharder', 'impossible'].some((d) => J.chartOf(s.id, d).notes.some((n) => !near(n.step * 2, Math.round(n.step * 2))))) &&
+    J.SONGS.filter((s) => s.feel !== 'swing').every((s) => J.DIFFS.every((d) => J.chartOf(s.id, d).notes.every((n) => near(n.step * 2, Math.round(n.step * 2))))),
+  'triplet runs in the swung songs (Way harder and up), and only there',
+);
+ok(
+  J.SONGS.filter((s) => s.style !== 'lofi' && s.style !== 'spooky').every((s) => J.chartOf(s.id, 'impossible').notes.some((n, i, a) => n.who === 'p' && a.filter((x) => x.who === 'p' && x.t === n.t).length === 3)),
+  'Impossible has three-note chords on the big crashes',
 );
 ok(J.chartOf(99, 'easy') === null && J.chartOf(1, 'extreme') === null, 'no chart for a song or difficulty that isn’t there');
+// How intentional the charts are (scripts/jam-metrics.mjs), against 3.6's
+// (measured on 3.7.1, before this change).
+{
+  const { sum } = allMetrics(J);
+  ok(sum.explained / sum.notes >= 0.97, `intent: at least 97% of notes in the lane their pitch has in the phrase or the tune's move says (${((100 * sum.explained) / sum.notes).toFixed(1)}%; 3.6: 57.3%)`);
+  ok(sum.repeats > 0 && sum.repeatsSame === sum.repeats, `intent: every repeated phrase charted exactly the same (${sum.repeatsSame} of ${sum.repeats})`);
+  ok(sum.wild === 0, `intent: no 3-lane jumps except on a leap in the tune (${sum.wild}; 3.6: 197)`);
+  ok(sum.stray === 0, `intent: no move against the tune except a run starting over or a turn back at a break (${sum.stray}; 3.6: 552)`);
+  ok(sum.dist / sum.moves < 1.14, `intent: smaller lane jumps than 3.6 (${(sum.dist / sum.moves).toFixed(2)}; 3.6: 1.14)`);
+  ok(sum.flat / sum.moves <= 0.06, `intent: the tune moves and the lane stays (at an edge) on at most 6% of moves (${((100 * sum.flat) / sum.moves).toFixed(1)}%; 3.6: 3.2%)`);
+  const seq = sequenceMetrics(J);
+  ok(seq.pairs > 0 && seq.same / seq.pairs >= 0.75, `intent: a bit of tune moved up or down (a sequence) gets the same lane shape (${seq.same} of ${seq.pairs}; 3.6: 6 of 27)`);
+  console.log(`  intent, all songs and difficulties: ${metricsText(sum)}; sequences ${seq.same} of ${seq.pairs} the same shape`);
+  console.log('  (3.6: explained 57.3%, same lane for the same pitch 45.8%, repeats charted the same 100.0%, average lane jump 1.14, 3-lane jumps not on a leap 197, same lane for a new pitch 3.2% of moves, against the tune 9.7% of moves (52 a run starting over, 17 turning back at a break, 552 anywhere else))');
+}
 console.log('  notes for you, per song and difficulty:');
 console.log(`  ${['Song', ...J.DIFFS].join(' | ')}`);
 for (const r of table) console.log(`  ${r.join(' | ')}`);
 console.log(`  stars: ${J.SONGS.map((s) => `${s.name} ${J.DIFFS.map((d) => J.starsOf(J.chartOf(s.id, d))).join('')}`).join(', ')}`);
 console.log(`  lanes (left to right, all difficulties): ${balance.join('; ')}`);
-console.log(`  lead follows its tune: ${((100 * contour.good) / contour.all).toFixed(1)}%; answers echo the call: ${((100 * echoes.same) / echoes.all).toFixed(1)}%`);
+console.log(`  lanes follow the tune: ${((100 * contour.good) / contour.all).toFixed(1)}%; answers echo the call: ${((100 * echoes.same) / echoes.all).toFixed(1)}%`);
+for (const d of J.DIFFS.slice(2)) console.log(`  ${d}: ${Object.entries(kinds[d]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+
 
 // ---------- judging ----------
 ok(E.judgmentFor(0) === 'perfect' && E.judgmentFor(0.045) === 'perfect' && E.judgmentFor(-0.045) === 'perfect', 'judge: ±45 ms is Perfect');
@@ -566,14 +677,14 @@ for (const lv of [0, 1, 9, 16, 19, 60, 61, 10.5, '11', null, -11]) ok(P.cleanSco
   );
 }
 {
-  const m = P.mergeBests({ jam: { 11: 300, 12: 9e9, 99: 500, 21: { score: 900, v: 3 } }, jamV: 3 }, { jam: { 11: { score: 600, at: 1, v: 3 }, 21: -5 } });
+  const m = P.mergeBests({ jam: { 11: 300, 12: 9e9, 99: 500, 21: { score: 900, v: 4 } }, jamV: 4 }, { jam: { 11: { score: 600, at: 1, v: 4 }, 21: -5 } });
   ok(m.jam['11'] === 600 && m.jam['21'] === 900 && m.jam['12'] === J.jamMax(12) && !('99' in m.jam), 'bests: the better of phone and server, capped, real levels only');
   const docs = [
-    { person: 'A', jam: { 11: { score: 900, at: 5, v: 3 } } },
-    { person: 'B', jam: { 11: { score: 1200, at: 9, v: 3 }, 12: { score: 300, at: 1, v: 3 } } },
-    { person: 'C', jam: { 11: { score: 900, at: 2, v: 3 } } },
+    { person: 'A', jam: { 11: { score: 900, at: 5, v: 4 } } },
+    { person: 'B', jam: { 11: { score: 1200, at: 9, v: 4 }, 12: { score: 300, at: 1, v: 4 } } },
+    { person: 'C', jam: { 11: { score: 900, at: 2, v: 4 } } },
     { person: 'D', hop: { best: 5 } },
-    { person: 'E', jam: { 11: { score: 9e9, at: 1, v: 3 } } },
+    { person: 'E', jam: { 11: { score: 9e9, at: 1, v: 4 } } },
   ];
   const b = P.boardOf(docs, 'jam', { level: 11 });
   ok(b.map((r) => r.name).join() === 'E,B,C,A' && b[0].best === J.jamMax(11), 'board: highest first, capped, ties to whoever was first');
@@ -663,19 +774,18 @@ for (const s of J.SONGS)
       }
     ok(spaced, `Infinite part ${p.k}: at least ${J.MIN_LANE_GAP * 1000} ms between notes in a lane`);
     ok(p.song.fresh && !J.SONGS.includes(p.song), `Infinite part ${p.k}: a song of its own`);
-    // Charted by the same charter from its own music: every note a sound
-    // you hear (its new lead, or its style's band), the singers sing only the lead.
+    // Charted by the same charter from its own new tune: every note is sung
+    // (the singers sing exactly the chart), and the tune notes are its tune.
     const L = J.layoutOf(p.song);
-    const heard = new Set(J.bandOf(p.song).map((e) => `${e.step}:${e.part}`));
     const sung = new Map(L.melody.map((n) => [`${n.who}:${n.step}`, n.midi]));
     ok(
-      p.chart.notes.every((n) => (n.src === 'lead' ? sung.get(`${n.who}:${n.step}`) === n.midi : heard.has(`${n.step}:${n.src}`))),
-      `Infinite part ${p.k}: every note is a sound you hear`,
+      p.chart.notes.every((n) => SRCS.includes(n.src) && Number.isInteger(n.midi) && (n.src !== 'lead' || sung.get(`${n.who}:${n.step}`) === n.midi)),
+      `Infinite part ${p.k}: every note is a sung note`,
     );
-    ok(p.chart.voice.length === L.melody.length, `Infinite part ${p.k}: the singers sing the lead`);
+    ok(JSON.stringify(p.chart.voice) === JSON.stringify(p.chart.notes.map((n) => ({ who: n.who, step: n.step, len: n.len, midi: n.midi }))), `Infinite part ${p.k}: the singers sing exactly the chart`);
     for (const b of L.blocks) {
       if (b.who === 'n') continue;
-      const ls = p.chart.notes.filter((n) => n.who === b.who && n.src === 'lead' && n.step >= b.start && n.step < b.start + b.bars * 16);
+      const ls = p.chart.notes.filter((n) => n.who === b.who && n.src !== 'harmony' && n.step >= b.start && n.step < b.start + b.bars * 16);
       for (let i = 1; i < ls.length; i++) {
         const dm = Math.sign(ls[i].midi - ls[i - 1].midi);
         infContour.all++;
@@ -683,7 +793,7 @@ for (const s of J.SONGS)
       }
     }
   }
-  ok(infContour.good / infContour.all >= 0.85, `Infinite: the lead's lanes follow its tune (${((100 * infContour.good) / infContour.all).toFixed(1)}%)`);
+  ok(infContour.good / infContour.all >= 0.85, `Infinite: the lanes follow the tune (${((100 * infContour.good) / infContour.all).toFixed(1)}%)`);
   // A perfect player never runs out of breath, and keeps scoring.
   const s = E.newRun({ notes: [], seconds: Infinity }, { diff: 'easy' });
   for (const p of P0) E.extendRun(s, p.chart.notes, { offset: p.start, diff: p.plan.level });
@@ -716,7 +826,7 @@ for (const s of J.SONGS)
   }
   ok(worst <= 0, `Infinite: never more than ${I.JAM_INF_ITEMS_PER_SEC} notes a second (+${I.JAM_INF_ITEMS_EXTRA}) from the start (busiest ${worstRate.toFixed(2)} a second)`);
   ok(worstRate < I.JAM_INF_ITEMS_PER_SEC * 0.75, 'Infinite: the cap has room');
-  console.log(`  Infinite: lead follows its tune ${((100 * infContour.good) / infContour.all).toFixed(1)}%; busiest ${worstRate.toFixed(2)} items a second from the start (cap ${I.JAM_INF_ITEMS_PER_SEC} + ${I.JAM_INF_ITEMS_EXTRA}); notes a second ${rate(0).toFixed(1)} → ${rate(4).toFixed(1)} → ${rate(10).toFixed(1)}`);
+  console.log(`  Infinite: lanes follow the tune ${((100 * infContour.good) / infContour.all).toFixed(1)}%; busiest ${worstRate.toFixed(2)} items a second from the start (cap ${I.JAM_INF_ITEMS_PER_SEC} + ${I.JAM_INF_ITEMS_EXTRA}); notes a second ${rate(0).toFixed(1)} → ${rate(4).toFixed(1)} → ${rate(10).toFixed(1)}`);
   // cleanScore and the board for Infinite.
   const okScore = P.cleanScore({ game: 'jam', mode: 'infinite', value: 12300, ms: 95000, seed: 4242 });
   ok(!okScore.note && okScore.value === 12300 && okScore.ms === 95000 && okScore.seed === 4242 && okScore.level === 0, 'Infinite: a real score is fine');
@@ -755,22 +865,31 @@ for (const s of J.SONGS)
 
 // ---------- old bests ----------
 {
-  // 3.6 charts every song again: a best from 3.4 or 3.5 (on the old charts)
-  // drops off, never crashes; a best set since stays. JAM_KEPT would keep
-  // an old chart's bests if it were still the same.
-  ok(J.JAM_GEN === 3 && J.JAM_LEVELS.every((lv) => J.jamGenOf(lv) === 3), 'generations: every chart is new in 3.6');
-  ok(J.JAM_LEVELS.every((lv) => !J.jamFits(lv) && !J.jamFits(lv, 2) && J.jamFits(lv, 3) && J.jamFits(lv, 4)), 'generations: only bests from 3.6 on fit');
-  ok(!J.jamFits(99, 3) && !J.jamFits(11, 'x') && !J.jamFits(11, 2.5), 'generations: junk never fits');
-  const old = { person: 'Old', jam: { 11: { score: 9000, at: 1 }, 13: { score: 13800, at: 1, v: 2 }, 12: { score: 300, at: 2, v: 3 } } };
+  // 3.7 charts every song again (what the singers sing): a best from 3.4,
+  // 3.5 or 3.6 (on the old charts) drops off, never crashes; a best set
+  // since stays. JAM_KEPT would keep an old chart's bests if it were still
+  // the same.
+  ok(J.JAM_GEN === 4 && J.JAM_LEVELS.every((lv) => J.jamGenOf(lv) === 4), 'generations: every chart is new in 3.7');
+  ok(J.JAM_LEVELS.every((lv) => !J.jamFits(lv) && !J.jamFits(lv, 2) && !J.jamFits(lv, 3) && J.jamFits(lv, 4) && J.jamFits(lv, 5)), 'generations: only bests from 3.7 on fit');
+  ok(!J.jamFits(99, 4) && !J.jamFits(11, 'x') && !J.jamFits(11, 3.5), 'generations: junk never fits');
+  const old = { person: 'Old', jam: { 11: { score: 9000, at: 1 }, 13: { score: 13800, at: 1, v: 2 }, 14: { score: 13800, at: 1, v: 3 }, 12: { score: 300, at: 2, v: 4 } } };
   const m = P.mergeBests(old);
-  ok(!('11' in m.jam) && !('13' in m.jam) && m.jam['12'] === 300 && m.jamV === J.JAM_GEN, 'old bests: 3.4 and 3.5 bests drop, a 3.6 one stays');
-  ok(P.boardOf([old], 'jam', { level: 11 }).length === 0 && P.boardOf([old], 'jam', { level: 13 }).length === 0 && P.boardOf([old], 'jam', { level: 12 }).length === 1, 'old bests: off the boards');
-  // On the phone: a record from 3.5 (jamV 2) or 3.4 (none) is all old.
-  ok(Object.keys(P.mergeBests({ hop: 3, jam: { 11: 600, 33: 900 }, jamV: 2 }).jam).length === 0 && Object.keys(P.mergeBests({ jam: { 11: 600 } }).jam).length === 0, 'phone: old records drop off');
-  const resaved = JSON.parse(JSON.stringify({ ...P.mergeBests({ jam: { 11: 600 }, jamV: 2 }), jam: { 11: 700 } }));
+  ok(!('11' in m.jam) && !('13' in m.jam) && !('14' in m.jam) && m.jam['12'] === 300 && m.jamV === J.JAM_GEN, 'old bests: 3.4, 3.5 and 3.6 bests drop, a 3.7 one stays');
+  ok(
+    P.boardOf([old], 'jam', { level: 11 }).length === 0 && P.boardOf([old], 'jam', { level: 13 }).length === 0 && P.boardOf([old], 'jam', { level: 14 }).length === 0 && P.boardOf([old], 'jam', { level: 12 }).length === 1,
+    'old bests: off the boards',
+  );
+  // On the phone: a record from 3.6 (jamV 3), 3.5 (jamV 2) or 3.4 (none) is all old.
+  ok(
+    Object.keys(P.mergeBests({ hop: 3, jam: { 11: 600, 33: 900 }, jamV: 3 }).jam).length === 0 &&
+      Object.keys(P.mergeBests({ hop: 3, jam: { 11: 600, 33: 900 }, jamV: 2 }).jam).length === 0 &&
+      Object.keys(P.mergeBests({ jam: { 11: 600 } }).jam).length === 0,
+    'phone: old records drop off',
+  );
+  const resaved = JSON.parse(JSON.stringify({ ...P.mergeBests({ jam: { 11: 600 }, jamV: 3 }), jam: { 11: 700 } }));
   ok(P.mergeBests(resaved).jam['11'] === 700, 'phone: a best set since is kept');
   // An old best that was at the old chart's top is more than the new chart can score: dropped, not capped.
-  const huge = P.mergeBests({ jam: { 21: { score: 9e9, at: 1, v: 2 } } });
+  const huge = P.mergeBests({ jam: { 21: { score: 9e9, at: 1, v: 3 } } });
   ok(!('21' in huge.jam), 'an old best is dropped, never capped onto the new chart');
   // The server: an old best is replaced by any new one, even a lower one.
   const r = P.scoreAfter(old, P.cleanScore({ game: 'jam', level: 13, value: 300 }), { me: 'Old', now: 9 });
@@ -778,9 +897,9 @@ for (const s of J.SONGS)
   const r2 = P.scoreAfter(r.doc, P.cleanScore({ game: 'jam', level: 13, value: 200 }), { me: 'Old', now: 10 });
   ok(!r2.better, 'server: then only a better one');
   const r3 = P.scoreAfter(old, P.cleanScore({ game: 'jam', level: 12, value: 200 }), { me: 'Old', now: 9 });
-  ok(!r3.better && r3.doc.jam['12'].score === 300, 'server: a 3.6 best still counts');
+  ok(!r3.better && r3.doc.jam['12'].score === 300, 'server: a 3.7 best still counts');
   // Junk never crashes.
-  const junk = { person: 'J', jam: { 11: null, 12: 'x', 13: { score: 'a', v: 'b' }, 14: { score: 300, v: 2.5 }, 15: { score: 300, v: 3 } }, jamV: 'old' };
+  const junk = { person: 'J', jam: { 11: null, 12: 'x', 13: { score: 'a', v: 'b' }, 14: { score: 300, v: 3.5 }, 15: { score: 300, v: 4 } }, jamV: 'old' };
   let threw = false;
   try {
     P.mergeBests(junk);

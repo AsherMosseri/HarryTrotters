@@ -88,8 +88,8 @@ export class JamAudio {
   }
 
   // Plays a song from its count-in. voices: { you: 'pet', rival: 'pet' | 'bot' };
-  // voice: the notes to sing (the chart's voice: the lead, at every
-  // difficulty).
+  // voice: the notes to sing (the chart's voice: exactly the chart's notes,
+  // so a busier difficulty sings busier, 3.7).
   start(song, { rate = 1, voices = {}, voice = null, finish = true } = {}) {
     this.stopMusic();
     this.newBus();
@@ -532,7 +532,7 @@ function buildEvents(a, song, voices, { sps, offset = 0, countIn = true, finish 
   const stepsPerBeat = STEPS_PER_BEAT;
   // Count-in: four clicks before the first beat.
   if (countIn) for (let b = 0; b < COUNT_IN_BEATS; b++) push(at((b - COUNT_IN_BEATS) * stepsPerBeat), (x) => click(a, x, b === 0));
-  // The band: exactly what the charts are made from (shared/petjam.js bandOf).
+  // The band: plain data (shared/petjam.js bandOf), under the singers.
   const drumVol = style === 'lofi' ? 0.7 : style === 'spooky' ? 0.6 : 0.9;
   const hatVol = style === 'lofi' || style === 'spooky' ? 0.112 : 0.16;
   for (const e of bandOf(song)) {

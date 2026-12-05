@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.7',
+    date: '2026-12-05',
+    title: 'Pet Jam: play what they sing',
+    items: [
+      'Pet Jam: every note you press is now a note your pet sings, and the rival’s notes are what the rival sings. The band keeps playing underneath, but you no longer press drum hits.',
+      'Notes follow the tune: higher notes go right, lower notes go left, and the same note stays in its lane. A long run starts a new stair instead of jumping around, and the same phrase always looks the same.',
+      'Harder levels make the singing busier: grace notes and short runs on Hard; runs, trills and a few two-note harmonies on Harder; faster runs and trills on Way harder and Impossible.',
+      'All charts are new, so old Jam best scores are off the boards. Set a new one!',
+    ],
+  },
+  {
     version: '3.7.6',
     date: '2026-12-05',
     title: 'Team stats from FTCScout',
