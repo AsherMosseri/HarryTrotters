@@ -506,6 +506,19 @@ const PATHS = {
     </>
   ),
   shuffle: <path d="M3 6h2.6c3.4 0 5.4 8 8.8 8H17m-2-2 2 2-2 2M3 14h2.6c1.2 0 2.2-1 3-2.3M11.5 7.6c.8-.9 1.7-1.6 2.9-1.6H17m-2-2 2 2-2 2" />,
+  // Pet games' sound switch (3.6).
+  sound: (
+    <>
+      <path d="M3.5 7.8h2.8L10 4.5v11l-3.7-3.3H3.5z" />
+      <path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.3a6.6 6.6 0 0 1 0 9.4" />
+    </>
+  ),
+  soundOff: (
+    <>
+      <path d="M3.5 7.8h2.8L10 4.5v11l-3.7-3.3H3.5z" />
+      <path d="m13 8 4 4M17 8l-4 4" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 18, className = '' }) {

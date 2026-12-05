@@ -25,6 +25,7 @@
   --pg-mud: #6b4a2b;
   --pg-mud2: rgba(60, 38, 20, 0.7);
   --pg-wind: rgba(255, 255, 255, 0.75);
+  --pg-night: 0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -49,6 +50,7 @@
     --pg-mud: #4a321d;
     --pg-mud2: rgba(25, 15, 8, 0.7);
     --pg-wind: rgba(200, 220, 255, 0.45);
+    --pg-night: 1;
   }
 }
 :root[data-theme='dark'] {
@@ -73,6 +75,7 @@
   --pg-mud: #4a321d;
   --pg-mud2: rgba(25, 15, 8, 0.7);
   --pg-wind: rgba(200, 220, 255, 0.45);
+  --pg-night: 1;
 }
 
 /* ---------- on the Pets shelf ---------- */
@@ -130,6 +133,27 @@
 .pg-board-pet { width: 26px; height: 26px; flex: none; display: grid; place-items: center; }
 .pg-board-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pg-board-val { font-size: 14px; white-space: nowrap; }
+
+/* The game picker (3.6): a grid of small cards with pictures. Seven games
+   (with Battles) make two rows of four on a phone and one row on an iPad. */
+.pg-games { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 600px) {
+  .pg-games { grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); }
+}
+.pg-game {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 76px;
+  padding: 6px 2px 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: border-color 0.12s, background-color 0.12s;
+}
+.pg-game:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.pg-game.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.pg-game-art { display: grid; line-height: 0; }
+.pg-game-art svg { border-radius: 7px; width: min(52px, 100%); height: auto; }
+.pg-game:not(.on) .pg-game-art { opacity: 0.92; }
+.pg-game-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pg-game.on .pg-game-name { font-weight: 750; }
+.pu-holes .pr-level-tile.under { border-color: color-mix(in srgb, #f2b82e 60%, var(--border)); }
+.pu-holes .pr-level-tile.under .pr-level-n { background: #d89b12; }
 
 /* The difficulty picker (3.5): six difficulties and Infinite. */
 .pg-modes { display: flex; flex-direction: column; gap: 8px; }
@@ -456,3 +480,47 @@
   .pj-counts { display: none; }
 }
 .pj-sheet .panel-head, .dialog .pj-sheet .panel-head { margin: 0; padding: 14px 12px 12px 18px; }
+
+/* ---------- Pet Stack, Pet Catch, Pet Putt (3.6) ---------- */
+.ps-combo { color: #ffe27a; font-weight: 800; }
+.pc-line { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; }
+.pc-hearts { display: inline-flex; gap: 2px; font-size: 17px; line-height: 1; letter-spacing: 0; }
+.pc-hearts i { font-style: normal; color: rgba(255, 255, 255, 0.35); }
+.pc-hearts i.on { color: #ff5a6e; }
+.pc-mult { padding: 0 6px; border-radius: 999px; background: #f2b82e; color: #3a2400; text-shadow: none; font-size: 13px; }
+.pc-wave {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+  font-size: clamp(30px, 9vw, 54px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 16px rgba(0, 0, 0, 0.25);
+}
+:root[data-anim~='move'] .pc-wave { animation: pj-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.pc-hint { bottom: calc(126px + env(safe-area-inset-bottom)); }
+.pc-pads {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; pointer-events: none;
+  padding: 0 max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.pc-pad {
+  pointer-events: auto; width: min(36%, 170px); height: 84px; border: 0; border-radius: 22px; display: grid; place-items: center;
+  background: var(--pg-glass); color: var(--pg-glass-text); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.22);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+.pc-pad.on { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22); background: color-mix(in srgb, var(--accent) 30%, var(--pg-glass)); }
+@media (orientation: landscape) and (max-height: 560px) {
+  .pc-pad { height: 64px; width: min(18%, 140px); }
+  .pc-hint { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+.pg-putt .pg-stage { cursor: crosshair; }
+.pu-top { max-width: 460px; }
+.pu-intro {
+  position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: max-content; max-width: min(420px, calc(100% - 32px)); padding: 14px 20px; border-radius: 16px; text-align: center; pointer-events: none;
+  background: var(--pg-glass); color: var(--pg-glass-text); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.pu-intro b { font-size: 20px; }
+.pu-intro span { font-size: 14px; }
+:root[data-anim~='move'] .pu-intro { animation: pu-in 0.35s ease-out; }
+@keyframes pu-in {
+  from { opacity: 0; transform: translate(-50%, -40%); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+.pu-hint { bottom: max(18px, env(safe-area-inset-bottom)); }

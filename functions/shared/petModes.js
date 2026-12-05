@@ -1,5 +1,5 @@
 // The pet games' difficulties and modes (3.5), shared by every pet game
-// (Pet Hop, Pet Rally, Pet Jam), the picker on the Pet games screen
+// (Pet Hop, Pet Rally, Pet Jam; 3.6: Pet Stack, Pet Catch, Pet Putt), the picker on the Pet games screen
 // (src/components/petgames/ModePicker.jsx), the server's score checks
 // (shared/petgames.js) and the demo. No imports, so any game's rules can use it.
 //
@@ -65,6 +65,34 @@ export const MODE_LINES = {
     wayharder: 'The bass line too, drum taps while you hold, and misses cost more.',
     impossible: 'The whole band at once: hats, drum rolls, chords and tight timing. Brutal, but it can be beaten.',
     infinite: 'One endless song through every style, faster and busier until you run out of breath.',
+  },
+  // 3.6
+  stack: {
+    easy: 'Slow parts, a wide start and a big window for a perfect drop.',
+    normal: 'The classic Pet Stack: it speeds up as the tower grows.',
+    hard: 'Faster parts and a smaller window for a perfect drop.',
+    harder: 'Faster still, and each part moves at its own speed.',
+    wayharder: 'A narrow start, quick parts and perfect drops that grow it back less.',
+    impossible: 'Top speed from the first part and a tiny perfect window. Brutal, but it can be beaten.',
+    infinite: 'No top: it starts easy and speeds up past Impossible as you climb.',
+  },
+  catch: {
+    easy: 'Slow parts, a wide bin, and a missed part costs nothing.',
+    normal: 'Six waves. A missed part breaks your combo.',
+    hard: 'Faster parts and more things to dodge.',
+    harder: 'A missed part costs a heart now.',
+    wayharder: 'Quick parts, a narrow bin and lots of sparks.',
+    impossible: 'Parts rain down, the bin is small and every miss hurts. Brutal, but it can be beaten.',
+    infinite: 'Endless waves that keep getting faster, until your hearts run out.',
+  },
+  putt: {
+    easy: 'A big cup, a long aiming guide and a slow green.',
+    normal: 'The classic Pet Putt: up to 8 strokes a hole.',
+    hard: 'A shorter guide, a smaller cup and a faster green.',
+    harder: 'Faster moving parts. Par plus 2 strokes at most.',
+    wayharder: 'A tiny guide and a quick green. Read the walls.',
+    impossible: 'Almost no guide, the smallest cup and par plus 1 at most. Brutal, but it can be beaten.',
+    infinite: 'New holes every time, harder as you go. Sink as many as you can before your spare strokes run out.',
   },
 };
 

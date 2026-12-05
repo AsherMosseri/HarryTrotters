@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RALLY_COUNT, RALLY_LEVELS } from '../../../functions/shared/petRally.js';
-import { DIFFS, bestsAt, boardOf, mergeBests, rallyByMode, rallyOpen, rallyTime } from '../../../functions/shared/petgames.js';
+import { DIFFS, SCORE_GAMES, bestsAt, boardOf, mergeBests, puttByMode, puttOpen, rallyByMode, rallyOpen, rallyTime } from '../../../functions/shared/petgames.js';
+import { PUTT_COUNT, PUTT_HOLES } from '../../../functions/shared/petPutt.js';
 import { modeName } from '../../../functions/shared/petModes.js';
 import { readLocal, recordLocal } from '../../petgames/bests.js';
 import { readMode, saveMode } from '../../petgames/modes.js';
@@ -15,6 +16,10 @@ import HopGame from './HopGame.jsx';
 import RallyGame from './RallyGame.jsx';
 import JamGame from './JamGame.jsx';
 import JamMenu from './JamMenu.jsx';
+import StackGame from './StackGame.jsx';
+import CatchGame from './CatchGame.jsx';
+import PuttGame, { scoreName } from './PuttGame.jsx';
+import { BattleArt, CatchArt, HopArt, JamArt, PuttArt, RallyArt, StackArt } from './GameArt.jsx';
 import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
 import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
 import { useControls } from '../../controls.js';
@@ -25,6 +30,8 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 // 3.5: pick a difficulty (Easy to Impossible) or Infinite for each game
 // (ModePicker, remembered on this device; Pet Jam's is on its song list);
 // each has its own bests and board.
+// 3.6: Pet Stack, Pet Catch and Pet Putt; the games are a grid of cards
+// with pictures now (seven of them, with Battles), so they fit a phone.
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
@@ -34,8 +41,23 @@ export const GAME_INFO = {
   hop: { name: 'Pet Hop', line: 'Tap to hop through the gaps in the field towers.' },
   rally: { name: 'Pet Rally', line: `Drive over hills, bridges and jumps. ${RALLY_COUNT} levels.` },
   jam: { name: 'Pet Jam', line: 'A rhythm sing-off with your pet.' },
+  stack: { name: 'Pet Stack', line: 'Tap to drop each robot part on the tower. What hangs over the edge falls off; a perfect drop keeps it whole.' },
+  catch: { name: 'Pet Catch', line: 'Run your pet under the falling parts to catch them in its bin. Golden gears are worth the most.' },
+  putt: { name: 'Pet Putt', line: `Mini golf around the lab and the field. ${PUTT_COUNT} holes, each with a par.` },
 };
-const TABS = ['hop', 'rally', 'jam'];
+const TABS = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt'];
+// The picture and short name on each card of the game picker.
+const CARDS = {
+  hop: [HopArt, 'Hop'],
+  rally: [RallyArt, 'Rally'],
+  jam: [JamArt, 'Jam'],
+  stack: [StackArt, 'Stack'],
+  catch: [CatchArt, 'Catch'],
+  putt: [PuttArt, 'Putt'],
+  battles: [BattleArt, 'Battles'],
+};
+// What a best means in each game, for the boards.
+const UNIT = { stack: (n) => `${n} high`, catch: (n) => n.toLocaleString(), putt: (n) => `${n} sunk` };
 
 export default function PetGames({ actor, start = {}, onClose }) {
   const market = useMarket();
@@ -56,6 +78,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const [rallyMode, setRallyModeState] = useState(() => readMode('rally'));
   const setHopMode = (m) => setHopModeState(saveMode('hop', m));
   const setRallyMode = (m) => setRallyModeState(saveMode('rally', m));
+  // 3.6's games, the same way.
+  const [newModes, setNewModes] = useState(() => ({ stack: readMode('stack'), catch: readMode('catch'), putt: readMode('putt') }));
+  const setNewMode = (g, m) => setNewModes((o) => ({ ...o, [g]: saveMode(g, m) }));
   const [playing, setPlaying] = useState(start.game === 'hop' ? { game: 'hop', mode: hopMode, n: 1 } : null);
   useEscape(() => (playing ? setPlaying(null) : onClose()));
 
@@ -67,6 +92,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const bests = useMemo(() => mergeBests(local, mineOnServer), [local, mineOnServer]);
   const rallyAt = bestsAt(bests, 'rally', rallyMode === 'infinite' ? 'normal' : rallyMode);
   const byMode = rallyByMode(bests);
+  const puttMode = newModes.putt;
+  const puttAt = bestsAt(bests, 'putt', puttMode === 'infinite' ? 'normal' : puttMode);
+  const puttBy = puttByMode(bests);
 
   // Send a best the server doesn't have yet (also catches up after playing
   // offline). Quietly: the board is for fun, and the game itself never waits.
@@ -100,9 +128,23 @@ export default function PetGames({ actor, start = {}, onClose }) {
           if (a[k] && (!b[k] || a[k] < b[k])) await send('rally', lv, a[k], m);
         }
       }
-      for (const g of ['hop', 'rally', 'jam']) {
+      // 3.6: Pet Stack and Pet Catch (with the run's time), Pet Putt (hardest first, like Rally).
+      for (const g of SCORE_GAMES)
+        for (const m of DIFFS) {
+          const a = bestsAt(mine, g, m);
+          if (a && a.best > (bestsAt(theirs, g, m)?.best || 0)) await send(g, 0, a.best, m, { ms: a.ms });
+        }
+      for (const m of [...DIFFS].reverse()) {
+        const a = bestsAt(mine, 'putt', m);
+        const b = bestsAt(theirs, 'putt', m);
+        for (let h = 1; h <= PUTT_COUNT; h++) {
+          const k = String(h);
+          if (a[k] && (!b[k] || a[k] < b[k])) await send('putt', h, a[k], m);
+        }
+      }
+      for (const g of ['hop', 'rally', 'jam', 'stack', 'catch', 'putt']) {
         const a = mine.inf[g];
-        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'hop' ? { ms: a.ms } : { ms: a.ms, seed: a.seed });
+        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'hop' || g === 'stack' ? { ms: a.ms } : { ms: a.ms, seed: a.seed });
       }
       for (const lv of JAM_LEVELS) {
         const k = String(lv);
@@ -136,7 +178,54 @@ export default function PetGames({ actor, start = {}, onClose }) {
     return (
       <div className="panel-backdrop center pg-backdrop playing">
         <div className="dialog pg-dialog playing" role="dialog" aria-label={GAME_INFO[playing.game].name}>
-          {playing.game === 'jam' ? (
+          {playing.game === 'stack' ? (
+            <StackGame
+              key={playing.n}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              mode={playing.mode}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={(playing.mode === 'infinite' ? bests.inf.stack : bestsAt(bests, 'stack', playing.mode))?.best || 0}
+              onQuit={quit}
+              onEnd={(score, r) => score > 0 && record('stack', 0, score, playing.mode, { ms: r.ms })}
+            />
+          ) : playing.game === 'catch' ? (
+            <CatchGame
+              key={playing.n}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              mode={playing.mode}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={(playing.mode === 'infinite' ? bests.inf.catch : bestsAt(bests, 'catch', playing.mode))?.best || 0}
+              onQuit={quit}
+              onEnd={(score, r) => score > 0 && record('catch', 0, score, playing.mode, playing.mode === 'infinite' ? { ms: r.ms, seed: r.seed } : { ms: r.ms })}
+            />
+          ) : playing.game === 'putt' ? (
+            <PuttGame
+              key={`${playing.mode}:${playing.level}:${playing.n || 0}`}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              mode={playing.mode}
+              level={playing.level}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={playing.mode === 'infinite' ? bests.inf.putt?.best : bestsAt(bests, 'putt', playing.mode)[String(playing.level)]}
+              onQuit={quit}
+              onLevel={(lv) => setPlaying({ game: 'putt', level: lv, mode: playing.mode })}
+              onEnd={(r) => {
+                if (r.infinite) r.holes > 0 && record('putt', 0, r.holes, 'infinite', { ms: r.ms, seed: r.seed });
+                else record('putt', r.hole, r.strokes, r.mode);
+              }}
+            />
+          ) : playing.game === 'jam' ? (
             <JamGame
               key={playing.n}
               pet={pet}
@@ -191,9 +280,20 @@ export default function PetGames({ actor, start = {}, onClose }) {
     );
   }
 
-  const boardMode = tab === 'hop' ? hopMode : rallyMode;
-  const board = docs && (tab === 'hop' || tab === 'rally') ? boardOf(docs, tab, { rename: market.rename, mode: boardMode }) : null;
+  const isNew = SCORE_GAMES.includes(tab) || tab === 'putt';
+  const boardMode = tab === 'hop' ? hopMode : isNew ? newModes[tab] : rallyMode;
+  const board = docs && tab !== 'jam' && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename, mode: boardMode }) : null;
   const hopBest = hopMode === 'infinite' ? bests.inf.hop?.best : bestsAt(bests, 'hop', hopMode);
+  const games = [...TABS, ...(battlesOn ? ['battles'] : [])];
+  // The value on a board row.
+  const rowVal = (r) => {
+    if (boardMode === 'infinite') return tab === 'rally' ? `${r.best} m` : UNIT[tab] ? UNIT[tab](r.best) : r.best;
+    if (tab === 'hop') return r.best;
+    if (tab === 'rally') return `${r.cleared}/${RALLY_COUNT} · ${rallyTime(r.total)}`;
+    if (tab === 'putt') return `${r.cleared}/${PUTT_COUNT} · ${r.total} ${r.total === 1 ? 'stroke' : 'strokes'}`;
+    return UNIT[tab](r.best);
+  };
+  const play = (game, extra = {}) => setPlaying({ game, mode: newModes[game], n: Date.now(), ...extra });
   return (
     <div className="panel-backdrop center pg-backdrop" onClick={onClose}>
       <div className="dialog pg-dialog" role="dialog" aria-label="Pet games" onClick={(e) => e.stopPropagation()}>
@@ -224,12 +324,18 @@ export default function PetGames({ actor, start = {}, onClose }) {
             </div>
           )}
         </div>
-        <div className="segmented pg-tabs" role="tablist">
-          {[...TABS, ...(battlesOn ? ['battles'] : [])].map((g) => (
-            <button key={g} role="tab" aria-selected={tab === g} className={`plain-seg${tab === g ? ' on' : ''}`} onClick={() => setTab(g)}>
-              <Icon name={g === 'hop' ? 'sparkle' : g === 'rally' ? 'car' : g === 'jam' ? 'mic' : 'bolt'} size={16} /> {g === 'battles' ? 'Battles' : GAME_INFO[g].name}
-            </button>
-          ))}
+        <div className="pg-games" role="tablist" aria-label="Games" style={{ '--n': games.length }}>
+          {games.map((g) => {
+            const [Art, short] = CARDS[g];
+            return (
+              <button key={g} role="tab" aria-selected={tab === g} aria-label={g === 'battles' ? 'Pet battles' : GAME_INFO[g].name} className={`pg-game${tab === g ? ' on' : ''}`} onClick={() => setTab(g)}>
+                <span className="pg-game-art">
+                  <Art size={52} />
+                </span>
+                <span className="pg-game-name">{short}</span>
+              </button>
+            );
+          })}
         </div>
         {tab === 'jam' ? (
           <JamMenu
@@ -262,6 +368,69 @@ export default function PetGames({ actor, start = {}, onClose }) {
                 <Icon name="play" size={18} /> Play
               </button>
             </div>
+          </section>
+        ) : SCORE_GAMES.includes(tab) ? (
+          <section className="pg-sec">
+            <p className="muted small">{GAME_INFO[tab].line}</p>
+            <ModePicker game={tab} mode={newModes[tab]} onChange={(m) => setNewMode(tab, m)} />
+            <div className="pg-best-row">
+              <span className="pg-best">
+                <span className="fun-cap">Your best · {modeName(newModes[tab])}</span>
+                <b className="mono">
+                  {(() => {
+                    const b = newModes[tab] === 'infinite' ? bests.inf[tab] : bestsAt(bests, tab, newModes[tab]);
+                    return b ? UNIT[tab](b.best) : '–';
+                  })()}
+                </b>
+              </span>
+              <button className="btn primary pg-go" onClick={() => play(tab)}>
+                <Icon name="play" size={18} /> Play
+              </button>
+            </div>
+          </section>
+        ) : tab === 'putt' ? (
+          <section className="pg-sec">
+            <p className="muted small">{GAME_INFO.putt.line} Pull back to aim, let go to putt.</p>
+            <ModePicker game="putt" mode={puttMode} onChange={(m) => setNewMode('putt', m)} />
+            {puttMode === 'infinite' ? (
+              <div className="pg-best-row">
+                <span className="pg-best">
+                  <span className="fun-cap">Your most holes</span>
+                  <b className="mono">{bests.inf.putt ? bests.inf.putt.best : '–'}</b>
+                </span>
+                <button className="btn primary pg-go" onClick={() => play('putt', { level: 0 })}>
+                  <Icon name="play" size={18} /> Play
+                </button>
+              </div>
+            ) : (
+              <ol className="pr-levels pu-holes">
+                {PUTT_HOLES.map((h) => {
+                  const open = puttOpen(puttBy, h.id, puttMode);
+                  const b = puttAt[String(h.id)];
+                  return (
+                    <li key={h.id}>
+                      <button className={`pr-level-tile${b ? ' done' : ''}${b && b < h.par ? ' under' : ''}`} disabled={!open} onClick={() => play('putt', { level: h.id })}>
+                        <span className="pr-level-n mono">{h.id}</span>
+                        <span className="pr-level-name">{h.name}</span>
+                        <span className="pr-level-t mono">
+                          {open ? (
+                            b ? (
+                              <span title={scoreName(b, h.par)}>
+                                {b} · par {h.par}
+                              </span>
+                            ) : (
+                              `Par ${h.par}`
+                            )
+                          ) : (
+                            <Icon name="lock" size={13} />
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
           </section>
         ) : (
           <section className="pg-sec">
@@ -303,6 +472,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
                 {tab === 'battles' ? 'Battles board' : 'Team board, for fun'} {tab !== 'battles' && <ModeChip mode={boardMode} />}
               </h3>
               {tab === 'rally' && <span className="muted tiny">{rallyMode === 'infinite' ? 'Farthest run' : 'Levels cleared, then total time'}</span>}
+              {tab === 'putt' && <span className="muted tiny">{puttMode === 'infinite' ? 'Most holes sunk in a run' : 'Holes sunk, then fewest strokes'}</span>}
+              {tab === 'stack' && <span className="muted tiny">Highest tower</span>}
+              {tab === 'catch' && <span className="muted tiny">{newModes.catch === 'infinite' ? 'Most points in a run' : 'Most points'}</span>}
               {tab === 'battles' && <span className="muted tiny">Wins–losses–draws</span>}
             </div>
             {tab === 'battles' ? (
@@ -327,7 +499,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
                           })()}
                       </span>
                       <span className="pg-board-name">{r.name}</span>
-                      <span className="pg-board-val mono">{tab === 'hop' ? r.best : rallyMode === 'infinite' ? `${r.best} m` : `${r.cleared}/${RALLY_COUNT} · ${rallyTime(r.total)}`}</span>
+                      <span className="pg-board-val mono">{rowVal(r)}</span>
                     </li>
                   );
                 })}
