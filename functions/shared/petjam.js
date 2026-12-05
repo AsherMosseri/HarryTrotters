@@ -746,7 +746,14 @@ function chartBlock(song, b, rules, sps, lead, band) {
     const ahi = Math.max(...arps);
     let prevChord = null;
     let prevChordBar = -1;
+    // A bass note that moves (a new pitch) speaks before the kick.
+    const moving = new Set();
     let lastBass = null;
+    for (const e of band) {
+      if (e.part !== 'bass') continue;
+      if (e.midi !== lastBass) moving.add(e);
+      lastBass = e.midi;
+    }
     // Hats trade between the middle lanes, counted from each bar's start.
     const hatOrd = new Map();
     let bar = -1;
@@ -791,26 +798,21 @@ function chartBlock(song, b, rules, sps, lead, band) {
       const room = withLead ? rules.most : Math.min(rules.most, (accent ? 2 : rules.more) + (holding ? 1 : 0));
       // Hats (and the band's arpeggio) only fill the holes: nothing else pressed with them.
       const hatOk = rules.hats && !notes.some((n) => Math.abs(n.t - t) < 1e-6);
-      // A bass note that moves (a new pitch) comes before the kick.
-      const rank = (e) => (e.part === 'bass' && e.midi !== lastBass ? PRIORITY.indexOf('kick') - 0.5 : PRIORITY.indexOf(e.part));
+      const rank = (e) => (moving.has(e) ? PRIORITY.indexOf('kick') - 0.5 : PRIORITY.indexOf(e.part));
       const cands = evs
         .filter((e) => (rules.drums.includes(e.part) || (rules.bass && e.part === 'bass') || (hatOk && ['hat', 'bell', 'arp'].includes(e.part))) && !usedEv.has(e))
         .sort((p, q) => rank(p) - rank(q));
-      for (const e of evs) if (e.part === 'bass') lastBass = e.midi;
+      // Near its own lane, k: from 0 (left) to 3 (right).
+      const around = (k) => [k, k + 1, k - 1].filter((l) => l >= 0 && l < LANES);
       for (const e of cands) {
         if (busyAt(t) >= room) break;
         // A bass note that stays put only where no drum speaks.
-        if (e.part === 'bass' && rank(e) > PRIORITY.indexOf('kick') && notes.some((n) => Math.abs(n.t - t) < 1e-6 && n.src !== 'lead')) continue;
+        if (e.part === 'bass' && !moving.has(e) && notes.some((n) => Math.abs(n.t - t) < 1e-6 && n.src !== 'lead')) continue;
         let prefs;
-        if (e.part === 'bass') {
-          const k = bassLane(e.midi);
-          prefs = [k, k + 1, k - 1].filter((l) => l >= 0 && l < LANES);
-        } else if (e.part === 'hat') prefs = hatOrd.get(e) % 2 ? [2, 1] : [1, 2];
+        if (e.part === 'bass') prefs = around(bassLane(e.midi));
+        else if (e.part === 'hat') prefs = hatOrd.get(e) % 2 ? [2, 1] : [1, 2];
         // The band's arpeggio climbs and falls across the lanes with its notes.
-        else if (e.part === 'bell' || e.part === 'arp') {
-          const k = Math.round(((e.midi - alo) / Math.max(1, ahi - alo)) * (LANES - 1));
-          prefs = [k, k + 1, k - 1].filter((l) => l >= 0 && l < LANES);
-        }
+        else if (e.part === 'bell' || e.part === 'arp') prefs = around(Math.round(((e.midi - alo) / Math.max(1, ahi - alo)) * (LANES - 1)));
         else prefs = PART_LANES[e.part === 'tom' ? e.pitch : e.part];
         const lane = prefs.find((l) => free(l, t) && jackOk(l, t) && !notes.some((n) => n.lane === l && Math.abs(n.t - t) < 1e-6));
         if (lane == null) continue;
