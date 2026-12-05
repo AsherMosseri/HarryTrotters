@@ -4,6 +4,12 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.13',
+    date: '2026-12-05',
+    title: 'Normal-size text on iPhone',
+    items: ['Fixed some parts of the app (like Our matches and the running-behind note) showing much bigger text than the rest on iPhone.'],
+  },
+  {
     version: '3.7.12',
     date: '2026-12-05',
     title: 'Win chances without FTCScout',

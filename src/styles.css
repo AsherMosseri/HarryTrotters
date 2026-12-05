@@ -94,6 +94,9 @@
    misplaces fixed/sticky elements when the document scrolls, and blurs a
    header that content scrolls underneath. */
 html, body, #root { height: 100%; }
+/* iPhone Safari blows up some blocks of text on its own (text autosizing),
+   making a few cards much bigger than the rest. Sizes here are on purpose. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { overflow: hidden; overscroll-behavior: none; }
 /* The page itself can never scroll: iPadOS scrolled it to bring a box into view
    and left it stuck a little off, with a bar showing at the bottom and a bounce
