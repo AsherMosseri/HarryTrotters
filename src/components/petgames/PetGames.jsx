@@ -25,6 +25,7 @@ import PuttGame, { scoreName } from './PuttGame.jsx';
 import { BattleArt, CatchArt, DrumsArt, HopArt, JamArt, PadsArt, PuttArt, RallyArt, RunArt, StackArt } from './GameArt.jsx';
 import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
 import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
+import { forgetCurrent } from '../../petgames/ownSong/load.js';
 import { useControls } from '../../controls.js';
 import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 
@@ -123,6 +124,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
     },
     [actor.preview, market],
   );
+  // A song of your own is kept in memory only while Pet games is open.
+  useEffect(() => forgetCurrent, []);
   useEffect(() => {
     if (!docs) return;
     const theirs = mergeBests(mineOnServer);
