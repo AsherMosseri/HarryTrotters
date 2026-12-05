@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.6',
+    date: '2026-12-05',
+    title: 'Three new pet games, and Pet Jam charts made from the music',
+    items: [
+      'New pet game: Pet Stack. Drop robot parts on a tower and ride your pet all the way up to space. A perfect drop keeps the part whole.',
+      'New pet game: Pet Catch. Run your pet under falling parts, catch them in its bin, and dodge wrenches, oil and sparks.',
+      'New pet game: Pet Putt. Mini golf with your pet around the lab and the field: 18 holes, each with a par.',
+      'Stack, Catch and Putt each have the six difficulties and Infinite, with a team board for each. The Pet games screen has a new picker that shows all seven games at once.',
+      'Pet Jam charts are all new: every note you press is a sound in the song, the notes follow the tune (right as it goes up, left as it goes down), and your answer echoes the rival’s call.',
+      'Pet Jam difficulties bring in more of the band: Harder adds the drums, Way harder the bass, and Impossible the whole band with chords. The songs also got drum fills, and Overclock a busier bass.',
+      'Because every Pet Jam chart changed, the Pet Jam boards start fresh.',
+    ],
+  },
+  {
     version: '3.5',
     date: '2026-12-05',
     title: 'Pick your difficulty, play forever, and hold on to your pet',
