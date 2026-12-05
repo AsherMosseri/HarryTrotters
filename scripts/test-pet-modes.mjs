@@ -1,11 +1,14 @@
 // The pet games' difficulties and Infinite (3.5):
-// - Modes: six difficulties in a fixed order (Pet Jam's level numbers use
-//   it) plus Infinite, with a line for each in Hop and Rally.
+// - Modes: seven difficulties in a fixed order (Pet Jam's level numbers use
+//   it; 3.9's Nightmare is added at the end, so the others keep their
+//   numbers) plus Infinite, with a line for each in Hop and Rally.
 // - Pet Hop: each difficulty is faster, narrower and heavier than the one
 //   before; moving towers from Harder up, every one at Impossible; a careful
 //   autopilot still passes gaps at every difficulty (so Impossible can be
-//   beaten); Infinite starts at Easy and ramps past Impossible; the same seed
-//   plays the same.
+//   beaten); Nightmare (3.9) adds gusts and out-of-step towers, and an exact
+//   planner (every tap or not, replayed through the real game) still gets
+//   through 40 gaps; Infinite starts at Easy and ramps on into Nightmare;
+//   the same seed plays the same.
 // - Pet Rally physics: a fixed step plays the same whatever the frame size;
 //   nothing tunnels or blows up at high speed; the pet falls out on a hard
 //   landing and stays in on gentle driving (and with Easy's seat belt);
@@ -41,7 +44,8 @@ function ok(cond, label) {
 const bad = (x) => !!x?.note;
 
 // ---------- modes ----------
-ok(DIFFS.join() === 'easy,normal,hard,harder,wayharder,impossible' && MODES.length === 7 && MODES[6] === INFINITE, 'Modes: six difficulties in order, then Infinite');
+ok(DIFFS.join() === 'easy,normal,hard,harder,wayharder,impossible,nightmare' && MODES.length === 8 && MODES[7] === INFINITE, 'Modes: seven difficulties in order, then Infinite');
+ok(diffIndex('impossible') === 5 && diffIndex('nightmare') === 6, 'Modes: Nightmare is added at the end (the others keep their numbers)');
 ok(diffIndex('easy') === 0 && diffIndex('normal') === 1 && diffIndex('hard') === 2, 'Modes: Easy, Normal, Hard keep Pet Jam’s numbers');
 ok(MODES.every((m) => modeLine('hop', m) && modeLine('rally', m) && modeLine('jam', m)), 'Modes: every mode has a line for each game');
 ok(/beaten/.test(MODE_LINES.hop.impossible) && /beaten/.test(MODE_LINES.rally.impossible), 'Modes: Impossible says it can be beaten');
@@ -63,10 +67,15 @@ ok(modeOr('nope') === 'normal' && modeOr('harder') === 'harder', 'Modes: anythin
   ok(DIFFS.every((m) => Hop.HOP_MODES[m].gapMin > pet * 2.3), 'Hop: the smallest gap is still more than twice the pet');
   const i0 = Hop.hopRules('infinite', 0);
   const i5 = Hop.hopRules('infinite', Hop.INF_STEP * 5);
+  const i6 = Hop.hopRules('infinite', Hop.INF_STEP * 6);
   const i9 = Hop.hopRules('infinite', 999);
   ok(i0.speedNow === Hop.HOP_MODES.easy.speed && i0.gapNow === Hop.HOP_MODES.easy.gap, 'Hop Infinite: starts at Easy');
   ok(i5.speedNow === Hop.HOP_MODES.impossible.speed && Math.abs(i5.gapNow - Hop.HOP_MODES.impossible.gap) < 1e-9, 'Hop Infinite: reaches Impossible');
-  ok(i9.speedNow === Hop.HOP_MODES.impossible.speedMax && i9.gapNow === Hop.HOP_MODES.impossible.gapMin, 'Hop Infinite: then past it, and no further');
+  ok(i6.speedNow === Hop.HOP_MODES.nightmare.speed && Math.abs(i6.gapNow - Hop.HOP_MODES.nightmare.gap) < 1e-9 && i6.gust === Hop.HOP_MODES.nightmare.gust, 'Hop Infinite: then Nightmare, gusts and all');
+  ok(i9.speedNow === Hop.HOP_MODES.nightmare.speedMax && i9.gapNow === Hop.HOP_MODES.nightmare.gapMin, 'Hop Infinite: then past it, and no further');
+  const [hi, hn] = [Hop.HOP_MODES.impossible, Hop.HOP_MODES.nightmare];
+  ok(hn.speed >= hi.speed * 1.3 && hn.gap < hi.gap && hn.gapMin < hi.gapMin && hn.move > hi.move && hn.moveHz > hi.moveHz && hn.gust > 0 && hn.opp === 1 && !hi.gust && !hi.opp, `Hop Nightmare: a lot faster (${hn.speed} vs ${hi.speed}), narrower, faster towers out of step, and gusts`);
+  ok(DIFFS.every((m) => m === 'nightmare' || !Hop.HOP_MODES[m].gust), 'Hop: only Nightmare has wind');
   let ramps = true;
   for (let s = 1; s < 100; s++) if (Hop.hopRules('infinite', s).speedNow < Hop.hopRules('infinite', s - 1).speedNow || Hop.hopRules('infinite', s).gapNow > Hop.hopRules('infinite', s - 1).gapNow + 1e-9) ramps = false;
   ok(ramps, 'Hop Infinite: never gets easier as the score goes up');
@@ -94,11 +103,21 @@ ok(modeOr('nope') === 'normal' && modeOr('harder') === 'harder', 'Modes: anythin
       for (const t of g.towers) if (t.top < Hop.HOP.margin - 1e-6 || t.bottom > Hop.GROUND - Hop.HOP.margin + 1e-6 || (!t.amp && mode !== INFINITE && R.move && R.moving === 1)) fair = false;
     }
     avg[mode] = simple.reduce((a, b) => a + b, 0) / simple.length;
-    const need = mode === 'impossible' ? 8 : mode === 'wayharder' ? 10 : 20;
+    const need = mode === 'nightmare' ? 5 : mode === 'impossible' ? 8 : mode === 'wayharder' ? 10 : 20;
     ok(Math.min(...smart) >= need, `Hop ${mode}: a careful player passes ${need}+ gaps (${smart.join(', ')})`);
     ok(fair, `Hop ${mode}: every gap stays clear of the top and the ground`);
   }
-  ok(avg.easy > avg.normal && avg.normal > avg.hard && avg.hard > avg.impossible, `Hop: a simple player does worse at each step up (${DIFFS.map((m) => avg[m].toFixed(1)).join(', ')})`);
+  ok(avg.easy > avg.normal && avg.normal > avg.hard && avg.hard > avg.impossible && avg.nightmare <= 2, `Hop: a simple player does worse at each step up (${DIFFS.map((m) => avg[m].toFixed(1)).join(', ')})`);
+  // Nightmare can be beaten: an exact planner (tapping at most every 3
+  // steps, 40 a second) finds a way through 40 gaps, replayed in the game.
+  for (const [seed, width] of [
+    [1, 60],
+    [3, 160],
+    [5, 80],
+  ]) {
+    const r = planHop('nightmare', seed, width, 40, Hop.EVERY);
+    ok(r.ok, `Hop nightmare: an exact planner gets through 40 gaps (seed ${seed}, width ${width}: ${r.score} gaps, ${r.taps} taps)`);
+  }
   const a = Hop.newHop({ width: 80, seed: 42, mode: 'impossible' });
   const b = Hop.newHop({ width: 80, seed: 42, mode: 'impossible' });
   for (let i = 0; i < 4000; i++) {
@@ -107,6 +126,60 @@ ok(modeOr('nope') === 'normal' && modeOr('harder') === 'harder', 'Modes: anythin
     Hop.step(b, f);
   }
   ok(a.score === b.score && a.y === b.y && a.towers.length === b.towers.length && a.towers.every((t, i) => t.top === b.towers[i].top), 'Hop: the same seed and taps play the same, moving towers too');
+}
+
+// An exact Hop planner: the towers don't depend on the pet, so a ghost run
+// records them, then every tap or no tap is tried at each step (states
+// merged on a fine grid), and the taps it finds are replayed in the game.
+function planHop(mode, seed, width, gaps, every = 1) {
+  const { DT, GROUND, HOP } = Hop;
+  const ghost = Hop.newHop({ width, seed, mode });
+  Hop.step(ghost, true);
+  const [y0, vy0] = [ghost.y, ghost.vy];
+  const frames = [];
+  while (ghost.score < gaps && frames.length < 120 * 300) {
+    const R = Hop.hopRules(ghost.mode, ghost.score);
+    const near = ghost.towers.find((t) => Math.abs(t.x - ghost.x) < HOP.towerW / 2 + HOP.r + 2);
+    ghost.y = near ? (near.top + near.bottom) / 2 : 44;
+    ghost.vy = 0;
+    const f = { g: R.g, flap: R.flap, fall: R.fall, wind: Hop.windAt(ghost, ghost.t + DT, R) };
+    Hop.step(ghost, false);
+    if (ghost.status === 'over') return { ok: false, score: -1, taps: 0 };
+    f.towers = ghost.towers.filter((t) => Math.abs(t.x - ghost.x) < HOP.towerW / 2 + HOP.r + 1).map((t) => [t.x - HOP.towerW / 2, t.x + HOP.towerW / 2, t.top, t.bottom]);
+    frames.push(f);
+  }
+  const px = ghost.x;
+  const box = (cy, nx, a, b) => {
+    const ny = Math.max(a, Math.min(cy, b));
+    return (px - nx) ** 2 + (cy - ny) ** 2 < HOP.r * HOP.r;
+  };
+  const hit = (y, f) => y >= GROUND - HOP.r || f.towers.some(([x0, x1, top, bot]) => box(y, Math.max(x0, Math.min(px, x1)), -50, top) || box(y, Math.max(x0, Math.min(px, x1)), bot, GROUND + 50));
+  const layers = [[{ y: y0, vy: vy0, p: -1, tap: 0 }]];
+  for (let k = 0; k < frames.length; k++) {
+    const f = frames[k];
+    const seen = new Set();
+    const next = [];
+    layers[k].forEach((s, i) => {
+      for (const tap of k % every === 0 ? [0, 1] : [0]) {
+        let vy = Math.min(f.fall, (tap ? f.flap : s.vy) + (f.g + f.wind) * DT);
+        let y = s.y + vy * DT;
+        if (y < HOP.r) [y, vy] = [HOP.r, Math.max(0, vy)];
+        const key = Math.round(y * 20) * 100000 + Math.round(vy * 2);
+        if (hit(y, f) || seen.has(key)) continue;
+        seen.add(key);
+        next.push({ y, vy, p: i, tap });
+      }
+    });
+    if (!next.length) return { ok: false, score: 0, taps: 0 };
+    layers.push(next);
+  }
+  const taps = [];
+  for (let k = layers.length - 1, i = 0; k > 0; i = layers[k][i].p, k--) taps.push(layers[k][i].tap);
+  taps.reverse();
+  const g = Hop.newHop({ width, seed, mode });
+  Hop.step(g, true);
+  for (const tap of taps) if (g.status !== 'over') Hop.step(g, !!tap);
+  return { ok: g.status !== 'over' && g.score >= gaps, score: g.score, taps: taps.filter(Boolean).length };
 }
 
 // ---------- Pet Rally: physics ----------
@@ -213,6 +286,16 @@ function lift(car, h, a = 0) {
   };
   ok(bump('normal') === 'won' && bump('easy') === 'won', 'Rally: a sharp bump at full speed keeps the pet in at Normal');
   ok(bump('wayharder') === 'fell' && bump('impossible') === 'fell', `Rally: a sharp bump at full speed pops the pet out at Way harder and Impossible (${bump('wayharder')}, ${bump('impossible')})`);
+  // Nightmare (3.9): even a medium bump at full speed pops the pet out.
+  const medium = (mode, size) => {
+    const lv = buildLevel({ id: 99, name: 'Bump', tip: '', pieces: [['flat', 60], ['bumps', 3, size, 1], ['flat', 40]] }, mode);
+    return Rally.simulate(lv, () => ({ gas: true }), 30, mode).status;
+  };
+  ok(medium('impossible', 0.4) === 'won' && medium('nightmare', 0.4) === 'fell' && medium('nightmare', 0.3) === 'fell', `Rally Nightmare: a medium bump pops the pet out; Impossible keeps it (${medium('impossible', 0.4)}, ${medium('nightmare', 0.4)}, ${medium('nightmare', 0.3)})`);
+  {
+    const [ri, rn] = [RALLY_MODES.impossible, RALLY_MODES.nightmare];
+    ok(rn.grip < ri.grip && rn.rim < ri.rim && rn.wind > ri.wind && rn.hold < ri.hold && rn.crumble < ri.crumble && rn.pistons > ri.pistons && rn.ice < ri.ice && rn.gapScale > ri.gapScale, 'Rally Nightmare: less grip, a looser seat, stronger wind, boards that drop sooner, faster pistons, slicker ice, wider jumps');
+  }
   const nose = drop('normal', 4, -0.8, 8);
   ok(nose.status === 'fell', `Rally Normal: a hard landing on the nose (4 m) and the pet falls out (${nose.status})`);
   const tail = drop('normal', 3, 0.8);
@@ -416,7 +499,8 @@ function plan(level, mode, budget = 3000) {
   // Old calls (no mode) are Normal.
   const old = S.cleanScore({ game: 'hop', value: 12 });
   ok(old.mode === 'normal' && old.value === 12, 'Scores: a score with no difficulty is Normal');
-  ok(bad(S.cleanScore({ game: 'hop', value: 12, mode: 'nightmare' })), 'Scores: an unknown difficulty is refused');
+  ok(bad(S.cleanScore({ game: 'hop', value: 12, mode: 'nope' })), 'Scores: an unknown difficulty is refused');
+  ok(!bad(S.cleanScore({ game: 'hop', value: 12, mode: 'nightmare' })), 'Scores: a Nightmare score is fine');
   for (const mode of DIFFS) {
     ok(S.cleanScore({ game: 'hop', value: 5, mode }).mode === mode && bad(S.cleanScore({ game: 'hop', value: 0, mode })) && bad(S.cleanScore({ game: 'hop', value: 1000, mode })) && bad(S.cleanScore({ game: 'hop', value: 1.5, mode })), `Scores: Hop at ${mode}, in range only`);
     for (const n of [1, 11, RALLY_COUNT]) {

@@ -50,7 +50,7 @@ export const MODE_LINES = {
     wayharder: 'Fast, narrow, and lots of moving towers.',
     impossible: 'Tiny gaps, top speed, every tower moving. Brutal, but it can be beaten.',
     nightmare: 'Way past Impossible: the tiniest gaps, top speed, fast towers out of step and gusts of wind. Almost nobody will finish this.',
-    infinite: 'Starts easy and gets harder with every gap, past Impossible.',
+    infinite: 'Starts easy and gets harder with every gap, on past Nightmare.',
   },
   rally: {
     easy: 'Grippy tires and a seat belt: your pet stays in.',
@@ -109,7 +109,7 @@ export const MODE_LINES = {
     wayharder: 'A narrow start, quick parts and perfect drops that grow it back less.',
     impossible: 'Top speed from the first part and a tiny perfect window. Brutal, but it can be beaten.',
     nightmare: 'Way past Impossible: faster parts that change speed, the tiniest window and no growing back. Almost nobody will finish this.',
-    infinite: 'No top: it starts easy and speeds up past Impossible as you climb.',
+    infinite: 'No top: it starts easy and speeds up past Nightmare as you climb.',
   },
   catch: {
     easy: 'Slow parts, a wide bin, and a missed part costs nothing.',
@@ -127,7 +127,7 @@ export const MODE_LINES = {
     hard: 'A shorter guide, a smaller cup and a faster green.',
     harder: 'Faster moving parts. Par plus 2 strokes at most.',
     wayharder: 'A tiny guide and a quick green. Read the walls.',
-    impossible: 'Almost no guide, the smallest cup and par plus 1 at most. Brutal, but it can be beaten.',
+    impossible: 'Almost no guide, a small cup and par plus 1 at most. Brutal, but it can be beaten.',
     nightmare: 'Way past Impossible: no aiming guide, a tiny cup, an ice-fast green and par at most. Almost nobody will finish this.',
     infinite: 'New holes every time, harder as you go. Sink as many as you can before your spare strokes run out.',
   },
