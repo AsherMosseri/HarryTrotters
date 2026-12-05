@@ -22,6 +22,9 @@ import {
   sortMatches,
   typedMatch,
   compModeNow,
+  delayOf,
+  delayWords,
+  MAX_DELAY,
 } from '../../../functions/shared/matches.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
@@ -304,12 +307,64 @@ function ScorePad({ matches, now, driveTeam, api }) {
   );
 }
 
+// ---------- Running behind (team management) ----------
+// Hours and minutes behind the schedule. Every match not played yet moves
+// later by it, for everyone, until it's cleared or the day ends.
+function DelayForm({ delay, api, onDone }) {
+  const [h, setH] = useState(delay ? String(Math.floor(delay / 60)) : '');
+  const [m, setM] = useState(delay ? String(delay % 60) : '');
+  const mins = Math.min(MAX_DELAY, (parseInt(h, 10) || 0) * 60 + (parseInt(m, 10) || 0));
+  const save = (e) => {
+    e.preventDefault();
+    api.saveSettings({ compDelay: mins > 0 ? { mins, day: teamDay(Date.now()), at: Date.now() } : null });
+    onDone();
+  };
+  const num = (v) => v.replace(/\D/g, '').slice(0, 2);
+  return (
+    <form className="pm-delay" onSubmit={save}>
+      <span className="mf-label">How far behind is the field?</span>
+      <div className="mf-row">
+        <label className="mf-field small">
+          <span>Hours</span>
+          <input className="input mono" inputMode="numeric" value={h} onChange={(e) => setH(num(e.target.value))} placeholder="0" autoFocus aria-label="Hours behind" />
+        </label>
+        <label className="mf-field small">
+          <span>Minutes</span>
+          <input className="input mono" inputMode="numeric" value={m} onChange={(e) => setM(num(e.target.value))} placeholder="0" aria-label="Minutes behind" />
+        </label>
+      </div>
+      <div className="pm-delay-quick" aria-label="Quick picks">
+        {[10, 15, 30, 45, 60, 90].map((q) => (
+          <button key={q} type="button" className={`chip${mins === q ? ' on' : ''}`} onClick={() => (setH(String(Math.floor(q / 60))), setM(String(q % 60)))}>
+            {delayWords(q)}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Every match we haven’t played yet moves later by this, for everyone: the countdowns, the schedule and the queue alerts. It clears itself at the end of the day.</p>
+      <div className="pm-delay-acts">
+        {delay > 0 && (
+          <button type="button" className="btn" onClick={() => (api.saveSettings({ compDelay: null }), onDone())}>
+            Back on time
+          </button>
+        )}
+        <span className="grow" />
+        <button type="button" className="btn" onClick={onDone}>
+          Cancel
+        </button>
+        <button type="submit" className="btn primary" disabled={!mins && !delay}>
+          {mins ? `Save · ${delayWords(mins)} behind` : 'Save'}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 // ---------- The team's matches ----------
 function MatchForm({ match, event, onSave, onDelete, onCancel }) {
   const [f, setF] = useState(() => ({
     level: match?.level || 'qual',
     number: match ? String(match.level === 'playoff' ? Math.floor(match.number / 10) || match.number : match.number) : '',
-    time: hhmm(match?.time),
+    time: hhmm(match?.was || match?.time),
     alliance: match?.alliance || '',
     partners: (match?.partners || []).join(', '),
     opponents: (match?.opponents || []).join(', '),
@@ -320,7 +375,7 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
     if (!match) num.current?.focus();
   }, [match]);
   const set = (p) => setF((x) => ({ ...x, ...p }));
-  const day = match?.time ? teamDay(match.time) : teamDay(Date.now());
+  const day = match?.time ? teamDay(match.was || match.time) : teamDay(Date.now());
   const submit = (e) => {
     e.preventDefault();
     if (!(parseInt(f.number, 10) > 0)) return;
@@ -399,20 +454,31 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
   );
 }
 
-function Schedule({ matches, next, now, isManager, event, api, onSync }) {
-  const [editing, setEditing] = useState(null); // 'new' or a match id
+function Schedule({ matches, next, now, isManager, event, delay, api, onSync }) {
+  const [editing, setEditing] = useState(null); // 'new', 'delay' or a match id
   const sorted = sortMatches(matches);
   const Row = isManager ? 'button' : 'div';
   return (
     <section className="today-sec pit-sec">
       <div className="sec-head">
         <h2>Our matches</h2>
-        {isManager && editing !== 'new' && (
-          <button className="text-btn" onClick={() => setEditing('new')}>
-            <Icon name="plus" size={16} /> Add
-          </button>
+        {isManager && editing !== 'new' && editing !== 'delay' && (
+          <span className="pm-sched-acts">
+            <button className="text-btn" onClick={() => setEditing('delay')}>
+              <Icon name="clock" size={16} /> {delay ? 'Change delay' : 'Running behind'}
+            </button>
+            <button className="text-btn" onClick={() => setEditing('new')}>
+              <Icon name="plus" size={16} /> Add
+            </button>
+          </span>
         )}
       </div>
+      {delay > 0 && editing !== 'delay' && (
+        <p className="pm-sync-note warn pm-delay-note" role="status">
+          Running <b>{delayWords(delay)}</b> behind. The times below are the new times; the schedule’s time is crossed out.
+        </p>
+      )}
+      {isManager && editing === 'delay' && <DelayForm delay={delay} api={api} onDone={() => setEditing(null)} />}
       {isManager && editing === 'new' && (
         <MatchForm event={event} onSave={(m) => api.saveMatch(m)} onCancel={() => setEditing(null)} />
       )}
@@ -443,7 +509,10 @@ function Schedule({ matches, next, now, isManager, event, api, onSync }) {
                 >
                   <span className="pm-row-label mono">{m.label}</span>
                   <span className="pm-row-main">
-                    <span className="pm-row-time mono">{m.time ? clock(m.time) : 'No time'}</span>
+                    <span className="pm-row-time mono">
+                      {m.time ? clock(m.time) : 'No time'}
+                      {m.was && <s className="pm-row-was"> {clock(m.was)}</s>}
+                    </span>
                     <span className="pm-row-teams">
                       {m.partners?.length ? `with ${m.partners.join(', ')}` : ''}
                       {m.opponents?.length ? ` · vs ${m.opponents.join(', ')}` : ''}
@@ -623,6 +692,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   // This event's matches (all of them while no event is picked).
   const ours = useMemo(() => eventMatches(matches, event.code), [matches, event.code]);
   const next = nextMatch(ours, now);
+  const delay = delayOf(settings, teamDay(now));
   const toStart = next?.time ? next.time - now : null;
   const team = settings.driveTeam || {};
   const crew = ROLES.map(([key, label]) => [label, roleName(team, key)]).filter(([, n]) => n);
@@ -651,6 +721,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
                 <div className="pm-next-side">
                   <Alliance color={next.alliance} big />
                   <span className="pm-at mono">{next.time ? clock(next.time) : ''}</span>
+                  {next.was && <s className="pm-was mono">{clock(next.was)}</s>}
                 </div>
               </div>
               <p className="pm-countdown">
@@ -680,6 +751,11 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             </>
           ) : (
             <h1 className="pit-title">{ours.length ? 'That’s all our matches' : 'Competition mode'}</h1>
+          )}
+          {delay > 0 && (
+            <p className="pm-behind">
+              <Icon name="clock" size={15} /> Running {delayWords(delay)} behind
+            </p>
           )}
           <p className="pm-record">
             {done.length > 0 && (
@@ -741,6 +817,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             now={now}
             isManager={isManager}
             event={event.code}
+            delay={delay}
             api={api}
             onSync={<SyncButton settings={settings} api={api} />}
           />

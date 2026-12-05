@@ -102,6 +102,7 @@ import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
 import { teamDay } from '../../functions/shared/coins.js';
+import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
 import CompetitionsDialog from './Competitions.jsx';
 import { hasLabel, newBattery, putOnRobot, statusPatch } from '../batteries.js';
@@ -852,7 +853,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   useEffect(() => store.subscribeRuns(setRuns, loadFail('the match log')), [store, loadFail]);
   // Competition matches (Today's pit screen). Quiet on failure: works before
   // the new rules are published.
-  const [matches, setMatches] = useState([]);
+  const [rawMatches, setMatches] = useState([]);
   useEffect(() => store.subscribeMatches(setMatches, (e) => console.warn('matches', e)), [store]);
   // Robot batteries (batteries.js), under current names. Quiet on failure too.
   const [rawBatteries, setBatteries] = useState([]);
@@ -1185,6 +1186,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // The day the competition ad pack counts to ('' with none coming up).
   const competitionDate = countdownDay(nextComp, compDay);
   const [compsOpen, setCompsOpen] = useState(false);
+  // Running behind (functions/shared/matches.js): unplayed matches move later
+  // by team management's delay, for every screen that shows a match time.
+  const matches = useMemo(() => withDelay(rawMatches, settings, compDay), [rawMatches, settings.compDelay, compDay]);
   // Inactive members (functions/shared/activity.js, the same rule as the
   // server): 3 weeks with no lab time, or marked on the Roster. They drop off
   // the leaderboards and the check-in's "hasn't answered", and check-ins and

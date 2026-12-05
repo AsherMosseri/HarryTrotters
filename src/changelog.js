@@ -4,6 +4,16 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.2',
+    date: '2026-12-05',
+    title: 'Running behind',
+    items: [
+      'When the field is running late, team management can tap Running behind on Our matches and say how far behind it is, in hours and minutes.',
+      'Every match we haven’t played yet moves later for everyone: the pit screen countdown, the schedule (with the old time crossed out), the queue checklist and the queue alerts.',
+      'Back on time clears it, and it clears itself at the end of the day.',
+    ],
+  },
+  {
     version: '3.7.1',
     date: '2026-12-05',
     title: 'Color themes line up',

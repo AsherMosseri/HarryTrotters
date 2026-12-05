@@ -22,7 +22,7 @@ import {
   todaysCompetition,
   withCompetition,
 } from '../functions/shared/competitions.js';
-import { competitionOn, competitionOnFor, queueAlertsDue } from '../functions/shared/matches.js';
+import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted } from '../functions/shared/matches.js';
 import { teamDay } from '../functions/shared/coins.js';
 import { packOn, PACKS } from '../src/adPacks.js';
 
@@ -141,6 +141,35 @@ eq(competitionOnFor({ competitions: [] }, '2026-11-14'), false, 'an empty list: 
   const matches = [{ id: 'x-q3', event: 'X', label: 'Q3', level: 'qual', number: 3, time: now + 10 * 60000 }];
   eq(queueAlertsDue({ matches, settings: { competitions: all }, now, today: teamDay(now) }).length, 1, 'queue alerts on the second day of the event');
   eq(queueAlertsDue({ matches, settings: { competitions: [scrim] }, now, today: teamDay(now) }).length, 0, 'no queue alerts with no event today');
+}
+
+// ---------- running behind ----------
+{
+  const now = Date.parse('2027-01-17T15:00:00Z');
+  const today = teamDay(now);
+  const played = { id: 'x-q1', label: 'Q1', number: 1, time: now - 60 * 60000, ours: { total: 80 }, result: 'win' };
+  const q3 = { id: 'x-q3', label: 'Q3', level: 'qual', number: 3, time: now + 10 * 60000 };
+  const q7 = { id: 'x-q7', label: 'Q7', level: 'qual', number: 7, time: now + 70 * 60000 };
+  const list = [played, q3, q7];
+  const s = (mins, day = today) => ({ competitions: all, compDelay: { mins, day } });
+  eq(delayOf(s(75), today), 75, 'delay: 1 hr 15 min');
+  eq(delayOf(s(75, '2027-01-16'), today), 0, 'delay: a day-old delay is ignored');
+  eq(delayOf({ compDelay: null }, today), 0, 'delay: cleared');
+  eq(delayOf(s(5000), today), 12 * 60, 'delay: capped at 12 hours');
+  const d = withDelay(list, s(30), today);
+  eq(d[0].time, played.time, 'delay: a played match keeps its time');
+  eq([d[1].time - q3.time, d[1].was], [30 * 60000, q3.time], 'delay: an unplayed match moves later and keeps the schedule time');
+  eq(d[2].time - q7.time, 30 * 60000, 'delay: every unplayed match moves');
+  eq(withDelay(list, {}, today), list, 'delay: none, the same list');
+  eq(withDelay(d, s(30), today), d, 'delay: moving twice changes nothing');
+  eq(nextMatch(withDelay([{ ...q3, time: now - 5 * 60000 }], s(45), today), now)?.label, 'Q3', 'delay: a match that should have started is still next');
+  eq(queueAlertsDue({ matches: list, settings: { competitions: all }, now, today }).length, 1, 'delay: Q3 due on time');
+  eq(queueAlertsDue({ matches: list, settings: s(30), now, today }).length, 0, 'delay: 30 behind, Q3 not due yet');
+  const later = now + 30 * 60000;
+  const due = queueAlertsDue({ matches: list, settings: s(30), now: later, today });
+  eq(due.map((x) => [x.match.label, x.minutes]), [['Q3', 10]], 'delay: Q3 due 30 min later, 10 min out');
+  eq(alreadyAlerted({ time: q3.time }, due[0].match.time), false, 'delay: the moved match gets a new alert');
+  eq([delayWords(45), delayWords(60), delayWords(75)], ['45 min', '1 hr', '1 hr 15 min'], 'delay: words');
 }
 
 // ---------- the recap's countdown ----------

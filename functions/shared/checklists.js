@@ -8,7 +8,8 @@
 // order, doneBy, doneAt, doneRound, section, who, assignedBy, assignedAt,
 // note, photo, taskId }. Every field past `order` is optional, so lists saved
 // before 3.3 work as they are. Past runs live in checklists/{id}/history.
-import { eventMatches, nextMatch, roundKey } from './matches.js';
+import { eventMatches, nextMatch, roundKey, withDelay } from './matches.js';
+import { teamDay } from './coins.js';
 
 // The checklist Today's pit screen runs before each match (found by name, so
 // renaming it on the Checklists tab unhooks it).
@@ -47,7 +48,8 @@ export function isDone(list, item, round) {
 // (kept on the "Before queueing" list), else 'free'.
 export function currentRound({ matches = [], settings = {}, checklists = [], now = Date.now() }) {
   const queue = (checklists || []).find(isQueueChecklist);
-  const next = nextMatch(eventMatches(matches, settings?.compEvent?.code), now);
+  // With the field running behind, the same next match as the pit screen.
+  const next = nextMatch(eventMatches(withDelay(matches, settings, teamDay(now)), settings?.compEvent?.code), now);
   return roundKey(next, queue?.queue || null);
 }
 

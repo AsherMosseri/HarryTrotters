@@ -221,6 +221,35 @@ export function eventMatches(matches, code) {
   return want ? (matches || []).filter((m) => !m.event || m.event.toUpperCase() === want) : matches || [];
 }
 
+// ---------- running behind ----------
+
+// Team management says the field is running behind (settings/team.compDelay:
+// { mins, day }). Every match that hasn't been played yet moves later by that
+// much, everywhere: the pit screen, the countdowns, the queue alerts. It lasts
+// only the team day it was set on, so a forgotten one can't move the next
+// competition. The time as scheduled stays on the match as `was` (a match
+// that has one is already moved, so moving a list twice changes nothing).
+export const MAX_DELAY = 12 * 60;
+export function delayOf(settings, today) {
+  const d = settings?.compDelay;
+  const mins = Math.round(Number(d?.mins) || 0);
+  if (mins <= 0 || !d?.day || d.day !== today) return 0;
+  return Math.min(MAX_DELAY, mins);
+}
+export function withDelay(matches, settings, today) {
+  const mins = delayOf(settings, today);
+  if (!mins) return matches || [];
+  return (matches || []).map((m) =>
+    !m.time || m.was || m.ours || m.result || m.score ? m : { ...m, time: m.time + mins * 60000, was: m.time },
+  );
+}
+// "45 min", "1 hr", "1 hr 15 min"
+export function delayWords(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return [h && `${h} hr`, m && `${m} min`].filter(Boolean).join(' ') || '0 min';
+}
+
 // ---------- queue alert (D4) ----------
 
 // The queue alert is sent once per match per person. If the match then moves
@@ -236,11 +265,12 @@ export const queueLeadOf = (settings) => Math.max(1, Math.min(60, Number(setting
 // the lead) is now or past, and the match hasn't started, has no score and
 // isn't from another event. Nothing at all unless competition mode is on
 // (the same rule that turns Today into the pit screen), and nothing without
-// a match time. `today` is the team's day for `now`.
+// a match time. `today` is the team's day for `now`. A delay (running
+// behind) moves the match and its queue time; the moved time is a new alert.
 export function queueAlertsDue({ matches, settings = {}, now, today }) {
   if (!competitionOnFor(settings, today, now)) return [];
   const lead = queueLeadOf(settings);
-  return sortMatches(eventMatches(matches, settings.compEvent?.code))
+  return sortMatches(eventMatches(withDelay(matches, settings, today), settings.compEvent?.code))
     .filter((m) => m.time && !m.ours && !m.result && !m.score && m.time > now && queueTime(m, lead) <= now)
     .map((m) => ({ match: m, queueAt: queueTime(m, lead), minutes: Math.max(1, Math.round((m.time - now) / 60000)) }));
 }
