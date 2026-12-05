@@ -937,6 +937,10 @@ function seedMarket() {
   // Pet Jam bests: a share of the most each song and difficulty can score
   // (each carries the chart generation it was set on, v: JAM_GEN is
   // today's charts; older ones, from before 3.6, are off the boards).
+  // Pet Stack and Pet Catch bests (3.6): { best, ms, at } per difficulty;
+  // Pet Putt: strokes per hole ({ s, at }), holes in order, per difficulty.
+  const run = (best, sec, ago) => ({ best, ms: sec * 1000, at: now - ago });
+  const holes = (strokes, ago) => Object.fromEntries(strokes.map((s, i) => [i + 1, { s, at: now - ago }]));
   const jam = (level, share, ago, v) => ({ [level]: { score: Math.floor((jamMax(level) * share) / 100) * 100, at: now - ago, ...(v ? { v } : {}) } });
   state.petGames = [
     {
@@ -960,7 +964,13 @@ function seedMarket() {
         hop: { best: 41, ms: 52000, at: now - day },
         rally: { best: 612, ms: 84000, seed: 20251, at: now - 2 * 3600000 },
         jam: { best: 18400, ms: 141000, seed: 4242, at: now - 3600000 },
+        stack: { best: 48, ms: 61000, at: now - 3600000 },
+        catch: { best: 9450, ms: 142000, seed: 3131, at: now - 2 * 3600000 },
+        putt: { best: 7, ms: 236000, seed: 9001, at: now - day },
       },
+      stack: { normal: run(64, 58, day), hard: run(37, 41, day), harder: run(22, 30, 3600000), impossible: run(9, 16, 3600000) },
+      catch: { normal: run(3120, 79, day), hard: run(2860, 79, 2 * 3600000), wayharder: run(1940, 52, 3600000) },
+      putt: { normal: holes([2, 3, 2, 2, 3, 2, 3, 4, 3], day), hard: holes([2, 3, 3, 2], 3600000), impossible: holes([3], 1800000) },
     },
     {
       id: 'sophia-bermudez',
@@ -971,9 +981,26 @@ function seedMarket() {
       jam: { ...jam(11, 0.97, 2 * day, JAM_GEN), ...jam(31, 0.9, day, JAM_GEN), 10: { score: 12000, at: now - 3 * day }, ...jam(14, 0.91, day, JAM_GEN), ...jam(33, 0.93, day, JAM_GEN) },
       hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
       rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
-      inf: { rally: { best: 935, ms: 131000, seed: 777, at: now - day }, jam: { best: 9100, ms: 88000, seed: 99, at: now - day } },
+      inf: {
+        rally: { best: 935, ms: 131000, seed: 777, at: now - day },
+        jam: { best: 9100, ms: 88000, seed: 99, at: now - day },
+        stack: { best: 71, ms: 83000, at: now - day },
+        putt: { best: 11, ms: 402000, seed: 515, at: now - 3 * 3600000 },
+      },
+      stack: { easy: run(132, 96, 2 * day), normal: run(88, 74, day), hard: run(41, 44, 5 * 3600000), wayharder: run(15, 22, 3600000) },
+      catch: { easy: run(2480, 79, 2 * day), normal: run(3390, 79, day), harder: run(3710, 79, 3600000), impossible: run(1260, 35, 1800000) },
+      putt: { easy: holes([2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 3, 3, 3, 2, 2, 3], 2 * day), normal: holes([2, 2, 3, 2, 2, 3], day), wayharder: holes([3, 3], 3600000) },
     },
-    { id: 'cooper-mlezcko', person: 'Cooper Mlezcko', hop: { best: 12, at: now - 2 * day }, rally: {}, inf: { hop: { best: 23, ms: 31000, at: now - 2 * day } } },
+    {
+      id: 'cooper-mlezcko',
+      person: 'Cooper Mlezcko',
+      hop: { best: 12, at: now - 2 * day },
+      rally: {},
+      inf: { hop: { best: 23, ms: 31000, at: now - 2 * day }, catch: { best: 5120, ms: 101000, seed: 64, at: now - day } },
+      stack: { easy: run(97, 70, 2 * day), normal: run(51, 47, day) },
+      catch: { easy: run(2210, 79, 2 * day), hard: run(2540, 79, day) },
+      putt: { easy: holes([3, 2, 4, 2, 3], 2 * day), harder: holes([4], day) },
+    },
   ];
   const players = {
     'Jackson Lucks': { joinedAt: now - day, best: 4200, at: now - 20 * 3600000 },
