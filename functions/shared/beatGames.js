@@ -141,6 +141,10 @@ function variants(game, rules, prev) {
 const harderThan = (c, prev) => !prev || (c.player > prev.player && c.items > prev.items && c.rating > prev.rating + 1e-9);
 
 const round6 = (x) => Math.round(x * 1e6) / 1e6;
+// A song of your own (3.8, src/petgames/ownSong) brings its drums and its
+// length (song.own); the nine have theirs made from the song.
+const bandFor = (song) => (song.own ? song.own.band : bandOf(song));
+const stepsOf = (song) => (song.own ? song.own.steps : layoutOf(song).steps);
 
 // The tune, one note a moment: Pet Jam's chart at a difficulty (both
 // singers), each moment's sung note (not its harmonies), with its harmonies
@@ -188,7 +192,7 @@ function runChart(song, diff, rules, jam) {
   if (rules.duck) {
     const sps = stepSeconds(song);
     // A snare hit where nobody sings: duck under a drone.
-    const snares = bandOf(song).filter((e) => e.part === 'snare' && e.v >= 1 && (rules.duck === 'sixteenths' ? e.step % 1 === 0 : rules.duck === 'all' ? e.step % 2 === 0 : e.step % 8 === 4));
+    const snares = bandFor(song).filter((e) => e.part === 'snare' && e.v >= 1 && (rules.duck === 'sixteenths' ? e.step % 1 === 0 : rules.duck === 'all' ? e.step % 2 === 0 : e.step % 8 === 4));
     for (const e of snares) {
       const t = round6(e.step * sps);
       const clear = notes.every((n) => (n.t >= t ? n.t - t >= rules.gap - 1e-9 : t - (n.t + n.hold) >= rules.gap - 1e-9));
@@ -296,7 +300,7 @@ function padsLayout(kept, rules, holdOf, range) {
 // Each drum the band hits: [{ step, lane, part, v }] (lane 0 low, 1 high).
 function drumHits(song, rules) {
   const out = [];
-  for (const e of bandOf(song)) {
+  for (const e of bandFor(song)) {
     if (e.part === 'kick') out.push({ step: e.step, lane: 0, part: 'kick', v: e.v });
     else if (e.part === 'snare') out.push({ step: e.step, lane: 1, part: 'snare', v: e.v });
     else if (e.part === 'tom') out.push({ step: e.step, lane: e.pitch === 'h' ? 1 : 0, part: 'tom', v: e.v });
@@ -378,6 +382,7 @@ function drumsChart(song, diff, rules) {
 
 // The lowest and highest sung note of a song (for Beat Pads' heights).
 function pitchRange(song) {
+  if (song.own) return song.own.range;
   const ms = layoutOf(song).melody.map((n) => n.midi);
   return [Math.min(...ms) - 2, Math.max(...ms) + 2];
 }
@@ -397,7 +402,7 @@ export function beatChartFor(game, song, diff, { jamOf = null } = {}) {
   if (memo.has(key)) return memo.get(key);
   const di = DIFFS.indexOf(diff);
   const below = di > 0 ? beatChartFor(game, song, DIFFS[di - 1], { jamOf }) : null;
-  const seconds = layoutOf(song).steps * stepSeconds(song);
+  const seconds = stepsOf(song) * stepSeconds(song);
   const range = game === 'pads' ? pitchRange(song) : null;
   const jamAt = (d) => (game === 'drums' ? null : jamOf ? jamOf(d) : chartFor(song, d));
   const make = (jamDiff) => {
@@ -446,7 +451,7 @@ function superset(game, song, below, rules, jam, range) {
       const c = { t: n.t, step: n.step, lane: 0, kind: 'tap', hold: 0, src: 'sung', midi: n.midi };
       if (fits(notes, c, FLOORS.run)) notes.push(c);
     }
-    for (const e of bandOf(song))
+    for (const e of bandFor(song))
       if (e.part === 'snare' && e.v >= 1 && e.step % 1 === 0) {
         const c = { t: round6(e.step * sps), step: e.step, lane: 1, kind: 'tap', hold: 0, src: 'snare' };
         if (fits(notes, c, FLOORS.run)) notes.push(c);
