@@ -2687,7 +2687,9 @@ async function syncEvent(event, season, auth) {
     optional(`/${season}/scores/${event}/playoff`),
   ]);
   const endgames = new Map(
-    [...(qualParts?.MatchScores || qualParts?.matchScores || []), ...(playoffParts?.MatchScores || playoffParts?.matchScores || [])]
+    [qualParts, playoffParts]
+      .flatMap((d) => d?.MatchScores || d?.matchScores || [])
+      .filter((e) => e && typeof e === 'object')
       .map(endgameOf)
       .filter(Boolean)
       .map((e) => [e.label, e]),
@@ -2718,7 +2720,9 @@ async function syncEvent(event, season, auth) {
       const same = o && o.auto === official.auto && o.teleop === official.teleop && o.endgame === official.endgame && was.result === official.result;
       if (!same) {
         const runRef = o?.runId ? db.doc(`runs/${o.runId}`) : db.collection('runs').doc();
-        const drivers = (settingsNow.driveTeam?.drivers || []).filter(Boolean).slice(0, 4);
+        const crew = settingsNow.driveTeam || {};
+        const drivers = (crew.drivers || []).filter(Boolean).slice(0, 4);
+        const roles = { driver: crew.drivers?.[0] || '', operator: crew.drivers?.[1] || '', coach: crew.coach || '', human: crew.human || '' };
         const run = {
           date: teamDay(m.time || was?.time || now),
           type: 'match',

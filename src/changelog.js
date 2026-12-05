@@ -4,6 +4,12 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.9',
+    date: '2026-12-05',
+    title: 'Pull from FTC Events works again',
+    items: ['Fixed Pull from FTC Events (and the updates every 3 minutes) stopping with “This part isn’t available yet” once one of our matches had a score. Our scores, places and win chances fill in again.'],
+  },
+  {
     version: '3.7.8',
     date: '2026-12-05',
     title: 'Win chances, strategy, and scores by themselves',
