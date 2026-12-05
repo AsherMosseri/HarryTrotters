@@ -4,6 +4,15 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.7.11',
+    date: '2026-12-05',
+    title: 'FTCScout stats come through',
+    items: [
+      'Team stats are now fetched one team at a time, so one slow or broken team no longer stops the rest (and the win chances that need them).',
+      'If FTCScout can’t answer, the app now says why, on the team, in the match and under Rankings.',
+    ],
+  },
+  {
     version: '3.7.10',
     date: '2026-12-05',
     title: 'Searching rankings and matches',

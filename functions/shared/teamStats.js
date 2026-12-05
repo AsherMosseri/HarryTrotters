@@ -12,13 +12,7 @@ export const ftcScoutTeamUrl = (n) => `https://ftcscout.org/teams/${n}`;
 // season has are asked for, for this season and last.
 const statsOn = (y) => `... on TeamEventStats${y} { rank rp wins losses ties qualMatchesPlayed opr { totalPointsNp autoPoints dcPoints } avg { totalPointsNp autoPoints dcPoints } }`;
 const scoresOn = (y) => `... on MatchScores${y} { red { totalPoints totalPointsNp } blue { totalPoints totalPointsNp } }`;
-const TEAM_FIELDS = (season, kinds) => `
-    number name rookieYear location { city state country }
-    quickStats(season: ${season}) { tot { value rank } auto { value rank } dc { value rank } eg { value rank } count }
-    events(season: ${season}) {
-      eventCode
-      event { name start end }
-      stats { __typename ${kinds.map(statsOn).join(' ')} }
+const MATCH_FIELDS = (kinds) => `
       matches {
         alliance matchId
         match {
@@ -26,16 +20,24 @@ const TEAM_FIELDS = (season, kinds) => `
           scores { __typename ${kinds.map(scoresOn).join(' ')} }
           teams { alliance teamNumber }
         }
-      }
+      }`;
+const TEAM_FIELDS = (season, kinds, withMatches = true) => `
+    number name rookieYear location { city state country }
+    quickStats(season: ${season}) { tot { value rank } auto { value rank } dc { value rank } eg { value rank } count }
+    events(season: ${season}) {
+      eventCode
+      event { name start end }
+      stats { __typename ${kinds.map(statsOn).join(' ')} }${withMatches ? MATCH_FIELDS(kinds) : ''}
     }`;
 
 // One request for a few teams at once (aliases t1234: teamByNumber(...)).
 // `kinds`: the seasons whose stats and score types to ask for (FTCScout
 // adds a season's types when its game comes out; asking for one it doesn't
 // have yet is an error, so the function tries again without it).
-export function teamsQuery(numbers, season, kinds = [season, season - 1]) {
+// `withMatches: false` leaves every match out (a lighter ask, when the full one fails).
+export function teamsQuery(numbers, season, kinds = [season, season - 1], { withMatches = true } = {}) {
   const list = [...new Set(numbers.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 100000))];
-  return `query { ${list.map((n) => `t${n}: teamByNumber(number: ${n}) { ${TEAM_FIELDS(season, kinds)} }`).join('\n')} }`;
+  return `query { ${list.map((n) => `t${n}: teamByNumber(number: ${n}) { ${TEAM_FIELDS(season, kinds, withMatches)} }`).join('\n')} }`;
 }
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);

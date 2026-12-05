@@ -1338,7 +1338,7 @@ export const firebaseStore = {
     return onSnapshot(doc(db, 'teamStatsIndex', String(season)), (snap) => cb(snap.exists() ? snap.data() : null), onError);
   },
   async refreshTeamStats(req) {
-    return (await callable('teamStats', { timeout: 120000 })(req)).data;
+    return (await callable('teamStats', { timeout: 300000 })(req)).data;
   },
 
   // Learn (functions/learn.js): the server picks, grades and pays. These

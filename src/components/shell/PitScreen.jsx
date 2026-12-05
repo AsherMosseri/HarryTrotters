@@ -497,7 +497,7 @@ function RankLine({ rank, played = false }) {
   );
 }
 
-function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, onEdit, onTeam, onClose }) {
+function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, statsWhy, onEdit, onTeam, onClose }) {
   const sides = sidesOf(match, eventMatch);
   const score = eventMatch?.score || match.score || null;
   const pred = predFor(sides);
@@ -519,7 +519,10 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, 
       ) : pred ? (
         <WinBar pred={pred} side={side} />
       ) : (
-        <p className="muted small">No prediction yet: it needs FTCScout stats for these teams.</p>
+        <p className="muted small">
+          No prediction yet: it needs FTCScout stats for these teams. They’re fetched by themselves every few minutes in competition mode, or tap a team to get its stats now.
+          {statsWhy ? ` Last try: ${statsWhy}` : ''}
+        </p>
       )}
       <PartsTable pred={pred} score={score} />
       {tips.length > 0 && (
@@ -553,13 +556,16 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, 
   );
 }
 
-function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, predFor, isManager, api, onTeam, onClose }) {
+function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, lastAsk, predFor, isManager, api, onTeam, onClose }) {
   const [busy, setBusy] = useState({ on: false, text: '' });
   const getAll = async () => {
     setBusy({ on: true, text: '' });
     try {
       const r = await api.refreshTeamStats({ all: true });
-      setBusy({ on: false, text: `Got stats for ${r.updated} ${r.updated === 1 ? 'team' : 'teams'}${r.fresh ? ` (${r.fresh} were already up to date)` : ''}${r.missing?.length ? `; FTCScout doesn’t have ${r.missing.length}` : ''}.` });
+      setBusy({
+        on: false,
+        text: `Got stats for ${r.updated} ${r.updated === 1 ? 'team' : 'teams'}${r.fresh ? ` (${r.fresh} were already up to date)` : ''}${r.missing?.length ? `; FTCScout doesn’t have ${r.missing.length}` : ''}${r.failed?.length ? `; ${r.failed.length} didn’t come through (${r.why})` : ''}.`,
+      });
     } catch (e) {
       setBusy({ on: false, text: e?.message || 'Couldn’t reach FTCScout. Try again in a bit.' });
     }
@@ -679,6 +685,11 @@ function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled
         {pulled ? `Every match from FTC Events, pulled ${clock(pulled)}.` : 'Only our matches until team management taps Pull from FTC Events.'}
         {ranksAt ? ` Places pulled ${clock(ranksAt)}.` : ''} Times include any delay. Tap a team for its season: win share, OPR, events and past matches (from FTCScout).
       </p>
+      {lastAsk?.why && (
+        <p className="pm-sync-note warn" role="status">
+          FTCScout stats: {lastAsk.why} (tried {clock(lastAsk.at)})
+        </p>
+      )}
       {isManager && (
         <div className="pm-sync">
           <button className="btn" onClick={getAll} disabled={busy.on}>
@@ -1405,6 +1416,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           isManager={isManager}
           ranksAt={ranksAt}
           predFor={predFor}
+          statsWhy={statsIndex?.lastAsk?.why || ''}
           onEdit={sheet.edit ? () => (sheet.edit(), setSheet(null)) : null}
           onTeam={(n) => setSheet({ team: n })}
           onClose={() => setSheet(null)}
@@ -1421,6 +1433,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
           ranksAt={ranksAt}
           pulled={eventList.length && eventDoc?.matches?.length ? eventDoc.syncedAt : 0}
           index={statsIndex?.teams}
+          lastAsk={statsIndex?.lastAsk}
           predFor={predFor}
           isManager={isManager}
           api={api}

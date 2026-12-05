@@ -26,7 +26,7 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
     setState({ busy: true, text: '' });
     try {
       const r = await api.refreshTeamStats({ teams: [number] });
-      setState({ busy: false, text: r?.missing?.includes(number) ? 'FTCScout doesn’t have this team yet.' : '' });
+      setState({ busy: false, text: r?.missing?.includes(number) ? 'FTCScout doesn’t have this team yet.' : r?.failed?.includes(number) ? r.why || 'FTCScout couldn’t answer. Try again in a bit.' : '' });
     } catch (e) {
       setState({ busy: false, text: e?.message || 'Couldn’t reach FTCScout. Try again in a bit.' });
     }

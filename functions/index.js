@@ -2808,7 +2808,7 @@ async function syncEvent(event, season, auth) {
 // two matches first, then anyone at the event, a few at a time. Team
 // management can turn it off in Competition setup (compAuto: false).
 export const compAutoSync = onSchedule(
-  { schedule: 'every 3 minutes', timeZone: TIME_ZONE, secrets: [FTC_API_USER, FTC_API_KEY], timeoutSeconds: 150 },
+  { schedule: 'every 3 minutes', timeZone: TIME_ZONE, secrets: [FTC_API_USER, FTC_API_KEY], timeoutSeconds: 300 },
   async () => {
     const now = Date.now();
     const settings = (await db.doc('settings/team').get()).data() || {};
