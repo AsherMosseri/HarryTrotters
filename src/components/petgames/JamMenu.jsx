@@ -34,7 +34,7 @@ function saveLast(v) {
   }
 }
 
-const STAGE_LOOK = {
+export const STAGE_LOOK = {
   bench: ['#f6d9a8', '#c99a62', 'wrench'],
   pit: ['#2a4f9a', '#14284b', 'battery'],
   field: ['#3a4566', '#0f1424', 'trophy'],

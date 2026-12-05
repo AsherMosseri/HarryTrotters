@@ -1,11 +1,11 @@
 // Pet Jam's Infinite (3.5): one endless song, made from a seed, played until
 // you run out of breath. It is built a part at a time, each part in the
-// style of one of the five songs (its band, drums, bass and chords) with a
+// style of one of the nine songs (its band, drums, bass and chords) with a
 // new melody: band bars, then the rival sings and you answer, twice. Each
 // part moves on to another song's style and key, a little faster than the
 // last, and its chart gets busier: two parts at each difficulty, Easy to
 // Impossible, then Impossible getting faster still. A part is charted like
-// the five songs (petjam.js chartFor, 3.7): its notes are what the singers
+// the nine songs (petjam.js chartFor, 3.7): its notes are what the singers
 // sing (its new tune, with the difficulty's vocal touches locked to its
 // style's drums), and its style's band plays underneath.
 //
@@ -23,7 +23,7 @@ export const TEMPO_START = 0.85;
 export const TEMPO_STEP = 0.04;
 export const TEMPO_TOP = 1.5;
 export const BPM_TOP = 200;
-// Each round of five styles moves the key a little (semitones).
+// Each round of the nine styles moves the key a little (semitones).
 const KEY_SHIFTS = [0, 2, -3, 5, -2, 3, -5, 1, 4, -1];
 // The most your notes (and hold ends) can come to in a second, on average
 // from the start of a run, with room, and a few extra for a burst right at
@@ -31,7 +31,7 @@ const KEY_SHIFTS = [0, 2, -3, 5, -2, 3, -5, 1, 4, -1];
 export const JAM_INF_ITEMS_PER_SEC = 12;
 export const JAM_INF_ITEMS_EXTRA = 40;
 
-// The five songs in an order from the seed; each round of five starts one
+// The nine songs in an order from the seed; each round of nine starts one
 // later, so a style never plays twice in a row.
 function orderOf(seed) {
   const R = rand01(`jam-inf:${seed}:order`);
@@ -43,7 +43,7 @@ function orderOf(seed) {
   return order;
 }
 
-// Part k's plan: { k, song (one of the five), level (a difficulty), bpm, root, bars }.
+// Part k's plan: { k, song (one of the nine), level (a difficulty), bpm, root, bars }.
 export function infPlan(seed, k, order = orderOf(seed)) {
   const n = SONGS.length;
   const round = Math.floor(k / n);
@@ -126,7 +126,7 @@ export function infPart(seed, k, start = 0, order = orderOf(seed)) {
     phrases[`a${p}`] = answer.text;
     form.push(['r', `c${p}`, chords], ['p', `a${p}`, chords]);
   }
-  // Every phrase of the five songs is two bars.
+  // Every phrase of the nine songs is two bars.
   const song = {
     ...base,
     id: `inf:${seed}:${k}`,
