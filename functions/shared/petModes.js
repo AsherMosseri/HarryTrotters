@@ -58,12 +58,12 @@ export const MODE_LINES = {
     infinite: 'One endless track. The further you drive, the harder it gets.',
   },
   jam: {
-    easy: 'A few notes, far apart. Learn the song.',
-    normal: 'The song as it was written.',
-    hard: 'Every note of the melody, and some doubles.',
-    harder: 'Extra notes, triplets and more doubles. The notes come faster.',
-    wayharder: 'Runs of notes, taps while you hold, doubles on every beat, and misses cost more.',
-    impossible: 'Every sixteenth, quick rolls, three-note chords and tight timing. Brutal, but it can be beaten.',
+    easy: 'The main notes of the tune, far apart. Learn the song.',
+    normal: 'The whole tune, with the long notes held.',
+    hard: 'Every note of the tune, and doubles where the music hits.',
+    harder: 'The drums join in between the tune’s notes. The notes come faster.',
+    wayharder: 'The bass line too, drum taps while you hold, and misses cost more.',
+    impossible: 'The whole band at once: hats, drum rolls, chords and tight timing. Brutal, but it can be beaten.',
     infinite: 'One endless song through every style, faster and busier until you run out of breath.',
   },
 };

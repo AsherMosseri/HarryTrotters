@@ -935,7 +935,8 @@ function seedMarket() {
   // Pet games' best scores (functions/petgames.js), for the team boards.
   const lap = (ms, ago) => ({ ms, at: now - ago });
   // Pet Jam bests: a share of the most each song and difficulty can score
-  // (3.5's carry the chart generation, v; the ones without are from 3.4).
+  // (each carries the chart generation it was set on, v: JAM_GEN is
+  // today's charts; older ones, from before 3.6, are off the boards).
   const jam = (level, share, ago, v) => ({ [level]: { score: Math.floor((jamMax(level) * share) / 100) * 100, at: now - ago, ...(v ? { v } : {}) } });
   state.petGames = [
     {
@@ -943,7 +944,15 @@ function seedMarket() {
       person: 'Jackson Lucks',
       hop: { best: 23, at: now - day },
       rally: { 1: lap(8420, 2 * day), 2: lap(12950, 2 * day), 3: lap(19310, day) },
-      jam: { ...jam(11, 0.93, day), ...jam(21, 0.86, day), ...jam(52, 0.71, 3600000), ...jam(33, 0.88, 3600000, JAM_GEN), ...jam(35, 0.64, 1800000, JAM_GEN) },
+      // His 3.5 Pit Crew Way harder best (24) was on the old chart: it's off the board now.
+      jam: {
+        ...jam(11, 0.93, day, JAM_GEN),
+        ...jam(21, 0.86, day, JAM_GEN),
+        ...jam(52, 0.71, 3600000, JAM_GEN),
+        ...jam(33, 0.88, 3600000, JAM_GEN),
+        ...jam(35, 0.64, 1800000, JAM_GEN),
+        24: { score: 61200, at: now - 4 * day, v: 2 },
+      },
       // The difficulties and Infinite (3.5).
       hopBy: { hard: { best: 14, at: now - day }, impossible: { best: 4, at: now - 3600000 } },
       rallyBy: { hard: { 1: lap(8650, day), 2: lap(13400, day) } },
@@ -958,8 +967,8 @@ function seedMarket() {
       person: 'Sophia Bermudez',
       hop: { best: 31, at: now - 5 * 3600000 },
       rally: { 1: lap(7990, day) },
-      // Her 3.4 Bench Warmup Easy best (10) was on the old, busier chart: it's off the board now.
-      jam: { ...jam(11, 0.97, 2 * day), ...jam(31, 0.9, day), 10: { score: 12000, at: now - 3 * day }, ...jam(14, 0.91, day, JAM_GEN), ...jam(33, 0.93, day, JAM_GEN) },
+      // Her 3.4 Bench Warmup Easy best (10) was on an old chart: it's off the board now.
+      jam: { ...jam(11, 0.97, 2 * day, JAM_GEN), ...jam(31, 0.9, day, JAM_GEN), 10: { score: 12000, at: now - 3 * day }, ...jam(14, 0.91, day, JAM_GEN), ...jam(33, 0.93, day, JAM_GEN) },
       hopBy: { easy: { best: 58, at: now - 2 * day }, hard: { best: 19, at: now - day } },
       rallyBy: { easy: { 1: lap(9100, 2 * day), 2: lap(12800, 2 * day), 3: lap(20100, day) } },
       inf: { rally: { best: 935, ms: 131000, seed: 777, at: now - day }, jam: { best: 9100, ms: 88000, seed: 99, at: now - day } },
