@@ -53,6 +53,7 @@ import { DEATH_ACTIONS, adoptWait, adoptWaitNote } from '../../functions/shared/
 import { earnedIds } from '../../functions/shared/events.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 import { addDay } from '../../functions/shared/streaks.js';
+import * as wishlist from '../../functions/shared/wishlist.js';
 
 const KEY = 'ftc32313-demo-v13';
 const listeners = new Set();
@@ -816,6 +817,135 @@ if (!state.petsFamilySeeded) seedPetFamily();
 if (!state.joinSeeded) {
   state.joinRequests = [{ id: 'riley-chen', name: 'Riley Chen', at: Date.now() - 25 * 60000 }];
   state.joinSeeded = 1;
+}
+
+// 3.7: the robot wishlist (functions/shared/wishlist.js): a handful of
+// wishes across the categories, with votes and every status. The servo is
+// linked both ways to the Smart Robot Servo in Parts (ordered).
+if (!state.wishSeeded) {
+  const now = Date.now();
+  const h = 3600000;
+  const votes = (...names) => Object.fromEntries(names.map((n) => [n, true]));
+  const w = (name, category, by, ago, extra = {}) => ({
+    id: uid(),
+    ...wishlist.newWish({ name, category, why: '', url: '', price: null, qty: 1, priority: 'want', subteam: '', ...extra }, { name: by, uid: 'demo' }),
+    createdAt: now - ago * h,
+    updatedAt: now - ago * h,
+    ...extra,
+  });
+  const moved = (status, by, agoH, reason = '') => ({ status, statusBy: by, statusAt: now - agoH * h, reason });
+  const servo = (state.parts || []).find((p) => /Smart Robot Servo/.test(p.name));
+  const servoWish = w('REV Smart Robot Servo', 'arm', 'Michael Meidan', 200, {
+    why: 'The claw wrist needs a stronger servo than the one we have.',
+    url: 'https://www.revrobotics.com/rev-41-1097/',
+    price: 34,
+    qty: 3,
+    priority: 'need',
+    subteam: 'Assembly',
+    votes: votes('Cooper Mlezcko'),
+    ...moved('ordered', 'Asher Mosseri', 90),
+    partId: servo?.id || '',
+  });
+  if (servo) state.parts = state.parts.map((p) => (p.id === servo.id ? { ...p, wishId: servoWish.id } : p));
+  state.wishes = [
+    w('goBILDA 5203 motor, 435 RPM', 'drivetrain', 'Jackson Lucks', 30, {
+      why: 'Faster drive for cycling to the basket. Our 312s feel slow in matches.',
+      url: 'https://www.gobilda.com/5203-series-yellow-jacket-planetary-gear-motor-13-7-1-ratio-24mm-length-8mm-rex-shaft-435-rpm-3-3-5v-encoder/',
+      price: 41.99,
+      qty: 4,
+      priority: 'need',
+      subteam: 'Mechanical',
+      votes: votes('Sebastian Tolbert', 'Cooper Mlezcko', 'Michael Meidan'),
+      ...moved('approved', 'Asher Mosseri', 6),
+    }),
+    w('Mecanum wheel set, 104 mm', 'drivetrain', 'Sebastian Tolbert', 52, {
+      why: 'Strafing would make lining up with the submersible so much easier.',
+      url: 'gobilda.com/104mm-mecanum-wheel-set',
+      price: 129.99,
+      priority: 'want',
+      subteam: 'Mechanical',
+      votes: votes('Jackson Lucks', 'Shrey Kumar'),
+    }),
+    w('Compliant wheels for the intake (2-pack)', 'intake', 'Cooper Mlezcko', 20, {
+      why: 'They grab samples faster than the rubber bands and don’t snap.',
+      url: 'https://www.andymark.com/products/2-in-compliant-wheels',
+      price: 14.99,
+      qty: 3,
+      priority: 'want',
+      subteam: 'Mechanical',
+      votes: votes('Jackson Lucks', 'Michael Meidan', 'Sophia Bermudez', 'Asher Mosseri'),
+    }),
+    servoWish,
+    w('Viper slide kit, 2 stages', 'arm', 'Michael Meidan', 70, {
+      why: 'A second lift stage so we can reach the high basket.',
+      url: 'https://www.gobilda.com/viper-slide-kit/',
+      price: 89.99,
+      qty: 2,
+      priority: 'need',
+      subteam: 'Assembly',
+      votes: votes('Jackson Lucks', 'Sebastian Tolbert'),
+      ...moved('approved', 'Sebastian Tolbert', 30),
+    }),
+    w('Limelight 3A camera', 'sensors', 'Katarina Jurasic', 96, {
+      why: 'Find samples on the field in auto without guessing.',
+      url: 'https://limelightvision.io/products/limelight-3a',
+      price: 199,
+      priority: 'nice',
+      subteam: 'Programming',
+      votes: votes('Shrey Kumar', 'Cooper Mlezcko', 'Jackson Lucks', 'Sophia Bermudez', 'Matthew Kuehl'),
+    }),
+    w('REV Color Sensor V3', 'sensors', 'Shrey Kumar', 400, {
+      why: 'Tell red and blue samples apart in the intake.',
+      url: 'https://www.revrobotics.com/rev-31-1557/',
+      price: 29.99,
+      qty: 2,
+      priority: 'want',
+      subteam: 'Programming',
+      votes: votes('Katarina Jurasic'),
+      ...moved('got', 'Asher Mosseri', 150),
+    }),
+    w('Second Control Hub for testing code', 'electronics', 'Katarina Jurasic', 10, {
+      why: 'Programmers can test while the robot is being rebuilt.',
+      url: 'https://www.revrobotics.com/rev-31-1595/',
+      price: 269.99,
+      priority: 'want',
+      subteam: 'Programming',
+      votes: votes('Shrey Kumar'),
+    }),
+    w('Two more batteries and a charger', 'electronics', 'Jackson Lucks', 120, {
+      why: 'We run out of charged batteries at long practices.',
+      price: 49.99,
+      qty: 2,
+      priority: 'need',
+      subteam: 'Electrical',
+      votes: votes('Cooper Mlezcko', 'Sebastian Tolbert', 'Ira Kumar'),
+      ...moved('approved', 'Asher Mosseri', 48),
+    }),
+    w('Ball-end hex key set', 'tools', 'Sophia Bermudez', 26, {
+      why: 'Reaching the screws behind the lift is impossible with straight keys.',
+      url: 'amazon.com/dp/B0000302Z4',
+      price: 18.5,
+      priority: 'nice',
+      subteam: 'Assembly',
+    }),
+    w('Spare servo horns', 'spares', 'Cooper Mlezcko', 160, {
+      why: 'We strip them every few weeks.',
+      price: 9.99,
+      qty: 4,
+      priority: 'want',
+      ...moved('notnow', 'Asher Mosseri', 100, 'We still have 6 in the bin. Ask again before the qualifier.'),
+    }),
+    w('Team hoodies with the horse logo', 'gear', 'Sophia Bermudez', 4, {
+      why: 'For competitions, so judges can spot us.',
+      price: 35,
+      qty: 14,
+      priority: 'nice',
+      subteam: 'Team Management',
+      votes: votes('Cooper Mlezcko', 'Ira Kumar', 'Matthew Kuehl', 'Katarina Jurasic', 'Jackson Lucks', 'Michael Meidan'),
+    }),
+  ];
+  state.wishCats = null;
+  state.wishSeeded = 1;
 }
 
 // 3.2.11: the season's competitions (settings/team.competitions): one that
@@ -3307,11 +3437,83 @@ export const demoStore = {
     commit();
   },
   async updatePart(id, patch, actor) {
+    const before = state.parts.find((p) => p.id === id);
     state.parts = state.parts.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : p));
+    // What functions/wishlist.js onWishPart does: a part made from a wish
+    // moves the wish along when it's ordered or arrives.
+    const after = state.parts.find((p) => p.id === id);
+    const wish = after?.wishId && (state.wishes || []).find((w) => w.id === after.wishId && w.partId === id);
+    const next = wish && before?.status !== after.status && wishlist.wishStatusFromPart(wish.status, after.status);
+    if (next) return this.setWishStatus(wish.id, next, '', actor);
     commit();
   },
   async deletePart(id) {
     state.parts = state.parts.filter((p) => p.id !== id);
+    commit();
+  },
+
+  // Robot wishlist: the same writes as the real store; the notification the
+  // server sends (functions/wishlist.js) goes into the demo's inbox.
+  subscribeWishes(cb) {
+    return listen(() => cb([...(state.wishes || [])]));
+  },
+  subscribeWishCategories(cb) {
+    return listen(() => cb(state.wishCats || null));
+  },
+  async createWish(fields, actor) {
+    const w = { id: uid(), ...wishlist.newWish(fields, actor), createdAt: Date.now(), updatedAt: Date.now(), updatedBy: actor.name };
+    state.wishes = [...(state.wishes || []), w];
+    commit();
+    return w.id;
+  },
+  async updateWish(id, patch, actor) {
+    this._wishChange(id, { ...patch, updatedAt: Date.now(), updatedBy: actor.name });
+  },
+  async setWishStatus(id, status, reason, actor) {
+    this._wishChange(id, { ...wishlist.statusPatch(status, actor, reason), updatedAt: Date.now(), updatedBy: actor.name });
+  },
+  _wishChange(id, patch) {
+    const before = (state.wishes || []).find((w) => w.id === id);
+    if (!before) return;
+    const after = { ...before, ...patch };
+    state.wishes = state.wishes.map((w) => (w.id === id ? after : w));
+    const note = wishlist.wishNews(before, after);
+    if (note) state.inbox = [{ id: uid(), ...note, open: `wish:${id}`, at: Date.now(), read: false }, ...(state.inbox || [])];
+    commit();
+  },
+  async voteWish(id, name, on) {
+    state.wishes = (state.wishes || []).map((w) => {
+      if (w.id !== id) return w;
+      const votes = { ...(w.votes || {}) };
+      if (on) votes[name] = true;
+      else delete votes[name];
+      return { ...w, votes };
+    });
+    commit();
+  },
+  async deleteWish(wish) {
+    state.wishes = (state.wishes || []).filter((w) => w.id !== wish.id);
+    commit();
+  },
+  async uploadWishPhoto({ thumb, width, height }, actor) {
+    const dataUrl = await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.readAsDataURL(thumb);
+    });
+    return { id: uid(), path: 'wishes/demo', url: dataUrl, thumbUrl: dataUrl, width, height, by: actor.name, at: Date.now() };
+  },
+  async deleteWishPhoto() {},
+  async addWishToParts(wish, actor) {
+    const part = { id: uid(), ...newPartDefaults(wishlist.partFromWish(wish)), createdBy: actor.name, updatedAt: Date.now(), updatedBy: actor.name };
+    state.parts = [...(state.parts || []), part];
+    state.wishes = (state.wishes || []).map((w) => (w.id === wish.id ? { ...w, partId: part.id, updatedAt: Date.now(), updatedBy: actor.name } : w));
+    commit();
+    return part.id;
+  },
+  async saveWishCategories(categories, moves) {
+    state.wishCats = categories;
+    state.wishes = (state.wishes || []).map((w) => (moves.includes(w.id) ? { ...w, category: wishlist.OTHER } : w));
     commit();
   },
 

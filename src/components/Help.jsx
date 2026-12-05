@@ -60,6 +60,15 @@ const SECTIONS = [
     ],
   ],
   [
+    'Wishlist',
+    [
+      'A list of things the team would like for the robot (parts, tools, spares, team gear), sorted into categories. Anyone can add a wish: what it is, why, a link and a rough price.',
+      'Tap +1 Want this too on a wish you’d like as well, and tap the number to see who else does. Tap it again to take yours back.',
+      'Team management approves, orders, or says Not now (with a reason). You get a notification when that happens to a wish you added. Add to Parts puts an approved wish on the Parts list, and when the part arrives the wish shows Got it.',
+      'By category or List, filters, sort and search are at the top. Got it and Not now are hidden until you turn them on. Team management can add, rename, recolor, reorder and remove categories (Categories).',
+    ],
+  ],
+  [
     'Checklists',
     [
       'Shared lists for inspection, packing the pit, and competition day. Tick items as you go. Everyone sees the same boxes.',
@@ -342,6 +351,7 @@ export function UpdateCheck() {
 // sections for tabs, single lines for features.
 const SECTION_TABS = {
   Parts: 'parts',
+  Wishlist: 'wishlist',
   Checklists: 'checklists',
   Shifts: 'shifts',
   'Match Log': 'runs',

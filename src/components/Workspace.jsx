@@ -29,6 +29,7 @@ import NewTaskDialog from './NewTaskDialog.jsx';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
 import PartsView from './PartsView.jsx';
+import WishlistView from './WishlistView.jsx';
 import ChecklistsView from './ChecklistsView.jsx';
 import ResourcesView from './ResourcesView.jsx';
 import CatParty from './CatParty.jsx';
@@ -481,6 +482,7 @@ const VIEWS = [
   ['shifts', 'Shifts'],
   ['milestones', 'Milestones'],
   ['parts', 'Parts'],
+  ['wishlist', 'Wishlist'],
   ['checklists', 'Checklists'],
   ['runs', 'Match Log'],
   ['robot', 'Robot'],
@@ -541,6 +543,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [rawMilestones, setMilestones] = useState([]);
   const [roles, setRoles] = useState([]);
   const [parts, setParts] = useState([]);
+  // Robot wishlist: the wishes, and team management's categories (null: the starting list).
+  const [wishes, setWishes] = useState([]);
+  const [wishCats, setWishCats] = useState(null);
   const [checklists, setChecklists] = useState([]);
   const checklistsRef = useRef(checklists);
   checklistsRef.current = checklists;
@@ -664,8 +669,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [tasksMode, setTasksMode] = useLocalStorage('tasks-mode', 'board');
   // The #parts chat beside the Parts list can be hidden (remembered on this device).
   const [partsChatOpen, setPartsChatOpen] = useLocalStorage('parts-chat-open', true);
-  // Parts opened from Today's "Before the event" card start on this filter.
+  // Parts opened from Today's "Before the event" card start on this filter
+  // (and from a wish's "In Parts", on that part's name).
   const [partsFilter, setPartsFilter] = useState('');
+  const [partsQuery, setPartsQuery] = useState('');
+  // The wish a notification or a part pointed at (WishlistView shows it).
+  const [wishFocus, setWishFocus] = useState(null);
+  // "Open Parts" on the Add to Parts toast (the api is made before showParts).
+  const showPartsRef = useRef(() => {});
   // Phones get a slim top bar, a bottom tab bar, and sheets instead of the header's buttons.
   const phone = useMedia('(max-width: 760px)');
   const showRobot = ROBOT_TAB_PEOPLE.includes(actor.name);
@@ -710,7 +721,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const view = views.some(([id]) => id === savedView) ? savedView : views[0][0];
   const taskView = view === 'board' || view === 'table';
   useEffect(() => {
-    if (view !== 'parts') setPartsFilter('');
+    if (view !== 'parts') {
+      setPartsFilter('');
+      setPartsQuery('');
+    }
   }, [view]);
   // Page changes (Appearance): the new page fades and slides up a little.
   const scrollRef = useRef(null);
@@ -824,6 +838,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   }, [store, actor.admin]);
   useEffect(() => store.subscribeSettings(setSettings, loadFail('settings')), [store, loadFail]);
   useEffect(() => store.subscribeParts(setParts, loadFail('parts')), [store, loadFail]);
+  // The wishlist: quiet on failure (works before the new rules are published).
+  useEffect(() => store.subscribeWishes(setWishes, (e) => console.warn('wishes', e)), [store]);
+  useEffect(() => store.subscribeWishCategories(setWishCats, (e) => console.warn('wish categories', e)), [store]);
   useEffect(() => store.subscribeChecklists(setChecklists, loadFail('checklists')), [store, loadFail]);
   // Resources: quiet on failure (works before the new rules are published).
   const [resources, setResources] = useState([]);
@@ -1524,6 +1541,36 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       createPart: (data) => store.createPart(data, actor).catch(fail),
       updatePart: (p, patch) => store.updatePart(p.id, patch, actor).catch(fail),
       deletePart: (p) => store.deletePart(p.id).catch(fail),
+      // Robot wishlist (WishlistView).
+      createWish: (fields) => store.createWish(fields, actor).catch(fail),
+      updateWish: (w, patch) => store.updateWish(w.id, patch, actor).catch(fail),
+      setWishStatus: (w, status, reason) => store.setWishStatus(w.id, status, reason, actor).catch(fail),
+      voteWish: (w, on) => store.voteWish(w.id, actor.name, on).catch(fail),
+      deleteWish: (w) => store.deleteWish(w).catch(fail),
+      uploadWishPhoto: async (file) => {
+        try {
+          return await store.uploadWishPhoto(await preparePhoto(file), actor);
+        } catch (e) {
+          fail(
+            e?.code === 'storage/unauthorized'
+              ? { message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' }
+              : e?.message
+                ? e
+                : { message: 'That photo couldn’t be read. Try another one.' },
+          );
+          return null;
+        }
+      },
+      deleteWishPhoto: (photo) => store.deleteWishPhoto(photo).catch((e) => console.warn('wish photo', e)),
+      addWishToParts: async (w) => {
+        try {
+          await store.addWishToParts(w, actor);
+          setToast({ text: `Added “${w.name}” to Parts as Needed.`, action: { label: 'Open Parts', run: () => showPartsRef.current('', w.name) } });
+        } catch (e) {
+          fail(e);
+        }
+      },
+      saveWishCategories: (cats, moves) => store.saveWishCategories(cats, moves, actor).catch(fail),
       createChecklist: (data) => store.createChecklist(data, actor).catch(fail),
       addResource: (data) => store.addResource(data, actor).catch(fail),
       updateResource: (id, patch) => store.updateResource(id, patch, actor).catch(fail),
@@ -1868,9 +1915,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     if (view === 'board' || view === 'table') out.push('view:board');
     if (showRequests) out.push(...requests.map((r) => `requests:${r.id}`));
     if (view === 'shifts') out.push('view:shifts');
+    if (view === 'wishlist') out.push(...wishes.map((w) => `wish:${w.id}`));
     if (shiftPanel) out.push('shift:end');
     return out;
-  }, [pageVisible, openId, view, shownConv, showRequests, requests, shiftPanel]);
+  }, [pageVisible, openId, view, shownConv, showRequests, requests, shiftPanel, wishes]);
   useEffect(() => {
     if (!seenTarget.length) return;
     const ids = inbox.filter((n) => !n.read && seenTarget.includes(n.open)).map((n) => n.id);
@@ -2043,6 +2091,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         setChatChannel(id);
         setView('chat');
       } else if (kind === 'view') setView(id);
+      // A wish (its status moved, or a part's "From the wishlist").
+      else if (kind === 'wish') {
+        setWishFocus({ id, at: Date.now() });
+        setView('wishlist');
+      }
       // A checklist item someone gave you: 'checklist:<list>/<item>'.
       else if (kind === 'checklist') {
         setChecklistFocus({ id, at: Date.now() });
@@ -2563,10 +2616,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const on = views.map(([v]) => v);
     setView(on.includes(mode) ? mode : on.includes(tasksMode) ? tasksMode : on.includes('board') ? 'board' : 'table');
   };
-  const showParts = (filter) => {
+  const showParts = (filter, q = '') => {
     setPartsFilter(filter);
+    setPartsQuery(q);
     setView('parts');
   };
+  showPartsRef.current = showParts;
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -3019,6 +3074,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   <div className={`parts-layout${partsConv && partsChatOpen ? '' : ' no-chat'}`}>
                     <PartsView
                       initialFilter={partsFilter}
+                      initialQuery={partsQuery}
+                      onOpenWish={(id) => goTo(`wish:${id}`)}
                       parts={parts}
                       tasks={tasks}
                       api={api}
@@ -3077,6 +3134,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                       />
                     )}
                   </div>
+                ) : view === 'wishlist' ? (
+                  <WishlistView
+                    wishes={wishes}
+                    savedCats={wishCats}
+                    parts={parts}
+                    actor={actor}
+                    api={api}
+                    focus={wishFocus}
+                    onOpenPart={(p) => showParts('', p.name)}
+                  />
                 ) : view === 'checklists' ? (
                   <ChecklistsView
                     checklists={checklists}

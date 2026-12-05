@@ -5,8 +5,8 @@ import { relTime, useEscape } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
-
-const VENDORS = ['goBILDA', 'REV Robotics', 'AndyMark', 'ServoCity', 'McMaster-Carr', 'Amazon', 'Home Depot'];
+// The vendor list is shared with the Wishlist's Add to Parts (it guesses the vendor from the link).
+import { VENDORS } from '../../functions/shared/wishlist.js';
 const statusById = Object.fromEntries(PART_STATUSES.map((s) => [s.id, s]));
 const money = (n) => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 export const partTotal = (p) => (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
@@ -214,9 +214,10 @@ function PartDialog({ part, tasks, onClose, onSave, onDelete }) {
 
 // initialFilter: a status, or 'pending' (needed or ordered: not here yet), when Today's
 // "Before the event" card sends you here.
-export default function PartsView({ parts, tasks, api, onOpenTask, chatToggle, initialFilter = '' }) {
+// initialQuery: a part's name, when a wish's "In Parts" sends you here.
+export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, chatToggle, initialFilter = '', initialQuery = '' }) {
   const [filter, setFilter] = useState(initialFilter);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialQuery);
   const [editing, setEditing] = useState(null);
   const taskTitle = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t.title])), [tasks]);
 
@@ -297,6 +298,20 @@ export default function PartsView({ parts, tasks, api, onOpenTask, chatToggle, i
                           <a href={p.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
                             Link <Icon name="external" size={12} />
                           </a>
+                        </>
+                      )}
+                      {p.wishId && onOpenWish && (
+                        <>
+                          {(p.partNumber || p.subteam || p.url) && ' · '}
+                          <button
+                            className="link-btn tiny-link"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenWish(p.wishId);
+                            }}
+                          >
+                            From the wishlist
+                          </button>
                         </>
                       )}
                     </div>

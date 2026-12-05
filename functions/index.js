@@ -72,6 +72,7 @@ import { buddyBlocks, lockNote } from './shared/buddy.js';
 import { moveArcadeFunctions } from './moveArcade.js';
 import { apiFunction } from './api.js';
 import { checklistFunctions } from './checklists.js';
+import { wishlistFunctions } from './wishlist.js';
 import { coinsText } from './shared/coinText.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
@@ -2704,6 +2705,11 @@ export const { claimBingo, bingoSweep, predict, onRunLogged, lockPredictions, on
 // Notes to people given an item, daily and per-match resets (each saving a
 // run first), trimming old runs, and ticking an item when its task is done.
 export const { onChecklist, onChecklistRun, checklistResets, onTaskChecklist } = checklistFunctions({ db, notify, renamer, personId });
+
+// ---------- robot wishlist (functions/wishlist.js) ----------
+// The person who added a wish hears when its status moves; a part made from
+// a wish moves it along when it's ordered or arrives.
+export const { onWish, onWishPart } = wishlistFunctions({ db, notify, renamer });
 
 // ---------- the educational games and the daily question (functions/learn.js) ----------
 export const { quizNext, quizAnswer, quizProgress, quizReport, autoRun, dailyAnswer, postDailyQuestion } = learnFunctions({

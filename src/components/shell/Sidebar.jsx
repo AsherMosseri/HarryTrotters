@@ -11,7 +11,7 @@ import horse from '../../assets/horse.webp';
 // in it. Pages switched off in Controls aren't passed in, so they don't show.
 const GROUPS = [
   [null, ['today', 'tasks', 'milestones', 'shifts']],
-  ['Build', ['parts', 'robot', 'checklists', 'runs']],
+  ['Build', ['parts', 'wishlist', 'robot', 'checklists', 'runs']],
   ['Team', ['team', 'resources', 'learn', 'scout', 'market']],
 ];
 const LABELS = {
@@ -20,6 +20,7 @@ const LABELS = {
   milestones: 'Milestones',
   shifts: 'Shifts',
   parts: 'Parts',
+  wishlist: 'Wishlist',
   robot: 'Robot',
   checklists: 'Checklists',
   runs: 'Match log',

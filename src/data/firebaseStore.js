@@ -52,6 +52,7 @@ import {
 import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/polls.js';
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
+import { OTHER as WISH_OTHER, newWish, partFromWish, statusPatch as wishStatusPatch } from '../../functions/shared/wishlist.js';
 import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
 import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
@@ -213,6 +214,9 @@ const settingsDoc = doc(db, 'settings', 'team');
 // Name changes made by managers; readable before joining so the join screen is current.
 const namesDoc = doc(db, 'settings', 'names');
 const partsCol = collection(db, 'parts');
+// Robot wishlist (functions/shared/wishlist.js); its categories are in settings/wishlist.
+const wishesCol = collection(db, 'wishes');
+const wishCatsDoc = doc(db, 'settings', 'wishlist');
 const checklistsCol = collection(db, 'checklists');
 const resourcesCol = collection(db, 'resources');
 const diagramsCol = collection(db, 'diagrams');
@@ -994,6 +998,64 @@ export const firebaseStore = {
 
   deletePart(id) {
     return deleteDoc(doc(partsCol, id));
+  },
+
+  // Robot wishlist. Votes are one field per person (votes.<name>), so two
+  // people tapping +1 at once don't overwrite each other.
+  subscribeWishes(cb, onError) {
+    return onSnapshot(wishesCol, (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  subscribeWishCategories(cb, onError) {
+    return onSnapshot(wishCatsDoc, (snap) => cb(snap.exists() ? snap.data().categories || null : null), onError);
+  },
+  async createWish(fields, actor) {
+    const ref = doc(wishesCol);
+    await setDoc(ref, { ...newWish(fields, actor), createdAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: actor.name });
+    return ref.id;
+  },
+  updateWish(id, patch, actor) {
+    return updateDoc(doc(wishesCol, id), { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name });
+  },
+  setWishStatus(id, status, reason, actor) {
+    return updateDoc(doc(wishesCol, id), { ...wishStatusPatch(status, actor, reason), updatedAt: serverTimestamp(), updatedBy: actor.name });
+  },
+  voteWish(id, name, on) {
+    return updateDoc(doc(wishesCol, id), new FieldPath('votes', name), on ? true : deleteField());
+  },
+  async deleteWish(wish) {
+    await deleteDoc(doc(wishesCol, wish.id));
+    if (wish.photo?.path) await deletePhotoFiles(wish.photo).catch((e) => console.warn('wish photo', e));
+  },
+  async uploadWishPhoto({ full, thumb, width, height }, actor) {
+    return { ...(await uploadPhoto(`wishes/${itemId()}`, { full, thumb })), width, height, by: actor.name, at: Date.now() };
+  },
+  deleteWishPhoto(photo) {
+    return deletePhotoFiles(photo);
+  },
+  // "Add to Parts": the part and the wish's link to it, together.
+  async addWishToParts(wish, actor) {
+    const part = doc(partsCol);
+    const batch = writeBatch(db);
+    batch.set(part, {
+      ...newPartDefaults(partFromWish(wish)),
+      createdAt: serverTimestamp(),
+      createdBy: actor.name,
+      updatedAt: serverTimestamp(),
+      updatedBy: actor.name,
+    });
+    batch.update(doc(wishesCol, wish.id), { partId: part.id, updatedAt: serverTimestamp(), updatedBy: actor.name });
+    await batch.commit();
+    return part.id;
+  },
+  // The category editor's Save: the list, and wishes in removed categories moved to Other.
+  async saveWishCategories(categories, moves, actor) {
+    for (let i = 0; i < Math.max(1, moves.length); i += 400) {
+      const batch = writeBatch(db);
+      if (i === 0) batch.set(wishCatsDoc, { categories, by: actor.name, updatedAt: Date.now() });
+      for (const id of moves.slice(i, i + 400))
+        batch.update(doc(wishesCol, id), { category: WISH_OTHER, updatedAt: serverTimestamp(), updatedBy: actor.name });
+      await batch.commit();
+    }
   },
 
   // Checklist items live in an `items` map keyed by item id, so two people

@@ -88,7 +88,11 @@ service cloud.firestore {
     // settings/names (renames) is readable before joining so the join screen shows current names.
     match /settings/{id} {
       allow read: if isMember() || (id == 'names' && signedIn());
-      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans';
+      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist';
+      // settings/wishlist: the wishlist's categories, team management only.
+      allow write: if id == 'wishlist' && isManager()
+        && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
+        && request.resource.data.categories is list && request.resource.data.categories.size() <= 30;
       // settings/controls: Asher's switches (src/controls.js). Asher only.
       allow write: if id == 'controls' && isOwner()
         && request.resource.data.keys().hasOnly(['off', 'tabsOff', 'channelsOff', 'labLog', 'by', 'updatedAt'])
@@ -518,6 +522,59 @@ service cloud.firestore {
     match /parts/{id} {
       allow read, write: if isMember();
     }
+    // Robot wishlist (functions/shared/wishlist.js). Anyone on the team adds
+    // a wish as themselves (no votes, no part, Wished). The person who added
+    // it changes its details; team management changes anything (status,
+    // linking a part) but who added it and the votes. Anyone adds or takes
+    // back only their own +1, and nothing else in that write. The server
+    // moves a wish along when its part is ordered or arrives.
+    function validWish(d) {
+      return d.keys().hasOnly(['name', 'category', 'why', 'url', 'price', 'qty', 'priority', 'subteam', 'photo', 'status',
+          'statusBy', 'statusAt', 'reason', 'partId', 'votes', 'by', 'byUid', 'createdAt', 'updatedAt', 'updatedBy'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.category is string && d.category.size() > 0 && d.category.size() <= 40
+        && d.why is string && d.why.size() <= 300
+        && d.url is string && d.url.size() <= 2000 && (d.url == '' || d.url.matches('https?://.+'))
+        && (d.price == null || (d.price is number && d.price >= 0 && d.price <= 100000))
+        && d.qty is int && d.qty >= 1 && d.qty <= 999
+        && d.priority in ['nice', 'want', 'need']
+        && d.subteam is string && d.subteam.size() <= 40
+        && (d.photo == null || (d.photo is map && d.photo.size() <= 10))
+        && d.status in ['wished', 'approved', 'ordered', 'got', 'notnow']
+        && d.statusBy is string && d.statusBy.size() <= 60 && d.statusAt is number
+        && d.reason is string && d.reason.size() <= 200
+        && d.partId is string && d.partId.size() <= 60
+        && d.votes is map && d.votes.size() <= 200
+        && d.by is string && d.byUid is string;
+    }
+    function wishChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function onlyMyWishVote() {
+      let mine = request.resource.data.votes.diff(resource.data.votes).affectedKeys();
+      return wishChanged().hasOnly(['votes']) && request.resource.data.votes is map
+        && request.resource.data.votes.size() <= 200
+        && (mine.hasOnly([myName()]) || (renamedMe() != '' && mine.hasOnly([renamedMe()])))
+        && request.resource.data.votes.get(myName(), true) == true
+        && (renamedMe() == '' || request.resource.data.votes.get(renamedMe(), true) == true);
+    }
+    match /wishes/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && validWish(request.resource.data)
+        && isMe(request.resource.data.by) && request.resource.data.byUid == request.auth.uid
+        && request.resource.data.createdAt == request.time && serverTime(request.resource.data, 'updatedAt')
+        && request.resource.data.status == 'wished' && request.resource.data.statusBy == ''
+        && request.resource.data.reason == '' && request.resource.data.partId == ''
+        && request.resource.data.votes.size() == 0;
+      // Your own wish: its details only.
+      allow update: if isMember() && isMe(resource.data.by) && validWish(request.resource.data) && stampedIfChanged('updatedAt')
+        && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'status', 'statusBy', 'statusAt', 'reason', 'partId', 'votes']);
+      // Team management: anything but who added it, when, and the votes.
+      allow update: if isManager() && validWish(request.resource.data) && stampedIfChanged('updatedAt')
+        && !wishChanged().hasAny(['by', 'byUid', 'createdAt', 'votes'])
+        && (!wishChanged().hasAny(['status']) || isMe(request.resource.data.statusBy));
+      allow update: if isMember() && onlyMyWishVote();
+      allow delete: if isManager() || (isMember() && isMe(resource.data.by));
+    }
+
     // Anyone on the team edits checklists. Team management deletes them, and
     // whoever made one can delete it in its first 10 minutes (the Undo after
     // Duplicate, or a list made by mistake).
@@ -547,6 +604,10 @@ service cloud.firestore {
         allow delete: if isManager()
           || (isMember() && isMe(resource.data.by) && request.time.toMillis() < resource.data.at + 600000);
       }
+    }
+    // Wishlist notifications already sent (functions/wishlist.js): the server only.
+    match /wishNews/{id} {
+      allow read, write: if false;
     }
     // Who's been told about a checklist item given to them: the server only.
     match /checklistAssigns/{id} {
