@@ -267,7 +267,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
             </span>
             <span className="pr-times mono">
               Par {hole.par} · Strokes {hud.strokes}/{g.limit}
-              {infinite ? ` · Spare ${Math.max(0, hud.spare)} · Sunk ${hud.cleared}` : best ? ` · best ${best}` : ''}
+              {infinite ? ` · Spare ${Math.max(0, hud.spare)}` : best ? ` · best ${best}` : ''}
             </span>
           </div>
           <SoundButton settings={settings} setSettings={setSettings} />

@@ -419,7 +419,6 @@ export function buildPuttInf(seed, k) {
   // skip ahead; walls go there too (they're in the loop above: `link` has
   // only the path's own steps).
   void on;
-  const turns = path.reduce((n, p, i) => (i >= 2 && (p[0] - path[i - 1][0] !== path[i - 1][0] - path[i - 2][0] || p[1] - path[i - 1][1] !== path[i - 1][1] - path[i - 2][1]) ? n + 1 : n), 0);
   const first = path[0];
   const last = path[path.length - 1];
   const tee = [cx(first[0]), ry(first[1] + 1) - 8];
@@ -460,7 +459,10 @@ export function buildPuttInf(seed, k) {
     else if (kind === 'cart') h.carts.push({ r: [cx(c) - 5, cy(rw) - 4, cx(c) + 5, cy(rw) + 4], dx: CW / 2 - 10, dy: 0, period: 3.4, phase: rand() });
     else h.spinners.push({ x: cx(c), y: cy(rw), len: Math.min(9, CW / 2 - 6), speed: rand() < 0.5 ? 0.35 : -0.35, arms: 2 });
   }
-  h.par = Math.max(2, Math.min(5, 2 + turns + (h.carts.length || h.spinners.length ? 1 : 0) + (path.length >= 7 ? 1 : 0)));
+  // Par: 2, one more for a long way round (6 rooms or more) and one more for
+  // something moving in the way. (About what a careful player takes, plus
+  // one, like the 18 holes.)
+  h.par = 2 + (path.length >= 6 ? 1 : 0) + (h.carts.length || h.spinners.length ? 1 : 0);
   return h;
 }
 
