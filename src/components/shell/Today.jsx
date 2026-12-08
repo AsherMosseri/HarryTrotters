@@ -24,6 +24,7 @@ import { BingoCard, RecapRow } from '../Life.jsx';
 import Readiness from './Readiness.jsx';
 import PinnedChecklists from '../PinnedChecklists.jsx';
 import { readiness } from '../../readiness.js';
+import { mascotState } from '../../../functions/shared/pets.js';
 
 // The first page, like a pit board: the countdown and the robot up top with a
 // few plain lines on what needs you, then your tasks, what's due, who's at the
@@ -314,7 +315,11 @@ function UsualToday({
   // Lab bingo asks the server again when something that could fill a square
   // happens here (a shift ends, a task gets done, a run is logged).
   const bingoSig = `${shifts.filter((s) => s.person === actor.name && s.end).length}-${all.filter((t) => t.status === 'done').length}-${runs.length}`;
-  const hourDiff = Math.round((weekHours - hoursOf(stats.hours.last)) * 10) / 10;
+  const lastHours = Math.round(hoursOf(stats.hours.last) * 10) / 10;
+  const hourDiff = Math.round((weekHours - lastHours) * 10) / 10;
+  const quietWeek = weekHours === 0 && !stats.tasks.week && !stats.runs.week;
+  // The robot in the band shows the team robot's mood (Team robot card).
+  const mood = mascotState({ shifts, tasks: all, logs: lab?.logs || [], roster }).mood;
 
   return (
     <main className="content today">
@@ -360,35 +365,37 @@ function UsualToday({
               {pitButton}
             </div>
           )}
-          {on.includes('shifts') && (
+          {on.includes('shifts') && quietWeek && (
+            <button className="pit-quiet" onClick={() => onPage('shifts')}>
+              Quiet week so far: no lab hours, tasks done or practice runs yet.
+              {lastHours > 0 && <> Last week the team put in <span className="mono">{lastHours}</span> h.</>}
+            </button>
+          )}
+          {on.includes('shifts') && !quietWeek && (
             <button className="pit-stats" onClick={() => onPage('shifts')} title="Team this week, against last week">
               <span className="ps-item">
                 <span className="ps-label">Team this week</span>
                 <span className="ps-val">
-                  <b className="mono">{weekHours.toFixed(1)} h</b>
+                  {weekHours ? <b className="mono">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
                   {hourDiff !== 0 && (
                     <span className={hourDiff > 0 ? 'ss-up' : 'ss-down'}>
-                      {hourDiff > 0 ? 'up' : 'down'} <span className="mono">{Math.abs(hourDiff)}</span>
+                      <span className="mono">{Math.abs(hourDiff)}</span> h {hourDiff > 0 ? 'more' : 'less'} than last week
                     </span>
                   )}
                 </span>
               </span>
               <span className="ps-item">
                 <span className="ps-label">{stats.tasks.week === 1 ? 'Task done' : 'Tasks done'}</span>
-                <span className="ps-val">
-                  <b className="mono">{stats.tasks.week}</b>
-                </span>
+                <span className="ps-val">{stats.tasks.week ? <b className="mono">{stats.tasks.week}</b> : <span className="ps-none">None yet</span>}</span>
               </span>
               <span className="ps-item">
                 <span className="ps-label">{stats.runs.week === 1 ? 'Practice run' : 'Practice runs'}</span>
-                <span className="ps-val">
-                  <b className="mono">{stats.runs.week}</b>
-                </span>
+                <span className="ps-val">{stats.runs.week ? <b className="mono">{stats.runs.week}</b> : <span className="ps-none">None yet</span>}</span>
               </span>
             </button>
           )}
         </div>
-        <img className="pit-robot" src={robot} alt="" aria-hidden="true" />
+        <img className={`pit-robot m-${mood}`} src={robot} alt="" aria-hidden="true" />
       </header>
 
       <ShoutOuts actor={actor} />

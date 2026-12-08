@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import robot from '../assets/robot-dance.webp';
 import { PetArt } from './PetArt.jsx';
 import { SPECIES, cleanGear, moodLine, mascotState, ringOf, speciesOf, titleOf } from '../../functions/shared/pets.js';
 import { useMarket } from '../market.js';
@@ -222,12 +221,12 @@ export function MascotCard({ shifts, tasks, logs, roster }) {
     <section className={`today-sec mascot m-${m.mood}`}>
       <div className="sec-head">
         <h2>Team robot</h2>
-        <span className="mascot-energy mono" title="Energy from the last 7 days">
-          {m.energy}%
+        <span className="mascot-energy" title="Energy from the last 7 days">
+          Energy <span className="mono">{m.energy}%</span>
         </span>
       </div>
       <div className="mascot-body">
-        <img className="mascot-robot" src={robot} alt="" aria-hidden="true" />
+        {/* The robot itself stands in the band at the top of Today (with this mood). */}
         <div className="mascot-text">
           <p className="mascot-line">{line}</p>
           <span className="mascot-battery" aria-hidden="true">
@@ -237,8 +236,10 @@ export function MascotCard({ shifts, tasks, logs, roster }) {
             {m.parts.map((p) => (
               <li key={p.key} className={p.pct >= 1 ? 'done' : ''}>
                 <span>{LABEL[p.key]}</span>
+                {/* Past the goal: just the number and a check (80.9/25 read like a mistake). */}
                 <span className="mono">
-                  {p.key === 'hours' ? p.have.toFixed(1) : p.have}/{p.goal}
+                  {p.key === 'hours' ? `${p.have.toFixed(1)} h` : p.have}
+                  {p.pct >= 1 ? <span className="mascot-check"> ✓</span> : <span className="mascot-of">/{p.goal}{p.key === 'hours' ? ' h' : ''}</span>}
                 </span>
               </li>
             ))}

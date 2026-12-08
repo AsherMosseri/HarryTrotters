@@ -13,10 +13,17 @@ function Row({ tone, label, sub, n, of, onClick, children }) {
           <span className="rd-label">{label}</span>
           {sub && <span className="rd-sub">{sub}</span>}
         </span>
-        <span className="rd-n mono">
-          {n}
-          {of != null && <small> / {of}</small>}
-        </span>
+        {/* Nothing to count: a quiet word, not a big 0. */}
+        {n === 0 && of == null ? (
+          <span className="rd-none">None</span>
+        ) : n == null ? (
+          <span className="rd-none">No score yet</span>
+        ) : (
+          <span className="rd-n mono">
+            {n}
+            {of != null && <small> / {of}</small>}
+          </span>
+        )}
       </button>
       {children}
     </li>
@@ -103,7 +110,7 @@ export default function Readiness({ r, on, eventDate, isManager, api, onShowTask
         tone={!r.goal ? 'calm' : r.practice.met ? 'good' : 'warn'}
         label="Last practice run"
         sub={r.goal ? `Goal ${r.goal}${r.practice.met ? ', reached' : `, ${r.goal - r.practice.total} to go`}` : 'No goal set'}
-        n={r.practice.total}
+        n={r.practice.total || null}
         of={r.goal || null}
         onClick={() => onPage('runs')}
       />,

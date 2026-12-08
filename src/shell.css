@@ -6100,3 +6100,73 @@ html.kb-open .sheet { min-height: 0; }
 /* Searching with the keyboard up: all the room above it goes to the results. */
 html.kb-open .sheet.pm-event { max-height: calc(var(--vvh) - 6px); }
 html.kb-open .pm-event .explain:not(.open) { display: none; }
+
+/* ==========================================================================
+   Today, calmer (3.9.1)
+   ========================================================================== */
+/* Numbers in the app's own face with even-width digits (the monospace face's
+   slashed zeros read like "Ø", and dates looked like code). */
+.today { --mono: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; }
+.today .mono, .pit-num, .rd-n, .coin-pill .count-up { font-variant-numeric: tabular-nums; }
+.coin-pill .count-up { font-family: inherit; letter-spacing: -0.01em; }
+.pit-num { letter-spacing: -0.045em; }
+.pit-date { letter-spacing: 0.08em; font-size: 12.5px; font-weight: 600; }
+.pit-num-label small { font-size: 13.5px; }
+/* Section labels: a thin, dim line instead of a thick bright one. */
+.today .sec-head, .mk-sec .sec-head, .join-reqs .sec-head { border-bottom: 1px solid var(--border); }
+/* Round status dots (squares looked like empty checkboxes). */
+.pit-dot, .rd-dot { border-radius: 50%; }
+/* Nothing to count yet: a quiet word instead of a big 0. */
+.rd-none { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.pit-stats .ps-none { font-size: 14px; font-weight: 600; color: rgb(255 255 255 / 55%); line-height: 1.7; }
+.pit-quiet {
+  align-self: flex-start; max-width: 520px; border: 0; background: none; padding: 2px 0; text-align: left;
+  font: inherit; font-size: 13.5px; color: rgb(255 255 255 / 70%);
+}
+.pit-quiet .mono { color: #fff; font-weight: 600; }
+.pit-quiet:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(255 255 255 / 30%); }
+/* The week's figures spread across the band instead of huddling at the left. */
+@media (min-width: 761px) {
+  .pit-stats { align-self: stretch; }
+  .pit-stats .ps-item { flex: 1 1 0; min-width: 0; max-width: 240px; }
+}
+.pit-stats .ss-up, .pit-stats .ss-down { font-size: 12px; }
+/* The band's robot shows the team robot's mood. */
+.pit-robot.m-sad { filter: saturate(0.5) brightness(0.9) drop-shadow(0 18px 18px rgb(0 0 0 / 45%)); }
+/* Team robot card: the robot lives in the band now, so the words get the room. */
+.mascot-body { padding-top: 8px; }
+.mascot-energy { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.mascot-energy .mono { color: var(--text); font-weight: 700; }
+.mascot-of { color: var(--muted); font-weight: 500; }
+.mascot-parts li.done .mascot-check { font-weight: 800; }
+/* iPad and computer: the coins sit inside the band's top-right corner, not
+   hanging off its edge. */
+@media (min-width: 761px) {
+  .app-scroll:has(> .content.today > .pit) > .coin-slot {
+    width: 100%; max-width: 1120px; box-sizing: border-box; padding-right: 46px;
+  }
+  .app-scroll:has(> .content.today > .pit) > .coin-slot .coin-pill {
+    margin-top: calc(max(20px, var(--sat)) + 14px);
+    background: rgb(0 0 0 / 22%); border-color: rgb(255 255 255 / 18%); color: #fff; box-shadow: none;
+  }
+  .content.today .pit-main { padding-right: 0; }
+}
+
+/* The top band (and the phone header) in the theme's own color: the
+   sidebar's deep shade in dark mode, a light wash of it in light mode, instead
+   of the plain page color. Shows on the strip from the next launch
+   (statusBand.js pins the strip's color for a visit). */
+:root[data-palette]:not([data-demo]) {
+  --band-live: color-mix(in srgb, var(--sb1, #14284b) 22%, var(--page-top));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette]:not([data-demo]):not([data-theme='light']) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
+}
+:root[data-palette][data-theme='dark']:not([data-demo]) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
+:root[data-palette]:not([data-demo]) { --top: var(--band, var(--band-live)); }
+/* Phone: the countdown's words wrap before the robot instead of running under it. */
+@media (max-width: 760px) {
+  /* (.pit-count-btn's padding: 0 had undone the room left for the robot.) */
+  .pit-count, .pit-count.pit-count-btn { min-width: 0; padding-right: 118px; }
+  .pit-num-label { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+}

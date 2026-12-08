@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.9.1',
+    date: '2026-12-08',
+    title: 'A calmer Today page',
+    items: [
+      'Today is calmer: a quiet week says so in one line instead of a row of big zeros, and “Before the event” says None instead of 0.',
+      'The change in lab hours now says what it means, like “85.3 h less than last week”.',
+      'Numbers use the app’s regular font (no more slashed zeros), and section titles sit on a thin line instead of a thick one.',
+      'Team robot: goals you’ve passed show a check instead of numbers like 80.9/25, and the robot itself stands in the top band, showing the team’s mood.',
+      'The coins sit inside the top card on iPad instead of hanging off its corner.',
+      'The very top of the app (and the phone header) now takes your color theme, matching the sidebar. It shows after you close and reopen the app.',
+      'On a phone, a long competition name in the countdown no longer runs under the robot.',
+    ],
+  },
+  {
     version: '3.9.0',
     date: '2026-12-05',
     title: 'Nightmare',
