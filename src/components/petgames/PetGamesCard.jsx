@@ -126,7 +126,7 @@ export function PetGamesSection({ actor, petName, onOpen }) {
           </button>
         )}
       </div>
-      <p className="muted small">Easy to Impossible, and Infinite. Just for fun: no coins (a pet battle can have a bet), and your pet still grows with your lab time.</p>
+      <p className="muted small">Easy to Nightmare, and Infinite. Just for fun: no coins (a pet battle can have a bet), and your pet still grows with your lab time.</p>
     </section>
   );
 }

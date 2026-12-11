@@ -3045,6 +3045,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     disputes={ownsReports && controls.isOn('coins') ? openDisputes : 0}
                     onDisputes={() => setDisputesOpen(true)}
                     extraLines={controls.isOn('coins') ? loanLines(loans, openLoans) : []}
+                    balance={myWallet.balance}
                     api={api}
                     shifts={namedShifts}
                     runs={runs}
@@ -3265,6 +3266,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     roster={roster}
                     onToast={(text) => setToast({ text })}
                     onOpenCoins={() => setCoinsOpen(true)}
+                    onOpenArcade={() => openConv('arcade')}
                     onPlay={(t) => {
                       // The game command in #arcade, ready to send (the
                       // composer picks up the draft when it opens).

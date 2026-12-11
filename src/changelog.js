@@ -4,6 +4,19 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.10.0',
+    date: '2026-12-11',
+    title: 'Pet City',
+    items: [
+      'The pet park is now Pet City: a little town where you walk around as your pet. Tap or hold where to go, or use the arrow keys.',
+      'Walk into the Arcade for the pet games, or into the Food shop to feed your pets (same items and prices). The Arcade’s side door goes to #arcade.',
+      'Don’t feel like walking? The Arcade, Food shop and #arcade buttons under the town go straight in, and Pet games and Pet items work as before.',
+      'On Today, Pet City is a calm little view of town. Tap Walk around to explore it full screen.',
+      'Everyone’s pets stroll around town. Tap one to see it or battle it.',
+      'New: Extra helping. When your pet is full, give it free extra helpings and it gets rounder and rounder on your screen until it fills it. Only you see it, it doesn’t change food, fun or coins, it shrinks back over a few days, and Slim down resets it.',
+    ],
+  },
+  {
     version: '3.9.2',
     date: '2026-12-11',
     title: 'A photo for every pet',

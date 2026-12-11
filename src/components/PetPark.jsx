@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EVENT_GEAR, SPECIES, cleanGear, eventGearItem, gearItem, moodLine, titleOf } from '../../functions/shared/pets.js';
 import { anyReached, eventView, leftLabel, statusOf, MIN_HOURS } from '../../functions/shared/events.js';
 import { teamDay } from '../../functions/shared/coins.js';
@@ -10,11 +10,12 @@ import { confirmDialog } from './Dialogs.jsx';
 import CountUp from './CountUp.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { PetSticker, PhotoPet, photoPetOf, usePetPhoto } from './PetPhoto.jsx';
+import { CityFull, CityScene, PetCity } from './city/PetCity.jsx';
 import { Icon } from './shell/icons.jsx';
 import { BattleButton, BattleRecord } from './PetBattle.jsx';
 
-// The pet park and team events (3.0.4). The park is a calm scene with every
-// teammate's pets in it; an event is a meter the whole team's lab time fills,
+// The pet park and team events (3.0.4). The park (Pet City since 3.10,
+// city/PetCity.jsx) has every teammate's pets in it; an event is a meter the whole team's lab time fills,
 // with tiers that give pet gear to the people who helped. The numbers come
 // from the server (functions/petevents.js, math in functions/shared/events.js);
 // this only shows them and asks. The park shows what profiles already show
@@ -24,8 +25,6 @@ const speciesName = (id) => SPECIES.find((x) => x.id === id)?.name || id;
 const hours1 = (n) => n.toFixed(1);
 const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const dayLabel = (day) => new Date(`${day}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
-// A small number from a name, so each pet keeps its own spot and rhythm.
-const spin = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 // ---------- the party ----------
 // When a tier was reached since this device last showed it: confetti over the
@@ -60,76 +59,6 @@ export function useParty(ev, ref) {
     };
   }, [id, reached, ref]);
   return party;
-}
-
-// ---------- the scene ----------
-// Everyone's pets, the best-known first. Up to `moving` of them move, the
-// rest stand still (an iPad keeps up that way), and a big team starts with
-// the first `initial` and a button for the rest.
-export function ParkScene({ ev = null, compact = false, moving = 12, initial = 24, onPick }) {
-  const market = useMarket();
-  const root = useRef(null);
-  const [more, setMore] = useState(false);
-  const party = useParty(ev, root);
-  const all = useMemo(() => {
-    const out = [];
-    for (const owner of market.pets.keys()) market.petsOf(owner).forEach(({ pet, st }, i) => out.push({ key: `${owner}:${pet.adoptedAt}`, owner, pet, st, lead: i === 0 }));
-    return out.sort((a, b) => b.st.level - a.st.level || a.owner.localeCompare(b.owner) || a.pet.adoptedAt - b.pet.adoptedAt);
-  }, [market.pets, market.petsOf]);
-  const cap = compact ? 7 : more ? all.length : initial;
-  const shown = all.slice(0, cap);
-  const top = ev ? Math.max(-1, ...Object.keys(ev.reached || {}).map(Number)) : -1;
-  const last = ev?.tiers?.[top] || null;
-  const size = compact ? 56 : 76;
-  return (
-    <div ref={root} className={`park${compact ? ' compact' : ''}${party ? ' party' : ''}`} role="group" aria-label="Pet park">
-      <span className="park-sun" aria-hidden="true" />
-      <span className="park-cloud c1" aria-hidden="true" />
-      <span className="park-cloud c2" aria-hidden="true" />
-      <span className="park-hill h1" aria-hidden="true" />
-      <span className="park-hill h2" aria-hidden="true" />
-      {party && last && (
-        <p className="park-banner" role="status">
-          <Icon name="sparkle" size={16} /> {ev.title}: {last.label} reached
-        </p>
-      )}
-      <div className="park-field">
-        {shown.map((e, i) => {
-          const h = spin(e.key);
-          return (
-            <button
-              key={e.key}
-              type="button"
-              className="park-pet"
-              style={{ '--pd': `${-(h % 40) / 10}s`, '--dy': `${(h % 5) * 4}px` }}
-              onClick={() => onPick?.(e)}
-              aria-label={`${e.pet.name}, ${e.owner}’s ${e.pet.species}, level ${e.st.level}`}
-            >
-              {(() => {
-                const drawn = <PetWithGear species={e.pet.species} mood={party ? 'happy' : e.st.mood} stage={e.st.stage} size={size} gear={e.pet.gear} still={i >= moving} chubby={e.st.chubby} />;
-                const asPet = photoPetOf(market, e.owner, e.pet, e.lead);
-                return asPet ? (
-                  <PhotoPet photo={asPet} size={size} fallback={drawn} />
-                ) : (
-                  <>
-                    {drawn}
-                    {e.lead && <PetSticker photo={market.photos?.of(e.owner)} size={compact ? 28 : 38} mini />}
-                  </>
-                );
-              })()}
-              {!compact && <span className="park-name">{e.pet.name}</span>}
-            </button>
-          );
-        })}
-        {!all.length && <p className="park-empty">No pets in the park yet. Adopt one in Market, Pets.</p>}
-      </div>
-      {!compact && all.length > initial && (
-        <button className="park-more text-btn" onClick={() => setMore(!more)}>
-          {more ? 'Show fewer' : `Show everyone (${all.length - initial} more)`}
-        </button>
-      )}
-    </div>
-  );
 }
 
 // ---------- a pet's card ----------
@@ -261,14 +190,18 @@ export function EventMeter({ ev, compact = false }) {
 }
 
 // ---------- on the Pets shelf ----------
-export function ParkSection() {
+// Pet City (3.10) took the field's place: walk around it as your pet, with
+// the arcade and the food shop to walk into. actor and balance are for the
+// pet games and the shop; onArcadeChat opens #arcade (the arcade's side door).
+export function ParkSection({ actor, balance, onArcadeChat }) {
   const market = useMarket();
   const [pick, setPick] = useState(null);
+  const [full, setFull] = useState(false);
   const lead = market.events[0];
   return (
     <section className="mk-sec" id="pet-park">
       <div className="sec-head">
-        <h2>Pet park</h2>
+        <h2>Pet City</h2>
         <span className="muted tiny mono">
           {market.pets.size} {market.pets.size === 1 ? 'owner' : 'owners'}
         </span>
@@ -276,23 +209,27 @@ export function ParkSection() {
       {market.events.map((ev) => (
         <EventMeter key={ev.id} ev={ev} />
       ))}
-      <ParkScene ev={lead} onPick={setPick} />
+      <PetCity ev={lead} mode="inline" actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onFull={() => setFull(true)} paused={full} />
+      {full && <CityFull ev={lead} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
       {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
     </section>
   );
 }
 
 // ---------- Today ----------
-export function ParkCardToday({ onOpen }) {
+// A calm, still view of the main street (no game loop on Today). Walk around
+// opens the city over the whole screen, right here.
+export function ParkCardToday({ onOpen, actor, balance, onArcadeChat }) {
   const market = useMarket();
   const [pick, setPick] = useState(null);
+  const [full, setFull] = useState(false);
   if (!market) return null;
   const ev = market.events.find((e) => ['live', 'upcoming'].includes(statusOf(e, market.now))) || market.events[0];
   if (!ev && !market.pets.size) return null;
   return (
     <section className="today-sec park-today">
       <div className="sec-head">
-        <h2>Pet park</h2>
+        <h2>Pet City</h2>
         {onOpen && (
           <button className="text-btn" onClick={onOpen}>
             Open
@@ -300,7 +237,15 @@ export function ParkCardToday({ onOpen }) {
         )}
       </div>
       {ev && <EventMeter ev={ev} compact />}
-      <ParkScene ev={ev} compact onPick={setPick} />
+      <div className="city-card">
+        <CityScene ev={ev} mode="card" onPick={setPick} onOpen={actor ? () => setFull(true) : undefined} />
+        {actor && (
+          <button className="btn small city-walk" onClick={() => setFull(true)}>
+            <Icon name="paw" size={16} /> Walk around
+          </button>
+        )}
+      </div>
+      {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
       {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
     </section>
   );

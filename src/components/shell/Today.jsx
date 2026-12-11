@@ -111,6 +111,8 @@ export default function Today({
   disputes = 0,
   onDisputes,
   extraLines = [],
+  // Your coins, for Pet City's food shop (the server checks the real number).
+  balance,
 }) {
   const people = usePeople();
   const today = todayISO();
@@ -141,7 +143,7 @@ export default function Today({
     <UsualToday
       {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, chat, on, onOpenTask, onOpenConv, onPage, onNewTask, roster, joinRequests, chanWaiting, onChannelRequests }}
       {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-      {...{ onStartShift, onOpenShift, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines }}
+      {...{ onStartShift, onOpenShift, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance }}
       pitButton={
         compOn ? (
           <button className="pit-btn on" onClick={() => setUsualOn('')}>
@@ -198,6 +200,7 @@ function UsualToday({
   onDisputes,
   // More lines from elsewhere: loans (Loans.jsx loanLines), { tone, text, go }.
   extraLines = [],
+  balance,
 }) {
   const lab = useContext(LabLogContext);
   const market = useMarket();
@@ -215,7 +218,7 @@ function UsualToday({
         onPage('market');
       }
     : null;
-  const park = <ParkCardToday onOpen={openPark} />;
+  const park = <ParkCardToday onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />;
   // Rows ease in and out and slide into place as tasks change (Moving things).
   const gridRef = useRef(null);
   useFlip(gridRef, tasks);

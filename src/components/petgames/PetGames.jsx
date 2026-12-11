@@ -11,6 +11,7 @@ import { useEscape } from '../../util.js';
 import { CloseIcon } from '../common.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
+import { FatBox, useFatLevel } from '../city/fat.jsx';
 import { Icon } from '../shell/icons.jsx';
 import HopGame from './HopGame.jsx';
 import RallyGame from './RallyGame.jsx';
@@ -81,6 +82,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const entry = list.find((e) => e.pet.adoptedAt === born) || list[0];
   // Your real pet's photo plays instead of the drawing when you chose that (first pet only).
   const photo = entry ? photoPetOf(market, me, entry.pet, entry === list[0]) : null;
+  const fat = useFatLevel(entry?.pet.adoptedAt, true);
   const [tab, setTab] = useState(TABS.includes(start.game) || start.game === 'battles' ? start.game : 'hop');
   // Pet Jam's settings live on this device (keys, notes, sound…).
   const [jamSettings, setJamSettingsState] = useState(readSettings);
@@ -353,11 +355,14 @@ export default function PetGames({ actor, start = {}, onClose }) {
           </button>
         </div>
         <div className="pg-who">
-          {photo ? (
-            <PhotoPet photo={photo} size={64} fit title={pet.name} fallback={<PetWithGear species={pet.species} gear={pet.gear} stage={st.stage} mood="happy" size={64} />} />
-          ) : (
-            <PetWithGear species={pet.species} gear={pet.gear} stage={st.stage} mood="happy" size={64} />
-          )}
+          {/* Extra round on this device (Pet City's extra helpings), as far as the box allows. */}
+          <FatBox level={fat} size={64} max={1.5}>
+            {photo ? (
+              <PhotoPet photo={photo} size={64} fit title={pet.name} fallback={<PetWithGear species={pet.species} gear={pet.gear} stage={st.stage} mood="happy" size={64} />} />
+            ) : (
+              <PetWithGear species={pet.species} gear={pet.gear} stage={st.stage} mood="happy" size={64} />
+            )}
+          </FatBox>
           <div className="pg-who-text">
             <b>Playing with {pet.name}</b>
             <span className="muted small">Just for fun: no coins, and {pet.name} still grows with your lab time.</span>
@@ -420,7 +425,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
         ) : tab === 'battles' && battlesOn ? (
           <section className="pg-sec">
             <p className="muted small">
-              Battle a teammate’s pet: tap their pet in the pet park or on their profile, or type /battle @name in #arcade. Each round you both pick a move. A battle never changes your pet.
+              Battle a teammate’s pet: tap their pet in Pet City or on their profile, or type /battle @name in #arcade. Each round you both pick a move. A battle never changes your pet.
             </p>
             <BattleMoves species={pet.species} level={st.level} />
             <BattleRecord owner={me} born={pet.adoptedAt} />

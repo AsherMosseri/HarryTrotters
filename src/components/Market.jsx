@@ -52,7 +52,7 @@ function scoreText(t, n) {
   return m ? `${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}` : `${n.toFixed(1)} s`;
 }
 
-export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoins, roster }) {
+export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoins, roster, onOpenArcade }) {
   const market = useMarket();
   const [shelf, setShelf] = useLocalStorage('market-shelf', 'pets');
   const isManager = !!actor.admin;
@@ -92,7 +92,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
           </button>
         ))}
       </div>
-      {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} />}
+      {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} onArcadeChat={onOpenArcade} />}
       {shelf === 'perks' && <PerksShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'extras' && <ExtrasShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'games' && <GamesShelf actor={actor} balance={balance} onToast={onToast} onPlay={onPlay} />}

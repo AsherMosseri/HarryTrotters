@@ -202,7 +202,7 @@ export function BattleBoard({ me }) {
   const market = useMarket();
   const alive = (owner, born) => market.petsOf(owner).some((e) => Number(e.pet.adoptedAt) === born);
   const rows = battleBoard(market.battleDocs, { rename: market.rename, alive });
-  if (!rows.length) return <p className="muted small">No battles yet. Find a teammate’s pet in the park and tap Battle.</p>;
+  if (!rows.length) return <p className="muted small">No battles yet. Find a teammate’s pet in Pet City and tap Battle.</p>;
   return (
     <ol className="pg-board bt-board">
       {rows.map((r, i) => {

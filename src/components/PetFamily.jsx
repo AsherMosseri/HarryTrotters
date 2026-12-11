@@ -1,9 +1,6 @@
 import { useRef, useState } from 'react';
-import { PET_ITEMS } from '../../functions/shared/market.js';
 import {
   EVENT_GEAR,
-  FULL,
-  STUFFED,
   GEAR,
   gearFits,
   GEAR_SLOTS,
@@ -25,7 +22,6 @@ import { celebrate } from '../motion.js';
 import { useMarket } from '../market.js';
 import { useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
-import { Coins } from './Coins.jsx';
 import { alertDialog, confirmDialog, promptDialog } from './Dialogs.jsx';
 import { AdoptPet, FavoriteFood, Meter, nextLevelLine } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
@@ -36,7 +32,8 @@ import { PetGamesHost, PetGamesSection } from './petgames/PetGamesCard.jsx';
 import { BattleMoves, BattleRecord } from './PetBattle.jsx';
 import { AdoptWaitNote, DeathOffRow, InMemory, PetDeathReview, PetNeglect } from './PetDeath.jsx';
 import { Icon } from './shell/icons.jsx';
-import ServerButton from './ServerButton.jsx';
+import { PetItems, drawOwnPet } from './PetItems.jsx';
+import { FatBox, FatNote, FatView, slimFat, useFatLevel } from './city/fat.jsx';
 
 // Pets in the market, and their family (3.0): your pets with what they wear,
 // their title and level, a style sheet for the gear levels unlock, the one
@@ -53,16 +50,14 @@ const SLOT_NAME = { ...Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s.name]))
 const SWATCH = { sunset: 'linear-gradient(135deg, #ffb36b, #f0627f)', midnight: 'linear-gradient(135deg, #5a6bd8, #1c2552)', crimson: 'linear-gradient(135deg, #f0707a, #8c1530)', golden: 'linear-gradient(135deg, #ffe27a, #d9a21b)' };
 
 // ---------- the Pets shelf ----------
-export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
+export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onArcadeChat }) {
   const market = useMarket();
   const list = market.petsOf(actor.name);
   const { incoming, outgoing } = market.gifts;
-  const [careFor, setCareFor] = useState(null);
   const [pathOpen, setPathOpen] = useState(false);
   // The pet games (3.2): { game, born } while open.
   const [games, setGames] = useState(null);
   const level = Math.max(1, ...list.map((e) => e.st.level));
-  const target = list.find((e) => e.pet.adoptedAt === careFor) || list[0];
   // Another pet (adopted, a baby or a gift) once every pet you have is level 5.
   const levels = list.map((e) => ({ name: e.pet.name, level: e.st.level }));
   const room = roomBlock(levels);
@@ -83,7 +78,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
         </section>
       )}
 
-      <ParkSection />
+      <ParkSection actor={actor} balance={balance} onArcadeChat={onArcadeChat} />
 
       {list.length > 0 && <PetGamesSection actor={actor} petName={list[0].pet.name} onOpen={setGames} />}
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
@@ -156,71 +151,13 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
       {actor.admin && <PetPhotoReview onToast={onToast} />}
       <PetDeathReview onToast={onToast} />
 
-      {target && (
-        <section className="mk-sec">
+      {list.length > 0 && (
+        <section className="mk-sec" id="pet-items">
           <div className="sec-head">
             <h2>Pet items</h2>
           </div>
           <p className="muted small">Food and fun only. Your pets grow with your lab time, never with coins.</p>
-          {list.length > 1 && (
-            <div className="segmented pf-for" role="radiogroup" aria-label="Buy for">
-              {list.map((e) => (
-                <button
-                  key={e.pet.adoptedAt}
-                  role="radio"
-                  aria-checked={target.pet.adoptedAt === e.pet.adoptedAt}
-                  className={`plain-seg${target.pet.adoptedAt === e.pet.adoptedAt ? ' on' : ''}`}
-                  onClick={() => setCareFor(e.pet.adoptedAt)}
-                >
-                  For {e.pet.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <ul className="mk-grid">
-            {PET_ITEMS.map((it) => {
-              const { pet, st } = target;
-              const full = !((it.food && st.food < FULL) || (it.fun && st.fun < FULL));
-              const item = `pet:${it.id}`;
-              return (
-                <li key={it.id} className="mk-card">
-                  <div className="mk-card-top">
-                    <b>{it.name}</b>
-                    <span className="mk-price">
-                      <Coins n={it.price} size={15} />
-                    </span>
-                  </div>
-                  <p className="muted small">
-                    {it.desc} {[it.food && `+${it.food} food`, it.fun && `+${it.fun} fun`].filter(Boolean).join(', ')}
-                  </p>
-                  <ServerButton
-                    className="btn small mk-buy"
-                    disabled={!market.coinsOn || full || it.price > balance || !!busy}
-                    onClick={() => buy(item, { born: pet.adoptedAt }, () => onToast(`${pet.name} loved the ${it.name.toLowerCase()}.`))}
-                  >
-                    {full ? `${pet.name} is full` : it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
-                  </ServerButton>
-                  {/* Overfeeding (3.3): food on a full pet makes it chubby for a few days. */}
-                  {full && it.food > 0 && st.food < STUFFED - 5 && (
-                    <ServerButton
-                      className="link-btn small"
-                      disabled={!market.coinsOn || it.price > balance || !!busy}
-                      onClick={async () => {
-                        const ok = await confirmDialog({
-                          title: `Feed ${pet.name} anyway?`,
-                          body: `${pet.name} is already full. It’ll eat it and get chubby for a few days, until it runs back down. It still costs ${it.price} coins.`,
-                          okLabel: 'Feed anyway',
-                        });
-                        if (ok) buy(item, { born: pet.adoptedAt, extra: true }, () => onToast(`${pet.name} ate it all. Look at that belly!`));
-                      }}
-                    >
-                      Feed anyway
-                    </ServerButton>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <PetItems list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />
         </section>
       )}
     </>
@@ -235,6 +172,9 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
   const [busy, setBusy] = useState(false);
   const [styling, setStyling] = useState(false);
   const [giving, setGiving] = useState(false);
+  // Super-fat, on this device only (city/fat.jsx).
+  const fat = useFatLevel(pet.adoptedAt, true);
+  const [big, setBig] = useState(false);
   const act = async (data) => {
     setBusy(true);
     const r = await market.run('pet', { born: pet.adoptedAt, ...data });
@@ -266,12 +206,14 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
   return (
     <div className={`pet-card big pf-pet mood-${st.mood}`} ref={card}>
       <div className="pp-pair">
-        <div className="pet-stage">
-          {(() => {
-            const drawn = <PetWithGear species={pet.species} mood={st.mood} stage={st.stage} size={148} title={`${pet.name} the ${pet.species}`} gear={gear} chubby={st.chubby} />;
-            const asPet = photoPetOf(market, market?.me, pet, lead);
-            return asPet ? <PhotoPet photo={asPet} size={148} title={pet.name} fallback={drawn} /> : drawn;
-          })()}
+        <div className={`pet-stage${fat > 0 ? ' fat' : ''}`}>
+          <FatBox level={fat} size={148} max={1.4}>
+            {(() => {
+              const drawn = <PetWithGear species={pet.species} mood={st.mood} stage={st.stage} size={148} title={`${pet.name} the ${pet.species}`} gear={gear} chubby={st.chubby} />;
+              const asPet = photoPetOf(market, market?.me, pet, lead);
+              return asPet ? <PhotoPet photo={asPet} size={148} title={pet.name} fallback={drawn} /> : drawn;
+            })()}
+          </FatBox>
         </div>
         {lead && !photoPetOf(market, market?.me, pet, lead) && <OwnSticker />}
         {!lead && !photoPetOf(market, market?.me, pet, lead) && market?.photos?.ofPet?.(market.me, pet, false) && <PetSticker photo={market.photos.ofPet(market.me, pet, false)} size={96} />}
@@ -304,6 +246,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
         )}
         <Meter label="Food" value={st.food} />
         <Meter label="Fun" value={st.fun} />
+        <FatNote name={pet.name} level={fat} onSee={() => setBig(true)} onSlim={() => slimFat(pet.adoptedAt)} />
         <BattleMoves species={pet.species} level={st.level} />
         <BattleRecord owner={actor.name} born={pet.adoptedAt} />
         <div className="pet-actions">
@@ -373,6 +316,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
           </button>
         </div>
       </div>
+      {big && <FatView name={pet.name} born={pet.adoptedAt} draw={drawOwnPet(market, entry, lead)} onClose={() => setBig(false)} />}
       {styling && <StyleSheet entry={entry} onClose={() => setStyling(false)} onSave={(g) => act({ action: 'style', gear: g })} />}
       {giving && (
         <GivePicker

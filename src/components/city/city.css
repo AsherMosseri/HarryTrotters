@@ -1,0 +1,180 @@
+/* ---------- Pet City (3.10) ----------
+   city/PetCity.jsx: the town drawn once (CityArt.jsx), moved by one
+   transform on .city-world, and the pets as buttons moved with transforms.
+   The walking bob plays only with "Moving things" on (data-anim~='move'),
+   which also covers Reduce Motion. Colors follow light/dark and the team. */
+.park.city {
+  --c-grass: color-mix(in srgb, var(--p2, var(--accent)) 8%, #a3d48c);
+  --c-grass2: color-mix(in srgb, #2f7d32 16%, var(--c-grass));
+  --c-road: #8f949d;
+  --c-lane: #fff5cc;
+  --c-walk: #ebe5d8;
+  --c-curb: #c7bfae;
+  --c-zebra: #f6f3ec;
+  --c-plaza: #efe6d2;
+  --c-plaza2: #e7dbc3;
+  --c-tile: #d8caae;
+  --c-stone: #c9c1b2;
+  --c-water: #7ccaf2;
+  --c-ripple: #bfe8ff;
+  --c-tree: #5aa955;
+  --c-tree2: #7cc66b;
+  --c-trunk: #8a5a3c;
+  --c-shadow: rgb(24 40 24 / 17%);
+  --c-window: #d3ecff;
+  --c-frame: #ffffff;
+  --c-bench: #b07a4f;
+  --c-pole: #6b6f78;
+  --c-lamp: #fff3b0;
+  --c-glow: transparent;
+  --c-bed: #8f6d4c;
+  --c-bulb: #ffe36e;
+  --c-bulb2: #ff8fc5;
+  padding: 0; background: var(--c-grass);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .park.city {
+    --c-grass: color-mix(in srgb, var(--p2, var(--accent)) 8%, #2e5236); --c-grass2: #284a2f; --c-road: #3b3f48; --c-lane: #cfc593;
+    --c-walk: #5a5852; --c-curb: #47453f; --c-zebra: #8d8a82; --c-plaza: #5a554b; --c-plaza2: #524d44; --c-tile: #4a463e;
+    --c-stone: #6b665d; --c-water: #2c6b94; --c-ripple: #3f86b3; --c-tree: #2f6a39; --c-tree2: #3b7d44; --c-trunk: #5e3f2b;
+    --c-shadow: rgb(0 0 0 / 30%); --c-window: #ffd66b; --c-frame: #d9d4c7; --c-bench: #7d5737; --c-pole: #8a8f99; --c-lamp: #ffe28a;
+    --c-glow: rgb(255 214 107 / 30%); --c-bed: #5d4732;
+  }
+}
+:root[data-theme='dark'] .park.city {
+  --c-grass: color-mix(in srgb, var(--p2, var(--accent)) 8%, #2e5236); --c-grass2: #284a2f; --c-road: #3b3f48; --c-lane: #cfc593;
+  --c-walk: #5a5852; --c-curb: #47453f; --c-zebra: #8d8a82; --c-plaza: #5a554b; --c-plaza2: #524d44; --c-tile: #4a463e;
+  --c-stone: #6b665d; --c-water: #2c6b94; --c-ripple: #3f86b3; --c-tree: #2f6a39; --c-tree2: #3b7d44; --c-trunk: #5e3f2b;
+  --c-shadow: rgb(0 0 0 / 30%); --c-window: #ffd66b; --c-frame: #d9d4c7; --c-bench: #7d5737; --c-pole: #8a8f99; --c-lamp: #ffe28a;
+  --c-glow: rgb(255 214 107 / 30%); --c-bed: #5d4732;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .city-art .ca-bld { filter: brightness(0.8) saturate(0.9); }
+}
+:root[data-theme='dark'] .city-art .ca-bld { filter: brightness(0.8) saturate(0.9); }
+
+/* The drawing. */
+.city-art { position: absolute; left: 0; top: 0; display: block; pointer-events: none; font-family: inherit; }
+.city-art .ca-grass { fill: var(--c-grass); }
+.city-art .ca-grass2 { fill: var(--c-grass2); opacity: 0.55; }
+.city-art .ca-road { fill: var(--c-road); }
+.city-art .ca-lane { stroke: var(--c-lane); stroke-width: 4; stroke-dasharray: 26 22; }
+.city-art .ca-walk { fill: var(--c-walk); }
+.city-art .ca-curb { stroke: var(--c-curb); stroke-width: 3; }
+.city-art .ca-zebra { fill: var(--c-zebra); opacity: 0.9; }
+.city-art .ca-plaza { fill: var(--c-plaza); }
+.city-art .ca-plaza2 { fill: var(--c-plaza2); }
+.city-art .ca-tile-line { stroke: var(--c-tile); stroke-width: 2; fill: none; }
+.city-art .ca-plaza-edge { stroke: var(--c-curb); stroke-width: 4; }
+.city-art .ca-stone { fill: var(--c-stone); }
+.city-art .ca-water { fill: var(--c-water); }
+.city-art .ca-ripple { fill: none; stroke: var(--c-ripple); stroke-width: 3; }
+.city-art .ca-spray { fill: var(--c-ripple); }
+.city-art .ca-tree { fill: var(--c-tree); }
+.city-art .ca-tree2 { fill: var(--c-tree2); }
+.city-art .ca-trunk { fill: var(--c-trunk); }
+.city-art .ca-shadow { fill: var(--c-shadow); }
+.city-art .ca-window { fill: var(--c-window); }
+.city-art .ca-glass { fill: var(--c-window); opacity: 0.85; }
+.city-art .ca-frame { fill: var(--c-frame); }
+.city-art .ca-frame-line { stroke: var(--c-frame); stroke-width: 3; }
+.city-art .ca-step { fill: var(--c-curb); }
+.city-art .ca-base { fill: rgb(0 0 0 / 12%); }
+.city-art .ca-bench { fill: var(--c-bench); }
+.city-art .ca-pole { fill: var(--c-pole); }
+.city-art .ca-lamp { fill: var(--c-lamp); }
+.city-art .ca-glow { fill: var(--c-glow); }
+.city-art .ca-bed { fill: var(--c-bed); }
+.city-art .ca-bulb { fill: var(--c-bulb); }
+.city-art .ca-bulb.alt { fill: var(--c-bulb2); }
+.city-art .ca-steam { fill: #fff; opacity: 0.55; }
+.city-art .ca-blink { fill: #ff6b6b; }
+.city-art .ca-sign { stroke: rgb(0 0 0 / 12%); stroke-width: 2; }
+.city-art text { font-family: inherit; }
+
+/* The view and the world inside it. */
+.city-view { position: relative; overflow: hidden; height: clamp(300px, 52vh, 500px); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; cursor: pointer; }
+.city-view:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.city-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.city-card .city-view { height: 200px; cursor: default; }
+.city-card .city-view { cursor: pointer; }
+
+/* A pet: a button whose transform puts its feet on its spot. */
+.city-pet {
+  position: absolute; left: 0; top: 0; width: var(--ps); height: var(--ps); margin: calc(var(--ps) * -0.9) 0 0 calc(var(--ps) * -0.5);
+  padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-pet:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 16px; }
+.city-pet.huge { pointer-events: none; }
+.city-shadow { position: absolute; left: 20%; right: 20%; top: 84%; height: 12%; border-radius: 50%; background: var(--c-shadow, rgb(0 0 0 / 18%)); }
+.city-body { position: absolute; inset: 0; transform-origin: 50% 90%; }
+.city-bob, .city-face { position: absolute; inset: 0; display: grid; place-items: center; }
+.city-face .pet-geared, .city-face .pp-photo-pet { margin: 0 auto; }
+.city-face > .pp-sticker { position: absolute; right: -10%; bottom: 0; }
+.city-pet[data-dir='l'] .city-face { transform: scaleX(-1); }
+:root[data-anim~='move'] .city-pet.walking .city-bob { animation: city-step 0.3s ease-in-out infinite alternate; }
+@keyframes city-step { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+.city .park-name {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 2px; max-width: none;
+  font-size: calc(12px * var(--iz, 1)); padding: 0 calc(7px * var(--iz, 1)); line-height: 1.5;
+}
+.city .park-name.me { background: var(--accent); color: var(--accent-ink, #fff); }
+.city-door { position: absolute; z-index: 1; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.city-door:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.city-empty { position: absolute; left: 50%; top: 50%; z-index: 2; transform: translate(-50%, -50%); margin: 0; padding: 8px 14px; border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 14px; text-align: center; max-width: calc(100% - 32px); }
+.city-more { position: relative; display: flex; width: 100%; justify-content: center; padding: 8px 12px 10px; background: var(--surface); border-top: 1px solid var(--border); }
+.city-fat-pill {
+  position: absolute; z-index: 3; left: 10px; top: 10px; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-lg); font-size: 13px; font-weight: 650;
+}
+.city-fat-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-fat-pill.giant { top: auto; bottom: 12px; left: 50%; transform: translateX(-50%); width: max-content; }
+
+/* Around the scene: the buttons, the hint. */
+.city-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.city-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.city-hint { flex-basis: 100%; margin: 0; }
+.city-card { position: relative; margin-top: 4px; }
+.city-card .park.city { margin-top: 0; }
+.city-walk { position: absolute; right: 10px; bottom: 10px; z-index: 4; box-shadow: var(--shadow-lg); }
+
+/* The whole screen. */
+.city-overlay { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--text); overscroll-behavior: contain; }
+.city-wrap-full { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.city-top { display: flex; align-items: center; gap: 8px; padding: max(10px, var(--sat, 0px)) 12px 8px 16px; }
+.city-top h2 { margin: 0; font-size: 18px; }
+.city-wrap-full .park.city { flex: 1; min-height: 0; border-radius: 0; border-left: 0; border-right: 0; display: flex; flex-direction: column; }
+.city-wrap-full .city-view { flex: 1; height: auto; min-height: 0; touch-action: none; }
+.city-wrap-full .city-bar { margin: 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
+
+/* The food shop. */
+.dialog.city-shop { width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; }
+.city-shop-bal { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; white-space: nowrap; }
+.city-shop-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
+.fs-preview { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.fs-preview-pet { flex: none; width: 164px; height: 132px; display: grid; place-items: end center; overflow: hidden; }
+.fs-preview-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+/* ---------- Super-fat pets, only on your screen (3.10, city/fat.jsx) ----------
+   The pet keeps its spot in the layout and is drawn bigger with a transform,
+   standing on the same feet. The big view is a layer you opened yourself:
+   any tap closes it, and it sits under the app's own dialogs and toasts. */
+.fat-box { position: relative; display: inline-grid; place-items: center; flex: none; transform-origin: 50% 92%; line-height: 0; }
+.pet-stage.fat { padding-top: 64px; min-width: 280px; }
+.pf-pet:has(.pet-stage.fat) { overflow: clip; }
+.pg-who .fat-box { margin: 0 14px 0 8px; }
+.fat-note { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.fat-note-btns { display: inline-flex; gap: 12px; }
+.fat-extra { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-top: 10px; border-radius: 14px; border: 1px dashed var(--border); background: var(--surface); }
+.fat-extra-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fat-extra .btn { flex: none; }
+.fat-view { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: color-mix(in srgb, var(--bg) 82%, transparent); cursor: pointer; }
+.fat-view-pet { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; transform-origin: 50% 50%; pointer-events: none; }
+.fat-view-bar {
+  position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px 10px; padding: 10px 12px 10px 16px; border-radius: 18px;
+  background: var(--surface); box-shadow: var(--shadow-lg); cursor: default;
+}
+.fat-view-text { display: flex; flex-direction: column; min-width: 0; }
