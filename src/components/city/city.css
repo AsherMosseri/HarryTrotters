@@ -178,3 +178,11 @@
   background: var(--surface); box-shadow: var(--shadow-lg); cursor: default;
 }
 .fat-view-text { display: flex; flex-direction: column; min-width: 0; }
+
+/* The Arcade's # door (3.11): #arcade, or a chess game ready to send. */
+.dialog.city-door { width: min(420px, 100%); gap: 10px; }
+.city-door-go { justify-content: center; gap: 6px; min-height: 44px; }
+.city-door-chess { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--border); }
+.city-door-chess .fun-cap { display: inline-flex; align-items: center; gap: 6px; }
+.city-door-bots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.city-door-bots .btn { justify-content: center; padding: 0 6px; }

@@ -1882,6 +1882,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
         if (name === 'challenge' && String(move) === 'accept' && coinsOff) return note('🪙 Jackson coins are off right now.');
         if (name === 'battle' && (controls.off || []).includes('petBattles')) return note(...battles.OFF_NOTE);
         if (battleBet(joining) && coinsOff) return note('🪙 Jackson coins are off right now.', 'A pet battle with a bet can’t start while they’re off.');
+        // 3.11: a chess game with a bet, made before coins went off, can't start while they're off.
+        if (name === 'chess' && String(move) === 'accept' && joining.game?.bet > 0 && coinsOff) return note('🪙 Jackson coins are off right now.', 'A chess game with a bet can’t start while they’re off.');
         if (casino.shiftLocked(name) && (controls.off || []).includes('casinoOnShift') && (await workContext(me, data)).onShift)
           return note(...casino.SHIFT_NOTE);
       }

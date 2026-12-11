@@ -221,6 +221,7 @@ const KIND_INFO = {
   typerace: ['Arcade', 'Type race', 'Fastest typer wins'],
   heist: ['Arcade', 'Heist', 'Team up to rob the bank'],
   battleship: ['Arcade', 'Battleship', 'Sink the other fleet'],
+  chess: ['Arcade', 'Chess', 'Two-player chess, or Trotbot'],
   tetris: ['Arcade', 'Tetris', 'Falling blocks, solo or vs Trotbot'],
   minesweep: ['Arcade', 'Minesweeper', 'Clear the board, solo or vs Trotbot'],
   challenge: ['Arcade', 'Challenge', 'Head-to-head coin flip or dice bet'],

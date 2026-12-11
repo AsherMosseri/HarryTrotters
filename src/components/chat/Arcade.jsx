@@ -16,12 +16,13 @@ import { useMove } from './useMove.js';
 import { KINDS } from '../../../functions/shared/challenge.js';
 import { GRACE_MS } from '../../../functions/shared/battles.js';
 import { PetBattleCard } from './PetBattleCard.jsx';
+import { ChessCard, ChessView } from './Chess.jsx';
 
 // Multiplayer game cards in #arcade (the play function runs the games; see
 // functions/shared/arcade.js). Buttons send moves; timers ask the server to
 // move things along ("peek") when a countdown runs out.
 
-export const ARCADE_CARDS = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle'];
+export const ARCADE_CARDS = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess'];
 const coins = (n) => <Amt n={n} />;
 
 // Prizes the daily game limit cut short (the server puts what it paid in g.paid).
@@ -774,7 +775,9 @@ export function ArcadeBody({ m, me, Name, onMove, conv, view = false, onRun }) {
           ? (g.drawAt || 0) + TIMES.duelIdle
           : c.name === 'rps'
             ? (g.lastAt || 0) + TIMES.turn
-            : 0,
+            : c.name === 'chess'
+              ? (g.lastAt || 0) + TIMES.abandoned
+              : 0,
     placing: g.placeBy,
   }[c.status];
   usePeekAt(at, live, act);
@@ -800,13 +803,14 @@ export function ArcadeBody({ m, me, Name, onMove, conv, view = false, onRun }) {
     minesweep: <RaceCard {...props} name="minesweep" conv={conv} msgId={m.id} />,
     challenge: <Challenge {...props} />,
     battle: <PetBattleCard {...props} />,
+    chess: view ? <ChessView {...props} /> : <ChessCard {...props} onRematch={onRun ? (args) => onRun('chess', args) : null} />,
   }[c.name];
   return (
     <>
       {body}
       {!live && <CapLine g={g} me={me} />}
       {/* The Battleship game view says it in its status line (no line appearing under the board). */}
-      {error && !(view && c.name === 'battleship') && <div className="casino-error">{error}</div>}
+      {error && !(view && (c.name === 'battleship' || c.name === 'chess')) && <div className="casino-error">{error}</div>}
     </>
   );
 }

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { isLive } from '../../../functions/shared/arcade.js';
 
 // The game view: a live two-player game (Battleship, tic-tac-toe, connect
-// four) opened big over the chat, for the players and for anyone watching.
+// four, chess) opened big over the chat, for the players and for anyone watching.
 // A card asks for it with openGameView({ conv, m }); ChatView shows it.
-export const VIEW_GAMES = ['battleship', 'tictactoe', 'connect4'];
+export const VIEW_GAMES = ['battleship', 'tictactoe', 'connect4', 'chess'];
 const listeners = new Set();
 export const openGameView = (o) => listeners.forEach((fn) => fn(o));
 export function onOpenGameView(fn) {
@@ -17,7 +17,7 @@ export function onOpenGameView(fn) {
 // background) brings the card as the server wrote it, which can be ahead of
 // the chat's copy for a moment, or for longer when the chat's connection is
 // stale. Whichever is newer shows: a later status wins, then a higher n (the
-// server counts every change to a Battleship game).
+// server counts every change to a Battleship or chess game).
 const noted = new Map();
 const subs = new Set();
 const RANK = { open: 0, placing: 1, playing: 2 };

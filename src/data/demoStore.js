@@ -46,6 +46,7 @@ import { demoEvents } from './demoEvents.js';
 import { demoPetPhotos } from './demoPetPhotos.js';
 import { demoPetDeath } from './demoPetDeath.js';
 import { demoBattles } from './demoBattles.js';
+import { demoChess } from './demoChess.js';
 import * as battleRules from '../../functions/shared/battles.js';
 import { demoLoans } from './demoLoans.js';
 import { demoBuddy } from './demoBuddy.js';
@@ -1481,6 +1482,8 @@ petDeath.sweep();
 // Pet battles (demoBattles.js): the server's checks on the demo's pets, and a
 // demo teammate who answers a battle on their own.
 const petBattles = demoBattles({ get: () => state, commit: () => commit(), play: (...a) => demoStore.play(...a) });
+// Chess (demoChess.js): a demo teammate who plays a chess challenge on their own.
+const chessDriver = demoChess({ get: () => state, play: (...a) => demoStore.play(...a) });
 petBattles.seed();
 // Loans (demoLoans.js): the same checks as functions/loans.js.
 const loans = demoLoans({ get: () => state, commit: () => commit(), uid });
@@ -2684,6 +2687,9 @@ export const demoStore = {
         if ((state.controls?.off || []).includes(battleRules.FEATURE)) return note(...battleRules.OFF_NOTE);
         if (battleBet(c) && (state.controls?.off || []).includes('coins')) return note('🪙 Jackson coins are off right now.', 'A pet battle with a bet can’t start while they’re off.');
       }
+      // A chess game with a bet: not while coins are off (like the server).
+      if (String(move) === 'accept' && c.name === 'chess' && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
+        return note('🪙 Jackson coins are off right now.', 'A chess game with a bet can’t start while they’re off.');
       // Controls: Casino and games during shifts off: no accepting or joining while clocked in.
       if (
         (move === 'accept' || move === 'join') &&
@@ -2789,6 +2795,7 @@ export const demoStore = {
       state.gameSecrets = { ...(state.gameSecrets || {}), [m.id]: r.secret };
       // The demo teammate answers a battle on their own.
       if (game === 'battle') petBattles.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
+      if (game === 'chess' && g.b !== arcade.BOT) chessDriver.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
       return done({ ok: true, serverNow: now });
     }
 
