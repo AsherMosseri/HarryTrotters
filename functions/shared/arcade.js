@@ -17,13 +17,14 @@ import { RACE_COUNTDOWN, RACE_PRIZE, rank, raceLimit } from './funGames.js';
 import { LEVELS } from './minesweeper.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
+import * as chess from './chess.js';
 import { secureRandom } from './rng.js';
 import { CAPPED, holdEntry } from './casino.js';
 import { capWin } from './coins.js';
 import { coinsText } from './coinText.js';
 
-export const MULTI = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle'];
-export const CHALLENGES = ['rps', 'tictactoe', 'connect4', 'duel', 'battleship', 'tetris', 'minesweep'];
+export const MULTI = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess'];
+export const CHALLENGES = ['rps', 'tictactoe', 'connect4', 'duel', 'battleship', 'tetris', 'minesweep', 'chess'];
 // Tetris and Minesweeper races: both play the same pieces or board on their
 // own screens; the card keeps score (funGame sends in each verified result).
 export const RACES = ['tetris', 'minesweep'];
@@ -42,6 +43,7 @@ export const ICON = {
   minesweep: '💣',
   challenge: '🎲',
   battle: battles.ICON,
+  chess: '♟️',
 };
 export const LABEL = {
   rps: 'Rock paper scissors',
@@ -57,6 +59,7 @@ export const LABEL = {
   minesweep: 'Minesweeper race',
   challenge: 'Challenge',
   battle: battles.LABEL,
+  chess: 'Chess',
 };
 // Coins for winning Battleship (the 'game' award, capped per day).
 export const BATTLESHIP_PRIZE = { bot: 2, person: 3 };
@@ -72,6 +75,7 @@ export const TIMES = {
   cooldown: MINUTE, // between starting trivia / hangman / type races
   abandoned: 30 * MINUTE, // a board game nobody touches ends: whoever's turn it was loses
   placing: 5 * MINUTE, // to place your Battleship fleet
+  chessTurn: 10 * MINUTE, // a chess move: then the other player can claim the win
 };
 export const TRIVIA_PRIZE = 8;
 // Trivia, hangman, and type races are free to play. What they pay are
@@ -357,13 +361,17 @@ export function start(
     const level = game === 'minesweep' ? words.map((w) => w.toLowerCase()).find((w) => LEVELS[w]) || 'beginner' : '';
     // Battleship's rules, picked by the challenger: "/battleship @Cooper 10 hitagain".
     const bsRules = game === 'battleship' ? battleshipMode(words) : null;
-    const rest = level ? words.filter((w) => w.toLowerCase() !== level) : bsRules ? bsRules.rest : words;
+    // Chess: a color and Trotbot's level: "/chess @Cooper black 10", "/chess @Trotbot hard".
+    const chOpts = game === 'chess' ? chessWords(words) : null;
+    const rest = level ? words.filter((w) => w.toLowerCase() !== level) : bsRules ? bsRules.rest : chOpts ? chOpts.rest : words;
     const { them, betWord } = parseChallenge(rest, roster);
     if (!them) return { error: `Challenge who? Try: /${game} @name 20${RACES.includes(game) ? '' : ' (or @Trotbot)'}` };
     if (them === me) return { error: 'You can’t challenge yourself.' };
     if (them === BOT && RACES.includes(game)) return { error: `Race Trotbot from the game screen: type /${game} and pick Trotbot.` };
     const bet = betWord ? parseBet(betWord, balance) : 0;
     if (bet == null || bet < 0) return { error: 'That’s not a bet.' };
+    // Chess against Trotbot is just for fun: no coins either way.
+    if (game === 'chess' && them === BOT && bet > 0) return { error: 'Chess with Trotbot is just for fun: no bet. Try: /chess @Trotbot hard' };
     if (bet > balance) return { error: `You only have ${coinsText(balance)} coins.` };
     const bot = them === BOT;
     const p = { a: me, b: them, bet, at: now, expiresAt: now + TIMES.challenge, status: bot ? 'playing' : 'open', lastAt: now };
@@ -381,6 +389,12 @@ export function start(
       if (bot) startPlacing(p, secret, now, rng);
     }
     if (RACES.includes(game)) Object.assign(p, { results: {}, ...(level && { level }) });
+    if (game === 'chess') {
+      const white = chOpts.color === 'white' ? me : chOpts.color === 'black' ? them : rng() < 0.5 ? me : them;
+      Object.assign(p, { white, fen: chess.START_FEN, moves: [], turn: white, n: 0, ...(bot && { level: chOpts.level }) });
+      // Trotbot as White moves first.
+      if (bot && white === BOT) chessBotReply(p, rng);
+    }
     return { pub: p, secret, money: take(me, bet), mentions: bot ? [] : [them] };
   }
 
@@ -520,6 +534,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
       return end(me, 'shot');
     }
     if (game === 'battleship') return battleshipMove(p, s, { me, m, now, rng, end, out, player, nothing });
+    if (game === 'chess') return chessMove(p, { me, m, now, rng, end, out, player, nothing });
     if (RACES.includes(game)) {
       const other = me === p.a ? p.b : p.a;
       // Ranked by the games' own clocks; whoever didn't send a result lost.
@@ -823,6 +838,98 @@ function battleshipMove(p, s, { me, m, now, rng, end, player, nothing }) {
       if (!again || !p.last.hit) break;
     }
     p.turn = me;
+  }
+  return out();
+}
+
+// ---------- Chess ----------
+
+// pub: white (who plays White), fen (the position now), moves (every move,
+// long form: e2e4, e7e8q), turn, last { from, to }, check, drawOffer (who
+// offered a draw, until the other answers or moves), level (Trotbot's), n
+// (goes up with every change), and at the end winner and how (mate,
+// stalemate, material, repetition, fifty, agreed, resigned, timeout).
+// Every move is checked here, on the server (shared/chess.js), from the
+// card's own moves; the app never decides one or the result.
+// start: a test position (never set by a real game).
+const CHESS_COLOR = { white: 'white', w: 'white', black: 'black', b: 'black', random: 'random' };
+export function chessWords(words) {
+  let color = 'random';
+  let level = 'medium';
+  const rest = [];
+  for (const w of words) {
+    const k = String(w).toLowerCase().replace(/[^a-z]/g, '');
+    if (k.length > 1 && CHESS_COLOR[k]) color = CHESS_COLOR[k];
+    else if (chess.BOT_LEVELS.includes(k)) level = k;
+    else rest.push(w);
+  }
+  return { color, level, rest };
+}
+const colorName = (p, who) => (who === p.white ? 'w' : 'b');
+// Trotbot's answer, on the card.
+function chessBotReply(p, rng) {
+  const g = chess.replay(p.moves, p.start || chess.START_FEN);
+  if (g.error || g.result.over) return null;
+  const u = chess.botMove(g.state, p.level || 'medium', rng);
+  return u ? chessApply(p, u) : null;
+}
+// One move on the card: { error } or the game's state after it.
+function chessApply(p, u) {
+  const r = chess.play(p.moves || [], u, p.start || chess.START_FEN);
+  if (r.error) return r;
+  const other = p.turn === p.a ? p.b : p.a;
+  Object.assign(p, { moves: r.moves, fen: chess.toFen(r.state), last: { from: r.uci.slice(0, 2), to: r.uci.slice(2, 4) }, check: r.result.check, turn: other, n: (p.n || 0) + 1 });
+  return r;
+}
+function chessMove(p, { me, m, now, rng, end, out, player, nothing }) {
+  const other = me === p.a ? p.b : p.a;
+  const winnerOf = (color) => (color ? (color === 'w' ? p.white : p.white === p.a ? p.b : p.a) : '');
+  const finish = (winner, how) => {
+    p.n = (p.n || 0) + 1;
+    delete p.drawOffer;
+    return end(winner, how);
+  };
+  // Left for good: whoever's turn it was loses.
+  if (m === 'peek') return now - p.lastAt >= TIMES.abandoned ? finish(p.turn === p.a ? p.b : p.a, 'timeout') : nothing;
+  if (!player) return { error: 'You’re not playing this one.' };
+  if (m === 'resign') return finish(other, 'resigned');
+  if (m === 'claim') {
+    if (p.turn === me) return { error: 'It’s your turn.' };
+    if (now - p.lastAt < TIMES.chessTurn) return { error: `${p.turn.split(' ')[0]} has ${Math.ceil((p.lastAt + TIMES.chessTurn - now) / 60000)} more minutes.` };
+    return finish(me, 'timeout');
+  }
+  if (m === 'draw') {
+    // Their offer stands: this takes it.
+    if (p.drawOffer && p.drawOffer !== me) return finish('', 'agreed');
+    if (p.drawOffer === me) return { error: 'You already offered a draw.' };
+    if (other === BOT) {
+      const g = chess.replay(p.moves, p.start || chess.START_FEN);
+      if (!g.error && chess.botTakesDraw(g.state, colorName(p, BOT))) return finish('', 'agreed');
+      p.n = (p.n || 0) + 1;
+      p.botNo = (p.botNo || 0) + 1;
+      return out();
+    }
+    p.drawOffer = me;
+    p.n = (p.n || 0) + 1;
+    return out();
+  }
+  if (m === 'nodraw') {
+    if (!p.drawOffer || p.drawOffer === me) return { error: 'There’s no draw offer to turn down.' };
+    delete p.drawOffer;
+    p.n = (p.n || 0) + 1;
+    return out();
+  }
+  if (!m.startsWith('m:')) return { error: 'Pick a move.' };
+  if (p.turn !== me) return { error: `It’s ${p.turn === BOT ? 'Trotbot' : p.turn.split(' ')[0]}’s turn.` };
+  const r = chessApply(p, m.slice(2));
+  if (r.error) return { error: r.error === 'That move isn’t legal.' ? 'That move isn’t allowed.' : r.error };
+  p.lastAt = now;
+  // Playing on turns down their offer (an offer of your own stands).
+  if (p.drawOffer && p.drawOffer !== me) delete p.drawOffer;
+  if (r.result.over) return finish(winnerOf(r.result.winner), r.result.how);
+  if (other === BOT) {
+    const b = chessBotReply(p, rng);
+    if (b && !b.error && b.result.over) return finish(winnerOf(b.result.winner), b.result.how);
   }
   return out();
 }
