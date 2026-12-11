@@ -6182,7 +6182,8 @@ html.kb-open .pm-event .explain:not(.open) { display: none; }
 .arc-chess { display: flex; flex-direction: column; gap: 8px; }
 .chess-vs { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
 .chess-vs .arc-vs { flex: 1 1 auto; min-width: 0; }
-.chess-vs .arc-vs .cp { vertical-align: -3px; }
+.chess-vs .arc-vs .cp { display: inline-block; vertical-align: -3px; }
+.chess-vs .arc-vs > span { display: inline-flex; align-items: center; gap: 4px; }
 .chess-level { font-size: 12px; font-weight: 650; color: var(--muted); padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .chess-card-row { display: flex; gap: 12px; align-items: flex-start; }
 .chess-mini { flex: none; width: min(156px, 42vw); padding: 0; border: 0; background: none; border-radius: 6px; overflow: hidden; cursor: pointer; }
@@ -6233,7 +6234,7 @@ button.cb-sq { cursor: pointer; }
 /* In the game view: as big as fits, with a fixed line above and below. */
 .chess-view { display: flex; flex-direction: column; gap: 6px; min-height: 100%; align-items: center; }
 .chess-view > * { width: 100%; max-width: var(--cb-size); }
-.chess-view { --cb-size: min(100cqw, calc(100cqh - 230px), 720px); }
+.chess-view { --cb-size: min(100cqw, calc(100cqh - 250px), 720px); }
 .chess-line { min-height: 40px; display: flex; align-items: center; }
 .chess-line .arc-result { font-size: 16px; }
 .chess-offer { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; }

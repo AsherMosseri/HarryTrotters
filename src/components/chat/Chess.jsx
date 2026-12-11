@@ -209,7 +209,6 @@ function ChessVs({ g, Name }) {
   return (
     <div className="chess-vs">
       <Versus g={{ ...g, a: g.white, b: black }} Name={Name} marks={[<ChessPiece key="w" p="K" size={18} />, <ChessPiece key="b" p="k" size={18} />]} />
-      {(g.a === BOT || g.b === BOT) && g.level && <span className="chess-level">Trotbot · {ch.BOT_NAMES[g.level] || g.level}</span>}
     </div>
   );
 }
@@ -230,6 +229,7 @@ function ChessStatus({ g, me, now, game, view = false }) {
         </span>
       )}
       {view && game?.sans?.length > 0 && <span className="muted small">move {Math.floor(game.sans.length / 2) + 1}</span>}
+      {(g.a === BOT || g.b === BOT) && g.level && <span className="chess-level">Trotbot · {ch.BOT_NAMES[g.level] || g.level}</span>}
     </div>
   );
 }
