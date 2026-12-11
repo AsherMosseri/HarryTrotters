@@ -261,7 +261,7 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
           </button>
           <div className="pr-top pd-top">
             <span className="pr-level">
-              <b>{infinite ? 'Infinite' : map.name}</b> <ModeChip mode={mode} />
+              <b>{map.name}</b> <ModeChip mode={mode} />
               {infinite && <span className="pg-score-now"> now {modeName(DIFFS[tier]).toLowerCase()}</span>}
             </span>
             <span className="pr-times pd-stats mono">

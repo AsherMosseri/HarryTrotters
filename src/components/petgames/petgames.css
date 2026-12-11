@@ -659,3 +659,4 @@
 .pd-tile-stars { color: #d89b12; letter-spacing: 1px; font-size: 14px; }
 .pd-maps .pr-level-tile.done .pr-level-n { background: #16a34a; }
 .pd-board-maps button { padding: 6px 12px; font-size: 14px; }
+.pg-defense .pg-panel { z-index: 4; }
