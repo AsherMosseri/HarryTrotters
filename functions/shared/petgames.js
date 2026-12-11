@@ -22,11 +22,16 @@
 // difficulty), no more than that chart can score, with the chart
 // generation it was set on (v, BEAT_GEN). Songs of your own stay on your
 // phone: they never come here.
+// 3.11: Pet Defense (shared/petDefense.js) keeps a best for each map and
+// difficulty: the score, the stars and how long it took (game time), no
+// more than that map can score and no faster than its waves can come;
+// maps open in order like Putt's holes. Its Infinite is waves cleared.
 //
 //   petGames/{personId}  { person, hop: { best, at }, rally: { [level]: { ms, at } }, jam: { [level]: { score, at, v } },
 //                          hopBy, rallyBy, inf (3.5: see scoreAfter),
 //                          stack, catch: { [mode]: { best, ms, at } }, putt: { [mode]: { [hole]: { s, at } } } (3.6),
-//                          run, pads, drums: { [level]: { score, at, v } } (3.8) }
+//                          run, pads, drums: { [level]: { score, at, v } } (3.8),
+//                          defense: { [mode]: { [map]: { score, stars, ms, at } } } (3.11) }
 //   (written only by the server; everyone on the team reads them)
 
 import { RALLY_COUNT, RALLY_LENGTHS, RALLY_MODES, rallyLength } from './petRally.js';
@@ -37,9 +42,10 @@ import { STACK_MAX, stackMax } from './petStack.js';
 import { CATCH_MAX, catchMax } from './petCatch.js';
 import { PUTT_COUNT, PUTT_INF_MAX, puttInfMax, puttKeptMax, puttMaxStrokes } from './petPutt.js';
 import { BEAT_GAMES, BEAT_GEN, BEAT_LEVELS, beatFits, beatMax } from './beatGames.js';
+import { DEF_COUNT, DEF_INF_MAX, LIFE_PTS, defInfMax, defMax, defMin, defMinMs } from './petDefense.js';
 
 export { DIFFS, INFINITE, MODES } from './petModes.js';
-export const GAMES = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', ...BEAT_GAMES];
+export const GAMES = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', ...BEAT_GAMES, 'defense'];
 export { BEAT_GAMES };
 // The 3.6 games: a best score a difficulty (stack, catch), or strokes a hole (putt).
 export const SCORE_GAMES = ['stack', 'catch'];
@@ -68,7 +74,7 @@ export const infRallyMax = (ms) => Math.min(INF_RALLY_MAX, Math.floor((ms / 1000
 // Pet Jam: at most JAM_INF_ITEMS_PER_SEC notes a second (all Perfect), with a few extra.
 export const infJamMax = (ms) => (Math.floor((ms / 1000) * JAM_INF_ITEMS_PER_SEC) + JAM_INF_ITEMS_EXTRA) * POINTS.perfect;
 export const INF_JAM_MAX = infJamMax(INF_MAX_MS);
-const INF_TOP = { hop: HOP_MAX, rally: INF_RALLY_MAX, jam: INF_JAM_MAX, stack: STACK_MAX, catch: CATCH_MAX, putt: PUTT_INF_MAX };
+const INF_TOP = { hop: HOP_MAX, rally: INF_RALLY_MAX, jam: INF_JAM_MAX, stack: STACK_MAX, catch: CATCH_MAX, putt: PUTT_INF_MAX, defense: DEF_INF_MAX };
 const INF_CHECKS = {
   hop: (v, ms) => v <= infHopMax(ms),
   rally: (v, ms) => v <= infRallyMax(ms),
@@ -77,6 +83,8 @@ const INF_CHECKS = {
   stack: (v, ms) => v <= stackMax(ms),
   catch: (v, ms) => v <= catchMax(INFINITE, ms),
   putt: (v, ms) => v <= puttInfMax(ms),
+  // 3.11: waves cleared.
+  defense: (v, ms) => v <= defInfMax(ms),
 };
 // The games whose Infinite is played on a track, song, waves or holes from a seed.
 const SEEDED = ['rally', 'jam', 'catch', 'putt'];
@@ -124,6 +132,16 @@ export function cleanScore(input = {}) {
     if (value < 1 || value > puttMaxStrokes(level, mode)) return note('That score is out of range.');
     return { game, mode, level, value };
   }
+  if (game === 'defense') {
+    // 3.11: a won map, with its stars and how long it took (game time).
+    if (!whole(level) || level < 1 || level > DEF_COUNT) return note('Which map?');
+    const stars = input.stars;
+    if (!whole(stars) || stars < 1 || stars > 3) return note('How many stars?');
+    const ms = input.ms;
+    if (!whole(ms) || ms < defMinMs(level, mode) || ms > INF_MAX_MS) return note('How long was that game?');
+    if (value % 5 !== 0 || value < defMin(mode, stars) || value > defMax(level, mode, stars)) return note('That score is out of range.');
+    return { game, mode, level, value, stars, ms };
+  }
   if (BEAT_GAMES.includes(game)) {
     // 3.8: like Pet Jam, the difficulty is in the level.
     if (!whole(level) || !BEAT_LEVELS.includes(level)) return note('Which song?');
@@ -155,6 +173,9 @@ export function rallyOpen(rallyByMode, level, mode) {
 export const puttOpen = rallyOpen;
 // A person's Putt strokes at one difficulty, from their doc.
 const puttOf = (doc, mode) => doc?.putt?.[mode] || {};
+// 3.11: Pet Defense's maps open the same way (map n once map n − 1 is won).
+export const defenseOpen = rallyOpen;
+const defenseOf = (doc, mode) => doc?.defense?.[mode] || {};
 
 // A person's doc after a score: { doc, better } (better: it was a new best),
 // or { note } (Rally levels go in order: level n needs level n − 1 cleared).
@@ -166,7 +187,7 @@ export function scoreAfter(doc, score, { me, now = Date.now() }) {
   if (doc?.hopBy) d.hopBy = { ...doc.hopBy };
   if (doc?.rallyBy) d.rallyBy = { ...doc.rallyBy };
   if (doc?.inf) d.inf = { ...doc.inf };
-  for (const g of ['stack', 'catch', 'putt', ...BEAT_GAMES]) if (doc?.[g]) d[g] = { ...doc[g] };
+  for (const g of ['stack', 'catch', 'putt', ...BEAT_GAMES, 'defense']) if (doc?.[g]) d[g] = { ...doc[g] };
   const mode = score.mode || 'normal';
   if (mode === INFINITE) {
     const had = d.inf?.[score.game];
@@ -201,6 +222,17 @@ export function scoreAfter(doc, score, { me, now = Date.now() }) {
     if (had && had.s <= score.value) return { doc: d, better: false };
     return { doc: { ...d, putt: { ...(d.putt || {}), [mode]: { ...by[mode], [k]: { s: score.value, at: now } } } }, better: true };
   }
+  if (score.game === 'defense') {
+    const k = String(score.level);
+    const by = Object.fromEntries(DIFFS.map((m) => [m, defenseOf(d, m)]));
+    if (!defenseOpen(by, score.level, mode)) return note('Win the map before it first.');
+    const had = by[mode][k];
+    // The best score, and the most stars (kept even if a later game scores more with fewer).
+    if (had && had.score >= score.value && had.stars >= score.stars) return { doc: d, better: false };
+    const up = !had || score.value > had.score;
+    const rec = { score: up ? score.value : had.score, stars: Math.max(score.stars, had?.stars || 0), ms: up ? score.ms : had.ms, at: now };
+    return { doc: { ...d, defense: { ...(d.defense || {}), [mode]: { ...by[mode], [k]: rec } } }, better: true };
+  }
   if (score.game === 'hop') {
     const had = mode === 'normal' ? d.hop : d.hopBy?.[mode];
     if (had && had.best >= score.value) return { doc: d, better: false };
@@ -225,7 +257,7 @@ export function scoreAfter(doc, score, { me, now = Date.now() }) {
 // before 3.5); what comes out is all on today's charts (jamV: JAM_GEN).
 // 3.6: stack, catch: { [mode]: { best, ms } }; putt: { [mode]: { [hole]: strokes } }.
 export function mergeBests(...docs) {
-  const out = { hop: 0, rally: {}, jam: {}, jamV: JAM_GEN, hopBy: {}, rallyBy: {}, inf: {}, stack: {}, catch: {}, putt: {}, run: {}, pads: {}, drums: {}, beatV: BEAT_GEN };
+  const out = { hop: 0, rally: {}, jam: {}, jamV: JAM_GEN, hopBy: {}, rallyBy: {}, inf: {}, stack: {}, catch: {}, putt: {}, run: {}, pads: {}, drums: {}, beatV: BEAT_GEN, defense: {} };
   const keepRally = (into, rally) => {
     for (const [k, v] of Object.entries(rally || {})) {
       const ms = typeof v === 'number' ? v : v?.ms;
@@ -280,6 +312,19 @@ export function mergeBests(...docs) {
         if (!into[k] || sc < into[k]) into[k] = sc;
       }
     }
+    // 3.11: Pet Defense: the best score and the most stars for each map.
+    for (const [m, maps] of Object.entries(d.defense || {})) {
+      if (!isDiff(m) || !maps || typeof maps !== 'object') continue;
+      for (const [k, v] of Object.entries(maps)) {
+        const n = Number(k);
+        const sc = v?.score;
+        const st = v?.stars;
+        if (!whole(n) || n < 1 || n > DEF_COUNT || !whole(sc) || sc < LIFE_PTS || sc > defMax(n, m, 3) || !whole(st) || st < 1 || st > 3) continue;
+        const into = (out.defense[m] ||= {});
+        const had = into[k];
+        into[k] = { score: Math.max(sc, had?.score || 0), stars: Math.max(st, had?.stars || 0) };
+      }
+    }
     for (const g of Object.keys(INF_CHECKS)) {
       const v = d.inf?.[g];
       if (!v || !whole(v.best) || v.best <= 0 || !whole(v.ms)) continue;
@@ -297,6 +342,8 @@ export function bestsAt(bests, game, mode = 'normal') {
   if (BEAT_GAMES.includes(game)) return bests?.[game] || {};
   if (SCORE_GAMES.includes(game)) return bests?.[game]?.[mode] || null;
   if (game === 'putt') return bests?.putt?.[mode] || {};
+  // 3.11: { [map]: { score, stars } }.
+  if (game === 'defense') return bests?.defense?.[mode] || {};
   if (game === 'hop') return (mode === 'normal' ? bests?.hop : bests?.hopBy?.[mode]) || 0;
   return (mode === 'normal' ? bests?.rally : bests?.rallyBy?.[mode]) || {};
 }
@@ -310,6 +357,8 @@ export function rallyCleared(rally = {}) {
 }
 // Every difficulty's Putt strokes from mergeBests: { [mode]: { [hole]: strokes } }.
 export const puttByMode = (bests) => Object.fromEntries(DIFFS.map((m) => [m, bestsAt(bests, 'putt', m)]));
+// Every difficulty's Pet Defense bests from mergeBests: { [mode]: { [map]: { score, stars } } }.
+export const defenseByMode = (bests) => Object.fromEntries(DIFFS.map((m) => [m, bestsAt(bests, 'defense', m)]));
 // How many Putt holes in a row are sunk (hole n opens n + 1).
 export function puttCleared(holes = {}) {
   let n = 0;
@@ -324,7 +373,8 @@ export function puttCleared(holes = {}) {
 // stack, catch (3.6): [{ name, best, ms }] highest first; putt: [{ name,
 // cleared, total }], most holes first, then the fewest strokes over them;
 // Infinite (mode: 'infinite'): [{ name, best, ms }] farthest first (gaps,
-// meters or points; ms: how long the run lasted). mode: the difficulty
+// meters or points; ms: how long the run lasted). defense (3.11, one map
+// and difficulty: level): [{ name, best, stars }] highest first. mode: the difficulty
 // (Normal when left out; Pet Jam's is in the level). Ties go to whoever
 // got there first.
 export function boardOf(docs, game, { rename = (n) => n, size = BOARD_SIZE, level = 0, mode = 'normal' } = {}) {
@@ -362,6 +412,11 @@ export function boardOf(docs, game, { rename = (n) => n, size = BOARD_SIZE, leve
       if (v) rows.push({ name, best: v.best, ms: v.ms, at: d[game][mode].at || 0 });
       continue;
     }
+    if (game === 'defense') {
+      const v = mergeBests({ defense: { [mode]: { [level]: d.defense?.[mode]?.[String(level)] } } }).defense[mode]?.[String(level)];
+      if (v) rows.push({ name, best: v.score, stars: v.stars, at: d.defense[mode][String(level)].at || 0 });
+      continue;
+    }
     if (game === 'putt') {
       const raw = puttOf(d, mode);
       const p = mergeBests({ putt: { [mode]: raw } }).putt[mode] || {};
@@ -388,7 +443,7 @@ export function boardOf(docs, game, { rename = (n) => n, size = BOARD_SIZE, leve
     }
     rows.push({ name, cleared, total, at });
   }
-  if (game === 'hop' || game === 'jam' || BEAT_GAMES.includes(game) || SCORE_GAMES.includes(game) || mode === INFINITE) rows.sort((a, b) => b.best - a.best || a.at - b.at || a.name.localeCompare(b.name));
+  if (game === 'hop' || game === 'jam' || game === 'defense' || BEAT_GAMES.includes(game) || SCORE_GAMES.includes(game) || mode === INFINITE) rows.sort((a, b) => b.best - a.best || a.at - b.at || a.name.localeCompare(b.name));
   // Rally (time) and Putt (strokes): most cleared, then the lowest total.
   else rows.sort((a, b) => b.cleared - a.cleared || a.total - b.total || a.at - b.at || a.name.localeCompare(b.name));
   return rows.slice(0, size);

@@ -131,6 +131,17 @@ export const MODE_LINES = {
     nightmare: 'Way past Impossible: no aiming guide, a tiny cup, an ice-fast green and par at most. Almost nobody will finish this.',
     infinite: 'New holes every time, harder as you go. Sink as many as you can before your spare strokes run out.',
   },
+  // 3.11
+  defense: {
+    easy: 'Slow junk, plenty of scrap and 20 lives. Learn the towers.',
+    normal: 'The classic Pet Defense: 12 waves and 15 lives.',
+    hard: 'Tougher junk, a little faster, and less scrap to start.',
+    harder: 'More junk in every wave and 10 lives.',
+    wayharder: 'Quick, tough junk and 8 lives. Upgrade wisely.',
+    impossible: 'Big waves, tough junk and only 5 lives. Brutal, but it can be beaten.',
+    nightmare: 'Way past Impossible: the toughest junk, 17 waves and just 3 lives. Almost nobody will finish this.',
+    infinite: 'Wave after wave on the Practice Field, harder every time, on past Nightmare. How many can you clear?',
+  },
 };
 
 export const isDiff = (m) => DIFFS.includes(m);
