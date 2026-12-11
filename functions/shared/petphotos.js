@@ -22,6 +22,19 @@ export const MAX_BYTES = 400 * 1024;
 export const MAX_DIM = 600; // the app makes them at most 512 pixels on the long side
 export const PHOTO_ACTIONS = ['submitPhoto', 'removePhoto', 'photoDecide'];
 
+// One photo per pet (3.9.2). Your first pet's photo (also the one on your
+// profile) is the doc under your id, as before; each other pet has its own,
+// under "<id>--<when it was adopted>", and its docs say which pet (pet: born).
+// A pet that had its own slot keeps it if it later becomes your first pet.
+export const cleanBorn = (v) => {
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+export const petSlot = (id, born) => (born ? `${id}--${born}` : id);
+// Which slot a photo for this pet goes in: its own when it isn't the first
+// pet, or when it already has one; else the first pet's (the person's id).
+export const slotFor = (id, { born = 0, lead = true, ownExists = false } = {}) => (born && (!lead || ownExists) ? petSlot(id, born) : id);
+
 // A PNG's width and height from its first bytes (the server reads them from
 // the uploaded file, so the app can't claim a size), or null if it isn't a PNG.
 export function pngSize(bytes) {
@@ -59,7 +72,7 @@ export const pathOk = (path, uid) => typeof path === 'string' && path.startsWith
 //   mine: your latest request doc (or null); day: today's team day
 // Returns { note } to refuse, or { request, drop: [paths to delete] }.
 // No pet needed (3.1): without one, the photo shows on your profile and in Market, Pets.
-export function submitCheck(input, { me, off, mine, file, day, now }) {
+export function submitCheck(input, { me, off, mine, file, day, now, pet = 0 }) {
   if (off) return note('Photos are off right now.');
   if (!file || !file.url || !file.path) return note('That photo didn’t upload. Try again.');
   if (!(file.w >= 8 && file.w <= MAX_DIM && file.h >= 8 && file.h <= MAX_DIM)) return note('That picture is the wrong size.', 'Try cutting it out again.');
@@ -82,6 +95,7 @@ export function submitCheck(input, { me, off, mine, file, day, now }) {
       decidedAt: 0,
       note: '',
       tries: { day, n: tries + 1 },
+      ...(pet ? { pet } : {}),
     },
     drop,
   };
@@ -103,7 +117,7 @@ export function decideCheck(input, { request, live, me, now }) {
       live: null,
       request: waiting
         ? request
-        : { ...(request || {}), by: live.by, status: 'declined', url: '', path: '', decidedBy: me, decidedAt: now, note: why || 'Taken down by team management.' },
+        : { ...(request || {}), by: live.by, ...(live.pet ? { pet: live.pet } : {}), status: 'declined', url: '', path: '', decidedBy: me, decidedAt: now, note: why || 'Taken down by team management.' },
       drop: live.path ? [live.path] : [],
       told: 'removed',
     };
@@ -117,7 +131,7 @@ export function decideCheck(input, { request, live, me, now }) {
       told: 'declined',
     };
   return {
-    live: { by: request.by, url: request.url, path: request.path, w: request.w || 0, h: request.h || 0, caption: request.caption, at: now, decidedBy: me },
+    live: { by: request.by, url: request.url, path: request.path, w: request.w || 0, h: request.h || 0, caption: request.caption, at: now, decidedBy: me, ...(request.pet ? { pet: request.pet } : {}) },
     request: { ...request, status: 'approved', decidedBy: me, decidedAt: now, note: '' },
     drop: live?.path && live.path !== request.path ? [live.path] : [],
     told: 'approved',
@@ -131,7 +145,7 @@ export function removeCheck({ request, live, me }) {
   if (!has) return note('There’s no photo to remove.');
   return {
     drop: [...new Set([request?.path, live?.path].filter(Boolean))],
-    request: { by: request?.by || me, status: 'removed', url: '', path: '', caption: '', at: request?.at || 0, tries: request?.tries || null },
+    request: { by: request?.by || me, status: 'removed', url: '', path: '', caption: '', at: request?.at || 0, tries: request?.tries || null, ...(request?.pet || live?.pet ? { pet: request?.pet || live?.pet } : {}) },
   };
 }
 

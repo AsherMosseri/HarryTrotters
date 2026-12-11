@@ -24,27 +24,39 @@ export function usePetPhotos(store, { actor, rename, renames, on, run }) {
   }, [store, on, actor.name, actor.admin, actor.preview, nameKey]);
 
   // Under people's current names (docs keep the name they were made with).
-  const live = useMemo(() => new Map(rawLive.map((p) => [rename(p.by || ''), { ...p, by: rename(p.by || '') }])), [rawLive, rename]);
+  // One photo per pet (3.9.2): `live` holds each person's first-pet (and
+  // profile) photo; `petLive` the other pets' own, by "name|born".
+  const renamed = useMemo(() => rawLive.map((p) => ({ ...p, by: rename(p.by || '') })), [rawLive, rename]);
+  const live = useMemo(() => new Map(renamed.filter((p) => !p.pet).map((p) => [p.by, p])), [renamed]);
+  const petLive = useMemo(() => new Map(renamed.filter((p) => p.pet).map((p) => [`${p.by}|${p.pet}`, p])), [renamed]);
   const requests = useMemo(() => rawReq.filter((r) => r.status && r.status !== 'removed').map((r) => ({ ...r, by: rename(r.by || '') })), [rawReq, rename]);
-  const mine = requests.find((r) => r.by === actor.name) || null;
+  const mine = requests.find((r) => r.by === actor.name && !r.pet) || null;
+  // Your latest photo for one pet: its own slot, else (your first pet) the first-pet one.
+  const mineFor = useCallback(
+    (pet, lead = true) => {
+      const own = pet?.adoptedAt ? requests.find((r) => r.by === actor.name && r.pet === pet.adoptedAt) : null;
+      return own || (lead || !pet ? mine : null);
+    },
+    [requests, actor.name, mine],
+  );
   // Team management's list: photos waiting for an answer, oldest first.
   const waiting = useMemo(() => requests.filter((r) => r.status === 'pending').sort((a, b) => a.at - b.at), [requests]);
   // Photos showing now, each with a newer one that is waiting, for the review list.
-  const showing = useMemo(() => [...live.values()].sort((a, b) => a.by.localeCompare(b.by)), [live]);
+  const showing = useMemo(() => [...renamed].sort((a, b) => a.by.localeCompare(b.by) || (a.pet || 0) - (b.pet || 0)), [renamed]);
 
   // Cut-out PNG in, the server's answer out ({ ok } or { note }).
   const submit = useCallback(
-    async (blob, caption) => {
+    async (blob, caption, born = 0) => {
       try {
         const up = await store.uploadPetPhoto(blob, actor);
-        return await run('pet', { action: 'submitPhoto', ...up, caption });
+        return await run('pet', { action: 'submitPhoto', ...up, caption, ...(born ? { born } : {}) });
       } catch (e) {
         return { note: noteFor(e, 'That photo didn’t go through') };
       }
     },
     [store, actor, run],
   );
-  const remove = useCallback(() => run('pet', { action: 'removePhoto' }), [run]);
+  const remove = useCallback((born = 0) => run('pet', { action: 'removePhoto', ...(born ? { born } : {}) }), [run]);
   const decide = useCallback((id, decision, note = '') => run('pet', { action: 'photoDecide', id, decision, note }), [run]);
 
   return useMemo(
@@ -52,13 +64,20 @@ export function usePetPhotos(store, { actor, rename, renames, on, run }) {
       on,
       live,
       of: (name) => (on ? live.get(name) || null : null),
+      // A pet's own photo, else (their first pet) the first-pet one.
+      ofPet: (name, pet, lead = true) => {
+        if (!on) return null;
+        const own = pet?.adoptedAt ? petLive.get(`${name}|${pet.adoptedAt}`) : null;
+        return own || (lead ? live.get(name) || null : null);
+      },
       mine,
+      mineFor,
       waiting,
       showing,
       submit,
       remove,
       decide,
     }),
-    [on, live, mine, waiting, showing, submit, remove, decide],
+    [on, live, petLive, mine, mineFor, waiting, showing, submit, remove, decide],
   );
 }

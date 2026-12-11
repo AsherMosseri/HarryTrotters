@@ -56,8 +56,9 @@ export function usePetPhoto(name) {
 // The approved photo when its owner shows it as their pet (only their first,
 // lead pet), else null: then the drawn pet shows as usual.
 export function photoPetOf(market, owner, pet, lead = true) {
-  if (!lead || pet?.photoAsPet !== true) return null;
-  return market?.photos?.of(owner) || null;
+  if (pet?.photoAsPet !== true) return null;
+  const photos = market?.photos;
+  return (photos?.ofPet ? photos.ofPet(owner, pet, lead) : lead ? photos?.of(owner) : null) || null;
 }
 
 // The photo standing in for the drawn pet: the cut-out itself, no frame, as
@@ -100,14 +101,17 @@ export function OwnSticker({ size = 96 }) {
 
 // Your buttons for it, under your pet's card: add, change, remove, and where
 // the latest one stands.
-export function PetPhotoRow({ pet, onToast }) {
+// lead: this is your first pet (its photo is also the one on your profile);
+// every pet has its own photo (3.9.2).
+export function PetPhotoRow({ pet, lead = true, onToast }) {
   const market = useMarket();
   const photos = market?.photos;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!photos?.on) return null;
-  const live = photos.of(market.me);
-  const mine = photos.mine;
+  const live = pet && photos.ofPet ? photos.ofPet(market.me, pet, lead) : photos.of(market.me);
+  const mine = pet && photos.mineFor ? photos.mineFor(pet, lead) : photos.mine;
+  const born = pet?.adoptedAt || 0;
   const waiting = mine?.status === 'pending';
   const declined = mine?.status === 'declined' && !waiting;
   const has = !!live || waiting;
@@ -120,7 +124,7 @@ export function PetPhotoRow({ pet, onToast }) {
     });
     if (!ok) return;
     setBusy(true);
-    const r = await photos.remove();
+    const r = await photos.remove(born);
     setBusy(false);
     onToast(r?.ok ? 'Photo removed.' : said(r) || 'That didn’t go through.');
   };
@@ -128,7 +132,7 @@ export function PetPhotoRow({ pet, onToast }) {
     <div className="pp-row">
       <div className="pp-row-top">
         <button className="btn small" onClick={() => setOpen(true)} disabled={busy}>
-          <Icon name="camera" size={16} /> {has ? 'Change photo' : 'Add a photo of your real pet'}
+          <Icon name="camera" size={16} /> {has ? 'Change photo' : pet && !lead ? `Add a photo of the real ${pet.name}` : 'Add a photo of your real pet'}
         </button>
         {has && (
           <button className="link-btn small danger" onClick={remove} disabled={busy}>
@@ -150,7 +154,7 @@ export function PetPhotoRow({ pet, onToast }) {
             onChange={async (e) => {
               const on = e.target.checked;
               setBusy(true);
-              const r = await market.run('pet', { action: 'photoAsPet', on });
+              const r = await market.run('pet', { action: 'photoAsPet', on, ...(born ? { born } : {}) });
               setBusy(false);
               if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
             }}
@@ -184,7 +188,10 @@ export function PetPhotoReview({ onToast }) {
   const photos = market?.photos;
   const [busy, setBusy] = useState('');
   if (!photos?.on) return null;
-  const petOf = (who) => market.petsOf(who)[0]?.pet;
+  const petOf = (who, born) => {
+    const list = market.petsOf(who);
+    return (born ? list.find((e) => e.pet.adoptedAt === born) : list[0])?.pet;
+  };
   const run = async (id, decision, note, done) => {
     setBusy(`${id}:${decision}`);
     const r = await photos.decide(id, decision, note);
@@ -213,7 +220,7 @@ export function PetPhotoReview({ onToast }) {
     run(p.id, 'remove', note, 'Taken down.');
   };
   const card = (p, waiting) => {
-    const pet = petOf(p.by);
+    const pet = petOf(p.by, p.pet);
     return (
       <li key={`${p.id}-${waiting ? 'w' : 's'}`} className="pp-review">
         <span className="pp-checker pp-review-img">

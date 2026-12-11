@@ -150,7 +150,7 @@ check(P.nextUnlock(80, 'goat')?.id === 'jersey', 'a level 80 goat’s next unloc
 check(P.levelPath().find((r) => r.level === 100).unlocks.find((u) => u.name === 'Number 12 jersey')?.only === 'Goats only', 'the level path says Goats only');
 check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.name === 'Number 12 jersey'), 'a cat’s level path leaves it out');
 
-// 3.2.12: the photo as the pet (photoAsPet), only on the first pet, and a
+// 3.2.12: the photo as the pet (photoAsPet), on any pet since 3.9.2, and a
 // gifted pet doesn't bring the giver's choice along.
 {
   const two = P.docOf('Ira', [P.newPet('goat', 'Clover', 1), P.newPet('cat', 'Mochi', 2)]);
@@ -162,7 +162,8 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
   const notString = P.petEdit('photoAsPet', { on: 'yes' }, { me: 'Ira', doc: two, now: 12 });
   check(P.petsIn(notString.doc)[0].photoAsPet === false, 'only on: true turns it on');
   const second = P.petEdit('photoAsPet', { on: true, born: 2 }, { me: 'Ira', doc: two, now: 13 });
-  check(!!second.note, 'the second pet can’t show the photo');
+  // 3.9.2: every pet has its own photo, so any pet can show it.
+  check(second.ok && P.petsIn(second.doc)[1].photoAsPet === true && P.petsIn(second.doc)[0].photoAsPet !== true, 'the second pet can show its own photo');
   check(!!P.petEdit('photoAsPet', { on: true }, { me: 'Ira', doc: null, now: 14 }).note, 'no pet: refused');
   const giver = P.docOf('Ira', [{ ...P.newPet('goat', 'Clover', 1), photoAsPet: true }]);
   const gift = { from: 'Ira', to: 'Sam', pet: { adoptedAt: 1, name: 'Clover' }, at: 100, status: 'pending' };

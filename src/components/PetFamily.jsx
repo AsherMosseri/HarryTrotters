@@ -31,7 +31,7 @@ import { AdoptPet, FavoriteFood, Meter, nextLevelLine } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { EventsAdmin, ParkSection } from './PetPark.jsx';
-import { OwnSticker, PetPhotoReview, PetPhotoRow, PhotoPet, photoPetOf } from './PetPhoto.jsx';
+import { OwnSticker, PetPhotoReview, PetPhotoRow, PetSticker, PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import { PetGamesHost, PetGamesSection } from './petgames/PetGamesCard.jsx';
 import { BattleMoves, BattleRecord } from './PetBattle.jsx';
 import { AdoptWaitNote, DeathOffRow, InMemory, PetDeathReview, PetNeglect } from './PetDeath.jsx';
@@ -274,6 +274,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
           })()}
         </div>
         {lead && !photoPetOf(market, market?.me, pet, lead) && <OwnSticker />}
+        {!lead && !photoPetOf(market, market?.me, pet, lead) && market?.photos?.ofPet?.(market.me, pet, false) && <PetSticker photo={market.photos.ofPet(market.me, pet, false)} size={96} />}
       </div>
       <div className="pet-info">
         <div className="pet-name-row">
@@ -335,7 +336,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
             </button>
           )}
         </div>
-        {lead && <PetPhotoRow pet={pet} onToast={onToast} />}
+        <PetPhotoRow pet={pet} lead={lead} onToast={onToast} />
         <div className="pet-actions">
           {lead && (
             <label className="pet-toggle">

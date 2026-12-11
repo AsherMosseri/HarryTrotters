@@ -523,7 +523,7 @@ export const levelsOf = (list, shifts = [], now = Date.now()) => list.map((p) =>
 
 // The moves on your own pets: adopt, rename, inChat, photoAsPet, release,
 // style, hatch. photoAsPet (3.2.12): the approved photo of your real pet shows
-// in place of the drawn one (only the first pet has a photo).
+// in place of the drawn one (each pet has its own photo since 3.9.2).
 // doc: your pets doc (or null). earned: the event gear you have earned.
 // Returns { note }, { unknown } or
 // { ok, doc } (doc: what to save, or null to delete it), plus `born` for a baby.
@@ -549,8 +549,8 @@ export function petEdit(action, input = {}, { me, doc, shifts = [], earned = [],
   });
   if (action === 'rename') return name ? swap({ name }) : note('Give your pet a name.');
   if (action === 'inChat') return swap({ inChat: input.on === true });
-  // The photo belongs to the first pet (the one on your profile).
-  if (action === 'photoAsPet') return i === 0 ? swap({ photoAsPet: input.on === true }) : note('Only your first pet can show the photo.');
+  // Any pet can show its own photo (3.9.2: one photo per pet).
+  if (action === 'photoAsPet') return swap({ photoAsPet: input.on === true });
   // Releasing the first pet moves the next one up to the top of the doc.
   if (action === 'release') return { ok: true, doc: docOf(me, list.filter((_, k) => k !== i)) };
   const level = levelAt(pet, shifts, now);

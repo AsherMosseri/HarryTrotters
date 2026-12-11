@@ -4,6 +4,15 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.9.2',
+    date: '2026-12-11',
+    title: 'A photo for every pet',
+    items: [
+      'Every pet can have its own photo of your real pet now, not just your first one. Your first pet keeps the photo it has.',
+      'Any pet can show its photo instead of the drawing.',
+    ],
+  },
+  {
     version: '3.9.1',
     date: '2026-12-08',
     title: 'A calmer Today page',

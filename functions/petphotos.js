@@ -16,7 +16,8 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
 import { teamDay } from './shared/coins.js';
-import { MAX_BYTES, decideCheck, pathOk, pngSize, removeCheck, submitCheck } from './shared/petphotos.js';
+import { MAX_BYTES, cleanBorn, decideCheck, pathOk, petSlot, pngSize, removeCheck, slotFor, submitCheck } from './shared/petphotos.js';
+import { petsIn } from './shared/pets.js';
 
 export function petPhotos({ db, notify, personId, managers, owner }) {
   const note = (title, body = '') => ({ note: { title, body } });
@@ -60,20 +61,43 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
 
   // A person's two docs, under any name they've gone by (the id follows the
   // name they first used).
-  async function docsOf(aliases) {
-    let id = personId(aliases[0]);
+  async function docsOf(aliases, born = 0) {
+    let id = petSlot(personId(aliases[0]), born);
     let request = null;
     let live = null;
     for (const n of aliases) {
-      const [r, l] = await Promise.all([db.doc(`petPhotoRequests/${personId(n)}`).get(), db.doc(`petPhotos/${personId(n)}`).get()]);
+      const at = petSlot(personId(n), born);
+      const [r, l] = await Promise.all([db.doc(`petPhotoRequests/${at}`).get(), db.doc(`petPhotos/${at}`).get()]);
       if (r.exists || l.exists) {
-        id = personId(n);
+        id = at;
         request = r.exists ? r.data() : null;
         live = l.exists ? l.data() : null;
         break;
       }
     }
-    return { id, request, live };
+    return { id, request, live, found: !!(request || live) };
+  }
+  // Which pet the photo is for (input.born, when it was adopted), and its docs:
+  // { born, pet, mine } or { note } when that pet isn't the caller's. No pet
+  // given: the first pet's (and profile's) photo, as before.
+  async function slotOf(aliases, input) {
+    const born = cleanBorn(input?.born);
+    if (!born) return { born: 0, pet: null, mine: await docsOf(aliases) };
+    let list = [];
+    for (const n of aliases) {
+      const s = await db.doc(`pets/${personId(n)}`).get();
+      if (s.exists) {
+        list = petsIn(s.data());
+        break;
+      }
+    }
+    const i = list.findIndex((p) => p.adoptedAt === born);
+    if (i < 0) return { note: { title: 'That pet isn’t yours anymore.', body: '' } };
+    const own = await docsOf(aliases, born);
+    const base = own.id.slice(0, -`--${born}`.length);
+    const id = slotFor(base, { born, lead: i === 0, ownExists: own.found });
+    const mine = id === own.id ? own : await docsOf(aliases);
+    return { born: id === own.id ? born : 0, pet: list[i], mine };
   }
   async function off() {
     const controls = (await db.doc('settings/controls').get()).data() || {};
@@ -97,7 +121,12 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
       const path = String(input.path || '');
       if (!pathOk(path, uid)) return note('That photo didn’t upload. Try again.');
       if ((await off()) && me !== owner) return note('Photos are off right now.');
-      const mine = await docsOf(aliases);
+      const slot = await slotOf(aliases, input);
+      if (slot.note) {
+        await drop([path]);
+        return slot;
+      }
+      const { mine, born } = slot;
       const info = await inspect(path);
       const r = submitCheck(input, {
         me,
@@ -106,6 +135,7 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
         file: info ? { ...info, url: 'checked-below', path } : null,
         day: teamDay(now),
         now,
+        pet: born,
       });
       if (r.note) {
         // Not taken: the uploaded file is of no use.
@@ -120,7 +150,7 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
       await db.runTransaction(async (tx) => {
         const ref = db.doc(`petPhotoRequests/${mine.id}`);
         const fresh = (await tx.get(ref)).data() || null;
-        const again = submitCheck(input, { me, off: false, mine: fresh, file: { ...info, ...kept }, day: teamDay(now), now });
+        const again = submitCheck(input, { me, off: false, mine: fresh, file: { ...info, ...kept }, day: teamDay(now), now, pet: born });
         if (again.note) refused = again;
         else {
           saved = again;
@@ -132,7 +162,7 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
         return refused;
       }
       await drop(saved.drop);
-      const label = saved.request.caption || (await petName(aliases));
+      const label = saved.request.caption || slot.pet?.name || (await petName(aliases));
       const to = (await managers(data.rename)).filter((n) => n !== me);
       await say(
         to.map((n) => ({
@@ -149,7 +179,9 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
     }
 
     if (action === 'removePhoto') {
-      const mine = await docsOf(aliases);
+      const slot = await slotOf(aliases, input);
+      if (slot.note) return slot;
+      const { mine } = slot;
       const r = removeCheck({ request: mine.request, live: mine.live, me });
       if (r.note) return r;
       const batch = db.batch();

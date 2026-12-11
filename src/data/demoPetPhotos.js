@@ -5,7 +5,8 @@
 // Cooper (?demo=member) to add a photo and as Asher (?demo) to answer it.
 import { personId } from './diff.js';
 import { teamDay } from '../../functions/shared/coins.js';
-import { MAX_BYTES, decideCheck, pngSize, removeCheck, submitCheck } from '../../functions/shared/petphotos.js';
+import { MAX_BYTES, cleanBorn, decideCheck, petSlot, pngSize, removeCheck, slotFor, submitCheck } from '../../functions/shared/petphotos.js';
+import { petsIn } from '../../functions/shared/pets.js';
 
 export function demoPetPhotos({ get, commit, uid }) {
   const S = () => get();
@@ -40,8 +41,17 @@ export function demoPetPhotos({ get, commit, uid }) {
     run(data, actor) {
       const s = lists();
       const me = actor.name;
-      const id = personId(me);
       const now = Date.now();
+      // Which pet's photo (one per pet, as on the server): its own slot when
+      // it isn't the first pet or already has one, else the first pet's.
+      const born = data.action === 'photoDecide' ? 0 : cleanBorn(data.born);
+      const myPets = petsIn((s.pets || []).find((p) => p.person === me) || null);
+      const pi = born ? myPets.findIndex((p) => p.adoptedAt === born) : 0;
+      if (born && pi < 0) return note('That pet isn’t yours anymore.');
+      const base = personId(me);
+      const has = (at) => s.petPhotoRequests.some((r) => r.id === at) || s.petPhotos.some((p) => p.id === at);
+      const id = slotFor(base, { born, lead: pi === 0, ownExists: born ? has(petSlot(base, born)) : false });
+      const slotPet = id === base ? 0 : born;
       const request = s.petPhotoRequests.find((r) => r.id === id) || null;
       const live = s.petPhotos.find((p) => p.id === id) || null;
       const put = (key, doc, at) => {
@@ -58,10 +68,11 @@ export function demoPetPhotos({ get, commit, uid }) {
           file: data.url && String(data.url).startsWith('data:image/png') ? { url: data.url, path: data.path || 'demo', w: data.w, h: data.h } : null,
           day: teamDay(now),
           now,
+          pet: slotPet,
         });
         if (r.note) return r;
         put('petPhotoRequests', r.request, id);
-        const pet = (s.pets || []).find((p) => p.person === me);
+        const pet = myPets[pi];
         tell('Asher Mosseri', `${first(me)} sent a photo of ${r.request.caption || pet?.name || 'their pet'}`, 'Approve or decline it in the Market, Pets.');
         commit();
         return { ok: true };

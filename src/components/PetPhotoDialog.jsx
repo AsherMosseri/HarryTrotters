@@ -179,7 +179,7 @@ export default function PetPhotoDialog({ pet, onClose, onToast }) {
   const send = async () => {
     setSending(true);
     setErr('');
-    const r = await market.photos.submit(sticker.blob, caption);
+    const r = await market.photos.submit(sticker.blob, caption, pet?.adoptedAt || 0);
     if (!live.current) return;
     setSending(false);
     if (r?.ok) {
