@@ -180,3 +180,23 @@ export function DrumsArt({ size = 64 }) {
     </svg>
   );
 }
+// 3.11: Pet Defense: a belt path past a blaster on its pad, with junk on the way to the lab door.
+export function DefenseArt({ size = 64 }) {
+  return (
+    <svg viewBox="0 0 64 48" width={size} height={(size * 3) / 4} aria-hidden="true">
+      <rect width="64" height="48" rx="8" fill="#dfe4ea" />
+      <path d="M-2 12 H40 V36 H66" fill="none" stroke="#f2b82e" strokeWidth="11" />
+      <path d="M-2 12 H40 V36 H66" fill="none" stroke="#5d6573" strokeWidth="9" />
+      <rect x="51" y="30" width="11" height="12" rx="2" fill="#3b74d8" />
+      <rect x="14" y="21" width="13" height="13" rx="3" fill="#3b74d8" />
+      <rect x="19" y="15" width="3" height="10" rx="1" fill="#1f3f7a" />
+      <circle cx="20.5" cy="27.5" r="3.4" fill="#dbe7ff" stroke="#1f3f7a" strokeWidth="1.2" />
+      <path d="M22 18 L30 12.5" stroke="#7fb2ff" strokeWidth="1.4" />
+      <ellipse cx="31" cy="12" rx="3.6" ry="2.7" fill="#3f8f4a" />
+      <path d="M10 9.5 l2.5 0 1.2 2.1 -1.2 2.1 -2.5 0 -1.2 -2.1 z" fill="#9aa4b1" />
+      <circle cx="40" cy="26" r="3" fill="#2b2b33" />
+      <rect x="44" y="18" width="10" height="9" rx="2" fill="#2f9e5a" />
+      <circle cx="49" cy="22.5" r="2.6" fill="#1d5e37" />
+    </svg>
+  );
+}

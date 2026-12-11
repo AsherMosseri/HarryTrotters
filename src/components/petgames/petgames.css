@@ -603,3 +603,59 @@
 .own-saved-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .own-forget { justify-self: start; color: var(--muted); }
 .own-head .pj-song-text .muted { white-space: normal; overflow: visible; }
+
+/* Pet Defense (3.11): the board fills the screen between the top bar and
+   the bottom bar, which always holds what you can do next (build, upgrade,
+   sell, Start, Next wave). */
+.pd-stage { cursor: pointer; background: var(--pg-sky2); }
+.pd-top { max-width: 460px; }
+.pd-stats { display: flex; justify-content: center; gap: 14px; }
+.pd-stat { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; }
+.pd-stat .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pd-pet { z-index: 1; }
+.pd-say {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 62px);
+  width: max-content; max-width: calc(100% - 32px); padding: 6px 14px; border-radius: 10px; font-size: 14px; font-weight: 650;
+  background: #d9483c; color: #fff; pointer-events: none; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.pd-bar {
+  position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(620px, calc(100% - 16px)); min-height: 72px; display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border-radius: 16px; background: var(--pg-glass); color: var(--pg-glass-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); cursor: default;
+}
+.pd-bar .btn { min-height: 44px; white-space: nowrap; }
+.pd-bar .muted { color: inherit; opacity: 0.72; }
+.pd-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.pd-info-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.25; }
+.pd-info-text b { font-size: 15px; }
+.pd-lv { font-size: 11px; letter-spacing: 1px; color: var(--accent); }
+.pd-bar-side { flex: none; display: flex; align-items: center; gap: 6px; }
+.pd-build { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.pd-tower-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 64px; padding: 4px 2px; border: 1px solid transparent; border-radius: 12px;
+  background: transparent; color: inherit; font-size: 12px; line-height: 1.15; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.pd-tower-btn:hover:not(:disabled) { border-color: var(--accent); }
+.pd-tower-btn:disabled { opacity: 0.4; cursor: default; }
+.pd-tower-name { font-weight: 650; }
+.pd-cost { font-size: 11px; opacity: 0.8; }
+.pd-x {
+  flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; display: grid; place-items: center; background: transparent; color: inherit;
+  touch-action: manipulation;
+}
+.pd-go { min-width: 110px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pd-speed { min-width: 48px; font-variant-numeric: tabular-nums; }
+.pd-speed[aria-pressed='true'] { background: var(--accent); color: #fff; }
+.pd-stars { font-size: 34px; letter-spacing: 4px; color: #f2b82e; line-height: 1; }
+.pd-petbtn { width: 52px; justify-content: center; }
+.pd-info-text .tiny { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 420px) {
+  .pd-bar { gap: 4px; padding: 6px; }
+  .pd-bar-side { gap: 4px; }
+  .pd-bar .btn.small { padding: 0 10px; }
+  .pd-x { width: 34px; }
+}
+/* The map list: a star line on each tile. */
+.pd-tile-stars { color: #d89b12; letter-spacing: 1px; font-size: 14px; }
+.pd-maps .pr-level-tile.done .pr-level-n { background: #16a34a; }
+.pd-board-maps button { padding: 6px 12px; font-size: 14px; }

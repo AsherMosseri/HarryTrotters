@@ -322,7 +322,10 @@ export function mergeBests(...docs) {
         if (!whole(n) || n < 1 || n > DEF_COUNT || !whole(sc) || sc < LIFE_PTS || sc > defMax(n, m, 3) || !whole(st) || st < 1 || st > 3) continue;
         const into = (out.defense[m] ||= {});
         const had = into[k];
-        into[k] = { score: Math.max(sc, had?.score || 0), stars: Math.max(st, had?.stars || 0) };
+        const up = !had || sc > had.score;
+        // The time goes with the best score (the server checks one against the other).
+        const ms = up ? (whole(v.ms) ? v.ms : undefined) : had.ms;
+        into[k] = { score: up ? sc : had.score, stars: Math.max(st, had?.stars || 0), ...(ms != null ? { ms } : {}) };
       }
     }
     for (const g of Object.keys(INF_CHECKS)) {
@@ -342,7 +345,7 @@ export function bestsAt(bests, game, mode = 'normal') {
   if (BEAT_GAMES.includes(game)) return bests?.[game] || {};
   if (SCORE_GAMES.includes(game)) return bests?.[game]?.[mode] || null;
   if (game === 'putt') return bests?.putt?.[mode] || {};
-  // 3.11: { [map]: { score, stars } }.
+  // 3.11: { [map]: { score, stars, ms } }.
   if (game === 'defense') return bests?.defense?.[mode] || {};
   if (game === 'hop') return (mode === 'normal' ? bests?.hop : bests?.hopBy?.[mode]) || 0;
   return (mode === 'normal' ? bests?.rally : bests?.rallyBy?.[mode]) || {};

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RALLY_COUNT, RALLY_LEVELS } from '../../../functions/shared/petRally.js';
-import { DIFFS, SCORE_GAMES, bestsAt, boardOf, mergeBests, puttByMode, puttOpen, rallyByMode, rallyOpen, rallyTime } from '../../../functions/shared/petgames.js';
+import { DIFFS, SCORE_GAMES, bestsAt, boardOf, defenseByMode, defenseOpen, mergeBests, puttByMode, puttOpen, rallyByMode, rallyOpen, rallyTime } from '../../../functions/shared/petgames.js';
+import { DEF_COUNT, DEF_MAPS } from '../../../functions/shared/petDefense.js';
 import { PUTT_COUNT, PUTT_HOLES } from '../../../functions/shared/petPutt.js';
 import { modeName } from '../../../functions/shared/petModes.js';
 import { readLocal, recordLocal } from '../../petgames/bests.js';
@@ -23,7 +24,8 @@ import { BEAT_GAMES, BEAT_LEVELS, BEAT_NAMES } from '../../../functions/shared/b
 import StackGame from './StackGame.jsx';
 import CatchGame from './CatchGame.jsx';
 import PuttGame, { scoreName } from './PuttGame.jsx';
-import { BattleArt, CatchArt, DrumsArt, HopArt, JamArt, PadsArt, PuttArt, RallyArt, RunArt, StackArt } from './GameArt.jsx';
+import DefenseGame from './DefenseGame.jsx';
+import { BattleArt, CatchArt, DefenseArt, DrumsArt, HopArt, JamArt, PadsArt, PuttArt, RallyArt, RunArt, StackArt } from './GameArt.jsx';
 import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
 import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
 import { forgetCurrent } from '../../petgames/ownSong/load.js';
@@ -39,6 +41,8 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 // with pictures now (seven of them, with Battles), so they fit a phone.
 // 3.8: Beat Run, Beat Pads and Pit Drums play Pet Jam's songs; the four
 // rhythm games are grouped on the picker (ten cards, with Battles).
+// 3.11: Pet Defense: guard the lab on four maps (they open in order, like
+// Putt's holes), with stars for the lives kept and a board for each map.
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
@@ -54,8 +58,9 @@ export const GAME_INFO = {
   run: { name: BEAT_NAMES.run, line: 'Run, jump and duck to Pet Jam’s songs.' },
   pads: { name: BEAT_NAMES.pads, line: 'Tap the targets to Pet Jam’s songs.' },
   drums: { name: BEAT_NAMES.drums, line: 'Play the drums to Pet Jam’s songs.' },
+  defense: { name: 'Pet Defense', line: `Junk and bugs are heading for the lab. Build robot-part towers with scrap, and your pet guards too. ${DEF_COUNT} maps.` },
 };
-const TABS = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', ...BEAT_GAMES];
+const TABS = ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', 'defense', ...BEAT_GAMES];
 // The picker's groups: the rhythm games, then the rest.
 const RHYTHM = ['jam', ...BEAT_GAMES];
 // The picture and short name on each card of the game picker.
@@ -66,13 +71,15 @@ const CARDS = {
   stack: [StackArt, 'Stack'],
   catch: [CatchArt, 'Catch'],
   putt: [PuttArt, 'Putt'],
+  defense: [DefenseArt, 'Defense'],
   run: [RunArt, 'Run'],
   pads: [PadsArt, 'Pads'],
   drums: [DrumsArt, 'Drums'],
   battles: [BattleArt, 'Battles'],
 };
 // What a best means in each game, for the boards.
-const UNIT = { stack: (n) => `${n} high`, catch: (n) => n.toLocaleString(), putt: (n) => `${n} sunk` };
+const UNIT = { stack: (n) => `${n} high`, catch: (n) => n.toLocaleString(), putt: (n) => `${n} sunk`, defense: (n) => `${n} ${n === 1 ? 'wave' : 'waves'}` };
+const STARS = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 export default function PetGames({ actor, start = {}, onClose }) {
   const market = useMarket();
@@ -95,7 +102,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const setHopMode = (m) => setHopModeState(saveMode('hop', m));
   const setRallyMode = (m) => setRallyModeState(saveMode('rally', m));
   // 3.6's games, the same way.
-  const [newModes, setNewModes] = useState(() => ({ stack: readMode('stack'), catch: readMode('catch'), putt: readMode('putt') }));
+  const [newModes, setNewModes] = useState(() => ({ stack: readMode('stack'), catch: readMode('catch'), putt: readMode('putt'), defense: readMode('defense') }));
+  // 3.11: which Pet Defense map's board shows (the last one played).
+  const [defBoard, setDefBoard] = useState(1);
   const setNewMode = (g, m) => setNewModes((o) => ({ ...o, [g]: saveMode(g, m) }));
   const [playing, setPlaying] = useState(start.game === 'hop' ? { game: 'hop', mode: hopMode, n: 1 } : null);
   useEscape(() => (playing ? setPlaying(null) : onClose()));
@@ -111,6 +120,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const puttMode = newModes.putt;
   const puttAt = bestsAt(bests, 'putt', puttMode === 'infinite' ? 'normal' : puttMode);
   const puttBy = puttByMode(bests);
+  const defMode = newModes.defense;
+  const defAt = bestsAt(bests, 'defense', defMode === 'infinite' ? 'normal' : defMode);
+  const defBy = defenseByMode(bests);
 
   // Send a best the server doesn't have yet (also catches up after playing
   // offline). Quietly: the board is for fun, and the game itself never waits.
@@ -160,9 +172,18 @@ export default function PetGames({ actor, start = {}, onClose }) {
           if (a[k] && (!b[k] || a[k] < b[k])) await send('putt', h, a[k], m);
         }
       }
-      for (const g of ['hop', 'rally', 'jam', 'stack', 'catch', 'putt']) {
+      // 3.11: Pet Defense, hardest first too (a map won there opens it on the easier ones).
+      for (const m of [...DIFFS].reverse()) {
+        const a = bestsAt(mine, 'defense', m);
+        const b = bestsAt(theirs, 'defense', m);
+        for (let lv = 1; lv <= DEF_COUNT; lv++) {
+          const k = String(lv);
+          if (a[k]?.ms && (!b[k] || a[k].score > b[k].score || a[k].stars > b[k].stars)) await send('defense', lv, a[k].score, m, { stars: a[k].stars, ms: a[k].ms });
+        }
+      }
+      for (const g of ['hop', 'rally', 'jam', 'stack', 'catch', 'putt', 'defense']) {
         const a = mine.inf[g];
-        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'hop' || g === 'stack' ? { ms: a.ms } : { ms: a.ms, seed: a.seed });
+        if (a && a.best > (theirs.inf[g]?.best || 0)) await send(g, 0, a.best, 'infinite', g === 'hop' || g === 'stack' || g === 'defense' ? { ms: a.ms } : { ms: a.ms, seed: a.seed });
       }
       for (const lv of JAM_LEVELS) {
         const k = String(lv);
@@ -271,6 +292,28 @@ export default function PetGames({ actor, start = {}, onClose }) {
                 else record('putt', r.hole, r.strokes, r.mode);
               }}
             />
+          ) : playing.game === 'defense' ? (
+            <DefenseGame
+              key={`${playing.mode}:${playing.level}:${playing.n || 0}`}
+              pet={pet}
+              photo={photo}
+              stage={st.stage}
+              chubby={st.chubby}
+              mode={playing.mode}
+              level={playing.level}
+              settings={jamSettings}
+              setSettings={setJamSettings}
+              best={playing.mode === 'infinite' ? bests.inf.defense?.best : bestsAt(bests, 'defense', playing.mode)[String(playing.level)]}
+              onQuit={quit}
+              onLevel={(lv) => {
+                setDefBoard(lv);
+                setPlaying({ game: 'defense', level: lv, mode: playing.mode, n: Date.now() });
+              }}
+              onEnd={(r) => {
+                if (r.infinite) r.waves > 0 && record('defense', 0, r.waves, 'infinite', { ms: r.ms });
+                else record('defense', r.map, r.value, r.mode, { stars: r.stars, ms: r.ms });
+              }}
+            />
           ) : playing.game === 'jam' ? (
             <JamGame
               key={playing.n}
@@ -329,10 +372,10 @@ export default function PetGames({ actor, start = {}, onClose }) {
     );
   }
 
-  const isNew = SCORE_GAMES.includes(tab) || tab === 'putt';
+  const isNew = SCORE_GAMES.includes(tab) || tab === 'putt' || tab === 'defense';
   const boardMode = tab === 'hop' ? hopMode : isNew ? newModes[tab] : rallyMode;
   const rhythm = RHYTHM.includes(tab);
-  const board = docs && !rhythm && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename, mode: boardMode }) : null;
+  const board = docs && !rhythm && tab !== 'battles' ? boardOf(docs, tab, { rename: market.rename, mode: boardMode, level: tab === 'defense' ? defBoard : 0 }) : null;
   const hopBest = hopMode === 'infinite' ? bests.inf.hop?.best : bestsAt(bests, 'hop', hopMode);
   const games = [...TABS, ...(battlesOn ? ['battles'] : [])];
   // The value on a board row.
@@ -341,6 +384,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
     if (tab === 'hop') return r.best;
     if (tab === 'rally') return `${r.cleared}/${RALLY_COUNT} · ${rallyTime(r.total)}`;
     if (tab === 'putt') return `${r.cleared}/${PUTT_COUNT} · ${r.total} ${r.total === 1 ? 'stroke' : 'strokes'}`;
+    if (tab === 'defense') return `${STARS(r.stars)} ${r.best.toLocaleString()}`;
     return UNIT[tab](r.best);
   };
   const play = (game, extra = {}) => setPlaying({ game, mode: newModes[game], n: Date.now(), ...extra });
@@ -507,6 +551,48 @@ export default function PetGames({ actor, start = {}, onClose }) {
               </ol>
             )}
           </section>
+        ) : tab === 'defense' ? (
+          <section className="pg-sec">
+            <p className="muted small">{GAME_INFO.defense.line} Scrap comes from the game: no coins.</p>
+            <ModePicker game="defense" mode={defMode} onChange={(m) => setNewMode('defense', m)} />
+            {defMode === 'infinite' ? (
+              <div className="pg-best-row">
+                <span className="pg-best">
+                  <span className="fun-cap">Your most waves</span>
+                  <b className="mono">{bests.inf.defense ? bests.inf.defense.best : '–'}</b>
+                </span>
+                <button className="btn primary pg-go" onClick={() => play('defense', { level: 0 })}>
+                  <Icon name="play" size={18} /> Play
+                </button>
+              </div>
+            ) : (
+              <ol className="pr-levels pd-maps">
+                {DEF_MAPS.map((m) => {
+                  const open = defenseOpen(defBy, m.id, defMode);
+                  const b = defAt[String(m.id)];
+                  return (
+                    <li key={m.id}>
+                      <button
+                        className={`pr-level-tile${b ? ' done' : ''}`}
+                        disabled={!open}
+                        title={m.line}
+                        onClick={() => {
+                          setDefBoard(m.id);
+                          play('defense', { level: m.id });
+                        }}
+                      >
+                        <span className="pr-level-n mono">{m.id}</span>
+                        <span className="pr-level-name">{m.name}</span>
+                        <span className="pr-level-t mono">
+                          {open ? b ? <span className="pd-tile-stars" aria-label={`${b.stars} of 3 stars, best ${b.score}`}>{STARS(b.stars)}</span> : 'Play' : <Icon name="lock" size={13} />}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
         ) : (
           <section className="pg-sec">
             <p className="muted small">{GAME_INFO.rally.line} Reach the flag, and don’t let {pet.name} bounce out.</p>
@@ -549,9 +635,19 @@ export default function PetGames({ actor, start = {}, onClose }) {
               {tab === 'rally' && <span className="muted tiny">{rallyMode === 'infinite' ? 'Farthest run' : 'Levels cleared, then total time'}</span>}
               {tab === 'putt' && <span className="muted tiny">{puttMode === 'infinite' ? 'Most holes sunk in a run' : 'Holes sunk, then fewest strokes'}</span>}
               {tab === 'stack' && <span className="muted tiny">Highest tower</span>}
+              {tab === 'defense' && <span className="muted tiny">{defMode === 'infinite' ? 'Most waves cleared in a run' : `Highest score on ${DEF_MAPS[defBoard - 1]?.name || 'the map'}`}</span>}
               {tab === 'catch' && <span className="muted tiny">{newModes.catch === 'infinite' ? 'Most points in a run' : 'Most points'}</span>}
               {tab === 'battles' && <span className="muted tiny">Wins–losses–draws</span>}
             </div>
+            {tab === 'defense' && defMode !== 'infinite' && (
+              <div className="segmented pg-tabs pd-board-maps" role="radiogroup" aria-label="Board for map">
+                {DEF_MAPS.map((m) => (
+                  <button key={m.id} role="radio" aria-checked={defBoard === m.id} aria-label={m.name} title={m.name} className={`plain-seg${defBoard === m.id ? ' on' : ''}`} onClick={() => setDefBoard(m.id)}>
+                    Map {m.id}
+                  </button>
+                ))}
+              </div>
+            )}
             {tab === 'battles' ? (
               <BattleBoard me={me} />
             ) : !board ? (

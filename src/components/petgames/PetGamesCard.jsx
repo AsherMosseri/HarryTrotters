@@ -1,9 +1,10 @@
 import { Suspense, lazy, useState } from 'react';
 import { RALLY_COUNT } from '../../../functions/shared/petRally.js';
 import { puttCleared, rallyCleared } from '../../../functions/shared/petgames.js';
+import { DEF_COUNT } from '../../../functions/shared/petDefense.js';
 import { SONGS } from '../../../functions/shared/petjam.js';
 import { PUTT_COUNT } from '../../../functions/shared/petPutt.js';
-import { BattleArt, CatchArt, HopArt, JamArt, PuttArt, RallyArt, StackArt } from './GameArt.jsx';
+import { BattleArt, CatchArt, DefenseArt, HopArt, JamArt, PuttArt, RallyArt, StackArt } from './GameArt.jsx';
 import { readLocal } from '../../petgames/bests.js';
 import { Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
@@ -12,7 +13,7 @@ import './petgames.css';
 
 // The way into the pet games (3.2), on the Pets shelf under the park: Pet Hop,
 // Pet Rally, Pet Jam (3.4), and Pet Stack, Pet Catch and Pet Putt (3.6), with
-// your bests on this device (Normal's). The games themselves (PetGames.jsx)
+// your bests on this device (Normal's), and Pet Defense (3.11). The games themselves (PetGames.jsx)
 // load only when one opens.
 const PetGames = lazy(() => import('./PetGames.jsx'));
 
@@ -38,6 +39,7 @@ export function PetGamesSection({ actor, petName, onOpen }) {
   const stackBest = b.stack?.normal?.best;
   const catchBest = b.catch?.normal?.best;
   const holes = puttCleared(b.putt?.normal);
+  const saved = Object.keys(b.defense?.normal || {}).length;
   return (
     <section className="mk-sec" id="pet-games">
       <div className="sec-head">
@@ -110,6 +112,17 @@ export function PetGamesSection({ actor, petName, onOpen }) {
             <b>Pet Putt</b>
             <span className="muted small">Mini golf with {petName}, around the lab and the field.</span>
             <span className="pg-tile-best mono">{holes ? `${holes}/${PUTT_COUNT} holes` : `${PUTT_COUNT} holes`}</span>
+          </span>
+          <Icon name="play" size={18} />
+        </button>
+        <button className="pg-tile defense" onClick={() => onOpen({ game: 'defense' })}>
+          <span className="pg-tile-art" aria-hidden="true">
+            <DefenseArt />
+          </span>
+          <span className="pg-tile-text">
+            <b>Pet Defense</b>
+            <span className="muted small">Build robot-part towers and guard the lab from junk with {petName}.</span>
+            <span className="pg-tile-best mono">{saved ? `${saved}/${DEF_COUNT} maps` : `${DEF_COUNT} maps`}</span>
           </span>
           <Icon name="play" size={18} />
         </button>
