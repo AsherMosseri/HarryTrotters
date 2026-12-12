@@ -690,8 +690,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
                           })()}
                       </span>
                       <span className="pg-board-name">
-                    <PlainName name={r.name} />
-                  </span>
+                        <PlainName name={r.name} />
+                      </span>
                       <span className="pg-board-val mono">{rowVal(r)}</span>
                     </li>
                   );

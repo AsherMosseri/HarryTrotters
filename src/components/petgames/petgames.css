@@ -132,6 +132,8 @@
 .pg-rank { width: 20px; text-align: right; color: var(--muted); font-size: 13px; }
 .pg-board-pet { width: 26px; height: 26px; flex: none; display: grid; place-items: center; }
 .pg-board-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A display name: the real name goes on its own line, so it never gets cut off. */
+.pg-board-name .real-name { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
 .pg-board-val { font-size: 14px; white-space: nowrap; }
 
 /* The game picker (3.6): a grid of small cards with pictures. Seven games

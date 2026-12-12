@@ -646,7 +646,7 @@ function DisplayNameField({ name, me, admin }) {
       <p className={`tiny ${left < 0 ? 'form-error' : 'muted'}`}>
         {typed ? (
           <>
-            Shows as <b>{shownName(name, typed)}</b> · {left} left
+            Shows as <b>{shownName(name, typed)}</b>. {left < 0 ? `${-left} too many characters.` : `${left} characters left.`}
           </>
         ) : (
           `Up to ${DISPLAY_MAX} characters.`
