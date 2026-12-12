@@ -101,6 +101,7 @@ eq(p.left + card.w <= screen.w - 16 && p.left >= 16, true, 'never off the right 
 eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, screen).left, 16, 'never off the left edge');
 eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'bottom' }, 'phone, target high: docked at the bottom');
 eq(T.cardPlace({ top: 700, left: 0, width: 10, height: 20 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'top' }, 'phone, target low: docked at the top');
+eq(T.cardPlace({ top: 130, left: 0, width: 390, height: 650 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'bottom' }, 'phone, a tall target from the top: card at the bottom');
 eq(T.cardPlace(null, card, screen).side, 'below', 'no target yet: still somewhere on screen');
 
 // ---------- the 4.0 tour ----------
@@ -128,7 +129,11 @@ const files = [];
 const walk = (d) => readdirSync(d).forEach((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.jsx?$/.test(f) && files.push(join(d, f))));
 walk(new URL('../src/components', import.meta.url).pathname);
 const src = files.map((f) => readFileSync(f, 'utf8')).join('\n');
-const has = (name) => src.includes(`data-tour="${name}"`) || (name.startsWith('shelf-') && src.includes('data-tour={`shelf-${id}`}')) || (name.startsWith('game-') && src.includes('data-tour={`game-${game}`}'));
+const has = (name) =>
+  src.includes(`data-tour="${name}"`) ||
+  new RegExp(`data-tour=\\{[^}]*'${name}'`).test(src) ||
+  (name.startsWith('shelf-') && src.includes('data-tour={`shelf-${id}`}')) ||
+  (name.startsWith('game-') && src.includes('data-tour={`game-${game}`}'));
 for (const s of four.tour) for (const t of T.targetsOf(s)) eq(has(t), true, `data-tour="${t}" is on a real element`);
 
 console.log(`${passes} passed, ${failures} failed`);

@@ -3890,7 +3890,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onSkip={skipInPreview?.(`checkin:${pendingCheckin.id}`)}
                   />
                 )}
-                {hiddenCoinsOn && (
+                {hiddenCoinsOn && !tour && (
                   <Overlay>
                     <HiddenCoin ask={askHiddenCoin} demo={store.mode === 'demo'} />
                   </Overlay>

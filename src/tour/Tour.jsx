@@ -34,15 +34,24 @@ function findTarget(step, waited) {
   }
   return null;
 }
+// The nearest box the element scrolls in (the page, a dialog's list).
+function scroller(el) {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1) return p;
+  }
+  return null;
+}
 const rectOf = (el) => {
   const r = el.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  // Keep the spotlight on screen (a tall card scrolled into view can still overflow).
-  const top = Math.max(4, r.top - PAD);
-  const left = Math.max(4, r.left - PAD);
-  const bottom = Math.min(vh - 4, r.bottom + PAD);
-  const right = Math.min(vw - 4, r.right + PAD);
+  // Keep the spotlight inside what's visible: the box it scrolls in (so a
+  // tall card never runs up under the header), and the screen.
+  const box = scroller(el)?.getBoundingClientRect();
+  const lim = { top: Math.max(4, box?.top ?? 0), left: Math.max(4, box?.left ?? 0), bottom: Math.min(window.innerHeight - 4, box?.bottom ?? Infinity), right: Math.min(window.innerWidth - 4, box?.right ?? Infinity) };
+  const top = Math.max(lim.top, r.top - PAD);
+  const left = Math.max(lim.left, r.left - PAD);
+  const bottom = Math.min(lim.bottom, r.bottom + PAD);
+  const right = Math.min(lim.right, r.right + PAD);
   return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
 };
 const same = (a, b) => a && b && ['top', 'left', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 1);
@@ -96,13 +105,19 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'Whatâ€
         setAt(next);
         return;
       }
-      el.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
-      // Wait for the scroll (and the page's own fade-in) to settle.
+      // Phones: near the top (the card docks at the bottom); a tall element
+      // shows its top. Otherwise in the middle.
+      const tall = el.getBoundingClientRect().height > window.innerHeight * 0.45;
+      el.scrollIntoView?.({ block: phone || tall ? 'start' : 'center', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
+      // Wait for the scroll (and the page's own fade-in or late data) to settle:
+      // the same spot three looks in a row.
       let last = null;
-      for (let i = 0; i < 12 && alive; i++) {
-        await wait(60);
+      let still = 0;
+      for (let i = 0; i < 25 && alive && still < 3; i++) {
+        await wait(70);
+        if (!el.isConnected) el = findTarget(step, Infinity) || el;
         const r = rectOf(el);
-        if (same(r, last)) break;
+        still = same(r, last) ? still + 1 : 0;
         last = r;
       }
       if (!alive) return;
@@ -116,25 +131,34 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'Whatâ€
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
 
-  // Follow the element while it's shown (scrolling, rotating, data loading).
+  // Follow the element every frame while it's shown (scrolling, rotating,
+  // data loading). A re-drawn element is found again.
   useEffect(() => {
     if (shown < 0) return;
+    let raf = 0;
     const measure = () => {
-      const el = target.current;
-      if (!visible(el)) return;
-      const r = rectOf(el);
-      setRect((prev) => (same(prev, r) ? prev : r));
+      let el = target.current;
+      if (!visible(el)) {
+        el = findTarget(steps[shown], Infinity);
+        if (el) target.current = el;
+      }
+      if (el) {
+        const r = rectOf(el);
+        setRect((prev) => (same(prev, r) ? prev : r));
+      }
+      raf = requestAnimationFrame(measure);
     };
-    const id = setInterval(measure, 300);
-    window.addEventListener('resize', measure);
-    window.addEventListener('scroll', measure, true);
-    window.visualViewport?.addEventListener('resize', measure);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('scroll', measure, true);
-      window.visualViewport?.removeEventListener('resize', measure);
-    };
+    raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  // The spotlight glides from one step to the next (not while it follows a scroll).
+  const [glide, setGlide] = useState(false);
+  useEffect(() => {
+    if (shown < 0) return;
+    setGlide(true);
+    const t = setTimeout(() => setGlide(false), 400);
+    return () => clearTimeout(t);
   }, [shown]);
 
   const go = useCallback(
@@ -239,7 +263,7 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'Whatâ€
         {blocks.map((b, i) => (
           <div key={i} className="tour-block" style={b} onClick={(e) => e.stopPropagation()} />
         ))}
-        <div className={`tour-hole${hole ? '' : ' none'}${tries ? ' tries' : ''}`} style={hole || undefined} aria-hidden="true" />
+        <div className={`tour-hole${hole ? '' : ' none'}${tries ? ' tries' : ''}${glide ? ' glide' : ''}`} style={hole || undefined} aria-hidden="true" />
         <div
           ref={card}
           className={cardClass}

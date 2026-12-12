@@ -34,7 +34,7 @@ export const CHANGELOG = [
       { id: 'casino-week', view: 'chat:arcade', target: 'casino-week', feature: 'coins', title: 'Weekly casino board', text: 'This week’s best casino players, right at the top of #arcade.' },
       { id: 'jackpot', view: 'chat:arcade', target: 'jackpot', feature: ['coins', 'jackpot'], title: 'Daily jackpot', text: 'Buy a few tickets a day. At 6 PM one ticket wins the whole pot.' },
       { id: 'auto-shifts', view: 'shifts', target: ['checkin', 'shift-btn'], feature: 'checkins', title: 'Auto shifts', text: 'Say Yes on the lab check-in, and your shift starts and ends by itself.' },
-      { id: 'pets', view: 'market:pets', target: ['pet-items', 'pet-adopt'], feature: 'coins', title: 'Pet food and the pig', text: 'Food is always for sale. Feed a full pet and it gets rounder. Meet the pig!' },
+      { id: 'pets', view: 'market:pets', target: ['pet-food', 'pet-adopt'], feature: 'coins', title: 'Pet food and the pig', text: 'Food is always for sale. Feed a full pet and it gets rounder. Meet the pig!' },
       { id: 'today', view: 'today', target: 'today-band', title: 'A calmer Today', text: 'What needs you is on top. The fun stuff is below.' },
     ],
   },

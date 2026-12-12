@@ -5,6 +5,8 @@
 .tour-hole {
   position: fixed; border-radius: 12px; pointer-events: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, #fff), 0 0 0 200vmax rgb(8 10 20 / 58%);
+}
+.tour-hole.glide {
   transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
     width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }

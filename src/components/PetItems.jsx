@@ -109,7 +109,7 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
       {preview && extraBox}
       {preview && fatNote}
       <ul className="mk-grid">
-        {PET_ITEMS.map((it) => {
+        {PET_ITEMS.map((it, i) => {
           // 3.13: always buyable. Food for a full pet goes past 100 (shared/pets.js
           // careAfter) and makes it rounder on this device too, like an extra helping.
           const overfed = overfeeds(it, st.food, st.fun);
@@ -118,7 +118,7 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
           const isFull = !four && overfed;
           const item = `pet:${it.id}`;
           return (
-            <li key={it.id} className="mk-card">
+            <li key={it.id} className="mk-card" data-tour={i === 0 && !preview ? 'pet-food' : undefined}>
               <div className="mk-card-top">
                 <b>{it.name}</b>
                 <span className="mk-price">

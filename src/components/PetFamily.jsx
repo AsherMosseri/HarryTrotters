@@ -152,7 +152,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onA
       <PetDeathReview onToast={onToast} />
 
       {list.length > 0 && (
-        <section className="mk-sec" id="pet-items" data-tour="pet-items">
+        <section className="mk-sec" id="pet-items">
           <div className="sec-head">
             <h2>Pet items</h2>
           </div>

@@ -105,12 +105,14 @@ export function dotsFor(count, at, skipped = new Set()) {
 }
 
 // Where the card goes, next to the target (all in CSS pixels).
-// phone: dock to the bottom, or the top when the target sits low.
+// phone: dock to the bottom, or the top when the target starts low on the
+// screen (a tall target that starts high keeps the card at the bottom, so its
+// top, usually the point, stays in view).
 // Otherwise below the target when it fits, else above, else over the middle.
 export function cardPlace(rect, card, screen, { phone = false, gap = 12, margin = 16 } = {}) {
   const r = rect || { top: screen.h / 2, left: screen.w / 2, width: 0, height: 0 };
   if (phone) {
-    const low = r.top + r.height / 2 > screen.h * 0.55;
+    const low = r.top > screen.h * 0.5;
     return { dock: low ? 'top' : 'bottom' };
   }
   const w = Math.min(card.w, screen.w - margin * 2);
