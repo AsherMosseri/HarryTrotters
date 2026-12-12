@@ -47,6 +47,7 @@ export const ICON = {
   battle: battles.ICON,
   chess: '♟️',
   ...BOARD_ICON,
+  tourney: '🏆',
 };
 export const LABEL = {
   rps: 'Rock paper scissors',
@@ -64,6 +65,7 @@ export const LABEL = {
   battle: battles.LABEL,
   chess: 'Chess',
   ...BOARD_LABEL,
+  tourney: 'Tournament',
 };
 // Coins for winning Battleship (the 'game' award, capped per day).
 export const BATTLESHIP_PRIZE = { bot: 2, person: 3 };

@@ -18,6 +18,7 @@ import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
 import * as arcade from '../../functions/shared/arcade.js';
+import * as tourney from '../../functions/shared/tournament.js';
 import * as challenge from '../../functions/shared/challenge.js';
 import * as dispute from '../../functions/shared/disputes.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from '../../functions/shared/commandRules.js';
@@ -1792,6 +1793,157 @@ const demoBalance = (name) => {
 // The coin settings as the server reads them (bet limits, the season).
 const demoCfg = () => coinSettings(state.settings?.coins, state.coinSeason);
 
+// ---------- Tournaments in demo mode (shared/tournament.js) ----------
+const arcadeList = () => (state.chat || {})[ARCADE] || [];
+const findCard = (id) => arcadeList().find((x) => x.id === id) || null;
+const putCard = (id, patch) => {
+  state.chat = { ...state.chat, [ARCADE]: arcadeList().map((x) => (x.id === id ? { ...x, ...patch } : x)) };
+};
+const addArcade = (m) => {
+  state.chat = { ...(state.chat || {}), [ARCADE]: [...arcadeList(), m] };
+  return m;
+};
+// Coins for a tournament (fees held and back, the pot), like the server's payOut.
+function tourneyMoney(money, id, balanceOf, now) {
+  const winners = money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name);
+  const { money: paid } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, balanceOf(n)])));
+  for (const x of paid) {
+    const b = (state.bank || {})[x.name] || {};
+    state.bank = { ...(state.bank || {}), [x.name]: casino.bankAfter(b, x.name, x.delta, arcade.moneyLine(x, 'tourney', id, ARCADE), {}, now) };
+  }
+}
+const tourneyTimers = new Set();
+// Run tourneyTick when sign-up closes (the server's settleGames does it there).
+function tickAt(id, at, ctx) {
+  if (tourneyTimers.has(id)) return;
+  tourneyTimers.add(id);
+  setTimeout(() => {
+    tourneyTimers.delete(id);
+    tourneyTick(id, Date.now(), ctx);
+    commit();
+  }, Math.max(500, at - Date.now() + 200));
+}
+// A demo match: a teammate against you plays like a demo challenger (chess
+// and the board games); two teammates finish on their own a moment later.
+function driveMatch(cardId, pub, ctx) {
+  const me = actorName();
+  const demoSide = [pub.a, pub.b].filter((n) => n !== me);
+  if (demoSide.length === 2) {
+    setTimeout(async () => {
+      const c = findCard(cardId)?.cmd;
+      if (!c || c.status === 'done') return;
+      const loser = Math.random() < 0.5 ? pub.a : pub.b;
+      await demoStore.play({ action: 'move', conv: ARCADE, msgId: cardId, move: 'resign' }, { name: loser, uid: `demo-${personId(loser)}` }, ctx);
+    }, 2500 + Math.random() * 2500);
+    return;
+  }
+  const opp = demoSide[0];
+  if (pub.tourney && arcade.BOARD_GAMES.includes(findCard(cardId)?.cmd?.name)) boardDriver.drive({ conv: ARCADE, msgId: cardId, opp, game: findCard(cardId).cmd.name, ctx });
+  else if (findCard(cardId)?.cmd?.name === 'chess') chessDriver.drive({ conv: ARCADE, msgId: cardId, opp, ctx });
+}
+// The person using the demo (the last one to touch a tournament): their own matches wait for them.
+let tourneyHuman = '';
+const actorName = () => tourneyHuman;
+function tourneyTick(id, now, ctx) {
+  const card = findCard(id);
+  const c = card?.cmd;
+  if (!c || c.name !== 'tourney') return;
+  let t = c.game;
+  if (t.status === 'done' || t.status === 'cancelled') return;
+  const ended = {};
+  if (t.status === 'playing')
+    t.matches.forEach((m, i) => {
+      if (!m.card || m.winner) return;
+      const mc = findCard(m.card)?.cmd;
+      if (!mc) t = tourney.setCard(t, i, '');
+      else ended[i] = { status: mc.status, winner: mc.game?.winner || '' };
+    });
+  const s = tourney.step(t, ended, now, secureRandom);
+  t = s.t;
+  const made = [];
+  for (const i of s.ready) {
+    const mc = tourney.matchCard(t, i, now, secureRandom);
+    if (mc.error) continue;
+    const { status, ...game } = mc.pub;
+    const m = t.matches[i];
+    const msg = addArcade({ id: uid(), text: `🏆 ${game.tourney.label}: ${m.a} vs ${m.b}`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: t.game, game, status, bet: 0 }, mentions: mc.mentions, taskIds: [], replyTo: null, reactions: {} });
+    state.gameSecrets = { ...(state.gameSecrets || {}), [msg.id]: mc.secret };
+    t = tourney.setCard(t, i, msg.id);
+    made.push([msg.id, game]);
+  }
+  if (s.money.length) tourneyMoney(s.money, id, ctx.balanceOf, now);
+  const over = t.status === 'done' || t.status === 'cancelled';
+  putCard(id, { cmd: { ...c, game: t, status: t.status }, ...(over && { pinned: false }) });
+  if (t.status === 'done')
+    addArcade({ id: uid(), text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [t.winner, t.second].filter(Boolean), taskIds: [], replyTo: null, reactions: {} });
+  for (const [cid, game] of made) driveMatch(cid, game, ctx);
+  if (t.status === 'signup') tickAt(id, t.signupEnds, ctx);
+}
+function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
+  const note = (title, body = '') => ({ note: { title, body } });
+  const op = String(req.op || '');
+  tourneyHuman = me;
+  const coinsOff = me !== REQUESTS_TO && (state.controls?.off || []).includes('coins');
+  if (op === 'create') {
+    if (!actor.admin) return note('Only team management can start a tournament.');
+    const id = uid();
+    const t = tourney.create(req.t || {}, { by: me, now, id });
+    if (t.error) return note(t.error);
+    if (t.fee && coinsOff) return note('🪙 Jackson coins are off right now.', 'Make it with no entry fee, or wait until they’re back.');
+    if (t.fee > demoCfg().bets.max) return note(`The entry fee can be ${coinsText(demoCfg().bets.max)} coins at most.`, 'That’s the most a bet can be.');
+    addArcade({ id, text: `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: 'tourney', game: t, status: t.status }, mentions: [], taskIds: [], replyTo: null, reactions: {}, pinned: true, pinnedAt: now, pinnedBy: me });
+    // Demo teammates sign up over the next few seconds.
+    const others = ROSTER.filter((n) => n !== me).slice(0, 4);
+    others.forEach((n, k) =>
+      setTimeout(() => {
+        const c = findCard(id)?.cmd;
+        if (!c || c.status !== 'signup') return;
+        const r = tourney.join(c.game, n, { balance: balanceOf(n), now: Date.now() });
+        if (r.error) return;
+        tourneyMoney(r.money, id, balanceOf, Date.now());
+        putCard(id, { cmd: { ...c, game: r.t } });
+        commit();
+      }, 1200 * (k + 1)),
+    );
+    tickAt(id, t.signupEnds, ctx);
+    return { ok: true, id };
+  }
+  const id = String(req.id || '');
+  const card = findCard(id);
+  const c = card?.cmd;
+  if (!c || c.name !== 'tourney') return note('That tournament is gone.');
+  if (op === 'peek') {
+    tourneyTick(id, now, ctx);
+    return { ok: true };
+  }
+  if (op === 'start') {
+    if (!actor.admin) return note('Only team management can start it early.');
+    if (c.game.status === 'signup') putCard(id, { cmd: { ...c, game: { ...c.game, signupEnds: Math.min(c.game.signupEnds, now) } } });
+    tourneyTick(id, now, ctx);
+    return { ok: true };
+  }
+  if (op === 'cancel' && !actor.admin) return note('Only team management can call it off.');
+  const t = c.game;
+  let r;
+  if (op === 'join') {
+    if (t.fee) {
+      if (coinsOff) return note('🪙 Jackson coins are off right now.', 'A tournament with an entry fee can’t take sign-ups while they’re off.');
+      const lock = loans.lockFor(me, balanceOf);
+      if (lock) return note(lock.title, lock.body);
+      const big = betTooBig(t.fee, balanceOf(me), demoCfg());
+      if (big) return note(...big);
+    }
+    r = tourney.join(t, me, { balance: balanceOf(me), now });
+  } else if (op === 'leave') r = tourney.leave(t, me);
+  else if (op === 'cancel') r = tourney.cancel(t);
+  else return note('Unknown tournament action.');
+  if (r.error) return note(r.error);
+  tourneyMoney(r.money, id, balanceOf, now);
+  putCard(id, { cmd: { ...c, game: r.t, status: r.t.status }, ...(r.t.status === 'cancelled' && { pinned: false }) });
+  return { ok: true, card: { game: r.t, status: r.t.status } };
+}
+
+
 // Coins from games and quizzes, the way functions/award.js pays them: each
 // source capped per person per team day, and a key pays only once.
 function demoAward({ person, amount, source, label = '', key = '' }, now = Date.now()) {
@@ -2879,6 +3031,14 @@ export const demoStore = {
     };
     const withCapped = (pub, capped) => (Object.keys(capped).length ? { ...pub, capped: { ...(pub.capped || {}), ...capped } } : pub);
 
+    // Tournaments (3.15): the same shared rules as the server's
+    // tourneyAction and tourneyTick (functions/index.js). The card is the
+    // tournament; demo teammates sign up on their own and play their matches.
+    if (action === 'tourney') {
+      const r = demoTourney({ req, actor, me, now, balanceOf, payOut: (money, id) => payOut(money, { game: 'tourney', id }), ctx: { balanceOf, roster, subteamsOf } });
+      return r.ok ? done(r) : r.note ? r : done(r);
+    }
+
     // A group gift (/give @Programming 10): the same rules as the server's
     // giveMany, against the demo team. A second send with the same key is
     // already done.
@@ -2977,6 +3137,8 @@ export const demoStore = {
         if (arcade.isLive(status)) state.gameSecrets = { ...state.gameSecrets, [msgId]: r.secret };
         else delete state.gameSecrets[msgId];
         state.chat = { ...state.chat, [conv]: list.map((x) => (x.id === msgId ? { ...x, cmd: { ...c, game: g, status } } : x)) };
+        // A tournament game that ended: the winner moves on.
+        if (g.tourney?.id && !arcade.isLive(status)) tourneyTick(g.tourney.id, now, { balanceOf, roster, subteamsOf });
         return done({ ok: true, serverNow: now, card: { game: g, status } });
       }
       if (move !== 'peek' && m.by !== me) return note('That’s not your game.');

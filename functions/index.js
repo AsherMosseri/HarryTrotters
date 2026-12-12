@@ -33,6 +33,7 @@ import { GROUP_MAX, groupLabel, groupsIn, resolveTargets } from './shared/groups
 import { groupTeam } from './groups.js';
 import * as casino from './shared/casino.js';
 import * as arcade from './shared/arcade.js';
+import * as tourney from './shared/tournament.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from './shared/commandRules.js';
 import { awardCoins, prepareAward, setEarnBalance } from './award.js';
 import { earnFunctions } from './earn.js';
@@ -1670,6 +1671,9 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
     return { ok: true, serverNow: now, card, ...(!r.done && { still: true }) };
   });
   const { awards, ...rest } = res || {};
+  // A tournament game that just ended: the winner moves on (its own transaction).
+  const tg = rest.card?.game?.tourney;
+  if (tg?.id && !arcade.isLive(rest.card.status)) await tourneyTick(String(tg.id), now).catch((e) => logger.warn('tourney', tg.id, e.message));
   const cut = await payAwards(awards, msgId, now);
   // A prize the daily game limit cut short: the card shows what it paid.
   if (Object.keys(cut).length) await msgRef.update({ 'cmd.game.paid': cut }).catch(() => {});
@@ -1908,6 +1912,9 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     const b = await buddies.lockOf(me);
     if (b) return note(lockNote(b).title, lockNote(b).body);
   }
+
+  // Tournaments (3.15): make one, sign up, leave, start now, call off, or a look.
+  if (action === 'tourney') return tourneyAction({ me, member, body: req.data || {}, data, now });
 
   // A gift to a teammate, or a prize from an ad game or the prize wheel. The
   // bank doc is read and touched so two at once (or one during a bet) take
@@ -2534,6 +2541,205 @@ export const submitTournamentScore = onCall({ maxInstances: 5, invoker: 'public'
 // on a card nobody has open. Multiplayer games settle by their own timers
 // (an expired challenge, a type race that ended, a board game left alone);
 // casino games left alone for casino.ABANDONED are played out for the player.
+// ---------- Tournaments (3.15, shared/tournament.js) ----------
+// A tournament is its pinned card in #arcade (cmd.name 'tourney', the whole
+// tournament in cmd.game), plus a gameSecrets doc (tourney: true) so
+// settleGames looks at it every 10 minutes. Only the server writes either.
+// Entry fees are held like a bet (the bet limit applies) and the pot is paid
+// through payOut, so the results count on the weekly casino board. Every
+// match is a normal game card made here, with no bet; when one ends, runMove
+// calls tourneyTick, which moves the winner on, makes the next cards and,
+// at the end, pays the pot, all in one transaction. Doing it twice changes
+// nothing (shared/tournament.js step).
+const tourneyRef = (id) => db.doc(`channels/${ARCADE}/messages/${id}`);
+const tourneySecret = (t) => ({ tourney: true, fee: t.fee, entrants: t.entrants, where: { conv: ARCADE, at: t.at, players: [] } });
+const tourneyCard = (t) => ({ game: 'tourney', id: t.id, conv: ARCADE });
+const renamed = (money, data) => money.map((x) => ({ ...x, name: data.rename(x.name) }));
+
+async function tourneyAction({ me, member, body, data, now }) {
+  const op = String(body.op || '');
+  const admin = member.get('admin') === true;
+  const controls = (await db.doc('settings/controls').get()).data() || {};
+  const coinsOff = me !== REQUESTS_TO && (controls.off || []).includes('coins');
+  if ((controls.channelsOff || []).includes(ARCADE) && me !== REQUESTS_TO) return note('Not here.', '#arcade is off right now.');
+  if (op === 'create') {
+    if (!admin) return note('Only team management can start a tournament.');
+    const ref = db.collection(`channels/${ARCADE}/messages`).doc();
+    const t = tourney.create(body.t || {}, { by: me, now, id: ref.id });
+    if (t.error) return note(t.error);
+    if (t.fee && coinsOff) return note('🪙 Jackson coins are off right now.', 'Make it with no entry fee, or wait until they’re back.');
+    // The most anyone could put in for a fee: the team's bet limit (coins.js maxBet).
+    if (t.fee > data.cfg.bets.max) return note(`The entry fee can be ${coinsText(data.cfg.bets.max)} coins at most.`, 'That’s the most a bet can be.');
+    const batch = db.batch();
+    batch.set(ref, {
+      text: `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`,
+      by: 'Trotbot',
+      byUid: 'trotbot',
+      bot: true,
+      at: now,
+      cmd: { name: 'tourney', game: t, status: t.status },
+      mentions: [],
+      taskIds: [],
+      replyTo: null,
+      reactions: {},
+      photo: null,
+      pinned: true,
+      pinnedAt: now,
+      pinnedBy: me,
+    });
+    batch.set(db.doc(`gameSecrets/${ref.id}`), tourneySecret(t));
+    await batch.commit();
+    return { ok: true, id: ref.id };
+  }
+  const id = String(body.id || '');
+  if (!/^[\w-]{1,40}$/.test(id)) throw new HttpsError('invalid-argument', 'Which tournament?');
+  if (op === 'peek') {
+    await tourneyTick(id, now);
+    return { ok: true };
+  }
+  if (op === 'start') {
+    if (!admin) return note('Only team management can start it early.');
+    await tourneyTick(id, now, { startNow: true });
+    return { ok: true };
+  }
+  if (op !== 'join' && op !== 'leave' && op !== 'cancel') throw new HttpsError('invalid-argument', 'Unknown tournament action.');
+  if (op === 'cancel' && !admin) return note('Only team management can call it off.');
+  // Signing up puts coins in: not with an overdue loan, not while coins are off.
+  if (op === 'join') {
+    const t0 = (await tourneyRef(id).get()).get('cmd.game');
+    if (t0?.fee) {
+      if (coinsOff) return note('🪙 Jackson coins are off right now.', 'A tournament with an entry fee can’t take sign-ups while they’re off.');
+      const lock = await loans.lockOf(me);
+      if (lock) return note(lock.title, lock.body);
+    }
+  }
+  return db.runTransaction(async (tx) => {
+    const [card, myBankSnap] = await Promise.all([tx.get(tourneyRef(id)), tx.get(bankRef(me))]);
+    const c = card.get('cmd');
+    if (!card.exists || c?.name !== 'tourney') return note('That tournament is gone.');
+    const t = c.game;
+    const myBank = myBankSnap.data() || {};
+    const balance = await balanceOf(me, myBank, data);
+    let r;
+    if (op === 'join') {
+      if (t.fee) {
+        const big = betTooBig(t.fee, balance, data.cfg);
+        if (big) return note(...big);
+      }
+      r = tourney.join(t, me, { balance, now });
+    } else if (op === 'leave') r = tourney.leave(t, t.entrants.find((n) => data.rename(n) === me) || me);
+    else r = tourney.cancel(t);
+    if (r.error) return note(r.error);
+    const money = renamed(r.money, data);
+    if (money.length) await payOut(tx, money, { [me]: myBank }, now, tourneyCard(t), data);
+    const gone = r.t.status === 'cancelled';
+    tx.update(tourneyRef(id), { 'cmd.game': r.t, 'cmd.status': r.t.status, ...(gone && { pinned: false }) });
+    if (gone) tx.delete(db.doc(`gameSecrets/${id}`));
+    else tx.set(db.doc(`gameSecrets/${id}`), tourneySecret(r.t));
+    return { ok: true, card: { game: r.t, status: r.t.status } };
+  });
+}
+
+// Everything due for one tournament, in one transaction: sign-up over (or
+// team management's Start now) → seeded and the first cards made; games
+// that ended → winners move on, draws played again, the next cards made;
+// the end → the pot paid and a note in #arcade. Safe to run any time.
+async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
+  const data = await coinData();
+  const ref = tourneyRef(id);
+  const secretRef = db.doc(`gameSecrets/${id}`);
+  await db.runTransaction(async (tx) => {
+    const [card, secret] = await Promise.all([tx.get(ref), tx.get(secretRef)]);
+    const c = card.get('cmd');
+    if (!card.exists || c?.name !== 'tourney') {
+      // The card was deleted: fees back (once: the secret goes with it).
+      if (secret.exists) {
+        const fee = secret.get('fee') || 0;
+        const money = fee
+          ? (secret.get('entrants') || []).map((n) => ({ name: data.rename(n), delta: fee, entry: { game: 'tourney', icon: tourney.ICON, label: 'Tournament: card deleted, fee back', shown: 0 } }))
+          : [];
+        if (money.length) await payOut(tx, money, {}, now, { game: 'tourney', id, conv: ARCADE }, data);
+        tx.delete(secretRef);
+      }
+      return;
+    }
+    let t = c.game;
+    if (t.status === 'done' || t.status === 'cancelled') {
+      if (secret.exists) tx.delete(secretRef);
+      return;
+    }
+    if (startNow && t.status === 'signup') t = { ...t, signupEnds: Math.min(t.signupEnds, now) };
+    // The games being played now, read fresh.
+    const flying = t.status === 'playing' ? t.matches.map((m, i) => (m.card && !m.winner ? i : -1)).filter((i) => i >= 0) : [];
+    const snaps = await Promise.all(flying.map((i) => tx.get(db.doc(`channels/${ARCADE}/messages/${t.matches[i].card}`))));
+    const ended = {};
+    let lost = false;
+    flying.forEach((i, k) => {
+      const mc = snaps[k].get('cmd');
+      // A match card someone deleted: it's made again.
+      if (!snaps[k].exists || !mc) {
+        t = tourney.setCard(t, i, '');
+        lost = true;
+      } else ended[i] = { status: mc.status, winner: mc.game?.winner || '' };
+    });
+    const s = tourney.step(t, ended, now, secureRandom);
+    t = s.t;
+    const cards = [];
+    for (const i of s.ready) {
+      const mc = tourney.matchCard(t, i, now, secureRandom);
+      if (mc.error) {
+        logger.warn('tourney card', id, i, mc.error);
+        continue;
+      }
+      const mref = db.collection(`channels/${ARCADE}/messages`).doc();
+      cards.push({ ref: mref, mc, i });
+      t = tourney.setCard(t, i, mref.id);
+    }
+    if (!s.changed && !cards.length && !lost && !startNow) return;
+    // Reads are done (payOut reads the banks it needs first); now the writes.
+    const money = renamed(s.money, data);
+    if (money.length) {
+      const capped = await payOut(tx, money, {}, now, { game: 'tourney', id, conv: ARCADE }, data);
+      if (Object.keys(capped).length) t = { ...t, capped };
+    }
+    for (const { ref: mref, mc, i } of cards) {
+      const { status, ...game } = mc.pub;
+      const m = t.matches[i];
+      tx.set(mref, {
+        text: `🏆 ${game.tourney.label}: ${m.a} vs ${m.b}`,
+        by: 'Trotbot',
+        byUid: 'trotbot',
+        bot: true,
+        at: now,
+        cmd: { name: t.game, game, status, bet: 0 },
+        mentions: mc.mentions,
+        taskIds: [],
+        replyTo: null,
+        reactions: {},
+        photo: null,
+      });
+      tx.set(db.doc(`gameSecrets/${mref.id}`), secretWith(mc.secret, ARCADE, now, mc.mentions));
+    }
+    const over = t.status === 'done' || t.status === 'cancelled';
+    tx.update(ref, { 'cmd.game': t, 'cmd.status': t.status, ...(over && { pinned: false }) });
+    if (over) tx.delete(secretRef);
+    else tx.set(secretRef, tourneySecret(t));
+    if (t.status === 'done')
+      tx.set(db.collection(`channels/${ARCADE}/messages`).doc(), {
+        text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`,
+        by: 'Trotbot',
+        byUid: 'trotbot',
+        bot: true,
+        at: now + 1,
+        mentions: [t.winner, t.second].filter(Boolean),
+        taskIds: [],
+        replyTo: null,
+        reactions: {},
+        photo: null,
+      });
+  });
+}
+
 export const settleGames = onSchedule({ schedule: 'every 10 minutes', timeZone: TIME_ZONE }, async () => {
   const now = Date.now();
   const live = await db.collection('gameSecrets').get();
@@ -2542,6 +2748,11 @@ export const settleGames = onSchedule({ schedule: 'every 10 minutes', timeZone: 
   for (const d of live.docs) {
     const where = d.get('where');
     if (!where?.conv) continue; // games from before this was kept
+    // A tournament: sign-up over, games ended, the pot (tourneyTick).
+    if (d.get('tourney')) {
+      await tourneyTick(d.id, now).catch((e) => logger.warn('tourney', d.id, e.message));
+      continue;
+    }
     const msg = await db.doc(`channels/${where.conv}/messages/${d.id}`).get();
     const c = msg.get('cmd');
     let move = 'peek';

@@ -5,6 +5,7 @@ import { keepHeight } from './keepHeight.js';
 import { COMMANDS, GROUPS } from '../../commands.js';
 import { CASINO_CARDS, CasinoBody, ECONOMY_CARDS } from './Casino.jsx';
 import { ARCADE_CARDS, ArcadeBody } from './Arcade.jsx';
+import { TourneyCard } from './Tourney.jsx';
 import { CardActions, GiftUndo } from './CardActions.jsx';
 import { FIXABLE } from '../../../functions/shared/disputes.js';
 import { Die } from './Die.jsx';
@@ -494,9 +495,9 @@ function useHeightAfter(ref, waiting, ms) {
   });
 }
 
-export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onReport, onFix, onAsk, onRun, conv }) {
+export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onReport, onFix, onAsk, onRun, onTourney, manager, conv }) {
   const n = m.cmd.name;
-  const kind = ARCADE_CARDS.includes(n)
+  const kind = ARCADE_CARDS.includes(n) || n === 'tourney'
     ? 'arcade'
     : CASINO_CARDS.includes(n) || ECONOMY_CARDS.includes(n)
       ? 'money'
@@ -522,9 +523,11 @@ export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onRep
   useHeightAfter(box, want === 'me', 3000);
   return (
     <div ref={box} className={`cmd-card cmd-card-${n}${kind ? ` cmd-${kind}` : ''}`} data-live={live || undefined} data-since={live ? since : undefined}>
-      <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n} />
+      <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />
       {n === 'request' ? (
         <AskBody m={m} me={me} Name={PersonName} onAsk={onAsk} />
+      ) : n === 'tourney' ? (
+        <TourneyCard m={m} me={me} Name={PersonName} onTourney={onTourney} manager={manager} />
       ) : kind === 'arcade' ? (
         <ArcadeBody m={m} me={me} onMove={onMove} Name={PersonName} conv={conv} onRun={onRun} />
       ) : kind === 'money' ? (

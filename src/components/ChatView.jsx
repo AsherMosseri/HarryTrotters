@@ -17,6 +17,7 @@ import GameView from './chat/GameView.jsx';
 import { keepHeight } from './chat/keepHeight.js';
 import { onOpenGameView } from './chat/liveGames.js';
 import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
+import { TourneyForm } from './chat/Tourney.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
 
 const GROUP_MINUTES = 5;
@@ -1171,6 +1172,17 @@ export default function ChatView({
           coinsOn={feat('coins')}
           run={(game, args) => api.play({ action: 'run', game, args, conv: 'arcade' })}
           onClose={() => setGames(null)}
+          extra={
+            <div className={`gp-tourney${games.tab === 'tournaments' ? ' on' : ''}`}>
+              <span className="fun-cap">🏆 Tournaments</span>
+              <span className="muted small">A tournament’s card is pinned at the top of #arcade: sign up there and see the bracket. Each match is a normal game card, with no bet.</span>
+              {isManager ? (
+                <TourneyForm coinsOn={feat('coins')} create={(t) => api.play({ action: 'tourney', op: 'create', t, conv: 'arcade' })} />
+              ) : (
+                <span className="muted small">Team management starts them.</span>
+              )}
+            </div>
+          }
         />
       )}
       {gameView && <GameView conv={gameView.conv} m={gameView.m} api={api} actor={actor} onClose={closeGameView} />}
