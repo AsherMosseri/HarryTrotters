@@ -16,13 +16,17 @@ export function EmpireBoardEditor({ api, onClose }) {
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let on = true;
-    api.empireBoard({ action: 'get' }).then((r) => {
-      if (!on) return;
-      if (r?.board) {
-        setBoard(r.board);
-        setBase(r.base || null);
-      } else setNote(r?.note?.title || 'The board didn’t load. Try again.');
-    });
+    const said = (e) => e?.message || e?.title || '';
+    Promise.resolve()
+      .then(() => api.empireBoard({ action: 'get' }))
+      .then((r) => {
+        if (!on) return;
+        if (r?.board) {
+          setBoard(r.board);
+          setBase(r.base || null);
+        } else setNote(r?.note?.title || 'The board didn’t load. Try again.');
+      })
+      .catch((e) => on && setNote(said(e) || 'The board didn’t load. Try again.'));
     return () => {
       on = false;
     };
@@ -41,7 +45,9 @@ export function EmpireBoardEditor({ api, onClose }) {
     if (c.error) return setNote(c.error);
     setBusy('save');
     setNote('');
-    const r = await api.empireBoard({ action: 'save', board: c.board });
+    const r = await Promise.resolve()
+      .then(() => api.empireBoard({ action: 'save', board: c.board }))
+      .catch((e) => ({ note: { title: e?.message || 'That didn’t save.' } }));
     setBusy('');
     if (r?.board) {
       setBoard(r.board);
@@ -52,7 +58,9 @@ export function EmpireBoardEditor({ api, onClose }) {
     const ok = await confirmDialog({ title: 'Reset the board?', body: 'Every space, group and card goes back to the original words. Games already going keep theirs.', okLabel: 'Reset', danger: true });
     if (!ok) return;
     setBusy('reset');
-    const r = await api.empireBoard({ action: 'reset' });
+    const r = await Promise.resolve()
+      .then(() => api.empireBoard({ action: 'reset' }))
+      .catch((e) => ({ note: { title: e?.message || 'That didn’t go through.' } }));
     setBusy('');
     if (r?.board) {
       setBoard(r.board);
