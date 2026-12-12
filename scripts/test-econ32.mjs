@@ -94,25 +94,12 @@ eq(L.lockOf([apply(apply(late, r), L.changeCheck(apply(late, r), { role: 'lender
 eq(L.collectOf(l2, { balance: 500, now: l2.dueAt }).patch.change, null, 'collection clears a waiting ask');
 eq(L.lineText({ act: 'change', by: 'borrower', dueAt: now }, loan).startsWith('Mia asked to move the due date to'), true, 'history line');
 
-// ---------- earnings that grow with the balance ----------
+// ---------- pay no longer grows with the balance (the coin reset) ----------
 const C = await import('../functions/shared/coins.js');
-eq(C.scaledPay('hours', 4, 18e18), 18e18 * 1e-4, '4 an hour at 18 quintillion: 0.01% an hour');
-eq(C.scaledPay('task', 15, 1e6), 100, 'a task at a million: 100');
-eq(C.scaledPay('task', 15, 1000), 15, 'a small balance: the normal 15');
-eq(C.scaledPay('task', 15, -1e9), 15, 'below zero: the normal 15');
-eq(C.scaledPay('task', 0, 1e9), 0, 'nothing earned stays nothing');
-eq(C.scaledPay('nope', 15, 1e18), 15, 'a source with no scale: the normal pay');
-eq(C.scaledPay('task', 15, C.MAX_BALANCE) , 15, 'at the ceiling: the normal pay');
-eq(C.scaledPay('quiz', 6, 1e9) , 2 * C.scaledPay('quiz', 3, 1e9), 'twice the normal pay, twice the share');
-eq(Object.keys(C.EARN_SCALE).every((k) => C.EARN_SCALE[k].pct <= 0.01), true, 'no source pays more than 0.01% per normal earning');
-const H = (amount, at) => ({ amount, at });
-eq(C.earnBalance([H(100, now - 2 * D), H(1e9, now - 1000)], now), 100, 'a fortune from a minute ago doesn’t count yet');
-eq(C.earnBalance([H(1e9, now - 2 * D), H(-1e9 + 5, now - 3600000), H(1e9, now - 1000)], now), 5, 'given away and back within the day: the low point');
-eq(C.earnBalance([H(1e9, now - 2 * D)], now), 1e9, 'held all day: the balance');
-// Huge balances: the low point is exact, not rounding crumbs (3.2.2).
-eq(C.earnBalance([H(5e9, now - 2 * D), H(1.3e27, now - 3600000), H(7, now - 1000)], now), 5e9, 'set to an octillion within the day: the low point is the old balance, exactly');
-eq(C.earnBalance([H(5e9, now - 2 * D), H(1.3e27, now - 2 * D + 1), H(7, now - 1000)], now), C.sumCoins([H(5e9, 0), H(1.3e27, 0)]), 'an octillion held all day: the full balance before the new 7');
-eq(C.earnBalance([H(2 ** 90, now - 2 * D), H(-(2 ** 90) + 2 ** 40, now - 3600000), H(2 ** 90, now - 1000)], now), 2 ** 40, 'nearly all spent and back within the day: the exact low point');
+eq(C.scaledPay, undefined, 'no scaled pay any more');
+eq(C.EARN_SCALE, undefined, 'no earn scale any more');
+eq(C.earnBalance, undefined, 'no earn balance any more');
+// Old top-ups written in 3.2 still count, so old balances don't change.
 // The wallet counts a top-up only while its task still pays.
 const cfg = C.coinSettings({ ratesFrom: '2026-01-01', start: '2026-01-01' });
 const t = { id: 't1', title: 'X', status: 'done', assignees: ['Mia Chen'], createdBy: 'Cooper Mlezcko', completedAt: Date.UTC(2026, 10, 5, 15) };

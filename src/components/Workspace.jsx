@@ -101,6 +101,7 @@ import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
+import { CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -2464,7 +2465,31 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       setTimeout(() => done(false), 45000);
     });
   }, []);
-  const coinCfg = useMemo(() => coinSettings(settings.coins), [settings.coins]);
+  // The coin season (the owner's reset, settings/coinSeason) and each finished
+  // season's hall of fame: every balance counts from the season's start.
+  const [coinSeason, setCoinSeason] = useState(null);
+  useEffect(() => (store.subscribeCoinSeason ? store.subscribeCoinSeason(setCoinSeason) : undefined), [store]);
+  const [seasons, setSeasons] = useState([]);
+  useEffect(() => (store.subscribeSeasons ? store.subscribeSeasons(setSeasons) : undefined), [store]);
+  const coinCfg = useMemo(() => coinSettings(settings.coins, coinSeason), [settings.coins, coinSeason]);
+  // The one-time "New coin season" card, once per season per device.
+  const [seasonSeen, setSeasonSeen] = useState(() => {
+    try {
+      return Number(localStorage.getItem('coin-season-seen') || 0);
+    } catch {
+      return 0;
+    }
+  });
+  const showSeasonCard = !!coinCfg.season && coinCfg.season.n > seasonSeen && Date.now() - coinCfg.season.from < 21 * 86400000;
+  const closeSeasonCard = () => {
+    const n = coinCfg.season?.n || 0;
+    setSeasonSeen(n);
+    try {
+      localStorage.setItem('coin-season-seen', String(n));
+    } catch {
+      /* storage unavailable: shows again next visit */
+    }
+  };
   // Casino and economy winnings/losses (bank) and the Friday lottery; the
   // play function writes them.
   const [bank, setBank] = useState({});
@@ -3904,6 +3929,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               ranked={ranked}
               data={coinData}
               cfg={coinCfg}
+              seasons={seasons}
               onGift={(g) => api.play({ action: 'gift', ...g })}
               isManager={!!actor.admin}
               onCheck={api.coinCheck}
@@ -3930,6 +3956,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               }}
             />
           )}
+          {showSeasonCard && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
           {ads.splash && <TakeoverSplash ad={ads.value.takeover} />}
           {ads.couponShown && <CouponDialog coupon={ads.couponShown} onClose={ads.closeCoupon} />}
           {ads.action && (
@@ -4026,6 +4053,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               watchMoveToArcade={store.watchMoveToArcade ? (cb) => store.watchMoveToArcade(cb) : null}
               account={(data) => store.account(data)}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
+              coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {
                 setControlsPage(false);
@@ -4070,7 +4098,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               onResetStats={() => store.resetAdStats()}
               onSave={(cfg) => api.saveAdSettings(cfg)}
               coinsInitial={coinCfg}
-              onSaveCoins={(c) => JSON.stringify(c) !== JSON.stringify(coinCfg) && api.saveSettings({ coins: c })}
+              onSaveCoins={(c) => {
+                // The season isn't a coin setting (only the server writes it).
+                const { season: _s, ...rest } = c;
+                const { season: _t, ...now } = coinCfg;
+                return JSON.stringify(rest) !== JSON.stringify(now) && api.saveSettings({ coins: rest });
+              }}
               coinBalances={Object.fromEntries(roster.map((n) => [n, walletOf(n).balance]))}
               ledger={ledger}
               onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}

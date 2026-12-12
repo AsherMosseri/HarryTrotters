@@ -2,7 +2,7 @@
 // and short (1k, 1.1k, 82.2k, 2.3m, 1.5b), signs, rounding, and the exact
 // hover text. 3.1.5: up to a googol (Qa … Dc, scientific, "1 googol").
 // Run: node scripts/test-coin-format.mjs
-import { coinLabel, coinTitle, exactCoins, exactNote, formatCoins, signedCoins } from '../src/coinFormat.js';
+import { DEFAULT_STYLE, coinLabel, coinTitle, exactCoins, exactNote, formatCoins, getCoinStyle, setCoinStyle, signedCoins } from '../src/coinFormat.js';
 import { coinsText } from '../functions/shared/coinText.js';
 
 let failures = 0;
@@ -203,7 +203,12 @@ eq(coinsText(2.5e40), '2.5e40', 'server text 2.5e40');
 eq(coinsText(1e100), '1 googol', 'server text a googol');
 eq(coinsText(-3e45), '-3e45', 'server text −3e45');
 eq(coinsText(1234), '1,234', 'server text 1,234');
-// The line under a confirm (Node has no localStorage: the style is Short).
+// The default since the coin reset: with commas (Node has no localStorage).
+eq(DEFAULT_STYLE, 'commas', 'the default style is commas');
+eq(getCoinStyle(), 'commas', 'no setting saved: commas');
+eq(exactNote(1.1e16), '', 'no exact note with commas (every digit is shown)');
+// The line under a confirm with Short picked.
+setCoinStyle('short');
 eq(exactNote(1.1e16), 'About 11,000,000,000,000,000 coins.', 'exact note past 2^53 says About');
 eq(exactNote(1e15), 'Exactly 1,000,000,000,000,000 coins.', 'exact note below 2^53');
 eq(exactNote(3e21), 'About 3e21 coins.', 'exact note under 3Sx: About 3e21');

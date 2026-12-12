@@ -76,11 +76,12 @@ export function demoLoans({ get, commit, uid }) {
     if (!role) return note(loan ? 'That isn’t your loan.' : 'That loan is gone.');
     const r = L.respond(loan, { role, action: req.action, input: req.terms, note: req.note, cfg: cfg(), now });
     if (r.error) return note(r.error);
+    if (r.move && !cfg().on) return note('Loans are off right now.', 'Nothing was lent.');
     if (r.move) {
       if (lockFor(loan.borrower, balanceOf, now))
         return note(`${role === 'borrower' ? 'You have' : `${first(loan.borrower)} has`} an overdue loan, so this one can’t start now.`);
       if (coinsOff(loan.borrower)) return note('🪙 Jackson coins are off right now.');
-      // Like the server: a loan that would put the borrower over a googol doesn't start.
+      // Like the server: a loan that would put the borrower over the ceiling doesn't start.
       if (overCeiling(balanceOf(loan.borrower), loan.terms.amount)) {
         const c = ceilingNote(loan.borrower, 'Nobody can hold more than that. The loan didn’t start.');
         return note(c.error, c.body);
@@ -151,7 +152,13 @@ export function demoLoans({ get, commit, uid }) {
     const now = Date.now();
     if (req.action === 'settings') {
       if (!isOwner(actor)) return note(`Only ${first(REQUESTS_TO)} can do that.`);
+      const was = cfg();
       S().loanSettings = { ...L.loanSettings(req.settings), by: actor.name, updatedAt: now };
+      // Like the server: off pauses every active loan, on moves their dates on by the pause.
+      if (was.on !== cfg().on)
+        S().loans = all().map((l) =>
+          l.status !== 'active' || (cfg().on ? !l.pausedAt : l.pausedAt) ? l : { ...l, ...(cfg().on ? L.resumePatch(l, now) : L.pausePatch(now)), updatedAt: now },
+        );
       commit();
       return { ok: true, settings: L.loanSettings(req.settings) };
     }
@@ -215,6 +222,8 @@ export function demoLoans({ get, commit, uid }) {
     const now = Date.now();
     let changed = false;
     for (const loan of all()) {
+      // Paused while loans are off (like the server): nothing taken or reminded.
+      if (loan.status === 'active' && loan.pausedAt) continue;
       if (loan.status === 'pending' && now - (loan.updatedAt || loan.askedAt) >= L.LIMITS.expire) {
         save({
           ...loan,

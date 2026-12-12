@@ -5,7 +5,7 @@
 // code locally. A game returns { pub, secret, done, payout }: pub goes on the
 // chat message, payout is everything paid back (0 = lost the bet, bet = push).
 import { secureRandom } from './rng.js';
-import { capWin, keepRecent } from './coins.js';
+import { capWin, keepRecent, weekAfter } from './coins.js';
 import { amountTip, parseAmount } from './amount.js';
 import { coinsText } from './coinText.js';
 
@@ -420,8 +420,8 @@ export function beg(bank, now, rng = secureRandom) {
 }
 
 // The end of a history line for a win cut at the ceiling (coins.js
-// MAX_BALANCE): "Slots: won 120 (capped at a googol)".
-export const CAPPED = ' (capped at a googol)';
+// MAX_BALANCE): "Slots: won 120 (capped at 1,000,000)".
+export const CAPPED = ' (capped at 1,000,000)';
 
 // /rob near the ceiling (coins.js MAX_BALANCE): whoever the coins go to (the
 // robber, or the person robbed when the robber is caught and fined) takes in
@@ -477,6 +477,8 @@ export function bankAfter(bank, name, delta, entry, extra = {}, now = Date.now()
     if (shown < 0) g.lost = (g.lost || 0) - shown;
     stats.games = { ...(stats.games || {}), [entry.game]: g };
   }
+  // This week's casino and arcade winnings (the weekly tournament, coins.js weeklyBoard).
+  const week = entry?.game ? { week: weekAfter(bank.week, shown, now) } : {};
   let recent = bank.recent || [];
   const held = !!entry?.settles && recent.some((x) => x.hold === entry.settles);
   if (held) recent = recent.filter((x) => x.hold !== entry.settles);
@@ -486,7 +488,7 @@ export function bankAfter(bank, name, delta, entry, extra = {}, now = Date.now()
       { at: now, amount, icon: entry.icon, label: entry.label, ...(entry.hold && { hold: entry.hold }), ...(entry.card && { card: entry.card }) },
       ...recent,
     ]);
-  return { ...bank, ...extra, name, net: (bank.net || 0) + delta, stats, recent, since: bank.since || now };
+  return { ...bank, ...extra, ...week, name, net: (bank.net || 0) + delta, stats, recent, since: bank.since || now };
 }
 
 // A live game's bet, taken when it starts (the line that explains it).

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GIFT_MAX, MAX_BALANCE, ceilingNote, earnBalance, leaderboard, overCeiling, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
+import { GIFT_MAX, MAX_BALANCE, OVER_MAX, ceilingNote, leaderboard, overCeiling, perHourOf, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
 import { mondayOf } from '../milestones.js';
 import { relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
@@ -10,6 +10,7 @@ import { LoansPanel } from './Loans.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { coinStyled } from '../coinFormat.js';
 import { BuddyLocksAdmin, CoinStats } from './CoinStats.jsx';
+import { SeasonHall, WeeklyBoard, lastSeason } from './CoinSeason.jsx';
 
 // A Jackson coin: a little gold coin with a J.
 export const Coin = ({ size = 16 }) => (
@@ -30,15 +31,11 @@ const WHO = (n) => n.split(' ')[0];
 // The exact day and time of a history line (casino lines come in quick runs).
 const whenAt = (at) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg, onGift, onMarket, onClose, isManager = false, onCheck, stale, onRefresh, disputes = [], initialTab = 'wallet', onAdjust, onFix, loans = null, loanFocus = null, onToast, everyone = true, buddy = null }) {
+export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg, seasons = [], onGift, onMarket, onClose, isManager = false, onCheck, stale, onRefresh, disputes = [], initialTab = 'wallet', onAdjust, onFix, loans = null, loanFocus = null, onToast, everyone = true, buddy = null }) {
   useEscape(onClose);
   const f = useCoinFormat();
-  // What one task and one lab hour pay this person now (3.2: the bigger of
-  // the normal pay and a share of their lowest balance in the last day).
-  const pay = useMemo(() => {
-    const low = earnBalance(wallet.history, Date.now());
-    return { task: scaledPay('task', cfg.perTask, low), hour: scaledPay('hours', perHourOf(cfg), low) };
-  }, [wallet, cfg]);
+  // What one task and one lab hour pay (the same for everyone).
+  const pay = { task: cfg.perTask, hour: perHourOf(cfg) };
   const [tab, setTab] = useState(initialTab);
   // The owner can reverse a line of their own history (CoinsEveryone.jsx useReverse).
   const rev = useReverse(actor.name, wallet.history, onAdjust, onFix);
@@ -49,6 +46,8 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   // and what they earned by working (tasks, lab hours, grants). ranked: the
   // roster without inactive members (functions/shared/activity.js).
   const [kind, setKind] = useState('coins');
+  // The last finished season's hall of fame (CoinSeason.jsx), when there's been a reset.
+  const hall = useMemo(() => lastSeason(seasons), [seasons]);
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -89,9 +88,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
               <Coins n={wallet.balance} size={30} max={13} />
             </b>
             <span className="muted small">
-              {/* 3.2: pay grows with the balance (EARN_SCALE); the server pays it. */}
               {f.n(pay.task)} for each task you finish (up to {cfg.tasksPerDay} a day) · {f.n(pay.hour)} an hour at the lab, paid per 15 minutes
-              {pay.task > cfg.perTask ? ` (${f.n(cfg.perTask)} and ${f.n(perHourOf(cfg))} normally: pay grows with your balance)` : ' (more when you’re rich)'}
             </span>
             {onMarket && (
               <button className="btn small coins-market" onClick={onMarket}>
@@ -178,7 +175,6 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                           {relTime(x.at)} · <span className="mono">{whenAt(x.at)}</span>
                           {x.capped ? ` · counted ${cfg.dayCap} h max a day` : ''}
                           {x.note ? ` · ${x.note}` : ''}
-                          {x.boost ? ` · ${f.n(x.base)} + ${f.n(x.boost)} for a big balance` : ''}
                         </span>
                       </span>
                       <CoinNum as="b" signed n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
@@ -246,7 +242,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                     {n > wallet.balance ? (
                       <span className="danger small">You only have {f.exact(wallet.balance)}.</span>
                     ) : n > GIFT_MAX ? (
-                      <span className="danger small">That’s more than a googol.</span>
+                      <span className="danger small">{OVER_MAX}</span>
                     ) : (
                       sendError && <span className="danger small">{sendError}</span>
                     )}
@@ -278,6 +274,8 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   {[
                     ['coins', 'Most coins'],
                     ['earned', 'Earned by working'],
+                    ['week', 'This week'],
+                    ...(hall ? [['hall', `Season ${hall.n}`]] : []),
                   ].map(([id, label]) => (
                     <button
                       key={id}
@@ -306,7 +304,11 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                     ))}
                   </div>
                 )}
-                {everyone ? (
+                {kind === 'week' ? (
+                  <WeeklyBoard bank={data.bank} cfg={cfg} me={actor.name} />
+                ) : kind === 'hall' && hall ? (
+                  <SeasonHall season={hall} me={actor.name} />
+                ) : everyone ? (
                   <ol className="coins-board">
                     {board.map((r, i) => (
                       <li key={r.name} className={r.name === actor.name ? 'me' : ''}>
@@ -324,8 +326,12 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                 )}
                 <p className="muted tiny">
                   {kind === 'coins'
-                    ? 'Everyone’s balance right now: everything earned, won, given, and spent.'
-                    : 'Only coins earned by working: finished tasks, hours at the lab, and bonuses from team management. Casino, /daily, gifts, and spending don’t count.'}
+                    ? `Everyone’s balance right now: everything earned, won, given, and spent${cfg.season ? ` since Season ${cfg.season.n} started` : ''}.`
+                    : kind === 'earned'
+                      ? 'Only coins earned by working: finished tasks, hours at the lab, and bonuses from team management. Casino, /daily, gifts, and spending don’t count.'
+                      : kind === 'week'
+                        ? 'Casino and arcade wins minus losses since Monday. It starts again every Monday.'
+                        : 'Saved when the season ended. It never changes.'}
                 </p>
               </>
             )}

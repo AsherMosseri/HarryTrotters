@@ -163,6 +163,8 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
       if (!role) return note(loan ? 'That isn’t your loan.' : 'That loan is gone.');
       const r = L.respond(loan, { role, action, input: terms, note: text, cfg, now });
       if (r.error) return note(r.error);
+      // Loans off (Controls): no loan starts, even one asked for before.
+      if (r.move && !cfg.on) return note('Loans are off right now.', 'Nothing was lent.');
       let lenderBalance = null;
       if (r.move) {
         const borrower = data.rename(loan.borrower);
@@ -291,7 +293,12 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     if (action === 'settings') {
       if (!isOwner) throw new HttpsError('permission-denied', `Only ${first(boss)} can do that.`);
       const cfg = L.loanSettings(settings);
-      await settingsRef.set({ ...cfg, by: me, updatedAt: Date.now() });
+      const now = loanClock.now();
+      const was = await cfgNow();
+      await settingsRef.set({ ...cfg, by: me, updatedAt: now });
+      // Off pauses every active loan (no interest, nothing taken when due);
+      // on again moves their dates on by the pause (shared/loans.js).
+      if (was.on !== cfg.on) await pauseAll(!cfg.on, now);
       return { ok: true, settings: cfg };
     }
     if (!validId(id)) return note('Which loan?');
@@ -406,6 +413,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
         });
         return;
       }
+      if (loan.status === 'active' && loan.pausedAt) return;
       if (loan.status === 'active' && now >= loan.dueAt) {
         // The due date: take what's left, even past zero.
         const myBank = await tx.get(bankRef(borrower));
@@ -463,16 +471,26 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     });
     return out;
   }
+  async function pauseAll(pause, now) {
+    const live = await db.collection('loans').where('status', '==', 'active').get();
+    for (const d of live.docs) {
+      const loan = d.data();
+      if (pause ? loan.pausedAt : !loan.pausedAt) continue;
+      await d.ref.update({ ...(pause ? L.pausePatch(now) : L.resumePatch(loan, now)), updatedAt: now }).catch((e) => logger.warn('loan pause', d.id, e.message));
+    }
+  }
   async function tick(now = loanClock.now()) {
     const data = await coinData();
     const boss = data.rename(owner);
     const open = await db.collection('loans').where('status', 'in', L.OPEN).get();
     const notes = [];
     // Only the ones with something to do get a transaction.
+    // A paused loan (loans are off in Controls) waits: nothing is taken or reminded.
     const due = (l) =>
-      l.status === 'overdue' ||
+      !(l.status === 'active' && l.pausedAt) &&
+      (l.status === 'overdue' ||
       (l.status === 'pending' && now - (l.updatedAt || l.askedAt || now) >= L.LIMITS.expire) ||
-      (l.status === 'active' && (now >= l.dueAt || (!l.remindedAt && l.dueAt - now <= L.LIMITS.remind)));
+      (l.status === 'active' && (now >= l.dueAt || (!l.remindedAt && l.dueAt - now <= L.LIMITS.remind))));
     for (const d of open.docs.filter((x) => due(x.data()))) {
       try {
         notes.push(...(await tickOne(d.id, data, boss, now)));

@@ -794,13 +794,14 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
   ok(setParts(120, [{ amount: 100 }, { amount: 20 }]).length === 0, 'Set to what they have: no grant');
 
   // At and over the ceiling: a win pays 0, a credit is refused, a loss works.
-  ok(MAX_BALANCE === 1e100, 'the ceiling is a googol');
-  ok(capWin(500, 1e100) === 0 && capWin(500, 2e100) === 0, 'a win at (or over) a googol pays 0');
-  ok(capWin(-500, 1e100) === -500, 'a loss at a googol still costs');
-  ok(capWin(1e95, 1e100 - 1e90) <= 1e90 * 1.00001 && capWin(1e95, 1e100 - 1e90) > 0, 'a win near a googol pays up to it (rounded)');
-  ok(1e100 - 1e90 + capWin(1e95, 1e100 - 1e90) <= MAX_BALANCE, 'and ends at a googol at most');
-  ok(overCeiling(1e100, 1) && overCeiling(2e100, 1) && !overCeiling(1e100, 0) && !overCeiling(1e100, -5), 'a credit at a googol is refused; nothing or a loss is fine');
-  ok(!overCeiling(1.1e16, 5e15) && !overCeiling(1e40, 2.5e40), 'big credits well under a googol are fine');
+  // The coin reset: the ceiling is 1,000,000 (old huge balances still add up exactly above).
+  ok(MAX_BALANCE === 1e6, 'the ceiling is 1,000,000');
+  ok(capWin(500, 1e6) === 0 && capWin(500, 2e100) === 0, 'a win at (or over) the ceiling pays 0');
+  ok(capWin(-500, 1e6) === -500, 'a loss at the ceiling still costs');
+  ok(capWin(5000, 1e6 - 1000) === 1000, 'a win near the ceiling pays up to it');
+  ok(1e6 - 1000 + capWin(5000, 1e6 - 1000) <= MAX_BALANCE, 'and ends at the ceiling at most');
+  ok(overCeiling(1e6, 1) && overCeiling(2e100, 1) && !overCeiling(1e6, 0) && !overCeiling(1e6, -5), 'a credit at the ceiling is refused; nothing or a loss is fine');
+  ok(!overCeiling(1000, 5000) && overCeiling(1e40, 1), 'small credits are fine; an old huge balance takes nothing more');
   ok(ceilingRoom(-5) >= MAX_BALANCE && ceilingRoom(3e100) === 0, 'room never below 0');
 }
 

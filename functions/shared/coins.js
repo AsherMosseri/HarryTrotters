@@ -54,59 +54,9 @@ export const AWARD_CAPS = {
   find: 40, // hidden coins (3.2): 5 a day at most, 3 to 6 each (the tokens limit them first)
 };
 
-// Earnings that grow with your balance (3.2): "4 an hour means nothing if
-// you have 18 quintillion". Every earning pays its normal amount or a share
-// of the person's balance, whichever is bigger: about 0.01% of the balance for
-// one ordinary earning of each kind. The numbers live here, in one place:
-//   per: the normal amount that pays pct percent of the balance (an amount
-//        twice that pays twice the share, so the daily limits, counted in
-//        normal coins, still cap a day's share);
-//   pct: that share, in percent.
-// The balance is the lowest it's been in the last 24 hours (earnBalance), so
-// coins passed around or borrowed for a moment don't earn more. Below zero:
-// the normal amount. Never past the ceiling (MAX_BALANCE). The server works it
-// out and pays it (awards: functions/award.js; tasks and lab time: 'scale'
-// entries, functions/index.js; /work: the play function); the app only shows it.
-// Most a rich person can earn in a day from everything together is about 0.5%.
-export const EARN_SCALE = {
-  task: { per: 15, pct: 0.01 }, // a finished task: 0.01% (5 a day: 0.05%)
-  hours: { per: 4, pct: 0.01 }, // an hour at the lab: 0.01% (10 hours: 0.1%)
-  work: { per: 20, pct: 0.01 }, // /work (10 to 30, once an hour on shift)
-  quiz: { per: 3, pct: 0.01 }, // learning games (30 a day: 0.1%)
-  daily: { per: 5, pct: 0.01 }, // the daily question (10 a day: 0.02%)
-  bingo: { per: 5, pct: 0.01 }, // lab bingo (25 a day: 0.05%)
-  predict: { per: 5, pct: 0.01 }, // score predictions (20 a day: 0.04%)
-  streak: { per: 10, pct: 0.01 }, // streak milestones (20 a day: 0.02%)
-  game: { per: 5, pct: 0.01 }, // game prizes and /daily (20 a day: 0.04%)
-  find: { per: 4, pct: 0.01 }, // a hidden coin (3 to 6; 5 a day: about 0.06%)
-};
-// What one earning pays: its normal amount (base) or its share of balance.
-export function scaledPay(source, base, balance) {
-  const s = EARN_SCALE[source];
-  const b = Math.max(0, Math.floor(Number(base) || 0));
-  if (!s || !b || !(balance > 0) || !Number.isFinite(balance)) return b;
-  const share = Math.floor(balance * (s.pct / 100) * (b / s.per));
-  if (!(share > b)) return b;
-  return Math.max(b, Math.min(share, Math.floor(ceilingRoom(balance))));
-}
-// The balance earnings grow with: the lowest it's been in the last 24 hours
-// (history: a wallet's lines, newest or any order).
-export const EARN_WINDOW = 86400000;
-// Walked back exactly (whole coins as BigInt): with huge balances, plain
-// subtraction left rounding crumbs of billions behind, so the lowest could
-// come out far from what it really was.
-export function earnBalance(history = [], now = Date.now()) {
-  const whole = (v) => (typeof v === 'number' && Number.isFinite(v) ? BigInt(Math.trunc(v)) : 0n);
-  let bal = 0n;
-  for (const x of history) bal += whole(x.amount);
-  let low = bal;
-  const recent = history.filter((x) => (x.at || 0) > now - EARN_WINDOW).sort((a, b) => (b.at || 0) - (a.at || 0));
-  for (const x of recent) {
-    bal -= whole(x.amount);
-    if (bal < low) low = bal;
-  }
-  return recent.length ? Number(low) : sumCoins(history);
-}
+// Earnings that grew with your balance (3.2) are gone (the coin reset):
+// everyone earns the base rates in the coin settings. The 'scale' top-ups
+// written back then still count (withBoosts), so old balances stay as they were.
 // The ledger doc that tops up a task's or a lab day's pay (written once by
 // the server; it counts only while that task or day still pays).
 export const scaleId = (kind, ref, name) => `scale-${kind}-${String(ref).replace(/[^\w-]/g, '_').slice(0, 120)}-${nameKey(name)}`;
@@ -122,18 +72,130 @@ function withBoosts(name, earned, ledger = []) {
   });
 }
 
-export function coinSettings(raw) {
+// raw: settings/team.coins (team management's coin settings). season: the
+// coin season (settings/coinSeason, written only by the server: the owner's
+// reset, functions/coinSeason.js), or nothing.
+export function coinSettings(raw, season = null) {
   // Old settings that no longer do anything (the hourly rate and ad money).
   // A perHour saved before 3.0 is the rate for days before RATES_FROM.
   const rest = { ...(raw || {}) };
-  for (const k of ['perHour', 'viewsPerCoin', 'perTap']) delete rest[k];
+  for (const k of ['perHour', 'viewsPerCoin', 'perTap', 'season']) delete rest[k];
   const before = Number(raw?.perHourBefore ?? raw?.perHour);
   return {
     ...COIN_DEFAULTS,
     ...rest,
     perHourBefore: Number.isFinite(before) && before >= 0 ? before : COIN_DEFAULTS.perHourBefore,
     prices: { ...COIN_DEFAULTS.prices, ...(raw?.prices || {}) },
+    bets: betSettings(raw?.bets),
+    weekly: weeklySettings(raw?.weekly),
+    season: cleanSeason(season),
   };
+}
+
+// ---------- coin seasons (the reset) ----------
+// A season starts everyone again at `start` coins without deleting anything:
+// every balance counts only what happened after `from`, plus `start`. Tasks,
+// lab time and ledger lines are counted by their time; the casino's bank docs
+// had their net moved aside at the reset (pastNet[n], functions/coinSeason.js:
+// huge old nets would swallow small new wins in the rounding), so only their
+// lines after `from` and what came in since count. Undo puts it all back.
+export const SEASON_START = 100;
+export function cleanSeason(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const n = Math.floor(Number(raw.n));
+  const from = Math.floor(Number(raw.from));
+  if (!(n >= 1) || !(from > 0) || !Number.isFinite(from)) return null;
+  const start = Math.floor(Number(raw.start ?? SEASON_START));
+  return { n, from, start: start >= 0 && start <= 1000000 ? start : SEASON_START };
+}
+// A bank doc as this season counts it (marked, so it's only done once).
+export function seasonBank(b, season) {
+  if (!season || !b || b.seasoned === season.n) return b;
+  const recent = (b.recent || []).filter((x) => x.hold || (x.at || 0) > season.from);
+  // Moved aside at this season's reset, or a doc made since: its net is this
+  // season's. Otherwise (a doc the reset didn't see) only its lines since count.
+  const moved = !!b.pastNet && Object.prototype.hasOwnProperty.call(b.pastNet, String(season.n));
+  const net = moved || (b.since || 0) > season.from ? b.net || 0 : sumCoins(recent);
+  return { ...b, net, recent, since: Math.max(b.since || 0, season.from + 2), seasoned: season.n };
+}
+// The history line every balance starts the season with.
+export const seasonLine = (season) => ({
+  kind: 'season',
+  at: season.from,
+  amount: season.start,
+  icon: '🌱',
+  label: `New coin season: everyone starts at ${season.start}`,
+});
+const afterSeason = (season) => (x) => !season || (x.at || 0) > season.from;
+
+// ---------- bet limits ----------
+// Every game with a bet (casino, arcade challenges, chess, battles, heist,
+// the lottery and jackpot tickets) takes at most pct% of your balance, at
+// least `min`, never more than `max`. Team management can change them in the
+// coin settings; the server checks every bet (functions/index.js play), demo
+// mode runs the same check. Free games aren't touched.
+export const BET_DEFAULTS = { pct: 50, min: 10, max: 1000 };
+function betSettings(raw) {
+  const r = raw || {};
+  const int = (v, lo, hi, d) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+  };
+  const min = int(r.min, 1, 1000000, BET_DEFAULTS.min);
+  return { pct: int(r.pct, 1, 100, BET_DEFAULTS.pct), min, max: Math.max(min, int(r.max, 1, 1000000, BET_DEFAULTS.max)) };
+}
+// The most someone with `balance` can put on one bet.
+export function maxBet(balance, cfg) {
+  const b = cfg?.bets || BET_DEFAULTS;
+  const share = Math.floor((Math.max(0, Number(balance) || 0) * b.pct) / 100);
+  return Math.min(b.max, Math.max(b.min, share));
+}
+// null when `stake` is fine; otherwise [title, body] for the note.
+export function betTooBig(stake, balance, cfg) {
+  const most = maxBet(balance, cfg);
+  if (!(stake > most)) return null;
+  const b = cfg?.bets || BET_DEFAULTS;
+  return [
+    `The most you can bet is ${coinsText(most)}.`,
+    `Bets are up to ${b.pct}% of your coins (at least ${coinsText(b.min)}, never more than ${coinsText(b.max)}).`,
+  ];
+}
+
+// ---------- the weekly casino tournament ----------
+// Casino and arcade net winnings for the team's week (Monday to Sunday, New
+// York). The bank doc keeps this week's (casino.bankAfter: week), so the board
+// is just everyone's bank doc. Monday morning the server posts last week's
+// winner in #arcade (functions/weekly.js). prize: what team management says
+// the winner gets ("Pick the lab music for a week"); coins: an optional coin
+// prize, paid once by the server.
+function weeklySettings(raw) {
+  const r = raw || {};
+  const coins = Math.floor(Number(r.coins) || 0);
+  return { prize: String(r.prize || '').slice(0, 120), coins: Math.min(1000, Math.max(0, coins)) };
+}
+// The Monday (a team day, '2026-12-07') of the week `ms` is in.
+export function teamWeek(ms) {
+  const day = teamDay(ms);
+  const d = new Date(`${day}T12:00:00Z`);
+  const back = (d.getUTCDay() + 6) % 7;
+  return new Date(d.getTime() - back * 86400000).toISOString().slice(0, 10);
+}
+// The Monday before (a week back).
+export const weekBefore = (mon) => new Date(new Date(`${mon}T12:00:00Z`).getTime() - 7 * 86400000).toISOString().slice(0, 10);
+// The board for the week starting `mon`: [{ name, net, played }], best first.
+// banks: { name: bank doc } (coinsByName's bank, or the docs by name).
+export function weeklyBoard(banks, mon) {
+  return Object.entries(banks || {})
+    .map(([name, b]) => ({ name: b?.name || name, w: b?.week }))
+    .filter((r) => r.w && r.w.mon === mon && (r.w.played || 0) > 0)
+    .map((r) => ({ name: r.name, net: r.w.net || 0, played: r.w.played || 0 }))
+    .sort((a, b) => b.net - a.net || b.played - a.played || a.name.localeCompare(b.name));
+}
+// A bank doc's week after a game result of `shown` coins.
+export function weekAfter(week, shown, now) {
+  const mon = teamWeek(now);
+  const w = week && week.mon === mon ? week : { mon, net: 0, played: 0 };
+  return { mon, net: (w.net || 0) + (Number(shown) || 0), played: (w.played || 0) + 1 };
 }
 // Coins an hour at the lab (for the help text and the Coins page).
 export const perHourOf = (cfg) => cfg.perQuarter * 4;
@@ -399,8 +461,8 @@ function loanItem(name, x) {
 // Casino and economy commands (daily, work, bets…), from the person's bank
 // doc, which only the server writes: its latest entries, plus one line for
 // everything older so the total matches.
-export function bankItems(name, bank = {}) {
-  const b = bank[name];
+export function bankItems(name, bank = {}, season = null) {
+  const b = seasonBank(bank[name], season);
   if (!b) return [];
   const recent = bankRecent(b);
   // Whatever the latest entries don't cover. Also when the net is 0 (a bet
@@ -437,10 +499,14 @@ const bankRecent = (b) =>
   }));
 
 export function wallet(name, data) {
+  // The coin season (cfg.season): only what came after its start counts, plus
+  // the start itself.
+  const season = data.cfg?.season || null;
+  const keep = afterSeason(season);
   // Tasks and lab days with a top-up for a big balance (3.2) count it in.
-  const earned = withBoosts(name, earnedItems(name, data), data.ledger);
-  const ledger = [...ledgerItems(name, data.ledger), ...bankItems(name, data.bank)];
-  const history = [...earned, ...ledger].sort((a, b) => b.at - a.at);
+  const earned = withBoosts(name, earnedItems(name, data), data.ledger).filter(keep);
+  const ledger = [...ledgerItems(name, data.ledger).filter(keep), ...bankItems(name, data.bank, season)];
+  const history = [...earned, ...ledger, ...(season ? [seasonLine(season)] : [])].sort((a, b) => b.at - a.at);
   // sumCoins: the same total whatever order the entries came in.
   return { balance: sumCoins(history), earned: sumCoins(earned), history };
 }
@@ -478,6 +544,9 @@ export function breakdownGaps(app, server) {
 
 // Who earned the most (tasks, hours, and bonuses; gifts don't count).
 export function leaderboard(roster, data, since = 0) {
+  // Never before the coin season started.
+  const season = data.cfg?.season;
+  if (season) since = Math.max(since, season.from + 1);
   return roster
     .map((name) => {
       const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant')];
@@ -559,9 +628,12 @@ export function coinTasks(tasks = [], rename = (n) => n) {
 // documents always give the same balance. bank: the bank docs as a list, each
 // with its id; names: everyone's current name.
 export function coinInput({ tasks, shifts, ledger, bank, rename, cfg, names, now }) {
+  // Each bank doc as the coin season counts it, before docs under old names
+  // are added together (each doc had its own net moved aside at the reset).
+  const season = cfg?.season || null;
   return {
     tasks: coinTasks(tasks, rename),
-    ...coinsByName({ shifts, ledger, bank }, rename, names),
+    ...coinsByName({ shifts, ledger, bank: season ? (bank || []).map((b) => seasonBank(b, season)) : bank }, rename, names),
     cfg,
     ...(now !== undefined && { now }),
   };
@@ -596,20 +668,19 @@ export function oldBankIds(name, aliases) {
 // Gifts and ad prizes are paid by the server (the play function), which
 // checks them against the real balance and today's limits; demo mode runs the
 // same checks. Each returns the ledger entry to add, or { error }.
-// The most anyone can hold (3.1.5): a googol (1e100). Balances are sums of
-// ledger lines. JavaScript numbers are exact whole numbers only up to 2^53
-// (about 9 quadrillion): amounts and balances past that are approximate
-// doubles (still whole, but rounded to the nearest one a double can hold).
-// A googol keeps everything far below Infinity (about 1.8e308), so no sum,
-// interest or payout can overflow. Coins sent to someone (gifts, /request,
-// loans, refunds, the owner's Add/Set) that would put them over are refused;
-// game wins are cut so the balance ends at MAX_BALANCE (capWin). Earned
-// coins (tasks, lab time) and the small daily-capped awards and prizes
-// aren't checked: they can't come near it.
-export const MAX_BALANCE = 1e100;
+// The most anyone can hold: 1,000,000 (the coin reset; it was a googol from
+// 3.1.5, and balances got so big they meant nothing). Coins sent to someone
+// (gifts, /request, loans, refunds, the owner's Add/Set) that would put them
+// over are refused; game wins are cut so the balance ends at MAX_BALANCE
+// (capWin); awards (games, goals, quizzes) are cut to what fits. Earned coins
+// (tasks, lab time) aren't checked: they can't come near it. A balance over
+// it from before the reset can't take in more (ceilingRoom is 0).
+// The sums below still handle huge numbers exactly (sumCoins, setParts):
+// history from before the reset has them.
+export const MAX_BALANCE = 1000000;
 // Up to here every whole number is exact (2^53, Number.MAX_SAFE_INTEGER + 1).
 export const EXACT_LIMIT = 2 ** 53;
-// No real limit on an amount (3.1.3; the ceiling since 3.1.5): /give,
+// No limit on an amount below the ceiling: /give,
 // /request, group gifts, teammate loans, the bank and the owner's add / take
 // away / set. The balance checks still apply.
 export const NO_LIMIT = MAX_BALANCE;
@@ -621,12 +692,13 @@ export const wholeCoins = (n) => typeof n === 'number' && Number.isInteger(n) &&
 // How many more coins someone with `balance` can take in (never below 0).
 export const ceilingRoom = (balance) => Math.max(0, MAX_BALANCE - (Number(balance) || 0));
 // Would adding `amount` put someone with `balance` over the ceiling? Against
-// the room left, not balance + amount: at a googol a small credit would
-// vanish in the rounding (1e100 + 10 is 1e100) and never look "over".
+// the room left, not balance + amount (old huge balances are rounded doubles).
 export const overCeiling = (balance, amount) => amount > 0 && amount > ceilingRoom(balance);
-// The note for a refused credit: "That would put Cooper over a googol coins."
+// The note for a refused credit: "That would put Cooper over 1,000,000 coins."
+export const MAX_TEXT = MAX_BALANCE.toLocaleString('en-US');
+export const OVER_MAX = `That’s more than ${MAX_TEXT}.`;
 export const ceilingNote = (name, body = 'Nobody can hold more than that.') => ({
-  error: `That would put ${String(name || 'them').split(' ')[0]} over a googol coins.`,
+  error: `That would put ${String(name || 'them').split(' ')[0]} over ${MAX_TEXT} coins.`,
   body,
 });
 // Do two balances agree? Exactly, below 2^53. Past it they are approximate
@@ -719,9 +791,9 @@ export function giftEntry(from, { to, amount, note }, { roster, balance, toBalan
   const n = typeof amount === 'string' ? (parseAmount(amount) ?? (readAmount(amount)?.over ? Infinity : NaN)) : Number(amount);
   if (!roster.includes(to)) return { error: 'Who’s that?' };
   if (to === from) return { error: 'That’s you.', body: 'Your coins are already yours.' };
-  if (n === Infinity && typeof amount === 'string') return { error: 'That’s more than a googol.', body: 'Nobody can hold more than that.' };
+  if (n === Infinity && typeof amount === 'string') return { error: OVER_MAX, body: 'Nobody can hold more than that.' };
   if (!Number.isInteger(n) || n < 1) return { error: 'Send at least 1 coin.' };
-  if (n > GIFT_MAX) return { error: 'That’s more than a googol.', body: 'Nobody can hold more than that.' };
+  if (n > GIFT_MAX) return { error: OVER_MAX, body: 'Nobody can hold more than that.' };
   if (n > balance) return { error: `You only have ${coinsText(balance)} coins.` };
   if (typeof toBalance === 'number' && overCeiling(toBalance, n)) return ceilingNote(to);
   return { type: 'gift', from, to, amount: n, note: text(note, 140).trim(), at: now };

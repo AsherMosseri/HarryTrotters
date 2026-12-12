@@ -100,7 +100,7 @@ export function cleanTerms(input, { bank, cfg }) {
   const amount = int(x.amount);
   const max = bank ? cfg.bankMax : PEER_MAX;
   if (!(amount >= 1)) return { error: 'How many coins?' };
-  if (amount > max) return { error: 'That’s more than a googol.' };
+  if (amount > max) return { error: 'That’s more than 1,000,000.' };
   const term = int(x.term);
   const allowed = bank ? cfg.terms : TERMS;
   if (!allowed.includes(term)) return { error: `Pick ${allowed.map((t) => `${t} week${t > 1 ? 's' : ''}`).join(', ')}.` };
@@ -113,8 +113,10 @@ export function cleanTerms(input, { bank, cfg }) {
 const sameTerms = (a, b) => ['amount', 'style', 'rate', 'term'].every((k) => a?.[k] === b?.[k]);
 
 // Weeks started since the coins moved, counted up to the due date (at least 1).
+// Counted only up to when loans were switched off (Controls, Loans off pauses
+// every active loan: pausedAt), so no interest builds while they're off.
 export function weeksStarted(loan, now) {
-  const end = Math.min(now, loan.dueAt || now);
+  const end = Math.min(now, loan.dueAt || now, loan.pausedAt || Infinity);
   return Math.max(1, Math.ceil((end - (loan.startAt ?? end)) / WEEK));
 }
 // Everything owed on a loan (rounded up to a whole coin, so no fraction is
@@ -212,7 +214,7 @@ export function lendProblem({ lender, amount, balance, theirs, lock, coinsOff, r
   if (lock) return `${lender.split(' ')[0]} has an overdue loan and can’t lend right now.`;
   if (theirs.some((l) => rename(l.borrower) === lender && LIVE.includes(l.status)))
     return `${lender.split(' ')[0]} is paying back a loan, so they can’t lend right now.`;
-  if (amount > PEER_MAX) return 'That’s more than a googol.';
+  if (amount > PEER_MAX) return 'That’s more than 1,000,000.';
   if (amount > balance) return `${lender.split(' ')[0]} only has ${coinsText(Math.max(0, balance))} coins.`;
   return '';
 }
@@ -407,6 +409,33 @@ export function collectOf(loan, { balance, now }) {
   };
 }
 
+// Loans switched off (settings/loans on: false): every active loan pauses
+// (pausedAt): no interest, no reminder, nothing taken on its due date. It can
+// still be paid back. Switched on again, its start and due date move on by
+// however long it was paused, so the pause costs nothing.
+export const pausePatch = (now) => ({ pausedAt: now });
+export function resumePatch(loan, now) {
+  const gap = Math.max(0, now - (loan.pausedAt || now));
+  return {
+    pausedAt: null,
+    ...(loan.startAt != null && { startAt: loan.startAt + gap }),
+    ...(loan.dueAt != null && { dueAt: loan.dueAt + gap }),
+    ...(loan.remindedAt && loan.dueAt + gap - now > LIMITS.remind && { remindedAt: null }),
+  };
+}
+
+// The coin reset (functions/coinSeason.js) closes every open loan: old
+// debts in huge numbers can't carry over. No coins move (balances start again).
+export const seasonClosePatch = (loan, now) => ({
+  status: 'cancelled',
+  waitingOn: null,
+  closedAt: now,
+  updatedAt: now,
+  pausedAt: null,
+  closedBy: 'season',
+  history: withLine(loan.history, { act: 'season', by: 'bank', at: now }),
+});
+
 // A coins ledger entry for loan money (shared/coins.js turns it into history lines).
 export function loanEntry(loan, what, amount, now) {
   const toLender = what === 'repay' || what === 'collect';
@@ -478,6 +507,8 @@ export function lineText(line, loan) {
       return `${who} gave ${line.weeks} more week${line.weeks > 1 ? 's' : ''}`;
     case 'settled':
       return 'Back above zero. Paid off.';
+    case 'season':
+      return 'Closed by the new coin season: nothing more is owed';
     case 'change':
       return `${who} asked to move the due date to ${dueText(line.dueAt)}`;
     case 'changeAccept':

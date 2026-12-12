@@ -1,8 +1,8 @@
 // How Jackson coin amounts are written, everywhere in the app. One of three
 // styles, picked per device in Appearance → Coin numbers:
-//   commas                1,234,567
+//   commas (the default)  1,234,567
 //   plain                 1234567
-//   short (the default)   1.2m   (999 · 1k · 1.1k · 82.2k · 2.3m · 1.5b · 2t
+//   short                 1.2m   (999 · 1k · 1.1k · 82.2k · 2.3m · 1.5b · 2t
 //                                · 11Qa · 3Qi · 1Sx · 1Sp · 1Oc · 1No · 1Dc
 //                                · 1.2Ud · 3Vg · 5Tg · 1Dtg · 1 googol)
 // Coins go up to a googol (3.1.5): Short names every -illion, decillion (Dc,
@@ -134,15 +134,18 @@ export function coinLabel(label, style = 'commas') {
 // ---------- the setting (this device, localStorage "coin-format") ----------
 
 const KEY = 'coin-format';
+// With commas by default since the coin reset (balances are 1,000,000 at
+// most again, so every digit reads fine); Short is still there to pick.
+export const DEFAULT_STYLE = 'commas';
 const read = () => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-    return IDS.includes(v) ? v : 'short';
+    return IDS.includes(v) ? v : DEFAULT_STYLE;
   } catch {
-    return 'short';
+    return DEFAULT_STYLE;
   }
 };
-let current = typeof localStorage === 'undefined' ? 'short' : read();
+let current = typeof localStorage === 'undefined' ? DEFAULT_STYLE : read();
 const listeners = new Set();
 const emit = () => listeners.forEach((f) => f());
 

@@ -1838,6 +1838,26 @@ export const firebaseStore = {
       (e) => console.warn('bank', e),
     );
   },
+  // The coin season (settings/coinSeason, written by the coinSeason function)
+  // and each finished season's hall of fame (coinSeasons).
+  subscribeCoinSeason(cb) {
+    return onSnapshot(
+      doc(db, 'settings', 'coinSeason'),
+      (snap) => cb(snap.data() || null),
+      () => {},
+    );
+  },
+  subscribeSeasons(cb) {
+    return onSnapshot(
+      collection(db, 'coinSeasons'),
+      (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => cb([]),
+    );
+  },
+  // The owner's reset and its undo (functions/coinSeason.js): { ok, … } or { note }.
+  async coinSeason(req) {
+    return (await callable('coinSeason')(req)).data;
+  },
   subscribeLottery(cb) {
     return onSnapshot(
       doc(db, 'lottery', 'current'),

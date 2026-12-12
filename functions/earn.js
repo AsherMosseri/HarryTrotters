@@ -1,14 +1,9 @@
-// Earnings that grow with your balance, and hidden coins (3.2). The share
-// of the balance each earning pays is in shared/coins.js (EARN_SCALE).
+// Task and lab-time events, and hidden coins (3.2).
 //
-// Tasks and lab time are worked out from the tasks and shifts themselves, so
-// their top-up for a big balance is a 'scale' entry in the coins ledger, one
-// per task and person (scale-task-…) and one per lab day and person
-// (scale-hours-…), written by the server when a task is done or a shift ends.
-// The wallet counts a top-up only while its task or day still pays (move the
-// task out of Done and its top-up goes too; back in Done, the same one comes
-// back: a task's top-up is written once, ever). A lab day's top-up can grow
-// as more of the day's shifts end, never past the day's 10-hour limit.
+// Pay that grew with your balance (3.2's 'scale' top-ups) ended with the
+// coin reset: onTaskEarn and onShiftEarn now only tell the daily and weekly
+// goals (functions/goals.js) about a finished task or an ended shift, so a
+// goal is paid when the server sees the real thing happen.
 //
 // Hidden coins: hiddenCoin({ action: 'spawn' }) maybe hands out a token (up
 // to FIND.perDay a team day, at least FIND.gap apart, each good for FIND.ttl);
@@ -20,7 +15,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import { randomBytes } from 'node:crypto';
-import { earnBalance, scaleId, scaledPay, teamDay, nextMidnight, teamMidnight } from './shared/coins.js';
+import { teamDay } from './shared/coins.js';
 import { memberOk, nameKey } from './shared/team.js';
 import { secureRandom } from './shared/rng.js';
 import { prepareAward } from './award.js';
@@ -32,7 +27,7 @@ const OPEN = { maxInstances: 5, invoker: 'public' };
 // The time everything here goes by (tests move it).
 export const earnClock = { now: () => Date.now() };
 
-export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner, clock = earnClock }) {
+export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner, clock = earnClock, goals = null }) {
   const note = (title, body = '') => ({ note: { title, body } });
   async function switchedOff(name, which = []) {
     if (name === owner) return false;
@@ -42,50 +37,11 @@ export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owne
   async function walletOf(name, data) {
     return freshCoins(name, (await bankRef(name).get()).data() || {}, data);
   }
-  // For award.js: the balance earnings go by, and the balance now.
-  async function balanceFor(name, now = clock.now()) {
+  // For award.js: the balance now (an award is cut to fit under the ceiling).
+  async function balanceFor(name) {
     const data = await coinData();
     const w = await walletOf(data.rename(name), data);
-    return { low: earnBalance(w.history, now), balance: w.balance };
-  }
-
-  // One task's top-up for one person: written once, if the task pays them
-  // now and their balance makes it worth more than the normal pay.
-  async function boostTask(taskId, name, now = clock.now()) {
-    const data = await coinData();
-    const w = await walletOf(name, data);
-    const item = w.history.find((x) => x.kind === 'task' && x.id === taskId);
-    if (!item || item.boost || !(item.amount > 0)) return 0;
-    const extra = scaledPay('task', item.amount, earnBalance(w.history, now)) - item.amount;
-    if (!(extra > 0)) return 0;
-    const ref = db.doc(`coins/${scaleId('task', taskId, name)}`);
-    return db.runTransaction(async (tx) => {
-      if ((await tx.get(ref)).exists) return 0;
-      tx.set(ref, { type: 'scale', person: name, ref: `task:${taskId}`, source: 'task', amount: extra, base: item.amount, label: item.label, at: now });
-      return extra;
-    });
-  }
-  // One lab day's top-up for one person: the day's pay so far, scaled; it only
-  // ever goes up (the same day's later shifts), and the same reads give the
-  // same answer, so running it twice changes nothing.
-  async function boostHours(name, day, now = clock.now()) {
-    const data = await coinData();
-    const w = await walletOf(name, data);
-    const item = w.history.find((x) => x.kind === 'hours' && x.day === day && !x.note);
-    if (!item) return 0;
-    const base = item.base ?? item.amount;
-    if (!(base > 0)) return 0;
-    // The balance without this day's own pay (so the top-up doesn't feed itself).
-    const low = earnBalance(w.history.filter((x) => x !== item), now);
-    const extra = scaledPay('hours', base, low) - base;
-    if (!(extra > 0)) return 0;
-    const ref = db.doc(`coins/${scaleId('hours', day, name)}`);
-    return db.runTransaction(async (tx) => {
-      const had = await tx.get(ref);
-      if (had.exists && (had.get('amount') || 0) >= extra) return 0;
-      tx.set(ref, { type: 'scale', person: name, ref: `hours:${day}`, source: 'hours', amount: extra, base, label: item.label, at: had.exists ? had.get('at') : now, updatedAt: now });
-      return extra;
-    });
+    return { balance: w.balance };
   }
 
   const onTaskEarn = onDocumentWritten('tasks/{taskId}', async (event) => {
@@ -98,7 +54,7 @@ export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owne
     const people = [...new Set((after.assignees || []).map(rename))].filter((n) => n && n !== rename(after.createdBy || ''));
     for (const name of people) {
       if (await switchedOff(name)) continue;
-      await boostTask(event.params.taskId, name).catch((e) => logger.warn('boostTask', event.params.taskId, e.message));
+      await goals?.task(name, event.params.taskId, after).catch((e) => logger.warn('goals task', event.params.taskId, e.message));
     }
   });
 
@@ -108,13 +64,7 @@ export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owne
     const rename = await renamer();
     const name = rename(after.person);
     if (await switchedOff(name)) return;
-    // Every team day the shift touched (a shift past midnight counts on both).
-    const days = [];
-    for (let day = teamDay(after.start), i = 0; i < 3 && teamMidnight(day) <= after.end; i++) {
-      days.push(day);
-      day = teamDay(nextMidnight(day));
-    }
-    for (const day of days) await boostHours(name, day).catch((e) => logger.warn('boostHours', day, e.message));
+    await goals?.shift(name, after).catch((e) => logger.warn('goals shift', e.message));
   });
 
   // ---------- hidden coins ----------

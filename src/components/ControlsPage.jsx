@@ -27,6 +27,8 @@ export default function ControlsPage({
   me,
   // The bank's loan settings (Loans.jsx LoanSettings).
   loanSettings = null,
+  // The coin season (CoinSeason.jsx CoinSeasonAdmin): the owner's reset.
+  coinTools = null,
   // 3.2, once: move past coin and game cards into #arcade (functions/moveArcade.js).
   moveToArcade = null,
   watchMoveToArcade = null,
@@ -119,6 +121,7 @@ export default function ControlsPage({
               ['channels', 'Channels'],
               ['accounts', 'Accounts'],
               ...(loanSettings ? [['loans', 'Loans']] : []),
+              ...(coinTools ? [['coins', 'Coins']] : []),
               ...(GIPHY_API_KEY ? [['gifs', 'GIFs']] : []),
             ].map(([id, label]) => (
               <button
@@ -135,6 +138,7 @@ export default function ControlsPage({
           <div className="ads-body">
             {tab === 'accounts' && <Accounts people={people} account={account} me={me} />}
             {tab === 'loans' && loanSettings}
+            {tab === 'coins' && coinTools}
             {tab === 'gifs' && <GifLookup />}
             {tab === 'features' && (
               <>

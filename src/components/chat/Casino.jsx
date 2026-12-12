@@ -80,7 +80,7 @@ export const Amt = ({ n }) => (
 
 // A win the ceiling cut (functions/shared/coins.js MAX_BALANCE): the card
 // shows what was paid, and says why.
-export const CapNote = ({ on }) => (on ? <div className="muted tiny">Capped: nobody can hold more than a googol coins.</div> : null);
+export const CapNote = ({ on }) => (on ? <div className="muted tiny">Capped: nobody can hold more than 1,000,000 coins.</div> : null);
 
 function Outcome({ c, reveal = '' }) {
   if (c.status === 'playing')
@@ -910,7 +910,6 @@ function Economy({ c, by, Name }) {
           <div>
             You {c.job}. <span className="muted">{c.joke}</span>
           </div>
-          {c.scaled && <div className="muted small">More for a big balance.</div>}
           <CapNote on={c.capped} />
         </Econ>
       );

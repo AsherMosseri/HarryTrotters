@@ -44,7 +44,7 @@ function CapLine({ g, me }) {
   const cut = Object.entries(g.capped || {});
   if (!cut.length) return null;
   const who = cut.map(([n, k]) => `${n === me ? 'you' : n.split(' ')[0]} won ${f.n(k)}`).join(' · ');
-  return <div className="muted tiny">Capped ({who}): nobody can hold more than a googol coins.</div>;
+  return <div className="muted tiny">Capped ({who}): nobody can hold more than 1,000,000 coins.</div>;
 }
 const secs = (ms) => Math.max(0, Math.ceil(ms / 1000));
 const clock = (ms) => {

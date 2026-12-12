@@ -9,7 +9,7 @@
 // Only the server sells anything (functions/market.js): it reads the balance
 // fresh and writes the spend itself. These checks are shared with demo mode.
 
-import { MAX_BALANCE, capWin, teamMidnight, teamDay } from './coins.js';
+import { MAX_BALANCE, OVER_MAX, capWin, teamMidnight, teamDay } from './coins.js';
 import { OVER_GOOGOL, amountTip, readAmount } from './amount.js';
 import { weekStart } from './streaks.js';
 import { PET_ITEMS, careAfter, petItem } from './pets.js';
@@ -292,11 +292,11 @@ export function readEntry(v) {
   const word = typeof v === 'number' ? v : String(v ?? '').replace(/\s+/g, '');
   if (word === '') return { error: 'How much is the entry?' };
   const r = readAmount(word);
-  if (!r) return { error: 'Type the entry like 50, 2.5k, 7Sx or 2.5e40.' };
+  if (!r) return { error: 'Type the entry like 50, 2.5k or 1,000.' };
   if (r.over) return { error: OVER_GOOGOL };
   if (r.amount === undefined) return { error: amountTip(word) };
   if (!(r.amount >= 1)) return { error: 'The entry is at least 1 coin.' };
-  if (r.amount > ENTRY_MAX) return { error: OVER_GOOGOL };
+  if (r.amount > ENTRY_MAX) return { error: OVER_MAX };
   return { entry: r.amount };
 }
 

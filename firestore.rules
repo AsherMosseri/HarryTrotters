@@ -88,7 +88,8 @@ service cloud.firestore {
     // settings/names (renames) is readable before joining so the join screen shows current names.
     match /settings/{id} {
       allow read: if isMember() || (id == 'names' && signedIn());
-      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist';
+      // settings/coinSeason (the coin reset) and settings/usage are written by the server only.
+      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist' && id != 'coinSeason' && id != 'usage';
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
@@ -339,6 +340,21 @@ service cloud.firestore {
     }
     match /lottery/{id} {
       allow read: if isMember();
+    }
+    // Coin seasons (functions/coinSeason.js): each finished season's hall of
+    // fame, read by the team; the weekly casino board's posts (functions/weekly.js)
+    // and goals (functions/goals.js): written by the server only.
+    match /coinSeasons/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
+    match /weeklyCasino/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
+    match /goals/{id} {
+      allow read: if isMember() && (isManager() || isMe(resource.data.person));
+      allow write: if false;
     }
     // Casino reports (functions/disputes.js): the person who made one and the
     // owner (Asher, who handles them; not other team managers) read them;

@@ -15,6 +15,7 @@
 // Loans.jsx (useLoanPrefill) fills in the form.
 
 import { OVER_GOOGOL, amountTip, looksLikeAmount, readAmount } from '../functions/shared/amount.js';
+import { OVER_MAX } from '../functions/shared/coins.js';
 import { parseAsk } from '../functions/shared/coinRequests.js';
 import { BOT } from '../functions/shared/groups.js';
 import * as L from '../functions/shared/loans.js';
@@ -132,9 +133,9 @@ export function runLoan(args, ctx) {
   if (readAmount(p.amountWord || '')?.over) return note(OVER_GOOGOL, 'Nobody can hold more than that.');
   if (Number.isNaN(p.amount) || p.amount === 0)
     return note('Ask for a whole number of coins, at least 1.', amountTip(p.amountWord) || usage);
-  // Up to a googol (3.1.5: the bank's and a teammate's limit is the ceiling).
+  // Up to the ceiling (the bank's and a teammate's limit, 1,000,000 since the coin reset).
   const max = bank ? cfg.bankMax : L.PEER_MAX;
-  if (p.amount > max) return note(OVER_GOOGOL, 'Nobody can hold more than that.');
+  if (p.amount > max) return note(OVER_MAX, 'Nobody can hold more than that.');
   if (p.rate !== undefined && !(Number.isInteger(p.rate) && p.rate <= L.RATE_MAX))
     return note(`Interest is a whole number from 0 to ${L.RATE_MAX}%.`, `${usage} 10%`);
   if (loans?.lock) return note(loans.lock.title, loans.lock.body);

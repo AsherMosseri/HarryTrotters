@@ -15,10 +15,9 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { fetchPage, firstLink, readPreview } from './preview.js';
 import {
   AWARD_CAPS,
+  betTooBig,
   capWin,
   coinSettings,
-  earnBalance,
-  scaledPay,
   coinsByName,
   coinTasks,
   freshWallet,
@@ -82,6 +81,7 @@ import { wishlistFunctions } from './wishlist.js';
 import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
+import { coinSeasonFunctions } from './coinSeason.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
 // from the database's location; nam5 (the US multi-region) pairs with us-central1.
@@ -1274,7 +1274,15 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
 // them for 20 seconds so a run of bets doesn't reread the whole database every
 // time. Spending and gifts are read fresh for each balance (balanceOf).
 let coinCache = { at: 0, data: null };
+// The coin season (settings/coinSeason, functions/coinSeason.js) is read fresh
+// every time: right after a reset (or its undo) every balance has to count
+// from the new start, on every instance, not 20 seconds later.
 async function coinData() {
+  const season = (await db.doc('settings/coinSeason').get()).data() || null;
+  const base = await coinBase();
+  return { ...base, cfg: coinSettings(base.rawCoins, season) };
+}
+async function coinBase() {
   if (coinCache.data && Date.now() - coinCache.at < 20000) return coinCache.data;
   const rename = await renamer();
   const [tasks, shifts, team] = await Promise.all([
@@ -1295,7 +1303,7 @@ async function coinData() {
     rename,
     tasks: taskList,
     shifts: coinsByName({ shifts: shifts.docs.map((d) => d.data()) }, rename).shifts,
-    cfg: coinSettings(team.get('coins')),
+    rawCoins: team.get('coins') || {},
     gameCap: team.get('ads')?.games?.cap ?? 10,
   };
   coinCache = { at: Date.now(), data };
@@ -1407,6 +1415,18 @@ const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: 
 setEarnBalance(earn.balanceFor);
 export const { onTaskEarn, onShiftEarn, hiddenCoin } = earn;
 
+// The coin reset and its undo (functions/coinSeason.js): the owner only.
+export const { coinSeason } = coinSeasonFunctions({
+  db,
+  coinData,
+  freshCoins,
+  owner: REQUESTS_TO,
+  personId,
+  clearCache: () => {
+    coinCache = { at: 0, data: null };
+  },
+});
+
 // Compare my balance with the server's (Coins screen).
 export const { coinCheck } = coinCheckFunctions({ db, coinData, freshCoins, bankRef, cacheAge: () => Date.now() - coinCache.at });
 // Casino reports (functions/disputes.js): a teammate reports a result, team
@@ -1477,6 +1497,8 @@ async function payOut(tx, money, banks, now, card, data) {
   for (const n of names) tx.set(bankRef(n), banks[n]);
   return capped;
 }
+// What a game's money takes from one person (its bets: negative deltas), for the bet limit.
+const stakeOf = (money = [], name) => money.filter((x) => x.name === name && x.delta < 0).reduce((t, x) => t - x.delta, 0);
 // The card keeps the wins the ceiling cut (pub.capped: { name: net paid }).
 const withCapped = (pub, capped) => (Object.keys(capped).length ? { ...pub, capped: { ...(pub.capped || {}), ...capped } } : pub);
 
@@ -1550,6 +1572,11 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       });
       if (r.error) return note(r.error);
       if (!r.write) return { ok: true, serverNow: now };
+      // Accepting or joining puts in a bet: the same limit as starting one.
+      if (!house) {
+        const big = betTooBig(stakeOf(r.money, me), await balanceOf(me, myBank, data), data.cfg);
+        if (big) return note(...big);
+      }
       const capped = await payOut(tx, r.money, house ? {} : { [me]: myBank }, now, { game: c.name, id: msgId, conv }, data);
       if (fight) writeBattleRecords(tx, fight, { ...r.pub }, now);
       const { status, ...game } = withCapped(r.pub, capped);
@@ -1568,6 +1595,9 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
     const bank = (await tx.get(bankRef(player))).data() || {};
     // Doubling down puts in the bet again, so it has to be there.
     if (move === 'double' && (await balanceOf(player, bank, data)) < c.bet) return note('Not enough coins to double.');
+    // Doubling makes it one bet of twice the size: never past the most a bet can be.
+    if (move === 'double' && 2 * c.bet > data.cfg.bets.max)
+      return note(`The most you can bet is ${coinsText(data.cfg.bets.max)}.`, 'Doubling would put this bet over it.');
     const r = casino.moveGame(c.name, { ...c.game, status: c.status }, secret.data(), move, c.bet, now);
     if (r.error) return note(r.error);
     // Still flying: nothing to write.
@@ -1964,6 +1994,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       if (words[0] && (!n || n < 1)) return note('How many tickets?', `Tickets are ${casino.TICKET} coins. Try: /lottery 3`);
       const cost = (n || 0) * casino.TICKET;
       if (cost > balance) return note(`That’s ${coinsText(cost)} coins. You have ${coinsText(balance)}.`);
+      const big = betTooBig(cost, balance, data.cfg);
+      if (big) return note(...big);
       const tickets = { ...(lot.tickets || {}) };
       if (n) tickets[me] = (tickets[me] || 0) + n;
       const pot = (lot.pot || 0) + cost;
@@ -1989,6 +2021,9 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
             : {};
       const r = arcade.start(game, { me, words, roster, balance, bank: myBank, now, content, ...more });
       if (r.error) return note(r.error);
+      // The bet limit, on whatever the game takes from you to start.
+      const big = betTooBig(stakeOf(r.money, me), balance, data.cfg);
+      if (big) return note(...big);
       // Where this card is, so "one challenge (or battle) waiting at a time" can be checked later.
       if (r.open) r.money[0].extra = { ...r.money[0].extra, [game === 'battle' ? 'btOpen' : 'chOpen']: { conv, id: msgRef.id } };
       const capped = await payOut(tx, r.money, { [me]: myBank }, now, { game, id: msgRef.id, conv }, data);
@@ -2002,6 +2037,9 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const bet = casino.parseBet(words[0], balance);
       if (!bet || bet < 1) return note(`/${game} needs a bet`, `Try: /${game} 20 (or 1k, all, half, 25%). You have ${coinsText(balance)} coins.`);
       if (bet > balance) return note(`You only have ${coinsText(balance)} coins.`, 'Try /daily, /work, or /beg.');
+      // The bet limit (coins.js maxBet: half your coins, 1,000 at most, by default).
+      const big = betTooBig(bet, balance, data.cfg);
+      if (big) return note(...big);
       const r = casino.startGame(game, bet, words.slice(1), secureRandom, now);
       if (r.error) return note(r.error);
       const { status = 'done', ...game2 } = r.pub;
@@ -2085,14 +2123,6 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
           ? casino.work(myBank, now, secureRandom, await workContext(me, data))
           : casino.beg(myBank, now);
     if (r.error) return note(r.error);
-    // /work grows with the balance (3.2, EARN_SCALE.work): its lowest in the last day.
-    if (game === 'work' && r.amount > 0) {
-      const scaled = scaledPay('work', r.amount, earnBalance((await freshCoins(me, myBank, data)).history, now));
-      if (scaled > r.amount) {
-        r.amount = scaled;
-        r.card = { ...r.card, amount: scaled, scaled: true };
-      }
-    }
     // /work and /beg pay up to the ceiling (MAX_BALANCE) at most.
     if (game !== 'daily' && capWin(r.amount, balance) < r.amount) {
       r.amount = capWin(r.amount, balance);
@@ -2518,12 +2548,12 @@ export const drawLottery = onSchedule({ schedule: '0 18 * * 5', timeZone: TIME_Z
     const last = { winner, pot: lot.pot, tickets: theirs, of: total, people: entries.length, at: now, ...(capped && { won }) };
     tx.set(lotteryRef, { pot: 0, tickets: {}, drawAt: nextFriday(now + 60000), round: (lot.round || 1) + 1, last });
     tx.set(db.collection('channels/arcade/messages').doc(), {
-      text: `🎟️ ${winner} won the lottery: ${coinsText(won)} coins!${capped ? ' (capped at a googol)' : ''}`,
+      text: `🎟️ ${winner} won the lottery: ${coinsText(won)} coins!${capped ? casino.CAPPED : ''}`,
       by: 'Trotbot',
       byUid: 'trotbot',
       bot: true,
       at: now,
-      cmd: { name: 'lottery', draw: last, line: `won the lottery: ${coinsText(won)} coins${capped ? ' (capped at a googol)' : ''}` },
+      cmd: { name: 'lottery', draw: last, line: `won the lottery: ${coinsText(won)} coins${capped ? casino.CAPPED : ''}` },
       mentions: [winner],
       taskIds: [],
       replyTo: null,

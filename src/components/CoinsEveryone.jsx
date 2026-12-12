@@ -339,7 +339,7 @@ function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
         return;
       }
       if (Math.abs(delta) > OWNER_MAX) {
-        setMsg('That’s a change of more than a googol.');
+        setMsg('That’s a change of more than 1,000,000.');
         return;
       }
       // Set: they end at the number asked for (past 2^53, about it).

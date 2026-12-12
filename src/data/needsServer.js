@@ -40,6 +40,7 @@ export const SERVER_CALLS = [
   'coinRequest',
   'loan',
   'buddy',
+  'coinSeason',
   'displayName',
   'coinCheck',
   'funGame',
