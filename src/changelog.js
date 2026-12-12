@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.14.0',
+    date: '2026-12-12',
+    title: 'Candy shop and goals',
+    items: [
+      'Candy shop in the Market: spend coins on real candy and chocolate. Your order shows “Waiting for Asher” until it’s handed over, and you can tap I got it.',
+      'Daily and weekly goals on Today and in Jackson coins: finish them for coins.',
+      'A weekly casino board in #arcade. Every Monday morning Trotbot posts the week’s top 3.',
+      'Big casino wins get a shout-out from Trotbot in #arcade.',
+      'Bets now have a limit: half your coins, 1,000 at most. Coins top out at 1,000,000.',
+      'Pay is the same for everyone now: it no longer grows with your balance.',
+      'A calmer Today: what needs you is on top, and the fun stuff is below.',
+    ],
+  },
+  {
     version: '3.13.0',
     date: '2026-12-12',
     title: 'Auto shifts',
