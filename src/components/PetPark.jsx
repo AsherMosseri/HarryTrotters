@@ -5,7 +5,7 @@ import { teamDay } from '../../functions/shared/coins.js';
 import { celebrate } from '../motion.js';
 import { useMarket } from '../market.js';
 import { useEscape } from '../util.js';
-import { CloseIcon, Overlay } from './common.jsx';
+import { CloseIcon, Overlay, PlainName } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import CountUp from './CountUp.jsx';
 import { PetWithGear } from './PetGear.jsx';
@@ -97,7 +97,9 @@ export function ParkCard({ entry, onClose }) {
             {entry.lead && photo?.caption && <p className="pp-caption">{photo.caption}, the real pet</p>}
             <dl className="park-facts">
               <dt>Owner</dt>
-              <dd>{owner}</dd>
+              <dd>
+                <PlainName name={owner} />
+              </dd>
               <dt>Level</dt>
               <dd className="mono">{st.level}</dd>
               <dt>Title</dt>

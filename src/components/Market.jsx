@@ -14,7 +14,7 @@ import {
 import { commandByName } from '../commands.js';
 import { useMarket } from '../market.js';
 import { useLocalStorage } from '../util.js';
-import { Avatar, CloseIcon, Overlay } from './common.jsx';
+import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
 import { Coins } from './Coins.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { coinStyled, exactCoins, withExact } from '../coinFormat.js';
@@ -152,7 +152,7 @@ function PerksShelf({ actor, balance, buy, busy, onToast }) {
                 <span className="grow">
                   <b>{p.name}</b>
                   <span className="muted tiny">
-                    {p.person} · <CoinNum n={p.price} className="mono" /> coins · {dayClock(p.at)}
+                    <PlainName name={p.person} /> · <CoinNum n={p.price} className="mono" /> coins · {dayClock(p.at)}
                   </span>
                 </span>
                 {statusChip(p.status)}

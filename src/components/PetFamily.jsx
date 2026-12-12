@@ -21,7 +21,7 @@ import {
 import { celebrate } from '../motion.js';
 import { useMarket } from '../market.js';
 import { useEscape } from '../util.js';
-import { Avatar, CloseIcon, Overlay } from './common.jsx';
+import { Avatar, CloseIcon, Overlay, PlainName, usePeople } from './common.jsx';
 import { alertDialog, confirmDialog, promptDialog } from './Dialogs.jsx';
 import { AdoptPet, FavoriteFood, Meter, XpBar } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
@@ -529,7 +529,8 @@ function Offer({ gift, mine, onToast }) {
 function GivePicker({ pet, roster, onPick, onClose }) {
   useEscape(onClose);
   const [q, setQ] = useState('');
-  const shown = roster.filter((n) => n.toLowerCase().includes(q.trim().toLowerCase()));
+  const people = usePeople();
+  const shown = roster.filter((n) => n.toLowerCase().includes(q.trim().toLowerCase()) || (people?.displayOf?.(n) || '').toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -547,7 +548,9 @@ function GivePicker({ pet, roster, onPick, onClose }) {
               <li key={n}>
                 <button className="pf-person" onClick={() => onPick(n)}>
                   <Avatar name={n} size={30} decoration="" />
-                  <b className="pf-person-name">{n}</b>
+                  <b className="pf-person-name">
+                    <PlainName name={n} />
+                  </b>
                   <Icon name="right" size={16} />
                 </button>
               </li>

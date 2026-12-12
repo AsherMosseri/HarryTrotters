@@ -2,7 +2,7 @@
 // (team management only) everyone's coin history.
 import { useMemo, useState } from 'react';
 import { EXACT_LIMIT, MAX_BALANCE, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyGroup, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
-import { Avatar } from './common.jsx';
+import { Avatar, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
 import { useCoinFormat } from './CoinNum.jsx';
@@ -179,7 +179,9 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
           <li key={r.name}>
             <button className="cv-person" onClick={() => setWho(r.name)}>
               <Avatar name={r.name} size={28} />
-              <span className="grow cv-name">{r.name}</span>
+              <span className="grow cv-name">
+                <PlainName name={r.name} />
+              </span>
               <b className="mono" title={f.title(r.w.balance)}>{f.n(r.w.balance)}</b>
               <span className="mono muted" title={f.title(r.w.earned)}>{f.n(r.w.earned)}</span>
               <span className={`mono ${r.casino < 0 ? 'coins-minus' : r.casino > 0 ? 'coins-plus' : 'muted'}`}>{f.signed(r.casino)}</span>
@@ -233,7 +235,9 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
         </button>
         <Avatar name={name} size={36} />
         <span className="grow">
-          <b>{name}</b>
+          <b>
+            <PlainName name={name} />
+          </b>
           <span className="muted tiny">
             <span className="mono" title={f.title(w.balance)}>{f.n(w.balance)}</span> now ·{' '}
             <span className="mono" title={f.title(w.earned)}>{f.n(w.earned)}</span> earned ·{' '}

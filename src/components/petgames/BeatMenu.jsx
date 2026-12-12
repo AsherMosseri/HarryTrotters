@@ -8,6 +8,7 @@ import { JamAudio, audioSupported } from '../../petgames/jamAudio.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
+import { PlainName } from '../common.jsx';
 import JamSettings from './JamSettings.jsx';
 import { STAGE_LOOK, Stars } from './JamMenu.jsx';
 import OwnSongs from './OwnSongs.jsx';
@@ -152,7 +153,9 @@ export default function BeatMenu({ game, me, market, bests, docs, settings, setS
                         return shot ? <PhotoPet photo={shot} size={26} fit fallback={drawn} /> : drawn;
                       })()}
                   </span>
-                  <span className="pg-board-name">{r.name}</span>
+                  <span className="pg-board-name">
+                    <PlainName name={r.name} />
+                  </span>
                   <span className="pj-board-grade">{gradeOf(r.best, max)}</span>
                   <span className="pg-board-val mono">{r.best.toLocaleString()}</span>
                 </li>

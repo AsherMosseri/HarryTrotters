@@ -8,6 +8,7 @@ import { JamAudio, audioSupported } from '../../petgames/jamAudio.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
+import { PlainName } from '../common.jsx';
 import JamSettings from './JamSettings.jsx';
 import { TrotbotArt } from './JamGame.jsx';
 import OwnSongs from './OwnSongs.jsx';
@@ -245,7 +246,9 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
                         return shot ? <PhotoPet photo={shot} size={26} fit fallback={drawn} /> : drawn;
                       })()}
                   </span>
-                  <span className="pg-board-name">{r.name}</span>
+                  <span className="pg-board-name">
+                    <PlainName name={r.name} />
+                  </span>
                   {inf ? <span className="pj-board-grade mono">{clockText(r.ms / 1000)}</span> : <span className="pj-board-grade">{jamGrade(level, r.best)}</span>}
                   <span className="pg-board-val mono">{r.best.toLocaleString()}</span>
                 </li>

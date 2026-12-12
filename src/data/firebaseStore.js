@@ -1671,6 +1671,14 @@ export const firebaseStore = {
   subscribeProfiles(cb, onError) {
     return onSnapshot(profilesCol, (snap) => cb(snap.docs.map(readDoc)), onError);
   },
+  // Display names (3.12, functions/names.js): read by everyone, written only by the server.
+  subscribeDisplayNames(cb, onError) {
+    return onSnapshot(collection(db, 'displayNames'), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  // { action: 'set', display } | { action: 'clear', person? }: { ok, display } or { note }.
+  async displayName(req) {
+    return (await callable('displayName')(req)).data;
+  },
   // /ping: one round trip to the server.
   async ping() {
     const t = performance.now();

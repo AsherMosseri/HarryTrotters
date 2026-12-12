@@ -13,6 +13,7 @@ import {
   PASSWORD_MIN,
 } from '../config.js';
 import { ONLINE_MS, TYPING_MS, activeStatus, buildPeopleInfo, buildProfiles, hasAnswered, renameMessage, sentByMe } from '../people.js';
+import { displayMap, shownName } from '../../functions/shared/displayNames.js';
 import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
@@ -904,6 +905,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => store.subscribeDms(actor, actor.admin, setDmDocs, quiet('dms')), [store, actor.name, actor.admin, quiet]);
   useEffect(() => store.subscribeProfiles(setProfileDocs, quiet('profiles')), [store, quiet]);
+  // Display names (3.12, shared/displayNames.js): shown as "Display (Real Name)".
+  const [displayDocs, setDisplayDocs] = useState([]);
+  useEffect(() => store.subscribeDisplayNames?.(setDisplayDocs, quiet('display names')), [store, quiet]);
   useEffect(() => store.subscribePresence(setPresence, quiet('presence')), [store, quiet]);
   useEffect(() => store.subscribeEmoji(setTeamEmoji, quiet('emoji')), [store, quiet]);
   useEffect(() => store.subscribeStickers(setStickers, quiet('stickers')), [store, quiet]);
@@ -1164,6 +1168,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
 
   // People: pictures, statuses, org info, and who's online (rechecked when a dot would change).
   const profiles = useMemo(() => buildProfiles(profileDocs, rename), [profileDocs, rename]);
+  const displays = useMemo(() => displayMap(displayDocs, rename), [displayDocs, rename]);
+  const actorRef = useRef(actor);
+  actorRef.current = actor;
   const peopleInfo = useMemo(() => buildPeopleInfo(roster, roles, rename), [roster, roles, rename]);
   // The clock moves on only when something shown changes: someone's "typing…"
   // or online dot running out, or a new minute (coins count a running shift by
@@ -1237,10 +1244,15 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       profileOf: (name) => shownProfiles.get(rename(name)),
       isOnline: (name) => online.has(rename(name)),
       infoOf: (name) => peopleInfo.get(rename(name)) || { subteams: [], responsibilities: [], title: '', color: '' },
+      // Display names (3.12): the one someone picked ('' if none), and the
+      // name as shown to others, "Display (Real Name)" (components/common.jsx DisplayName).
+      displayOf: (name) => displays.get(rename(name)) || '',
+      labelOf: (name) => shownName(rename(name || ''), displays.get(rename(name || ''))),
+      setDisplayName: (req) => (store.displayName ? Promise.resolve(store.displayName(req, actorRef.current)).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })) : Promise.resolve({ note: { title: 'Not available here.' } })),
       rename,
       roster,
     }),
-    [shownProfiles, online, peopleInfo, roster, rename],
+    [shownProfiles, online, peopleInfo, roster, rename, displays, store],
   );
   const openPerson = useCallback((name) => setProfileFor(name), []);
   // Going back: a pop-up opened from another pop-up returns to it when it's

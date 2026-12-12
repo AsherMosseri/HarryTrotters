@@ -11,7 +11,7 @@ import { useMarket } from '../../market.js';
 import { newRunId, showXpFrom } from '../../petXp.js';
 import { GAME_XP_DAY } from '../../../functions/shared/petxp.js';
 import { useEscape } from '../../util.js';
-import { CloseIcon } from '../common.jsx';
+import { CloseIcon, PlainName } from '../common.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { FatBox, useFatLevel } from '../city/fat.jsx';
@@ -689,7 +689,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
                             return shot ? <PhotoPet photo={shot} size={26} fit fallback={drawn} /> : drawn;
                           })()}
                       </span>
-                      <span className="pg-board-name">{r.name}</span>
+                      <span className="pg-board-name">
+                    <PlainName name={r.name} />
+                  </span>
                       <span className="pg-board-val mono">{rowVal(r)}</span>
                     </li>
                   );

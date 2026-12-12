@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { GIFT_MAX, MAX_BALANCE, ceilingNote, earnBalance, leaderboard, overCeiling, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
 import { mondayOf } from '../milestones.js';
 import { relTime, useEscape } from '../util.js';
-import { Avatar, CloseIcon, Overlay } from './common.jsx';
+import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CompareWithServer, EveryoneCoins, ReversedTag, StaleBanner, reverseProps, useReverse } from './CoinsEveryone.jsx';
 import { MyReports } from './Disputes.jsx';
@@ -312,7 +312,9 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                       <li key={r.name} className={r.name === actor.name ? 'me' : ''}>
                         <span className={`coins-rank${i < 3 ? ` top top-${i + 1}` : ''}`}>{i + 1}</span>
                         <Avatar name={r.name} size={28} />
-                        <span className="grow">{r.name}</span>
+                        <span className="grow">
+                          <PlainName name={r.name} />
+                        </span>
                         <Coins n={r.coins} />
                       </li>
                     ))}
@@ -468,7 +470,9 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
           .map((x) => (
             <li key={x}>
               <Avatar name={x} size={24} />
-              <span className="grow">{x}</span>
+              <span className="grow">
+                <PlainName name={x} />
+              </span>
               <Coins n={balances[x] ?? 0} />
             </li>
           ))}

@@ -21,7 +21,8 @@ import BorderEditor from './BorderEditor.jsx';
 import { EmojiPicker, GifPicker } from './chat/Pickers.jsx';
 import { activeStatus } from '../people.js';
 import { profileView, useControls } from '../controls.js';
-import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, usePeople } from './common.jsx';
+import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, usePeople } from './common.jsx';
+import { DAILY_CHANGES, DISPLAY_MAX, shownName } from '../../functions/shared/displayNames.js';
 import DecorationEditor from './DecorationEditor.jsx';
 import { DEFAULT_DECO } from './decoRender.jsx';
 import { PopupAds } from './Ads.jsx';
@@ -265,7 +266,14 @@ function CardBody({ name, look, actor, tasks, streak, children, replayKey }) {
       </div>
       <div className="pc-panel">
         <div className="pc-title">
-          <h2 {...nameProps(profile, info.color, name, 'pc-name')}>{name}</h2>
+          {people?.displayOf?.(name) ? (
+            // A display name (3.12): it, in their name style, and the real name beside it.
+            <h2 className="pc-name-pair">
+              <span {...nameProps(profile, info.color, people.displayOf(name), 'pc-name')}>{people.displayOf(name)}</span> <RealName name={name} />
+            </h2>
+          ) : (
+            <h2 {...nameProps(profile, info.color, name, 'pc-name')}>{name}</h2>
+          )}
           <SubteamBadges subteams={info.subteams} />
         </div>
         <p className="pc-sub">
@@ -580,6 +588,85 @@ export function StyleRequest({ kind, setKind, onSend, initialText = '', autoFocu
   );
 }
 
+// Display name (3.12): any name you like, saved on the server (functions/names.js),
+// always shown with your real name beside it. Team management can clear anyone's.
+function DisplayNameField({ name, me, admin }) {
+  const people = usePeople();
+  const had = people?.displayOf?.(name) || '';
+  const [text, setText] = useState(had);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+  useEffect(() => setText(had), [had]);
+  if (!people?.setDisplayName || (!me && !(admin && had))) return null;
+  const send = async (req) => {
+    setBusy(true);
+    setMsg(null);
+    const r = await people.setDisplayName(req);
+    setBusy(false);
+    if (r?.ok) setMsg({ ok: true, text: req.action === 'clear' ? (me ? 'Back to your real name.' : 'Cleared.') : 'Saved.' });
+    else setMsg({ ok: false, text: [r?.note?.title, r?.note?.body].filter(Boolean).join(' ') || 'That didn’t go through.' });
+  };
+  if (!me)
+    return (
+      <div className="dn-field">
+        <h3 className="field-label">Display name</h3>
+        <p className="small">
+          Shows as <b>{shownName(name, had)}</b>
+        </p>
+        <button className="btn small danger" disabled={busy} onClick={() => send({ action: 'clear', person: name })}>
+          {busy ? 'Clearing…' : 'Clear display name'}
+        </button>
+        {msg && (
+          <p className={msg.ok ? 'small muted' : 'form-error'} role="status">
+            {msg.text}
+          </p>
+        )}
+      </div>
+    );
+  const typed = text.trim();
+  const left = DISPLAY_MAX - Array.from(typed).length;
+  return (
+    <div className="dn-field">
+      <h3 className="field-label">Display name</h3>
+      <p className="muted tiny">Any name you like. Your real name always shows next to it, so everyone knows it’s you.</p>
+      <div className="row gap dn-row">
+        <input
+          className="input"
+          value={text}
+          maxLength={DISPLAY_MAX * 4}
+          onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ' '))}
+          onKeyDown={(e) => e.key === 'Enter' && typed && typed !== had && send({ action: 'set', display: text })}
+          placeholder={name}
+          aria-label="Display name"
+        />
+        <button className="btn small primary" disabled={busy || !typed || typed === had || left < 0} onClick={() => send({ action: 'set', display: text })}>
+          {busy ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+      <p className={`tiny ${left < 0 ? 'form-error' : 'muted'}`}>
+        {typed ? (
+          <>
+            Shows as <b>{shownName(name, typed)}</b> · {left} left
+          </>
+        ) : (
+          `Up to ${DISPLAY_MAX} characters.`
+        )}{' '}
+        You can change it {DAILY_CHANGES} times a day.
+      </p>
+      {had && (
+        <button className="link-btn small" disabled={busy} onClick={() => send({ action: 'clear' })}>
+          Use my real name
+        </button>
+      )}
+      {msg && (
+        <p className={msg.ok ? 'small muted' : 'form-error'} role="status">
+          {msg.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
   // Looks switched off in Controls can't be changed here either.
   const { isOn } = useControls();
@@ -690,6 +777,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                 </div>
                 {tab === 'profile' && (
                   <>
+                    <DisplayNameField name={name} me={me} admin={!!actor.admin} />
                     {isOn('profilePictures') && (
                       <>
                         <h3 className="field-label">Picture</h3>

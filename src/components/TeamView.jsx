@@ -17,7 +17,7 @@ import {
 import { Overlay, PlusIcon } from './common.jsx';
 import { personId } from '../data/diff.js';
 import { todayISO } from '../milestones.js';
-import { Avatar, CloseIcon } from './common.jsx';
+import { Avatar, CloseIcon, PlainName } from './common.jsx';
 import { relTime, useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -226,7 +226,9 @@ function MemberChip({ p, onEdit, onPerson }) {
     <>
       <Avatar name={p.name} size={26} />
       <span>
-        <b>{p.name}</b>
+        <b>
+          <PlainName name={p.name} />
+        </b>
         {p.title && <small>{p.title}</small>}
       </span>
     </>
@@ -318,7 +320,7 @@ function InactiveSection({ people, activity, onEdit, onPerson, onKeep }) {
               </button>
               <div className="roster-who">
                 <button className="roster-name" onClick={() => onPerson?.(p.name)}>
-                  {p.name}
+                  <PlainName name={p.name} />
                 </button>
                 <span>{whyText(act)}</span>
               </div>
@@ -459,7 +461,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
             </button>
             <div className="roster-who">
               <button className="roster-name" onClick={() => onPerson?.(p.name)}>
-                {p.name}
+                <PlainName name={p.name} />
               </button>
               <span>
                 {p.title || 'Team member'} · {gradeLabel(p.grade)}

@@ -3,7 +3,7 @@ import { Icon } from './shell/icons.jsx';
 import { SUBTEAMS } from '../config.js';
 import { addDays, mondayOf, parseDay, toISO, todayISO } from '../milestones.js';
 import { firstName } from '../util.js';
-import { Avatar, AvatarStack, CloseIcon, Overlay, PlusIcon } from './common.jsx';
+import { Avatar, AvatarStack, CloseIcon, Overlay, PlainName, PlusIcon } from './common.jsx';
 import { CheckinCard, CheckinDialog, OffEditor, OffLine, SLOTS, scheduleText } from './Checkin.jsx';
 import NotebookExport from './NotebookExport.jsx';
 import { hoursLabel, hoursOf, msByPerson, msOf } from '../../functions/shared/hours.js';
@@ -1159,7 +1159,9 @@ export default function ShiftsView({
                 <li key={s.id}>
                   <Avatar name={s.person} size={30} />
                   <div className="grow">
-                    <b>{s.person}</b>
+                    <b>
+                      <PlainName name={s.person} />
+                    </b>
                     <span className="muted small block">
                       since {clock(s.start)}
                       {s.subteam ? ` · ${s.subteam}` : ''}
@@ -1351,7 +1353,9 @@ export default function ShiftsView({
             <li key={name} className={name === me ? 'me' : ''}>
               <span className="rank">{ms ? i + 1 : '–'}</span>
               <Avatar name={name} size={24} />
-              <span className="shift-name">{name}</span>
+              <span className="shift-name">
+                <PlainName name={name} />
+              </span>
               <span className="shift-bar">
                 <span style={{ width: `${Math.min(100, (ms / barMax) * 100)}%` }} />
               </span>

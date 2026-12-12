@@ -4,7 +4,8 @@ import { SUBTEAMS, SUBTEAM_COLORS } from '../../config.js';
 import { useControls } from '../../controls.js';
 import { preparePhoto } from '../../util.js';
 import { getDraft, setDraft } from '../../drafts.js';
-import { Avatar, CloseIcon, PlusIcon, StatusDot, usePeople } from '../common.jsx';
+import { Avatar, CloseIcon, PlainName, PlusIcon, StatusDot, usePeople } from '../common.jsx';
+import { nameMatches } from '../../../functions/shared/displayNames.js';
 import { prefixLines, wrapSelection } from './format.jsx';
 import { emojiList, loadEmoji, rememberEmoji, searchEmoji } from './emoji.js';
 import { EmojiPicker, GifPicker, PollDialog, StandupDialog, StickerPicker } from './Pickers.jsx';
@@ -189,8 +190,9 @@ export default function Composer({
               count: subteamMembers(s).filter((n) => n !== actor.name).length,
               cmd: !!groupsOk,
             }));
-      // Not yourself; in a DM, only the people in it.
-      const names = (isDm && members ? members : roster).filter((n) => n !== actor.name && matches(n));
+      // Not yourself; in a DM, only the people in it. A display name matches
+      // too (3.12), but what goes in is always the real name.
+      const names = (isDm && members ? members : roster).filter((n) => n !== actor.name && (matches(n) || nameMatches(q, '', people?.displayOf?.(n))));
       const ppl = names.map((n) => ({ type: 'person', key: `p-${n}`, insert: `@${n}`, name: n }));
       // With nothing typed yet, people come first so subteams don't crowd them out.
       return [...out, ...(q ? [...roles, ...ppl] : [...ppl.slice(0, 5), ...roles])].slice(0, 8);
@@ -205,7 +207,7 @@ export default function Composer({
     const std = searchEmoji(q, 8).map((e) => ({ type: 'emoji', key: e.char, insert: e.char, char: e.char, code: e.code }));
     return [...team, ...std].slice(0, 8);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggest, roster, members, tasks, teamEmoji, isManager, isDm, emojiReady, text.split(/\s/)[0]]);
+  }, [suggest, roster, members, tasks, teamEmoji, isManager, isDm, emojiReady, text.split(/\s/)[0], people]);
 
   const onChange = (e) => {
     const value = e.target.value;
@@ -559,7 +561,7 @@ export default function Composer({
                 )}
                 {o.type === 'person' && (
                   <>
-                    <Avatar name={o.name} size={22} showOnline /> {o.name}
+                    <Avatar name={o.name} size={22} showOnline /> <PlainName name={o.name} />
                   </>
                 )}
                 {o.type === 'everyone' && (

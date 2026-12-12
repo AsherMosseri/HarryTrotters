@@ -159,13 +159,47 @@ export function Overlay({ children }) {
   return typeof document === 'undefined' ? children : createPortal(children, document.body);
 }
 
-export function DisplayName({ name: saved, className = '', as: Tag = 'span', ...rest }) {
+// A person's name as everyone sees it. With a display name (3.12,
+// shared/displayNames.js) it's the display name in their name style, and
+// their real name right after it, smaller and grey: "Display (Real Name)".
+// The real name is never left out. Plain text (titles, labels, aria) uses
+// nameLabel / people.labelOf instead.
+export function DisplayName({ name: saved, className = '', as: Tag = 'span', real = true, ...rest }) {
   const people = usePeople();
   const name = people?.rename ? people.rename(saved || '') : saved;
+  const display = people?.displayOf?.(name) || '';
+  if (!display)
+    return (
+      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, name, className)} {...rest}>
+        {name}
+      </Tag>
+    );
   return (
-    <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, name, className)} {...rest}>
-      {name}
-    </Tag>
+    <span className="dn-pair" title={`${display} (${name})`}>
+      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, display, className)} {...rest} aria-label={`${display} (${name})`}>
+        {display}
+      </Tag>
+      {real && <RealName name={name} />}
+    </span>
+  );
+}
+// The real name beside a display name: smaller and grey, in brackets.
+export function RealName({ name }) {
+  return <span className="real-name">({name})</span>;
+}
+// A name with its display name, as plain text: "Display (Real Name)", or the name.
+export const nameLabel = (people, name) => (people?.labelOf ? people.labelOf(name) : people?.rename ? people.rename(name || '') : name || '');
+// A name for a list row: the display name (or the name) and, when there's a
+// display name, the real one beside it in grey. No name style.
+export function PlainName({ name: saved }) {
+  const people = usePeople();
+  const name = people?.rename ? people.rename(saved || '') : saved || '';
+  const display = people?.displayOf?.(name) || '';
+  if (!display) return name;
+  return (
+    <>
+      {display} <RealName name={name} />
+    </>
   );
 }
 

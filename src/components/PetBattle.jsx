@@ -6,7 +6,7 @@ import { useControls } from '../controls.js';
 import { useMarket } from '../market.js';
 import { askBattle, battleArgs } from '../battles.js';
 import { useEscape } from '../util.js';
-import { CloseIcon, Overlay } from './common.jsx';
+import { CloseIcon, Overlay, usePeople } from './common.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -214,7 +214,10 @@ export function BattleBoard({ me }) {
               {e && <BattlePet owner={r.owner} side={{ born: r.born, name: e.pet.name, species: e.pet.species, level: e.st.level, gear: e.pet.gear }} size={26} />}
             </span>
             <span className="pg-board-name">
-              {e?.pet.name || r.name} <span className="muted tiny">{first(r.owner)}</span>
+              {e?.pet.name || r.name}{' '}
+              <span className="muted tiny">
+                <OwnerName name={r.owner} />
+              </span>
             </span>
             <span className="pg-board-val mono" title={`${r.w} wins, ${r.l} losses, ${r.d} draws`}>
               {r.w}–{r.l}
@@ -225,4 +228,12 @@ export function BattleBoard({ me }) {
       })}
     </ol>
   );
+}
+
+// An owner's first name, or their display name with it (3.12).
+function OwnerName({ name }) {
+  const people = usePeople();
+  const display = people?.displayOf?.(name) || '';
+  const firstName = String(name || '').split(' ')[0];
+  return display ? `${display} (${firstName})` : firstName;
 }

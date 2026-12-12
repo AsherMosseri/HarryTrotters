@@ -6301,3 +6301,14 @@ button.cb-sq { cursor: pointer; }
   100% { opacity: 0; transform: translate(-50%, -6px); }
 }
 @media (prefers-reduced-motion: reduce) { .xp-pop { animation: none; } }
+
+/* Display names (3.12): the real name beside a display name, smaller and grey, never hidden. */
+.dn-pair { display: inline-flex; align-items: baseline; gap: 4px; min-width: 0; max-width: 100%; flex-wrap: wrap; row-gap: 0; }
+.dn-pair > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.real-name { color: var(--muted); font-size: 0.82em; font-weight: 500; white-space: nowrap; letter-spacing: 0; font-style: normal; }
+.pc-name-pair { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; line-height: 1.2; }
+.pc-name-pair .real-name { font-size: 15px; }
+.dn-field { display: grid; gap: 6px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.dn-field .field-label { margin-top: 0; }
+.dn-row { flex-wrap: nowrap; }
+.dn-row .input { flex: 1; min-width: 0; }

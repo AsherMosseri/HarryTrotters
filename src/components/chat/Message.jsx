@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { personId } from '../../data/diff.js';
 import { CommandCard, Trotbot } from './Commands.jsx';
-import { AutoTextarea, Avatar, DisplayName, Overlay, StatusDot, usePeople } from '../common.jsx';
+import { AutoTextarea, Avatar, DisplayName, Overlay, RealName, StatusDot, usePeople } from '../common.jsx';
 import { borderProps } from '../../borders.js';
 import { isJumbo, renderRich } from './format.jsx';
 import { EmojiPicker, PollDialog, QUICK_MAX } from './Pickers.jsx';
@@ -797,7 +797,7 @@ export default function Message({
               <div className={`msg-text${jumbo ? ' jumbo' : ''}${m.cmd ? ' msg-me' : ''} ${frame.className}`} style={frame.style}>
                 {m.cmd ? (
                   <em>
-                    <b className="me-name">{(m.by || '').split(' ')[0]}</b> {renderRich(m.text, ctx)}
+                    <MeName name={m.by} /> {renderRich(m.text, ctx)}
                   </em>
                 ) : (
                   renderRich(m.text, ctx)
@@ -1058,5 +1058,20 @@ export default function Message({
         />
       )}
     </div>
+  );
+}
+
+// The name on a /me line: their first name, or their display name with the
+// real first name beside it (3.12).
+function MeName({ name }) {
+  const people = usePeople();
+  const real = people?.rename ? people.rename(name || '') : name || '';
+  const display = people?.displayOf?.(real) || '';
+  const firstName = real.split(' ')[0];
+  if (!display) return <b className="me-name">{firstName}</b>;
+  return (
+    <>
+      <b className="me-name">{display}</b> <RealName name={firstName} />
+    </>
   );
 }

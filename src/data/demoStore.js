@@ -35,6 +35,7 @@ import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
 import { cleanRun, feedXp, gameXp, withXp, xpPay } from '../../functions/shared/petxp.js';
+import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
@@ -4269,6 +4270,21 @@ export const demoStore = {
 
   subscribeProfiles(cb) {
     return listen(() => cb([...(state.profiles || [])]));
+  },
+  // Display names (3.12): the same checks as functions/names.js, on the demo's own docs.
+  subscribeDisplayNames(cb) {
+    return listen(() => cb([...(state.displayNames || [])]));
+  },
+  async displayName(req = {}, actor) {
+    const me = actor.name;
+    const target = req.action === 'clear' && req.person ? demoNames().find((n) => sameName(n, cleanName(String(req.person)))) || cleanName(String(req.person)) : me;
+    const docs = state.displayNames || [];
+    const had = docs.find((d) => d.name === target) || null;
+    const r = displayChange(req.action, req, { me, target, admin: !!actor.admin, doc: had, others: demoNames(), now: Date.now() });
+    if (r.note) return r;
+    if (r.doc) state.displayNames = [...docs.filter((d) => d.name !== target), { id: personId(target), ...r.doc }];
+    commit();
+    return { ok: true, display: r.doc ? r.doc.display : had?.display || '', changed: !r.same };
   },
   async saveProfile(name, patch) {
     const id = personId(name);

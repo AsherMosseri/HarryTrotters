@@ -73,6 +73,7 @@ import { channelFunctions } from './channels.js';
 import { loanFunctions } from './loans.js';
 import { coinRequestFunctions } from './coinRequests.js';
 import { buddyFunctions } from './buddy.js';
+import { nameFunctions } from './names.js';
 import { buddyBlocks, lockNote } from './shared/buddy.js';
 import { moveArcadeFunctions } from './moveArcade.js';
 import { apiFunction } from './api.js';
@@ -1377,6 +1378,9 @@ export const { loanRequest, loanRespond, loanRepay, loanManage, loanTick, loanRe
 // casino games. buddies.lockOf(name) is the lock play checks.
 const buddies = buddyFunctions({ db, coinData, notify, owner: REQUESTS_TO });
 export const { buddy } = buddies;
+
+// Display names (functions/names.js, 3.12): "Display (Real Name)"; written only here.
+export const { displayName } = nameFunctions({ db, renamer, personId, notify });
 
 // Pets can die (functions/petdeath.js, 3.3): petCare checks every pet a
 // few times a day; its callable actions ride on `pet` below.
@@ -2926,4 +2930,5 @@ export const api = apiFunction({
   claimBingo,
   predict,
   channelRequest,
+  displayName,
 });

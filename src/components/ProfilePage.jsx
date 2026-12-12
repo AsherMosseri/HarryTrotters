@@ -5,7 +5,7 @@ import { SUBTEAM_COLORS, gradeLabel } from '../config.js';
 import { activeStatus } from '../people.js';
 import { borderProps } from '../borders.js';
 import { fullTime, relTime, useEscape, useMedia } from '../util.js';
-import { Avatar, CloseIcon, DisplayName, Overlay, StatusDot, usePeople } from './common.jsx';
+import { Avatar, CloseIcon, DisplayName, Overlay, RealName, StatusDot, usePeople } from './common.jsx';
 import { ProfileEffect, SubteamBadges, SubteamIcon } from './People.jsx';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
@@ -148,7 +148,13 @@ export default function ProfilePage({
             </div>
             <div className="pp-panel">
               <div className="pp-title">
-                <h2 {...nameProps(profile, info.color, name, 'pp-name')}>{name}</h2>
+                {people?.displayOf?.(name) ? (
+                  <h2 className="pc-name-pair">
+                    <span {...nameProps(profile, info.color, people.displayOf(name), 'pp-name')}>{people.displayOf(name)}</span> <RealName name={name} />
+                  </h2>
+                ) : (
+                  <h2 {...nameProps(profile, info.color, name, 'pp-name')}>{name}</h2>
+                )}
                 <SubteamBadges subteams={info.subteams} className="pp-badges" />
               </div>
               <p className="pc-sub">

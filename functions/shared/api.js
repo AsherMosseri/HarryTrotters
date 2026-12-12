@@ -44,4 +44,5 @@ export const API_FNS = [
   'claimBingo',
   'predict',
   'channelRequest',
+  'displayName',
 ];

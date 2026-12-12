@@ -1,5 +1,5 @@
 import { useContext, useRef } from 'react';
-import { Avatar, usePeople } from '../common.jsx';
+import { Avatar, PlainName, usePeople } from '../common.jsx';
 import robot from '../../assets/robot-dance.webp';
 import { Icon } from './icons.jsx';
 import { STATUSES } from '../../config.js';
@@ -493,7 +493,9 @@ function UsualToday({
                     <li key={s.id}>
                       <button className="p-row" onClick={() => onPerson(s.person)}>
                         <Avatar name={s.person} size={26} showOnline />
-                        <span className="grow">{s.person}</span>
+                        <span className="grow">
+                          <PlainName name={s.person} />
+                        </span>
                         <span className="p-since mono">{timeOf(s.start)}</span>
                       </button>
                     </li>

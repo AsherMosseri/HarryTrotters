@@ -816,6 +816,13 @@ service cloud.firestore {
 
     // Profiles: picture, status, and notification settings. Your own (by the
     // name you joined with), or anyone's for team management.
+    // Display names (3.12, functions/names.js): everyone reads them; only the
+    // server writes them (checked, rate-limited; team management can clear one).
+    match /displayNames/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
+
     match /profiles/{id} {
       allow read: if isMember();
       allow create: if isMember() && (isManager() || isMe(request.resource.data.name));
