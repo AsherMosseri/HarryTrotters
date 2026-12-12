@@ -8,6 +8,7 @@ import { secureRandom } from './rng.js';
 import { capWin, keepRecent, weekAfter } from './coins.js';
 import { amountTip, parseAmount } from './amount.js';
 import { coinsText } from './coinText.js';
+import { BOARD_GAMES } from './boards.js';
 
 export const TICKET = 5; // lottery ticket price
 export const MINUTE = 60000;
@@ -17,7 +18,7 @@ export const ECONOMY = ['daily', 'work', 'beg', 'rob'];
 // Controls, "Casino and games during shifts" off (id casinoOnShift): someone
 // clocked in can't start, accept or join these until their shift ends (games
 // already going can be finished).
-export const SHIFT_GAMES = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess'];
+export const SHIFT_GAMES = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess', ...BOARD_GAMES, 'empire'];
 export const shiftLocked = (game) => CASINO.includes(game) || SHIFT_GAMES.includes(game);
 export const SHIFT_NOTE = ['🎰 No casino or games on shift.', 'They open again when your shift ends.'];
 // Commands only the server may post (the rules refuse them from phones).
@@ -38,6 +39,9 @@ export const SERVER_COMMANDS = [
   'minesweep',
   'battle',
   'chess',
+  ...BOARD_GAMES,
+  'empire',
+  'tourney',
 ];
 
 const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));

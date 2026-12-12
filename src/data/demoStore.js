@@ -2936,6 +2936,8 @@ export const demoStore = {
       // A chess game with a bet: not while coins are off (like the server).
       if (String(move) === 'accept' && c.name === 'chess' && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
         return note('🪙 Jackson coins are off right now.', 'A chess game with a bet can’t start while they’re off.');
+      if (String(move) === 'accept' && arcade.BOARD_GAMES.includes(c.name) && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
+        return note('🪙 Jackson coins are off right now.', 'A game with a bet can’t start while they’re off.');
       // Controls: Casino and games during shifts off: no accepting or joining while clocked in.
       if (
         (move === 'accept' || move === 'join') &&
