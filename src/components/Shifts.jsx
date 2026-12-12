@@ -13,6 +13,9 @@ import { seasonStats, versusLastWeek } from '../../functions/shared/stats.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { useFlip } from '../motion.js';
+import { autoLabel, slotEndOf, stayLaterChoices } from '../../functions/shared/autoshift.js';
+import { locBadge } from '../../functions/shared/labspot.js';
+import { LabCheckLine, LabSpotDialog } from './LabCheck.jsx';
 
 const MIN = 60000;
 const HOUR = 60 * MIN;
@@ -76,7 +79,11 @@ function TaskPicks({ tasks, value, onChange }) {
 
 // The ⏱ in the top bar: one tap starts a shift; while running it shows the
 // time, and tapping opens this panel to fix the start, add notes, or end it.
-export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, onEnd, onCancel, onOpenTab }) {
+// An auto shift (from the lab check-in, shared/autoshift.js) shows when it
+// ends, with Stay later (+10 / +20 min, never past latestEnd) and, in its
+// first 15 minutes, "Not going after all". labCheck: the lab location check
+// ({ check, checking, onCheck }) when it's on.
+export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, onEnd, onCancel, onNotGoing, onOpenTab, labCheck }) {
   const now = useNow(shift ? 15000 : 60000);
   const box = useRef(null);
   const [note, setNote] = useState('');
@@ -127,27 +134,35 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
       {open && (
         <div className="shift-pop" role="dialog" aria-label="Your shift">
           <div className="shift-pop-head">
-            <b>On shift since {clock(shift.start)}</b>
-            <span className="muted small">{timer(now - shift.start)} so far</span>
+            <b>{shift.auto ? `${autoLabel(shift)} · ends ${clock(shift.plannedEnd)}` : `On shift since ${clock(shift.start)}`}</b>
+            <span className="muted small">
+              {shift.auto ? `Since ${clock(shift.start)} · ` : ''}
+              {timer(now - shift.start)} so far
+            </span>
           </div>
-          <div className="shift-earlier">
-            <span className="muted small">Started earlier?</span>
-            {[15, 30, 60].map((m) => (
-              <button key={m} className="chip" onClick={() => moveStart(shift.start - m * MIN)}>
-                −{m < 60 ? `${m} min` : '1 h'}
-              </button>
-            ))}
-            <input
-              type="time"
-              className="input shift-time"
-              value={at}
-              aria-label="Started at"
-              onChange={(e) => {
-                setAt(e.target.value);
-                if (e.target.value) moveStart(startFromTime(e.target.value, now));
-              }}
-            />
-          </div>
+          {labCheck && <LabCheckLine {...labCheck} />}
+          {shift.auto ? (
+            <StayLater shift={shift} now={now} onPick={(at) => onUpdate({ plannedEnd: at })} />
+          ) : (
+            <div className="shift-earlier">
+              <span className="muted small">Started earlier?</span>
+              {[15, 30, 60].map((m) => (
+                <button key={m} className="chip" onClick={() => moveStart(shift.start - m * MIN)}>
+                  −{m < 60 ? `${m} min` : '1 h'}
+                </button>
+              ))}
+              <input
+                type="time"
+                className="input shift-time"
+                value={at}
+                aria-label="Started at"
+                onChange={(e) => {
+                  setAt(e.target.value);
+                  if (e.target.value) moveStart(startFromTime(e.target.value, now));
+                }}
+              />
+            </div>
+          )}
           <textarea
             className="input"
             rows={2}
@@ -188,7 +203,7 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
               setOpen(false);
             }}
           >
-            End shift now
+            {shift.auto ? 'End now' : 'End shift now'}
           </button>
           <div className="row gap">
             <button className="link-btn small" onClick={onOpenTab}>
@@ -196,12 +211,41 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
             </button>
             <span className="spacer" />
             {now - shift.start < CANCEL_WITHIN && (
-              <button className="link-btn small danger" onClick={onCancel}>
-                Cancel shift
+              <button className="link-btn small danger" onClick={shift.auto && onNotGoing ? onNotGoing : onCancel}>
+                {shift.auto ? 'Not going after all' : 'Cancel shift'}
               </button>
             )}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+// Stay later on an auto shift: +10 or +20 minutes past the time's end (never
+// past latestEnd, the rules check it too), or back to the usual end.
+export function StayLater({ shift, now, onPick }) {
+  const usual = slotEndOf(shift);
+  if (!(now < shift.latestEnd)) return null;
+  return (
+    <div className="shift-earlier stay-later" role="group" aria-label="Stay later">
+      <span className="muted small">Stay later?</span>
+      {stayLaterChoices(shift).map(({ min, at }) => (
+        <button
+          key={min}
+          className={`chip${shift.plannedEnd === at ? ' on' : ''}`}
+          aria-pressed={shift.plannedEnd === at}
+          aria-label={`Stay ${min} minutes later, until ${clock(at)}`}
+          disabled={at < now}
+          onClick={() => shift.plannedEnd !== at && onPick(at)}
+        >
+          +{min} min
+        </button>
+      ))}
+      {shift.plannedEnd > usual && usual > now && (
+        <button className="link-btn small" onClick={() => onPick(usual)}>
+          Back to {clock(usual)}
+        </button>
       )}
     </div>
   );
@@ -977,6 +1021,16 @@ export default function ShiftsView({
   edits = [],
   runs = [],
   milestones = [],
+  // Auto shifts' times (settings/team.autoShiftTimes, shared/autoshift.js).
+  autoTimes,
+  // The lab location check: settings/team.locCheck, every shift's check
+  // (team management, Map shiftId → doc), and yours ({ check, checking, onCheck }).
+  locCheck = null,
+  shiftLocs = null,
+  labCheck = null,
+  myShift = null,
+  // Notifications about your shifts on (profile notify.shifts isn't 'none').
+  shiftNotes = true,
 }) {
   const now = useNow(30000);
   const isManager = actor.admin;
@@ -1024,6 +1078,8 @@ export default function ShiftsView({
     [requests],
   );
   const editsFor = (id) => edits.filter((e) => e.shiftId === id);
+  // Team management's location flag for a shift ('' for none, shared/labspot.js).
+  const badgeOf = (s) => (shiftLocs ? locBadge(s, shiftLocs.get(s.id) || null, locCheck) : '');
 
   // Team management: anything, each change to the times recorded. Everyone
   // else, on their own finished shifts: shorter saves right away (recorded),
@@ -1080,6 +1136,11 @@ export default function ShiftsView({
             Lab check-in
           </button>
         )}
+        {isManager && (
+          <button className="btn" onClick={() => setDialog('labspot')}>
+            Lab location
+          </button>
+        )}
         {mine ? (
           <button className="btn primary" onClick={onOpenMine}>
             End my shift
@@ -1091,6 +1152,14 @@ export default function ShiftsView({
         )}
       </div>
 
+      {labCheck && myShift && (
+        <section className="chart-card labcheck-card" aria-label="Check in at the lab">
+          <div className="shift-sec-head">
+            <h2>{myShift.auto ? `${autoLabel(myShift)} · ends ${clock(myShift.plannedEnd)}` : `On shift since ${clock(myShift.start)}`}</h2>
+          </div>
+          <LabCheckLine {...labCheck} />
+        </section>
+      )}
       {checkinSchedule?.on && (
         <ScheduleLine
           schedule={checkinSchedule}
@@ -1107,6 +1176,7 @@ export default function ShiftsView({
           roster={roster}
           inactive={inactive}
           gradeOf={gradeOf}
+          autoTimes={autoTimes}
           me={me}
           isManager={isManager}
           rename={rename}
@@ -1164,9 +1234,11 @@ export default function ShiftsView({
                     </b>
                     <span className="muted small block">
                       since {clock(s.start)}
+                      {s.auto ? ` · ${autoLabel(s).toLowerCase()}, ends ${clock(s.plannedEnd)}` : ''}
                       {s.subteam ? ` · ${s.subteam}` : ''}
                       {s.note ? ` · ${s.note}` : ''}
                     </span>
+                    {isManager && badgeOf(s) && <span className="shift-badge loc">{badgeOf(s)}</span>}
                   </div>
                   <span className="shift-elapsed">{timer(now - s.start)}</span>
                   {s.person === me ? (
@@ -1412,6 +1484,12 @@ export default function ShiftsView({
                           auto-ended
                         </span>
                       )}
+                      {s.auto && (
+                        <span className="shift-badge" title="Started from the lab check-in">
+                          {s.auto === 'after' ? 'after school' : 'lunch'}
+                        </span>
+                      )}
+                      {isManager && badgeOf(s) && <span className="shift-badge loc">{badgeOf(s)}</span>}
                       {pendingFor.has(s.id) && <span className="shift-badge wait">waiting for approval</span>}
                       {s.editedAt && (
                         <span className="muted tiny shift-edited">
@@ -1457,6 +1535,19 @@ export default function ShiftsView({
 
       {isManager && <ShiftChanges edits={edits} rename={rename} />}
 
+      <label className="shift-notes-toggle">
+        <input
+          type="checkbox"
+          checked={shiftNotes}
+          onChange={(e) => api.saveProfile(me, { notify: { shifts: e.target.checked ? 'all' : 'none' } })}
+        />
+        <span>
+          Shift notifications
+          <span className="muted small block">When a shift of yours starts, a few minutes before it ends, and to check in at the lab.</span>
+        </span>
+      </label>
+      {dialog === 'labspot' && <LabSpotDialog locCheck={locCheck} call={api.labLocation} onClose={() => setDialog(null)} />}
+
       {dialog === 'clockin' && (
         <ClockInDialog
           roster={roster}
@@ -1483,7 +1574,9 @@ export default function ShiftsView({
       {dialog === 'checkin' && (
         <CheckinDialog
           schedule={checkinSchedule}
+          autoTimes={autoTimes}
           onClose={() => setDialog(null)}
+          onTimes={(times) => api.saveSettings({ autoShiftTimes: times })}
           onDone={async (data) => {
             await api.addCheckin(data);
             setDialog(null);

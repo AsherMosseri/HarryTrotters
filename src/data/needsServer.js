@@ -44,6 +44,7 @@ export const SERVER_CALLS = [
   'coinCheck',
   'funGame',
   'submitTournamentScore',
+  'labLocation',
 ];
 export const COIN_WRITES = ['addCoinTx', 'deleteCoinTx'];
 export const FILE_CALLS = [

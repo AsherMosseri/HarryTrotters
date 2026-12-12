@@ -40,6 +40,9 @@ export const PET_ANCHORS = {
   starmole: { head: { x: 32, y: 29, r: 15.8 }, eyes: { x: 32, y: 26.6, gap: 13.6 }, neck: { x: 32, y: 44.5, w: 26 }, body: { x: 32, y: 47.4, rx: 15.2, ry: 10.8, top: 43.2, hem: 53.8 } },
   // The topknot puffs up to about y 11, so hats ride 1.5 up.
   goldendoodle: { head: { x: 32, y: 28.6, r: 16.4 }, eyes: { x: 32, y: 27, gap: 14.8 }, neck: { x: 32, y: 44.5, w: 26 }, up: 1.5, body: { x: 32, y: 47, rx: 15, ry: 11.2, top: 43, hem: 53.4 } },
+  // A round, wide head; the ears poke up to about y 10, so hats ride 1.5 up.
+  // The body is the widest of all (a chubby barrel).
+  pig: { head: { x: 32, y: 29, r: 16.8 }, eyes: { x: 32, y: 25.8, gap: 15.6 }, neck: { x: 32, y: 44.5, w: 27 }, up: 1.5, body: { x: 32, y: 46.4, rx: 18.4, ry: 11, top: 43.2, hem: 54 } },
 };
 
 // How PetArt places the figure per stage. `s` scales the whole figure about

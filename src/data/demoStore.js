@@ -31,6 +31,9 @@ import * as mines from '../../functions/shared/minesweeper.js';
 const MINE_LEVELS = mines.LEVELS;
 import { attemptSeed, newSeed, secureRandom } from '../../functions/shared/rng.js';
 import { asksOn, scheduledCheckinFields } from '../../functions/shared/checkin.js';
+import { autoEnds, autoLabel, autoShiftDoc, autoWord, endReminders, planAutoShifts } from '../../functions/shared/autoshift.js';
+import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from '../../functions/shared/labspot.js';
+import { DEFAULT_GRADE, GRADE_DEFAULTS } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
@@ -816,6 +819,13 @@ try {
   state = seed();
 }
 if (!state.marketSeeded) seedMarket();
+// The lab location check: a made-up spot in the ocean (never the real lab),
+// set but switched off, so team management can try it.
+if (!state.labSpotSeeded) {
+  state.labSpot = { lat: 30.5, lng: -70.25 };
+  state.settings = { ...(state.settings || {}), locCheck: { on: false, set: true, radius: 75, since: 0 } };
+  state.labSpotSeeded = 1;
+}
 if (!state.scoutSeeded) seedScout();
 if (!state.petsFamilySeeded) seedPetFamily();
 // Someone new waiting for team management to let them in (Roster, Today).
@@ -1476,6 +1486,25 @@ if (!state.pets32Seeded) {
     ];
   state.pets32Seeded = 1;
 }
+// The pig: a second pet for Cooper (he asked for it), round and pink.
+if (!state.pigSeeded) {
+  const waffles = (state.pets || []).find((p) => p.person === 'Cooper Mlezcko');
+  if (waffles && !waffles.extra) {
+    const fed = Date.now() - 86400000;
+    waffles.extra = {
+      species: 'pig',
+      name: 'Pudding',
+      adoptedAt: Date.now() - 2 * 86400000,
+      food: { v: 95, at: fed },
+      fun: { v: 80, at: fed },
+      inChat: true,
+      cared: 1,
+      gear: { head: '', face: '', neck: '', body: '', extra: '', palette: '' },
+      babyBorn: false,
+    };
+  }
+  state.pigSeeded = 1;
+}
 // Pets can die (demoPetDeath.js): its samples, then the same check the
 // server runs, as of now (and every minute while the pets are shown).
 const petDeath = demoPetDeath({ get: () => state, commit: () => commit(), uid });
@@ -1582,6 +1611,129 @@ function demoScheduledCheckin() {
   ];
   commit();
 }
+// Auto shifts and the lab location check (functions/autoshift.js), run by
+// the demo every 15 seconds while the app is open: shifts start for Yes
+// answers at the time's start, end at their planned end, and the check-in
+// pushes land in the bell. The demo's lab spot is made up (labSpot below).
+const clockText = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+let autoTimer = null;
+function demoAutoShifts() {
+  if (!autoTimer && typeof setInterval === 'function') autoTimer = setInterval(demoAutoShifts, 15000);
+  const now = Date.now();
+  const day = teamDay(now);
+  const tell = (to, title, body, open) => {
+    state.inbox = [{ id: uid(), type: 'shift', title, body, open, at: now, read: false, to }, ...(state.inbox || [])];
+  };
+  const loc = state.settings?.locCheck || {};
+  const locOn = !!(loc.on && loc.set);
+  let changed = false;
+  const ends = new Map(autoEnds(state.shifts || [], now).map((e) => [e.id, e.end]));
+  const remind = new Set(endReminders(state.shifts || [], now).map((s) => s.id));
+  if (ends.size || remind.size) {
+    changed = true;
+    state.shifts = (state.shifts || []).map((s) => {
+      if (ends.has(s.id)) {
+        life.shiftEnded(s.person);
+        return { ...s, end: ends.get(s.id), autoEndedAt: now };
+      }
+      if (remind.has(s.id)) {
+        tell(s.person, `${autoLabel(s)} ends at ${clockText(s.plannedEnd)}`, s.plannedEnd < s.latestEnd ? 'Staying later? Tap to add a few minutes.' : 'It ends by itself.', 'shift:end');
+        return { ...s, endReminded: true };
+      }
+      return s;
+    });
+  }
+  if (!(state.controls?.off || []).includes('checkins')) {
+    const made = new Set(state.autoShiftLog || []);
+    const grades = Object.fromEntries((state.roles || []).map((r) => [r.id, r.grade]));
+    const plans = planAutoShifts({
+      day,
+      now,
+      checkins: state.checkins || [],
+      times: state.settings?.autoShiftTimes,
+      gradeOf: (n) => grades[personId(n)] || GRADE_DEFAULTS[n] || DEFAULT_GRADE,
+      shifts: state.shifts || [],
+      made,
+    });
+    for (const p of plans) {
+      changed = true;
+      state.shifts = [...(state.shifts || []), { id: p.id, ...autoShiftDoc({ ...p, day }, now), ...(locOn && { locAsked: true }) }];
+      state.autoShiftLog = [...(state.autoShiftLog || []), p.id].slice(-300);
+      if (locOn) tell(p.person, `${autoLabel({ auto: p.slot })} started. Are you at the lab?`, 'Tap to check in.', 'shift:check');
+      else tell(p.person, `Your ${autoWord({ auto: p.slot })} shift started`, `Ends at ${clockText(p.end)}. You can end it early or stay up to 20 minutes later.`, 'shift:end');
+    }
+  }
+  if (locOn) {
+    const checked = state.shiftLocs || {};
+    state.shifts = (state.shifts || []).map((s) => {
+      if (s.end != null || checked[s.id]) return s;
+      const began = Math.max(s.start || 0, s.at || 0);
+      if (!(began >= (loc.since || Infinity))) return s;
+      const ask = !s.locAsked && now - began <= 30 * 60000;
+      const rem = !s.locReminded && now - began >= 10 * 60000 && now - began <= 2 * 3600000;
+      if (!ask && !rem) return s;
+      changed = true;
+      tell(s.person, ask ? `${s.auto ? autoLabel(s) : 'Shift'} started. Are you at the lab?` : 'Still need to check in at the lab', 'Tap to check in.', 'shift:check');
+      return { ...s, locAsked: true, ...(rem && { locReminded: true }) };
+    });
+  }
+  if (changed) commit();
+}
+// The labLocation callable (functions/autoshift.js), on the demo's docs.
+function demoLabLocation(input, actor) {
+  const now = Date.now();
+  const me = actor.name;
+  const loc = state.settings?.locCheck || {};
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  const point = { lat: num(input?.lat), lng: num(input?.lng) };
+  const acc = num(input?.acc);
+  const fail = (title) => ({ ok: false, note: { title, body: '' } });
+  const setLoc = (patch) => {
+    state.settings = { ...(state.settings || {}), locCheck: { ...loc, ...patch } };
+    commit();
+  };
+  if (input?.action === 'check') {
+    if (!loc.on || !loc.set) return { ok: false, off: true };
+    const shift = (state.shifts || []).find((s) => s.id === input.shiftId);
+    if (!shift || shift.person !== me) return fail('That shift isn’t yours.');
+    if (shift.end != null) return fail('That shift already ended.');
+    const prev = (state.shiftLocs || {})[shift.id] || null;
+    const tries = (prev?.tries || 0) + 1;
+    if (tries > CHECKS_PER_SHIFT) return { ok: true, result: prev.result, limited: true };
+    const rec = checkRecord({ spot: state.labSpot, point, acc, denied: input.denied === true, radius: loc.radius, now });
+    const keep = better(rec.result, prev?.result);
+    state.shiftLocs = { ...(state.shiftLocs || {}), [shift.id]: keep ? { ...rec, id: shift.id, person: shift.person, shiftId: shift.id, start: shift.start, tries } : { ...prev, tries } };
+    commit();
+    return { ok: true, result: keep ? rec.result : prev.result };
+  }
+  if (!actor.admin) return fail('Only team management can do that.');
+  if (input?.action === 'test') {
+    if (!validPoint(state.labSpot)) return fail('Set the lab’s location first.');
+    if (!validPoint(point)) return fail('Couldn’t read your location.');
+    const rec = checkRecord({ spot: state.labSpot, point, acc, radius: loc.radius, now });
+    return { ok: true, dist: rec.dist, acc: rec.acc, result: rec.result, radius: cleanRadius(loc.radius ?? RADIUS_DEFAULT) };
+  }
+  if (input?.action === 'set') {
+    if (!validPoint(point)) return fail('Those coordinates aren’t right. Use “lat, lng”, like 12.3, -45.6.');
+    const radius = cleanRadius(input.radius ?? loc.radius ?? RADIUS_DEFAULT);
+    state.labSpot = { lat: point.lat, lng: point.lng };
+    setLoc({ set: true, radius, setBy: me, setAt: now, on: !!loc.on, since: loc.since || 0 });
+    return { ok: true, radius, ...(Number.isFinite(acc) && { acc: Math.round(acc) }) };
+  }
+  if (input?.action === 'radius') {
+    const radius = cleanRadius(input.radius);
+    setLoc({ radius });
+    return { ok: true, radius };
+  }
+  if (input?.action === 'on') {
+    const on = input.on === true;
+    if (on && !loc.set) return fail('Set the lab’s location first.');
+    setLoc({ radius: cleanRadius(loc.radius ?? RADIUS_DEFAULT), on, since: on ? (loc.on ? loc.since : now) : loc.since || 0 });
+    return { ok: true, on };
+  }
+  return fail('Unknown action.');
+}
+
 const clockMs = (hhmm) => {
   const [h, m] = String(hhmm || '00:00').split(':').map(Number);
   return ((h || 0) * 60 + (m || 0)) * 60000;
@@ -4414,7 +4566,17 @@ export const demoStore = {
     commit();
   },
   subscribeShifts(cb) {
+    demoAutoShifts();
     return listen(() => cb([...(state.shifts || [])]));
+  },
+  async labLocation(req, actor) {
+    return demoLabLocation(req || {}, actor);
+  },
+  subscribeShiftLoc(shiftId, cb) {
+    return listen(() => cb((state.shiftLocs || {})[shiftId] || null));
+  },
+  subscribeShiftLocs(cb) {
+    return listen(() => cb(Object.values(state.shiftLocs || {})));
   },
   async startShifts(people, start, extra, actor) {
     const add = people.map((person) => ({
@@ -4519,6 +4681,7 @@ export const demoStore = {
       c.id === id ? { ...c, answers: { ...c.answers, [name]: { ...answer, at: Date.now() } } } : c,
     );
     commit();
+    demoAutoShifts();
   },
   async deleteCheckin(id) {
     state.checkins = (state.checkins || []).filter((c) => c.id !== id);

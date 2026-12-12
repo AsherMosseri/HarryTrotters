@@ -45,4 +45,6 @@ export const API_FNS = [
   'predict',
   'channelRequest',
   'displayName',
+  // Shifts: the lab location check (functions/autoshift.js)
+  'labLocation',
 ];

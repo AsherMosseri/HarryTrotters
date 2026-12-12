@@ -60,7 +60,8 @@ const path = P.levelPath();
 check(path.at(-1).level === 100 && path.some((r) => r.level === 5 && r.unlocks.some((u) => u.kind === 'room')), 'level path to 100, room at 5');
 
 // ---- species ----
-for (const id of ['goat', 'molerat', 'starmole', 'goldendoodle']) check(P.isSpecies(id), `species ${id}`);
+for (const id of ['goat', 'molerat', 'starmole', 'goldendoodle', 'pig']) check(P.isSpecies(id), `species ${id}`);
+check(P.speciesOf('pig')?.name === 'Pig' && P.speciesOf('pig').also.includes('piglet'), 'the pig has its other words');
 check(P.SPECIES.every((s) => s.name && s.food), 'every species has a name and a food');
 check(new Set(P.SPECIES.map((s) => s.id)).size === P.SPECIES.length, 'species ids unique');
 
@@ -171,20 +172,28 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
   check(got.ok && P.petsIn(got.doc)[0].photoAsPet === undefined, 'a gifted pet comes without the giver’s photo choice');
 }
 
-// 3.2.14: feeding a full pet anyway makes it chubby, up to STUFFED, and it
-// runs back down like any food.
+// 3.2.14: feeding a full pet makes it chubby, up to STUFFED, and it runs
+// back down like any food. 3.13: a full pet can always be fed (no "is full",
+// no "can't eat another bite"), for coins as usual.
 {
   const now = 1e12;
   const full = { name: 'Bolt', food: { v: 96, at: now }, fun: { v: 50, at: now } };
   const meal = P.petItem('meal');
-  check(!!P.careAfter(full, meal, now).error, 'a full pet: Buy is refused as before');
-  const fed = P.careAfter(full, meal, now, { extra: true });
-  check(fed.food?.v === 156 && fed.fun.v === 50, 'feed anyway: food goes past 100');
+  const fed = P.careAfter(full, meal, now);
+  check(!fed.error && fed.food?.v === 156 && fed.fun.v === 50, 'a full pet: Buy feeds it, food goes past 100');
+  check(P.careAfter(full, meal, now, { extra: true }).food.v === 156, 'the old extra flag changes nothing');
+  check(P.overfeeds(meal, 96, 50) && !P.overfeeds(meal, 40, 50), 'overfeeds: only when the item fills nothing');
   check(P.chubbyOf(156) === 2 && P.chubbyOf(110) === 1 && P.chubbyOf(100) === 0, 'chubby levels');
   const stuffed = { ...full, food: { v: 157, at: now } };
-  check(!!P.careAfter(stuffed, P.petItem('snack'), now, { extra: true }).error, 'stuffed: can’t eat another bite');
+  const more = P.careAfter(stuffed, P.petItem('snack'), now);
+  check(!more.error && more.food.v === P.STUFFED, 'stuffed: still eats, food stays clamped at STUFFED');
+  const top = P.careAfter({ ...full, food: { v: P.STUFFED, at: now } }, meal, now);
+  check(!top.error && top.food.v === P.STUFFED, 'at STUFFED: stays at STUFFED');
   const toy = P.PET_ITEMS.find((i) => i.fun && !i.food);
-  if (toy) check(!!P.careAfter({ ...full, fun: { v: 99, at: now } }, toy, now, { extra: true }).error, 'feed anyway only for food');
+  if (toy) {
+    const played = P.careAfter({ ...full, fun: { v: 99, at: now } }, toy, now);
+    check(!played.error && played.fun.v === 100 && played.food.v === 96, 'a toy when fun is full: allowed, fun clamped at 100, food unchanged');
+  }
   const later = { ...full, food: { v: 156, at: now } };
   check(P.needNow(later, 'food', now) === 156 && P.needNow(later, 'food', now + 4 * 86400000) === 96, 'it slims back down 15 a day');
   const st = P.petState({ ...later, person: 'Ira', adoptedAt: now - 1 }, { now });
@@ -194,6 +203,7 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
   check(normal.food.v === 100, 'ordinary feeding still stops at 100');
   const keep = P.careAfter({ ...full, food: { v: 120, at: now }, fun: { v: 10, at: now } }, P.petItem('treat'), now);
   check(keep.food.v === 120, 'a treat for fun doesn’t slim a chubby pet');
+  check(Object.keys(fed).sort().join() === 'food,fun', 'only food and fun come back (nothing extra stored on the pet)');
 }
 
 console.log(`${failures ? 'FAILED' : 'OK'}: ${passes} passed, ${failures} failed`);

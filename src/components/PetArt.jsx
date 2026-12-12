@@ -64,6 +64,11 @@ const LOOK = {
     body: '#eab676', dark: '#bb7d3f', light: '#fcdcae', shade: '#d09452', belly: '#f8e3c1', inner: '#e9a0a0', nose: '#3a2824', line: '#a96d35',
     curl: '#c4843f',
   },
+  // A very chubby pink pig: rosy skin, a deeper pink snout and ear insides, darker nostrils, rose-brown hooves.
+  pig: {
+    body: '#f9b1c3', dark: '#e07897', light: '#ffe1ea', shade: '#ee93ab', belly: '#ffd3df', inner: '#ec7f9e', nose: '#f797b0', line: '#c95c7c',
+    nostril: '#a8455f', hoof: '#a8686f', hoofLine: '#7c454d',
+  },
 };
 
 // --- shared face parts ----------------------------------------------------
@@ -1332,6 +1337,69 @@ const DRAW = {
           <ellipse cx="30.9" cy="30.6" rx="1.2" ry="0.6" fill="#fff" opacity="0.7" />
           <path d="M32 33.8 v1.8" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />
           <Mouth mood={mood} y={35.8} w={4.4} h={3.2} kind="w" />
+        </>
+      ),
+    };
+  },
+
+  // A pig: round, pink and very chubby. A wide head with full cheeks, a big
+  // flat snout with two nostrils, small pointed ears that tip forward, a barrel
+  // of a belly on short legs with little split hooves, and a curly tail. The
+  // piglet has smaller ears (and, like every baby, a bigger head).
+  pig({ c, id, mood, detail, ek, L, stage }) {
+    const baby = stage === 'baby';
+    const tilt = mood === 'sad' ? -16 : mood === 'happy' ? 5 : 0;
+    const es = baby ? 0.82 : 1;
+    // The left ear; the right one is the same, mirrored. Drawn behind the head.
+    const ear = (s) => (
+      <g transform={`${s > 0 ? 'translate(64 0) scale(-1 1) ' : ''}rotate(${tilt} 21 18) translate(21 18) scale(${es}) translate(-21 -18)`}>
+        <path d="M16.2 22.4 Q12.2 13.4 14.4 9.4 Q21.6 10.2 27.4 16.4 Z" fill={`url(#${id}b)`} {...L} />
+        <path d="M17.8 19.8 Q15.8 14.2 16.6 11.8 Q21 12.6 24.2 16.2 Z" fill={c.inner} opacity="0.8" />
+        {detail && <path d="M14.4 9.4 Q15.2 12.6 18.2 13.6" stroke={c.line} strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.6" />}
+      </g>
+    );
+    const trotter = (x) => (
+      <>
+        <path d={`M${x - 3} 53.4 h6 v4.4 q0 2 -3 2 q-3 0 -3 -2 Z`} fill={`url(#${id}b)`} {...L} />
+        <path d={`M${x - 3} 57.6 q0 2.2 3 2.2 q3 0 3 -2.2 Z`} fill={c.hoof} stroke={c.hoofLine} strokeWidth={detail ? 0.8 : 1.2} strokeLinejoin="round" />
+        {detail && <path d={`M${x} 57.8 v1.9`} stroke={c.hoofLine} strokeWidth="0.8" strokeLinecap="round" />}
+      </>
+    );
+    const tail = 'M47.6 47.2 C52.6 47.8 55.4 44.6 54.2 42 C53 39.8 49.8 40.8 50.6 43 C51.4 45 55.4 44.6 57 41.6';
+    return {
+      back: (
+        <>
+          <g className="pet-tail">
+            <path d={tail} stroke={c.line} strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={tail} stroke={c.body} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+          {/* the back legs, peeking out at the sides */}
+          <ellipse cx="16.8" cy="55.4" rx="3.6" ry="3.4" fill={c.shade} {...L} />
+          <ellipse cx="47.2" cy="55.4" rx="3.6" ry="3.4" fill={c.shade} {...L} />
+        </>
+      ),
+      body: (
+        <>
+          <ellipse cx="32" cy="46.4" rx="18.4" ry="11" fill={`url(#${id}b)`} {...L} />
+          <ellipse cx="32" cy="48.8" rx="11.2" ry="7.2" fill={`url(#${id}f)`} />
+          {detail && <path d="M29.6 50.6 q2.4 1.2 4.8 0" stroke={c.dark} strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.5" />}
+          {trotter(24.6)}
+          {trotter(39.4)}
+        </>
+      ),
+      head: (
+        <>
+          {ear(-1)}
+          <g className="pet-ear">{ear(1)}</g>
+          <ellipse cx="32" cy="29" rx="17.8" ry="14.4" fill={`url(#${id}b)`} {...L} />
+          <Gloss id={id} cx={24} cy={19.8} rx={7.6} ry={3.4} />
+          {detail && <Blush y={31.4} dx={12.8} rx={3.2} ry={2.1} o={0.55} />}
+          <Eyes mood={mood} xs={[24.2, 39.8]} y={25.8} r={2.5} ek={ek} brow={c.dark} detail={detail} browGap={1.8} />
+          <ellipse cx="32" cy="32.4" rx="6.9" ry="4.7" fill={c.nose} stroke={c.line} strokeWidth={detail ? 1.1 : 1.5} />
+          {detail && <ellipse cx="30" cy="30.4" rx="2.6" ry="1" fill="#fff" opacity="0.45" />}
+          <ellipse cx="29.4" cy="32.7" rx="1.3" ry="2" fill={c.nostril} />
+          <ellipse cx="34.6" cy="32.7" rx="1.3" ry="2" fill={c.nostril} />
+          <Mouth mood={mood} y={38.6} w={3.4} h={2.1} tongue={false} />
         </>
       ),
     };

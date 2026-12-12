@@ -2081,6 +2081,24 @@ export const firebaseStore = {
   updateShift(id, patch, actor) {
     return updateDoc(doc(shiftsCol, id), { ...patch, updatedBy: actor.name });
   },
+  // The lab location check (functions/autoshift.js labLocation): the spot
+  // and radius (team management), the test, and your check for a running
+  // shift. Results live in shiftLocs/{shiftId} (you and team management).
+  async labLocation(req) {
+    return (await callable('labLocation')(req)).data;
+  },
+  // Your check for one shift (null when not checked yet).
+  subscribeShiftLoc(shiftId, cb) {
+    return onSnapshot(
+      doc(db, 'shiftLocs', shiftId),
+      (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null),
+      () => cb(null),
+    );
+  },
+  // Team management: the latest checks, for the badges.
+  subscribeShiftLocs(cb, onError) {
+    return onSnapshot(query(collection(db, 'shiftLocs'), orderBy('at', 'desc'), limit(500)), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
   deleteShift(id) {
     return deleteDoc(doc(shiftsCol, id));
   },

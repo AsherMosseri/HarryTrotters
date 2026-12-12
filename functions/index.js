@@ -81,6 +81,7 @@ import { checklistFunctions } from './checklists.js';
 import { wishlistFunctions } from './wishlist.js';
 import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
+import { autoShiftFunctions } from './autoshift.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
 // from the database's location; nam5 (the US multi-region) pairs with us-central1.
@@ -2896,6 +2897,10 @@ export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   loanLock: (name) => loans.lockOf(name),
 });
 
+// Auto shifts from the lab check-in, and the lab location check
+// (functions/autoshift.js): the 5-minute sweep and the labLocation callable.
+export const { autoShiftSweep, labLocation } = autoShiftFunctions({ db, notify, renamer, personId, timeZone: TIME_ZONE });
+
 // The one always-warm callable (functions/api.js): the app sends { fn, data }
 // for the names in functions/shared/api.js and it runs the same handler as
 // the function of that name. Every function above stays deployed as it is
@@ -2931,4 +2936,5 @@ export const api = apiFunction({
   predict,
   channelRequest,
   displayName,
+  labLocation,
 });

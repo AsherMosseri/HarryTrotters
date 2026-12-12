@@ -59,6 +59,8 @@ import { BottomNav, MoreSheet, Sheet } from './PhoneChrome.jsx';
 import ShiftsView, { ShiftButton } from './Shifts.jsx';
 import { CheckinGate, PollGate, answerOf } from './Checkin.jsx';
 import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
+import { endFor } from '../../functions/shared/autoshift.js';
+import { LabCheckLine, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION, versionsSince } from '../changelog.js';
 import { setDraft } from '../drafts.js';
@@ -933,6 +935,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
 
   // Shifts (clock in/out) and the planned schedule.
   const [shifts, setShifts] = useState([]);
+  const liveShifts = useRef(shifts);
+  liveShifts.current = shifts;
   const [shiftPlans, setShiftPlans] = useState([]);
   const [shiftPanel, setShiftPanel] = useState(false);
   // The coin pill waits until everything the balance is counted from has
@@ -1740,7 +1744,21 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       removeBanner: (name, oldPath) => store.removeBanner(name, oldPath).catch(fail),
       uploadEffectImage: (name, file, oldPath) => store.uploadEffectImage(name, file, oldPath),
       startShifts: (people, start, extra = {}) => store.startShifts(people, start, extra, actor).catch(fail),
-      updateShift: (id, patch) => store.updateShift(id, patch, actor).catch(fail),
+      // An auto shift never ends past its planned end, and a shift the server
+      // already ended keeps its end (shared/autoshift.js endFor).
+      updateShift: (id, patch) => {
+        const was = liveShifts.current.find((x) => x.id === id);
+        let p = patch;
+        if (was && patch.end != null) {
+          if (was.end != null) {
+            const { end: _end, ...rest } = patch;
+            p = rest;
+            if (!Object.keys(rest).length) return Promise.resolve();
+          } else p = { ...patch, end: endFor(was, patch.end) };
+        }
+        return store.updateShift(id, p, actor).catch(fail);
+      },
+      labLocation: (req) => store.labLocation(req, actor),
       deleteShift: (id) => store.deleteShift(id).catch(fail),
       // Changes to finished shifts (each one recorded) and asking for longer or
       // missed ones. `shift` is the shift as saved. Each resolves true when saved.
@@ -1939,7 +1957,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     if (showRequests) out.push(...requests.map((r) => `requests:${r.id}`));
     if (view === 'shifts') out.push('view:shifts');
     if (view === 'wishlist') out.push(...wishes.map((w) => `wish:${w.id}`));
-    if (shiftPanel) out.push('shift:end');
+    if (shiftPanel) out.push('shift:end', 'shift:check');
     return out;
   }, [pageVisible, openId, view, shownConv, showRequests, requests, shiftPanel, wishes]);
   useEffect(() => {
@@ -1972,6 +1990,60 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const myShift = useMemo(() => shifts.find((s) => !s.end && rename(s.person || '') === actor.name) || null, [shifts, rename, actor.name]);
   const liveMyShift = useRef(myShift);
   liveMyShift.current = myShift;
+  // The lab location check (LabCheck.jsx, functions/autoshift.js): your
+  // running shift's check (undefined while loading, null when not checked),
+  // read once when it starts or when you open the app with it unchecked, and
+  // again from "Check in at the lab" / Try again or the push.
+  const locCheck = settings.locCheck || null;
+  const locOn = !!(locCheck?.on && locCheck?.set) && !actor.preview;
+  const myShiftId = myShift?.id || '';
+  const [myLoc, setMyLoc] = useState(undefined);
+  useEffect(() => {
+    setMyLoc(undefined);
+    if (!myShiftId || !locOn || !store.subscribeShiftLoc) return;
+    return store.subscribeShiftLoc(myShiftId, setMyLoc);
+  }, [store, myShiftId, locOn]);
+  const [labChecking, setLabChecking] = useState(false);
+  const labBusy = useRef(false);
+  const labAsked = useRef(new Set());
+  const wantLabCheck = useRef(false);
+  const [labWant, setLabWant] = useState(0);
+  const runLabCheck = useCallback(async () => {
+    const s = liveMyShift.current;
+    if (!s || labBusy.current) return;
+    labBusy.current = true;
+    setLabChecking(true);
+    try {
+      const where = await readLocation();
+      const r = await store.labLocation({ action: 'check', shiftId: s.id, ...where }, actor);
+      if (r?.ok === false && r.note) setToast({ text: r.note.title });
+    } catch (e) {
+      fail(e);
+    } finally {
+      labBusy.current = false;
+      setLabChecking(false);
+    }
+  }, [store, actor, fail]);
+  useEffect(() => {
+    if (!locOn || !myShiftId || myLoc === undefined) return;
+    // Tapped "Tap to check in": check now unless it already found you at the lab.
+    if (wantLabCheck.current) {
+      wantLabCheck.current = false;
+      labAsked.current.add(myShiftId);
+      if (myLoc?.result !== 'here') runLabCheck();
+      return;
+    }
+    if (myLoc !== null || labAsked.current.has(myShiftId) || document.visibilityState !== 'visible') return;
+    labAsked.current.add(myShiftId);
+    runLabCheck();
+  }, [locOn, myShiftId, myLoc, runLabCheck, labWant]);
+  const labCheck = locOn && myShift ? { check: myLoc, checking: labChecking, onCheck: runLabCheck } : null;
+  // Team management: every shift's check, for the badges.
+  const [shiftLocs, setShiftLocs] = useState(null);
+  useEffect(() => {
+    if (!actor.admin || !locCheck?.set || !store.subscribeShiftLocs) return setShiftLocs(null);
+    return store.subscribeShiftLocs((list) => setShiftLocs(new Map(list.map((d) => [d.shiftId || d.id, d]))), quiet('location checks'));
+  }, [store, actor.admin, locCheck?.set, quiet]);
   const myOpenTasks = useMemo(
     () => (tasks || []).filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name)),
     [tasks, actor.name],
@@ -2143,6 +2215,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       else if (kind === 'shutdown') setShutdownPage(true);
       else if (kind === 'shift') {
         // "Still at the lab?": the End panel if the shift is still running.
+        // "Tap to check in" (shift:check): the panel, and the location check.
+        if (id === 'check') {
+          wantLabCheck.current = true;
+          setLabWant((n) => n + 1);
+        }
         if (liveMyShift.current) setShiftPanel(true);
         else setView('shifts');
       }
@@ -2192,6 +2269,22 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         setShiftPanel(false);
         if (myShift) api.deleteShift(myShift.id);
       }}
+      // An auto shift cancelled: the check-in answer for that time becomes No
+      // too (it's never started again either way: functions/autoshift.js).
+      onNotGoing={async () => {
+        setShiftPanel(false);
+        const s = myShift;
+        if (!s) return;
+        await api.deleteShift(s.id);
+        const c = checkins.find((x) => x.id === s.checkinId) || checkins.find((x) => x.date === s.day);
+        const was = c && answerOf(c, actor.name, rename);
+        if (c && was?.[s.auto] === true) {
+          const { at: _at, ...kept } = was;
+          await api.answerCheckin(c.id, { ...kept, [s.auto]: false });
+        }
+        setToast({ text: 'Shift cancelled. Your check-in answer is now No.' });
+      }}
+      labCheck={labCheck}
       onOpenTab={() => {
         setShiftPanel(false);
         setView('shifts');
@@ -3078,6 +3171,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     parts={parts}
                     onStartShift={startMyShift}
                     onOpenShift={() => setShiftPanel(true)}
+                    labCheck={labCheck}
                     onPerson={openPerson}
                     onEditProfile={() => setEditProfileFor(actor.name)}
                   />
@@ -3263,6 +3357,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     edits={shiftEdits}
                     runs={runs}
                     milestones={milestones}
+                    autoTimes={settings.autoShiftTimes}
+                    locCheck={locCheck}
+                    shiftLocs={shiftLocs}
+                    labCheck={labCheck}
+                    myShift={myShift}
+                    shiftNotes={profiles.get(actor.name)?.notify?.shifts !== 'none'}
                   />
                 ) : view === 'resources' ? (
                   <ResourcesView
@@ -3584,6 +3684,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     checkin={pendingCheckin}
                     initial={answerOf(pendingCheckin, actor.name, rename)}
                     rename={rename}
+                    grade={gradeOf(actor.name)}
+                    autoTimes={settings.autoShiftTimes}
                     onAnswer={(a) => api.answerCheckin(pendingCheckin.id, a)}
                     onSkip={skipInPreview?.(`checkin:${pendingCheckin.id}`)}
                   />

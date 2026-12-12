@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { PET_ITEMS } from '../../functions/shared/market.js';
-import { FULL, STUFFED } from '../../functions/shared/pets.js';
+import { FULL, overfeeds } from '../../functions/shared/pets.js';
 import { fatScale, fills } from '../petFat.js';
 import { useMarket } from '../market.js';
 import { Coins } from './Coins.jsx';
-import { confirmDialog } from './Dialogs.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import ServerButton from './ServerButton.jsx';
@@ -108,7 +107,9 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
       {preview && fatNote}
       <ul className="mk-grid">
         {PET_ITEMS.map((it) => {
-          const isFull = !((it.food && st.food < FULL) || (it.fun && st.fun < FULL));
+          // 3.13: always buyable. Food for a full pet goes past 100 (shared/pets.js
+          // careAfter) and makes it rounder on this device too, like an extra helping.
+          const overfed = overfeeds(it, st.food, st.fun);
           const item = `pet:${it.id}`;
           return (
             <li key={it.id} className="mk-card">
@@ -123,39 +124,21 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
               </p>
               <ServerButton
                 className="btn small mk-buy"
-                disabled={!market.coinsOn || isFull || it.price > balance || !!busy}
+                disabled={!market.coinsOn || it.price > balance || !!busy}
                 onClick={() =>
                   buy(item, { born: pet.adoptedAt }, (r) => {
-                    onToast?.(`${pet.name} loved the ${it.name.toLowerCase()}.`);
+                    if (overfed && it.food > 0) {
+                      // Fed when already full: one more round level on this device too.
+                      feedFat(pet.adoptedAt);
+                      onToast?.(`${pet.name} ate it all. Look at that belly!`);
+                    } else onToast?.(`${pet.name} loved the ${it.name.toLowerCase()}.`);
                     showXpFrom(r, pet.name);
                   })
                 }
               >
-                {isFull ? `${pet.name} is full` : it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
+                {it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
               </ServerButton>
-              {/* Overfeeding (3.3): food on a full pet makes it chubby for a few days. */}
-              {isFull && it.food > 0 && st.food < STUFFED - 5 && (
-                <ServerButton
-                  className="link-btn small"
-                  disabled={!market.coinsOn || it.price > balance || !!busy}
-                  onClick={async () => {
-                    const ok = await confirmDialog({
-                      title: `Feed ${pet.name} anyway?`,
-                      body: `${pet.name} is already full. It’ll eat it and get chubby for a few days, until it runs back down. It still costs ${it.price} coins.`,
-                      okLabel: 'Feed anyway',
-                    });
-                    if (ok)
-                      buy(item, { born: pet.adoptedAt, extra: true }, (r) => {
-                        // Fed when already full: one more round level on this device too.
-                        feedFat(pet.adoptedAt);
-                        onToast?.(`${pet.name} ate it all. Look at that belly!`);
-                        showXpFrom(r, pet.name);
-                      });
-                  }}
-                >
-                  Feed anyway
-                </ServerButton>
-              )}
+              {overfed && it.food > 0 && <p className="muted tiny mk-overfeed">Already full: {pet.name} gets rounder for a few days.</p>}
             </li>
           );
         })}

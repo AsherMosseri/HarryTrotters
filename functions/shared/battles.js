@@ -182,6 +182,12 @@ export const MOVES = {
     ['Puppy Eyes', 'daze'],
     ['Pupcake Break', 'heal'],
   ],
+  pig: [
+    ['Snout Bump', 'hit'],
+    ['Mud Roll', 'dodge'],
+    ['Belly Flop', 'big'],
+    ['Apple Snack', 'heal'],
+  ],
 };
 // A kind of pet added later, before it has moves of its own.
 export const DEFAULT_MOVES = [

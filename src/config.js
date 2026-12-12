@@ -39,8 +39,7 @@ export function makeRenamer(renames = {}) {
 // listed here (or saved there) is DEFAULT_GRADE. 8th grade and below eat
 // middle school lunch, which the lab check-in shows separately.
 export const GRADES = [6, 7, 8, 9, 10, 11, 12];
-export const DEFAULT_GRADE = 9;
-export const GRADE_DEFAULTS = { 'Matthew Kuehl': 8, 'Cooper Mlezcko': 8 };
+export { DEFAULT_GRADE, GRADE_DEFAULTS } from '../functions/shared/team.js';
 export const gradeLabel = (g) => `${g}th grade`;
 export const lunchOf = (g) => (g <= 8 ? 'Middle school lunch' : 'High school lunch');
 

@@ -904,13 +904,23 @@ service cloud.firestore {
     }
     match /shifts/{id} {
       // Your running shift: move the start earlier, end it, notes (as before).
+      // An auto shift (from the lab check-in, functions/autoshift.js) also
+      // takes a new plannedEnd within [now, latestEnd] (a minute's slack for
+      // a phone's clock), and never ends past its plannedEnd.
       function runningChange() {
+        let n = request.resource.data;
         return resource.data.end == null
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['start', 'end', 'note', 'subteam', 'taskIds', 'updatedBy'])
-          && (request.resource.data.start == resource.data.start || validStart(request.resource.data.start))
-          && (request.resource.data.end == resource.data.end
-              || (request.resource.data.end is int && request.resource.data.end >= request.resource.data.start
-                  && request.resource.data.end <= nowMs() + 300000));
+          && n.diff(resource.data).affectedKeys().hasOnly(['start', 'end', 'note', 'subteam', 'taskIds', 'updatedBy', 'plannedEnd'])
+          && (n.start == resource.data.start || validStart(n.start))
+          && (n.end == resource.data.end
+              || (n.end is int && n.end >= n.start && n.end <= nowMs() + 300000
+                  && (resource.data.get('auto', null) == null || n.end <= n.get('plannedEnd', 0))))
+          && (n.get('plannedEnd', null) == resource.data.get('plannedEnd', null) || laterOk(n));
+      }
+      function laterOk(n) {
+        return resource.data.get('auto', null) != null && resource.data.get('latestEnd', null) is int
+          && n.plannedEnd is int && n.plannedEnd >= nowMs() - 60000 && n.plannedEnd <= resource.data.latestEnd
+          && n.plannedEnd > n.start;
       }
       function detailsChange() {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'subteam', 'taskIds', 'updatedBy']);
@@ -924,15 +934,33 @@ service cloud.firestore {
           && existsAfter(shiftEditPath(id + '_' + string(n.editCount)));
       }
       allow read: if isMember();
+      // Auto shift fields and the server's flags are the server's (or team
+      // management's) only.
       allow create: if isManager() || (isMember() && isMe(request.resource.data.person)
         && request.resource.data.end == null && validStart(request.resource.data.start)
-        && request.resource.data.byUid == request.auth.uid);
+        && request.resource.data.byUid == request.auth.uid
+        && !request.resource.data.keys().hasAny(['auto', 'window', 'plannedEnd', 'latestEnd', 'endReminded', 'autoEndedAt', 'locAsked', 'locReminded', 'checkinId']));
       allow update: if isManager() || (isMember() && wasMe(resource.data.person)
         && request.resource.data.person == resource.data.person
         && (runningChange() || detailsChange() || shrink(request.resource.data)));
       allow delete: if isManager() || (isMember() && wasMe(resource.data.person)
         && ((resource.data.end == null && resource.data.start > nowMs() - 15 * 60000)
             || (resource.data.end != null && existsAfter(shiftEditPath(id + '_del')))));
+    }
+    // Auto shifts made once (functions/autoshift.js) and the lab's spot:
+    // the server's only. Nobody reads the spot through the app.
+    match /autoShiftLog/{id} {
+      allow read, write: if false;
+    }
+    match /labSpot/{id} {
+      allow read, write: if false;
+    }
+    // A shift's lab location check (functions/autoshift.js labLocation):
+    // only the result, distance and accuracy, never coordinates. Only the
+    // person and team management read it; only the server writes it.
+    match /shiftLocs/{id} {
+      allow read: if isManager() || (isMember() && wasMe(resource.data.person));
+      allow write: if false;
     }
     // Every change to a finished shift: who, when, and the times before and
     // after. Team management reads them. Nobody rewrites them. A teammate's

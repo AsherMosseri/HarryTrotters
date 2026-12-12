@@ -8,6 +8,7 @@ import { checkPicks, optionLabel, pickBounds, writeCounts } from '../../function
 import { teamDay } from '../../functions/shared/coins.js';
 import { answeredAll, cleanOff, cleanSkips, offOf, offText, openSlots, upcomingDays, withOff, OFF_REASON_MAX } from '../../functions/shared/checkin.js';
 import { confirmDialog } from './Dialogs.jsx';
+import { AUTO_WINDOWS, WINDOW_IDS, cleanTimes, shortClock, windowOf, yesText } from '../../functions/shared/autoshift.js';
 
 export const SLOTS = [
   { id: 'lunch', label: 'Lunch', icon: '' },
@@ -42,7 +43,8 @@ function answersByPerson(checkin, rename, roster) {
 // Yes / No for each time of day that's asked; onDone gets { lunch: true,
 // after: false }. A time team management marked not available shows greyed
 // with the reason, and isn't asked; an answer already given for it is kept.
-function AnswerForm({ checkin, initial, submitLabel, onDone }) {
+// hint(slot): what Yes means for you ("Yes starts your shift at 11:50").
+function AnswerForm({ checkin, initial, submitLabel, onDone, hint }) {
   const off = offOf(checkin);
   const open = openSlots(checkin);
   const [a, setA] = useState(() =>
@@ -59,7 +61,10 @@ function AnswerForm({ checkin, initial, submitLabel, onDone }) {
           </div>
         ) : (
           <div key={s} className="checkin-slot">
-            <span className="checkin-slot-label">{slotById[s]?.label || s}</span>
+            <span className="checkin-slot-label">
+              {slotById[s]?.label || s}
+              {hint?.(s) && <span className="checkin-yes-hint">{hint(s)}</span>}
+            </span>
             <div className="checkin-yn">
               <button
                 className={`checkin-yes${a[s] === true ? ' on' : ''}`}
@@ -169,7 +174,11 @@ export function OffLine({ label, reason, onBack, busy }) {
 }
 
 // Today's check-in, unanswered: blocks the app until it's answered.
-export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip }) {
+// What Yes means for this person on this check-in: an auto shift at the
+// time's start (shared/autoshift.js), only for a check-in about today or later.
+export const yesHint = (grade, times) => (slot) => yesText(slot, grade, times);
+
+export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip, grade, autoTimes }) {
   const [busy, setBusy] = useState(false);
   return (
     <Overlay>
@@ -183,6 +192,7 @@ export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip }) {
           <AnswerForm
             checkin={checkin}
             initial={initial}
+            hint={yesHint(grade, autoTimes)}
             submitLabel={busy ? 'Saving…' : 'Done'}
             onDone={async (a) => {
               setBusy(true);
@@ -190,7 +200,9 @@ export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip }) {
               setBusy(false);
             }}
           />
-          <p className="muted tiny">Plans changed? Change your answer anytime in the Shifts tab.</p>
+          <p className="muted tiny">
+            Yes starts a shift for you at that time, and it ends by itself. Plans changed? Change your answer anytime in the Shifts tab.
+          </p>
           {onSkip && <PreviewSkip onSkip={onSkip} />}
         </div>
       </div>
@@ -226,7 +238,7 @@ function Names({ names }) {
 // available shows that (and the reason) instead of who's going; answers
 // given for it are kept but don't count while it's off. Team management can
 // mark a time not available here, or turn it back on (onOff).
-export function CheckinCard({ checkin, roster, inactive = null, gradeOf, me, isManager, rename, onAnswer, onDelete, onOff }) {
+export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTimes, me, isManager, rename, onAnswer, onDelete, onOff }) {
   const [changing, setChanging] = useState(false);
   const [editingOff, setEditingOff] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -286,12 +298,26 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, me, isM
           key={open.join()}
           checkin={checkin}
           initial={mine}
+          hint={yesHint(gradeOf(me), autoTimes)}
           submitLabel="Save"
           onDone={async (a) => {
             await onAnswer(a);
             setChanging(false);
           }}
         />
+      )}
+      {!changing && mine && open.some((s) => mine[s] === true) && (
+        <p className="small checkin-auto-note">
+          {open
+            .filter((s) => mine[s] === true)
+            .map((s) => {
+              const w = windowOf(s, gradeOf(me));
+              const t = cleanTimes(autoTimes)[w];
+              return `Your ${s === 'after' ? 'after-school' : 'lunch'} shift starts by itself at ${shortClock(t.start)} and ends at ${shortClock(t.end)}`;
+            })
+            .join('. ')}
+          . End it early or stay a bit later from the shift button.
+        </p>
       )}
       <div className="checkin-grid">
         {(checkin.slots || []).includes('lunch') &&
@@ -375,7 +401,7 @@ const chipDay = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'sho
 // A schedule (settings.checkinSchedule, shared/checkin.js) is asked by the
 // server at that time (New York time): every school day (shared/school.js),
 // or on the picked weekdays, except the days picked to skip.
-export function CheckinDialog({ schedule, onDone, onSchedule, onClose }) {
+export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule, onClose }) {
   const today = teamDay(Date.now());
   const [date, setDate] = useState(todayISO());
   const [question, setQuestion] = useState(schedule?.question || 'Who’s going to the lab today?');
@@ -389,6 +415,11 @@ export function CheckinDialog({ schedule, onDone, onSchedule, onClose }) {
   const [off, setOff] = useState(() => cleanOff(schedule?.off, today));
   const [addingOff, setAddingOff] = useState(false);
   const [moreDays, setMoreDays] = useState(false);
+  // Auto shift times (shared/autoshift.js): saved with either button.
+  const [times, setTimes] = useState(() => cleanTimes(autoTimes));
+  const timesChanged = JSON.stringify(cleanTimes(times)) !== JSON.stringify(cleanTimes(autoTimes));
+  const timesOk = WINDOW_IDS.every((w) => times[w].start && times[w].end && times[w].end > times[w].start);
+  const saveTimes = async () => timesChanged && timesOk && onTimes && (await onTimes(cleanTimes(times)));
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);
@@ -544,6 +575,31 @@ export function CheckinDialog({ schedule, onDone, onSchedule, onClose }) {
                 </div>
               </>
             )}
+            <span className="field-label">Shift times</span>
+            <div className="ci-times">
+              <p className="muted small ci-skip-help">Yes starts a shift at the start and ends it at the end. People can end early or stay up to 20 minutes later.</p>
+              {WINDOW_IDS.map((w) => (
+                <div key={w} className="ci-time-row">
+                  <span className="small">{AUTO_WINDOWS[w].label}</span>
+                  <input
+                    type="time"
+                    className="input"
+                    aria-label={`${AUTO_WINDOWS[w].label} starts`}
+                    value={times[w].start}
+                    onChange={(e) => setTimes({ ...times, [w]: { ...times[w], start: e.target.value } })}
+                  />
+                  <span className="muted">to</span>
+                  <input
+                    type="time"
+                    className="input"
+                    aria-label={`${AUTO_WINDOWS[w].label} ends`}
+                    value={times[w].end}
+                    onChange={(e) => setTimes({ ...times, [w]: { ...times[w], end: e.target.value } })}
+                  />
+                </div>
+              ))}
+              {!timesOk && <p className="small danger">Each time has to end after it starts.</p>}
+            </div>
             <span className="field-label">When</span>
             <div className="segmented">
               {SLOTS.map((s) => (
@@ -566,16 +622,22 @@ export function CheckinDialog({ schedule, onDone, onSchedule, onClose }) {
             {repeat === 'once' ? (
               <button
                 className="btn primary"
-                disabled={!slots.length || !question.trim() || !date}
-                onClick={() => onDone({ date, question: question.trim(), slots })}
+                disabled={!slots.length || !question.trim() || !date || !timesOk}
+                onClick={async () => {
+                  await saveTimes();
+                  onDone({ date, question: question.trim(), slots });
+                }}
               >
                 Ask everyone
               </button>
             ) : (
               <button
                 className="btn primary"
-                disabled={!slots.length || !question.trim() || !time || (repeat === 'days' && !days.length)}
-                onClick={() => onSchedule(draft)}
+                disabled={!slots.length || !question.trim() || !time || (repeat === 'days' && !days.length) || !timesOk}
+                onClick={async () => {
+                  await saveTimes();
+                  onSchedule(draft);
+                }}
               >
                 Save schedule
               </button>

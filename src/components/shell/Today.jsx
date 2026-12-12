@@ -25,6 +25,7 @@ import Readiness from './Readiness.jsx';
 import PinnedChecklists from '../PinnedChecklists.jsx';
 import { readiness } from '../../readiness.js';
 import { mascotState } from '../../../functions/shared/pets.js';
+import { LabCheckLine } from '../LabCheck.jsx';
 
 // The first page, like a pit board: the countdown and the robot up top with a
 // few plain lines on what needs you, then your tasks, what's due, who's at the
@@ -106,6 +107,8 @@ export default function Today({
   parts = [],
   onStartShift,
   onOpenShift,
+  // The lab location check for your running shift (LabCheck.jsx), when it's on.
+  labCheck = null,
   onPerson,
   onEditProfile,
   disputes = 0,
@@ -143,7 +146,7 @@ export default function Today({
     <UsualToday
       {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, chat, on, onOpenTask, onOpenConv, onPage, onNewTask, roster, joinRequests, chanWaiting, onChannelRequests }}
       {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-      {...{ onStartShift, onOpenShift, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance }}
+      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance }}
       pitButton={
         compOn ? (
           <button className="pit-btn on" onClick={() => setUsualOn('')}>
@@ -186,6 +189,7 @@ function UsualToday({
   onNewTask,
   onStartShift,
   onOpenShift,
+  labCheck,
   onPerson,
   onEditProfile,
   people,
@@ -366,6 +370,11 @@ function UsualToday({
                 </button>
               )}
               {pitButton}
+            </div>
+          )}
+          {on.includes('shifts') && myShift && labCheck && (
+            <div className="pit-labcheck">
+              <LabCheckLine {...labCheck} compact />
             </div>
           )}
           {on.includes('shifts') && quietWeek && (

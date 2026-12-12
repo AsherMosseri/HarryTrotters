@@ -57,6 +57,13 @@ export function onTeam(name, { rename = (n) => n, roles = [], people = [] } = {}
 // approvals have no pending field, so they count as let in.
 export const memberOk = (m) => !!m && m.via === 'password' && m.pending !== true;
 
+// Grade levels (src/config.js re-exports these): anyone not saved on the
+// Team tab is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
+// which the lab check-in shows separately and auto shifts follow
+// (shared/autoshift.js).
+export const DEFAULT_GRADE = 9;
+export const GRADE_DEFAULTS = { 'Matthew Kuehl': 8, 'Cooper Mlezcko': 8 };
+
 // The subteams: @Subteam in chat, and groups in commands (shared/groups.js).
 export const SUBTEAMS = ['Team Management', 'CAD', 'Mechanical', 'Assembly', 'Electrical', 'Programming'];
 

@@ -42,6 +42,7 @@ export const SPECIES = [
   { id: 'molerat', name: 'Naked mole rat', food: 'sweet potato', also: ['mole rat', 'mole-rat', 'naked mole-rat', 'sand puppy'] },
   { id: 'starmole', name: 'Star-nosed mole', food: 'earthworms', also: ['star nosed mole', 'starnosed mole', 'mole'] },
   { id: 'goldendoodle', name: 'Goldendoodle', food: 'pupcakes', also: ['doodle', 'golden doodle', 'groodle'] },
+  { id: 'pig', name: 'Pig', food: 'apples', also: ['piggy', 'hog', 'piglet', 'swine', 'potbellied pig', 'pot-bellied pig'] },
 ];
 export const isSpecies = (id) => SPECIES.some((s) => s.id === id);
 export const speciesOf = (id) => SPECIES.find((s) => s.id === id) || null;
@@ -78,25 +79,30 @@ export function needNow(pet, key, now = Date.now()) {
   if (!n || !Number.isFinite(n.v)) return 0;
   return Math.round(clamp(n.v - (DECAY[key] * Math.max(0, now - (n.at || now))) / DAY, TOP[key] || 100));
 }
+// Does this item fill nothing that isn't full (food and fun right now)? Then
+// feeding it is overfeeding: food past 100 (shared by the app's buttons).
+export function overfeeds(item, food, fun) {
+  const fills = (k, have) => (item?.[k] || 0) > 0 && have < FULL;
+  return !fills('food', food) && !fills('fun', fun);
+}
 // 0 (normal), 1 (chubby) or 2 (very chubby), from food right now.
 export const chubbyOf = (food) => (food >= VERY_CHUBBY ? 2 : food >= CHUBBY ? 1 : 0);
 
 // A pet after an item: { food, fun } as stored ({ v, at }), or { error }.
-// extra: feed it anyway when it's full (food goes past 100, up to STUFFED).
-export function careAfter(pet, item, now = Date.now(), { extra = false } = {}) {
+// Since 3.13 a full pet can always be fed (it still costs coins): when the
+// item fills nothing that isn't full, its food goes past 100, up to STUFFED
+// (and stays there once stuffed), and fun stays at 100. `extra` (sent by
+// older versions of the app for "Feed anyway") changes nothing now.
+export function careAfter(pet, item, now = Date.now(), _opts = {}) {
   if (!pet) return { error: 'Adopt a pet first.' };
   if (!item) return { error: 'That isn’t a pet item.' };
   const food = needNow(pet, 'food', now);
   const fun = needNow(pet, 'fun', now);
-  const fills = (k, have) => (item[k] || 0) > 0 && have < FULL;
-  if (!fills('food', food) && !fills('fun', fun)) {
-    if (!extra || !(item.food > 0)) return { error: `${pet.name || 'Your pet'} is full.`, body: 'Save your coins for when it needs something.' };
-    if (food >= STUFFED - 5) return { error: `${pet.name || 'Your pet'} can’t eat another bite.`, body: 'Wait a day or two.' };
+  if (overfeeds(item, food, fun))
     return {
-      food: { v: clamp(food + item.food, STUFFED), at: now },
+      food: { v: Math.max(food, clamp(food + (item.food || 0), STUFFED)), at: now },
       fun: { v: clamp(fun + (item.fun || 0)), at: now },
     };
-  }
   // Ordinary feeding fills up to 100 (a pet already past it keeps what it has).
   return {
     food: { v: Math.max(food, clamp(food + (item.food || 0))), at: now },
