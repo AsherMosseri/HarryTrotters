@@ -1,0 +1,64 @@
+/* "What's new" tours (Tour.jsx, TourWelcome.jsx). */
+.tour { position: fixed; inset: 0; z-index: 5000; pointer-events: none; }
+.tour-block { position: fixed; pointer-events: auto; background: transparent; touch-action: none; }
+/* The spotlight: a rounded hole, the rest of the screen dimmed by its shadow. */
+.tour-hole {
+  position: fixed; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, #fff), 0 0 0 200vmax rgb(8 10 20 / 58%);
+  transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tour-hole.none { top: 50%; left: 50%; width: 0; height: 0; box-shadow: 0 0 0 200vmax rgb(8 10 20 / 58%); }
+.tour-hole.tries::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 14px; border: 2px solid var(--accent);
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+@keyframes tour-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.08); } }
+
+.tour-card {
+  position: fixed; pointer-events: auto; width: min(340px, calc(100vw - 32px)); box-sizing: border-box;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px;
+  box-shadow: var(--shadow-lg); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 6px;
+  transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+  outline: none;
+}
+.tour-card:focus-visible { box-shadow: var(--shadow-lg), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
+.tour-card.waiting { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+.tour-card.moving > :not(.tour-actions) { opacity: 0.45; }
+/* Phones: docked to the bottom (or the top, when the element sits low), clear of the notch and home bar. */
+.tour-card.dock-bottom { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); }
+.tour-card.dock-top { left: 12px; right: 12px; width: auto; top: calc(12px + max(var(--sat, 0px), env(safe-area-inset-top))); }
+.tour-card.waiting.dock-bottom, .tour-card.waiting.dock-top { transform: none; top: auto; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+.tour-top { display: flex; align-items: center; gap: 8px; }
+.tour-dots { display: inline-flex; gap: 5px; flex-wrap: wrap; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); transition: background 0.2s, width 0.2s; }
+.tour-dots i.past { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.tour-dots i.on { width: 18px; border-radius: 4px; background: var(--accent); }
+.tour-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tour-title { margin: 2px 0 0; font-size: 17px; line-height: 1.25; }
+.tour-text { margin: 0; line-height: 1.4; }
+.tour-try { margin: 0; }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.tour-actions .spacer { flex: 1; }
+.tour-skip { color: var(--muted); padding-left: 0; }
+.tour-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The welcome sheet after an update. */
+.dialog.tour-welcome { max-width: 380px; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.tour-welcome h2 { margin: 2px 0 0; font-size: 24px; }
+.tour-welcome p { margin: 0; }
+.btn.tour-start { font-size: 17px; padding: 12px 18px; min-height: 48px; justify-content: center; margin-top: 4px; }
+.tour-welcome-more { align-items: center; }
+
+/* The version log and Help: a version's tour first, its list folded under Details. */
+.version-tour { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 6px; }
+.version-tour .btn { align-self: flex-start; }
+.version-details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 4px 0; }
+.version-chip.tour-chip b { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='on']) .tour-hole,
+  :root:not([data-motion='on']) .tour-card,
+  :root:not([data-motion='on']) .tour-dots i { transition: none; }
+  :root:not([data-motion='on']) .tour-hole.tries::after { animation: none; }
+}

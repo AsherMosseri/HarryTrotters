@@ -247,7 +247,7 @@ export function AdoptPet({ more = false, onDone }) {
           with no food and no fun for a whole week, it dies (you get warnings first, and it sleeps safely while you’re away from the lab).
         </p>
       )}
-      <div className="adopt-grid" role="radiogroup" aria-label="Pick a pet">
+      <div className="adopt-grid" role="radiogroup" aria-label="Pick a pet" data-tour="pet-adopt">
         {/* The pig came with 4.0 (the server refuses it without it too). */}
         {adoptable(four).map((s) => (
           <button

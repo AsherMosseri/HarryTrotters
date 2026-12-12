@@ -439,7 +439,7 @@ function UsualToday({
 
   return (
     <main className="content today">
-      <header className="pit">
+      <header className="pit" data-tour="today-band">
         <div className="pit-main">
           <p className="pit-date">
             {parseDay(today).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}

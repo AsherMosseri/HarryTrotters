@@ -29,7 +29,7 @@ export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
     </li>
   );
   return (
-    <section className={`today-sec gl-card${compact ? ' compact' : ''}`} aria-label="Goals">
+    <section className={`today-sec gl-card${compact ? ' compact' : ''}`} aria-label="Goals" data-tour="goals">
       <div className="sec-head">
         <h2>Today’s goals</h2>
         <span className="muted tiny">

@@ -947,7 +947,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
   const lastText = last?.kind === 'win' ? `${last.winner.split(' ')[0]} won ${(last.won ?? last.pot).toLocaleString('en-US')}` : last?.kind === 'refund' ? 'no winner' : '';
   const today = jp?.day === jp?.today;
   return (
-    <div className="jp-strip" role="group" aria-label="Today’s jackpot">
+    <div className="jp-strip" role="group" aria-label="Today’s jackpot" data-tour="jackpot">
       <span className="jp-strip-icon" aria-hidden="true">🎰</span>
       <span className="jp-strip-text grow">
         <span className="jp-strip-top">

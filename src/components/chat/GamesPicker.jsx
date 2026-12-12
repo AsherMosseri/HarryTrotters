@@ -37,6 +37,11 @@ export const openGames = (o = {}) => {
   if (!listeners.size) waiting = o;
   listeners.forEach((fn) => fn(o));
 };
+// Closes the picker (the What's new tour, moving on from it).
+export const closeGames = () => {
+  waiting = null;
+  listeners.forEach((fn) => fn({ close: true }));
+};
 export function onOpenGames(fn) {
   listeners.add(fn);
   if (waiting) {
@@ -91,7 +96,7 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
             {list.map(([game, icon, name, line, levels, players]) => {
               const on = open === game;
               return (
-                <li key={game} className={`gp-row${on ? ' open' : ''}`}>
+                <li key={game} className={`gp-row${on ? ' open' : ''}`} data-tour={`game-${game}`}>
                   <button
                     type="button"
                     className="gp-head"

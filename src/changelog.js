@@ -21,6 +21,22 @@ export const CHANGELOG = [
       'Food is always for sale, and feeding a full pet makes it rounder. New pet: a chubby pink pig.',
       'A calmer Today: what needs you is on top, and the fun stuff is below.',
     ],
+    // The tour after updating (src/tour/steps.js says how a step works).
+    // More 4.0 steps (judging practice, outreach log, match timer, Scout
+    // partner) are just more entries here, plus data-tour on the real element.
+    tour: [
+      { id: 'coins', view: 'today', target: 'coins', feature: 'coins', title: 'A new coin season', text: 'Everyone starts at 100. Your coins are always up here.' },
+      { id: 'goals', view: 'today', target: 'goals', feature: ['coins', 'goals'], title: 'Today’s goals', text: 'Finish these for coins. New ones every day and every week.' },
+      { id: 'candy', view: 'market:pets', target: 'shelf-candy', feature: 'coins', title: 'Candy shop', text: 'Spend coins on real gum, candy and chocolate.', try: 'Tap Candy to open it.' },
+      { id: 'board-games', view: 'chat:arcade', target: 'board-games', title: 'Board games', text: 'Seven new board games. Play Trotbot or a teammate.', try: 'Tap it to see them all.' },
+      { id: 'tournaments', view: 'games', target: 'tournaments', title: 'Tournaments', text: 'Sign up on the pinned card in #arcade and follow the bracket.' },
+      { id: 'empire', view: 'games', target: 'game-empire', title: 'Parts Empire', text: 'Buy lab spaces, collect rent and trade. For 2 to 4 players.' },
+      { id: 'casino-week', view: 'chat:arcade', target: 'casino-week', feature: 'coins', title: 'Weekly casino board', text: 'This week’s best casino players, right at the top of #arcade.' },
+      { id: 'jackpot', view: 'chat:arcade', target: 'jackpot', feature: ['coins', 'jackpot'], title: 'Daily jackpot', text: 'Buy a few tickets a day. At 6 PM one ticket wins the whole pot.' },
+      { id: 'auto-shifts', view: 'shifts', target: ['checkin', 'shift-btn'], feature: 'checkins', title: 'Auto shifts', text: 'Say Yes on the lab check-in, and your shift starts and ends by itself.' },
+      { id: 'pets', view: 'market:pets', target: ['pet-items', 'pet-adopt'], feature: 'coins', title: 'Pet food and the pig', text: 'Food is always for sale. Feed a full pet and it gets rounder. Meet the pig!' },
+      { id: 'today', view: 'today', target: 'today-band', title: 'A calmer Today', text: 'What needs you is on top. The fun stuff is below.' },
+    ],
   },
   {
     version: '3.12.0',

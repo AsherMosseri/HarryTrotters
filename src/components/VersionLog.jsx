@@ -39,7 +39,24 @@ function useEscape(onClose) {
   }, [onClose]);
 }
 
-function VersionBlock({ v, open, onToggle, current, currentLabel }) {
+// A version with a tour (and somewhere to run it): the tour first, its list
+// folded under Details.
+function VersionBody({ v, onTour }) {
+  if (!onTour || !v.tour?.length) return <Items v={v} />;
+  return (
+    <div className="version-tour">
+      <button type="button" className="btn primary small" onClick={() => onTour(v.version)}>
+        Show me what’s new
+      </button>
+      <details className="version-details">
+        <summary>Details</summary>
+        <Items v={v} />
+      </details>
+    </div>
+  );
+}
+
+function VersionBlock({ v, open, onToggle, current, currentLabel, onTour }) {
   return (
     <section className={`version${open ? ' open' : ''}`}>
       <button className="version-head" onClick={onToggle} aria-expanded={open}>
@@ -53,13 +70,14 @@ function VersionBlock({ v, open, onToggle, current, currentLabel }) {
         {current && <span className="version-current">{currentLabel}</span>}
         <span className="version-chevron">{open ? '▾' : '▸'}</span>
       </button>
-      {open && <Items v={v} />}
+      {open && <VersionBody v={v} onTour={onTour} />}
     </section>
   );
 }
 
 // Every version, newest first. `log` can be a newer one (from version.json).
-export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), current, currentLabel = 'Current', onClose }) {
+// onTour(version): replay a version's tour (left out where there's no app to tour).
+export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), current, currentLabel = 'Current', onClose, onTour }) {
   useEscape(onClose);
   const [open, setOpen] = useState(() => new Set([log[0]?.version]));
   const toggle = (ver) => setOpen((s) => (s.has(ver) ? new Set([...s].filter((x) => x !== ver)) : new Set([...s, ver])));
@@ -89,6 +107,7 @@ export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), curre
               onToggle={() => toggle(v.version)}
               current={v.version === current}
               currentLabel={currentLabel}
+              onTour={onTour}
             />
           ))}
         </div>

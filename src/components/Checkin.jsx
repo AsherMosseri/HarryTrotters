@@ -265,7 +265,7 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
     </div>
   );
   return (
-    <section className="chart-card checkin-results">
+    <section className="chart-card checkin-results" data-tour="checkin">
       <div className="shift-sec-head">
         <h2>
           {checkin.question || 'Lab check-in'}

@@ -236,7 +236,7 @@ export function ArcadeWeekStrip({ bank, cfg, me, onOpen, now = Date.now() }) {
   const sign = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('en-US')}`;
   const prize = cfg?.weekly?.prize;
   return (
-    <button className="cs-week-strip" onClick={onOpen} aria-label="This week’s casino board">
+    <button className="cs-week-strip" onClick={onOpen} aria-label="This week’s casino board" data-tour="casino-week">
       <span aria-hidden="true">🏆</span>
       <span className="grow cs-week-strip-text">
         <b>This week</b>

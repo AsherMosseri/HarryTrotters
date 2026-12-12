@@ -637,7 +637,7 @@ export default function ChatView({
   // The board games picker (/games, the Board games button at the top of #arcade).
   const [games, setGames] = useState(null);
   const [empireEdit, setEmpireEdit] = useState(false);
-  useEffect(() => onOpenGames((o) => setGames(o || {})), []);
+  useEffect(() => onOpenGames((o) => setGames(o?.close ? null : o || {})), []);
   const closeGameView = useCallback(() => {
     setGameView(null);
     requestAnimationFrame(() => {
@@ -985,7 +985,7 @@ export default function ChatView({
           <div className="arcade-bar">
             {arcadeTop}
             {four && (
-              <button type="button" className="arcade-games-btn" onClick={() => openGames()}>
+              <button type="button" className="arcade-games-btn" onClick={() => openGames()} data-tour="board-games">
                 <span aria-hidden="true">🎲</span> Board games
               </button>
             )}
@@ -1183,7 +1183,7 @@ export default function ChatView({
           run={(game, args) => api.play({ action: 'run', game, args, conv: 'arcade' })}
           onClose={() => setGames(null)}
           extra={
-            <div className={`gp-tourney${games.tab === 'tournaments' ? ' on' : ''}`}>
+            <div className={`gp-tourney${games.tab === 'tournaments' ? ' on' : ''}`} data-tour="tournaments">
               <span className="fun-cap">🏆 Tournaments</span>
               <span className="muted small">A tournament’s card is pinned at the top of #arcade: sign up there and see the bracket. Each match is a normal game card, with no bet.</span>
               {isManager ? (

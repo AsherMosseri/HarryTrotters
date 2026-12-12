@@ -62,6 +62,12 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
   const four = useV4();
   const shelves = SHELVES.filter(([id]) => id !== 'candy' || four);
   const shelf = shelves.some(([id]) => id === savedShelf) ? savedShelf : 'pets';
+  // The What's new tour opens a shelf (and puts yours back after).
+  useEffect(() => {
+    const onShelf = (e) => typeof e.detail === 'string' && setShelf(e.detail);
+    window.addEventListener('market-shelf', onShelf);
+    return () => window.removeEventListener('market-shelf', onShelf);
+  }, [setShelf]);
   const isManager = !!actor.admin;
   const pending = isManager && market ? market.purchases.filter((p) => p.kind === 'perk' && !p.candy && p.status === 'pending').length : 0;
   const owed = four && isManager && market ? candyOwed(market.purchases).length : 0;
@@ -93,7 +99,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
       {market.coinsOn && offline && <p className="mk-off">Buying needs a connection. It works again once you’re back online.</p>}
       <div className="segmented mk-shelves" role="tablist" aria-label="Shelves">
         {shelves.map(([id, label, icon]) => (
-          <button key={id} role="tab" aria-selected={shelf === id} className={`plain-seg${shelf === id ? ' on' : ''}`} onClick={() => setShelf(id)}>
+          <button key={id} role="tab" aria-selected={shelf === id} className={`plain-seg${shelf === id ? ' on' : ''}`} onClick={() => setShelf(id)} data-tour={`shelf-${id}`}>
             <Icon name={icon} size={16} />
             <span className="mk-shelf-label">{label}</span>
             {id === 'perks' && pending > 0 && <span className="mk-dot mono">{pending}</span>}

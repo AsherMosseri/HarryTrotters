@@ -28,6 +28,7 @@ export default function CoinPill({ balance, ready, onOpen, className = '' }) {
     <button
       type="button"
       className={`coin-pill ${className}`}
+      data-tour="coins"
       onClick={onOpen}
       title={f.title(n) || (text(n) !== f.n(n) ? coinTitle(n, 'short') : undefined)}
       data-chars={text(n).length}

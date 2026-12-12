@@ -53,6 +53,11 @@ const ScoutView = lazy(() => import('./scout/Scout.jsx'));
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
+import Tour from '../tour/Tour.jsx';
+import TourWelcome from '../tour/TourWelcome.jsx';
+import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
+import { closeGames, openGames } from './chat/GamesPicker.jsx';
+import { isDemo } from '../data/store.js';
 import { RequestsDialog } from './Requests.jsx';
 import { ChannelRequestsDialog, RequestChannelDialog } from './ChannelRequests.jsx';
 import { BottomNav, MoreSheet, Sheet } from './PhoneChrome.jsx';
@@ -2812,6 +2817,88 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     setView('parts');
   };
   showPartsRef.current = showParts;
+  // What's new tours (src/tour): a version's `tour` in the changelog. The
+  // tour opens each screen through tourNav, and puts back the page, channel
+  // and Market shelf you were on when it ends (and Help or the log, if it
+  // started there).
+  const setMarketShelf = (shelf) => {
+    if (typeof shelf !== 'string') return;
+    try {
+      localStorage.setItem('market-shelf', JSON.stringify(shelf));
+    } catch {
+      /* storage unavailable */
+    }
+    window.dispatchEvent(new CustomEvent('market-shelf', { detail: shelf }));
+  };
+  const tourCan = (v) => {
+    const { page, sub } = parseView(v);
+    if (page === 'chat' || page === 'games') {
+      const key = page === 'games' ? 'arcade' : sub;
+      return sidebarOn.includes('chat') && (!key || allConvs.some((c) => c.key === key));
+    }
+    return sidebarOn.includes(page);
+  };
+  const tourNav = useRef(() => {});
+  tourNav.current = (v) => {
+    const { page, sub } = parseView(v);
+    if (page !== 'games') closeGames();
+    if (page === 'chat' || page === 'games') {
+      setChatChannel(page === 'games' ? 'arcade' : sub || chatChannel);
+      setView('chat');
+      if (page === 'games') openGames();
+    } else {
+      if (page === 'market' && sub) setMarketShelf(sub);
+      openPage(page);
+    }
+  };
+  const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: controls.isOn, canView: tourCan }) : []);
+  const [tour, setTour] = useState(null); // { version, steps, n }
+  const tourBack = useRef(null);
+  const startTour = (version, from = '') => {
+    const entry = myLog.find((v) => v.version === version);
+    const steps = stepsFor(entry);
+    if (!steps.length) return setToast({ text: 'Nothing new to show on this device right now.' });
+    let shelf = null;
+    try {
+      shelf = JSON.parse(localStorage.getItem('market-shelf'));
+    } catch {
+      /* storage unavailable */
+    }
+    tourBack.current = { view, chat: chatChannel, shelf, from };
+    setShowHelp(false);
+    setShowLog(false);
+    setPhoneSheet(null);
+    setMeMenu(false);
+    setTour({ version, steps, n: Date.now() });
+  };
+  const endTour = useCallback(() => {
+    const back = tourBack.current;
+    tourBack.current = null;
+    setTour(null);
+    closeGames();
+    if (!back) return;
+    setMarketShelf(back.shelf);
+    setChatChannel(back.chat);
+    setView(back.view);
+    if (back.from === 'log') setShowLog(true);
+    if (back.from === 'help') setShowHelp(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setChatChannel, setView]);
+  // After an update: a version with a tour gets the welcome sheet instead of
+  // the text card (versions without one keep the card).
+  const tourOffer = whatsNew ? tourVersion(whatsNew) : null;
+  const offerSteps = tourOffer ? stepsFor(tourOffer).length : 0;
+  // Help's "Show me what's new": the newest tour you can see.
+  const helpTourOf = latestTour(myLog);
+  const helpTour =
+    helpTourOf && stepsFor(helpTourOf).length
+      ? {
+          label: isDemo ? `Show me ${shortVersion(helpTourOf.version)}` : 'Show me what’s new',
+          run: () => startTour(helpTourOf.version, 'help'),
+        }
+      : null;
+  // Pop-ups that come first: the welcome sheet waits for them.
+  const gateUp = !!(labLog || owedDay || pendingCheckin || pendingPoll || (showSeasonCard && controls.isOn('coins')));
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -3616,9 +3703,25 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                       setShowHelp(false);
                       setShowRequests(true);
                     }}
+                    tour={helpTour}
                   />
                 )}
-                {whatsNew?.length > 0 && !showLog && (
+                {whatsNew?.length > 0 && !showLog && !tour && offerSteps > 0 && !gateUp && (
+                  <TourWelcome
+                    version={tourOffer}
+                    stops={offerSteps}
+                    onStart={() => {
+                      seenNew();
+                      startTour(tourOffer.version, 'welcome');
+                    }}
+                    onLater={seenNew}
+                    onList={() => {
+                      seenNew();
+                      setShowLog(true);
+                    }}
+                  />
+                )}
+                {whatsNew?.length > 0 && !showLog && !tour && !offerSteps && (
                   <WhatsNew
                     versions={whatsNew}
                     onClose={seenNew}
@@ -3701,6 +3804,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                       setShowLog(false);
                       goBack('log');
                     }}
+                    onTour={(version) => startTour(version, 'log')}
                   />
                 )}
                 {cat && <CatParty onClose={() => setCat(false)} />}
@@ -4029,7 +4133,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               }}
             />
           )}
-          {showSeasonCard && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
+          {tour && <Tour key={tour.n} steps={tour.steps} nav={(v) => tourNav.current(v)} onEnd={endTour} phone={phone} label={`What’s new in ${shortVersion(tour.version)}`} />}
+          {showSeasonCard && !tour && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
           {ads.splash && <TakeoverSplash ad={ads.value.takeover} />}
           {ads.couponShown && <CouponDialog coupon={ads.couponShown} onClose={ads.closeCoupon} />}
           {ads.action && (

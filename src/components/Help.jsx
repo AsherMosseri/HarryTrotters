@@ -427,7 +427,8 @@ const helpLine = (line, four) => (four ? line : BEFORE_V4.find(([re]) => re.test
 const helpShows = (line, controls) =>
   LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) && (controls.v4 || !V4_LINES.some((re) => re.test(line)));
 
-export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequests }) {
+// tour: { label, run } when a version's tour can be replayed ("Show me what's new").
+export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequests, tour = null }) {
   const controls = useControls();
   // The version log as this person sees it (no 4.0 until it's on for them).
   const newest = visibleLog(CHANGELOG, controls.v4 === true)[0];
@@ -453,6 +454,14 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
             </span>
             <span className="link-btn">Version log →</span>
           </button>
+          {tour && (
+            <button className="version-chip tour-chip" onClick={tour.run}>
+              <span>
+                <b>{tour.label}</b> · a quick tour, right on the screen
+              </span>
+              <span className="link-btn">Start →</span>
+            </button>
+          )}
           <UpdateCheck />
           {controls.isOn('requests') && (
             <button className="version-chip idea-chip" onClick={onRequests}>

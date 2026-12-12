@@ -1148,11 +1148,11 @@ export default function ShiftsView({
           </button>
         )}
         {mine ? (
-          <button className="btn primary" onClick={onOpenMine}>
+          <button className="btn primary" onClick={onOpenMine} data-tour="shift-btn">
             End my shift
           </button>
         ) : (
-          <button className="btn primary" onClick={() => onStartMine()}>
+          <button className="btn primary" onClick={() => onStartMine()} data-tour="shift-btn">
             Start shift now
           </button>
         )}
