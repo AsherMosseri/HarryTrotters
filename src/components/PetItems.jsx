@@ -10,12 +10,16 @@ import { PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import ServerButton from './ServerButton.jsx';
 import { FatBox, FatNote, FatView, feedFat, slimFat, useFatLevel } from './city/fat.jsx';
 import { Icon } from './shell/icons.jsx';
+import { showXpFrom } from '../petXp.js';
+import { feedXp } from '../../functions/shared/petxp.js';
 
 // Pet items: food and fun for your pets, bought with coins on the server
 // (functions/market.js, the 'buy' call; the rules are in shared/pets.js).
 // The same list is on the Pets shelf and in Pet City's food shop. Since 3.10
 // it also has the extra helping: free, on this device only, it makes a full
 // pet rounder on your screen (src/petFat.js) and never touches the server.
+// 3.12: each item also gives the pet some XP (up to a daily cap; the server
+// decides, shared/petxp.js), shown as "+N XP" after buying.
 
 // A pet drawn the way it is everywhere (the photo when it stands in for the
 // drawing), at any size: for the big view.
@@ -115,12 +119,17 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                 </span>
               </div>
               <p className="muted small">
-                {it.desc} {[it.food && `+${it.food} food`, it.fun && `+${it.fun} fun`].filter(Boolean).join(', ')}
+                {it.desc} {[it.food && `+${it.food} food`, it.fun && `+${it.fun} fun`, feedXp(it.id) && `+${feedXp(it.id)} XP`].filter(Boolean).join(', ')}
               </p>
               <ServerButton
                 className="btn small mk-buy"
                 disabled={!market.coinsOn || isFull || it.price > balance || !!busy}
-                onClick={() => buy(item, { born: pet.adoptedAt }, () => onToast?.(`${pet.name} loved the ${it.name.toLowerCase()}.`))}
+                onClick={() =>
+                  buy(item, { born: pet.adoptedAt }, (r) => {
+                    onToast?.(`${pet.name} loved the ${it.name.toLowerCase()}.`);
+                    showXpFrom(r, pet.name);
+                  })
+                }
               >
                 {isFull ? `${pet.name} is full` : it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
               </ServerButton>
@@ -136,10 +145,11 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                       okLabel: 'Feed anyway',
                     });
                     if (ok)
-                      buy(item, { born: pet.adoptedAt, extra: true }, () => {
+                      buy(item, { born: pet.adoptedAt, extra: true }, (r) => {
                         // Fed when already full: one more round level on this device too.
                         feedFat(pet.adoptedAt);
                         onToast?.(`${pet.name} ate it all. Look at that belly!`);
+                        showXpFrom(r, pet.name);
                       });
                   }}
                 >

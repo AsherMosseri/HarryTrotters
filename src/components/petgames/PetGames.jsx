@@ -8,6 +8,8 @@ import { readLocal, recordLocal } from '../../petgames/bests.js';
 import { readMode, saveMode } from '../../petgames/modes.js';
 import ModePicker, { ModeChip } from './ModePicker.jsx';
 import { useMarket } from '../../market.js';
+import { newRunId, showXpFrom } from '../../petXp.js';
+import { GAME_XP_DAY } from '../../../functions/shared/petxp.js';
 import { useEscape } from '../../util.js';
 import { CloseIcon } from '../common.jsx';
 import { PetWithGear } from '../PetGear.jsx';
@@ -46,7 +48,11 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 //
 // Bests are kept on this device and sent to the server (the pet callable's
 // gameScore, functions/petgames.js) for the team boards. The boards are just
-// for fun: no coins, and a pet still grows only with lab time.
+// for fun: no coins.
+// 3.12: every finished game is sent as it ends, with a run id, and the
+// server pays your first pet a little XP for it (more on harder
+// difficulties and for a new best, up to a daily cap; shared/petxp.js).
+// The "+N XP" shows at the top (src/petXp.js).
 
 export const GAME_INFO = {
   hop: { name: 'Pet Hop', line: 'Tap to hop through the gaps in the field towers.' },
@@ -199,6 +205,18 @@ export default function PetGames({ actor, start = {}, onClose }) {
   }, [docs, local, mineOnServer, send]);
 
   const record = (game, level, value, mode, extra) => setLocal(recordLocal(me, game, level, value, mode, extra));
+  // A finished game: kept on this device, and sent at once with its run id
+  // for the board and the XP (the catch-up above then skips it).
+  const finish = (game, level, value, mode = 'normal', extra = {}) => {
+    record(game, level, value, mode, extra);
+    if (actor.preview) return;
+    sending.current.add(`${game}:${mode}:${level}:${value}`);
+    const lead = list[0]?.pet.name;
+    market
+      .run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra, run: newRunId() })
+      .then((r) => showXpFrom(r, lead))
+      .catch(() => {});
+  };
 
   if (!entry) {
     return (
@@ -242,7 +260,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               onEnd={(r) => {
                 if (r.score <= 0) return;
                 if (playing.own) playing.own.onBest?.(r.score);
-                else record(playing.game, jamLevel(playing.songId, playing.mode), r.score);
+                else finish(playing.game, jamLevel(playing.songId, playing.mode), r.score);
               }}
             />
           ) : playing.game === 'stack' ? (
@@ -257,7 +275,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               setSettings={setJamSettings}
               best={(playing.mode === 'infinite' ? bests.inf.stack : bestsAt(bests, 'stack', playing.mode))?.best || 0}
               onQuit={quit}
-              onEnd={(score, r) => score > 0 && record('stack', 0, score, playing.mode, { ms: r.ms })}
+              onEnd={(score, r) => score > 0 && finish('stack', 0, score, playing.mode, { ms: r.ms })}
             />
           ) : playing.game === 'catch' ? (
             <CatchGame
@@ -271,7 +289,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               setSettings={setJamSettings}
               best={(playing.mode === 'infinite' ? bests.inf.catch : bestsAt(bests, 'catch', playing.mode))?.best || 0}
               onQuit={quit}
-              onEnd={(score, r) => score > 0 && record('catch', 0, score, playing.mode, playing.mode === 'infinite' ? { ms: r.ms, seed: r.seed } : { ms: r.ms })}
+              onEnd={(score, r) => score > 0 && finish('catch', 0, score, playing.mode, playing.mode === 'infinite' ? { ms: r.ms, seed: r.seed } : { ms: r.ms })}
             />
           ) : playing.game === 'putt' ? (
             <PuttGame
@@ -288,8 +306,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
               onQuit={quit}
               onLevel={(lv) => setPlaying({ game: 'putt', level: lv, mode: playing.mode })}
               onEnd={(r) => {
-                if (r.infinite) r.holes > 0 && record('putt', 0, r.holes, 'infinite', { ms: r.ms, seed: r.seed });
-                else record('putt', r.hole, r.strokes, r.mode);
+                if (r.infinite) r.holes > 0 && finish('putt', 0, r.holes, 'infinite', { ms: r.ms, seed: r.seed });
+                else finish('putt', r.hole, r.strokes, r.mode);
               }}
             />
           ) : playing.game === 'defense' ? (
@@ -310,8 +328,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
                 setPlaying({ game: 'defense', level: lv, mode: playing.mode, n: Date.now() });
               }}
               onEnd={(r) => {
-                if (r.infinite) r.waves > 0 && record('defense', 0, r.waves, 'infinite', { ms: r.ms });
-                else record('defense', r.map, r.value, r.mode, { stars: r.stars, ms: r.ms });
+                if (r.infinite) r.waves > 0 && finish('defense', 0, r.waves, 'infinite', { ms: r.ms });
+                else finish('defense', r.map, r.value, r.mode, { stars: r.stars, ms: r.ms });
               }}
             />
           ) : playing.game === 'jam' ? (
@@ -333,8 +351,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
               onEnd={(r) => {
                 // A song of your own: its best stays on this device (never the board).
                 if (playing.own) r.score > 0 && playing.own.onBest?.(r.score);
-                else if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && record('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
-                else if (r.score > 0) record('jam', jamLevel(playing.songId, playing.mode), r.score);
+                else if (playing.mode === 'infinite') r.score > 0 && r.ms >= 1000 && finish('jam', 0, r.score, 'infinite', { ms: r.ms, seed: r.seed });
+                else if (r.score > 0) finish('jam', jamLevel(playing.songId, playing.mode), r.score);
               }}
             />
           ) : playing.game === 'hop' ? (
@@ -347,7 +365,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               mode={playing.mode}
               best={playing.mode === 'infinite' ? bests.inf.hop?.best : bestsAt(bests, 'hop', playing.mode)}
               onQuit={quit}
-              onEnd={(score, r) => score > 0 && record('hop', 0, score, playing.mode, playing.mode === 'infinite' ? { ms: r.ms } : {})}
+              onEnd={(score, r) => score > 0 && finish('hop', 0, score, playing.mode, playing.mode === 'infinite' ? { ms: r.ms } : {})}
             />
           ) : (
             <RallyGame
@@ -362,8 +380,8 @@ export default function PetGames({ actor, start = {}, onClose }) {
               onQuit={quit}
               onLevel={(lv) => setPlaying({ game: 'rally', level: lv, mode: playing.mode })}
               onEnd={(r) => {
-                if (r.mode === 'infinite') r.meters > 0 && r.ms >= 1000 && record('rally', 0, r.meters, 'infinite', { ms: r.ms, seed: r.seed });
-                else if (r.status === 'won') record('rally', r.level, r.ms, r.mode);
+                if (r.mode === 'infinite') r.meters > 0 && r.ms >= 1000 && finish('rally', 0, r.meters, 'infinite', { ms: r.ms, seed: r.seed });
+                else if (r.status === 'won') finish('rally', r.level, r.ms, r.mode);
               }}
             />
           )}
@@ -409,7 +427,9 @@ export default function PetGames({ actor, start = {}, onClose }) {
           </FatBox>
           <div className="pg-who-text">
             <b>Playing with {pet.name}</b>
-            <span className="muted small">Just for fun: no coins, and {pet.name} still grows with your lab time.</span>
+            <span className="muted small">
+              Just for fun: no coins. Each finished game gives {list[0].pet.name} a little XP (up to {GAME_XP_DAY} a day), more on harder levels and for a new best.
+            </span>
           </div>
           {list.length > 1 && (
             <div className="segmented pg-pets" role="radiogroup" aria-label="Play with">

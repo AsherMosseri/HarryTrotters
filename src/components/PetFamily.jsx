@@ -23,7 +23,7 @@ import { useMarket } from '../market.js';
 import { useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { alertDialog, confirmDialog, promptDialog } from './Dialogs.jsx';
-import { AdoptPet, FavoriteFood, Meter, nextLevelLine } from './Pet.jsx';
+import { AdoptPet, FavoriteFood, Meter, XpBar } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { EventsAdmin, ParkSection } from './PetPark.jsx';
@@ -232,10 +232,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
         <p className="pet-mood">{moodLine(pet.name, st)}</p>
         <PetNeglect owner={actor.name} pet={pet} mine />
         <FavoriteFood species={pet.species} />
-        <div className="pet-xp" title={nextLevelLine(st)}>
-          <span style={{ transform: `scaleX(${Math.max(0.02, st.progress)})` }} />
-        </div>
-        <p className="muted tiny">{nextLevelLine(st)}</p>
+        <XpBar st={st} />
         {next && (
           <p className="pf-next tiny">
             <Icon name="lock" size={13} />
@@ -636,6 +633,7 @@ export function PetExtras({ name }) {
               </span>
             </div>
             <p className="pet-title">{titleOf(st.level)}</p>
+            <XpBar st={st} compact />
           </div>
         </div>
       ))}

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { onXp } from '../petXp.js';
 import { PetArt } from './PetArt.jsx';
 import { SPECIES, cleanGear, moodLine, mascotState, ringOf, speciesOf, titleOf } from '../../functions/shared/pets.js';
 import { useMarket } from '../market.js';
@@ -50,12 +52,84 @@ export function FavoriteFood({ species }) {
   return food ? <p className="muted tiny pf-food">Loves {food}</p> : null;
 }
 
-// About how much lab time the next level needs (15 minutes an xp point).
+// How much XP the next level needs, and about how much lab time that is
+// (15 minutes an XP point; games and feeding make it sooner, 3.12).
 export function nextLevelLine(st) {
   if (st.to <= st.from) return 'Top level';
-  const min = (st.to - st.xp) * 15;
+  const need = Math.max(1, st.to - st.xp);
+  const min = need * 15;
   const t = min < 60 ? `${min} min` : `${Math.round((min / 60) * 2) / 2} h`;
-  return `About ${t} more lab time to level ${st.level + 1}`;
+  return `${need.toLocaleString()} XP to level ${st.level + 1} (about ${t} of lab time)`;
+}
+
+// The XP bar to the next level (3.12): the bar, "37 / 60 XP", and where the
+// XP came from (lab time, games and feeding). Same on the pet card, the
+// Pets shelf, Pet City and profiles.
+export function XpBar({ st, compact = false }) {
+  const top = st.to <= st.from;
+  const have = Math.max(0, st.xp - st.from);
+  const span = Math.max(1, st.to - st.from);
+  return (
+    <div className={`xp-box${compact ? ' compact' : ''}`}>
+      <div className="xp-row">
+        <span className="xp-label">XP</span>
+        <span
+          className="pet-xp"
+          role="meter"
+          aria-label={top ? 'Top level' : `XP to level ${st.level + 1}`}
+          aria-valuemin={0}
+          aria-valuemax={span}
+          aria-valuenow={top ? span : have}
+          title={nextLevelLine(st)}
+        >
+          <span style={{ transform: `scaleX(${top ? 1 : Math.max(0.02, Math.min(1, have / span))})` }} />
+        </span>
+        <span className="xp-num mono">{top ? 'Top' : `${have.toLocaleString()} / ${span.toLocaleString()}`}</span>
+      </div>
+      {!compact && (
+        <p className="muted tiny xp-line">
+          {nextLevelLine(st)}
+          {st.earnedXp > 0 && (
+            <>
+              {' · '}
+              <span className="xp-from">
+                {st.labXp.toLocaleString()} from lab time, {st.earnedXp.toLocaleString()} from games and food
+              </span>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// "+3 XP for Biscuit" and level-ups at the top of the screen (src/petXp.js
+// sends them). Mounted once, in Workspace; it sits above games and dialogs.
+export function XpPop() {
+  // One at a time: a level-up waits for the "+3 XP" before it (at most a few waiting).
+  const [queue, setQueue] = useState([]);
+  useEffect(() => onXp((p) => setQueue((q) => [...q, p].slice(-4))), []);
+  const pop = queue[0] || null;
+  useEffect(() => {
+    if (!pop) return undefined;
+    const t = setTimeout(() => setQueue((q) => q.slice(1)), 3300);
+    return () => clearTimeout(t);
+  }, [pop]);
+  if (!pop || typeof document === 'undefined') return null;
+  const m = /^(\+\d+ XP)(.*)$/.exec(pop.text);
+  return createPortal(
+    <div key={pop.n} className={`xp-pop${pop.up ? ' up' : ''}`} role="status" aria-live="polite">
+      {m ? (
+        <>
+          <span className="xp-plus">{m[1]}</span>
+          {m[2]}
+        </>
+      ) : (
+        pop.text
+      )}
+    </div>,
+    document.body,
+  );
 }
 
 // A pet with its level and needs: on profiles, and big on the market's Pets
@@ -96,10 +170,7 @@ export function PetCard({ name, big = false, owner = false, onCare }) {
         <PetNeglect owner={name} pet={pet} mine={name === market.me} />
         <FavoriteFood species={pet.species} />
         <BattleRecord owner={name} born={pet.adoptedAt} />
-        <div className="pet-xp" title={nextLevelLine(st)}>
-          <span style={{ transform: `scaleX(${Math.max(0.02, st.progress)})` }} />
-        </div>
-        <p className="muted tiny">{nextLevelLine(st)}</p>
+        <XpBar st={st} />
         <Meter label="Food" value={st.food} />
         <Meter label="Fun" value={st.fun} />
         {/* A teammate's pet: challenge it (Battle opens the sheet; Workspace sends it). */}

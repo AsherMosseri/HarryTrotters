@@ -6273,3 +6273,31 @@ button.cb-sq { cursor: pointer; }
   .chess-view:has(.chess-board-wrap) > .chess-moves { grid-column: 2; grid-row: 5; white-space: normal; flex-wrap: wrap; max-height: 40cqh; overflow-y: auto; align-content: flex-start; }
   .chess-view:has(.chess-board-wrap) > .chess-actions { grid-column: 2; grid-row: 6; }
 }
+
+/* Pet XP (3.12): the bar to the next level, its numbers and where the XP came from. */
+.xp-box { display: grid; gap: 3px; margin: 2px 0 4px; }
+.xp-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; font-size: 13px; }
+.xp-box.compact .xp-row { grid-template-columns: 22px 1fr auto; gap: 6px; font-size: 11px; }
+.xp-label { color: var(--muted); font-weight: 600; }
+.xp-num { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.xp-line { margin: 0; overflow-wrap: anywhere; }
+.xp-box .pet-xp > span { background: linear-gradient(90deg, var(--accent), #a855f7); }
+/* "+3 XP" after a game or feeding: floats in at the top, then fades. */
+.xp-pop {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); z-index: 4000;
+  transform: translateX(-50%); max-width: calc(100vw - 32px);
+  padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px;
+  background: var(--surface, #fff); color: var(--text); border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); pointer-events: none;
+  animation: xp-pop 3.2s ease forwards;
+}
+.xp-pop.up { border-color: #a855f7; }
+.xp-pop .xp-plus { color: #9333ea; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .xp-pop .xp-plus { color: #c084fc; } }
+:root[data-theme="dark"] .xp-pop .xp-plus { color: #c084fc; }
+@keyframes xp-pop {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(0.96); }
+  10%, 80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+@media (prefers-reduced-motion: reduce) { .xp-pop { animation: none; } }

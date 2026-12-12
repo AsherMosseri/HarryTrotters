@@ -13,6 +13,7 @@ import { PetSticker, PhotoPet, photoPetOf, usePetPhoto } from './PetPhoto.jsx';
 import { CityFull, CityScene, PetCity } from './city/PetCity.jsx';
 import { Icon } from './shell/icons.jsx';
 import { BattleButton, BattleRecord } from './PetBattle.jsx';
+import { XpBar } from './Pet.jsx';
 
 // The pet park and team events (3.0.4). The park (Pet City since 3.10,
 // city/PetCity.jsx) has every teammate's pets in it; an event is a meter the whole team's lab time fills,
@@ -107,6 +108,7 @@ export function ParkCard({ entry, onClose }) {
               <dd>{worn.length ? worn.join(', ') : 'Nothing yet'}</dd>
             </dl>
           </div>
+          <XpBar st={st} />
           <p className="muted small park-mood">{moodLine(pet.name, st)}</p>
           <BattleRecord owner={owner} born={pet.adoptedAt} className="park-record" />
           <div className="park-card-btns">

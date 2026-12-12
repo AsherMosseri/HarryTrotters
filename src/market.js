@@ -8,6 +8,7 @@ import { activeExtras, listedTournaments } from '../functions/shared/market.js';
 import { eventGearItem, giftOpen, mergePetDocs, petState, petsIn, petsInOrder } from '../functions/shared/pets.js';
 import { earnedIds, shownEvents, unseenIds } from '../functions/shared/events.js';
 import { celebrate } from './motion.js';
+import { showXp } from './petXp.js';
 import { noteFor } from './connection.js';
 import { usePetPhotos } from './petPhotos.js';
 import { usePetDeath } from './petDeath.js';
@@ -183,7 +184,8 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
     }
     if (grew.length) {
       celebrate();
-      toast.current?.(grew.join(' '));
+      // At the top of the screen (above a game or the food shop), after any "+N XP".
+      showXp(`🎉 ${grew.join(' ')}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [levelKey]);

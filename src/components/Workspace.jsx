@@ -117,6 +117,7 @@ import { coinStyled } from '../coinFormat.js';
 import { checklistApi } from '../checklistApi.js';
 import { onAskBattle } from '../battles.js';
 import { BattleAsk } from './PetBattle.jsx';
+import { XpPop } from './Pet.jsx';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
 // on). Move this device's "last seen" version along so What's new doesn't
@@ -2857,6 +2858,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   return (
     <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} controls={controls} market={market} daily={dailyCtx} petReq={petReq}>
       <AdsProvider value={ads.value}>
+        <XpPop />
         <div
           className={`app${view === 'chat' || view === 'robot' ? ' chat-mode' : ''}${preview ? ' previewing' : ''}`}
           style={takeoverStyle(ads.value.takeover)}
