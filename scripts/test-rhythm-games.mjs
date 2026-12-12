@@ -347,10 +347,13 @@ for (const g of B.BEAT_GAMES) {
   ok(board.map((x) => x.name).join() === 'Big,Lee,Sam,Pat', `Boards: best first, earlier first on a tie, old charts left out (${board.map((x) => x.name).join()})`);
   ok(S.boardOf(docs, 'pads', { level: 11 }).length === 0 && S.boardOf(docs, 'run', { level: 12 }).length === 1, 'Boards: one per game and level');
 }
-// The server's score action pays nothing and touches no pet (functions/petgames.js).
+// The server's score action pays nothing and changes no pet's food or fun
+// (functions/petgames.js); since 3.12 it writes a pet only to add XP (withXp).
 {
-  const src = readFileSync(new URL('../functions/petgames.js', import.meta.url), 'utf8');
-  ok(!/coins|\.food|\.fun\b|\bpets\b/.test(src.replace(/\/\/.*$/gm, '')), 'Server: the score action never touches coins, food, fun or a pet');
+  const src = readFileSync(new URL('../functions/petgames.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  ok(!/coins|\.food|\.fun\b/.test(src), 'Server: the score action never touches coins, food or fun');
+  const petWrites = src.match(/tx\.set\(pets\.ref,[^\n]*/g) || [];
+  ok(petWrites.length === 1 && petWrites.every((w) => w.includes('withXp(')), 'Server: a pet is only written to add XP');
   ok(S.GAMES.includes('run') && S.GAMES.includes('pads') && S.GAMES.includes('drums'), 'Server: the three games are known');
 }
 
