@@ -84,6 +84,7 @@ import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
 import { coinSeasonFunctions } from './coinSeason.js';
 import { usageFunctions } from './usage.js';
+import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
@@ -1414,7 +1415,9 @@ export const { buy, joinTournament, marketManage, pet, payTournaments } = market
 });
 
 // Earnings that grow with the balance, and hidden coins (functions/earn.js, 3.2).
-const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: REQUESTS_TO });
+// Daily and weekly goals (functions/goals.js), told about tasks and shifts by earn.js.
+const goals = goalFunctions({ db, owner: REQUESTS_TO });
+const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: REQUESTS_TO, goals });
 setEarnBalance(earn.balanceFor);
 export const { onTaskEarn, onShiftEarn, hiddenCoin } = earn;
 

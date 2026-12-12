@@ -1,0 +1,69 @@
+// Daily and weekly goals on the server (shared/goals.js says which goals and
+// what they need). earn.js calls task() when a task someone else gave you is
+// marked done and shift() when a lab shift ends. Each updates the person's
+// goals doc for the day and the week (goals/{key}_{day}, goals/{key}_w{mon};
+// only the server writes them, the person and team management read them)
+// and pays any goal just reached, in the same transaction: an 'award' line
+// with a one-time key (functions/award.js prepareAward), under the daily cap
+// and the ceiling. Asking twice, or the same task or shift again, pays nothing.
+// Off in Controls ('goals', or coins): nothing is counted or paid.
+
+import { prepareAward } from './award.js';
+import { nameKey } from './shared/team.js';
+import * as G from './shared/goals.js';
+
+export function goalFunctions({ db, owner, clock = { now: () => Date.now() } }) {
+  async function off(name) {
+    if (name === owner) return false;
+    const list = ((await db.doc('settings/controls').get()).data() || {}).off || [];
+    return list.includes('goals') || list.includes('coins');
+  }
+
+  // One goals doc: apply the change, pay what it reached.
+  async function update(tx, ref, base, change, goals, span, name, now) {
+    const snap = await tx.get(ref);
+    const doc = snap.exists ? snap.data() : {};
+    const patch = change(doc);
+    if (!patch) return { doc, write: () => {}, pays: [] };
+    const next = { ...doc, ...patch };
+    const reached = G.newlyReached(goals, next);
+    const awards = [];
+    for (const g of reached)
+      awards.push({ g, a: await prepareAward(tx, db, { person: name, amount: g.coins, source: 'goal', label: `Goal: ${g.text}`, key: G.goalKey(nameKey(name), span, g.id) }, now) });
+    return {
+      pays: awards.map(({ g, a }) => ({ id: g.id, paid: a.pay })),
+      write: (t) => {
+        for (const { a } of awards) a.write(t);
+        t.set(ref, { ...base, ...next, paid: [...new Set([...(doc.paid || []), ...reached.map((g) => g.id)])], person: name, at: now });
+      },
+    };
+  }
+
+  async function record(name, span, change, now) {
+    const key = nameKey(name);
+    const dayRef = db.doc(`goals/${G.dayDocId(key, span.day)}`);
+    const weekRef = db.doc(`goals/${G.weekDocId(key, span.mon)}`);
+    return db.runTransaction(async (tx) => {
+      const d = await update(tx, dayRef, { day: span.day }, change, G.dailyGoals(key, span.day), span.day, name, now);
+      const w = await update(tx, weekRef, { mon: span.mon }, change, G.WEEKLY_GOALS, `w${span.mon}`, name, now);
+      d.write(tx);
+      w.write(tx);
+      return [...d.pays, ...w.pays];
+    });
+  }
+
+  return {
+    async task(name, taskId) {
+      if (await off(name)) return [];
+      const now = clock.now();
+      return record(name, G.todaySpan(now), (doc) => G.withTask(doc, taskId), now);
+    },
+    async shift(name, shift, shiftId) {
+      if (await off(name)) return [];
+      const now = clock.now();
+      const span = G.shiftSpan(shift.start, now);
+      if (!span || !(shift.end > shift.start)) return [];
+      return record(name, span, (doc) => G.withShift(doc, shiftId, (shift.end - shift.start) / 60000), now);
+    },
+  };
+}

@@ -31,7 +31,7 @@ const WHO = (n) => n.split(' ')[0];
 // The exact day and time of a history line (casino lines come in quick runs).
 const whenAt = (at) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg, seasons = [], onGift, onMarket, onClose, isManager = false, onCheck, stale, onRefresh, disputes = [], initialTab = 'wallet', onAdjust, onFix, loans = null, loanFocus = null, onToast, everyone = true, buddy = null }) {
+export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg, seasons = [], onGift, onMarket, onClose, isManager = false, onCheck, stale, onRefresh, disputes = [], initialTab = 'wallet', onAdjust, onFix, loans = null, loanFocus = null, onToast, everyone = true, buddy = null, goals = null }) {
   useEscape(onClose);
   const f = useCoinFormat();
   // What one task and one lab hour pay (the same for everyone).
@@ -160,6 +160,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
               (everyone ? <EveryoneCoins roster={roster} data={data} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} /> : <p className="empty">Loading everyone’s coins…</p>)}
             {tab === 'stats' && <CoinStats wallet={wallet} buddy={buddy} roster={roster} me={actor.name} />}
             {tab === 'everyone' && isManager && onCheck && buddy?.isOwner && <BuddyLocksAdmin locks={buddy.all} call={buddy.call} />}
+            {tab === 'wallet' && goals}
             {tab === 'wallet' && onAdjust && wallet.history.length > 0 && (
               <p className="muted tiny cv-rev-hint">Tap a line to reverse it: a loss is refunded, a gain is taken away.</p>
             )}

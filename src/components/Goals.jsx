@@ -1,0 +1,54 @@
+import { WEEKLY_GOALS, dailyGoals, goalRows } from '../../functions/shared/goals.js';
+import { nameKey } from '../../functions/shared/team.js';
+import { CoinNum } from './CoinNum.jsx';
+
+// Daily and weekly goals (functions/shared/goals.js): three for today, two
+// for the week, each paid once by the server when it sees the real thing
+// (a task someone gave you done, lab time). docs: { day, week } goals docs.
+export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
+  const daily = goalRows(dailyGoals(nameKey(name), day), docs?.day);
+  const weekly = goalRows(WEEKLY_GOALS, docs?.week);
+  const doneToday = daily.filter((g) => g.done).length;
+  const row = (g) => (
+    <li key={g.id} className={`gl-row${g.done ? ' done' : ''}`}>
+      <span className="gl-check" aria-hidden="true">
+        {g.done ? '✓' : ''}
+      </span>
+      <span className="gl-text">
+        <span>{g.text}</span>
+        {!g.done && g.left && <span className="muted tiny">{g.left}</span>}
+        {!g.done && (
+          <span className="gl-bar" aria-hidden="true">
+            <span style={{ width: `${Math.round(g.part * 100)}%` }} />
+          </span>
+        )}
+      </span>
+      <span className={`gl-coins${g.done ? ' paid' : ''}`}>
+        +<CoinNum n={g.coins} />
+      </span>
+    </li>
+  );
+  return (
+    <section className={`today-sec gl-card${compact ? ' compact' : ''}`} aria-label="Goals">
+      <div className="sec-head">
+        <h2>Today’s goals</h2>
+        <span className="muted tiny">
+          {doneToday} of {daily.length} done
+        </span>
+        {onOpen && (
+          <button className="link-btn small gl-open" onClick={onOpen}>
+            Coins
+          </button>
+        )}
+      </div>
+      <ul className="gl-list">{daily.map(row)}</ul>
+      {!compact && (
+        <>
+          <h3 className="gl-sub muted tiny">This week</h3>
+          <ul className="gl-list">{weekly.map(row)}</ul>
+        </>
+      )}
+      <p className="muted tiny gl-note">Paid when the app sees it: tasks someone gave you, marked done, and time at the lab. New goals every morning.</p>
+    </section>
+  );
+}

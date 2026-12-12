@@ -26,6 +26,7 @@ import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage } from '../../functions/shared/usage.js';
+import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
 import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
@@ -45,7 +46,7 @@ import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
-import { ROSTER, SUBTEAMS, cleanName, sameName } from '../../functions/shared/team.js';
+import { ROSTER, SUBTEAMS, cleanName, nameKey, sameName } from '../../functions/shared/team.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
 import { demoLife } from './demoLife.js';
@@ -1797,6 +1798,39 @@ function demoAward({ person, amount, source, label = '', key = '' }, now = Date.
   if (key) state.awardKeys = { ...keys, [key]: { person, source, day, at: now } };
   return pay;
 }
+// The daily and weekly goals (functions/goals.js), from the demo's own tasks
+// and shifts: the same docs, the same picks, paid once through demoAward.
+demoGoalsTick = (name, now = Date.now()) => {
+  if ((state.controls?.off || []).includes('goals')) return false;
+  const key = nameKey(name);
+  const ms = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : Number(v) || 0);
+  let changed = false;
+  const apply = (id, base, goals, span, change) => {
+    const docs = state.goals || {};
+    const doc = docs[id] || {};
+    const patch = change(doc);
+    if (!patch) return;
+    const next = { ...doc, ...patch };
+    const reached = goalsLib.newlyReached(goals, next);
+    for (const g of reached) demoAward({ person: name, amount: g.coins, source: 'goal', label: `Goal: ${g.text}`, key: goalsLib.goalKey(key, span, g.id) }, now);
+    state.goals = { ...docs, [id]: { ...base, ...next, paid: [...new Set([...(doc.paid || []), ...reached.map((g) => g.id)])], person: name, at: now } };
+    changed = true;
+  };
+  const both = (span, change) => {
+    apply(goalsLib.dayDocId(key, span.day), { day: span.day }, goalsLib.dailyGoals(key, span.day), span.day, change);
+    apply(goalsLib.weekDocId(key, span.mon), { mon: span.mon }, goalsLib.WEEKLY_GOALS, `w${span.mon}`, change);
+  };
+  const today = goalsLib.todaySpan(now);
+  for (const t of state.tasks || [])
+    if (t.status === 'done' && !t.deletedAt && (t.assignees || []).includes(name) && t.createdBy !== name && teamDay(ms(t.completedAt)) === today.day)
+      both(today, (doc) => goalsLib.withTask(doc, t.id));
+  for (const x of state.shifts || []) {
+    if (x.person !== name || x.end == null || !(x.end > x.start)) continue;
+    const span = goalsLib.shiftSpan(x.start, now);
+    if (span) both(span, (doc) => goalsLib.withShift(doc, x.id, (x.end - x.start) / 60000));
+  }
+  return changed;
+};
 // Returns { name: paid } for prizes the daily limit cut short (shown on the card).
 const payDemoAwards = (awards, msgId, now) => {
   const cut = {};
@@ -3148,6 +3182,11 @@ export const demoStore = {
     for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
     for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
     return { ok: true, at: now, cached: false, usage: buildUsage(events, { now, people: demoNames() }) };
+  },
+  // Your goals docs for today and this week (functions/goals.js writes them on the server).
+  subscribeGoals(name, day, mon, cb) {
+    const key = nameKey(name);
+    return listen(() => cb({ day: (state.goals || {})[goalsLib.dayDocId(key, day)] || null, week: (state.goals || {})[goalsLib.weekDocId(key, mon)] || null }));
   },
   // The coin season and the hall of fame (functions/coinSeason.js), run here.
   subscribeCoinSeason(cb) {

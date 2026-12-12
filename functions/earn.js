@@ -64,7 +64,7 @@ export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owne
     const rename = await renamer();
     const name = rename(after.person);
     if (await switchedOff(name)) return;
-    await goals?.shift(name, after).catch((e) => logger.warn('goals shift', e.message));
+    await goals?.shift(name, after, event.params.id).catch((e) => logger.warn('goals shift', e.message));
   });
 
   // ---------- hidden coins ----------

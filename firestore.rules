@@ -364,8 +364,10 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if false;
     }
+    // Daily and weekly goals (functions/goals.js): yours, and team management.
+    // A doc not written yet reads as missing (today's starts empty).
     match /goals/{id} {
-      allow read: if isMember() && (isManager() || isMe(resource.data.person));
+      allow read: if isMember() && (resource == null || isManager() || isMe(resource.data.person));
       allow write: if false;
     }
     // Casino reports (functions/disputes.js): the person who made one and the

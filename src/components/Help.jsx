@@ -138,6 +138,7 @@ const SECTIONS = [
     [
       'Your coin balance is the gold pill at the top right of every screen. Tap it for your coins: history, sending, and the leaderboard.',
       'Spend Jackson coins on pet care, real perks, chat extras for a day, and tournament entries. Perks wait for team management to approve them; a decline gives your coins back.',
+      'Goals: three small goals every day and two for the week, on Today and in Jackson coins (finish a task someone gave you, time at the lab). Each pays its coins once, as soon as it happens.',
       `Candy shop (Market, Candy): real candy at the lab, each with what’s left in stock. Buy it and it says Waiting for ${REQUESTS_TO.split(' ')[0]} until he hands it over; tap I got it once you have it. If he cancels an order, your coins come back.`,
       'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in the feature requests so others can 👍 it.',
       'Pet XP: your pets level up with XP from three places. Lab time: every full 15 minutes at the lab gives each of your pets 1 XP (up to 10 hours a day), plus 4 XP for each school day you come; this is how pets always grew. Pet games: each finished game gives your first pet 1 XP, plus 1 to 6 more for harder difficulties (Easy adds nothing, Nightmare 6, Infinite 3), plus 3 for a new best, up to 15 XP a day. Feeding: each pet item gives the pet you bought it for a little XP (a snack or a toy 2, a treat 3, a full meal or a park trip 4), up to 10 XP a day. You see “+3 XP” at the top after a game or a buy, and a little celebration when a pet reaches a new level. The XP bar on each pet shows how far it is to the next level and where its XP came from. XP never pays or costs coins and doesn’t change food or fun, and the server keeps the count, so it can’t be changed from a phone. A pet given to a teammate starts over with them, XP too.',
@@ -380,7 +381,7 @@ const SECTION_TABS = {
   'Robot (3D)': 'robot',
 };
 const LINE_FEATURES = [
-  [/^Casino and coins|^Games in #arcade|^Jackson coins|^Spend Jackson coins|^Candy shop|^Pets:|^Tournaments:|^Guess the score|^Market:|^Loans:|^Bank loans:/, 'coins'],
+  [/^Casino and coins|^Games in #arcade|^Jackson coins|^Spend Jackson coins|^Candy shop|^Goals:|^Pets:|^Tournaments:|^Guess the score|^Market:|^Loans:|^Bank loans:/, 'coins'],
   [/^Lab check-in|Lab check-in asks|a Yes on the lab check-in/, 'checkins'],
   [/^Required polls/, 'requiredPolls'],
   [/^Polls:/, 'polls'],

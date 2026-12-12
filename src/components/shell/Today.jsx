@@ -116,6 +116,8 @@ export default function Today({
   extraLines = [],
   // Your coins, for Pet City's food shop (the server checks the real number).
   balance,
+  // Today's goals (Goals.jsx), when goals and coins are on.
+  goals = null,
 }) {
   const people = usePeople();
   const today = todayISO();
@@ -468,6 +470,7 @@ function UsualToday({
               )}
             </section>
           )}
+          {goals}
           {on.includes('tasks') && soon.length > 0 && (
             <section className="today-sec">
               <div className="sec-head">

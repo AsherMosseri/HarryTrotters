@@ -53,6 +53,7 @@ import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/poll
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
 import { OTHER as WISH_OTHER, newWish, partFromWish, statusPatch as wishStatusPatch } from '../../functions/shared/wishlist.js';
+import { nameKey } from '../../functions/shared/team.js';
 import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
 import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
@@ -1857,6 +1858,18 @@ export const firebaseStore = {
   // The owner's reset and its undo (functions/coinSeason.js): { ok, … } or { note }.
   async coinSeason(req) {
     return (await callable('coinSeason')(req)).data;
+  },
+  // Your goals docs for today and this week (goals/{key}_{day}, goals/{key}_w{mon}; functions/goals.js).
+  subscribeGoals(name, day, mon, cb) {
+    const key = nameKey(name);
+    const got = { day: null, week: null };
+    const send = () => cb({ ...got });
+    const a = onSnapshot(doc(db, 'goals', `${key}_${day}`), (s) => ((got.day = s.exists() ? s.data() : null), send()), (e) => console.warn('goals', e));
+    const b = onSnapshot(doc(db, 'goals', `${key}_w${mon}`), (s) => ((got.week = s.exists() ? s.data() : null), send()), (e) => console.warn('goals', e));
+    return () => {
+      a();
+      b();
+    };
   },
   // The owner's Usage page (functions/usage.js): { ok, at, usage }.
   async usage(req = {}) {

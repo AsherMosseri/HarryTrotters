@@ -52,6 +52,7 @@ export const AWARD_CAPS = {
   streak: 20, // streak milestones
   game: 20, // fun games (Tetris, Minesweeper, Battleship…), free #arcade prizes and /daily, together
   find: 40, // hidden coins (3.2): 5 a day at most, 3 to 6 each (the tokens limit them first)
+  goal: 120, // daily and weekly goals (shared/goals.js): 3 a day (up to 50) and 2 a week (30 each)
 };
 
 // Earnings that grew with your balance (3.2) are gone (the coin reset):

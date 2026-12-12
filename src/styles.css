@@ -3565,3 +3565,19 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .usage-foot { margin: 0; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .usage-quiet, :root:not([data-theme="light"]) .mk-status.s-waiting { color: #fbbf24; } }
 :root[data-theme="dark"] .usage-quiet, :root[data-theme="dark"] .mk-status.s-waiting { color: #fbbf24; }
+
+/* Daily and weekly goals (Goals.jsx). */
+.gl-card .sec-head { display: flex; align-items: baseline; gap: 8px; }
+.gl-card .sec-head h2 { margin-right: auto; }
+.gl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.gl-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.gl-check { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
+.gl-row.done .gl-check { background: var(--st-done); border-color: var(--st-done); }
+.gl-row.done .gl-text > span:first-child { color: var(--muted); text-decoration: line-through; }
+.gl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.gl-bar { display: block; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; max-width: 220px; }
+.gl-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.gl-coins { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gl-coins.paid { color: var(--st-done); }
+.gl-sub { margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.06em; }
+.gl-note { margin: 6px 0 0; }

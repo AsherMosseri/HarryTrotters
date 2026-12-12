@@ -105,7 +105,8 @@ import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.js
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
-import { teamDay } from '../../functions/shared/coins.js';
+import { teamDay, teamWeek } from '../../functions/shared/coins.js';
+import { GoalsCard } from './Goals.jsx';
 import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
 import CompetitionsDialog from './Competitions.jsx';
@@ -2163,6 +2164,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [disputes, setDisputes] = useState([]);
   const [disputesOpen, setDisputesOpen] = useState(false);
   const [coinsTab, setCoinsTab] = useState('wallet');
+  // Daily and weekly goals (functions/goals.js): your docs for today and this week.
+  const goalDay = teamDay(Date.now());
+  const goalMon = teamWeek(Date.now());
+  const [goalDocs, setGoalDocs] = useState(null);
+  useEffect(
+    () => (store.subscribeGoals && !actor.preview ? store.subscribeGoals(actor.name, goalDay, goalMon, setGoalDocs) : undefined),
+    [store, actor.name, actor.preview, goalDay, goalMon],
+  );
   // Which loan a notification or Today line opened (Loans.jsx scrolls to it).
   const [loanFocus, setLoanFocus] = useState(null);
   // The checklist item a notification or a task opened (ChecklistsView scrolls to it).
@@ -2523,7 +2532,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');
   const askHiddenCoin = useCallback((req) => store.hiddenCoin(req, actor), [store, actor]);
-  // Demo mode runs the server's top-ups for a big balance (3.2, functions/earn.js) here.
+  // Demo mode runs the server's goal checks (functions/goals.js, through earn.js) here.
   const walletRef = useRef(walletOf);
   walletRef.current = walletOf;
   useEffect(() => {
@@ -3183,6 +3192,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     disputes={ownsReports && controls.isOn('coins') ? openDisputes : 0}
                     onDisputes={() => setDisputesOpen(true)}
                     extraLines={controls.isOn('coins') ? loanLines(loans, openLoans) : []}
+                    goals={controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
                     balance={myWallet.balance}
                     api={api}
                     shifts={namedShifts}
@@ -3936,6 +3946,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           {coinsOpen && (
             <CoinsDialog
               disputes={myDisputes}
+              goals={controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} /> : null}
               // Loans off (Controls, Loans): the tab is hidden unless you still have one going.
               loans={controls.isOn('coins') && (loans.cfg.on || controls.exempt || loans.live > 0) ? { ...loans, everyone: ledgerAll } : null}
               everyone={ledgerAll}
