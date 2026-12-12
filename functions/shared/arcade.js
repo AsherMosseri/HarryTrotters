@@ -20,11 +20,12 @@ import * as battles from './battles.js';
 import * as chess from './chess.js';
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
 import { secureRandom } from './rng.js';
+import * as empire from './empire.js';
 import { CAPPED, holdEntry } from './casino.js';
 import { capWin } from './coins.js';
 import { coinsText } from './coinText.js';
 
-export const MULTI = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess', ...BOARD_GAMES];
+export const MULTI = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess', ...BOARD_GAMES, 'empire'];
 export const CHALLENGES = ['rps', 'tictactoe', 'connect4', 'duel', 'battleship', 'tetris', 'minesweep', 'chess', ...BOARD_GAMES];
 export { BOARD_GAMES };
 // Tetris and Minesweeper races: both play the same pieces or board on their
@@ -47,6 +48,7 @@ export const ICON = {
   battle: battles.ICON,
   chess: '♟️',
   ...BOARD_ICON,
+  empire: '🏭',
   tourney: '🏆',
 };
 export const LABEL = {
@@ -65,6 +67,7 @@ export const LABEL = {
   battle: battles.LABEL,
   chess: 'Chess',
   ...BOARD_LABEL,
+  empire: 'Parts Empire',
   tourney: 'Tournament',
 };
 // Coins for winning Battleship (the 'game' award, capped per day).
@@ -413,6 +416,7 @@ export function start(
     return { pub: p, secret, money: take(me, bet), mentions: bot ? [] : [them] };
   }
 
+  if (game === 'empire') return empireStart({ me, words, roster, balance, now, rng, content });
   if (game === 'heist') {
     const bet = parseBet(words[0], balance);
     if (!bet || bet < 1) return { error: `/heist needs a bet. Try: /heist 20. You have ${coinsText(balance)} coins.` };
@@ -494,6 +498,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
   const out = (money = [], awards = []) => ({ write: true, pub: p, secret: s, money, awards });
   if (!isLive(p.status)) return nothing;
   if (game === 'challenge') return challenge.move({ pub, me, move: mv, balance, now, rng });
+  if (game === 'empire') return empireMove(p, s, { me, m, balance, now, rng, out, nothing });
   // alive: { a, b }, whether each pet is still with its owner (battles.js).
   if (game === 'battle') return battles.move({ pub, secret, me, move: mv, balance, now, rng, ...(alive && { alive }) });
 
@@ -1069,4 +1074,223 @@ function rpsPick(p, s, me, pick, now) {
   const winner = a === b ? '' : BEATS[a] === b ? p.a : p.b;
   Object.assign(p, { status: 'done', picks: s.picks, winner, how: winner ? 'beat' : 'tie' });
   return { write: true, pub: p, secret: s, money: settle('rps', p, winner) };
+}
+
+// ---------- Parts Empire (empire.js) ----------
+
+// The card: first a lobby (status 'open': the host, invited people, anyone
+// who joins, Trotbot seats; up to 4), then the game (pub.st, empire.js
+// state). pub: a (host), b (''), crew (everyone else, for the live list),
+// seats [{ name, level? }], invited, bet, n, turn (whose turn, a name), and
+// at the end winner ('' for a tie) and how. The card texts the game started
+// with are in the secret (texts). /empire @Cooper @Sophia 20, /empire bot hard.
+export function empireWords(words, roster) {
+  let bet = 0;
+  const list = [...words].map(String);
+  if (list.length && /^[\d.,]+k?$/i.test(list[list.length - 1])) bet = list.pop();
+  const bots = [];
+  const people = [];
+  let chunk = [];
+  const flush = () => {
+    if (!chunk.length) return;
+    const { them } = parseChallenge(chunk, roster);
+    people.push(them === BOT ? null : them || chunk.join(' '));
+    chunk = [];
+  };
+  for (const w of list) {
+    const k = w.replace(/^@/, '').toLowerCase();
+    if (k === 'bot' || k === 'trotbot') {
+      flush();
+      bots.push('medium');
+    } else if (empire.LEVELS.includes(k) && !chunk.length && bots.length) bots[bots.length - 1] = k;
+    else {
+      if (w.startsWith('@')) flush();
+      chunk.push(w);
+    }
+  }
+  flush();
+  return { bet, bots, people };
+}
+const empireSeats = (p) => p.seats.map((x) => x.name);
+const humans = (p) => empireSeats(p).filter((n) => !empire.isBot(n));
+function empireStart({ me, words, roster, balance, now, rng, content }) {
+  const w = empireWords(words, roster);
+  const bet = w.bet ? parseBet(w.bet, balance) : 0;
+  if (bet == null || bet < 0) return { error: 'That’s not a bet.' };
+  const unknown = w.people.find((n) => typeof n === 'string' && !roster.includes(n));
+  if (unknown) return { error: `Who’s ${unknown}? Try: /empire @name` };
+  const people = [...new Set(w.people.filter((n) => n && n !== me))];
+  if (people.length + w.bots.length > empire.MAX_SEATS - 1) return { error: 'Parts Empire is for 2–4 players.' };
+  if (w.bots.length && bet > 0) return { error: 'Parts Empire with Trotbot is just for fun: no bet. Try: /empire bot hard' };
+  if (bet > balance) return { error: `You only have ${coinsText(balance)} coins.` };
+  const board = empire.boardOf(content?.empire);
+  const seats = [{ name: me }, ...w.bots.map((level, i) => ({ name: empire.BOT_NAMES[i], level }))];
+  const p = { a: me, b: '', crew: [], seats, invited: people, bet, at: now, expiresAt: now + TIMES.challenge, lastAt: now, status: 'open', n: 0, names: { spaces: board.spaces, groups: board.groups } };
+  const secret = { texts: { tip: board.tip, fault: board.fault } };
+  // Just you and Trotbot (or Trotbots): it starts now.
+  if (!people.length && w.bots.length) empireBegin(p, now, rng);
+  return { pub: p, secret, money: take(me, bet), mentions: people };
+}
+function empireBegin(p, now, rng) {
+  p.st = empire.init(p.seats, { names: p.names, rng });
+  delete p.names;
+  p.status = 'playing';
+  p.turn = p.seats[p.st.turn].name;
+  p.lastAt = now;
+  p.crew = empireSeats(p).filter((n) => n !== p.a && !empire.isBot(n));
+  p.n = (p.n || 0) + 1;
+}
+// Trotbot seats play while it's their turn, and answer a trade offered to them.
+function empireBots(p, s, rng) {
+  for (let k = 0; k < 300 && p.st.phase !== 'over'; k++) {
+    const t = p.st.trade;
+    if (t && empire.isBot(p.st.players[t.to].name)) {
+      const yes = empire.botTakes(p.st, t, p.st.players[t.to].level);
+      const r = empire.apply(p.st, t.to, yes ? 'accept' : 'decline', { rng, texts: s.texts });
+      if (!r.error) p.st = r.state;
+      else p.st = { ...p.st, trade: null };
+      continue;
+    }
+    const cur = p.st.players[p.st.turn];
+    if (!empire.isBot(cur.name)) break;
+    const mv = empire.bot(p.st, p.st.turn, cur.level || 'medium', rng);
+    const r = empire.apply(p.st, p.st.turn, mv, { rng, texts: s.texts });
+    if (r.error) {
+      // Never stuck: a bot that can't make its move ends its turn.
+      const e = empire.apply(p.st, p.st.turn, p.st.phase === 'buy' ? 'skip' : p.st.phase === 'roll' ? 'roll' : 'end', { rng, texts: s.texts });
+      if (e.error) break;
+      p.st = e.state;
+    } else p.st = r.state;
+  }
+}
+function empireSettle(p) {
+  const bet = p.bet || 0;
+  const people = humans(p);
+  if (!bet) return [];
+  const entry = (label, shown) => ({ game: 'empire', icon: ICON.empire, label: `Parts Empire: ${label}`, shown });
+  if (!p.winner) return people.map((n) => ({ name: n, delta: bet, entry: entry('a tie, bet back', 0) }));
+  const pot = bet * people.length;
+  return people.map((n) =>
+    n === p.winner ? { name: n, delta: pot, entry: entry(`won (${pot - bet})`, pot - bet) } : { name: n, delta: 0, entry: entry(`lost to ${p.winner} (lost ${bet})`, -bet) },
+  );
+}
+function empireMove(p, s, { me, m, balance, now, rng, out, nothing }) {
+  const bump = () => (p.n = (p.n || 0) + 1);
+  const seated = empireSeats(p).includes(me);
+  const finish = (how) => {
+    const over = p.st?.over;
+    p.status = 'done';
+    p.winner = over && over.winner >= 0 ? p.st.players[over.winner].name : '';
+    p.how = how || over?.how || 'rounds';
+    bump();
+    return out(empireSettle(p));
+  };
+  if (p.status === 'open') {
+    const refundAll = () => humans(p).flatMap((n) => refund(n, p.bet));
+    if (m === 'peek') {
+      if (now < p.expiresAt) return nothing;
+      Object.assign(p, { status: 'done', winner: '', how: 'expired' });
+      return out(refundAll());
+    }
+    if (m === 'cancel') {
+      if (me !== p.a) return { error: 'Only the person who started it can call it off.' };
+      Object.assign(p, { status: 'done', winner: '', how: 'cancelled' });
+      return out(refundAll());
+    }
+    if (m === 'join') {
+      if (seated) return { error: 'You’re already in.' };
+      if (p.seats.length >= empire.MAX_SEATS) return { error: 'All 4 seats are taken.' };
+      if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet)} coin bet. You have ${coinsText(balance)}.` };
+      p.seats = [...p.seats, { name: me }];
+      p.crew = humans(p).filter((n) => n !== p.a);
+      p.lastAt = now;
+      bump();
+      return out(take(me, p.bet));
+    }
+    if (m === 'leave') {
+      if (!seated || me === p.a) return { error: me === p.a ? 'Call it off instead.' : 'You’re not in.' };
+      p.seats = p.seats.filter((x) => x.name !== me);
+      p.crew = humans(p).filter((n) => n !== p.a);
+      bump();
+      return out(refund(me, p.bet));
+    }
+    if (m === 'decline') {
+      if (!p.invited.includes(me) || seated) return { error: 'There’s nothing to say no to.' };
+      p.invited = p.invited.filter((n) => n !== me);
+      bump();
+      return out();
+    }
+    if (m.startsWith('bot:')) {
+      if (me !== p.a) return { error: 'Only the person who started it adds Trotbot.' };
+      if (p.bet > 0) return { error: 'Parts Empire with Trotbot is just for fun: no bet.' };
+      if (p.seats.length >= empire.MAX_SEATS) return { error: 'All 4 seats are taken.' };
+      const level = empire.LEVELS.includes(m.slice(4)) ? m.slice(4) : 'medium';
+      const name = empire.BOT_NAMES.find((n) => !empireSeats(p).includes(n));
+      p.seats = [...p.seats, { name, level }];
+      bump();
+      return out();
+    }
+    if (m === 'start') {
+      if (me !== p.a) return { error: 'Only the person who started it can start the game.' };
+      if (p.seats.length < 2) return { error: 'It needs at least 2 players.' };
+      empireBegin(p, now, rng);
+      empireBots(p, s, rng);
+      if (p.st.phase === 'over') return finish();
+      p.turn = p.st.players[p.st.turn].name;
+      return out();
+    }
+    return { error: p.a === me ? 'Start the game when everyone is in.' : 'Join the game first.' };
+  }
+  // Playing.
+  const st = p.st;
+  const seat = st.players.findIndex((x) => x.name === me);
+  // Left alone for good: it ends now, most net worth wins.
+  if (m === 'peek') {
+    if (now - p.lastAt < TIMES.abandoned) return nothing;
+    p.st = { ...st, over: endNow(st, 'timeout'), phase: 'over' };
+    return finish('timeout');
+  }
+  if (seat < 0 || st.players[seat].out) return { error: 'You’re not playing this one.' };
+  let r;
+  if (m === 'claim') {
+    // A turn left too long: anyone else plays it for them (roll, buy nothing,
+    // end). Two of those in a row and they're out.
+    const late = st.turn;
+    if (late === seat) return { error: 'It’s your turn.' };
+    if (now - p.lastAt < TIMES.boardTurn) return { error: `${String(st.players[late].name).split(' ')[0]} has ${Math.ceil((p.lastAt + TIMES.boardTurn - now) / 60000)} more minutes.` };
+    let x = { ...st, trade: null };
+    const idle = (st.players[late].idle || 0) + 1;
+    if (idle >= 2) {
+      const q = empire.apply(x, late, 'resign', { rng, texts: s.texts });
+      x = q.state;
+    } else
+      for (let k = 0; k < 6 && x.turn === late && x.phase !== 'over'; k++) {
+        const mv = x.phase === 'buy' ? 'skip' : x.phase === 'roll' ? 'roll' : 'end';
+        const q = empire.apply(x, late, mv, { rng, texts: s.texts });
+        if (q.error) break;
+        x = q.state;
+      }
+    x = { ...x, players: x.players.map((pl, i) => (i === late ? { ...pl, idle } : pl)) };
+    r = { state: x };
+  } else {
+    if (!m.startsWith('m:') && m !== 'resign') return { error: 'Pick a move.' };
+    r = empire.apply(st, seat, m === 'resign' ? 'resign' : m.slice(2), { rng, texts: s.texts });
+    if (r.error) return { error: r.error };
+    // Your own move: you're not idle.
+    if (st.turn === seat) r.state = { ...r.state, players: r.state.players.map((pl, i) => (i === seat ? { ...pl, idle: 0 } : pl)) };
+  }
+  p.st = r.state;
+  p.lastAt = now;
+  empireBots(p, s, rng);
+  bump();
+  if (p.st.phase === 'over') return finish();
+  p.turn = p.st.players[p.st.turn].name;
+  return out();
+}
+// The end right now (a game left alone): most net worth wins.
+function endNow(st, how) {
+  const scores = st.players.map((pl, i) => (pl.out ? -1 : empire.worth(st, i)));
+  const best = Math.max(...scores);
+  const top = scores.map((v, i) => (v === best && !st.players[i].out ? i : -1)).filter((i) => i >= 0);
+  return { how, winner: top.length === 1 ? top[0] : -1, worth: scores };
 }

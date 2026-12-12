@@ -34,6 +34,7 @@ import { groupTeam } from './groups.js';
 import * as casino from './shared/casino.js';
 import * as arcade from './shared/arcade.js';
 import * as tourney from './shared/tournament.js';
+import * as empire from './shared/empire.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from './shared/commandRules.js';
 import { awardCoins, prepareAward, setEarnBalance } from './award.js';
 import { earnFunctions } from './earn.js';
@@ -1964,6 +1965,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
         // 3.15: the same for the other board games.
         if (arcade.BOARD_GAMES.includes(name) && String(move) === 'accept' && joining.game?.bet > 0 && coinsOff)
           return note('🪙 Jackson coins are off right now.', 'A game with a bet can’t start while they’re off.');
+        if (name === 'empire' && String(move) === 'join' && joining.game?.bet > 0 && coinsOff)
+          return note('🪙 Jackson coins are off right now.', 'A game with a bet can’t take players while they’re off.');
         if (casino.shiftLocked(name) && (controls.off || []).includes('casinoOnShift') && (await workContext(me, data)).onShift)
           return note(...casino.SHIFT_NOTE);
       }
@@ -2058,6 +2061,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
 
     if (isArcade) {
       const content = { trivia: arcadeBank.TRIVIA, words: arcadeBank.WORDS };
+      // Parts Empire: the board's names now (team management's, or the default); the game keeps them.
+      if (game === 'empire') content.empire = (await tx.get(db.doc('settings/partsEmpire'))).data() || null;
       const more =
         game === 'challenge'
           ? await challengeContext(tx, { me, words, roster, myBank, now, data })
@@ -2541,6 +2546,33 @@ export const submitTournamentScore = onCall({ maxInstances: 5, invoker: 'public'
 // on a card nobody has open. Multiplayer games settle by their own timers
 // (an expired challenge, a type race that ended, a board game left alone);
 // casino games left alone for casino.ABANDONED are played out for the player.
+// ---------- The Parts Empire board (3.15, shared/empire.js) ----------
+// settings/partsEmpire: team management's names for the spaces and groups,
+// and the card texts. Only this writes it (the rules keep the app out), after
+// cleanBoard checks every name. get: the board now (and the default, for the
+// editor); save; reset (back to the default). Games already going keep the
+// names they started with.
+export const empireBoard = onCall({ maxInstances: 2, invoker: 'public' }, async (req) => {
+  const uid = req.auth?.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  const member = await db.doc(`members/${uid}`).get();
+  if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
+  const action = String(req.data?.action || 'get');
+  const ref = db.doc('settings/partsEmpire');
+  if (action === 'get') return { ok: true, board: empire.boardOf((await ref.get()).data()), base: empire.DEFAULT_BOARD };
+  if (member.get('admin') !== true) return note('Only team management can change the board.');
+  if (action === 'reset') {
+    await ref.delete();
+    return { ok: true, board: empire.DEFAULT_BOARD };
+  }
+  if (action !== 'save') throw new HttpsError('invalid-argument', 'Save or reset?');
+  const c = empire.cleanBoard(req.data?.board);
+  if (c.error) return note(c.error);
+  const rename = await renamer();
+  await ref.set({ ...c.board, by: rename(member.get('name') || ''), at: Date.now() });
+  return { ok: true, board: c.board };
+});
+
 // ---------- Tournaments (3.15, shared/tournament.js) ----------
 // A tournament is its pinned card in #arcade (cmd.name 'tourney', the whole
 // tournament in cmd.game), plus a gameSecrets doc (tourney: true) so

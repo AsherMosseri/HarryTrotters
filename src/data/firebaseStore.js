@@ -1695,6 +1695,10 @@ export const firebaseStore = {
   // (Asher's) refund / dismiss. The owner sees every report, anyone else
   // (other team managers too) their own. dispute(req) and disputeDecide(req)
   // return { ok } or { note }.
+  // The Parts Empire board (functions/index.js empireBoard): { action: get|save|reset, board }.
+  async empireBoard(req) {
+    return (await callable('empireBoard')(req)).data;
+  },
   async dispute(req) {
     return (await callable('dispute')(req)).data;
   },

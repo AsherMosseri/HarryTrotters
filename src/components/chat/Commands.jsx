@@ -443,7 +443,7 @@ function liveFor(m, me) {
   if (c.name === 'request') return askWaiting(c, me) ? 'me' : null;
   if (!ARCADE_CARDS.includes(c.name) || !isLive(c.status)) return null;
   const g = c.game || {};
-  return me === g.a || me === g.b ? 'me' : 'all';
+  return me === g.a || me === g.b || (g.crew || []).includes(me) ? 'me' : 'all';
 }
 function askWaiting(c, me) {
   if (c.kind !== 'coins' || c.status !== 'open') return false;

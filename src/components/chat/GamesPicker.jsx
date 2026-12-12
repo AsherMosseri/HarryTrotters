@@ -21,6 +21,7 @@ export const BOARD_LIST = [
   ['morris', '🔵', 'Nine Men’s Morris', 'Make three in a line to take a piece.', true],
   ['connect4', '🔴', 'Connect four', 'Drop discs; four in a row wins.', false],
   ['tictactoe', '⭕', 'Tic-tac-toe', 'Three in a row on a 3×3 grid.', false],
+  ['empire', '🏭', 'Parts Empire', 'Buy lab spaces, collect rent, trade. 2–4 players, about 15–20 minutes.', true, '2–4'],
 ];
 const LEVELS = [
   ['easy', 'Easy'],
@@ -51,6 +52,7 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
   const [open, setOpen] = useState(start);
   const [who, setWho] = useState('');
   const [bet, setBet] = useState('');
+  const [crew, setCrew] = useState([]);
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   useEffect(() => {
@@ -113,12 +115,40 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
                         <span className="fun-cap">Trotbot</span>
                         <div className="gp-bots" role="group" aria-label={`${name} with Trotbot`}>
                           {(levels ? LEVELS : [['', 'Play']]).map(([lv, label]) => (
-                            <button key={lv || 'play'} type="button" className="btn small" disabled={!!busy} onClick={() => go(game, ['@Trotbot', ...(lv ? [lv] : [])], `bot${lv}`)}>
+                            <button key={lv || 'play'} type="button" className="btn small" disabled={!!busy} onClick={() => go(game, [game === 'empire' ? 'bot' : '@Trotbot', ...(lv ? [lv] : [])], `bot${lv}`)}>
                               {busy === `bot${lv}` ? 'Starting…' : label}
                             </button>
                           ))}
                         </div>
                       </div>
+                      {game === 'empire' && (
+                        <div className="gp-line">
+                          <span className="fun-cap">Teammates (up to 3)</span>
+                          <div className="gp-crew">
+                            {people.map((n) => (
+                              <label key={n} className={`gp-crew-name${crew.includes(n) ? ' on' : ''}`}>
+                                <input
+                                  type="checkbox"
+                                  checked={crew.includes(n)}
+                                  disabled={!crew.includes(n) && crew.length >= 3}
+                                  onChange={() => setCrew(crew.includes(n) ? crew.filter((x) => x !== n) : [...crew, n])}
+                                />{' '}
+                                {n}
+                              </label>
+                            ))}
+                          </div>
+                          <div className="gp-person">
+                            {coinsOn && (
+                              <input className="input gp-bet" inputMode="numeric" placeholder="Bet (optional)" value={bet} onChange={(e) => setBet(e.target.value.replace(/[^\d,kK.]/g, '').slice(0, 9))} aria-label="Bet" />
+                            )}
+                            <button type="button" className="btn small primary" disabled={!crew.length || !!busy} onClick={() => go(game, [...crew.map((n) => `@${n}`), ...(bet.trim() && coinsOn ? [bet.trim()] : [])], 'person')}>
+                              {busy === 'person' ? 'Sending…' : 'Invite'}
+                            </button>
+                          </div>
+                          <span className="muted tiny">Anyone can join until it starts. You start it when everyone’s in; you can add Trotbot seats from the card (no bet with Trotbot).</span>
+                        </div>
+                      )}
+                      {game !== 'empire' && (
                       <div className="gp-line">
                         <span className="fun-cap">A teammate</span>
                         <div className="gp-person">
@@ -138,6 +168,7 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
                           </button>
                         </div>
                       </div>
+                      )}
                       {note && <div className="casino-error small">{note}</div>}
                     </div>
                   )}

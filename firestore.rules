@@ -88,8 +88,9 @@ service cloud.firestore {
     // settings/names (renames) is readable before joining so the join screen shows current names.
     match /settings/{id} {
       allow read: if isMember() || (id == 'names' && signedIn());
-      // settings/coinSeason (the coin reset) and settings/usage are written by the server only.
-      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist' && id != 'coinSeason' && id != 'usage';
+      // settings/coinSeason (the coin reset), settings/usage and settings/partsEmpire
+      // (the Parts Empire board, through the empireBoard function) are written by the server only.
+      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist' && id != 'coinSeason' && id != 'usage' && id != 'partsEmpire';
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])

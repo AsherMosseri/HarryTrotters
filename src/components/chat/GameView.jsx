@@ -23,7 +23,7 @@ export default function GameView({ conv, m: first, api, actor, onClose }) {
   const c = shown.cmd;
   const g = c.game || {};
   const me = actor.name;
-  const player = me === g.a || me === g.b;
+  const player = me === g.a || me === g.b || (g.crew || []).includes(me);
   const ref = useRef(null);
   // Escape closes it; focus goes in, and back where it was after.
   useEffect(() => {

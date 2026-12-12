@@ -18,6 +18,7 @@ import { keepHeight } from './chat/keepHeight.js';
 import { onOpenGameView } from './chat/liveGames.js';
 import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import { TourneyForm } from './chat/Tourney.jsx';
+import { EmpireBoardEditor } from './chat/EmpireBoard.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
 
 const GROUP_MINUTES = 5;
@@ -630,6 +631,7 @@ export default function ChatView({
   );
   // The board games picker (/games, the Board games button at the top of #arcade).
   const [games, setGames] = useState(null);
+  const [empireEdit, setEmpireEdit] = useState(false);
   useEffect(() => onOpenGames((o) => setGames(o || {})), []);
   const closeGameView = useCallback(() => {
     setGameView(null);
@@ -1181,10 +1183,16 @@ export default function ChatView({
               ) : (
                 <span className="muted small">Team management starts them.</span>
               )}
+              {isManager && (
+                <button type="button" className="btn small tn-start" onClick={() => setEmpireEdit(true)}>
+                  ✏️ Parts Empire board
+                </button>
+              )}
             </div>
           }
         />
       )}
+      {empireEdit && <EmpireBoardEditor api={api} onClose={() => setEmpireEdit(false)} />}
       {gameView && <GameView conv={gameView.conv} m={gameView.m} api={api} actor={actor} onClose={closeGameView} />}
       {side === 'members' && <MembersPanel names={memberNames} onPerson={onPerson} onClose={() => setSide(null)} />}
       {side === 'pins' && feat('pins') && (

@@ -5,7 +5,7 @@ import { BOARD_GAMES } from '../../../functions/shared/boards.js';
 // The game view: a live two-player game (Battleship, tic-tac-toe, connect
 // four, chess, and the other board games) opened big over the chat, for the players and for anyone watching.
 // A card asks for it with openGameView({ conv, m }); ChatView shows it.
-export const VIEW_GAMES = ['battleship', 'tictactoe', 'connect4', 'chess', ...BOARD_GAMES];
+export const VIEW_GAMES = ['battleship', 'tictactoe', 'connect4', 'chess', ...BOARD_GAMES, 'empire'];
 const listeners = new Set();
 export const openGameView = (o) => listeners.forEach((fn) => fn(o));
 export function onOpenGameView(fn) {

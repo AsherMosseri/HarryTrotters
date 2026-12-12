@@ -106,6 +106,7 @@ export const COMMANDS = [
   { name: 'fiveinrow', group: 'arcade', args: '@person black|white bet', desc: 'Five in a row on a 15×15 board (anyone, or @Trotbot)', server: true },
   { name: 'backgammon', group: 'arcade', args: '@person white|black bet', desc: 'Backgammon: the server rolls the dice (anyone, or @Trotbot)', server: true },
   { name: 'morris', group: 'arcade', args: '@person red|blue bet', desc: 'Nine Men’s Morris: make mills, take pieces (anyone, or @Trotbot)', server: true },
+  { name: 'empire', group: 'arcade', args: '@people… | bot easy|medium|hard, bet', desc: 'Parts Empire: buy lab spaces, collect rent, trade (2–4 players, Trotbot can fill seats)', server: true },
   { name: 'games', group: 'arcade', args: '', desc: 'Every board game in one place: pick one, play Trotbot or a teammate' },
   { name: 'tournament', group: 'arcade', args: '', desc: 'Tournaments: sign up, see the bracket (team management starts them)' },
 

@@ -19,6 +19,7 @@ import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
 import * as arcade from '../../functions/shared/arcade.js';
 import * as tourney from '../../functions/shared/tournament.js';
+import * as empireRules from '../../functions/shared/empire.js';
 import * as challenge from '../../functions/shared/challenge.js';
 import * as dispute from '../../functions/shared/disputes.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from '../../functions/shared/commandRules.js';
@@ -57,7 +58,7 @@ import { demoPetPhotos } from './demoPetPhotos.js';
 import { demoPetDeath } from './demoPetDeath.js';
 import { demoBattles } from './demoBattles.js';
 import { demoChess } from './demoChess.js';
-import { demoBoards } from './demoBoards.js';
+import { demoBoards, demoEmpire } from './demoBoards.js';
 import * as battleRules from '../../functions/shared/battles.js';
 import { demoLoans } from './demoLoans.js';
 import { demoBuddy } from './demoBuddy.js';
@@ -1545,6 +1546,7 @@ const petBattles = demoBattles({ get: () => state, commit: () => commit(), play:
 const chessDriver = demoChess({ get: () => state, play: (...a) => demoStore.play(...a) });
 // The other board games (demoBoards.js): the same, with each game's own Trotbot.
 const boardDriver = demoBoards({ get: () => state, play: (...a) => demoStore.play(...a) });
+const empireDriver = demoEmpire({ get: () => state, play: (...a) => demoStore.play(...a) });
 petBattles.seed();
 // Loans (demoLoans.js): the same checks as functions/loans.js.
 const loans = demoLoans({ get: () => state, commit: () => commit(), uid });
@@ -3101,6 +3103,8 @@ export const demoStore = {
         return note('🪙 Jackson coins are off right now.', 'A chess game with a bet can’t start while they’re off.');
       if (String(move) === 'accept' && arcade.BOARD_GAMES.includes(c.name) && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
         return note('🪙 Jackson coins are off right now.', 'A game with a bet can’t start while they’re off.');
+      if (String(move) === 'join' && c.name === 'empire' && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
+        return note('🪙 Jackson coins are off right now.', 'A game with a bet can’t take players while they’re off.');
       // Controls: Casino and games during shifts off: no accepting or joining while clocked in.
       if (
         (move === 'accept' || move === 'join') &&
@@ -3205,7 +3209,7 @@ export const demoStore = {
         if (off.includes(battleRules.FEATURE)) return note(...battleRules.OFF_NOTE);
         more = { ...petBattles.context({ me, words, roster, balanceOf, bank: mine, now }), coinsOff: off.includes('coins') };
       }
-      const r = arcade.start(game, { me, words, roster, balance, bank: mine, now, content: DEMO_ARCADE, ...more });
+      const r = arcade.start(game, { me, words, roster, balance, bank: mine, now, content: { ...DEMO_ARCADE, empire: state.settings?.partsEmpire || null }, ...more });
       if (r.error) return note(r.error);
       const big = betTooBig(stakeOf(r.money, me), balance, demoCfg());
       if (big) return note(...big);
@@ -3219,6 +3223,7 @@ export const demoStore = {
       if (game === 'battle') petBattles.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
       if (game === 'chess' && g.b !== arcade.BOT) chessDriver.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
       if (arcade.BOARD_GAMES.includes(game) && g.b !== arcade.BOT) boardDriver.drive({ conv, msgId: m.id, opp: g.b, game, ctx: { balanceOf, roster, subteamsOf } });
+      if (game === 'empire') empireDriver.drive({ conv, msgId: m.id, human: me, ctx: { balanceOf, roster, subteamsOf } });
       return done({ ok: true, serverNow: now });
     }
 
@@ -3431,6 +3436,25 @@ export const demoStore = {
   subscribeDisputes(actor, cb) {
     const owner = actor.admin && actor.name === REQUESTS_TO;
     return listen(() => cb((state.disputes || []).filter((x) => owner || x.by === actor.name).sort((a, b) => b.at - a.at)));
+  },
+  // The Parts Empire board, like the server's empireBoard.
+  async empireBoard(req, actor) {
+    await demoLag();
+    const action = String(req?.action || 'get');
+    if (action === 'get') return { ok: true, board: empireRules.boardOf(state.settings?.partsEmpire), base: empireRules.DEFAULT_BOARD };
+    if (!actor.admin) return { note: { title: 'Only team management can change the board.', body: '' } };
+    if (action === 'reset') {
+      const { partsEmpire, ...rest } = state.settings || {};
+      void partsEmpire;
+      state.settings = rest;
+      commit();
+      return { ok: true, board: empireRules.DEFAULT_BOARD };
+    }
+    const c = empireRules.cleanBoard(req?.board);
+    if (c.error) return { note: { title: c.error, body: '' } };
+    state.settings = { ...(state.settings || {}), partsEmpire: { ...c.board, by: actor.name, at: Date.now() } };
+    commit();
+    return { ok: true, board: c.board };
   },
   async dispute(req, actor) {
     const now = Date.now();
