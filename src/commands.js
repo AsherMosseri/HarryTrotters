@@ -13,7 +13,7 @@ import { gameArgs } from './components/games/launch.js';
 import { GROUP_ROWS, MORE_COMMANDS, runMore } from './moreCommands.js';
 import { isCoinAsk, runRequest } from './requestCommand.js';
 import { groupNotify, groupTargets } from './groups.js';
-import { GIFT_MAX } from '../functions/shared/coins.js';
+import { coinRules, overMax } from '../functions/shared/coins.js';
 import { amountTip, looksLikeAmount, parseAmount } from '../functions/shared/amount.js';
 import { loanOff, runLoan } from './loanCommand.js';
 import { coinsText } from '../functions/shared/coinText.js';
@@ -550,7 +550,10 @@ export async function runCommand({ cmd, args }, ctx) {
       if (group) {
         const n = group.people.length;
         if (!amount) return { note: { title: 'Give how much each?', body: `Try: /give ${group.label} 10 (10 coins to each person)` } };
-        if (amount > GIFT_MAX) return { note: { title: 'That’s more than 1,000,000.', body: 'Nobody can hold more than that.' } };
+        // Each person can take in up to their ceiling (their coin rules).
+        const rulesFor = ctx.rulesFor || (() => coinRules(true));
+        const tight = group.people.map(rulesFor).find((r) => amount > r.max);
+        if (tight) return { note: { title: overMax(tight), body: 'Nobody can hold more than that.' } };
         const have = ctx.wallet(me).balance;
         if (amount * n > have)
           return {
@@ -582,7 +585,8 @@ export async function runCommand({ cmd, args }, ctx) {
       if (to === me) return { note: { title: 'That’s you.', body: 'Your coins are already yours.' } };
       const have = ctx.wallet(me).balance;
       if (amount > have) return { note: { title: `You only have ${coinsText(have)} coins.` } };
-      if (amount > GIFT_MAX) return { note: { title: 'That’s more than 1,000,000.', body: 'Nobody can hold more than that.' } };
+      const toRules = (ctx.rulesFor || (() => coinRules(true)))(to);
+      if (amount > toRules.max) return { note: { title: overMax(toRules), body: 'Nobody can hold more than that.' } };
       const r = await ctx.gift(to, amount, '', ctx.key);
       if (!r?.ok) return { note: r?.note || { title: 'That didn’t go through.' } };
       return card({ to, amount, ...(r.batch && { batch: r.batch }), line: `sent you ${coinsText(amount)} Jackson coins` }, { mentions: [to] });

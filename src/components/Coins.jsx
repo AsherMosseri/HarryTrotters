@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { GIFT_MAX, MAX_BALANCE, OVER_MAX, ceilingNote, leaderboard, overCeiling, perHourOf, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
+import { ceilingNote, earnBalance, leaderboard, overCeiling, overMax, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
+import { useControls } from '../controls.js';
 import { mondayOf } from '../milestones.js';
 import { relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
@@ -34,8 +35,17 @@ const whenAt = (at) => new Date(at).toLocaleString(undefined, { month: 'short', 
 export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg, seasons = [], onGift, onMarket, onClose, isManager = false, onCheck, stale, onRefresh, disputes = [], initialTab = 'wallet', onAdjust, onFix, loans = null, loanFocus = null, onToast, everyone = true, buddy = null, goals = null }) {
   useEscape(onClose);
   const f = useCoinFormat();
-  // What one task and one lab hour pay (the same for everyone).
-  const pay = { task: cfg.perTask, hour: perHourOf(cfg) };
+  // The viewer's coin rules (controls.js): before 4.0, pay grows with your
+  // balance and the ceiling is a googol.
+  const { rules, rulesFor } = useControls();
+  // What one task and one lab hour pay you now. With 4.0 it's the same for
+  // everyone; before it, the bigger of the normal pay and a share of your
+  // lowest balance in the last day.
+  const pay = useMemo(() => {
+    if (!rules.scale) return { task: cfg.perTask, hour: perHourOf(cfg) };
+    const low = earnBalance(wallet.history, Date.now());
+    return { task: scaledPay('task', cfg.perTask, low, rules), hour: scaledPay('hours', perHourOf(cfg), low, rules) };
+  }, [wallet, cfg, rules]);
   // 'week': the leaderboard's This week (from #arcade's board strip).
   const [tab, setTab] = useState(initialTab === 'week' ? 'board' : initialTab);
   // Loans switched off (no tab): back to the wallet.
@@ -54,6 +64,10 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   // and what they earned by working (tasks, lab hours, grants). ranked: the
   // roster without inactive members (functions/shared/activity.js).
   const [kind, setKind] = useState(initialTab === 'week' ? 'week' : 'coins');
+  // No weekly board without 4.0.
+  useEffect(() => {
+    if (kind === 'week' && !rules.v4) setKind('coins');
+  }, [kind, rules.v4]);
   // The last finished season's hall of fame (CoinSeason.jsx), when there's been a reset.
   const hall = useMemo(() => lastSeason(seasons), [seasons]);
   const [to, setTo] = useState('');
@@ -74,7 +88,9 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
     [kind, ranked, data, range, monday],
   );
   const n = Math.floor(Number(amount));
-  const canSend = to && n > 0 && n <= wallet.balance && n <= GIFT_MAX && !sending;
+  // The most a gift can be: what the person it goes to can hold (their rules).
+  const toRules = to ? rulesFor(to) : rules;
+  const canSend = to && n > 0 && n <= wallet.balance && n <= toRules.max && !sending;
   const others = roster.filter((x) => x !== actor.name);
   return (
     <Overlay>
@@ -250,8 +266,8 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   <div className="row gap">
                     {n > wallet.balance ? (
                       <span className="danger small">You only have {f.exact(wallet.balance)}.</span>
-                    ) : n > GIFT_MAX ? (
-                      <span className="danger small">{OVER_MAX}</span>
+                    ) : n > toRules.max ? (
+                      <span className="danger small">{overMax(toRules)}</span>
                     ) : (
                       sendError && <span className="danger small">{sendError}</span>
                     )}
@@ -283,7 +299,8 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   {[
                     ['coins', 'Most coins'],
                     ['earned', 'Earned by working'],
-                    ['week', 'This week'],
+                    // The weekly casino board came with 4.0.
+                    ...(rules.v4 ? [['week', 'This week']] : []),
                     ...(hall ? [['hall', `Season ${hall.n}`]] : []),
                   ].map(([id, label]) => (
                     <button
@@ -313,7 +330,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                     ))}
                   </div>
                 )}
-                {kind === 'week' ? (
+                {kind === 'week' && rules.v4 ? (
                   <WeeklyBoard bank={data.bank} cfg={cfg} me={actor.name} />
                 ) : kind === 'hall' && hall ? (
                   <SeasonHall season={hall} me={actor.name} />
@@ -354,16 +371,19 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
 // Asher's coin controls (a tab on the Ads page).
 export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onUndo }) {
   const f = useCoinFormat();
+  // Each person's ceiling follows their coin rules (a googol before 4.0).
+  const { rulesFor } = useControls();
   const [who, setWho] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  // Nobody goes over 1,000,000 (MAX_BALANCE): a grant, or undoing a
-  // take-away, that would put them over isn't written. '' when it's fine.
+  // Nobody goes over their ceiling (1,000,000, or a googol before 4.0): a
+  // grant, or undoing a take-away, that would put them over isn't written.
+  // '' when it's fine.
   const overNote = (to, amount) => {
-    if (!overCeiling(balances[to] ?? 0, amount)) return '';
-    const c = ceilingNote(to);
+    if (!overCeiling(balances[to] ?? 0, amount, rulesFor(to))) return '';
+    const c = ceilingNote(to, undefined, rulesFor(to));
     return `${c.error} ${c.body}`;
   };
   // At least 1 (the ledger won't take a free purchase).
@@ -467,7 +487,7 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
         />
         <button
           className="btn primary"
-          disabled={!who || !n || !(Math.abs(n) <= MAX_BALANCE)}
+          disabled={!who || !n || !(Math.abs(n) <= rulesFor(who).max)}
           onClick={() => {
             const over = overNote(who, n);
             setMsg(over);

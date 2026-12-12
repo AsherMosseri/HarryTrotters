@@ -103,6 +103,7 @@ import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
+import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -2012,7 +2013,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // read once when it starts or when you open the app with it unchecked, and
   // again from "Check in at the lab" / Try again or the push.
   const locCheck = settings.locCheck || null;
-  const locOn = !!(locCheck?.on && locCheck?.set) && !actor.preview;
+  // Came with 4.0: no location asks without it (the server says off too).
+  const locOn = !!(locCheck?.on && locCheck?.set) && !actor.preview && controls.v4;
   const myShiftId = myShift?.id || '';
   const [myLoc, setMyLoc] = useState(undefined);
   useEffect(() => {
@@ -3203,7 +3205,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     disputes={ownsReports && controls.isOn('coins') ? openDisputes : 0}
                     onDisputes={() => setDisputesOpen(true)}
                     extraLines={controls.isOn('coins') ? loanLines(loans, openLoans) : []}
-                    goals={controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
+                    goals={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
                     balance={myWallet.balance}
                     api={api}
                     shifts={namedShifts}
@@ -3345,7 +3347,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
                     arcadeTop={
-                      controls.isOn('coins') ? (
+                      controls.v4 && controls.isOn('coins') ? (
                         <ArcadeWeekStrip
                           bank={coinData.bank}
                           cfg={coinCfg}
@@ -3752,6 +3754,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     rename={rename}
                     grade={gradeOf(actor.name)}
                     autoTimes={settings.autoShiftTimes}
+                    auto={controls.v4}
                     onAnswer={(a) => api.answerCheckin(pendingCheckin.id, a)}
                     onSkip={skipInPreview?.(`checkin:${pendingCheckin.id}`)}
                   />
@@ -3958,7 +3961,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           {coinsOpen && (
             <CoinsDialog
               disputes={myDisputes}
-              goals={controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} /> : null}
+              goals={controls.v4 && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} /> : null}
               // Loans off (Controls, Loans): the tab is hidden unless you still have one going.
               loans={controls.isOn('coins') && (loans.cfg.on || controls.exempt || loans.live > 0) ? { ...loans, everyone: ledgerAll } : null}
               everyone={ledgerAll}
@@ -4105,6 +4108,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               watchMoveToArcade={store.watchMoveToArcade ? (cb) => store.watchMoveToArcade(cb) : null}
               account={(data) => store.account(data)}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
+              launch4={async (withReset) => {
+                // The coin reset first (if asked); if it doesn't go through, 4.0 doesn't launch.
+                if (withReset) {
+                  if (!store.coinSeason) return { error: 'The coin reset isn’t available here, so 4.0 didn’t launch.' };
+                  const r = await store.coinSeason({ action: 'reset', confirm: RESET_WORD, cancelLoans: true, clearExtras: false }, actor).catch((e) => ({ note: { title: e?.message || 'That didn’t go through.' } }));
+                  if (!r?.ok) return { error: `4.0 didn’t launch: the coin reset didn’t go through. ${[r?.note?.title, r?.note?.body].filter(Boolean).join(' ')}`.trim() };
+                }
+                await store.saveControls({ v4Live: true, v4LiveAt: Date.now() }, actor);
+                return { ok: true };
+              }}
               coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {

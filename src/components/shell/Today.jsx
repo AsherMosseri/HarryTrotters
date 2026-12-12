@@ -18,6 +18,8 @@ import { MascotCard } from '../Pet.jsx';
 import { ShoutOuts } from '../Market.jsx';
 import { ParkCardToday } from '../PetPark.jsx';
 import { useMarket } from '../../market.js';
+import { statusOf as eventStatus } from '../../../functions/shared/events.js';
+import { useV4 } from '../../controls.js';
 import { LabLogContext } from '../LabLog.jsx';
 import { BingoCard, RecapRow } from '../Life.jsx';
 import Readiness from './Readiness.jsx';
@@ -211,6 +213,11 @@ function UsualToday({
   const lab = useContext(LabLogContext);
   const market = useMarket();
   const all = tasks || [];
+  // The calmer Today came with 4.0 (controls.js useV4). Without it, Today is
+  // laid out as before: the park up top during a team event, Next up in the
+  // band, unread for any chat, and At the lab even when nobody's there.
+  const calm = useV4();
+  const eventOn = !calm && !!market?.events.some((e) => ['live', 'upcoming'].includes(eventStatus(e, market.now)));
   // The pet park (with a team event's meter, when one is on): first of the
   // fun things, after what needs you. Open goes to Market, Pets.
   const openPark = on.includes('market')
@@ -291,6 +298,12 @@ function UsualToday({
       (overdue === 1
         ? { tone: 'bad', text: `${firstOverdue.title || 'A task'} is overdue`, go: () => onOpenTask(firstOverdue.id) }
         : { tone: 'bad', text: `${overdue} of your tasks are overdue`, go: () => onOpenTask(firstOverdue.id) }),
+    !calm &&
+      on.includes('tasks') &&
+      overdue === 0 &&
+      (mine.length
+        ? { tone: 'warn', text: `Next up: ${mine[0].title || 'Untitled'}`, go: () => onOpenTask(mine[0].id) }
+        : { tone: 'calm', text: 'Nothing on your plate', go: () => onPage('tasks') }),
     on.includes('shifts') && {
       tone: atLab.length ? 'good' : 'calm',
       text: others.length
@@ -303,8 +316,8 @@ function UsualToday({
     // Unread: only when someone mentioned you (the Unread list below has the rest).
     on.includes('chat') &&
       unreadCount > 0 &&
-      waiting.some((w) => w.u.mentions) && {
-        tone: 'warn',
+      (!calm || waiting.some((w) => w.u.mentions)) && {
+        tone: waiting.some((w) => w.u.mentions) ? 'warn' : 'calm',
         text: `${unreadCount} unread in ${waiting.length === 1 ? (waiting[0].c.kind === 'dm' ? first(waiting[0].c.short) + '’s DM' : `#${waiting[0].c.name}`) : `${waiting.length} chats`}`,
         go: () => onOpenConv(waiting[0].c.key),
       },
@@ -317,6 +330,100 @@ function UsualToday({
       tasks != null &&
       ready.ready && { tone: 'good', text: 'Ready. Nothing left before the event.', go: () => onPage('tasks') },
   ].filter(Boolean);
+  // Today's sections, placed below by layout (calm or as before 4.0).
+  const unreadSec = on.includes('chat') && waiting.length > 0 && (
+    <section className="today-sec">
+      <div className="sec-head">
+        <h2>Unread</h2>
+      </div>
+      <ul className="c-list">
+        {waiting.map(({ c, last, u }) => (
+          <li key={c.key}>
+            <button className="c-row" onClick={() => onOpenConv(c.key)}>
+              <span className="c-name">
+                {c.kind === 'dm' ? c.short : `#${c.name}`}
+                <span className={`c-count${u.mentions ? ' strong' : ''}`}>{u.count}</span>
+              </span>
+              {last && (
+                <span className="c-last">
+                  {/* A one-on-one message doesn't need the sender's name again. */}
+                  {!(c.kind === 'dm' && c.people.length === 2) && <b>{last.by?.split(' ')[0]} </b>}
+                  {last.text || (last.gif ? 'sent a GIF' : last.photo ? 'sent a photo' : '')}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+  const soonSec = on.includes('tasks') && soon.length > 0 && (
+    <section className="today-sec">
+      <div className="sec-head">
+        <h2>Due this week</h2>
+      </div>
+      <ul className="t-list">
+        {soon.map((t) => (
+          <TaskRow key={t.id} task={t} onOpen={onOpenTask} showWho />
+        ))}
+      </ul>
+    </section>
+  );
+  const msSec = on.includes('milestones') && nextMs && (
+    <section className="today-sec">
+      <div className="sec-head">
+        <h2>Next milestone</h2>
+        <button className="text-btn" onClick={() => onPage('milestones')}>
+          All
+        </button>
+      </div>
+      <button className="ms-row" onClick={() => onPage('milestones')}>
+        <span className="ms-title">{nextMs.title}</span>
+        <span className="ms-sub">
+          {[
+            nextMs.subteam,
+            `ends ${parseDay(nextMs.end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+            msProgress.total > 0 && `${msProgress.done} of ${msProgress.total} tasks done`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+        {msProgress.total > 0 && (
+          <span className="ms-bar">
+            <span style={{ width: `${Math.round(msProgress.pct * 100)}%` }} />
+          </span>
+        )}
+      </button>
+    </section>
+  );
+  // Who's at the lab (calm: only when anyone is).
+  const atLabSec = on.includes('shifts') && (atLab.length > 0 || !calm) && (
+    <section className="today-sec">
+      <div className="sec-head">
+        <h2>At the lab</h2>
+        <button className="text-btn" onClick={() => onPage('shifts')}>
+          Shifts
+        </button>
+      </div>
+      {atLab.length ? (
+        <ul className="p-list">
+          {atLab.map((s) => (
+            <li key={s.id}>
+              <button className="p-row" onClick={() => onPerson(s.person)}>
+                <Avatar name={s.person} size={26} showOnline />
+                <span className="grow">
+                  <PlainName name={s.person} />
+                </span>
+                <span className="p-since mono">{timeOf(s.start)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="today-empty">Nobody’s checked in.</p>
+      )}
+    </section>
+  );
   const noPhoto = people && !people.photoOf(actor.name);
   // The team's week, small, under the board (the full strip is on Shifts).
   const stats = seasonStats({ shifts, tasks: all, runs });
@@ -426,6 +533,7 @@ function UsualToday({
 
       <div className="today-grid" ref={gridRef}>
         <div className="today-col">
+          {eventOn && park}
           {showReady && (
             <Readiness
               r={ready}
@@ -470,103 +578,39 @@ function UsualToday({
             </section>
           )}
           {goals}
-          {on.includes('chat') && waiting.length > 0 && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>Unread</h2>
-              </div>
-              <ul className="c-list">
-                {waiting.map(({ c, last, u }) => (
-                  <li key={c.key}>
-                    <button className="c-row" onClick={() => onOpenConv(c.key)}>
-                      <span className="c-name">
-                        {c.kind === 'dm' ? c.short : `#${c.name}`}
-                        <span className={`c-count${u.mentions ? ' strong' : ''}`}>{u.count}</span>
-                      </span>
-                      {last && (
-                        <span className="c-last">
-                          {/* A one-on-one message doesn't need the sender's name again. */}
-                          {!(c.kind === 'dm' && c.people.length === 2) && <b>{last.by?.split(' ')[0]} </b>}
-                          {last.text || (last.gif ? 'sent a GIF' : last.photo ? 'sent a photo' : '')}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {on.includes('tasks') && soon.length > 0 && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>Due this week</h2>
-              </div>
-              <ul className="t-list">
-                {soon.map((t) => (
-                  <TaskRow key={t.id} task={t} onOpen={onOpenTask} showWho />
-                ))}
-              </ul>
-            </section>
-          )}
-          {on.includes('milestones') && nextMs && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>Next milestone</h2>
-                <button className="text-btn" onClick={() => onPage('milestones')}>
-                  All
-                </button>
-              </div>
-              <button className="ms-row" onClick={() => onPage('milestones')}>
-                <span className="ms-title">{nextMs.title}</span>
-                <span className="ms-sub">
-                  {[
-                    nextMs.subteam,
-                    `ends ${parseDay(nextMs.end).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
-                    msProgress.total > 0 && `${msProgress.done} of ${msProgress.total} tasks done`,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-                {msProgress.total > 0 && (
-                  <span className="ms-bar">
-                    <span style={{ width: `${Math.round(msProgress.pct * 100)}%` }} />
-                  </span>
-                )}
-              </button>
-            </section>
+          {calm ? (
+            <>
+              {unreadSec}
+              {soonSec}
+              {msSec}
+            </>
+          ) : (
+            soonSec
           )}
         </div>
 
         <div className="today-col side">
-          {/* Who's at the lab, when anyone is: the fun things come after. */}
-          {on.includes('shifts') && atLab.length > 0 && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>At the lab</h2>
-                <button className="text-btn" onClick={() => onPage('shifts')}>
-                  Shifts
-                </button>
-              </div>
-              <ul className="p-list">
-                {atLab.map((s) => (
-                  <li key={s.id}>
-                    <button className="p-row" onClick={() => onPerson(s.person)}>
-                      <Avatar name={s.person} size={26} showOnline />
-                      <span className="grow">
-                        <PlainName name={s.person} />
-                      </span>
-                      <span className="p-since mono">{timeOf(s.start)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+          {calm ? (
+            <>
+              {/* Who's at the lab, when anyone is: the fun things come after. */}
+              {atLabSec}
+              {park}
+              {/* The team's robot: its mood is the whole team's last seven days. */}
+              <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
+              {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
+              {api && actor.admin && <RecapRow api={api} />}
+            </>
+          ) : (
+            <>
+              <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
+              {!eventOn && park}
+              {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
+              {api && actor.admin && <RecapRow api={api} />}
+              {atLabSec}
+              {unreadSec}
+              {msSec}
+            </>
           )}
-          {park}
-          {/* The team's robot: its mood is the whole team's last seven days. */}
-          <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
-          {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
-          {api && actor.admin && <RecapRow api={api} />}
         </div>
       </div>
     </main>

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { onXp } from '../petXp.js';
 import { PetArt } from './PetArt.jsx';
-import { SPECIES, cleanGear, moodLine, mascotState, ringOf, speciesOf, titleOf } from '../../functions/shared/pets.js';
+import { cleanGear, moodLine, mascotState, ringOf, speciesFor as adoptable, speciesOf, titleOf } from '../../functions/shared/pets.js';
+import { useV4 } from '../controls.js';
 import { useMarket } from '../market.js';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
@@ -226,6 +227,7 @@ export function PetCard({ name, big = false, owner = false, onCare }) {
 // more: adopting another one (there's already a pet; the intro is left out).
 export function AdoptPet({ more = false, onDone }) {
   const market = useMarket();
+  const four = useV4();
   const [species, setSpecies] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState('');
@@ -246,7 +248,8 @@ export function AdoptPet({ more = false, onDone }) {
         </p>
       )}
       <div className="adopt-grid" role="radiogroup" aria-label="Pick a pet">
-        {SPECIES.map((s) => (
+        {/* The pig came with 4.0 (the server refuses it without it too). */}
+        {adoptable(four).map((s) => (
           <button
             key={s.id}
             role="radio"

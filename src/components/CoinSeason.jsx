@@ -3,6 +3,7 @@ import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { teamWeek, weeklyBoard } from '../coins.js';
 import { Avatar, Overlay, PlainName } from './common.jsx';
 import { CoinNum } from './CoinNum.jsx';
+import { useControls } from '../controls.js';
 
 const dayText = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const first = (n) => String(n || '').split(' ')[0];
@@ -78,6 +79,7 @@ export function CoinSeasonAdmin({ season, seasons = [], call }) {
             <input type="checkbox" checked={clearExtras} onChange={(e) => setClearExtras(e.target.checked)} /> Clear bought chat extras, shout-outs and perks
           </label>
           <p className="muted small">You can undo it later, but cancelled loans and extras stay cancelled.</p>
+          <p className="muted small">This resets everyone’s coins, even before 4.0 launches.</p>
           <label className="field-label" htmlFor="cs-word">
             Type {RESET_WORD} to confirm
           </label>
@@ -189,8 +191,11 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
 }
 
 // Everyone sees this once after a reset (not the update log).
+// The rules lines follow the viewer's coin rules (before 4.0: a googol, no
+// bet limit, no weekly board).
 export function NewSeasonCard({ season, cfg, onClose }) {
   const b = cfg?.bets || { pct: 50, max: 1000 };
+  const { rules } = useControls();
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -203,11 +208,13 @@ export function NewSeasonCard({ season, cfg, onClose }) {
             Balances went back to {season.start} for everyone. Nothing else changed: your pets, XP and game bests are all still here.
           </p>
           <ul className="cs-new-list small">
-            <li>Most anyone can hold is 1,000,000 coins.</li>
-            <li>
-              Bets are up to {b.pct === 50 ? 'half' : `${b.pct}%`} of your coins, and never more than {b.max.toLocaleString('en-US')}.
-            </li>
-            <li>A new casino board starts every Monday.</li>
+            <li>Most anyone can hold is {rules.maxText} coins.</li>
+            {rules.betLimit && (
+              <li>
+                Bets are up to {b.pct === 50 ? 'half' : `${b.pct}%`} of your coins, and never more than {b.max.toLocaleString('en-US')}.
+              </li>
+            )}
+            {rules.v4 && <li>A new casino board starts every Monday.</li>}
             <li>Last season’s top balances are on the coin leaderboard.</li>
           </ul>
           <button className="btn primary" onClick={onClose} autoFocus>

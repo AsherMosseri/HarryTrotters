@@ -146,7 +146,10 @@ export default function ChatView({
   arcadeTop = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
-  const feat = useControls().isOn;
+  const controlsNow = useControls();
+  const feat = controlsNow.isOn;
+  // The board games, their picker and tournaments came with 4.0.
+  const four = controlsNow.v4 === true;
   const teamEmoji = feat('teamEmoji') ? allTeamEmoji : [];
   const people = usePeople();
   const [selected, setSelected] = useState(null);
@@ -976,12 +979,14 @@ export default function ChatView({
             onAll={() => setSide('pins')}
           />
         )}
-        {conv.key === 'arcade' && (
+        {conv.key === 'arcade' && (four || arcadeTop) && (
           <div className="arcade-bar">
             {arcadeTop}
-            <button type="button" className="arcade-games-btn" onClick={() => openGames()}>
-              <span aria-hidden="true">🎲</span> Board games
-            </button>
+            {four && (
+              <button type="button" className="arcade-games-btn" onClick={() => openGames()}>
+                <span aria-hidden="true">🎲</span> Board games
+              </button>
+            )}
           </div>
         )}
         <div className="msg-list" ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
@@ -1166,7 +1171,7 @@ export default function ChatView({
         )}
       </section>
 
-      {games && (
+      {games && four && (
         <GamesPicker
           me={actor.name}
           roster={roster}

@@ -10,6 +10,7 @@ import { Icon } from '../shell/icons.jsx';
 import { Die } from './Die.jsx';
 import { ActBtn, Amt } from './Casino.jsx';
 import { useCoinFormat } from '../CoinNum.jsx';
+import { useControls } from '../../controls.js';
 import { exactCoins } from '../../coinFormat.js';
 import { FlipCoin, ensureCasinoDefs } from './casinoArt.jsx';
 import { useMove } from './useMove.js';
@@ -41,13 +42,15 @@ function LimitLine({ g, me }) {
   );
 }
 // Wins the ceiling cut (the server puts what it paid in g.capped): nobody
-// holds more than 1,000,000 coins (functions/shared/coins.js MAX_BALANCE).
+// holds more than their ceiling (the viewer's coin rules: 1,000,000, or a
+// googol before 4.0).
 function CapLine({ g, me }) {
   const f = useCoinFormat();
+  const { rules } = useControls();
   const cut = Object.entries(g.capped || {});
   if (!cut.length) return null;
   const who = cut.map(([n, k]) => `${n === me ? 'you' : n.split(' ')[0]} won ${f.n(k)}`).join(' · ');
-  return <div className="muted tiny">Capped ({who}): nobody can hold more than 1,000,000 coins.</div>;
+  return <div className="muted tiny">Capped ({who}): nobody can hold more than {rules.maxText} coins.</div>;
 }
 const secs = (ms) => Math.max(0, Math.ceil(ms / 1000));
 const clock = (ms) => {

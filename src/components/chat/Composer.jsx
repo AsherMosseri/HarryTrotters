@@ -75,7 +75,8 @@ export default function Composer({
 }) {
   const people = usePeople();
   // Asher's Controls: features switched off don't show up here at all.
-  const feat = useControls().isOn;
+  const controlsNow = useControls();
+  const feat = controlsNow.isOn;
   const teamEmoji = feat('teamEmoji') ? allTeamEmoji : [];
   const [text, setText] = useState(() => getDraft(conv));
   const [taskIds, setTaskIds] = useState([]);
@@ -340,6 +341,8 @@ export default function Composer({
       const result = await runCommand(parsed, {
         actor,
         roster,
+        // Anyone's coin rules (controls.js): the ceiling a gift or ask checks.
+        rulesFor: controlsNow.rulesFor,
         ...team,
         conv,
         tasks,

@@ -12,6 +12,7 @@ import {
   minesMultiplier,
 } from '../../../functions/shared/casino.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
+import { useControls } from '../../controls.js';
 import { serverNow } from '../../serverTime.js';
 import { celebrate } from '../../motion.js';
 import { Icon } from '../shell/icons.jsx';
@@ -80,7 +81,11 @@ export const Amt = ({ n }) => (
 
 // A win the ceiling cut (functions/shared/coins.js MAX_BALANCE): the card
 // shows what was paid, and says why.
-export const CapNote = ({ on }) => (on ? <div className="muted tiny">Capped: nobody can hold more than 1,000,000 coins.</div> : null);
+// The ceiling is the viewer's coin rules (1,000,000, or a googol before 4.0).
+export function CapNote({ on }) {
+  const { rules } = useControls();
+  return on ? <div className="muted tiny">Capped: nobody can hold more than {rules.maxText} coins.</div> : null;
+}
 
 function Outcome({ c, reveal = '' }) {
   if (c.status === 'playing')
@@ -910,6 +915,7 @@ function Economy({ c, by, Name }) {
           <div>
             You {c.job}. <span className="muted">{c.joke}</span>
           </div>
+          {c.scaled && <div className="muted small">More for a big balance.</div>}
           <CapNote on={c.capped} />
         </Econ>
       );

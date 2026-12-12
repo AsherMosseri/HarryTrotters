@@ -24,6 +24,7 @@ import { Icon } from './shell/icons.jsx';
 import ServerButton from './ServerButton.jsx';
 import { useNeedsConnection } from '../connection.js';
 import { CandyShelf, candyOwed } from './CandyShop.jsx';
+import { useV4 } from '../controls.js';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -56,10 +57,14 @@ function scoreText(t, n) {
 
 export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoins, roster, onOpenArcade }) {
   const market = useMarket();
-  const [shelf, setShelf] = useLocalStorage('market-shelf', 'pets');
+  const [savedShelf, setShelf] = useLocalStorage('market-shelf', 'pets');
+  // The candy shop came with 4.0 (controls.js useV4): no Candy tab without it.
+  const four = useV4();
+  const shelves = SHELVES.filter(([id]) => id !== 'candy' || four);
+  const shelf = shelves.some(([id]) => id === savedShelf) ? savedShelf : 'pets';
   const isManager = !!actor.admin;
   const pending = isManager && market ? market.purchases.filter((p) => p.kind === 'perk' && !p.candy && p.status === 'pending').length : 0;
-  const owed = isManager && market ? candyOwed(market.purchases).length : 0;
+  const owed = four && isManager && market ? candyOwed(market.purchases).length : 0;
   // One buy at a time; the server answers with { ok } or a note to show.
   const [busy, setBusy] = useState('');
   const offline = useNeedsConnection();
@@ -87,7 +92,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
       {!market.coinsOn && <p className="mk-off">Jackson coins are off right now, so the market is closed.</p>}
       {market.coinsOn && offline && <p className="mk-off">Buying needs a connection. It works again once you’re back online.</p>}
       <div className="segmented mk-shelves" role="tablist" aria-label="Shelves">
-        {SHELVES.map(([id, label, icon]) => (
+        {shelves.map(([id, label, icon]) => (
           <button key={id} role="tab" aria-selected={shelf === id} className={`plain-seg${shelf === id ? ' on' : ''}`} onClick={() => setShelf(id)}>
             <Icon name={icon} size={16} />
             <span className="mk-shelf-label">{label}</span>

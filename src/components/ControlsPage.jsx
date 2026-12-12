@@ -29,6 +29,9 @@ export default function ControlsPage({
   loanSettings = null,
   // The coin season (CoinSeason.jsx CoinSeasonAdmin): the owner's reset.
   coinTools = null,
+  // 4.0 (settings/controls v4Live): launch(withReset) → { ok } or { error }.
+  // Owner only, and never in Help or the update log.
+  launch4 = null,
   // 3.2, once: move past coin and game cards into #arcade (functions/moveArcade.js).
   moveToArcade = null,
   watchMoveToArcade = null,
@@ -81,6 +84,7 @@ export default function ControlsPage({
               <CloseIcon />
             </button>
           </div>
+          {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} />}
           <div className="ads-pause">
             <div className="grow">
               <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for ${doc.applyToMe ? 'everyone, you too' : 'everyone but you'}` : 'Everything is on'}</b>
@@ -591,6 +595,92 @@ function GifLookup() {
         {status === 'ready' && !results.length && <p className="muted small">No GIFs found.</p>}
       </div>
       <p className="giphy-credit">Powered by GIPHY</p>
+    </section>
+  );
+}
+
+// 4.0 (3.13–3.15 and the new coin rules): only on for the owner until he
+// launches it here. Launching can start a new coin season first (everyone
+// starts at 100); if that reset doesn't go through, 4.0 doesn't launch.
+// Turning it back off changes no coins.
+function FourSection({ live, launch, onSave }) {
+  const [asking, setAsking] = useState(false);
+  const [reset, setReset] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const go = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await launch(reset);
+      if (r?.ok) {
+        setAsking(false);
+        setMsg(reset ? '4.0 is on for everyone, and a new coin season started.' : '4.0 is on for everyone.');
+      } else setMsg(r?.error || '4.0 didn’t launch. Try again.');
+    } catch (e) {
+      setMsg(`4.0 didn’t launch: ${e?.message || 'that didn’t go through.'}`);
+    }
+    setBusy(false);
+  };
+  const off = async () => {
+    const ok = await confirmDialog({
+      title: 'Turn 4.0 back off?',
+      body: 'Everyone but you goes back to the app from before 4.0. Nobody’s coins change. If a new coin season started with the launch, it stays.',
+      okLabel: 'Turn it off',
+      danger: true,
+    });
+    if (!ok) return;
+    setMsg('');
+    await onSave({ v4Live: false });
+  };
+  return (
+    <section className="cmd-admin-group ctl-four" aria-label="4.0">
+      <div className="cmd-admin-head">
+        <h4>4.0</h4>
+      </div>
+      <p className="small">
+        <b>{live ? '4.0 is on for everyone' : '4.0 is only on for you'}</b>
+      </p>
+      <p className="muted small">
+        {live
+          ? 'Everyone has the new coin rules, board games, the candy shop, goals, auto shifts and the rest.'
+          : 'Until you launch it, everyone else has the app and coin rules from before 4.0. Nothing of theirs is lost either way.'}
+      </p>
+      {live ? (
+        <div className="row gap wrap">
+          <button className="btn" onClick={off}>
+            Turn 4.0 back off
+          </button>
+        </div>
+      ) : !asking ? (
+        <div className="row gap wrap">
+          <button className="btn primary" onClick={() => setAsking(true)}>
+            Launch 4.0 for everyone…
+          </button>
+        </div>
+      ) : (
+        <div className="cs-reset-box" role="group" aria-label="Launch 4.0">
+          <b>Launch 4.0 for everyone?</b>
+          <p className="muted small">Everyone gets 4.0 right away, and its What’s new once.</p>
+          <label className="cs-check">
+            <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} /> Start a new coin season at the same time (everyone starts at 100)
+          </label>
+          {reset && <p className="muted small">Open loans are cancelled with the reset. Bought chat extras, shout-outs and perks stay.</p>}
+          <div className="row gap wrap">
+            <button className="btn primary" disabled={busy} onClick={go}>
+              {busy ? 'Launching…' : 'Launch 4.0'}
+            </button>
+            <button className="btn" disabled={busy} onClick={() => setAsking(false)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {msg && (
+        <p className="muted small" role="status">
+          {msg}
+        </p>
+      )}
     </section>
   );
 }

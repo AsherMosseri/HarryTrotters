@@ -6,7 +6,7 @@ import { RequestChannelDialog } from './ChannelRequests.jsx';
 import { PetRequestContext, RequestPetDialog } from './PetRequest.jsx';
 import { StyleRequest } from './People.jsx';
 import { ASK_KEYWORDS, IDEA_MAX } from '../requestCommand.js';
-import { GIFT_MAX } from '../../functions/shared/coins.js';
+import { useControls } from '../controls.js';
 import { parseAmount } from '../../functions/shared/amount.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 import { EXPIRES, REASON_MAX } from '../../functions/shared/coinRequests.js';
@@ -136,9 +136,11 @@ function CoinsForm({ ask, api, roster, actor, onClose }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  // Read like the chat command (functions/shared/amount.js): 25, 2k, up to 1,000,000.
+  // Read like the chat command (functions/shared/amount.js): 25, 2k, up to
+  // your ceiling (the coins come to you; your coin rules, controls.js).
+  const myMax = useControls().rulesFor(actor.name).max;
   const n = parseAmount(amount, { positive: true }) ?? NaN;
-  const whole = n >= 1 && n <= GIFT_MAX;
+  const whole = n >= 1 && n <= myMax;
   const ready = !!to && whole && !busy;
   const send = async (e) => {
     e.preventDefault();

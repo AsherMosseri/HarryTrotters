@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useControls } from '../controls.js';
 import * as L from '../../functions/shared/loans.js';
 import { REQUESTS_TO } from '../config.js';
 import { relTime } from '../util.js';
@@ -273,10 +274,11 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
 }
 
 // Amount, interest and length, shared by asking and countering.
-function TermsFields({ value, onChange, bank, cfg, idPrefix }) {
+// borrower: whose ceiling caps the amount (their coin rules, controls.js).
+function TermsFields({ value, onChange, bank, cfg, idPrefix, borrower }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const std = L.standardOf(bank, cfg);
-  const max = bank ? cfg.bankMax : L.PEER_MAX;
+  const max = useControls().rulesFor(borrower).max;
   const terms = bank ? cfg.terms : L.TERMS;
   return (
     <div className="loan-fields">
@@ -354,10 +356,11 @@ function TermsFields({ value, onChange, bank, cfg, idPrefix }) {
 }
 
 // What these terms come to: "You’d pay back 110 by Wed, Nov 18."
-function Preview({ value, bank, cfg, you = true }) {
+function Preview({ value, bank, cfg, you = true, borrower }) {
+  const rules = useControls().rulesFor(borrower);
   const hint = amountHint(value.amount);
   if (hint) return <p className="muted small loan-preview">{hint}</p>;
-  const r = L.cleanTerms({ ...value, amount: toCoins(value.amount) }, { bank, cfg });
+  const r = L.cleanTerms({ ...value, amount: toCoins(value.amount) }, { bank, cfg, rules });
   if (r.error) return <p className="muted small loan-preview">{value.amount ? r.error : 'Pick how many coins.'}</p>;
   const t = r.terms;
   const due = Date.now() + t.term * L.WEEK;
@@ -456,8 +459,8 @@ function AskForm({ loans, actor, roster, mode, setMode, onDone, prefill }) {
           </select>
         </>
       )}
-      <TermsFields value={value} onChange={setValue} bank={bank} cfg={cfg} idPrefix="ask" />
-      <Preview value={value} bank={bank} cfg={cfg} />
+      <TermsFields value={value} onChange={setValue} bank={bank} cfg={cfg} idPrefix="ask" borrower={actor.name} />
+      <Preview value={value} bank={bank} cfg={cfg} borrower={actor.name} />
       <label className="field-label" htmlFor="loan-note">
         What’s it for? <span className="muted">(optional)</span>
       </label>
@@ -665,8 +668,8 @@ function LoanCard({ loan, loans, focus, onToast }) {
       )}
       {countering && (
         <div className="loan-counter">
-          <TermsFields value={value} onChange={setValue} bank={loan.bank} cfg={cfg} idPrefix={`c-${loan.id}`} />
-          <Preview value={value} bank={loan.bank} cfg={cfg} you={asBorrower} />
+          <TermsFields value={value} onChange={setValue} bank={loan.bank} cfg={cfg} idPrefix={`c-${loan.id}`} borrower={loan.borrower} />
+          <Preview value={value} bank={loan.bank} cfg={cfg} you={asBorrower} borrower={loan.borrower} />
           <input
             className="input"
             maxLength={L.LIMITS.note}

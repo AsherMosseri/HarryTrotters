@@ -178,7 +178,8 @@ export function OffLine({ label, reason, onBack, busy }) {
 // time's start (shared/autoshift.js), only for a check-in about today or later.
 export const yesHint = (grade, times) => (slot) => yesText(slot, grade, times);
 
-export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip, grade, autoTimes }) {
+// auto: auto shifts are on for this person (they came with 4.0).
+export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip, grade, autoTimes, auto = true }) {
   const [busy, setBusy] = useState(false);
   return (
     <Overlay>
@@ -192,7 +193,7 @@ export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip, grade,
           <AnswerForm
             checkin={checkin}
             initial={initial}
-            hint={yesHint(grade, autoTimes)}
+            hint={auto ? yesHint(grade, autoTimes) : null}
             submitLabel={busy ? 'Saving…' : 'Done'}
             onDone={async (a) => {
               setBusy(true);
@@ -201,7 +202,7 @@ export function CheckinGate({ checkin, initial, rename, onAnswer, onSkip, grade,
             }}
           />
           <p className="muted tiny">
-            Yes starts a shift for you at that time, and it ends by itself. Plans changed? Change your answer anytime in the Shifts tab.
+            {auto && 'Yes starts a shift for you at that time, and it ends by itself. '}Plans changed? Change your answer anytime in the Shifts tab.
           </p>
           {onSkip && <PreviewSkip onSkip={onSkip} />}
         </div>
@@ -238,7 +239,7 @@ function Names({ names }) {
 // available shows that (and the reason) instead of who's going; answers
 // given for it are kept but don't count while it's off. Team management can
 // mark a time not available here, or turn it back on (onOff).
-export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTimes, me, isManager, rename, onAnswer, onDelete, onOff }) {
+export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTimes, auto = true, me, isManager, rename, onAnswer, onDelete, onOff }) {
   const [changing, setChanging] = useState(false);
   const [editingOff, setEditingOff] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -298,7 +299,7 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
           key={open.join()}
           checkin={checkin}
           initial={mine}
-          hint={yesHint(gradeOf(me), autoTimes)}
+          hint={auto ? yesHint(gradeOf(me), autoTimes) : null}
           submitLabel="Save"
           onDone={async (a) => {
             await onAnswer(a);
@@ -306,7 +307,7 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
           }}
         />
       )}
-      {!changing && mine && open.some((s) => mine[s] === true) && (
+      {auto && !changing && mine && open.some((s) => mine[s] === true) && (
         <p className="small checkin-auto-note">
           {open
             .filter((s) => mine[s] === true)
@@ -575,31 +576,36 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
                 </div>
               </>
             )}
-            <span className="field-label">Shift times</span>
-            <div className="ci-times">
-              <p className="muted small ci-skip-help">Yes starts a shift at the start and ends it at the end. People can end early or stay up to 20 minutes later.</p>
-              {WINDOW_IDS.map((w) => (
-                <div key={w} className="ci-time-row">
-                  <span className="small">{AUTO_WINDOWS[w].label}</span>
-                  <input
-                    type="time"
-                    className="input"
-                    aria-label={`${AUTO_WINDOWS[w].label} starts`}
-                    value={times[w].start}
-                    onChange={(e) => setTimes({ ...times, [w]: { ...times[w], start: e.target.value } })}
-                  />
-                  <span className="muted">to</span>
-                  <input
-                    type="time"
-                    className="input"
-                    aria-label={`${AUTO_WINDOWS[w].label} ends`}
-                    value={times[w].end}
-                    onChange={(e) => setTimes({ ...times, [w]: { ...times[w], end: e.target.value } })}
-                  />
+            {/* Auto shift times: only where auto shifts are on (4.0; onTimes). */}
+            {onTimes && (
+              <>
+                <span className="field-label">Shift times</span>
+                <div className="ci-times">
+                  <p className="muted small ci-skip-help">Yes starts a shift at the start and ends it at the end. People can end early or stay up to 20 minutes later.</p>
+                  {WINDOW_IDS.map((w) => (
+                    <div key={w} className="ci-time-row">
+                      <span className="small">{AUTO_WINDOWS[w].label}</span>
+                      <input
+                        type="time"
+                        className="input"
+                        aria-label={`${AUTO_WINDOWS[w].label} starts`}
+                        value={times[w].start}
+                        onChange={(e) => setTimes({ ...times, [w]: { ...times[w], start: e.target.value } })}
+                      />
+                      <span className="muted">to</span>
+                      <input
+                        type="time"
+                        className="input"
+                        aria-label={`${AUTO_WINDOWS[w].label} ends`}
+                        value={times[w].end}
+                        onChange={(e) => setTimes({ ...times, [w]: { ...times[w], end: e.target.value } })}
+                      />
+                    </div>
+                  ))}
+                  {!timesOk && <p className="small danger">Each time has to end after it starts.</p>}
                 </div>
-              ))}
-              {!timesOk && <p className="small danger">Each time has to end after it starts.</p>}
-            </div>
+              </>
+            )}
             <span className="field-label">When</span>
             <div className="segmented">
               {SLOTS.map((s) => (

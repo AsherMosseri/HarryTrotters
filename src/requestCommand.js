@@ -11,7 +11,7 @@
 // commands.js runs it; the forms are components/RequestForms.jsx.
 
 import { parseAsk } from '../functions/shared/coinRequests.js';
-import { GIFT_MAX } from '../functions/shared/coins.js';
+import { coinRules, overMax } from '../functions/shared/coins.js';
 import { amountTip, parseAmount } from '../functions/shared/amount.js';
 import { coinsText } from '../functions/shared/coinText.js';
 import { SUBTEAMS } from '../functions/shared/team.js';
@@ -111,7 +111,9 @@ async function groupCoins(t, ctx) {
   const w = words[at].replace('🪙', '');
   const amount = parseAmount(w, { positive: true });
   if (amount === null) return note('Ask for a whole number of coins each, at least 1.', amountTip(w) || usage);
-  if (amount > GIFT_MAX) return note('That’s more than 1,000,000.', 'Nobody can hold more than that.');
+  // The coins come to you: up to your ceiling (your coin rules).
+  const mine = (ctx.rulesFor || (() => coinRules(true)))(ctx.actor?.name);
+  if (amount > mine.max) return note(overMax(mine), 'Nobody can hold more than that.');
   const reason = words.slice(at + 1).join(' ');
   const r = await ctx.coinRequest({ action: 'create', group: t.ask, amount, reason, key: ctx.key });
   if (r?.note) return { note: r.note };

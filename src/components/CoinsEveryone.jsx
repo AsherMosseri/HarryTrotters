@@ -1,7 +1,8 @@
 // Coins screen extras: comparing the app's balance with the server's, and
 // (team management only) everyone's coin history.
 import { useMemo, useState } from 'react';
-import { EXACT_LIMIT, MAX_BALANCE, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyGroup, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
+import { useControls } from '../controls.js';
+import { EXACT_LIMIT, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyGroup, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
 import { Avatar, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
@@ -298,14 +299,15 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
 // The owner only: add, take away, or set someone's Jackson coins. It goes in
 // as a grant (bonus or "taken away") with a note, like the Ads page's grants;
 // "set" works out the difference from the server's balance when it can.
-// The most the owner can add or take away at once is the ceiling itself, a
-// 1,000,000 (MAX_BALANCE). Grants are written from
+// The most the owner can add or take away at once is the ceiling itself
+// (the person's coin rules: 1,000,000, or a googol before 4.0). Grants are written from
 // here (the rules can't read balances), so the ceiling is checked here too:
 // an Add or Set that would put them over it is refused, against the server's
 // balance when it answers (the rules allow any finite amount from the owner).
 // Past 2^53 (about 9 quadrillion) amounts are rounded, like every big balance.
-const OWNER_MAX = MAX_BALANCE;
 function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
+  const rules = useControls().rulesFor(name);
+  const OWNER_MAX = rules.max;
   const [mode, setMode] = useState('add');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -333,13 +335,13 @@ function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
         setMsg(`${name.split(' ')[0]} already has ${coinStyled(now)}.`);
         return;
       }
-      if (overCeiling(now, delta)) {
-        const c = ceilingNote(name);
+      if (overCeiling(now, delta, rules)) {
+        const c = ceilingNote(name, undefined, rules);
         setMsg(`${c.error} ${c.body}`);
         return;
       }
       if (Math.abs(delta) > OWNER_MAX) {
-        setMsg('That’s a change of more than 1,000,000.');
+        setMsg(`That’s a change of more than ${rules.maxText}.`);
         return;
       }
       // Set: they end at the number asked for (past 2^53, about it).
@@ -409,6 +411,7 @@ const GAME_LINE = new RegExp(`^(${[...new Set(FIXABLE.map((g) => (g === 'heist' 
 // refund key and can't both pay. A bet still held in a live game can't be
 // reversed (the game's end pays it).
 export function useReverse(name, history, onAdjust, onFix) {
+  const rules = useControls().rulesFor(name);
   const reversed = useMemo(() => new Set(history.filter((x) => x.reverses).map((x) => x.reverses)), [history]);
   const [busy, setBusy] = useState('');
   const can = (x) => !!onAdjust && x.amount !== 0 && !x.reverses && !x.held && !reversed.has(historyKey(x));
@@ -420,10 +423,10 @@ export function useReverse(name, history, onAdjust, onFix) {
     const first = name.split(' ')[0];
     const viaCard = !!(x.card && onFix);
     const [conv, msgId] = viaCard ? String(x.card).split('/') : [];
-    // A refund written from here (a grant) can't put them over 1,000,000
+    // A refund written from here (a grant) can't put them over their ceiling
     // either (the card's refund is checked by the server).
-    if (refund && !viaCard && overCeiling(sumCoins(history), -x.amount)) {
-      const c = ceilingNote(name);
+    if (refund && !viaCard && overCeiling(sumCoins(history), -x.amount, rules)) {
+      const c = ceilingNote(name, undefined, rules);
       await alertDialog({ title: c.error, body: c.body });
       return;
     }
