@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.15.0',
+    date: '2026-12-12',
+    title: 'Board games and tournaments',
+    items: [
+      'Seven new board games in #arcade: Checkers, Reversi, Dots and Boxes, Mancala, Five in a Row, Backgammon and Nine Men’s Morris. Play Trotbot for fun, or challenge a teammate with an optional bet.',
+      'A Board games picker: type /games, tap Board games in #arcade, or walk through the Arcade door in Pet City.',
+      'Tournaments: sign up on the pinned card in #arcade, follow the bracket, and play each match as a normal game. The entry fee pot goes to the winner, or is split 70/30.',
+      'Parts Empire, a new property game for 2–4 players: roll around the lab, buy spaces, collect rent, trade and upgrade. Whoever is worth the most after 12 rounds wins. Add Trotbot seats for a just-for-fun game.',
+    ],
+  },
+  {
     version: '3.14.0',
     date: '2026-12-12',
     title: 'Candy shop and goals',
