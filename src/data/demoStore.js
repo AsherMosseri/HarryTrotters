@@ -71,6 +71,8 @@ import { earnedIds } from '../../functions/shared/events.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 import { addDay } from '../../functions/shared/streaks.js';
 import * as wishlist from '../../functions/shared/wishlist.js';
+import * as ftcLib from '../../functions/shared/ftc.js';
+import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
 
 const KEY = 'ftc32313-demo-v13';
 const listeners = new Set();
@@ -86,6 +88,46 @@ function demoBigWin(who, label, bet, net, b, now, off) {
   if (!line || (off || []).includes('bigWins')) return { extra: {}, msg: null };
   const msg = { id: uid(), text: line, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [], taskIds: [], replyTo: null, reactions: {} };
   return { extra: { bigWinAt: now }, msg };
+}
+
+// Sample outreach and interview practice for the demo (4.0's FTC tools).
+const demoDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+function demoOutreach() {
+  const at = (offset) => Date.now() + offset * 86400000;
+  return [
+    { id: 'or1', title: 'Robot demo at the town library', date: demoDay(-40), place: 'Town library', kind: 'demo', hours: { 'Asher Mosseri': 2, 'Cooper Mlezcko': 2, 'Katarina Jurasic': 1.5 }, reached: 45, note: 'Kids took turns driving. Lots of questions about the claw.', link: '', photos: [], by: 'Katarina Jurasic', at: at(-40) },
+    { id: 'or2', title: 'Mentoring FLL team Lego Lightning', date: demoDay(-26), place: 'Middle school', kind: 'mentoring', hours: { 'Jackson Lucks': 1.5, 'Michael Meidan': 1.5 }, reached: 9, note: 'Helped them plan their robot game runs.', link: '', photos: [], by: 'Jackson Lucks', at: at(-26) },
+    { id: 'or3', title: 'STEM night workshop', date: demoDay(-12), place: 'Elementary school gym', kind: 'workshop', hours: { 'Asher Mosseri': 3, 'Sophia Bermudez': 3, 'Matthew Kuehl': 2.5, 'Cooper Mlezcko': 3 }, reached: 120, note: 'Ran a build-a-bristlebot table.', link: 'https://example.org/stem-night', photos: [], by: 'Sophia Bermudez', at: at(-12) },
+    { id: 'or4', title: 'Thank-you visit to our sponsor', date: demoDay(-5), place: 'Machine shop', kind: 'sponsor', hours: { 'Asher Mosseri': 1, 'Sebastian Tolbert': 1 }, reached: 6, note: '', link: '', photos: [], by: 'Asher Mosseri', at: at(-5) },
+  ];
+}
+// The default bank, with some people already picked to answer.
+function demoJudging() {
+  const who = {
+    q01: ['Cooper Mlezcko', 'Katarina Jurasic'],
+    q02: ['Cooper Mlezcko'],
+    q04: ['Michael Meidan'],
+    q05: ['Asher Mosseri'],
+    q09: ['Jackson Lucks'],
+    q11: ['Jackson Lucks', 'Sebastian Tolbert'],
+    q12: ['Katarina Jurasic', 'Asher Mosseri'],
+    q15: ['Sophia Bermudez'],
+    q16: ['Asher Mosseri'],
+    q17: ['Asher Mosseri', 'Sophia Bermudez'],
+    q23: ['Sophia Bermudez'],
+    q25: ['Matthew Kuehl'],
+  };
+  return {
+    settings: { seeded: true, minutes: 10, presentMin: 5 },
+    questions: DEFAULT_QUESTIONS.map((q) => ({ ...q, who: who[q.id] || [], by: 'Asher Mosseri', at: Date.now() - 20 * 86400000 })),
+  };
+}
+function demoJudgeRuns() {
+  const q = (id, rating, note = '') => ({ id, text: DEFAULT_QUESTIONS.find((x) => x.id === id).text, rating, note });
+  return [
+    { id: 'jr1', date: demoDay(-9), people: ['Asher Mosseri', 'Cooper Mlezcko', 'Katarina Jurasic'], minutes: 10, presentMin: 5, presented: true, asked: [q('q01', 4), q('q05', 2, 'Talk about the decision matrix.'), q('q12', 3), q('q17', 2, 'Too vague. Give the intake example.')], by: 'Asher Mosseri', at: Date.now() - 9 * 86400000 },
+    { id: 'jr2', date: demoDay(-3), people: ['Asher Mosseri', 'Jackson Lucks', 'Sophia Bermudez'], minutes: 10, presentMin: 5, presented: true, asked: [q('q09', 5), q('q05', 3), q('q23', 4), q('q16', 4)], by: 'Asher Mosseri', at: Date.now() - 3 * 86400000 },
+  ];
 }
 
 function seed() {
@@ -4476,6 +4518,70 @@ export const demoStore = {
     state.runs = state.runs.filter((r) => r.id !== id);
     commit();
   },
+
+  // Judge interview practice and the outreach log (4.0), like functions/ftc.js:
+  // the same planFtc decides each change, and only people with 4.0 make one.
+  subscribeJudging(cb) {
+    if (!state.judging) {
+      state.judging = demoJudging();
+      commit();
+    }
+    return listen(() => cb({ settings: state.judging?.settings || null, questions: [...(state.judging?.questions || [])] }));
+  },
+  subscribeJudgeRuns(cb) {
+    if (!state.judgeRuns) {
+      state.judgeRuns = demoJudgeRuns();
+      commit();
+    }
+    return listen(() => cb([...(state.judgeRuns || [])].sort((a, b) => b.at - a.at)));
+  },
+  subscribeOutreach(cb) {
+    if (!state.outreach) {
+      state.outreach = demoOutreach();
+      commit();
+    }
+    return listen(() => cb([...(state.outreach || [])]));
+  },
+  async ftcTools(action, data, actor) {
+    if (!demoV4For(actor.name)) throw new Error(SOON);
+    const path = ftcLib.targetPath(action, data);
+    const [col, id] = path ? path.split('/') : [];
+    const target = col ? (state[col === 'judgeRuns' ? 'judgeRuns' : 'outreach'] || []).find((x) => x.id === id) || null : null;
+    const plan = ftcLib.planFtc(action, data, {
+      me: actor.name,
+      admin: !!actor.admin,
+      now: Date.now(),
+      newId: uid(),
+      allowData: true,
+      settings: state.judging?.settings || null,
+      questions: state.judging?.questions || [],
+      target,
+    });
+    if (plan.error) throw new Error(plan.error);
+    for (const w of plan.writes) {
+      const [c, docId] = w.path.split('/');
+      if (c === 'judging') {
+        const j = { settings: state.judging?.settings || null, questions: [...(state.judging?.questions || [])] };
+        if (docId === 'settings') j.settings = w.remove ? null : w.data;
+        else j.questions = [...j.questions.filter((q) => q.id !== docId), ...(w.remove ? [] : [{ id: docId, ...w.data }])];
+        state.judging = j;
+      } else {
+        const list = (state[c] || []).filter((x) => x.id !== docId);
+        state[c] = w.remove ? list : [...list, { id: docId, ...w.data }];
+      }
+    }
+    commit();
+    return { ok: true, ...plan.result };
+  },
+  async uploadOutreachPhoto({ thumb, width, height }, actor) {
+    const dataUrl = await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.readAsDataURL(thumb);
+    });
+    return { id: uid(), path: 'outreach/demo', url: dataUrl, thumbUrl: dataUrl, width, height, by: actor.name, at: Date.now() };
+  },
+  async deleteOutreachPhoto() {},
 
   // Competition matches: a sample event around now, so the pit screen has
   // something to show (team management turns competition mode on by hand).

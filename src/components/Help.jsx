@@ -176,6 +176,22 @@ const SECTIONS = [
       'After each practice run or match, log Auto, TeleOp, and Endgame points.',
       'Write what went wrong. It can create a fix task for you.',
       'The chart shows whether scores are going up.',
+      'Match timer: tap Match timer (here or on the pit screen) for a full-screen match clock: 30 seconds of Auto, 8 seconds to pick up the controllers, then 2 minutes of TeleOp with Endgame in the last 30. Start, Pause and Reset; a different sound plays at each change, and the screen stays on while it runs. When time’s up, Log this run opens Log a run with today’s date and the last run’s drive team.',
+    ],
+  ],
+  [
+    'Judging',
+    [
+      'Judging interview: the Judging tab has the questions judges often ask, and who on the team answers each one. Your questions shows the ones you were picked for.',
+      'Judging interview practice: tap Practice the interview, pick who’s there and start the clock (10 minutes with a 5-minute presentation first, unless team management changed it). Questions come up at random, favoring ones the people there answer and ones that need work. After each answer, tap 1 to 5 for how it went and add a note, then save the run.',
+      'Judging interview progress: Practice shows the questions never practiced, the weakest answers and every past run. Team management adds, edits, orders and removes questions under Questions and sets the interview length.',
+    ],
+  ],
+  [
+    'Outreach',
+    [
+      'Outreach log: tap Log an event after a demo, a school visit, mentoring another team, a workshop or a sponsor visit. Add who went and how many hours each, how many people you reached, a note, photos and a link. You can edit your own; team management can edit any.',
+      'Outreach log totals: the top shows this season’s events, team hours, people reached, hours by person and by kind. Export for the portfolio gives it all as text by month to copy or save.',
     ],
   ],
   [
@@ -383,6 +399,8 @@ const SECTION_TABS = {
   Shifts: 'shifts',
   'Match Log': 'runs',
   Scout: 'scout',
+  Judging: 'judging',
+  Outreach: 'outreach',
   Chat: 'chat',
   'Robot (3D)': 'robot',
 };
@@ -417,6 +435,9 @@ const V4_LINES = [
   /^Tournaments: team management can start one/,
   /^Shifts: a Yes on the lab check-in starts/,
   /^Lab location \(Shifts tab\)/,
+  /^Match timer:/,
+  /^Judging interview/,
+  /^Outreach log/,
 ];
 const BEFORE_V4 = [
   [/^Extra round pets, only on your screen/, 'Extra round pets, only on your screen: when one of your pets is full, the Food shop (and Pet items) has Extra helping, which is free. Each one makes your pet rounder on your screen, with no limit, until it fills the whole screen; feeding a full pet anyway does it too. Nobody else sees it (they see your pet the usual way), and it doesn’t change food, fun, level or coins. It’s kept on this device only, goes back down by itself over a few days, and Slim down puts it back to normal right away (in the town, on your pet’s card and in the Food shop). A huge pet never gets in the way: taps go through it, and the big view closes with any tap.'],

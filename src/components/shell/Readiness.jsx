@@ -116,6 +116,10 @@ export default function Readiness({ r, on, eventDate, isManager, api, onShowTask
       />,
     );
 
+  // 4.0's Judging page: a line until the interview has been practiced once.
+  if (on.includes('judging') && r.interview && !r.interview.practiced)
+    rows.push(<Row key="interview" tone="warn" label="Practice the judging interview" sub="Not practiced yet" n={0} of={1} onClick={() => onPage('judging')} />);
+
   return (
     <section className="today-sec rd-card" aria-label="Before the event">
       <div className="sec-head">

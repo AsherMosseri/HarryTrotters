@@ -36,6 +36,9 @@ export const CHANGELOG = [
       { id: 'auto-shifts', view: 'shifts', target: ['checkin', 'shift-btn'], feature: 'checkins', title: 'Auto shifts', text: 'Say Yes on the lab check-in, and your shift starts and ends by itself.' },
       { id: 'pets', view: 'market:pets', target: ['pet-food', 'pet-adopt'], feature: 'coins', title: 'Pet food and the pig', text: 'Food is always for sale. Feed a full pet and it gets rounder. Meet the pig!' },
       { id: 'today', view: 'today', target: 'today-band', title: 'A calmer Today', text: 'What needs you is on top. The fun stuff is below.' },
+      { id: 'judging', view: 'judging', target: 'judging-practice', title: 'Judging interview practice', text: 'Practice the judges’ questions on a timer, and rate each answer from 1 to 5.' },
+      { id: 'outreach', view: 'outreach', target: ['outreach-totals', 'outreach-log'], title: 'Outreach log', text: 'Log demos and visits with everyone’s hours. The season adds up for the portfolio.' },
+      { id: 'match-timer', view: 'runs', target: 'match-timer', title: 'Practice match timer', text: 'A full-screen match clock with sounds. When time’s up, log the run.' },
     ],
   },
   {

@@ -1203,7 +1203,8 @@ function SyncButton({ settings, api }) {
   );
 }
 
-export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual }) {
+// onTimer: open the practice match timer (4.0), or null.
+export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual, onTimer = null }) {
   const now = useNow(1000);
   const isManager = !!actor.admin;
   const event = settings.compEvent || {};
@@ -1404,6 +1405,11 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             chanceOf={chanceOf}
           />
           <LeaveCard matches={ours} settings={settings} now={now} isManager={isManager} api={api} />
+          {onTimer && (
+            <button className="btn pm-timer" onClick={onTimer} data-tour="pit-timer">
+              <Icon name="timer" size={18} /> Practice match timer
+            </button>
+          )}
           {isManager && <Setup settings={settings} comp={competition} roster={roster} api={api} />}
           <button className="text-btn pm-usual" onClick={onUsual}>
             Show the usual Today

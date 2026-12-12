@@ -9,7 +9,9 @@ export const isReadinessList = (c) => !isQueueChecklist(c) && BEFORE_EVENT.test(
 
 const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
 
-export function readiness({ tasks = [], parts = [], checklists = [], runs = [], goal = 0, today, eventDate }) {
+// interviewRuns: how many judge interview practice runs there are (4.0's
+// Judging page), or null when that page isn't open to this person.
+export function readiness({ tasks = [], parts = [], checklists = [], runs = [], goal = 0, today, eventDate, interviewRuns = null }) {
   // Shown from now until the event day; the pit screen takes over that day.
   const show = !!eventDate && !!today && today < eventDate;
   const open = (tasks || []).filter((t) => t.status !== 'done' && !t.deletedAt);
@@ -35,8 +37,10 @@ export function readiness({ tasks = [], parts = [], checklists = [], runs = [], 
     listsLeft: lists.filter((l) => l.left > 0),
     practice: score && { ...score, goal: g, met: !g || score.total >= g },
     goal: g,
+    // The interview hasn't been practiced yet (only asked when the page is there).
+    interview: interviewRuns == null ? null : { practiced: interviewRuns > 0 },
   };
   // Ready when nothing is open; a practice score under the goal is open too.
-  result.ready = !result.due.n && !blocked.length && !result.parts.n && !result.listsLeft.length && (!result.practice || result.practice.met);
+  result.ready = !result.due.n && !blocked.length && !result.parts.n && !result.listsLeft.length && (!result.practice || result.practice.met) && (!result.interview || result.interview.practiced);
   return result;
 }

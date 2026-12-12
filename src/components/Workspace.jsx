@@ -16,6 +16,7 @@ import { ONLINE_MS, TYPING_MS, activeStatus, buildPeopleInfo, buildProfiles, has
 import { displayMap, shownName } from '../../functions/shared/displayNames.js';
 import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
+import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
@@ -50,6 +51,10 @@ const RobotView = lazy(loadRobotView);
 const LearnView = lazy(() => import('./learn/Learn.jsx'));
 // Scouting loads when the Scout page opens.
 const ScoutView = lazy(() => import('./scout/Scout.jsx'));
+// 4.0's FTC tools: judge interview practice, the outreach log, the match timer.
+const JudgingView = lazy(() => import('./Judging.jsx'));
+const OutreachView = lazy(() => import('./Outreach.jsx'));
+const MatchTimer = lazy(() => import('./MatchTimer.jsx'));
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
@@ -509,7 +514,11 @@ const VIEWS = [
   ['market', 'Market'],
   ['learn', 'Learn'],
   ['scout', 'Scout'],
+  ['judging', 'Judging'],
+  ['outreach', 'Outreach'],
 ];
+// Tabs that came with 4.0 (controls.js useV4): hidden for anyone without it.
+const V4_TABS = ['judging', 'outreach'];
 
 function matchesFilters(t, filters, me, view) {
   const q = filters.q.trim().toLowerCase();
@@ -720,7 +729,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   };
   // Tabs: Asher turns tabs off for everyone else (controls.tabsOff, and the
   // older settings.hiddenTabs); each person orders their own (profile.tabOrder).
-  const allViews = VIEWS.filter(([id]) => (id !== 'robot' || showRobot) && (id !== 'market' || controls.isOn('coins')));
+  const allViews = VIEWS.filter(([id]) => (id !== 'robot' || showRobot) && (id !== 'market' || controls.isOn('coins')) && (four || !V4_TABS.includes(id)));
   const hiddenTabs = [...new Set([...(controlsDoc.tabsOff || []), ...(settings.hiddenTabs || [])])];
   // Tabs Asher hid before Controls (settings.hiddenTabs) move into Controls,
   // so Controls and Edit tabs show and change the same list.
@@ -879,6 +888,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   useEffect(() => store.subscribeResources(setResources, (e) => console.warn('resources', e)), [store]);
   useEffect(() => store.subscribeDiagram('electrical', setDiagram, (e) => console.warn('diagram', e)), [store]);
   useEffect(() => store.subscribeRuns(setRuns, loadFail('the match log')), [store, loadFail]);
+  // Judge interview practice runs (4.0): the Judging page and Today's "Before
+  // the event" line. Quiet on failure (works before the new rules are published).
+  const [judgeRuns, setJudgeRuns] = useState([]);
+  useEffect(() => (four && store.subscribeJudgeRuns ? store.subscribeJudgeRuns(setJudgeRuns, (e) => console.warn('judge runs', e)) : setJudgeRuns([])), [store, four]);
+  // The practice match timer (MatchTimer.jsx), over any page; "Log this run"
+  // opens the Match log's form with this run (matchTimer.js runFromTimer).
+  const [timerOpen, setTimerOpen] = useState(false);
+  const [runDraft, setRunDraft] = useState(null);
   // Competition matches (Today's pit screen). Quiet on failure: works before
   // the new rules are published.
   const [rawMatches, setMatches] = useState([]);
@@ -1627,6 +1644,26 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       setChecklistItem: (list, item) => store.setChecklistItem(list.id, item).catch(fail),
       deleteChecklist: (list) => store.deleteChecklist(list.id).catch(fail),
       createRun: (data) => store.createRun(data, actor).catch(fail),
+      // Judge interview practice and the outreach log (4.0, functions/ftc.js).
+      // ftcTools answers { error } when it didn't go through.
+      subscribeJudging: (cb) => store.subscribeJudging(cb, quiet('judging')),
+      subscribeOutreach: (cb) => store.subscribeOutreach(cb, quiet('outreach')),
+      ftcTools: (action, data) => store.ftcTools(action, data, actor).catch((e) => ({ error: e?.message || 'That didn’t go through.' })),
+      uploadOutreachPhoto: async (file) => {
+        try {
+          return await store.uploadOutreachPhoto(await preparePhoto(file), actor);
+        } catch (e) {
+          fail(
+            e?.code === 'storage/unauthorized'
+              ? { message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' }
+              : e?.message
+                ? e
+                : { message: 'That photo couldn’t be read. Try another one.' },
+          );
+          return null;
+        }
+      },
+      deleteOutreachPhoto: (photo) => store.deleteOutreachPhoto(photo).catch((e) => console.warn('outreach photo', e)),
       uploadRobotVersion: (file, meta, onProgress) =>
         store.uploadRobotVersion(file, meta, actor, onProgress).catch((e) => {
           fail(
@@ -3337,6 +3374,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     labCheck={labCheck}
                     onPerson={openPerson}
                     onEditProfile={() => setEditProfileFor(actor.name)}
+                    onTimer={four ? () => setTimerOpen(true) : null}
+                    interviewRuns={four && sidebarOn.includes('judging') ? judgeRuns.length : null}
                   />
                 ) : view === 'milestones' ? (
                   <MilestonesView
@@ -3598,6 +3637,26 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   >
                     <ScoutView actor={actor} settings={settings} matches={matches} api={api} rename={rename} />
                   </Suspense>
+                ) : view === 'judging' ? (
+                  <Suspense
+                    fallback={
+                      <main className="content">
+                        <p className="empty">Loading…</p>
+                      </main>
+                    }
+                  >
+                    <JudgingView actor={actor} roster={roster} api={api} runs={judgeRuns} rename={rename} />
+                  </Suspense>
+                ) : view === 'outreach' ? (
+                  <Suspense
+                    fallback={
+                      <main className="content">
+                        <p className="empty">Loading…</p>
+                      </main>
+                    }
+                  >
+                    <OutreachView actor={actor} roster={roster} api={api} rename={rename} />
+                  </Suspense>
                 ) : view === 'runs' ? (
                   <RunsView
                     runs={runs}
@@ -3608,6 +3667,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     matches={matches}
                     batteries={batteries}
                     driveTeam={settings?.driveTeam || null}
+                    onTimer={four ? () => setTimerOpen(true) : null}
+                    draft={runDraft}
+                    onDraftOpened={() => setRunDraft(null)}
                   />
                 ) : view === 'team' ? (
                   <TeamView
@@ -4132,6 +4194,18 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 goBack('coins');
               }}
             />
+          )}
+          {timerOpen && (
+            <Suspense fallback={null}>
+              <MatchTimer
+                onClose={() => setTimerOpen(false)}
+                onLogRun={() => {
+                  setTimerOpen(false);
+                  setRunDraft({ ...runFromTimer(runs, settings?.driveTeam || null, todayISO()), n: Date.now() });
+                  openPage('runs');
+                }}
+              />
+            </Suspense>
           )}
           {tour && <Tour key={tour.n} steps={tour.steps} nav={(v) => tourNav.current(v)} onEnd={endTour} phone={phone} label={`What’s new in ${shortVersion(tour.version)}`} />}
           {showSeasonCard && !tour && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}

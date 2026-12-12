@@ -15,7 +15,7 @@ const PRESETS = [
   ['season', 'This season'],
 ];
 
-function download(name, text, type) {
+export function download(name, text, type) {
   // A byte-order mark makes Excel read the CSV as UTF-8.
   const blob = new Blob([type.startsWith('text/csv') ? '﻿' : '', text], { type: `${type};charset=utf-8` });
   const url = URL.createObjectURL(blob);
@@ -28,7 +28,7 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-async function copyText(text, box) {
+export async function copyText(text, box) {
   try {
     await navigator.clipboard.writeText(text);
     return true;

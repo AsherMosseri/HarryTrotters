@@ -48,6 +48,7 @@ export const SERVER_CALLS = [
   'submitTournamentScore',
   'labLocation',
   'empireBoard',
+  'ftcTools',
 ];
 export const COIN_WRITES = ['addCoinTx', 'deleteCoinTx'];
 export const FILE_CALLS = [
@@ -66,6 +67,7 @@ export const FILE_CALLS = [
   'uploadLabPhoto',
   'uploadLabVoice',
   'uploadRobotVersion',
+  'uploadOutreachPhoto',
 ];
 const REFUSED = new Set([...SERVER_CALLS, ...COIN_WRITES, ...FILE_CALLS]);
 

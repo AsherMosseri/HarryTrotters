@@ -232,7 +232,9 @@ function cleanPhoto(p, allowData) {
   if (!/^outreach\/[\w-]{1,40}(\/[\w-]{1,40})?$/.test(path) && !(allowData && path === 'outreach/demo')) return null;
   if (!okUrl(p.url) || !okUrl(p.thumbUrl || p.url)) return null;
   const dim = (n) => (isInt(n) && n > 0 && n < 20000 ? n : 0);
-  return { id: str(p.id).slice(0, 40), path, url: p.url, thumbUrl: p.thumbUrl || p.url, width: dim(p.width), height: dim(p.height) };
+  const by = oneLine(p.by).slice(0, NAME_MAX);
+  const at = isInt(p.at) && p.at > 0 ? p.at : 0;
+  return { id: str(p.id).slice(0, 40), path, url: p.url, thumbUrl: p.thumbUrl || p.url, width: dim(p.width), height: dim(p.height), by, at };
 }
 
 // An outreach event to save. hours: { name: hours } for each person who went.

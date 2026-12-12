@@ -2131,6 +2131,36 @@ export const firebaseStore = {
   updateShift(id, patch, actor) {
     return updateDoc(doc(shiftsCol, id), { ...patch, updatedBy: actor.name });
   },
+  // Judge interview practice and the outreach log (4.0): the team reads
+  // judging/* (the question bank and settings/length), judgeRuns/* and
+  // outreach/*; every change goes through the ftcTools function
+  // (functions/ftc.js, the actions in functions/shared/ftc.js).
+  subscribeJudging(cb, onError) {
+    return onSnapshot(
+      collection(db, 'judging'),
+      (snap) => {
+        const all = snap.docs.map(readDoc);
+        cb({ settings: all.find((d) => d.id === 'settings') || null, questions: all.filter((d) => d.id !== 'settings') });
+      },
+      onError,
+    );
+  },
+  subscribeJudgeRuns(cb, onError) {
+    return onSnapshot(query(collection(db, 'judgeRuns'), orderBy('at', 'desc'), limit(300)), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  subscribeOutreach(cb, onError) {
+    return onSnapshot(collection(db, 'outreach'), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  async ftcTools(action, data) {
+    return (await callable('ftcTools')({ ...data, action })).data;
+  },
+  async uploadOutreachPhoto({ full, thumb, width, height }, actor) {
+    return { ...(await uploadPhoto(`outreach/${itemId()}`, { full, thumb })), width, height, by: actor.name, at: Date.now() };
+  },
+  deleteOutreachPhoto(photo) {
+    return deletePhotoFiles(photo);
+  },
+
   // The lab location check (functions/autoshift.js labLocation): the spot
   // and radius (team management), the test, and your check for a running
   // shift. Results live in shiftLocs/{shiftId} (you and team management).

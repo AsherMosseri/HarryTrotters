@@ -119,6 +119,10 @@ export default function Today({
   balance,
   // Today's goals (Goals.jsx), when goals and coins are on.
   goals = null,
+  // 4.0: open the practice match timer (the pit screen's button), and how
+  // many judge interview practice runs there are (null: not shown).
+  onTimer = null,
+  interviewRuns = null,
 }) {
   const people = usePeople();
   const today = todayISO();
@@ -142,6 +146,7 @@ export default function Today({
         api={api}
         predictions={predictions}
         onPerson={onPerson}
+        onTimer={onTimer}
         onUsual={() => setUsualOn(teamDay(Date.now()))}
       />
     );
@@ -149,7 +154,7 @@ export default function Today({
     <UsualToday
       {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, chat, on, onOpenTask, onOpenConv, onPage, onNewTask, roster, joinRequests, chanWaiting, onChannelRequests }}
       {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals }}
+      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, interviewRuns }}
       pitButton={
         compOn ? (
           <button className="pit-btn on" onClick={() => setUsualOn('')}>
@@ -209,6 +214,7 @@ function UsualToday({
   extraLines = [],
   balance,
   goals = null,
+  interviewRuns = null,
 }) {
   const lab = useContext(LabLogContext);
   const market = useMarket();
@@ -252,7 +258,7 @@ function UsualToday({
   // Days to the next competition (0 while it's on), -1 with none coming up.
   const left = competition ? daysUntil(competition, compDay) : -1;
   // "Before the event": from now until the next competition starts (D4).
-  const ready = readiness({ tasks: all, parts, checklists, runs, goal: settings.runGoal, today, eventDate: competition?.start || '' });
+  const ready = readiness({ tasks: all, parts, checklists, runs, goal: settings.runGoal, today, eventDate: competition?.start || '', interviewRuns });
   const showReady = ready.show && tasks != null && !ready.ready;
 
   // The board's lines: short notes in plain words, each one tappable.

@@ -12,7 +12,7 @@ import horse from '../../assets/horse.webp';
 const GROUPS = [
   [null, ['today', 'tasks', 'milestones', 'shifts']],
   ['Build', ['parts', 'wishlist', 'robot', 'checklists', 'runs']],
-  ['Team', ['team', 'resources', 'learn', 'scout', 'market']],
+  ['Team', ['team', 'resources', 'learn', 'scout', 'judging', 'outreach', 'market']],
 ];
 const LABELS = {
   today: 'Today',
@@ -29,6 +29,8 @@ const LABELS = {
   market: 'Market',
   learn: 'Learn',
   scout: 'Scout',
+  judging: 'Judging',
+  outreach: 'Outreach',
 };
 
 function Row({ icon, label, active, count, strong, onClick, extra, draft }) {

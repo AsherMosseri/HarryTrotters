@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { shortDate, todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
+import { Icon } from './shell/icons.jsx';
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { GuessCard } from './Life.jsx';
@@ -413,11 +414,19 @@ function WhoDidWhat({ runs }) {
   );
 }
 
-export default function RunsView({ runs, roster, api, actor, predictions = [], matches = [], batteries = [], driveTeam = null }) {
+// onTimer: open the practice match timer (4.0); draft: a run from the
+// timer's "Log this run" to open in the form (then onDraftOpened).
+export default function RunsView({ runs, roster, api, actor, predictions = [], matches = [], batteries = [], driveTeam = null, onTimer = null, draft = null, onDraftOpened }) {
   const [filter, setFilter] = useState('');
   // Score guesses, by the run that settled them (shown under its total).
   const guessOf = useMemo(() => new Map(predictions.filter((p) => p.status === 'done' && p.runId).map((p) => [p.runId, p])), [predictions]);
   const [editing, setEditing] = useState(null);
+  useEffect(() => {
+    if (!draft) return;
+    const { n: _n, ...run } = draft;
+    setEditing(run);
+    onDraftOpened?.();
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   // After a new competition match is logged: the optional "what went wrong?" step (D4).
   const [debrief, setDebrief] = useState(null);
 
@@ -444,6 +453,11 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
           <h1>Practice &amp; match log</h1>
         </div>
         <span className="spacer" />
+        {onTimer && (
+          <button className="btn" onClick={onTimer} data-tour="match-timer">
+            <Icon name="timer" size={16} /> Match timer
+          </button>
+        )}
         <button className="btn primary" onClick={() => setEditing({})}>
           <PlusIcon /> Log a run
         </button>

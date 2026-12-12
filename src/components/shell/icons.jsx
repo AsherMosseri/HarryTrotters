@@ -527,6 +527,22 @@ const PATHS = {
       <path d="m13 8 4 4M17 8l-4 4" />
     </>
   ),
+  // Judging (interview practice): a speech bubble.
+  judging: (
+    <>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h7A2.5 2.5 0 0 1 16 5.5V10a2.5 2.5 0 0 1-2.5 2.5H9.2L5.8 15.6v-3.2A2.5 2.5 0 0 1 4 10z" />
+      <path d="M7.4 6.9h5.2M7.4 9.3h3.2" />
+    </>
+  ),
+  // Outreach: a heart.
+  outreach: <path d="M10 16.2s-6.2-3.6-6.2-8.2A3.3 3.3 0 0 1 10 6.3 3.3 3.3 0 0 1 16.2 8c0 4.6-6.2 8.2-6.2 8.2z" />,
+  // The match timer: a stopwatch.
+  timer: (
+    <>
+      <circle cx="10" cy="11.2" r="6.1" />
+      <path d="M8 2.6h4M10 2.6v2.5M10 11.2V8.1M15 5.4l1.1-1.1" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 18, className = '' }) {

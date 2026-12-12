@@ -21,6 +21,8 @@ export const TAB_ICONS = {
   market: 'market',
   learn: 'learn',
   scout: 'scout',
+  judging: 'judging',
+  outreach: 'outreach',
 };
 // The tab bar's names where the page has a plainer one.
 // (Table is a Tasks layout; it's its own tab only when Board is switched off.)
