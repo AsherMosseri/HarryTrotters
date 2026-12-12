@@ -135,9 +135,10 @@ export const autoShiftDoc = (p, now) => ({
 // Running auto shifts whose planned end has passed: { id, end }. Never later
 // than latestEnd, never before the start.
 export function autoEnds(shifts, now) {
+  const endOf = (s) => Math.min(s.plannedEnd, Number.isFinite(s.latestEnd) ? s.latestEnd : s.plannedEnd);
   return shifts
-    .filter((s) => s.auto && s.end == null && Number.isFinite(s.plannedEnd) && s.plannedEnd <= now)
-    .map((s) => ({ id: s.id, end: Math.max(s.start, Math.min(s.plannedEnd, Number.isFinite(s.latestEnd) ? s.latestEnd : s.plannedEnd)) }));
+    .filter((s) => s.auto && s.end == null && Number.isFinite(s.plannedEnd) && endOf(s) <= now)
+    .map((s) => ({ id: s.id, end: Math.max(s.start, endOf(s)) }));
 }
 
 // "Ends at 12:35" reminders: running auto shifts ending within `lead` ms,

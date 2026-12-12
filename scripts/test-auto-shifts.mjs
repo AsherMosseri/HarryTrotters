@@ -136,6 +136,7 @@ eq(autoEnds([running], ny('12:40')), [{ id: 'a1', end: ny('12:35') }], 'a late s
 eq(autoEnds([{ ...running, plannedEnd: ny('12:45') }], ny('12:44')), [], 'pushed later: keeps running');
 eq(autoEnds([{ ...running, plannedEnd: ny('12:45') }], ny('12:50')), [{ id: 'a1', end: ny('12:45') }], 'pushed later: ends at the new end');
 eq(autoEnds([{ ...running, plannedEnd: ny('13:30') }], ny('13:31')), [{ id: 'a1', end: ny('12:55') }], 'a planned end past the latest is capped there');
+eq(autoEnds([{ ...running, plannedEnd: ny('13:30') }], ny('13:00')), [{ id: 'a1', end: ny('12:55') }], '…and ends once the latest end has passed, not waiting for the planned end');
 eq(autoEnds([{ ...running, end: ny('12:10') }], ny('12:40')), [], 'ended early by hand: left alone');
 eq(autoEnds([{ ...running, auto: undefined }], ny('12:40')), [], 'not an auto shift: left alone');
 eq(endFor(running, ny('12:20')), ny('12:20'), 'ending early ends then');
