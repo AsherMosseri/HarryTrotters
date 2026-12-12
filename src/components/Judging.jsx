@@ -567,16 +567,18 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
               <b>{last ? (avgOf(last.asked) ?? '—') : '—'}</b>
             </div>
             <div className="stat">
-              <span>Interview</span>
+              <span>
+                Interview
+                {isManager && (
+                  <button className="text-btn jd-len-btn" onClick={() => setLength(true)}>
+                    Change
+                  </button>
+                )}
+              </span>
               <b>
                 {settings.minutes}
                 <small> min</small>
               </b>
-              {isManager && (
-                <button className="text-btn jd-len-btn" onClick={() => setLength(true)}>
-                  Change
-                </button>
-              )}
             </div>
           </div>
           <section className="chart-card">

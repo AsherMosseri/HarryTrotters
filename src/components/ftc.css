@@ -75,7 +75,7 @@
 .jd-tools .icon-btn { width: 36px; height: 36px; }
 .jd-more { padding: 8px 0 0 34px; }
 .jd-runs tbody tr { cursor: pointer; }
-.jd-len-btn { padding: 0; margin-top: 2px; font-size: 13px; }
+.jd-len-btn { padding: 0 0 0 8px; min-height: 0; font-size: inherit; font-weight: 600; letter-spacing: inherit; text-transform: inherit; color: var(--accent); }
 .jd-pick { display: flex; flex-wrap: wrap; gap: 6px; }
 .jd-pick .chip { min-height: 36px; }
 .jd-len { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
