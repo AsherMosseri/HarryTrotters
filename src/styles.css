@@ -1763,7 +1763,8 @@ h3.md-h { font-size: 16.5px; }
 .pit-labcheck .labcheck-line { background: rgb(255 255 255 / 8%); color: #fff; border-color: rgb(255 255 255 / 24%); }
 .pit-labcheck .labcheck-line.ok { color: #86efac; border-color: rgb(134 239 172 / 45%); }
 .pit-labcheck .labcheck-line.bad { border-color: rgb(251 191 36 / 55%); }
-.pit-labcheck .labcheck-line .btn { background: #fff; color: #14284b; border-color: #fff; }
+.pit-labcheck .labcheck-line .btn.small-btn,
+.pit-labcheck .labcheck-line .btn.small-btn.primary { background: #fff; color: #14284b; border-color: #fff; }
 .shift-notes-toggle { display: flex; gap: 10px; align-items: flex-start; margin: 4px 2px 24px; font-size: 14px; cursor: pointer; }
 .shift-notes-toggle input { margin-top: 3px; }
 .checkin-slot-label { display: flex; flex-direction: column; gap: 2px; }
