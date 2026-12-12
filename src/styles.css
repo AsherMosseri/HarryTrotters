@@ -3494,3 +3494,25 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
   .hidden-coin-spark { animation: none; opacity: 0.8; }
   .hidden-coin-found { animation: none; }
 }
+
+/* Coin seasons and the weekly casino board (CoinSeason.jsx). */
+.cs-reset-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.cs-reset-box .input { max-width: 220px; }
+.cs-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.cs-check input { width: 18px; height: 18px; flex: none; }
+.cs-hall { display: flex; flex-direction: column; gap: 10px; }
+.cs-hall-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
+.cs-hall-stat { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.cs-hall-stat .grow { display: flex; flex-direction: column; min-width: 0; }
+.cs-hall-stat b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-week { display: flex; flex-direction: column; gap: 8px; }
+.cs-week-head { display: flex; flex-direction: column; gap: 2px; }
+.cs-week-prize { margin: 0; padding: 6px 10px; border-radius: 10px; background: var(--accent-soft); font-weight: 600; }
+.cs-week-strip { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 14px; border: 0; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.cs-week-strip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-week-strip:hover { background: var(--surface-2); }
+.cs-new-season { max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 20px; }
+.cs-new-season h2 { margin: 0; font-size: 20px; }
+.cs-new-season p { margin: 0; }
+.cs-new-ic { font-size: 40px; line-height: 1; }
+.cs-new-list { text-align: left; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

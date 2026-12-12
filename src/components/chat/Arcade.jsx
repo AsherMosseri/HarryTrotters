@@ -38,7 +38,7 @@ function LimitLine({ g, me }) {
   );
 }
 // Wins the ceiling cut (the server puts what it paid in g.capped): nobody
-// holds more than a googol coins (functions/shared/coins.js MAX_BALANCE).
+// holds more than 1,000,000 coins (functions/shared/coins.js MAX_BALANCE).
 function CapLine({ g, me }) {
   const f = useCoinFormat();
   const cut = Object.entries(g.capped || {});

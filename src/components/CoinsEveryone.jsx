@@ -299,7 +299,7 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
 // as a grant (bonus or "taken away") with a note, like the Ads page's grants;
 // "set" works out the difference from the server's balance when it can.
 // The most the owner can add or take away at once is the ceiling itself, a
-// googol (MAX_BALANCE; the rules allow the same). Grants are written from
+// 1,000,000 (MAX_BALANCE). Grants are written from
 // here (the rules can't read balances), so the ceiling is checked here too:
 // an Add or Set that would put them over it is refused, against the server's
 // balance when it answers (the rules allow any finite amount from the owner).
@@ -311,7 +311,7 @@ function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  // Typed like chat amounts: 500, 2.5k, 1,000,000, 7Sx, 2.5e40 or googol.
+  // Typed like chat amounts: 500, 2.5k, 1,000 or 1m.
   const word = amount.replace(/\s+/g, '');
   const read = word ? readAmount(word) : null;
   const n = read?.amount ?? NaN;
@@ -420,7 +420,7 @@ export function useReverse(name, history, onAdjust, onFix) {
     const first = name.split(' ')[0];
     const viaCard = !!(x.card && onFix);
     const [conv, msgId] = viaCard ? String(x.card).split('/') : [];
-    // A refund written from here (a grant) can't put them over a googol
+    // A refund written from here (a grant) can't put them over 1,000,000
     // either (the card's refund is checked by the server).
     if (refund && !viaCard && overCeiling(sumCoins(history), -x.amount)) {
       const c = ceilingNote(name);

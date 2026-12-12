@@ -27,7 +27,7 @@ export function useCoinFormat() {
 // A coin amount as text (a <span>, or `as="b"`): in Short, a long-press or
 // hover shows the exact number. max: the most characters it may take (a big
 // balance header); longer (commas past a trillion or so, coins go up to a
-// googol) is written short instead, with the exact number on hover.
+// data could be bigger) is written short instead, with the exact number on hover.
 export function CoinNum({ n, signed = false, max = 0, as: Tag = 'span', className, ...rest }) {
   const style = useCoinStyle();
   const fmt = (st) => (signed ? signedCoins(n, st) : formatCoins(n, st));

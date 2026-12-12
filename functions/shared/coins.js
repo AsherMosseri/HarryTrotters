@@ -208,14 +208,14 @@ export function weeklyFromDocs(docs = [], mon, rename = (n) => n) {
   return weeklyBoard(by, mon);
 }
 // The #arcade post for a finished week: "🏆 Last week’s casino board…".
-export function weeklyPost(rows, { prize = '', coins = 0, paid = 0 } = {}) {
+export function weeklyPost(rows, { prize = '', paid = 0 } = {}) {
   const top = rows.slice(0, 3);
   if (!top.length) return '';
   const medal = ['🥇', '🥈', '🥉'];
   const sign = (n) => `${n >= 0 ? '+' : '−'}${coinsText(Math.abs(n))}`;
   const lines = top.map((r, i) => `${medal[i]} ${r.name} ${sign(r.net)}`);
   const win = top[0].name.split(' ')[0];
-  const gift = [prize, paid > 0 ? `${coinsText(paid)} coins` : coins > 0 ? '' : ''].filter(Boolean).join(' + ');
+  const gift = [prize, paid > 0 ? `${coinsText(paid)} coins` : ''].filter(Boolean).join(' + ');
   return `🏆 Last week’s casino board: ${win} wins!${gift ? ` Prize: ${gift}.` : ''}\n${lines.join('\n')}\nA new week started this morning.`;
 }
 // A bank doc's week after a game result of `shown` coins.

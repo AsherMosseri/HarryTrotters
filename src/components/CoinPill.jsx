@@ -4,7 +4,7 @@ import { useCoinFormat } from './CoinNum.jsx';
 import { coinTitle, formatCoins } from '../coinFormat.js';
 
 // The most characters the pill shows ("9,999,999,999" is 13). With commas or
-// no commas a bigger balance (coins go up to a googol: 11 quadrillion is
+// no commas a bigger balance (older balances could be huge: 11 quadrillion is
 // "11,000,000,000,000,000", 22) would push past the header's room, so the
 // pill writes it short instead ("11Qa"); the exact number is on hover.
 const PILL_CHARS = 13;

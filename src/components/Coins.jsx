@@ -354,7 +354,7 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
-  // Nobody goes over a googol (MAX_BALANCE): a grant, or undoing a
+  // Nobody goes over 1,000,000 (MAX_BALANCE): a grant, or undoing a
   // take-away, that would put them over isn't written. '' when it's fine.
   const overNote = (to, amount) => {
     if (!overCeiling(balances[to] ?? 0, amount)) return '';
@@ -403,7 +403,37 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
       {field('Remove ads for the rest of today', cfg.prices.today, (v) => setPrice('today', v))}
       {field('Remove ads for a week', cfg.prices.week, (v) => setPrice('week', v))}
       {field('Skip a full-screen ad', cfg.prices.skip, (v) => setPrice('skip', v))}
-      <p className="muted small">Earning and prices save with Save. Giving coins happens right away.</p>
+      <h4>Bet limits</h4>
+      {field(
+        'Most of your coins on one bet (%)',
+        cfg.bets.pct,
+        (v) => setCfg({ ...cfg, bets: { ...cfg.bets, pct: Math.min(100, Math.max(1, num(v))) } }),
+        'Every game with a bet: casino, arcade, chess, battles, heist and lottery.',
+      )}
+      {field('Smallest limit', cfg.bets.min, (v) => setCfg({ ...cfg, bets: { ...cfg.bets, min: Math.max(1, num(v)) } }), 'Someone with few coins can still bet this much.')}
+      {field('Biggest bet', cfg.bets.max, (v) => setCfg({ ...cfg, bets: { ...cfg.bets, max: Math.max(1, num(v)) } }), 'Nobody bets more than this at once.')}
+      <h4>Weekly casino board</h4>
+      <div className="ads-row">
+        <div className="ads-row-text">
+          <b>Prize for the week’s winner</b>
+          <span className="muted small">Shown on the board and in Monday’s #arcade post. Leave empty for no prize.</span>
+        </div>
+        <input
+          className="input grow"
+          maxLength={120}
+          value={cfg.weekly.prize}
+          placeholder="Pick the lab music for a week"
+          onChange={(e) => setCfg({ ...cfg, weekly: { ...cfg.weekly, prize: e.target.value } })}
+          aria-label="Prize for the week’s winner"
+        />
+      </div>
+      {field(
+        'Coin prize',
+        cfg.weekly.coins,
+        (v) => setCfg({ ...cfg, weekly: { ...cfg.weekly, coins: Math.min(1000, num(v)) } }),
+        'Paid once to the winner on Monday (up to 1,000). 0 for none.',
+      )}
+      <p className="muted small">Earning, prices, limits and the prize save with Save. Giving coins happens right away.</p>
       <h4>Give or take coins</h4>
       <div className="row gap wrap coins-grant">
         <select className="input" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Who">

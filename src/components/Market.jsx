@@ -850,7 +850,7 @@ function TournamentForm({ form, setForm, onToast }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const g = TOURNAMENT_GAMES[form.game];
-  // Typed like amounts everywhere else: 50, 2.5k, 1,000, 7Sx, 2.5e40, googol.
+  // Typed like amounts everywhere else: 50, 2.5k, 1,000.
   const word = String(form.entry ?? '').replace(/\s+/g, '');
   const read = readEntry(word);
   const hint = !word ? '' : read.error || (/[^\d,]/.test(word) ? `= ${exactCoins(read.entry)} coins` : '');

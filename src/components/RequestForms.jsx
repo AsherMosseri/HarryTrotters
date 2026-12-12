@@ -136,7 +136,7 @@ function CoinsForm({ ask, api, roster, actor, onClose }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  // Read like the chat command (functions/shared/amount.js): 25, 2k, 5qa, 2.5e40, up to a googol.
+  // Read like the chat command (functions/shared/amount.js): 25, 2k, up to 1,000,000.
   const n = parseAmount(amount, { positive: true }) ?? NaN;
   const whole = n >= 1 && n <= GIFT_MAX;
   const ready = !!to && whole && !busy;
