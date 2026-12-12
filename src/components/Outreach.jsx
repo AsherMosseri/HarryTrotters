@@ -352,7 +352,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
         </div>
       ) : (
         <>
-          <div className="stat-tiles" data-tour="outreach-totals">
+          <div className="stat-tiles ftc-stats" data-tour="outreach-totals">
             <div className="stat">
               <span>Events this season</span>
               <b>{totals.events}</b>

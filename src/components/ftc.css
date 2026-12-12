@@ -174,3 +174,9 @@
   .jd-row { flex-wrap: wrap; }
   .jd-tools { width: 100%; justify-content: flex-end; }
 }
+/* Four tiles in one even row on wider screens, instead of the last one wrapping alone. */
+.shell:not(.phone-shell) .ftc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.shell:not(.phone-shell) .ftc-stats .stat { padding: 0 14px; min-width: 0; }
+.shell:not(.phone-shell) .ftc-stats .stat:first-child { padding-left: 0; }
+/* The shared table style is built for wide tables; this one has three short columns. */
+.or-people.grid, .jd-runs.grid { min-width: 0; }

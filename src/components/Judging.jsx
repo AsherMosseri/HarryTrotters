@@ -550,7 +550,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
         <p className="empty">Loading…</p>
       ) : shown === 'practice' ? (
         <>
-          <div className="stat-tiles" data-tour="judging-progress">
+          <div className="stat-tiles ftc-stats" data-tour="judging-progress">
             <div className="stat">
               <span>Practice runs</span>
               <b>{allRuns.length}</b>
@@ -635,7 +635,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
                   </thead>
                   <tbody>
                     {allRuns.map((r) => (
-                      <tr key={r.id} onClick={() => setOpenRun(r)}>
+                      <tr key={r.id} tabIndex={0} onClick={() => setOpenRun(r)} onKeyDown={(e) => e.key === 'Enter' && setOpenRun(r)}>
                         <td className="nowrap">{shortDate(r.date)}</td>
                         <td className="muted small">{r.people.map(first).join(', ')}</td>
                         <td className="num">{r.asked?.length || 0}</td>
