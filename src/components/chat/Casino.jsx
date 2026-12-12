@@ -33,6 +33,10 @@ import { LOCKED_GAMES, useBuddyLock } from '../../buddy.js';
 
 // The lottery doc (pot, tickets, draw time, and which card is open), live.
 export const LotteryContext = createContext(null);
+// The daily jackpot (4.0): { day, pot, last, cfg } (Workspace useJackpot): the
+// day tickets are for now, its pot doc (or null), the last drawn day's
+// result, and the price and daily limit.
+export const JackpotContext = createContext(null);
 // Animate only when it just happened (not when scrolling back through chat),
 // decided once when the card first shows.
 const fresh = (m) => serverNow() - m.at < 8000;
@@ -826,6 +830,158 @@ function Lottery({ m, c, me, onBuy, locked }) {
   );
 }
 
+// ---------- the daily jackpot (4.0) ----------
+function JackpotTicket({ children, className = '' }) {
+  return (
+    <div className={`cz-ticket cz-jp ${className}`}>
+      <span className="cz-ticket-stub" aria-hidden="true">
+        <span className="cz-jp-icon">🎰</span>
+        <span className="mono">6 PM</span>
+      </span>
+      <div className="cz-ticket-body">{children}</div>
+    </div>
+  );
+}
+// The day's card: live (the pot as it is now, and Buy) until the draw, then
+// closed with the winner. The draw's own post (c.draw) says who won.
+function Jackpot({ m, c, me, onBuy, locked }) {
+  const jp = useContext(JackpotContext);
+  const reveal = useFresh(m);
+  const pot = jp?.pot && jp.pot.day === c.day && !jp.pot.drawn ? jp.pot : null;
+  const cfg = jp?.cfg || { price: 5, perDay: 5 };
+  const mine = pot ? pot.tickets?.[me] || 0 : c.by === me ? c.mine || 0 : 0;
+  const left = Math.max(0, cfg.perDay - mine);
+  const mv = useMove((k) => onBuy?.(k === 'all' ? 'max' : 1, 'jackpot'), `${mine}/${pot?.pot ?? c.pot}`);
+  if (c.draw) {
+    const d = c.draw;
+    return (
+      <div className="casino-lottery cz-lottery">
+        <JackpotTicket className="draw">
+          <div className="cz-label">Daily jackpot · draw</div>
+          {d.kind === 'win' ? (
+            <>
+              <div className="cz-scratch">
+                <span className="cmd-big">{d.winner} won!</span>
+                <span className={`cz-scratch-foil${reveal ? ' go' : ' gone'}`} aria-hidden="true" />
+              </div>
+              <div className="small">
+                <Amt n={d.won ?? d.pot} /> · <span className="mono">{d.tickets}</span> of <span className="mono">{d.of}</span> tickets · <span className="mono">{d.people}</span> players
+              </div>
+              <CapNote on={d.capped} />
+            </>
+          ) : (
+            <div className="small">Only {d.refunded} entered, so their <Amt n={d.refund} /> went back.</div>
+          )}
+        </JackpotTicket>
+      </div>
+    );
+  }
+  // Posted a moment ago: live until the pot doc catches up.
+  const young = !pot && !c.closed && Date.now() - m.at < 60000;
+  if (!pot && !young)
+    return (
+      <div className="casino-lottery cz-lottery closed">
+        <JackpotTicket className="closed">
+          <div className="cz-label">Daily jackpot · closed</div>
+          <div className="cmd-big cz-big">
+            Pot: <Amt n={c.pot || 0} />
+          </div>
+          <div className="small muted">{c.winner ? `${c.winner} won it.` : c.closed ? 'No winner: the coins went back.' : 'Drawn at 6 PM.'}</div>
+        </JackpotTicket>
+      </div>
+    );
+  const people = pot ? Object.values(pot.tickets || {}).filter((n) => n > 0).length : c.people || 0;
+  return (
+    <div className="casino-lottery cz-lottery cz-live">
+      <JackpotTicket>
+        <div className="cz-label">Today’s jackpot · draw at 6 PM</div>
+        <div className="cmd-big cz-big">
+          Pot: <Amt n={pot ? pot.pot || 0 : c.pot || 0} />
+        </div>
+        <div className="small">
+          {mine ? (
+            <>
+              You have <span className="mono">{mine}</span> of {cfg.perDay}
+            </>
+          ) : (
+            'No tickets yet'
+          )}{' '}
+          · <span className="mono">{people}</span> player{people === 1 ? '' : 's'}
+        </div>
+      </JackpotTicket>
+      {onBuy && locked && <BuddyLockLine lock={locked} />}
+      {onBuy && !locked && (
+        <div className="cz-controls">
+          <div className="cz-actions">
+            <ActBtn mv={mv} move="one" disabled={!left}>
+              Buy 1{' '}
+              <span className="cz-sub">
+                <Amt n={cfg.price} />
+              </span>
+            </ActBtn>
+            {left > 1 && (
+              <ActBtn mv={mv} move="all" primary>
+                Buy {left}{' '}
+                <span className="cz-sub">
+                  <Amt n={cfg.price * left} />
+                </span>
+              </ActBtn>
+            )}
+          </div>
+          <StatusLine mv={mv} busy="Buying…" hint={left ? `Up to ${cfg.perDay} a day. More tickets, better odds.` : `You have all ${cfg.perDay} for today.`} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// The strip under #arcade's top bar (4.0): today's pot, your tickets, the
+// draw time and the last winner, with Buy. jp: JackpotContext's value.
+export function JackpotStrip({ jp, me, onBuy, locked }) {
+  const cfg = jp?.cfg || { price: 5, perDay: 5 };
+  const pot = jp?.pot && !jp.pot.drawn ? jp.pot : null;
+  const mine = pot?.tickets?.[me] || 0;
+  const left = Math.max(0, cfg.perDay - mine);
+  const mv = useMove(() => onBuy(1), `${mine}/${pot?.pot || 0}`);
+  const last = jp?.last;
+  const lastText = last?.kind === 'win' ? `${last.winner.split(' ')[0]} won ${(last.won ?? last.pot).toLocaleString('en-US')}` : last?.kind === 'refund' ? 'no winner' : '';
+  const today = jp?.day === jp?.today;
+  return (
+    <div className="jp-strip" role="group" aria-label="Today’s jackpot">
+      <span className="jp-strip-icon" aria-hidden="true">🎰</span>
+      <span className="jp-strip-text grow">
+        <span className="jp-strip-top">
+          <b>{today ? 'Today’s jackpot' : 'Tomorrow’s jackpot'}</b> <Amt n={pot?.pot || 0} />
+        </span>
+        <span className="muted tiny jp-strip-sub">
+          You: {mine}/{cfg.perDay} · Draw {today ? '6 PM' : 'tomorrow 6 PM'}
+          {lastText && ` · Last: ${lastText}`}
+        </span>
+      </span>
+      {locked ? (
+        <span className="muted tiny jp-strip-lock">
+          <Icon name="lock" size={13} /> Locked
+        </span>
+      ) : (
+        <button type="button" className={`btn jp-strip-buy${mv.pending != null ? ' is-pending' : ''}`} disabled={!left || mv.pending != null} onClick={() => mv.send('one')} aria-label={left ? `Buy a ticket for ${cfg.price} coins` : 'You have all your tickets'}>
+          {left ? (
+            <>
+              Buy <Amt n={cfg.price} />
+            </>
+          ) : (
+            'All in'
+          )}
+        </button>
+      )}
+      {mv.error && (
+        <span className="jp-strip-err casino-error tiny" role="alert">
+          {mv.error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ---------- economy ----------
 
 function Econ({ icon, tone = '', title, art, children }) {
@@ -1033,7 +1189,7 @@ function Economy({ c, by, Name }) {
   }
 }
 
-export const CASINO_CARDS = ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery'];
+export const CASINO_CARDS = ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery', 'jackpot'];
 export const ECONOMY_CARDS = ['daily', 'work', 'beg', 'rob', 'give', 'balance', 'leaderboard'];
 const LIVE = ['blackjack', 'crash', 'mines', 'highlow'];
 // How far along a live game is: over beats playing, then more tiles, cards or guesses.
@@ -1104,10 +1260,11 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
     mines: <Mines {...props} />,
     highlow: <HighLow {...props} />,
     lottery: <Lottery m={m} c={c} me={me} onBuy={onBuy} locked={locked} />,
+    jackpot: <Jackpot m={m} c={{ ...c, by: m.by }} me={me} onBuy={onBuy} locked={locked} />,
   }[c.name];
   // The bet, at the top of every game for everyone to see (the lottery shows its tickets instead).
   const bet =
-    c.name !== 'lottery' && c.bet > 0 ? (
+    c.name !== 'lottery' && c.name !== 'jackpot' && c.bet > 0 ? (
       <div className="cz-betbar">
         <span className="cz-betpill" title={`${m.by} bet ${exactCoins(c.name === 'blackjack' && c.game?.bet ? c.game.bet : c.bet)} Jackson coins`}>
           <span className="cz-betpill-k">Bet</span> <Amt n={c.name === 'blackjack' && c.game?.bet ? c.game.bet : c.bet} />
@@ -1120,7 +1277,7 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
     <div className={`cz-body cz-${c.name}${LIVE.includes(c.name) ? ' casino-live' : ''}`}>
       {bet}
       {body}
-      {locked && mine && c.name !== 'lottery' && c.status === 'playing' && <BuddyLockLine lock={locked} live />}
+      {locked && mine && c.name !== 'lottery' && c.name !== 'jackpot' && c.status === 'playing' && <BuddyLockLine lock={locked} live />}
     </div>
   );
 }

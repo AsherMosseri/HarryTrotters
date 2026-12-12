@@ -372,7 +372,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
 export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onUndo }) {
   const f = useCoinFormat();
   // Each person's ceiling follows their coin rules (a googol before 4.0).
-  const { rulesFor } = useControls();
+  const { rulesFor, v4: four } = useControls();
   const [who, setWho] = useState('');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -457,6 +457,23 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
         cfg.weekly.coins,
         (v) => setCfg({ ...cfg, weekly: { ...cfg.weekly, coins: Math.min(1000, num(v)) } }),
         'Paid once to the winner on Monday (up to 1,000). 0 for none.',
+      )}
+      {four && (
+        <>
+          <h4>Daily jackpot</h4>
+          {field(
+            'Ticket price',
+            cfg.jackpot.price,
+            (v) => setCfg({ ...cfg, jackpot: { ...cfg.jackpot, price: Math.min(100, Math.max(1, num(v))) } }),
+            'Coins for one ticket (1 to 100). Every ticket goes into the pot drawn at 6 PM.',
+          )}
+          {field(
+            'Tickets a person can buy a day',
+            cfg.jackpot.perDay,
+            (v) => setCfg({ ...cfg, jackpot: { ...cfg.jackpot, perDay: Math.min(100, Math.max(1, num(v))) } }),
+            '1 to 100.',
+          )}
+        </>
       )}
       <p className="muted small">Earning, prices, limits and the prize save with Save. Giving coins happens right away.</p>
       <h4>Give or take coins</h4>

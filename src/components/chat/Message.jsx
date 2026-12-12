@@ -74,8 +74,11 @@ function FloatingPicker({ anchor, onClose, children }) {
 
 // Whether a message still has something to show with some features switched
 // off (Controls): a GIF-only message disappears when GIFs are off.
-export function messageShows(m, feat) {
+// four: 4.0 is on for the viewer (the daily jackpot's cards and draws came with
+// it, and follow their own switch too).
+export function messageShows(m, feat, four = true) {
   if (m.cmd?.name === 'battle') return feat('petBattles');
+  if (m.cmd?.name === 'jackpot' && (!four || !feat('jackpot'))) return false;
   if (m.cmd && isCoinCommand(m.cmd.name)) return feat('coins');
   if (m.deleted || m.cmd || (m.text && !m.poll)) return true;
   return !!(
@@ -812,7 +815,7 @@ export default function Message({
                 onPerson={onPerson}
                 me={actor.name}
                 onMove={(move) => api.play({ action: 'move', conv, msgId: m.id, move })}
-                onBuy={(n) => api.play({ action: 'run', game: 'lottery', args: [String(n)], conv })}
+                onBuy={(n, game = 'lottery') => api.play({ action: 'run', game, args: [String(n)], conv })}
                 onChallenge={(args) => api.play({ action: 'run', game: 'challenge', args, conv })}
                 onRun={(game, args) => api.play({ action: 'run', game, args, conv })}
                 onTourney={(op) => api.play({ action: 'tourney', op, id: m.id, conv })}

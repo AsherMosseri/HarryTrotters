@@ -144,6 +144,8 @@ export default function ChatView({
   onReviewChannels,
   // #arcade's weekly casino board strip (CoinSeason.jsx ArcadeWeekStrip), or null.
   arcadeTop = null,
+  // #arcade's daily jackpot strip (Casino.jsx JackpotStrip, 4.0), or null.
+  arcadeJackpot = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
   const controlsNow = useControls();
@@ -303,7 +305,7 @@ export default function ChatView({
   const taskById = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t])), [tasks]);
   const emojiMap = useMemo(() => new Map(teamEmoji.map((e) => [e.name, e.url])), [teamEmoji]);
   // Messages with nothing left to show once Controls switch things off.
-  const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat)), [all, feat]);
+  const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat, four)), [all, feat, four]);
   const myRoles = people?.infoOf(actor.name)?.subteams || [];
   const ctx = useMemo(
     () => ({
@@ -989,6 +991,7 @@ export default function ChatView({
             )}
           </div>
         )}
+        {conv.key === 'arcade' && arcadeJackpot}
         <div className="msg-list" ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && (

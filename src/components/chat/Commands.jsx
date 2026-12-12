@@ -451,9 +451,9 @@ function askWaiting(c, me) {
   if (c.rows) return Object.values(c.rows).some((r) => r.to === me && r.status === 'open');
   return c.ask?.to === me;
 }
-// Cards anyone may tap that aren't games in play: a lottery's Buy, a posted
+// Cards anyone may tap that aren't games in play: a lottery's (or the jackpot's) Buy, a posted
 // Tetris or Minesweeper score's Play, the daily question.
-const INVITES = ['lottery', 'tetris', 'minesweep', 'dailyq'];
+const INVITES = ['lottery', 'jackpot', 'tetris', 'minesweep', 'dailyq'];
 // How long a card holds the chat still after it shows up on your screen (you
 // posted it, or opened the chat to it), when it's yours or invites a tap.
 // ChatView holds only while it's on screen and has something to tap.

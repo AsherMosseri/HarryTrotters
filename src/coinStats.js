@@ -15,8 +15,8 @@ import { CASINO } from '../functions/shared/casino.js';
 import { LABEL as ARCADE_LABEL, ICON as ARCADE_ICON } from '../functions/shared/arcade.js';
 import { GAME_LABEL } from '../functions/shared/disputes.js';
 
-const CASINO_ICON = { slots: '🎰', dice: '🎲', coinflip: '🪙', roulette: '🎡', blackjack: '🃏', crash: '🚀', mines: '💣', highlow: '🔼', lottery: '🎟️' };
-const NAMES = { ...ARCADE_LABEL, ...GAME_LABEL, lottery: 'Lottery' };
+const CASINO_ICON = { slots: '🎰', dice: '🎲', coinflip: '🪙', roulette: '🎡', blackjack: '🃏', crash: '🚀', mines: '💣', highlow: '🔼', lottery: '🎟️', jackpot: '🎰' };
+const NAMES = { ...ARCADE_LABEL, ...GAME_LABEL, lottery: 'Lottery', jackpot: 'Jackpot' };
 // "Coin flip" → 'coinflip', from the label a bank line starts with.
 const BY_LABEL = new Map(Object.entries(NAMES).map(([id, label]) => [label.toLowerCase(), id]));
 export const gameName = (id) => NAMES[id] || 'Other games';

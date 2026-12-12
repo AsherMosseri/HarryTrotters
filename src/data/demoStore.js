@@ -27,11 +27,12 @@ import { skipReason as moveSkip } from '../../functions/shared/moveArcade.js';
 import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
-import { buildUsage } from '../../functions/shared/usage.js';
+import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/shared/usage.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
 import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { SOON, V4_GAMES } from '../../functions/shared/v4.js';
+import * as jackpotLib from '../../functions/shared/jackpot.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
 import * as mines from '../../functions/shared/minesweeper.js';
@@ -3225,8 +3226,10 @@ export const demoStore = {
       (state.shifts || []).some((x) => !x.end && x.person === me)
     )
       return note(...casino.SHIFT_NOTE);
-    // Board games and Parts Empire came with 4.0 (like the server).
-    if (V4_GAMES.includes(game) && !demoV4For(me)) return note(SOON);
+    // Board games, Parts Empire and the daily jackpot came with 4.0 (like the server).
+    if ((V4_GAMES.includes(game) || game === jackpotLib.GAME) && !demoV4For(me)) return note(SOON);
+    // The Daily jackpot switch (Controls; Asher is exempt), like the server.
+    if (game === jackpotLib.GAME && me !== REQUESTS_TO && (state.controls?.off || []).includes(jackpotLib.FEATURE)) return note(...jackpotLib.OFF_NOTE);
     const balance = balanceOf(me);
     const mine = bank(me);
     const myRules = demoRules(me);
@@ -3294,6 +3297,31 @@ export const demoStore = {
       state.lottery = { pot, tickets, drawAt, round: lot.round || 1, last: lot.last || null, open };
       setCard(open, { pot, people });
       return done({ ok: true, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) });
+    }
+    // The daily jackpot (shared/jackpot.js), like the play function: tickets
+    // are a held bet for the day's pot; one card a day.
+    if (game === jackpotLib.GAME) {
+      const day = jackpotLib.jackpotDay(now);
+      const had = (state.jackpot || {})[day];
+      if (had?.drawn) return note('Today’s jackpot was just drawn.', 'Try again in a minute for tomorrow’s.');
+      const pot = had || jackpotLib.emptyPot(day);
+      const cfgJ = demoCfg().jackpot;
+      if (!words[0]) return { note: jackpotLib.lookNote(pot, me, cfgJ) };
+      const r = jackpotLib.buy(pot, { me, word: words[0], cfg: cfgJ, balance, now });
+      if (r.error) return note(...r.error);
+      const bigJp = betTooBig(r.cost, balance, demoCfg(), myRules);
+      if (bigJp) return note(...bigJp);
+      setBank(me, casino.bankAfter(mine, me, -r.cost, casino.holdEntry(jackpotLib.ICON, jackpotLib.LABEL, r.cost, jackpotLib.holdId(day)), {}, now));
+      const open = pot.open && (state.chat?.[pot.open.conv] || []).some((x) => x.id === pot.open.id) ? pot.open : null;
+      const people = jackpotLib.peopleIn(r.pot);
+      if (!open) {
+        const m = post({ day, bought: r.n, mine: r.pot.tickets[me], pot: r.pot.pot, drawAt: r.pot.drawAt, people });
+        state.jackpot = { ...(state.jackpot || {}), [day]: { ...r.pot, open: { conv, id: m.id } } };
+        return done({ ok: true });
+      }
+      state.jackpot = { ...(state.jackpot || {}), [day]: { ...r.pot, open } };
+      setCard(open, { pot: r.pot.pot, people });
+      return done({ ok: true, note: jackpotLib.boughtNote(r.n, r.pot.tickets[me], r.pot.pot, open.conv, conv) });
     }
     if (isCasino) {
       const bet = casino.parseBet(words[0], balance);
@@ -3421,7 +3449,13 @@ export const demoStore = {
     for (const x of state.labLogs || []) events.push({ name: x.person, feature: 'lablogs', day: x.day });
     for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
     for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
-    return { ok: true, at: now, cached: false, usage: buildUsage(events, { now, people: demoNames() }) };
+    // Barely used games: game cards and draws in #arcade, open rounds, all-time plays (like the server).
+    const plays = ((state.chat || {}).arcade || []).map(playOf).filter(Boolean);
+    for (const p of Object.values(state.jackpot || {})) if (!p.drawn && jackpotLib.peopleIn(p)) plays.push({ game: 'jackpot', at: p.lastAt || now, n: jackpotLib.peopleIn(p) });
+    const lotPeople = Object.keys(state.lottery?.tickets || {}).length;
+    if (lotPeople) plays.push({ game: 'lottery', at: ((state.chat || {}).arcade || []).find((m) => m.id === state.lottery?.open?.id)?.at || now, n: lotPeople });
+    const games = gameUsage(plays, { now, totals: gameTotals(Object.values(state.bank || {})) });
+    return { ok: true, at: now, cached: false, usage: { ...buildUsage(events, { now, people: demoNames() }), games } };
   },
   // Your goals docs for today and this week (functions/goals.js writes them on the server).
   subscribeGoals(name, day, mon, cb) {
@@ -4049,6 +4083,64 @@ export const demoStore = {
   subscribeRaceLive(race, cb) {
     cb(Object.values(state.raceLive || {}).filter((x) => x.race === race));
     return () => {};
+  },
+  // The daily jackpot (4.0): the latest pot docs, newest first; a day whose
+  // 6 PM came and went is drawn here (the real one is functions/jackpot.js).
+  subscribeJackpot(cb) {
+    const check = () => Object.values(state.jackpot || {}).some((p) => jackpotLib.isDue(p, Date.now())) && demoStore.drawJackpot();
+    check();
+    const t = setInterval(check, 10000);
+    const off = listen(() =>
+      cb(
+        Object.entries(state.jackpot || {})
+          .map(([id, x]) => ({ id, ...x }))
+          .sort((a, b) => b.drawAt - a.drawAt)
+          .slice(0, 4),
+      ),
+    );
+    return () => {
+      clearInterval(t);
+      off();
+    };
+  },
+  // The demo's 6 PM draw, with the same rules and payout as the server.
+  drawJackpot() {
+    const now = Date.now();
+    for (const [day, pot] of Object.entries(state.jackpot || {})) {
+      if (!jackpotLib.isDue(pot, now)) continue;
+      const result = jackpotLib.drawResult(pot, secureRandom);
+      if (result.kind === 'none') {
+        state.jackpot = { ...state.jackpot, [day]: { ...pot, drawn: true, result: { kind: 'none' } } };
+        if (pot.open) setCard(pot.open, { closed: true, winner: null });
+        continue;
+      }
+      const money = jackpotLib.drawMoney(pot, result);
+      const winners = money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name);
+      const { money: paid, capped } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, demoBalance(n)])), demoRules);
+      for (const x of paid)
+        state.bank = { ...(state.bank || {}), [x.name]: casino.bankAfter((state.bank || {})[x.name] || {}, x.name, x.delta, arcade.moneyLine(x, jackpotLib.GAME, jackpotLib.holdId(day), ''), {}, now) };
+      const cut = result.kind === 'win' && capped[result.winner] !== undefined;
+      const won = result.kind === 'win' ? (cut ? jackpotLib.paidBy(pot, result.winner) + capped[result.winner] : result.pot) : 0;
+      const draw = {
+        day,
+        at: now,
+        kind: result.kind,
+        pot: pot.pot,
+        people: jackpotLib.peopleIn(pot),
+        ...(result.kind === 'win' ? { winner: result.winner, tickets: result.tickets, of: result.of, won, ...(cut && { capped: true }) } : { refunded: result.name, refund: result.refund }),
+      };
+      state.jackpot = { ...state.jackpot, [day]: { ...pot, drawn: true, result: draw } };
+      if (pot.open) setCard(pot.open, { closed: true, pot: pot.pot, people: draw.people, winner: draw.winner || null, ...(cut && { won }) });
+      const text = jackpotLib.drawText(day, result, { now, won, cut: cut ? cappedText(demoRules(result.winner)) : '' });
+      state.chat = {
+        ...(state.chat || {}),
+        arcade: [
+          ...((state.chat || {}).arcade || []),
+          { id: uid(), text, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: jackpotLib.GAME, draw, line: text.replace(/^🎰 /, '') }, mentions: [draw.winner || draw.refunded], taskIds: [], replyTo: null, reactions: {} },
+        ],
+      };
+    }
+    commit();
   },
   subscribeLottery(cb) {
     // Friday 6 PM came and went: draw it (the real one is a scheduled function).

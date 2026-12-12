@@ -52,6 +52,7 @@ export const FEATURE_GROUPS = [
       ['hiddenCoins', 'Hidden coins', 'Little coins that now and then show up around the app to tap'],
       ['goals', 'Daily and weekly goals', 'Goals on Today and in Jackson coins, and the coins they pay'],
       ['bigWins', 'Big win posts', 'Trotbot’s “hit 8× on Crash” line in #arcade after a big casino win'],
+      ['jackpot', 'Daily jackpot', 'Tickets for the 6 PM jackpot in #arcade (a day already bought into is still drawn)'],
       ['petBattles', 'Pet battles', 'Battling a teammate’s pet (with Jackson coins off, battles still work, just with no bets)'],
       ['casinoOnShift', 'Casino and games during shifts', 'Off: nobody can start, accept or join a casino or arcade game while they’re clocked in'],
       ['ads', 'Ads', 'Every ad in the app'],
@@ -129,13 +130,15 @@ export { COIN_GROUPS };
 // loansOff says that's the only reason, so /loan pay still runs (commands.js).
 // Pet battles (/battle) aren't a coin command here: with coins off they still
 // work, with no bets (the play function refuses a bet); they have their own switch.
-// Without 4.0 the board games, Parts Empire, /games and /tournament are off
-// too (shared/v4.js V4_COMMANDS): not listed, not suggested, not run.
+// Without 4.0 the board games, Parts Empire, /games, /tournament and /jackpot
+// are off too (shared/v4.js V4_COMMANDS): not listed, not suggested, not run.
+// The Daily jackpot switch off hides /jackpot the same way.
 export function commandCfgFor(cfg = {}, controls, { loansOn = true } = {}) {
   const extra = COMMANDS.filter(
     (c) =>
       (!controls.v4 && V4_COMMANDS.includes(c.name)) ||
       (c.name === 'poll' && !controls.isOn('polls')) ||
+      (c.name === 'jackpot' && !controls.isOn('jackpot')) ||
       (c.name === 'battle' ? !controls.isOn('petBattles') : COIN_GROUPS.includes(c.group) && !controls.isOn('coins')),
   ).map((c) => c.name);
   const out = extra.length ? { ...cfg, off: [...new Set([...(cfg.off || []), ...extra])] } : cfg;

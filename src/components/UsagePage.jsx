@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { USAGE_FEATURES } from '../../functions/shared/usage.js';
+import { BARELY, USAGE_FEATURES } from '../../functions/shared/usage.js';
 import { useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
 
@@ -17,7 +17,9 @@ function lastText(day, today) {
   return n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? `${n} days ago` : shortDay(day);
 }
 
-export default function UsagePage({ load, onClose }) {
+// commandsOff: settings/team.commands.off now (the Commands page's list);
+// setCommandOff(name, off): turns one command off or on, as that page does.
+export default function UsagePage({ load, onClose, commandsOff = [], setCommandOff = null }) {
   useEscape(onClose);
   const [res, setRes] = useState(null);
   const [error, setError] = useState('');
@@ -68,6 +70,7 @@ export default function UsagePage({ load, onClose }) {
                 <WeeklyActive u={u} />
                 <Features u={u} />
                 <People u={u} filter={filter} setFilter={setFilter} />
+                {u.games && <BarelyUsed games={u.games} off={commandsOff} setOff={setCommandOff} />}
                 <p className="muted tiny usage-foot">
                   Updated {new Date(res.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   {res.cached ? ' (saved for 10 minutes)' : ''}.{' '}
@@ -273,6 +276,94 @@ function People({ u, filter, setFilter }) {
         </ul>
       ) : (
         <p className="muted small">Nobody here.</p>
+      )}
+    </section>
+  );
+}
+
+// Every casino, arcade and board game: plays in the last 30 days and when it
+// was last played, least played first. Fewer than 5 plays (or none) is barely
+// used, with Turn off next to it (the same as the Commands page's switch).
+const agoText = (ms) => {
+  if (!ms) return 'Not in 30 days';
+  const n = Math.floor((Date.now() - ms) / 86400000);
+  return n <= 0 ? 'Played today' : n === 1 ? 'Played yesterday' : `Played ${n} days ago`;
+};
+function BarelyUsed({ games, off, setOff }) {
+  const [all, setAll] = useState(false);
+  const [busy, setBusy] = useState('');
+  const flagged = games.filter((g) => g.barely);
+  const shown = all ? games : games.filter((g) => g.barely || off.includes(g.id));
+  const toggle = async (id, turnOff) => {
+    if (!setOff) return;
+    setBusy(id);
+    try {
+      await setOff(id, turnOff);
+    } finally {
+      setBusy('');
+    }
+  };
+  return (
+    <section className="usage-sec usage-barely">
+      <div className="usage-sec-head">
+        <h4>Barely used</h4>
+        <div className="segmented usage-filter" role="radiogroup" aria-label="Show">
+          {[
+            [false, `Barely used (${flagged.length})`],
+            [true, 'All games'],
+          ].map(([v, label]) => (
+            <button key={label} role="radio" aria-checked={all === v} className={`plain-seg${all === v ? ' on' : ''}`} onClick={() => setAll(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted tiny">
+        Plays in the last {BARELY.days} days: game cards in #arcade, and the people in each lottery and jackpot draw. Fewer than {BARELY.plays} is barely used. Turn off works like the Commands page.
+      </p>
+      {shown.length ? (
+        <ul className="usage-games">
+          {shown.map((g) => {
+            const isOff = off.includes(g.id);
+            return (
+              <li key={g.id} className={isOff ? 'off' : ''}>
+                <span className="usage-g-icon" aria-hidden="true">
+                  {g.icon}
+                </span>
+                <span className="usage-g-name">
+                  <b>
+                    {g.label} <code className="muted tiny">/{g.id}</code>
+                  </b>
+                  <span className="muted tiny">
+                    {g.plays} {g.plays === 1 ? 'play' : 'plays'} · {agoText(g.last)}
+                    {g.total > 0 && ` · ${g.total.toLocaleString('en-US')} all time`}
+                  </span>
+                </span>
+                {isOff ? (
+                  <>
+                    <span className="usage-off">Off</span>
+                    {setOff && (
+                      <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, false)}>
+                        Turn on
+                      </button>
+                    )}
+                  </>
+                ) : g.barely ? (
+                  <>
+                    <span className="usage-quiet">Barely used</span>
+                    {setOff && (
+                      <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, true)}>
+                        Turn off
+                      </button>
+                    )}
+                  </>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="muted small">Every game had {BARELY.plays} or more plays in the last {BARELY.days} days.</p>
       )}
     </section>
   );

@@ -1879,6 +1879,15 @@ export const firebaseStore = {
   async usage(req = {}) {
     return (await callable('usage')(req)).data;
   },
+  // The daily jackpot (4.0): the latest few days' pot docs (today's, and the
+  // last drawn ones for "last winner"), newest first.
+  subscribeJackpot(cb) {
+    return onSnapshot(
+      query(collection(db, 'jackpot'), orderBy('drawAt', 'desc'), limit(4)),
+      (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      () => cb([]),
+    );
+  },
   subscribeLottery(cb) {
     return onSnapshot(
       doc(db, 'lottery', 'current'),

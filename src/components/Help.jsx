@@ -188,6 +188,7 @@ const SECTIONS = [
       'Polls: pick Choices (your own options), People (everyone, a subteam, or people you choose, like “Who should drive?”), or a written answer. Under “How many can people pick?” choose Just one, or Several: Up to a number, Exactly a number (a vote only counts once someone picks that many), or any number. With several, tap your picks, then press Vote; Change vote lets you redo it until the poll ends. You can turn off “People can vote for themselves”. The top choice (or top few, for “pick 3”) is highlighted, with ties shown as ties.',
       'Tap Aa for text styles: bold, italic, bold italic, underline, strikethrough, big/medium/small headings, small gray text, quotes, lists, code, and ||spoilers|| (hidden until tapped). You can also type them: **bold**, *italic*, ***bold italic***, __underline__, ~~strike~~, # Big, ## Medium, ### Small, -# small text, > quote.',
       'Casino and coins: in #arcade, bet Jackson coins on /slots, /blackjack, /crash, /mines, /highlow, /roulette, /dice, /coinflip, or the Friday /lottery (one lottery card is open at a time; more tickets go on it). Also only in #arcade: /daily (5 coins, plus 1 for each day in a row, up to 15), /work (only while you’re clocked in), /beg, /rob, /give, /request for coins, /loan, /balance, /leaderboard. Typed anywhere else (DMs too), they don’t send: Go to #arcade takes the command there, ready to send. The server rolls everything.',
+      'Daily jackpot: in #arcade, /jackpot 2 buys two tickets for today’s jackpot (/jackpot on its own shows the pot and your tickets). Tickets cost a few coins and you can buy a few a day; the strip at the top of #arcade shows both, with a Buy button. Every ticket goes into one pot, and at 6 PM the server draws one ticket: whoever it belongs to wins the whole pot, and Trotbot posts it. More tickets, better odds. If you’re the only one in, your coins come back. Tickets bought after 6 PM are for tomorrow’s.',
       'Bet limits: a bet can be up to half your coins (at least 10, never more than 1,000). Free games have no limit. Doubling down in blackjack can’t take a bet past 1,000.',
       'This week’s casino board: casino and arcade wins and losses since Monday. Monday morning Trotbot posts the winner and the top 3 in #arcade. See it in #arcade or on the coin leaderboard (This week).',
       'Amounts can be written 2k, 1.5m or 200,000, in bets, /give, /request and /loan: /slots 1.5k is a 1500 bet. They have to come out to whole coins, and the usual limits still apply.',
@@ -386,8 +387,9 @@ const SECTION_TABS = {
   'Robot (3D)': 'robot',
 };
 const LINE_FEATURES = [
-  [/^Casino and coins|^Games in #arcade|^Jackson coins|^Spend Jackson coins|^Candy shop|^Goals:|^Pets:|^Tournaments:|^Guess the score|^Market:|^Loans:|^Bank loans:/, 'coins'],
+  [/^Casino and coins|^Daily jackpot|^Games in #arcade|^Jackson coins|^Spend Jackson coins|^Candy shop|^Goals:|^Pets:|^Tournaments:|^Guess the score|^Market:|^Loans:|^Bank loans:/, 'coins'],
   [/^Lab check-in|Lab check-in asks|a Yes on the lab check-in/, 'checkins'],
+  [/^Daily jackpot:/, 'jackpot'],
   [/^Required polls/, 'requiredPolls'],
   [/^Polls:/, 'polls'],
   [/^Tap Aa/, 'formatting'],
@@ -408,6 +410,7 @@ const V4_LINES = [
   /^Candy shop/,
   /^Bet limits:/,
   /^This week’s casino board/,
+  /^Daily jackpot:/,
   /^Games in #arcade, board games:/,
   /^Board game rules in short/,
   /^Parts Empire:/,

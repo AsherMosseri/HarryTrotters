@@ -223,6 +223,7 @@ const KIND_INFO = {
   mines: ['Casino', 'Mines', 'Reveal tiles without hitting a mine'],
   highlow: ['Casino', 'High-low', 'Guess if the next card is higher or lower'],
   lottery: ['Casino', 'Lottery', 'Tickets for the team draw'],
+  jackpot: ['Casino', 'Daily jackpot', 'Tickets for the 6 PM draw'],
   daily: ['Economy', '/daily', 'Daily coin bonus'],
   work: ['Economy', '/work', 'Coins for working a shift'],
   beg: ['Economy', '/beg', 'Ask for a few coins'],

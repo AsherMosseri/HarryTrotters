@@ -96,7 +96,8 @@ import MarketView from './Market.jsx';
 import { MarketContext, useMarketData } from '../market.js';
 import { playLine } from '../../functions/shared/market.js';
 import { LabLogContext, LabLogDialog, LabPayoff } from './LabLog.jsx';
-import { LotteryContext } from './chat/Casino.jsx';
+import { JackpotContext, JackpotStrip, LotteryContext } from './chat/Casino.jsx';
+import { jackpotDay } from '../../functions/shared/jackpot.js';
 import { addLocalTouch, dayOf, hoursOn, localTouches, logId, logsSince, missingLogDay, payoffLines, touchedOn } from '../labLog.js';
 import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
@@ -528,17 +529,19 @@ const EMPTY_PINS = [];
 const EMPTY_FILTERS = { q: '', person: '', subteam: '', priority: '', statuses: [], hideDone: false, dueBefore: '' };
 
 // What components deep in the app read: people (profiles, who's online) and the lab log.
-function Contexts({ people, lab, lottery, controls, market, daily, petReq, children }) {
+function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petReq, children }) {
   return (
     <ControlsContext.Provider value={controls}>
       <PeopleContext.Provider value={people}>
         <LabLogContext.Provider value={lab}>
           <LotteryContext.Provider value={lottery}>
+          <JackpotContext.Provider value={jackpot}>
             <MarketContext.Provider value={market}>
               <DailyContext.Provider value={daily}>
                 <PetRequestContext.Provider value={petReq}>{children}</PetRequestContext.Provider>
               </DailyContext.Provider>
             </MarketContext.Provider>
+          </JackpotContext.Provider>
           </LotteryContext.Provider>
         </LabLogContext.Provider>
       </PeopleContext.Provider>
@@ -2530,6 +2533,25 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   );
   const [lottery, setLottery] = useState(null);
   useEffect(() => store.subscribeLottery(setLottery), [store]);
+  // The daily jackpot (4.0): its latest pot docs, only while it's on for me.
+  const jackpotOn = controls.v4 && controls.isOn('jackpot') && controls.isOn('coins') && !!store.subscribeJackpot;
+  const [jackpotDocs, setJackpotDocs] = useState([]);
+  useEffect(() => (jackpotOn ? store.subscribeJackpot(setJackpotDocs) : setJackpotDocs([])), [store, jackpotOn]);
+  const jackpotNowDay = jackpotDay(now);
+  const jackpot = useMemo(
+    () =>
+      jackpotOn
+        ? {
+            day: jackpotNowDay,
+            today: teamDay(now),
+            pot: jackpotDocs.find((d) => d.id === jackpotNowDay) || null,
+            last: jackpotDocs.filter((d) => d.drawn && d.result && d.result.kind !== 'none').sort((a, b) => b.drawAt - a.drawAt)[0]?.result || null,
+            cfg: coinCfg.jackpot,
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [jackpotOn, jackpotDocs, jackpotNowDay, coinCfg.jackpot],
+  );
   // Under everyone's current name (shifts, the ledger, and banks keep the
   // name they were saved with), and counted up to this minute, so time on a
   // running shift keeps adding up.
@@ -3014,7 +3036,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     </div>
   );
   return (
-    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} controls={controls} market={market} daily={dailyCtx} petReq={petReq}>
+    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq}>
       <AdsProvider value={ads.value}>
         <XpPop />
         <div
@@ -3357,6 +3379,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                             setCoinsOpen(true);
                           }}
                         />
+                      ) : null
+                    }
+                    arcadeJackpot={
+                      jackpot ? (
+                        <JackpotStrip jp={jackpot} me={actor.name} locked={buddy.mine || null} onBuy={(n) => api.play({ action: 'run', game: 'jackpot', args: [String(n)], conv: 'arcade' })} />
                       ) : null
                     }
                     messages={chat}
@@ -4084,6 +4111,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           {usagePage && isOwner && (
             <UsagePage
               load={(req) => store.usage(req, actor)}
+              commandsOff={settings.commands?.off || []}
+              setCommandOff={(name, off) => {
+                const was = settings.commands?.off || [];
+                return api.saveSettings({ commands: { ...(settings.commands || {}), off: off ? [...new Set([...was, name])] : was.filter((n) => n !== name) } });
+              }}
               onClose={() => {
                 setUsagePage(false);
                 goBack('usage');
