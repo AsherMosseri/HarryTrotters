@@ -16,6 +16,7 @@ import { BotReplies, ChatAd, chatAdSpots, useAds } from './Ads.jsx';
 import GameView from './chat/GameView.jsx';
 import { keepHeight } from './chat/keepHeight.js';
 import { onOpenGameView } from './chat/liveGames.js';
+import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
 
 const GROUP_MINUTES = 5;
@@ -626,6 +627,9 @@ export default function ChatView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [conv.key],
   );
+  // The board games picker (/games, the Board games button at the top of #arcade).
+  const [games, setGames] = useState(null);
+  useEffect(() => onOpenGames((o) => setGames(o || {})), []);
   const closeGameView = useCallback(() => {
     setGameView(null);
     requestAnimationFrame(() => {
@@ -969,7 +973,14 @@ export default function ChatView({
             onAll={() => setSide('pins')}
           />
         )}
-        {conv.key === 'arcade' && arcadeTop}
+        {conv.key === 'arcade' && (
+          <div className="arcade-bar">
+            {arcadeTop}
+            <button type="button" className="arcade-games-btn" onClick={() => openGames()}>
+              <span aria-hidden="true">🎲</span> Board games
+            </button>
+          </div>
+        )}
         <div className="msg-list" ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && (
@@ -1152,6 +1163,16 @@ export default function ChatView({
         )}
       </section>
 
+      {games && (
+        <GamesPicker
+          me={actor.name}
+          roster={roster}
+          start={games.game || null}
+          coinsOn={feat('coins')}
+          run={(game, args) => api.play({ action: 'run', game, args, conv: 'arcade' })}
+          onClose={() => setGames(null)}
+        />
+      )}
       {gameView && <GameView conv={gameView.conv} m={gameView.m} api={api} actor={actor} onClose={closeGameView} />}
       {side === 'members' && <MembersPanel names={memberNames} onPerson={onPerson} onClose={() => setSide(null)} />}
       {side === 'pins' && feat('pins') && (

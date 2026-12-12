@@ -56,6 +56,7 @@ import { demoPetPhotos } from './demoPetPhotos.js';
 import { demoPetDeath } from './demoPetDeath.js';
 import { demoBattles } from './demoBattles.js';
 import { demoChess } from './demoChess.js';
+import { demoBoards } from './demoBoards.js';
 import * as battleRules from '../../functions/shared/battles.js';
 import { demoLoans } from './demoLoans.js';
 import { demoBuddy } from './demoBuddy.js';
@@ -1541,6 +1542,8 @@ petDeath.sweep();
 const petBattles = demoBattles({ get: () => state, commit: () => commit(), play: (...a) => demoStore.play(...a) });
 // Chess (demoChess.js): a demo teammate who plays a chess challenge on their own.
 const chessDriver = demoChess({ get: () => state, play: (...a) => demoStore.play(...a) });
+// The other board games (demoBoards.js): the same, with each game's own Trotbot.
+const boardDriver = demoBoards({ get: () => state, play: (...a) => demoStore.play(...a) });
 petBattles.seed();
 // Loans (demoLoans.js): the same checks as functions/loans.js.
 const loans = demoLoans({ get: () => state, commit: () => commit(), uid });
@@ -3053,6 +3056,7 @@ export const demoStore = {
       // The demo teammate answers a battle on their own.
       if (game === 'battle') petBattles.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
       if (game === 'chess' && g.b !== arcade.BOT) chessDriver.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
+      if (arcade.BOARD_GAMES.includes(game) && g.b !== arcade.BOT) boardDriver.drive({ conv, msgId: m.id, opp: g.b, game, ctx: { balanceOf, roster, subteamsOf } });
       return done({ ok: true, serverNow: now });
     }
 

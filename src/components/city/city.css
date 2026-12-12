@@ -186,3 +186,5 @@
 .city-door-chess .fun-cap { display: inline-flex; align-items: center; gap: 6px; }
 .city-door-bots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .city-door-bots .btn { justify-content: center; padding: 0 6px; }
+.city-door-games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.city-door-games .btn { justify-content: flex-start; gap: 6px; padding: 0 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

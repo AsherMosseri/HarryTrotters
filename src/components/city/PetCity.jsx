@@ -38,6 +38,7 @@ import FoodShop from './FoodShop.jsx';
 import { slimFat } from './fat.jsx';
 import { setDraft } from '../../drafts.js';
 import { ChessPiece } from '../chat/Chess.jsx';
+import { BOARD_LIST, openGames } from '../chat/GamesPicker.jsx';
 
 // Pet City (3.10): the park's field became a little town you walk around as
 // your lead pet. The arcade opens the pet games, the food shop the same pet
@@ -563,10 +564,12 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
       {door && onArcadeChat && (
         <ArcadeDoor
           onClose={() => setDoor(false)}
-          onGo={(draft) => {
+          onGo={(draft, game) => {
             setDoor(false);
             if (draft) setDraft('arcade', draft);
             onArcadeChat();
+            // 3.15: a board game opens the games picker on it, in #arcade.
+            if (game) openGames({ game });
           }}
         />
       )}
@@ -574,9 +577,9 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
   );
 }
 
-// The Arcade's # door (3.11): straight into #arcade, or into it with a chess
-// game ready to send (/chess @… for a teammate, or Trotbot at a level). The
-// game starts when you send it, on the server like any /chess.
+// The Arcade's # door (3.11): straight into #arcade, or (3.15) into it with
+// the board games picker open on the game you tapped (Trotbot or a teammate).
+// The game starts on the server, like any game command.
 function ArcadeDoor({ onClose, onGo }) {
   useEscape(onClose);
   return (
@@ -590,25 +593,22 @@ function ArcadeDoor({ onClose, onGo }) {
               <CloseIcon />
             </button>
           </div>
-          <p className="muted small">The chat for games and coins. Go in, or set up a chess game: it starts when you send it.</p>
+          <p className="muted small">The chat for games and coins. Go in, or pick a board game.</p>
           <button className="btn primary city-door-go" onClick={() => onGo('')}>
             <Icon name="hash" size={16} /> Go to #arcade
           </button>
           <div className="city-door-chess">
             <span className="fun-cap">
-              <ChessPiece p="N" size={16} /> Chess
+              <ChessPiece p="N" size={16} /> Board games
             </span>
-            <button className="btn" onClick={() => onGo('/chess @')}>
-              With a teammate
-            </button>
-            <div className="city-door-bots" role="group" aria-label="Chess with Trotbot">
-              {['easy', 'medium', 'hard'].map((lv) => (
-                <button key={lv} className="btn small" onClick={() => onGo(`/chess @Trotbot ${lv}`)}>
-                  Trotbot · {lv[0].toUpperCase() + lv.slice(1)}
+            <div className="city-door-games" role="group" aria-label="Board games">
+              {BOARD_LIST.map(([game, icon, name]) => (
+                <button key={game} type="button" className="btn small" onClick={() => onGo('', game)}>
+                  <span aria-hidden="true">{icon}</span> {name}
                 </button>
               ))}
             </div>
-            <span className="muted tiny">A teammate game can have a bet; Trotbot games are just for fun.</span>
+            <span className="muted tiny">Pick one to play Trotbot (just for fun) or a teammate (a bet is optional).</span>
           </div>
         </div>
       </div>

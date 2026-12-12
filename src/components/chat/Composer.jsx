@@ -1,3 +1,4 @@
+import { openGames } from './GamesPicker.jsx';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { SUBTEAMS, SUBTEAM_COLORS } from '../../config.js';
@@ -378,6 +379,9 @@ export default function Composer({
         reset();
       } else if (result.done) {
         reset();
+      } else if (result.games) {
+        reset();
+        openGames(result.games);
       } else if (result.game) {
         reset();
         openGame(result.game);

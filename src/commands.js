@@ -99,6 +99,15 @@ export const COMMANDS = [
   { name: 'battleship', group: 'arcade', args: '@person bet hitagain', desc: 'Battleship (anyone, or @Trotbot). Add hitagain: a hit gets another turn', server: true },
   { name: 'battle', group: 'arcade', args: '@person bet', desc: 'Pet battle: your pet against a teammate’s, move by move (a bet is optional)', server: true },
   { name: 'chess', group: 'arcade', args: '@person white|black bet', desc: 'Chess with anyone (a bet is optional), or @Trotbot easy|medium|hard just for fun', server: true },
+  { name: 'checkers', group: 'arcade', args: '@person dark|light bet', desc: 'Checkers with anyone (a bet is optional), or @Trotbot easy|medium|hard just for fun', server: true },
+  { name: 'reversi', group: 'arcade', args: '@person dark|light bet', desc: 'Reversi: turn their discs over (anyone, or @Trotbot easy|medium|hard)', server: true },
+  { name: 'dots', group: 'arcade', args: '@person bet', desc: 'Dots and boxes: close a box and go again (anyone, or @Trotbot)', server: true },
+  { name: 'mancala', group: 'arcade', args: '@person first|second bet', desc: 'Mancala: sow the seeds, fill your store (anyone, or @Trotbot)', server: true },
+  { name: 'fiveinrow', group: 'arcade', args: '@person black|white bet', desc: 'Five in a row on a 15×15 board (anyone, or @Trotbot)', server: true },
+  { name: 'backgammon', group: 'arcade', args: '@person white|black bet', desc: 'Backgammon: the server rolls the dice (anyone, or @Trotbot)', server: true },
+  { name: 'morris', group: 'arcade', args: '@person red|blue bet', desc: 'Nine Men’s Morris: make mills, take pieces (anyone, or @Trotbot)', server: true },
+  { name: 'games', group: 'arcade', args: '', desc: 'Every board game in one place: pick one, play Trotbot or a teammate' },
+  { name: 'tournament', group: 'arcade', args: '', desc: 'Tournaments: sign up, see the bracket (team management starts them)' },
 
   { name: 'task', group: 'team', args: 'title @person friday !high', desc: 'Make a task' },
   { name: 'mytasks', group: 'team', args: '', desc: 'Your open tasks (check them off right here)' },
@@ -503,6 +512,8 @@ export async function runCommand({ cmd, args }, ctx) {
   // with someone named, it's a race challenge (the server posts the card).
   if ((cmd.name === 'tetris' || cmd.name === 'minesweep') && !namesSomeone(args)) return { game: { ...gameArgs(cmd.name, args), conv: ctx.conv } };
   // Casino and economy: the server rolls and posts the card (functions/index.js play).
+  // The board games picker (3.15), and tournaments (the picker shows them too).
+  if (cmd.name === 'games' || cmd.name === 'tournament') return { games: { tab: cmd.name === 'tournament' ? 'tournaments' : '' } };
   if (cmd.server) {
     // Locked by a gambling buddy (src/buddy.js): say so right away. The
     // server refuses it too.
