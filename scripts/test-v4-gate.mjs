@@ -172,7 +172,7 @@ eq(weekCounts({ live: true, at: 0 }, mon), true, 'live with no launch time: coun
 // A copy of the log with 4.0.0 on top, gated (what the release manager will
 // do in src/changelog.js; this test never touches that file).
 const real = CHANGELOG;
-const log = [{ version: '4.0.0', date: '2026-12-13', title: 'Version 4.0', gate: 'v4', items: ['Everything new.'] }, ...real.filter((v) => !/^3\.1[345]\./.test(v.version))];
+const log = [{ version: '4.0.0', date: '2026-12-13', title: 'Version 4.0', gate: 'v4', items: ['Everything new.'] }, ...real.filter((v) => !v.gate && !/^3\.1[345]\./.test(v.version))];
 const pub = log[1].version;
 eq(cmpVersion('4.0.0', '3.15.0') > 0, true, '4.0.0 is newer than 3.15.0');
 eq(cmpVersion('3.2.10', '3.2.9') > 0, true, 'numeric parts');
@@ -197,8 +197,9 @@ eq(p.gated.map((v) => v.version), ['4.0.0'], 'version.json gated: 4.0.0 apart');
 eq(mergeLog(p.changelog, p.gated).map((v) => v.version), log.map((v) => v.version), 'merged back in order');
 eq(JSON.stringify(p).includes('4.0'), true, 'gated entries are in the file (the app filters them)');
 eq(JSON.stringify({ release: p.release, changelog: p.changelog }).includes('"4.0.0"'), false, 'the public part never says 4.0.0');
-eq(publicLog(real).gated, [], 'the real log has no gated entry yet');
-eq(publicLog(real).release, real[0].version, 'so its release is its newest');
+eq(publicLog(real).gated.map((v) => [v.version, v.gate]), [['4.0.0', 'v4']], 'the real log: 4.0.0 is gated');
+eq(publicLog(real).release, '3.12.0', 'so the public release stays 3.12.0 until launch');
+eq(real.some((v) => /^3\.1[345]\./.test(v.version)), false, 'no 3.13–3.15 entries left (they are 4.0)');
 
 // ---------- 3.13 in the shared rules ----------
 const now = Date.UTC(2026, 11, 12, 18);

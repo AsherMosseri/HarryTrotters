@@ -4,42 +4,21 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
-    version: '3.15.0',
+    version: '4.0.0',
     date: '2026-12-12',
-    title: 'Board games and tournaments',
+    title: 'Harry Trotters 4.0',
+    gate: 'v4',
     items: [
-      'Seven new board games in #arcade: Checkers, Reversi, Dots and Boxes, Mancala, Five in a Row, Backgammon and Nine Men’s Morris. Play Trotbot for fun, or challenge a teammate with an optional bet.',
-      'A Board games picker: type /games, tap Board games in #arcade, or walk through the Arcade door in Pet City.',
-      'Tournaments: sign up on the pinned card in #arcade, follow the bracket, and play each match as a normal game. The entry fee pot goes to the winner, or is split 70/30.',
-      'Parts Empire, a new property game for 2–4 players: roll around the lab, buy spaces, collect rent, trade and upgrade. Whoever is worth the most after 12 rounds wins. Add Trotbot seats for a just-for-fun game.',
-    ],
-  },
-  {
-    version: '3.14.0',
-    date: '2026-12-12',
-    title: 'Candy shop and goals',
-    items: [
-      'Candy shop in the Market: spend coins on real candy and chocolate. Your order shows “Waiting for Asher” until it’s handed over, and you can tap I got it.',
+      'A fresh coin season: everyone starts at 100. Coins top out at 1,000,000, bets are up to half your coins (1,000 at most), and pay is the same for everyone.',
+      'Candy shop in the Market: spend coins on real gum, candy and chocolate. Your order shows “Waiting for Asher” until it’s handed over.',
       'Daily and weekly goals on Today and in Jackson coins: finish them for coins.',
-      'A weekly casino board in #arcade. Every Monday morning Trotbot posts the week’s top 3.',
-      'Big casino wins get a shout-out from Trotbot in #arcade.',
-      'Bets now have a limit: half your coins, 1,000 at most. Coins top out at 1,000,000.',
-      'Pay is the same for everyone now: it no longer grows with your balance.',
+      'Seven board games in #arcade: Checkers, Reversi, Dots and Boxes, Mancala, Five in a Row, Backgammon and Nine Men’s Morris. Type /games, tap Board games in #arcade, or walk through the Arcade door in Pet City.',
+      'Tournaments: sign up on the pinned card in #arcade, follow the bracket, and play each match as a normal game.',
+      'Parts Empire, a new property game for 2–4 players: roll around the lab, buy spaces, collect rent, trade and upgrade. Most net worth after 12 rounds wins.',
+      'Auto shifts: a Yes on the lab check-in starts your shift when lunch or after school starts, and ends it when that time is over. End early, or stay up to 20 minutes later.',
+      'A weekly casino board in #arcade, and shout-outs for big casino wins.',
+      'Food is always for sale, and feeding a full pet makes it rounder. New pet: a chubby pink pig.',
       'A calmer Today: what needs you is on top, and the fun stuff is below.',
-    ],
-  },
-  {
-    version: '3.13.0',
-    date: '2026-12-12',
-    title: 'Auto shifts',
-    items: [
-      'A Yes on the lab check-in now starts your shift by itself when lunch or after school starts (middle school lunch 11:50, high school lunch 12:50, after school 3:35) and ends it when that time is over.',
-      'End it early, stay up to 20 minutes later, or tap Not going after all.',
-      'When a shift starts you may be asked to check in at the lab: the app checks once that you’re there. Only the distance is kept, never where you are.',
-      'You can turn off shift notifications at the bottom of the Shifts tab. They still show in your inbox.',
-      'Food is always for sale now. Feeding a full pet makes it rounder for a few days.',
-      'New pet: a chubby pink pig.',
-      'A photo of your second pet now always goes to that pet, and shows next to it on its card and in Pet City.',
     ],
   },
   {

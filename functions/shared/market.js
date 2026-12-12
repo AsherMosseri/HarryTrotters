@@ -98,6 +98,7 @@ export function cleanPerk(p) {
 // if the owner cancels. A purchase waits ("Waiting for Asher") until it's
 // handed over: the owner taps Handed over, or the buyer taps I got it.
 export const CANDY_SEED = [
+  { key: 'gum', name: 'Gum', emoji: '🫧', price: 15, stock: null },
   { key: 'small-candy', name: 'Small candy', emoji: '🍬', price: 30, stock: null },
   { key: 'small-chocolate', name: 'Small chocolate', emoji: '🍫', price: 50, stock: null },
   { key: 'medium-candy', name: 'Medium candy', emoji: '🍭', price: 80, stock: null },

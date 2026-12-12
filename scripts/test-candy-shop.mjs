@@ -1,5 +1,5 @@
 // The candy shop: candy items are perk docs with candy: true and an emoji.
-// The starting five show to the owner, off, until he turns each on; stock is
+// The starting six show to the owner, off, until he turns each on; stock is
 // what's left now, taken off in the sale's transaction (stockLeft); an order
 // waits for the owner until it's handed over, and a cancel refunds it and
 // puts one back. The server (functions/market.js) and demo mode share these.
@@ -19,18 +19,19 @@ const NOW = Date.UTC(2026, 11, 10, 17);
 // The starting list.
 const seed = M.candyShelf([]);
 eq(seed.map((c) => [c.name, c.price, c.stock]), [
+  ['Gum', 15, null],
   ['Small candy', 30, null],
   ['Small chocolate', 50, null],
   ['Medium candy', 80, null],
   ['Medium chocolate', 120, null],
   ['Small box of candy', 2000, 3],
-], 'five items, cheapest first; the box has 3');
+], 'six items, cheapest first (gum); the box has 3');
 eq(seed.every((c) => c.active === false && c.seed && c.candy && c.emoji), true, 'all hidden until turned on, each with an emoji');
-eq(seed[0].id, 'candy-small-candy', 'fixed ids');
+eq(seed[1].id, 'candy-small-candy', 'fixed ids');
 const saved = { id: 'candy-small-candy', name: 'Gummy bears', emoji: '🐻', price: 35, stock: 10, active: true, candy: true };
 const shelf = M.candyShelf([saved, { id: 'perk1', name: 'Pick the lab music', price: 60 }]);
-eq(shelf.length, 5, 'a saved item replaces its starting one; perks stay off this shelf');
-eq(shelf[0].name, 'Gummy bears', 'renamed and repriced');
+eq(shelf.length, 6, 'a saved item replaces its starting one; perks stay off this shelf');
+eq(shelf.find((c) => c.id === 'candy-small-candy').name, 'Gummy bears', 'renamed and repriced');
 eq(M.candyShelf([{ ...saved, deleted: true }]).find((c) => c.id === 'candy-small-candy').seed, true, 'a deleted one shows as a starting item again');
 
 // Saving: candy keeps its emoji, never needs an OK.
