@@ -13,6 +13,8 @@
 // out). Counts only: what anyone wrote is never read into the summary.
 
 import { teamDay, teamWeek } from './coins.js';
+import { CASINO } from './casino.js';
+import { ICON as ARCADE_ICON, LABEL as ARCADE_LABEL, MULTI } from './arcade.js';
 
 export const USAGE_FEATURES = [
   ['chat', 'Chat'],
@@ -117,4 +119,77 @@ export function buildUsage(events, { now = Date.now(), people = [], rename = (n)
     people: rows,
     weekOfToday: weekOf(today),
   };
+}
+
+// ---------- barely used games (owner only) ----------
+// Every casino, arcade and board game, with its plays in the last 30 days and
+// the last time it was played, least played first. Fewer than 5 plays in 30
+// days (or none) is "barely used", for the owner's Turn off (the Commands
+// page's settings/team.commands.off; every game's command is its id).
+// Pet games aren't here: the server keeps only their best scores, not plays.
+export const BARELY = { days: 30, plays: 5 };
+const CASINO_GAMES = {
+  slots: ['🎰', 'Slots'],
+  dice: ['🎲', 'Dice'],
+  coinflip: ['🪙', 'Coin flip'],
+  roulette: ['🎡', 'Roulette'],
+  blackjack: ['🃏', 'Blackjack'],
+  crash: ['🚀', 'Crash'],
+  mines: ['💣', 'Mines'],
+  highlow: ['🔼', 'High-low'],
+  lottery: ['🎟️', 'Lottery'],
+  jackpot: ['🎰', 'Daily jackpot'],
+};
+// [{ id, icon, label, group: 'casino' | 'arcade' }], casino first.
+export const USAGE_GAMES = [
+  ...CASINO.map((id) => ({ id, icon: CASINO_GAMES[id]?.[0] || '🎲', label: CASINO_GAMES[id]?.[1] || id, group: 'casino' })),
+  ...MULTI.map((id) => ({ id, icon: ARCADE_ICON[id] || '🎲', label: ARCADE_LABEL[id] || id, group: id === 'challenge' ? 'casino' : 'arcade' })),
+];
+const GAME_IDS = new Set(USAGE_GAMES.map((g) => g.id));
+// Pooled games: one card a round (lottery) or a day (jackpot), so their plays
+// are the people in each draw (cmd.draw.people), not the cards.
+export const POOLED = ['lottery', 'jackpot'];
+
+// One #arcade message as a play: a game card someone posted ({ game, at, n: 1 }),
+// a lottery or jackpot draw ({ n: the people in it }), or null (anything else,
+// Trotbot's other posts, a pooled game's card).
+export function playOf(m) {
+  const game = m?.cmd?.name;
+  if (!game || !GAME_IDS.has(game)) return null;
+  const at = Number(m.at) || 0;
+  if (POOLED.includes(game)) {
+    const n = Math.floor(Number(m.cmd?.draw?.people) || 0);
+    return m.cmd?.draw && n > 0 ? { game, at, n } : null;
+  }
+  if (m.bot || m.by === 'Trotbot' || !m.by) return null;
+  return { game, at, n: 1 };
+}
+
+// plays: [{ game, at, n? }] (n defaults to 1); totals: { game: all-time plays }
+// (bank stats.games, optional). Returns [{ id, icon, label, group, plays, last,
+// total, barely }] least played first (then the longest since played, never
+// first), then by name. last: ms, or null for none in the 30 days.
+export function gameUsage(plays = [], { now = Date.now(), totals = {}, days = BARELY.days, min = BARELY.plays } = {}) {
+  const from = now - days * 86400000;
+  const by = new Map(USAGE_GAMES.map((g) => [g.id, { plays: 0, last: null }]));
+  for (const p of plays || []) {
+    const row = p && by.get(p.game);
+    const at = Number(p?.at);
+    if (!row || !Number.isFinite(at) || at < from || at > now + 60000) continue;
+    const n = p.n == null ? 1 : Math.max(0, Math.floor(Number(p.n) || 0));
+    if (!n) continue;
+    row.plays += n;
+    row.last = Math.max(row.last || 0, at);
+  }
+  return USAGE_GAMES.map((g) => {
+    const r = by.get(g.id);
+    const total = Math.max(0, Math.floor(Number(totals?.[g.id]) || 0));
+    return { ...g, plays: r.plays, last: r.last, total, barely: r.plays < min };
+  }).sort((a, b) => a.plays - b.plays || (a.last || 0) - (b.last || 0) || a.label.localeCompare(b.label));
+}
+// All-time plays per game from everyone's bank docs (stats.games).
+export function gameTotals(banks = []) {
+  const out = {};
+  for (const b of banks || []) for (const [g, s] of Object.entries(b?.stats?.games || {})) out[g] = (out[g] || 0) + Math.max(0, Math.floor(Number(s?.played) || 0));
+  return out;
 }
