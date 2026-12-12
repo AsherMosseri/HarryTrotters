@@ -17,6 +17,7 @@ export const CHANGELOG = [
       'Parts Empire, a new property game for 2–4 players: roll around the lab, buy spaces, collect rent, trade and upgrade. Most net worth after 12 rounds wins.',
       'Auto shifts: a Yes on the lab check-in starts your shift when lunch or after school starts, and ends it when that time is over. End early, or stay up to 20 minutes later.',
       'A weekly casino board in #arcade, and shout-outs for big casino wins.',
+      'Daily jackpot in #arcade: buy a few tickets a day with /jackpot or the strip at the top. At 6 PM one ticket wins the whole pot.',
       'Food is always for sale, and feeding a full pet makes it rounder. New pet: a chubby pink pig.',
       'A calmer Today: what needs you is on top, and the fun stuff is below.',
     ],
