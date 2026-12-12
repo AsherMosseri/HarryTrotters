@@ -3,6 +3,7 @@ import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
 import { checkWorkerNow } from '../offline.js';
+import { getHas4, mergeLog, subscribeHas4, topVersion, visibleLog } from '../versionGate.js';
 
 const CHECK_EVERY = 60 * 1000;
 
@@ -48,9 +49,11 @@ const subscribeQuiet = (f) => {
 export async function checkForUpdate() {
   const live = await fetchLive();
   if (!live?.version) return { status: 'offline' };
-  if (live.version === __BUILD_ID__) return { status: 'latest', release: live.release };
+  // The newest version this person can see (a 4.0 entry only once it's on for them).
+  const release = topVersion(visibleLog(mergeLog(live.changelog, live.gated), getHas4())) || live.release;
+  if (live.version === __BUILD_ID__) return { status: 'latest', release };
   window.dispatchEvent(new CustomEvent('update-found', { detail: live }));
-  return { status: 'new', release: live.release };
+  return { status: 'new', release };
 }
 
 // Checks version.json every minute (and whenever the app comes back to the
@@ -64,6 +67,10 @@ export default function UpdateGate({ children }) {
   // instead of waiting for the app to go to the background.
   const [codeReady, setCodeReady] = useState(null);
   const quiet = useSyncExternalStore(subscribeQuiet, () => quietScreens > 0);
+  // 4.0 for whoever is signed in (src/versionGate.js): its entry shows only then.
+  const four = useSyncExternalStore(subscribeHas4, getHas4);
+  const log = info ? visibleLog(mergeLog(info.changelog, info.gated), four) : null;
+  const release = (log && topVersion(log)) || info?.release;
 
   useEffect(() => {
     // Tidy the ?v= cache-buster out of the address bar after an update.
@@ -90,7 +97,7 @@ export default function UpdateGate({ children }) {
       checkWorkerNow();
       setNewVersion(data.version);
       setPlain(!!data.plain);
-      if (Array.isArray(data.changelog)) setInfo({ release: data.release, changelog: data.changelog });
+      if (Array.isArray(data.changelog)) setInfo({ release: data.release, changelog: data.changelog, gated: data.gated });
     };
     // Offline or the local dev server: try again later.
     const check = async () => {
@@ -160,15 +167,15 @@ export default function UpdateGate({ children }) {
           <div className="update-gate" role="alertdialog" aria-labelledby="update-title">
             <div className="gate-card">
               <p className="gate-eyebrow">Update</p>
-              <h1 id="update-title">{info?.release ? `Version ${info.release} is ready` : 'New version available'}</h1>
-              {info?.changelog?.[0] && (
+              <h1 id="update-title">{release ? `Version ${release} is ready` : 'New version available'}</h1>
+              {log?.[0] && (
                 <div className="update-whats-new">
-                  <b>{info.changelog[0].title}</b>
+                  <b>{log[0].title}</b>
                   <ul className="version-items">
-                    {info.changelog[0].items.slice(0, 4).map((it) => (
+                    {log[0].items.slice(0, 4).map((it) => (
                       <li key={it}>{it}</li>
                     ))}
-                    {info.changelog[0].items.length > 4 && <li className="muted">and {info.changelog[0].items.length - 4} more…</li>}
+                    {log[0].items.length > 4 && <li className="muted">and {log[0].items.length - 4} more…</li>}
                   </ul>
                 </div>
               )}
@@ -176,7 +183,7 @@ export default function UpdateGate({ children }) {
               <button className="btn primary big-btn" onClick={() => loadNewVersion(newVersion)}>
                 Update now
               </button>
-              {info?.changelog && (
+              {log && (
                 <button className="link-btn" onClick={() => setShowLog(true)}>
                   Full version log
                 </button>
@@ -185,9 +192,7 @@ export default function UpdateGate({ children }) {
           </div>
         </Overlay>
       )}
-      {showLog && !quiet && info?.changelog && (
-        <VersionLogDialog log={info.changelog} current={info.release} currentLabel="New" onClose={() => setShowLog(false)} />
-      )}
+      {showLog && !quiet && log && <VersionLogDialog log={log} current={release} currentLabel="New" onClose={() => setShowLog(false)} />}
     </>
   );
 }

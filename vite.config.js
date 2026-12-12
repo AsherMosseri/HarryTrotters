@@ -4,6 +4,7 @@ import { execSync } from 'node:child_process';
 import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { CHANGELOG } from './src/changelog.js';
+import { publicLog } from './src/versionGate.js';
 
 // Each build has two ids, baked into the app and published in version.json
 // (with the version log), so open pages can tell what's been deployed:
@@ -35,12 +36,11 @@ const versionFile = {
       type: 'asset',
       fileName: 'version.json',
       // A plain update leaves out the version and its log, so even older
-      // pages show no version number or what's new.
-      source: JSON.stringify(
-        PLAIN
-          ? { version: BUILD_ID, code: CODE_ID, plain: true }
-          : { version: BUILD_ID, code: CODE_ID, release: CHANGELOG[0].version, changelog: CHANGELOG },
-      ),
+      // pages show no version number or what's new. Entries with a gate
+      // (gate: 'v4', the 4.0 entry before it launches) aren't in release or
+      // changelog, only in `gated`, which the app shows to people who have
+      // 4.0 (src/versionGate.js).
+      source: JSON.stringify(PLAIN ? { version: BUILD_ID, code: CODE_ID, plain: true } : { version: BUILD_ID, code: CODE_ID, ...publicLog(CHANGELOG) }),
     });
   },
 };

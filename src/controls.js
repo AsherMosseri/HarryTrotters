@@ -1,6 +1,9 @@
 import { createContext, useContext } from 'react';
 import { COMMANDS } from './commands.js';
 import { COIN_GROUPS } from '../functions/shared/commandRules.js';
+import { V4_COMMANDS, has4 } from '../functions/shared/v4.js';
+import { coinRules } from '../functions/shared/coins.js';
+import { REQUESTS_TO } from './config.js';
 
 // Asher's switches (settings/controls): tabs, channels, and features that are
 // off for everyone but him. Off means hidden everywhere in the app, old posts
@@ -76,13 +79,30 @@ export const LAB_LOG_MODES = [
 ];
 
 // What a component sees. Asher (unless he's previewing) is never switched off.
+// v4: 4.0 is on for this viewer (shared/v4.js has4: the owner, or everyone
+// once he launches it); rules: their coin rules; rulesFor(name): anyone's
+// (for a card or a ceiling about someone else).
 const ALL_ON = { exempt: true, isOn: () => true, tabOn: () => true, channelOn: () => true, labLog: 'required' };
-export const ControlsContext = createContext(ALL_ON);
+const NO_V4 = { v4: false, rules: coinRules(false), rulesFor: () => coinRules(false) };
+export const ControlsContext = createContext({ ...ALL_ON, ...NO_V4 });
 export const useControls = () => useContext(ControlsContext);
 export const useFeature = (id) => useContext(ControlsContext).isOn(id);
+// Is 4.0 on for me? (every 3.13–3.15 thing in the app asks this)
+export const useV4 = () => useContext(ControlsContext).v4 === true;
+// My coin rules, for the texts and checks that depend on them.
+export const useCoinRules = () => useContext(ControlsContext).rules || coinRules(false);
 
-export function makeControls(doc, exempt, legacyHiddenTabs = []) {
-  if (exempt) return { ...ALL_ON, doc: doc || {} };
+// The 4.0 part of the controls, from settings/controls and whether the viewer
+// is the owner (signed in as himself, not previewing).
+export function v4Of(doc, ownerHere) {
+  const live = doc?.v4Live === true;
+  const v4 = has4(doc, ownerHere);
+  return { v4, rules: coinRules(v4), rulesFor: (name) => coinRules(live || name === REQUESTS_TO) };
+}
+
+export function makeControls(doc, exempt, legacyHiddenTabs = [], ownerHere = exempt) {
+  const four = v4Of(doc, ownerHere);
+  if (exempt) return { ...ALL_ON, ...four, doc: doc || {} };
   const d = doc || {};
   const off = new Set(d.off || []);
   const tabs = new Set([...(d.tabsOff || []), ...legacyHiddenTabs]);
@@ -94,6 +114,7 @@ export function makeControls(doc, exempt, legacyHiddenTabs = []) {
     tabOn: (id) => !tabs.has(id),
     channelOn: (id) => !channels.has(id),
     labLog: d.labLog || 'required',
+    ...four,
   };
 }
 
@@ -108,9 +129,12 @@ export { COIN_GROUPS };
 // loansOff says that's the only reason, so /loan pay still runs (commands.js).
 // Pet battles (/battle) aren't a coin command here: with coins off they still
 // work, with no bets (the play function refuses a bet); they have their own switch.
+// Without 4.0 the board games, Parts Empire, /games and /tournament are off
+// too (shared/v4.js V4_COMMANDS): not listed, not suggested, not run.
 export function commandCfgFor(cfg = {}, controls, { loansOn = true } = {}) {
   const extra = COMMANDS.filter(
     (c) =>
+      (!controls.v4 && V4_COMMANDS.includes(c.name)) ||
       (c.name === 'poll' && !controls.isOn('polls')) ||
       (c.name === 'battle' ? !controls.isOn('petBattles') : COIN_GROUPS.includes(c.group) && !controls.isOn('coins')),
   ).map((c) => c.name);

@@ -62,7 +62,8 @@ import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
 import { endFor } from '../../functions/shared/autoshift.js';
 import { LabCheckLine, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
-import { CHANGELOG, VERSION, versionsSince } from '../changelog.js';
+import { CHANGELOG, VERSION } from '../changelog.js';
+import { isNewer, newSince, setHas4, visibleLog } from '../versionGate.js';
 import { setDraft } from '../drafts.js';
 import Inbox from './Inbox.jsx';
 import {
@@ -639,24 +640,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [seenVersion, setSeenVersion] = useLocalStorage('seen-version', null);
   // 3.0 is the big one: everyone sees its whole log the first time they're in the new app, even on a brand-new device.
   const [seenLog30, setSeenLog30] = useLocalStorage('seen-log-3.0', false);
-  const first30 = VERSION.startsWith('3.0') && !seenLog30;
   const [showLog, setShowLog] = useState(false);
-  useEffect(() => {
-    if (!welcomed && seenVersion !== VERSION) setSeenVersion(VERSION);
-  }, [welcomed, seenVersion, setSeenVersion]);
-  const whatsNew = !welcomed
-    ? null
-    : first30
-      ? CHANGELOG.filter((v) => v.version === '3.0' || v.version === VERSION)
-      : seenVersion && seenVersion !== VERSION
-        ? versionsSince(seenVersion)
-        : !seenVersion
-          ? versionsSince(null)
-          : null;
-  const seenNew = () => {
-    setSeenVersion(VERSION);
-    setSeenLog30(true);
-  };
   const [showHelp, setShowHelp] = useState(false);
   // The page on screen. Each launch starts on Today; a quiet reload (an update)
   // keeps the page you were on.
@@ -699,7 +683,32 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // as well. Controls itself, and that setting, stay in his menu either way.
   const ownerHere = actor.admin && actor.name === REQUESTS_TO;
   const exempt = ownerHere && !controlsDoc.applyToMe;
-  const controls = useMemo(() => makeControls(controlsDoc, exempt, settings.hiddenTabs), [controlsDoc, exempt, settings.hiddenTabs]);
+  const controls = useMemo(
+    () => makeControls(controlsDoc, exempt, settings.hiddenTabs, ownerHere),
+    [controlsDoc, exempt, settings.hiddenTabs, ownerHere],
+  );
+  // 4.0 in the version log (versionGate.js): what's new, the log and the
+  // Update now prompt skip it until it's on for you.
+  const four = controls.v4 === true;
+  useEffect(() => setHas4(four), [four]);
+  const myLog = useMemo(() => visibleLog(CHANGELOG, four), [four]);
+  const top = myLog[0]?.version || VERSION;
+  const first30 = top.startsWith('3.0') && !seenLog30;
+  useEffect(() => {
+    if (!welcomed && isNewer(top, seenVersion)) setSeenVersion(top);
+  }, [welcomed, seenVersion, setSeenVersion, top]);
+  const whatsNew = !welcomed
+    ? null
+    : first30
+      ? myLog.filter((v) => v.version === '3.0' || v.version === top)
+      : (() => {
+          const list = newSince(CHANGELOG, seenVersion, four);
+          return list.length ? list : null;
+        })();
+  const seenNew = () => {
+    if (isNewer(top, seenVersion)) setSeenVersion(top);
+    setSeenLog30(true);
+  };
   // Tabs: Asher turns tabs off for everyone else (controls.tabsOff, and the
   // older settings.hiddenTabs); each person orders their own (profile.tabOrder).
   const allViews = VIEWS.filter(([id]) => (id !== 'robot' || showRobot) && (id !== 'market' || controls.isOn('coins')));
@@ -3657,7 +3666,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 )}
                 {showLog && (
                   <VersionLogDialog
-                    current={VERSION}
+                    current={top}
+                    log={myLog}
                     onClose={() => {
                       setShowLog(false);
                       goBack('log');

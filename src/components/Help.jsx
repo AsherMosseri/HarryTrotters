@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { REQUESTS_TO, TEAM_NAME } from '../config.js';
 import { useControls } from '../controls.js';
-import { CHANGELOG, VERSION } from '../changelog.js';
+import { getHas4, topVersion, visibleLog } from '../versionGate.js';
+import { CHANGELOG } from '../changelog.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { checkForUpdate } from './UpdateGate.jsx';
 import { useEscape } from '../util.js';
@@ -364,7 +365,7 @@ export function UpdateCheck() {
         {state === 'checking' ? 'Checking…' : 'Check for updates'}
       </button>
       <span className="muted small" role="status">
-        {state?.status === 'latest' && `You’re on the newest version (${state.release || VERSION}).`}
+        {state?.status === 'latest' && `You’re on the newest version (${state.release || topVersion(CHANGELOG, getHas4())}).`}
         {state?.status === 'new' && `Version ${state.release} is ready.`}
         {state?.status === 'offline' && 'Couldn’t check. Are you online?'}
       </span>
@@ -395,10 +396,38 @@ const LINE_FEATURES = [
   [/^Custom… in that menu/, 'themes'],
   [/^Team emoji:/, 'teamEmoji'],
 ];
-const helpShows = (line, controls) => LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id));
+// 4.0 (3.13–3.15) in Help: only for people who have it (src/controls.js
+// useV4). Lines about something that came with it are hidden; lines it
+// changed read as they did before (the coin rules from before 4.0: a
+// googol, pay that grows with your balance, no candy, no overfeeding).
+const V4_LINES = [
+  /^Lab check-in shifts:/,
+  /^Lab location check:/,
+  /^Shift notifications \(bottom/,
+  /^Goals:/,
+  /^Candy shop/,
+  /^Bet limits:/,
+  /^This week’s casino board/,
+  /^Games in #arcade, board games:/,
+  /^Board game rules in short/,
+  /^Parts Empire:/,
+  /^Tournaments: team management can start one/,
+  /^Shifts: a Yes on the lab check-in starts/,
+  /^Lab location \(Shifts tab\)/,
+];
+const BEFORE_V4 = [
+  [/^Extra round pets, only on your screen/, 'Extra round pets, only on your screen: when one of your pets is full, the Food shop (and Pet items) has Extra helping, which is free. Each one makes your pet rounder on your screen, with no limit, until it fills the whole screen; feeding a full pet anyway does it too. Nobody else sees it (they see your pet the usual way), and it doesn’t change food, fun, level or coins. It’s kept on this device only, goes back down by itself over a few days, and Slim down puts it back to normal right away (in the town, on your pet’s card and in the Food shop). A huge pet never gets in the way: taps go through it, and the big view closes with any tap.'],
+  [/^Jackson coins: 15 for each task/, 'Jackson coins: 15 for each task you were given that gets done (when someone else made it; up to 5 tasks a day) and 4 an hour at the lab (1 for every full 15 minutes, added up per day; time before 3.0 earned 5 an hour), up to 10 hours a day. Games, trivia, and /daily pay up to 20 a day together, plus lab bingo, streak milestones, and the daily question. Pay grows with your balance: each earning (tasks, lab time, /work, prizes, bingo, streaks, hidden coins) pays its normal amount or about 0.01% of your balance (its lowest in the last day), whichever is more. Now and then a little coin hides somewhere in the app: tap it to pick it up (up to 5 a day). Your balance, history, Send, and the leaderboard are in your menu; spend them in the Market. Coins go up to a googol (1 followed by 100 zeros); past about 9 quadrillion the biggest numbers are rounded. Amounts can be typed short: 2k, 5m, 3b, 1t, 5qa, 2qi, 1sx, 1sp, 1oc, 1no, 1dc, and on up every -illion (1ud, 1dd, 1td, 1qad, 1qid, 1sxd, 1spd, 1ocd, 1nod, 1vg, 1uvg, 1dvg, 1tvg, 1qavg, 1qivg, 1sxvg, 1spvg, 1ocvg, 1novg, 1tg, 1utg, 1dtg), or 2.5e40, or googol. If a number ever looks wrong, open Compare with the server at the bottom of History: it shows what the server counts next to what this app shows, and says where they differ.'],
+  [/^Market: see the candy owed/, 'Market: add perks (or pick from the ideas), approve or decline purchases, and start tournaments (the entry takes short amounts like 2.5k). Cancelling one refunds every entry, and can delete it from the list too; finished ones can be deleted. In a tournament’s results you can void anyone’s result, and Clear or Void runs that need a check.'],
+];
+const helpLine = (line, four) => (four ? line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line);
+const helpShows = (line, controls) =>
+  LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) && (controls.v4 || !V4_LINES.some((re) => re.test(line)));
 
 export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequests }) {
   const controls = useControls();
+  // The version log as this person sees it (no 4.0 until it's on for them).
+  const newest = visibleLog(CHANGELOG, controls.v4 === true)[0];
   useEffect(() => {
     const esc = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', esc);
@@ -417,7 +446,7 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
           </div>
           <button className="version-chip" onClick={onVersionLog}>
             <span>
-              Version <b>{VERSION}</b> · {CHANGELOG[0].title}
+              Version <b>{newest?.version}</b> · {newest?.title}
             </span>
             <span className="link-btn">Version log →</span>
           </button>
@@ -444,7 +473,7 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
                     {items
                       .filter((t) => helpShows(t, controls))
                       .map((t) => (
-                        <li key={t}>{t}</li>
+                        <li key={t}>{helpLine(t, controls.v4)}</li>
                       ))}
                   </ul>
                 </details>
@@ -455,7 +484,7 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
                 <summary>Team management only</summary>
                 <ul>
                   {MANAGER_TIPS.filter((t) => helpShows(t, controls)).map((t) => (
-                    <li key={t}>{t}</li>
+                    <li key={t}>{helpLine(t, controls.v4)}</li>
                   ))}
                 </ul>
               </details>

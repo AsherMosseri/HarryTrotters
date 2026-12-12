@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHANGELOG } from '../changelog.js';
+import { getHas4, visibleLog } from '../versionGate.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { RequestBox } from './Requests.jsx';
 
@@ -58,7 +59,7 @@ function VersionBlock({ v, open, onToggle, current, currentLabel }) {
 }
 
 // Every version, newest first. `log` can be a newer one (from version.json).
-export function VersionLogDialog({ log = CHANGELOG, current, currentLabel = 'Current', onClose }) {
+export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), current, currentLabel = 'Current', onClose }) {
   useEscape(onClose);
   const [open, setOpen] = useState(() => new Set([log[0]?.version]));
   const toggle = (ver) => setOpen((s) => (s.has(ver) ? new Set([...s].filter((x) => x !== ver)) : new Set([...s, ver])));
