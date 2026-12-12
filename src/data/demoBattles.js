@@ -7,7 +7,7 @@
 // (functions/shared/battles.js, through arcade.js in demoStore's play).
 import { personId } from './diff.js';
 import * as battles from '../../functions/shared/battles.js';
-import { levelOf, petXp, petsIn } from '../../functions/shared/pets.js';
+import { levelOf, totalXp, petsIn } from '../../functions/shared/pets.js';
 
 const DAY = 86400000;
 
@@ -15,7 +15,7 @@ export function demoBattles({ get, commit, play }) {
   const S = () => get();
   const docOf = (name) => (S().pets || []).find((p) => p.person === name) || null;
   const withLevels = (name, now) =>
-    petsIn(docOf(name)).map((pet) => ({ pet, level: levelOf(petXp(name, S().shifts || [], Number(pet.adoptedAt) || 0, now)).level }));
+    petsIn(docOf(name)).map((pet) => ({ pet, level: levelOf(totalXp(name, pet, S().shifts || [], now)).level }));
 
   // The server's battleContext: the person asked (on the team, coins, pets),
   // my pets, and whether a battle of mine is already waiting.

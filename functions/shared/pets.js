@@ -1,10 +1,11 @@
 // Pets (H3) and the team mascot. Everything here is plain math on the team's
 // data, the same in the app, demo mode and on the server:
 //
-// - A pet grows (levels) only with its owner's lab time since adoption:
-//   every full 15 minutes of a day's lab time (overlaps once, 10 h a day at
-//   most, like coins) plus a little extra for each school day at the lab.
-//   Coins never buy levels.
+// - A pet grows (levels) with XP: its owner's lab time since adoption
+//   (every full 15 minutes of a day's lab time, overlaps once, 10 h a day at
+//   most, like coins, plus a little extra for each school day at the lab),
+//   and since 3.12 also pet games and feeding (shared/petxp.js; the server
+//   keeps that part on the pet as xpEarned). Coins never buy levels.
 // - It has two needs, food and fun (0–100), that slowly run down. Pet items
 //   from the market fill them; the server records each one on the pet's doc
 //   (pets/{personId}, written only by the server), so a phone can't fake them.
@@ -147,6 +148,15 @@ export function petXp(person, shifts = [], adoptedAt = 0, now = Date.now()) {
 export const MAX_LEVEL = 100;
 export const CURVE_BEND = 10;
 export const XP_PER_LEVEL = 60;
+// What a pet earned from games and feeding (3.12, shared/petxp.js), kept on
+// the pet by the server; anything odd reads as 0.
+export const XP_MAX = 1e7;
+export function earnedXp(pet) {
+  const n = pet?.xpEarned;
+  return Number.isFinite(n) && n > 0 ? Math.min(XP_MAX, Math.floor(n)) : 0;
+}
+// A pet's whole XP: lab time since it came to its owner, plus what it earned.
+export const totalXp = (person, pet, shifts = [], now = Date.now()) => petXp(person, shifts, pet?.adoptedAt || 0, now) + earnedXp(pet);
 export const xpFor = (level) => (level <= CURVE_BEND ? 6 * (level - 1) ** 2 : xpFor(CURVE_BEND) + (level - CURVE_BEND) * XP_PER_LEVEL);
 export function levelOf(xp) {
   const x = Math.max(0, Number(xp) || 0);
@@ -182,14 +192,16 @@ export function petState(pet, { shifts = [], now = Date.now() } = {}) {
   const food = needNow(pet, 'food', now);
   const fun = needNow(pet, 'fun', now);
   const away = schoolDaysAway(person, shifts, pet.adoptedAt, now);
-  const lv = levelOf(petXp(person, shifts, pet.adoptedAt || 0, now));
+  const lab = petXp(person, shifts, pet.adoptedAt || 0, now);
+  const earned = earnedXp(pet);
+  const lv = levelOf(lab + earned);
   const score = Math.round((Math.min(food, 100) + fun) / 2 - Math.max(0, away - 2) * 15);
   const mood = score >= 60 ? 'happy' : score >= 30 ? 'ok' : 'sad';
   const needs = [];
   if (food < 30) needs.push('hungry');
   if (fun < 30) needs.push('bored');
   if (away >= 3) needs.push('misses you');
-  return { ...lv, stage: stageOf(lv.level), food, fun, away, score, mood, needs, chubby: chubbyOf(food) };
+  return { ...lv, labXp: lab, earnedXp: earned, stage: stageOf(lv.level), food, fun, away, score, mood, needs, chubby: chubbyOf(food) };
 }
 
 // "Biscuit is hungry and bored", "Biscuit misses you", for the profile.
@@ -481,7 +493,8 @@ export function mergePetDocs(person, docs) {
       else {
         const later = lastCare(p) > lastCare(had) ? p : had;
         const photo = had.photoAsPet === true || p.photoAsPet === true;
-        byBorn.set(k, { ...later, cared: Math.max(had.cared || 0, p.cared || 0), ...(photo && { photoAsPet: true }) });
+        const xp = Math.max(earnedXp(had), earnedXp(p));
+        byBorn.set(k, { ...later, cared: Math.max(had.cared || 0, p.cared || 0), ...(photo && { photoAsPet: true }), ...(xp && { xpEarned: xp }) });
       }
     }
   const list = [...byBorn.values()].map((p, i) => [p, i]).sort((a, b) => bornKey(a[0]) - bornKey(b[0]) || a[1] - b[1]);
@@ -509,7 +522,7 @@ export const newPet = (species, name, now) => ({
   gear: emptyGear(),
   babyBorn: false,
 });
-const levelAt = (pet, shifts, now) => levelOf(petXp(pet.person, shifts, pet.adoptedAt || 0, now)).level;
+const levelAt = (pet, shifts, now) => levelOf(totalXp(pet.person, pet, shifts, now)).level;
 
 // Why a pet can't have its baby yet, or null. levels: [{ name, level }] for
 // every pet its owner has (the baby needs room, like any new pet).
@@ -619,10 +632,11 @@ export function giftAccept(gift, { me, doc, giverDoc, giver, shifts = [], now = 
   if (j < 0) return { ...note(`${gift.pet?.name || 'That pet'} isn’t with ${first(giver)} anymore.`), status: 'void' };
   const { person: _p, ...kept } = theirs[j];
   // It keeps its name, needs and whether it had a baby; its level starts over
-  // with the new owner's lab time, and its gear was for the level it had.
+  // with the new owner's lab time (and the XP it earned from games and
+  // feeding stays behind too, 3.12), and its gear was for the level it had.
   // The giver's photo was of their real pet, so it doesn't come along.
   // Its neglect clock (shared/petdeath.js) was its old owner's; it starts fresh.
-  const { photoAsPet: _photo, neglect: _neglect, ...pet0 } = kept;
+  const { photoAsPet: _photo, neglect: _neglect, xpEarned: _xp, ...pet0 } = kept;
   const pet = { ...pet0, adoptedAt: Math.max(now, ...list.map((p) => (p.adoptedAt || 0) + 1)), gear: emptyGear(), cared: 0, inChat: true };
   return { ok: true, doc: docOf(me, [...list, pet]), giverDoc: docOf(giver, theirs.filter((_, k) => k !== j)), pet };
 }

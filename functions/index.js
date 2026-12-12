@@ -64,7 +64,7 @@ import { coinCheckFunctions } from './coincheck.js';
 import { disputeFunctions } from './disputes.js';
 import * as challenge from './shared/challenge.js';
 import * as battles from './shared/battles.js';
-import { levelOf, petXp, petsIn } from './shared/pets.js';
+import { levelOf, totalXp, petsIn } from './shared/pets.js';
 import { petEventFunctions } from './petevents.js';
 import { petDeathFunctions } from './petdeath.js';
 import { lifeFunctions } from './life.js';
@@ -1655,10 +1655,10 @@ async function petsDocOf(tx, name, data) {
   return null;
 }
 // Each of a person's pets, alive and with them now, with its level (from
-// their lab time, the same as their pet cards). Pets that died are no longer
+// its XP: lab time plus games and feeding, the same as their pet cards). Pets that died are no longer
 // in the doc (petdeath.js moves them to petMemorials), so they can't battle.
 const petsWithLevels = (doc, owner, data, now) =>
-  petsIn(doc).map((pet) => ({ pet, level: levelOf(petXp(owner, data.shifts, Number(pet.adoptedAt) || 0, now)).level }));
+  petsIn(doc).map((pet) => ({ pet, level: levelOf(totalXp(owner, pet, data.shifts, now)).level }));
 
 // What /battle needs that the person's own data doesn't say: the person they
 // asked (on the team, their coins, their pets), your pets, and whether a

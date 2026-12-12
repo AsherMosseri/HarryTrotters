@@ -5,32 +5,48 @@
 // for each difficulty and for Infinite (with the run's time, and its track).
 // The games run on the phone, so this only keeps scores sane
 // (shared/petgames.js: whole numbers in range, possible times, levels in
-// order) and writes a new best. Nothing here pays coins or changes a pet.
+// order) and writes a new best. Nothing here pays coins.
+// 3.12: a finished game sent with its run id (run) also pays the person's
+// first pet some XP (shared/petxp.js), in the same transaction: a little for
+// any game, more on harder difficulties and for a new best, up to the day's
+// cap, and a run id seen before pays nothing. A best sent without a run id
+// (the app catching up after playing offline) pays no XP.
 
 import { cleanScore, scoreAfter } from './shared/petgames.js';
+import { petsIn } from './shared/pets.js';
+import { cleanRun, gameXp, withXp, xpPay } from './shared/petxp.js';
 
 export function petGames({ db, personId }) {
-  // A person's doc, under any name they've gone by.
-  async function docOf(tx, aliases) {
+  // A person's doc in a collection, under any name they've gone by.
+  async function docIn(tx, col, aliases) {
     for (const n of aliases) {
-      const ref = db.doc(`petGames/${personId(n)}`);
+      const ref = db.doc(`${col}/${personId(n)}`);
       const snap = await tx.get(ref);
       if (snap.exists) return { ref, data: snap.data() };
     }
-    return { ref: db.doc(`petGames/${personId(aliases[0])}`), data: null };
+    return { ref: db.doc(`${col}/${personId(aliases[0])}`), data: null };
   }
 
-  // ctx: the caller (me, aliases). Returns { ok, better } or { note }.
+  // ctx: the caller (me, aliases). Returns { ok, better, xp, xpPet, xpCapped? } or { note }.
   return async function run({ me, aliases }, input) {
     const score = cleanScore(input);
     if (score.note) return score;
+    const runId = cleanRun(input?.run);
     const now = Date.now();
     return db.runTransaction(async (tx) => {
-      const mine = await docOf(tx, aliases);
+      // Reads first (a transaction reads before it writes).
+      const mine = await docIn(tx, 'petGames', aliases);
+      const pets = runId ? await docIn(tx, 'pets', aliases) : null;
+      const ledger = runId ? await docIn(tx, 'petXp', aliases) : null;
       const r = scoreAfter(mine.data, score, { me, now });
       if (r.note) return r;
       if (r.better) tx.set(mine.ref, r.doc);
-      return { ok: true, better: r.better };
+      const lead = pets?.data ? petsIn(pets.data)[0] : null;
+      if (!lead) return { ok: true, better: r.better, xp: 0 };
+      const pay = xpPay(ledger.data, 'games', gameXp(score, r.better), { now, run: runId });
+      if (pay.ledger) tx.set(ledger.ref, { ...pay.ledger, person: me, at: now });
+      if (pay.xp > 0) tx.set(pets.ref, withXp({ ...pets.data, person: me }, 0, pay.xp));
+      return { ok: true, better: r.better, xp: pay.xp, xpPet: lead.name || '', ...(pay.capped && { xpCapped: true }), ...(pay.dup && { dup: true }) };
     });
   };
 }

@@ -31,6 +31,7 @@ import { logger } from 'firebase-functions';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import * as market from './shared/market.js';
 import { petsIn, withPet } from './shared/pets.js';
+import { feedXp, withXp, xpPay } from './shared/petxp.js';
 import { unitePets } from './petsUnite.js';
 import { petFamily } from './petfamily.js';
 import { petPhotos } from './petphotos.js';
@@ -93,6 +94,17 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     return { ref: db.doc(`pets/${personId(aliases[0])}`), snap: null };
   }
 
+  // A person's pet XP doc for the day (petXp/{personId}, shared/petxp.js),
+  // under any name they've gone by.
+  async function xpLedger(tx, aliases) {
+    for (const n of aliases) {
+      const ref = db.doc(`petXp/${personId(n)}`);
+      const snap = await tx.get(ref);
+      if (snap.exists) return { ref, data: snap.data() };
+    }
+    return { ref: db.doc(`petXp/${personId(aliases[0])}`), data: null };
+  }
+
   // Turning your own chat extra off or back on (3.2.7): buy({ action:
   // 'extraSwitch', id, on }). No coins move, so it works even with coins off
   // or a loan overdue. Only the buyer (under any name they've gone by), and
@@ -134,6 +146,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
       // Which of your pets (the first, unless the app says which one).
       const pets = pet?.snap ? petsIn(pet.snap.data()) : [];
       const at = req.data?.born == null ? 0 : pets.findIndex((p) => p.adoptedAt === Number(req.data.born));
+      // Its XP for today (3.12: a pet item pays the pet fed some XP, up to a daily cap).
+      const ledger = kind === 'pet' ? await xpLedger(tx, aliases) : null;
       const perkSnap = kind === 'perk' ? await tx.get(db.doc(`perks/${id}`)) : null;
       const bought = kind === 'pet' ? null : await tx.get(db.collection('purchases').where('item', '==', item));
       const { balance } = await freshCoins(me, myBank, data);
@@ -158,9 +172,17 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         purchaseId = ref.id;
         tx.set(ref, r.purchase);
       }
-      // The whole doc again (it was read in this transaction), with the one pet fed.
-      if (r.pet) tx.set(pet.ref, withPet({ ...pet.snap.data(), person: me }, at, { ...r.pet, cared: (pets[at].cared || 0) + 1, caredAt: now }));
-      return { ok: true, price: r.price, purchase: r.purchase ? { id: purchaseId, ...r.purchase } : null, pet: r.pet || null };
+      // The whole doc again (it was read in this transaction), with the one pet
+      // fed, and the XP that pays (the same write; XP never touches coins).
+      let xp = null;
+      if (r.pet) {
+        const pay = xpPay(ledger.data, 'feed', feedXp(id), { now });
+        const fed = withPet({ ...pet.snap.data(), person: me }, at, { ...r.pet, cared: (pets[at].cared || 0) + 1, caredAt: now });
+        tx.set(pet.ref, withXp(fed, at, pay.xp));
+        if (pay.ledger) tx.set(ledger.ref, { ...pay.ledger, person: me, at: now });
+        xp = { xp: pay.xp, xpPet: pets[at].name || '', ...(pay.capped && { xpCapped: true }) };
+      }
+      return { ok: true, price: r.price, purchase: r.purchase ? { id: purchaseId, ...r.purchase } : null, pet: r.pet || null, ...xp };
     });
     // A perk: tell team management (after the sale, outside the transaction).
     if (result.ok && result.purchase?.kind === 'perk') {

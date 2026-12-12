@@ -27,7 +27,7 @@
 //   off     pet death was off for the owner at the last check
 // Nothing here touches coins.
 
-import { DECAY, levelOf, petXp, stageOf, cleanGear } from './pets.js';
+import { DECAY, levelOf, totalXp, stageOf, cleanGear } from './pets.js';
 import { sameName } from './team.js';
 
 export const NEGLECT_DAYS = 7;
@@ -149,7 +149,7 @@ export const memorialId = (docId, pet) => `${docId}-${Number(pet?.adoptedAt) || 
 //   person: its owner's current name; shifts: under current names (its level)
 //   photo: the approved photo when it showed as the pet ({ url, w, h }), or null
 export function memorialOf(pet, { id, person, shifts = [], now = Date.now(), photo = null }) {
-  const level = levelOf(petXp(person, shifts, pet.adoptedAt || 0, now)).level;
+  const level = levelOf(totalXp(person, pet, shifts, now)).level;
   return {
     id,
     person,

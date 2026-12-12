@@ -34,6 +34,7 @@ import { asksOn, scheduledCheckinFields } from '../../functions/shared/checkin.j
 import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
+import { cleanRun, feedXp, gameXp, withXp, xpPay } from '../../functions/shared/petxp.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
@@ -2096,6 +2097,9 @@ export const demoStore = {
   // fn: 'buy' | 'joinTournament' | 'marketManage' | 'pet'. balanceOf: the
   // person's coins from the app's wallet (the server reads them fresh).
   async market(fn, data = {}, actor, { balanceOf, coinsOff = false }) {
+    // The demo's petXp docs (functions/shared/petxp.js): each person's XP paid today and the runs paid.
+    const demoXpDoc = (n) => (state.petXp || []).find((d) => d.person === n) || null;
+    const putXpDoc = (n, ledger, at) => (state.petXp = [...(state.petXp || []).filter((d) => d.person !== n), { id: personId(n), ...ledger, person: n, at }]);
     const me = actor.name;
     const now = Date.now();
     const note = (title, body = '') => ({ note: { title, body } });
@@ -2155,14 +2159,20 @@ export const demoStore = {
             ...(state.inbox || []),
           ];
       }
-      if (r.pet)
+      // The pet fed gets some XP (3.12, functions/market.js does the same), up to the day's cap.
+      let xp = null;
+      if (r.pet) {
+        const pay = xpPay(demoXpDoc(me), 'feed', feedXp(id), { now });
+        if (pay.ledger) putXpDoc(me, pay.ledger, now);
         state.pets = state.pets.map((p) => {
           if (p.person !== me) return p;
           const list = petsIn(p);
           const at = data.born == null ? 0 : list.findIndex((x) => x.adoptedAt === Number(data.born));
-          return { ...withPet(p, at, { ...r.pet, cared: (list[at].cared || 0) + 1, caredAt: now }), id: p.id };
+          xp = { xp: pay.xp, xpPet: list[at].name || '', ...(pay.capped && { xpCapped: true }) };
+          return { ...withXp(withPet(p, at, { ...r.pet, cared: (list[at].cared || 0) + 1, caredAt: now }), at, pay.xp), id: p.id };
         });
-      return done({ ok: true, price: r.price, purchase, pet: r.pet || null });
+      }
+      return done({ ok: true, price: r.price, purchase, pet: r.pet || null, ...xp });
     }
 
     if (fn === 'joinTournament') {
@@ -2256,7 +2266,14 @@ export const demoStore = {
       const r = scoreAfter(had, score, { me, now });
       if (r.note) return r;
       if (r.better) state.petGames = [...list.filter((d) => d.person !== me), { id: personId(me), ...r.doc }];
-      return done({ ok: true, better: r.better });
+      // 3.12: a finished game (with its run id) pays the first pet some XP, once per run.
+      const runId = cleanRun(data.run);
+      const lead = runId ? petsIn(myPet())[0] : null;
+      if (!lead) return done({ ok: true, better: r.better, xp: 0 });
+      const pay = xpPay(demoXpDoc(me), 'games', gameXp(score, r.better), { now, run: runId });
+      if (pay.ledger) putXpDoc(me, pay.ledger, now);
+      if (pay.xp > 0) state.pets = state.pets.map((p) => (p.person === me ? { ...withXp(p, 0, pay.xp), id: p.id } : p));
+      return done({ ok: true, better: r.better, xp: pay.xp, xpPet: lead.name || '', ...(pay.capped && { xpCapped: true }), ...(pay.dup && { dup: true }) });
     }
 
     if (fn === 'pet') {

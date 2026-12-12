@@ -247,6 +247,13 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if false;
     }
+    // Pet XP (3.12, functions/shared/petxp.js): each person's XP from games
+    // and feeding today and the game runs already paid. The XP itself is on
+    // each pet (pets/{id}, xpEarned). Only the server writes either.
+    match /petXp/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
     // Pet battle records (3.3): each person's pets' wins, losses and draws,
     // written only by the play function when a battle ends. The battles
     // themselves are game cards in #arcade (gameSecrets keeps the picks).
