@@ -4,6 +4,20 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.13.0',
+    date: '2026-12-12',
+    title: 'Auto shifts',
+    items: [
+      'A Yes on the lab check-in now starts your shift by itself when lunch or after school starts (middle school lunch 11:50, high school lunch 12:50, after school 3:35) and ends it when that time is over.',
+      'End it early, stay up to 20 minutes later, or tap Not going after all.',
+      'When a shift starts you may be asked to check in at the lab: the app checks once that you’re there. Only the distance is kept, never where you are.',
+      'You can turn off shift notifications at the bottom of the Shifts tab. They still show in your inbox.',
+      'Food is always for sale now. Feeding a full pet makes it rounder for a few days.',
+      'New pet: a chubby pink pig.',
+      'A photo of your second pet now always goes to that pet, and shows next to it on its card and in Pet City.',
+    ],
+  },
+  {
     version: '3.12.0',
     date: '2026-12-12',
     title: 'Pet XP and display names',
