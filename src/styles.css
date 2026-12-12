@@ -1759,8 +1759,11 @@ h3.md-h { font-size: 16.5px; }
 .labcheck-line.busy { color: var(--muted); }
 .labcheck-card .labcheck-line { margin-top: 4px; }
 .pit-labcheck { margin-top: 10px; max-width: 520px; }
-.pit-labcheck .labcheck-line { background: #fff; color: #14284b; border-color: rgb(255 255 255 / 40%); }
-.pit-labcheck .labcheck-line.ok { color: #15803d; }
+/* On Today's navy card (navy in both themes): glass like its buttons. */
+.pit-labcheck .labcheck-line { background: rgb(255 255 255 / 8%); color: #fff; border-color: rgb(255 255 255 / 24%); }
+.pit-labcheck .labcheck-line.ok { color: #86efac; border-color: rgb(134 239 172 / 45%); }
+.pit-labcheck .labcheck-line.bad { border-color: rgb(251 191 36 / 55%); }
+.pit-labcheck .labcheck-line .btn { background: #fff; color: #14284b; border-color: #fff; }
 .shift-notes-toggle { display: flex; gap: 10px; align-items: flex-start; margin: 4px 2px 24px; font-size: 14px; cursor: pointer; }
 .shift-notes-toggle input { margin-top: 3px; }
 .checkin-slot-label { display: flex; flex-direction: column; gap: 2px; }
@@ -1768,7 +1771,7 @@ h3.md-h { font-size: 16.5px; }
 .checkin-auto-note { margin: 2px 0 8px; color: var(--muted); }
 .ci-times { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ci-time-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 6px; align-items: center; }
-.ci-time-row .input { width: auto; min-width: 0; max-width: 120px; }
+.ci-time-row .input { width: auto; min-width: 0; max-width: 136px; padding-left: 8px; padding-right: 6px; }
 .labspot-dialog { max-width: 480px; }
 .labspot-status { margin: 4px 0 10px; }
 .labspot-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }

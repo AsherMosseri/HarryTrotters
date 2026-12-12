@@ -1348,24 +1348,25 @@ const DRAW = {
   // piglet has smaller ears (and, like every baby, a bigger head).
   pig({ c, id, mood, detail, ek, L, stage }) {
     const baby = stage === 'baby';
-    const tilt = mood === 'sad' ? -16 : mood === 'happy' ? 5 : 0;
-    const es = baby ? 0.82 : 1;
-    // The left ear; the right one is the same, mirrored. Drawn behind the head.
+    const tilt = mood === 'sad' ? -14 : mood === 'happy' ? 4 : 0;
+    const es = baby ? 0.84 : 1;
+    // The left ear; the right one is the same, mirrored. Drawn behind the
+    // head, with its tip folded forward (floppy, not pointy like a cat's).
     const ear = (s) => (
       <g transform={`${s > 0 ? 'translate(64 0) scale(-1 1) ' : ''}rotate(${tilt} 21 18) translate(21 18) scale(${es}) translate(-21 -18)`}>
-        <path d="M16.2 22.4 Q12.2 13.4 14.4 9.4 Q21.6 10.2 27.4 16.4 Z" fill={`url(#${id}b)`} {...L} />
-        <path d="M17.8 19.8 Q15.8 14.2 16.6 11.8 Q21 12.6 24.2 16.2 Z" fill={c.inner} opacity="0.8" />
-        {detail && <path d="M14.4 9.4 Q15.2 12.6 18.2 13.6" stroke={c.line} strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.6" />}
+        <path d="M16.4 22 C13.4 17.6 12.4 13.4 13.4 10.6 C17.6 10.8 23.6 13.2 27.2 16.4 Z" fill={`url(#${id}b)`} {...L} />
+        <path d="M17.8 19.6 C16 16.4 15.6 14 16 12.6 C19 13.2 22.2 14.8 24.4 16.6 Z" fill={c.inner} opacity="0.8" />
+        <path d="M13.4 10.6 C14.6 14 17.2 16 20.8 16.4 C19.4 13.4 16.8 11.2 13.4 10.6 Z" fill={c.shade} {...L} />
       </g>
     );
     const trotter = (x) => (
       <>
-        <path d={`M${x - 3} 53.4 h6 v4.4 q0 2 -3 2 q-3 0 -3 -2 Z`} fill={`url(#${id}b)`} {...L} />
-        <path d={`M${x - 3} 57.6 q0 2.2 3 2.2 q3 0 3 -2.2 Z`} fill={c.hoof} stroke={c.hoofLine} strokeWidth={detail ? 0.8 : 1.2} strokeLinejoin="round" />
+        <path d={`M${x - 3.2} 53.6 h6.4 v4.2 q0 2 -3.2 2 q-3.2 0 -3.2 -2 Z`} fill={`url(#${id}b)`} {...L} />
+        <path d={`M${x - 3.2} 57.6 q0 2.2 3.2 2.2 q3.2 0 3.2 -2.2 Z`} fill={c.hoof} stroke={c.hoofLine} strokeWidth={detail ? 0.8 : 1.2} strokeLinejoin="round" />
         {detail && <path d={`M${x} 57.8 v1.9`} stroke={c.hoofLine} strokeWidth="0.8" strokeLinecap="round" />}
       </>
     );
-    const tail = 'M47.6 47.2 C52.6 47.8 55.4 44.6 54.2 42 C53 39.8 49.8 40.8 50.6 43 C51.4 45 55.4 44.6 57 41.6';
+    const tail = 'M49.4 46.8 C54 47.4 56.6 44.4 55.4 41.8 C54.2 39.6 51 40.6 51.8 42.8 C52.6 44.8 56.6 44.4 58.2 41.4';
     return {
       back: (
         <>
@@ -1374,31 +1375,32 @@ const DRAW = {
             <path d={tail} stroke={c.body} strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </g>
           {/* the back legs, peeking out at the sides */}
-          <ellipse cx="16.8" cy="55.4" rx="3.6" ry="3.4" fill={c.shade} {...L} />
-          <ellipse cx="47.2" cy="55.4" rx="3.6" ry="3.4" fill={c.shade} {...L} />
+          <ellipse cx="15.4" cy="55.2" rx="3.8" ry="3.6" fill={c.shade} {...L} />
+          <ellipse cx="48.6" cy="55.2" rx="3.8" ry="3.6" fill={c.shade} {...L} />
         </>
       ),
       body: (
         <>
-          <ellipse cx="32" cy="46.4" rx="18.4" ry="11" fill={`url(#${id}b)`} {...L} />
-          <ellipse cx="32" cy="48.8" rx="11.2" ry="7.2" fill={`url(#${id}f)`} />
-          {detail && <path d="M29.6 50.6 q2.4 1.2 4.8 0" stroke={c.dark} strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.5" />}
-          {trotter(24.6)}
-          {trotter(39.4)}
+          {/* A round barrel of a pig, wider than any other pet. */}
+          <ellipse cx="32" cy="46.2" rx="19.6" ry="11.8" fill={`url(#${id}b)`} {...L} />
+          <ellipse cx="32" cy="48.8" rx="12.6" ry="7.8" fill={`url(#${id}f)`} />
+          {detail && <path d="M27.4 52.4 q4.6 2 9.2 0" stroke={c.dark} strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.45" />}
+          {trotter(24.4)}
+          {trotter(39.6)}
         </>
       ),
       head: (
         <>
           {ear(-1)}
           <g className="pet-ear">{ear(1)}</g>
-          <ellipse cx="32" cy="29" rx="17.8" ry="14.4" fill={`url(#${id}b)`} {...L} />
-          <Gloss id={id} cx={24} cy={19.8} rx={7.6} ry={3.4} />
-          {detail && <Blush y={31.4} dx={12.8} rx={3.2} ry={2.1} o={0.55} />}
+          <ellipse cx="32" cy="29.2" rx="18.6" ry="14.2" fill={`url(#${id}b)`} {...L} />
+          <Gloss id={id} cx={24} cy={20} rx={7.8} ry={3.4} />
+          {detail && <Blush y={31.8} dx={13.2} rx={3.6} ry={2.3} o={0.55} />}
           <Eyes mood={mood} xs={[24.2, 39.8]} y={25.8} r={2.5} ek={ek} brow={c.dark} detail={detail} browGap={1.8} />
-          <ellipse cx="32" cy="32.4" rx="6.9" ry="4.7" fill={c.nose} stroke={c.line} strokeWidth={detail ? 1.1 : 1.5} />
-          {detail && <ellipse cx="30" cy="30.4" rx="2.6" ry="1" fill="#fff" opacity="0.45" />}
-          <ellipse cx="29.4" cy="32.7" rx="1.3" ry="2" fill={c.nostril} />
-          <ellipse cx="34.6" cy="32.7" rx="1.3" ry="2" fill={c.nostril} />
+          <ellipse cx="32" cy="32.4" rx="7.2" ry="4.8" fill={c.nose} stroke={c.line} strokeWidth={detail ? 1.1 : 1.5} />
+          {detail && <ellipse cx="29.8" cy="30.4" rx="2.6" ry="1" fill="#fff" opacity="0.45" />}
+          <ellipse cx="29.3" cy="32.7" rx="1.35" ry="2.05" fill={c.nostril} />
+          <ellipse cx="34.7" cy="32.7" rx="1.35" ry="2.05" fill={c.nostril} />
           <Mouth mood={mood} y={38.6} w={3.4} h={2.1} tongue={false} />
         </>
       ),
