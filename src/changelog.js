@@ -4,6 +4,18 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.11.0',
+    date: '2026-12-12',
+    title: 'Chess and Pet Defense',
+    items: [
+      'Chess in #arcade: /chess @name to play a teammate (add a bet if you like), or /chess @Trotbot easy, medium or hard just for fun. Tap a game card to open the big board.',
+      'You can offer a draw, resign, and claim the win if the other player hasn’t moved in 10 minutes.',
+      'Pet Defense, a new pet game: build towers from robot parts with scrap and guard the lab with your pet. 4 maps, from Easy to Nightmare, plus Infinite.',
+      'Pet Defense has a team board for every map and difficulty, and a tile on the games shelf and in the Pet City Arcade.',
+      'The # door in Pet City can now start a chess game with a teammate or Trotbot.',
+    ],
+  },
+  {
     version: '3.10.0',
     date: '2026-12-11',
     title: 'Pet City',
