@@ -12,7 +12,7 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { displayChange } from './shared/displayNames.js';
-import { cleanName, memberOk } from './shared/team.js';
+import { cleanName, memberOk, sameName } from './shared/team.js';
 
 const OPEN_FN = { maxInstances: 5, invoker: 'public' };
 
@@ -30,11 +30,13 @@ export function nameFunctions({ db, renamer, personId, notify = async () => {} }
   // ctx: { me, admin, rename }. Returns { ok, display, changed } or { note }.
   async function run({ me, admin, rename }, input = {}) {
     const action = input?.action;
-    const target = action === 'clear' && input.person ? rename(cleanName(String(input.person).slice(0, 60))) : me;
-    if (!target) return { note: { title: 'Whose name?', body: '' } };
     // Everyone's real names (a display name can't be a teammate's name).
     const members = await db.collection('members').get();
     const others = [...new Set(members.docs.map((d) => rename(d.get('name') || '')).filter(Boolean))];
+    // Whose: your own, or (team management clearing) the teammate typed, as the team spells it.
+    const typed = action === 'clear' && input.person ? rename(cleanName(String(input.person).slice(0, 60))) : '';
+    const target = typed ? others.find((n) => sameName(n, typed)) || typed : me;
+    if (!target) return { note: { title: 'Whose name?', body: '' } };
     const out = await db.runTransaction(async (tx) => {
       const mine = await docOf(tx, target, rename);
       const r = displayChange(action, input, { me, target, admin, doc: mine.data, others, now: Date.now() });
