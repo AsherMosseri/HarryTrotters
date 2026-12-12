@@ -25,7 +25,8 @@ export function jackpotFunctions({ db, coinData, payOut, rulesFor, timeZone, rng
     return db.runTransaction(async (tx) => {
       const [potSnap, drawSnap] = await Promise.all([tx.get(potRef), tx.get(drawRef)]);
       if (drawSnap.exists) return { day, already: true };
-      const pot = potSnap.data();
+      // Under everyone's current name (someone renamed today is one entry).
+      const pot = J.renamePot(potSnap.data(), data.rename);
       if (!J.isDue(pot, now)) return { day, notDue: true };
       const openRef = pot.open?.conv && pot.open?.id ? db.doc(`channels/${pot.open.conv}/messages/${pot.open.id}`) : null;
       const openCard = openRef ? (await tx.get(openRef)).exists : false;

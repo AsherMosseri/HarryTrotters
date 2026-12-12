@@ -65,6 +65,17 @@ export const ticketsOf = (pot, name) => count(pot?.tickets?.[name]);
 // What someone paid in today (what goes back to them on a refund).
 export const paidBy = (pot, name) => count(pot?.paid?.[name]);
 
+// The pot under everyone's current name (settings/names renames): a person
+// renamed during the day has one entry, with both names' tickets and coins.
+export function renamePot(pot, rename = (n) => n) {
+  if (!pot) return pot;
+  const tickets = {};
+  const paid = {};
+  for (const [name, n] of Object.entries(pot.tickets || {})) if (count(n)) tickets[rename(name)] = (tickets[rename(name)] || 0) + count(n);
+  for (const [name, n] of Object.entries(pot.paid || {})) if (count(n)) paid[rename(name)] = (paid[rename(name)] || 0) + count(n);
+  return { ...pot, tickets, paid };
+}
+
 // How many tickets a word asks for: '' is none (just a look), 'max' / 'all'
 // is as many as you can still buy (and afford). null: not a ticket count.
 export function ticketWord(word, { left, price, balance }) {

@@ -352,6 +352,11 @@ service cloud.firestore {
     match /lottery/{id} {
       allow read: if isMember();
     }
+    // The daily jackpot's pots (4.0, functions/jackpot.js), one a day: read by
+    // the team, written only by the server. jackpotDraws has no rule: server only.
+    match /jackpot/{id} {
+      allow read: if isMember();
+    }
     // Coin seasons (functions/coinSeason.js): each finished season's hall of
     // fame, read by the team; the weekly casino board's posts (functions/weekly.js)
     // and goals (functions/goals.js): written by the server only.
@@ -738,7 +743,7 @@ service cloud.firestore {
     // play function), so nobody can post a fake jackpot or a fake win.
     function serverCommand(m) {
       return 'cmd' in m && m.cmd is map && (m.cmd.get('name', '') in
-        ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery', 'daily', 'work', 'beg', 'rob',
+        ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery', 'jackpot', 'daily', 'work', 'beg', 'rob',
          'rps', 'tictactoe', 'connect4', 'duel', 'challenge', 'trivia', 'hangman', 'typerace', 'heist', 'labday', 'recap',
          'battleship', 'tetris', 'minesweep', 'funeral', 'battle', 'chess',
          'checkers', 'reversi', 'dots', 'mancala', 'fiveinrow', 'backgammon', 'morris', 'empire', 'tourney']

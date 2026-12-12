@@ -93,6 +93,8 @@ import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 import { v4Functions } from './v4.js';
+import { jackpotFunctions } from './jackpot.js';
+import * as jackpot from './shared/jackpot.js';
 import { SOON, V4_GAMES } from './shared/v4.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
@@ -1560,6 +1562,9 @@ async function payOut(tx, money, banks, now, card, data) {
 // The card keeps the wins the ceiling cut (pub.capped: { name: net paid }).
 const withCapped = (pub, capped) => (Object.keys(capped).length ? { ...pub, capped: { ...(pub.capped || {}), ...capped } } : pub);
 
+// The daily jackpot (4.0, functions/jackpot.js): 6 PM every day, team time.
+export const { drawJackpot } = jackpotFunctions({ db, coinData, payOut, rulesFor, timeZone: TIME_ZONE });
+
 // The Friday lottery: one doc, drawn by drawLottery.
 const lotteryRef = db.doc('lottery/current');
 function nextFriday(now = Date.now()) {
@@ -2016,8 +2021,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   const isCasino = casino.CASINO.includes(game);
   const isArcade = arcade.MULTI.includes(game);
   if (!isCasino && !isArcade && !casino.ECONOMY.includes(game)) throw new HttpsError('invalid-argument', 'Unknown command.');
-  // The board games and Parts Empire came with 4.0: only for whoever has it.
-  if (V4_GAMES.includes(game) && !(await v4For(me))) return note(SOON);
+  // The board games, Parts Empire and the daily jackpot came with 4.0: only for whoever has it.
+  if ((V4_GAMES.includes(game) || game === jackpot.GAME) && !(await v4For(me))) return note(SOON);
   // Asher's switches: off, or not allowed in this channel (read fresh, not cached).
   const stop = blocked(game, serverGroup(game), conv, (await db.doc('settings/team').get()).get('commands'));
   if (stop) return { note: stop };
@@ -2039,6 +2044,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     coinsOff = (controls.off || []).includes('coins');
     if (game === 'battle' && (controls.off || []).includes('petBattles')) return note(...battles.OFF_NOTE);
     if (coinsOff && game !== 'battle') return note('🪙 Jackson coins are off right now.');
+    // The daily jackpot switched off (Controls): no tickets (a day already bought into is still drawn).
+    if (game === jackpot.GAME && (controls.off || []).includes(jackpot.FEATURE)) return note(...jackpot.OFF_NOTE);
     if (casino.shiftLocked(game) && (controls.off || []).includes('casinoOnShift') && (await workContext(me, data)).onShift)
       return note(...casino.SHIFT_NOTE);
   }
@@ -2091,6 +2098,37 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       }
       tx.update(openRef, { 'cmd.pot': pot, 'cmd.people': people });
       return { ok: true, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) };
+    }
+
+    if (game === jackpot.GAME) {
+      // The day these tickets are for (today's until 6 PM, then tomorrow's),
+      // and whether that day was just drawn (a draw that ran first).
+      const day = jackpot.jackpotDay(now);
+      const potRef = db.doc(`jackpot/${day}`);
+      const [potSnap, drawSnap] = await Promise.all([tx.get(potRef), tx.get(db.doc(`jackpotDraws/${day}`))]);
+      if (drawSnap.exists || potSnap.get('drawn')) return note('Today’s jackpot was just drawn.', 'Try again in a minute for tomorrow’s.');
+      const pot = potSnap.exists ? jackpot.renamePot(potSnap.data(), data.rename) : jackpot.emptyPot(day);
+      // A bare /jackpot is a look: nothing is bought or posted.
+      if (!words[0]) return { note: jackpot.lookNote(pot, me, data.cfg.jackpot) };
+      // One card a day: the day's first ticket posts it, later ones go on it.
+      const openRef = pot.open?.conv && pot.open?.id ? db.doc(`channels/${pot.open.conv}/messages/${pot.open.id}`) : null;
+      const open = openRef && (await tx.get(openRef)).exists ? pot.open : null;
+      const r = jackpot.buy(pot, { me, word: words[0], cfg: data.cfg.jackpot, balance, now });
+      if (r.error) return note(...r.error);
+      // A ticket is a bet: the bet limit (4.0's coin rules) applies to each purchase.
+      const big = betTooBig(r.cost, balance, data.cfg, myRules);
+      if (big) return note(...big);
+      tx.set(potRef, { ...r.pot, open: open || { conv, id: msgRef.id } });
+      // Held until the draw settles it (the history says "Bet held: Jackpot 10 (playing)").
+      tx.set(bankRef(me), casino.bankAfter(myBank, me, -r.cost, casino.holdEntry(jackpot.ICON, jackpot.LABEL, r.cost, jackpot.holdId(day)), {}, now));
+      const mine = r.pot.tickets[me];
+      const people = jackpot.peopleIn(r.pot);
+      if (!open) {
+        post(tx, { day, bought: r.n, mine, pot: r.pot.pot, drawAt: r.pot.drawAt, people });
+        return { ok: true };
+      }
+      tx.update(openRef, { 'cmd.pot': r.pot.pot, 'cmd.people': people });
+      return { ok: true, note: jackpot.boughtNote(r.n, mine, r.pot.pot, open.conv, conv) };
     }
 
     if (isArcade) {

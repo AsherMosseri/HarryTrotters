@@ -88,6 +88,11 @@ const junk = { ...J.emptyPot(day), pot: 10, tickets: { Cooper: 2, Eve: -4, Sam: 
 eq(J.entriesOf(junk), [['Cooper', 2]], 'only whole, positive ticket counts');
 eq(J.buy(junk, { me: 'Eve', word: '5', cfg, balance: 100 }).pot.tickets.Eve, 5, 'a bad count starts again at 0');
 
+// Renamed during the day: one entry under the current name.
+const renamed = J.renamePot({ ...J.emptyPot(day), pot: 20, tickets: { 'Matthew Kuhle': 2, 'Matthew Kuehl': 1, Mia: 1 }, paid: { 'Matthew Kuhle': 10, 'Matthew Kuehl': 5, Mia: 5 } }, (n) => (n === 'Matthew Kuhle' ? 'Matthew Kuehl' : n));
+eq([renamed.tickets, renamed.paid], [{ 'Matthew Kuehl': 3, Mia: 1 }, { 'Matthew Kuehl': 15, Mia: 5 }], 'a rename merges into the current name');
+eq(J.buy(renamed, { me: 'Matthew Kuehl', word: '3', cfg, balance: 100 }).error?.[0], 'You can buy 2 more today.', 'and the limit counts both names');
+
 // ---------- the draw ----------
 eq(J.drawResult(J.emptyPot(day), () => 0.5), { kind: 'none' }, 'nobody entered: nothing');
 eq(J.drawResult(null, () => 0.5), { kind: 'none' }, 'no doc: nothing');
