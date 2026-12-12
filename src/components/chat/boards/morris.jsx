@@ -83,7 +83,7 @@ export const morris = {
   score: (g) => {
     const st = g.st;
     const n = (s) => M.countOf(st.b, s) + st.hand[s];
-    return `Red ${n(0)} · Blue ${n(1)} pieces${st.hand[0] || st.hand[1] ? ` (to place: ${st.hand[0]} and ${st.hand[1]})` : ''}`;
+    return `Red ${n(0)} · Blue ${n(1)} pieces${st.hand[0] || st.hand[1] ? ` (still to place: Red ${st.hand[0]}, Blue ${st.hand[1]})` : ''}`;
   },
   status: (g) => (g.st.remove ? 'A mill! Take one of their pieces' : ''),
   urgent: (g) => !!g.st.remove,

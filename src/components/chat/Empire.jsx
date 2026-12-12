@@ -261,7 +261,7 @@ function Space({ st, i, sel, onPick, pieces }) {
       <span className="em-icon" aria-hidden="true">
         {E.ICON_OF(s)}
       </span>
-      <span className="em-name">{E.nameOf(st, i)}</span>
+      <span className={`em-name${/\S{11}/.test(E.nameOf(st, i)) ? ' long' : ''}`}>{E.nameOf(st, i)}</span>
       {st.lvl[i] > 0 && <span className="em-lvl">{'▮'.repeat(st.lvl[i])}</span>}
       {pieces.length > 0 && (
         <span className="em-here">
