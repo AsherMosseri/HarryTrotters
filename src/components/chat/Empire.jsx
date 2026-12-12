@@ -97,7 +97,7 @@ function Result({ g, Name }) {
   if (g.status !== 'done') return null;
   const plain = { cancelled: 'Called off.', expired: 'Nobody started it in time.' }[g.how];
   if (plain) return <div className="muted small arc-result">{plain}{g.bet ? ' Bets went back.' : ''}</div>;
-  const how = { rounds: 'after the last round', last: 'the last one standing', timeout: 'the game was left too long' }[g.how] || '';
+  const how = { rounds: 'after the last round', last: 'the last one standing', timeout: 'the game was left too long', bots: 'only Trotbot was left' }[g.how] || '';
   if (!g.winner)
     return (
       <div className="arc-result push">

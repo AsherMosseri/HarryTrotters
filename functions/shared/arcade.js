@@ -1281,7 +1281,10 @@ function empireMove(p, s, { me, m, balance, now, rng, out, nothing }) {
   }
   p.st = r.state;
   p.lastAt = now;
+  // Only Trotbot seats left: it ends now, by net worth.
+  if (p.st.phase !== 'over' && !p.st.players.some((pl) => !pl.out && !empire.isBot(pl.name))) p.st = { ...p.st, over: endNow(p.st, 'bots'), phase: 'over' };
   empireBots(p, s, rng);
+  if (p.st.phase !== 'over' && !p.st.players.some((pl) => !pl.out && !empire.isBot(pl.name))) p.st = { ...p.st, over: endNow(p.st, 'bots'), phase: 'over' };
   bump();
   if (p.st.phase === 'over') return finish();
   p.turn = p.st.players[p.st.turn].name;
