@@ -30,7 +30,8 @@ import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage } from '../../functions/shared/usage.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { SOON, V4_GAMES } from '../../functions/shared/v4.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
 import * as mines from '../../functions/shared/minesweeper.js';
@@ -78,6 +79,8 @@ const uid = () => Math.random().toString(36).slice(2, 11);
 // line for #arcade, unless Big win posts is off. { extra, msg }: the bank
 // fields to save and the message to add once the card is written.
 function demoBigWin(who, label, bet, net, b, now, off) {
+  // Big win posts came with 4.0 (functions/index.js bigWin does the same).
+  if (!demoV4For(who)) return { extra: {}, msg: null };
   const line = bigWinLine(who, label, bet, net, b.bigWinAt, now);
   if (!line || (off || []).includes('bigWins')) return { extra: {}, msg: null };
   const msg = { id: uid(), text: line, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [], taskIds: [], replyTo: null, reactions: {} };
@@ -1449,7 +1452,7 @@ let demoBalanceOf = null;
 function settleDemoTournament(t, now, cancel, by = '', del = false) {
   const r0 = cancel ? { winners: [], pays: [], refunds: Object.keys(t.players || {}).map((name) => ({ name, amount: t.entry })) } : market.payoutOf(t);
   const have = demoBalanceOf ? Object.fromEntries([...r0.pays, ...r0.refunds].map((p) => [p.name, demoBalanceOf(p.name)])) : {};
-  const r = { ...r0, pays: market.capPays(r0.pays, have), refunds: market.capPays(r0.refunds, have) };
+  const r = { ...r0, pays: market.capPays(r0.pays, have, demoRules), refunds: market.capPays(r0.refunds, have, demoRules) };
   state.coins = state.coins || [];
   for (const p of r.pays)
     for (const amount of market.payParts(p))
@@ -1549,7 +1552,7 @@ const boardDriver = demoBoards({ get: () => state, play: (...a) => demoStore.pla
 const empireDriver = demoEmpire({ get: () => state, play: (...a) => demoStore.play(...a) });
 petBattles.seed();
 // Loans (demoLoans.js): the same checks as functions/loans.js.
-const loans = demoLoans({ get: () => state, commit: () => commit(), uid });
+const loans = demoLoans({ get: () => state, commit: () => commit(), uid, rulesFor: (name) => demoRules(name) });
 // Gambling buddy (demoBuddy.js): the same decisions as functions/buddy.js.
 const buddies = demoBuddy({ get: () => state, commit: () => commit(), uid });
 
@@ -1689,8 +1692,11 @@ function demoAutoShifts() {
     });
     for (const p of plans) {
       changed = true;
-      state.shifts = [...(state.shifts || []), { id: p.id, ...autoShiftDoc({ ...p, day }, now), ...(locOn && { locAsked: true }) }];
       state.autoShiftLog = [...(state.autoShiftLog || []), p.id].slice(-300);
+      // Auto shifts came with 4.0: a Yes from someone without it makes no
+      // shift (and the log keeps a later launch from making it late).
+      if (!demoV4For(p.person)) continue;
+      state.shifts = [...(state.shifts || []), { id: p.id, ...autoShiftDoc({ ...p, day }, now), ...(locOn && { locAsked: true }) }];
       if (locOn) tell(p.person, `${autoLabel({ auto: p.slot })} started. Are you at the lab?`, 'Tap to check in.', 'shift:check');
       else tell(p.person, `Your ${autoWord({ auto: p.slot })} shift started`, `Ends at ${clockText(p.end)}. You can end it early or stay up to 20 minutes later.`, 'shift:end');
     }
@@ -1698,7 +1704,7 @@ function demoAutoShifts() {
   if (locOn) {
     const checked = state.shiftLocs || {};
     state.shifts = (state.shifts || []).map((s) => {
-      if (s.end != null || checked[s.id]) return s;
+      if (s.end != null || checked[s.id] || !demoV4For(s.person)) return s;
       const began = Math.max(s.start || 0, s.at || 0);
       if (!(began >= (loc.since || Infinity))) return s;
       const ask = !s.locAsked && now - began <= 30 * 60000;
@@ -1724,8 +1730,10 @@ function demoLabLocation(input, actor) {
     state.settings = { ...(state.settings || {}), locCheck: { ...loc, ...patch } };
     commit();
   };
+  // The lab location check came with 4.0.
+  const v4 = demoV4For(me);
   if (input?.action === 'check') {
-    if (!loc.on || !loc.set) return { ok: false, off: true };
+    if (!loc.on || !loc.set || !v4) return { ok: false, off: true };
     const shift = (state.shifts || []).find((s) => s.id === input.shiftId);
     if (!shift || shift.person !== me) return fail('That shift isn’t yours.');
     if (shift.end != null) return fail('That shift already ended.');
@@ -1739,6 +1747,7 @@ function demoLabLocation(input, actor) {
     return { ok: true, result: keep ? rec.result : prev.result };
   }
   if (!actor.admin) return fail('Only team management can do that.');
+  if (!v4) return fail('That isn’t on yet.');
   if (input?.action === 'test') {
     if (!validPoint(state.labSpot)) return fail('Set the lab’s location first.');
     if (!validPoint(point)) return fail('Couldn’t read your location.');
@@ -1794,6 +1803,18 @@ const demoBalance = (name) => {
 };
 // The coin settings as the server reads them (bet limits, the season).
 const demoCfg = () => coinSettings(state.settings?.coins, state.coinSeason);
+// 4.0 in the demo, like the server's v4For / rulesFor (functions/v4.js): the
+// owner always, everyone else once he launches it (settings/controls v4Live).
+const demoV4For = (name) => state.controls?.v4Live === true || name === REQUESTS_TO;
+const demoRules = (name) => coinRules(demoV4For(name));
+// The lowest balance in the last day (pay that grows with it, before 4.0).
+const demoLow = (name, now = Date.now()) => {
+  try {
+    return demoWallet ? earnBalance(demoWallet(name).history, now) : 0;
+  } catch {
+    return 0;
+  }
+};
 
 // ---------- Tournaments in demo mode (shared/tournament.js) ----------
 const arcadeList = () => (state.chat || {})[ARCADE] || [];
@@ -1808,7 +1829,7 @@ const addArcade = (m) => {
 // Coins for a tournament (fees held and back, the pot), like the server's payOut.
 function tourneyMoney(money, id, balanceOf, now) {
   const winners = money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name);
-  const { money: paid } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, balanceOf(n)])));
+  const { money: paid } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, balanceOf(n)])), demoRules);
   for (const x of paid) {
     const b = (state.bank || {})[x.name] || {};
     state.bank = { ...(state.bank || {}), [x.name]: casino.bankAfter(b, x.name, x.delta, arcade.moneyLine(x, 'tourney', id, ARCADE), {}, now) };
@@ -1886,6 +1907,8 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
   const op = String(req.op || '');
   tourneyHuman = me;
   const coinsOff = me !== REQUESTS_TO && (state.controls?.off || []).includes('coins');
+  // Tournaments came with 4.0 (like the server's tourneyAction).
+  if ((op === 'create' || op === 'join') && !demoV4For(me)) return note(SOON);
   if (op === 'create') {
     if (!actor.admin) return note('Only team management can start a tournament.');
     const id = uid();
@@ -1899,7 +1922,7 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
     others.forEach((n, k) =>
       setTimeout(() => {
         const c = findCard(id)?.cmd;
-        if (!c || c.status !== 'signup') return;
+        if (!c || c.status !== 'signup' || !demoV4For(n)) return;
         const r = tourney.join(c.game, n, { balance: balanceOf(n), now: Date.now() });
         if (r.error) return;
         tourneyMoney(r.money, id, balanceOf, Date.now());
@@ -1932,7 +1955,7 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
       if (coinsOff) return note('🪙 Jackson coins are off right now.', 'A tournament with an entry fee can’t take sign-ups while they’re off.');
       const lock = loans.lockFor(me, balanceOf);
       if (lock) return note(lock.title, lock.body);
-      const big = betTooBig(t.fee, balanceOf(me), demoCfg());
+      const big = betTooBig(t.fee, balanceOf(me), demoCfg(), demoRules(me));
       if (big) return note(...big);
     }
     r = tourney.join(t, me, { balance: balanceOf(me), now });
@@ -1958,10 +1981,13 @@ function demoAward({ person, amount, source, label = '', key = '' }, now = Date.
   const sofar = (state.coins || [])
     .filter((x) => x.type === 'award' && x.person === person && x.source === source && x.day === day)
     .reduce((t, x) => t + (x.base ?? x.amount ?? 0), 0);
-  // Cut to what still fits under the ceiling, like the server.
-  const pay = Math.min(want, Math.max(0, cap - sofar), Math.floor(ceilingRoom(demoBalance(person))));
+  // Cut to what still fits under the ceiling, like the server. Before 4.0
+  // the cap counts normal coins and a big balance pays more for them (3.2).
+  const rules = demoRules(person);
+  const base = Math.min(want, Math.max(0, cap - sofar));
+  const pay = rules.scale ? scaledPay(source, base, demoLow(person, now), rules) : Math.min(base, Math.floor(ceilingRoom(demoBalance(person), rules)));
   if (!(pay > 0)) return 0;
-  state.coins = [...(state.coins || []), { id: uid(), type: 'award', person, amount: pay, source, label: String(label).slice(0, 80), day, at: now }];
+  state.coins = [...(state.coins || []), { id: uid(), type: 'award', person, amount: pay, ...(pay !== base && { base }), source, label: String(label).slice(0, 80), day, at: now }];
   if (key) state.awardKeys = { ...keys, [key]: { person, source, day, at: now } };
   return pay;
 }
@@ -1969,6 +1995,8 @@ function demoAward({ person, amount, source, label = '', key = '' }, now = Date.
 // and shifts: the same docs, the same picks, paid once through demoAward.
 demoGoalsTick = (name, now = Date.now()) => {
   if ((state.controls?.off || []).includes('goals')) return false;
+  // Goals came with 4.0: nothing counts or pays without it.
+  if (!demoV4For(name)) return false;
   const key = nameKey(name);
   const ms = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : Number(v) || 0);
   let changed = false;
@@ -2507,6 +2535,8 @@ export const demoStore = {
       const [kind, id] = item.split(/:(.*)/s);
       const r = market.buyCheck(item, {
         me,
+        // The candy shop and the new overfeeding came with 4.0.
+        v4: demoV4For(me),
         balance: balanceOf(me),
         now,
         pet: kind === 'pet' ? petsIn(myPet())[data.born == null ? 0 : petsIn(myPet()).findIndex((p) => p.adoptedAt === Number(data.born))] || null : null,
@@ -2683,7 +2713,7 @@ export const demoStore = {
         // A pet that died holds back a new one (3 respects or 3 days), like the server.
         const wait = action === 'adopt' ? adoptWait(state.petMemorials || [], { me, now }) : null;
         if (wait) return adoptWaitNote(wait, now);
-        const r = petEdit(action, data, { me, doc: docOfName(me), shifts: state.shifts || [], earned, now });
+        const r = petEdit(action, data, { me, doc: docOfName(me), shifts: state.shifts || [], earned, now, v4: demoV4For(me) });
         if (r.unknown) return note('Unknown action.');
         if (r.note) return r;
         putDoc(me, r.doc);
@@ -2784,7 +2814,7 @@ export const demoStore = {
       if (was) return { ok: true, id, repeat: true, asked: was.rows.length, skipped: was.skipped, reply: coinAsk.groupReply({ asked: was.rows.map((x) => x.to), skipped: was.skipped, amount: was.amount }) };
       const ask = people;
       const skipped = [];
-      const r = coinAsk.startGroupAsk({ me, people: ask, label, amount: req.amount, reason: req.reason, now });
+      const r = coinAsk.startGroupAsk({ me, people: ask, label, amount: req.amount, reason: req.reason, now, rules: demoRules(me) });
       if (r.error) return note(r.error, r.body);
       const pub = r.pub;
       const rows = ask.map((to, i) => ({ id: `${id}-${i}`, to, row: `r${i}` }));
@@ -2821,7 +2851,7 @@ export const demoStore = {
       const off = switchedOff(conv);
       if (off) return off;
       const to = String(req.to || '');
-      const r = coinAsk.startAsk({ me, to, amount: req.amount, reason: req.reason, roster, active: roster.includes(to), now });
+      const r = coinAsk.startAsk({ me, to, amount: req.amount, reason: req.reason, roster, active: roster.includes(to), now, rules: demoRules(me) });
       if (r.error) return note(r.error, r.body);
       const dm = conv.startsWith('dm:') ? (state.dms || []).find((d) => `dm:${d.id}` === conv) : null;
       if (dm && !dm.people.includes(to)) return note(`${first(to)} isn’t in this conversation.`, 'Ask in a channel they can see, or in a DM with them.');
@@ -2858,7 +2888,7 @@ export const demoStore = {
       if (!pub) return note('That request is gone.');
       const balance = mv === 'pay' && me === pub.to ? balanceOf(me) : 0;
       const toBalance = mv === 'pay' && me === pub.to && pub.from !== me ? balanceOf(pub.from) : undefined;
-      const r = coinAsk.askMove({ pub, me, move: mv, balance, toBalance, roster, now });
+      const r = coinAsk.askMove({ pub, me, move: mv, balance, toBalance, roster, now, toRules: demoRules(pub.from) });
       if (!r.write) return r.error ? note(r.error, r.body) : { ok: true, status: pub.status, ...(r.already && { already: r.already }) };
       const { status, decidedAt, paidAt } = r.pub;
       asks[id] = { ...pub, status, decidedAt, ...(paidAt && { paidAt }) };
@@ -2984,7 +3014,7 @@ export const demoStore = {
     const result = (net, g, capped = false) => ({
       game: g,
       icon: ICON[g],
-      label: `${LABEL[g]}: ${net >= 0 ? `won ${net}` : `lost ${-net}`}${capped ? casino.CAPPED : ''}`,
+      label: `${LABEL[g]}: ${net >= 0 ? `won ${net}` : `lost ${-net}`}${capped ? cappedText(demoRules(me)) : ''}`,
     });
     const post = (cmd, mentions = []) => {
       const m = {
@@ -3026,7 +3056,7 @@ export const demoStore = {
     // returns { name: net paid } for the card (pub.capped).
     const payOut = (money, card) => {
       const winners = money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name);
-      const { money: paid, capped } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, balanceOf(n)])));
+      const { money: paid, capped } = arcade.capMoney(money, Object.fromEntries(winners.map((n) => [n, balanceOf(n)])), demoRules);
       for (const x of paid)
         setBank(x.name, casino.bankAfter(bank(x.name), x.name, x.delta, arcade.moneyLine(x, card.game, card.id, conv), x.extra || {}, now));
       return capped;
@@ -3060,7 +3090,7 @@ export const demoStore = {
       const made = groupGiftEntries(
         me,
         { people, amount: req.amount, note: req.note, batch, group: label },
-        { roster: team, balance: balanceOf(me), balances: Object.fromEntries(people.filter((n) => n !== me).map((n) => [n, balanceOf(n)])), now },
+        { roster: team, balance: balanceOf(me), balances: Object.fromEntries(people.filter((n) => n !== me).map((n) => [n, balanceOf(n)])), now, rulesOf: demoRules },
       );
       if (made.error) return note(made.error, made.body);
       for (const e of made.entries) await demoStore.addCoinTx(e);
@@ -3070,7 +3100,7 @@ export const demoStore = {
     if (action === 'gift' || action === 'prize') {
       const entry =
         action === 'gift'
-          ? giftEntry(me, req, { roster, balance: balanceOf(me), toBalance: roster.includes(req.to) && req.to !== me ? balanceOf(req.to) : undefined, now })
+          ? giftEntry(me, req, { roster, balance: balanceOf(me), toBalance: roster.includes(req.to) && req.to !== me ? balanceOf(req.to) : undefined, toRules: demoRules(req.to), now })
           : prizeEntry(me, req, { ledger: state.coins || [], gameCap: state.settings?.ads?.games?.cap ?? 10, now });
       if (entry.error) return note(entry.error, entry.body);
       // A /give with a key: the card keeps it, for the owner's Undo (key, not
@@ -3098,6 +3128,9 @@ export const demoStore = {
         if ((state.controls?.off || []).includes(battleRules.FEATURE)) return note(...battleRules.OFF_NOTE);
         if (battleBet(c) && (state.controls?.off || []).includes('coins')) return note('🪙 Jackson coins are off right now.', 'A pet battle with a bet can’t start while they’re off.');
       }
+      // Board games and Parts Empire came with 4.0: no accepting or joining
+      // without it (moves in games already going still work).
+      if ((String(move) === 'accept' || String(move) === 'join') && V4_GAMES.includes(c.name) && !demoV4For(me)) return note(SOON);
       // A chess game with a bet: not while coins are off (like the server).
       if (String(move) === 'accept' && c.name === 'chess' && c.game?.bet > 0 && me !== REQUESTS_TO && (state.controls?.off || []).includes('coins'))
         return note('🪙 Jackson coins are off right now.', 'A chess game with a bet can’t start while they’re off.');
@@ -3131,7 +3164,7 @@ export const demoStore = {
         });
         if (r.error) return note(r.error);
         if (!r.write) return { ok: true, serverNow: now };
-        const big = betTooBig(stakeOf(r.money, me), balanceOf(me), demoCfg());
+        const big = betTooBig(stakeOf(r.money, me), balanceOf(me), demoCfg(), demoRules(me));
         if (big) return note(...big);
         const capped = payOut(r.money, { game: c.name, id: msgId });
         if (c.name === 'battle') petBattles.record({ ...r.pub }, now);
@@ -3148,7 +3181,7 @@ export const demoStore = {
       if (move !== 'peek' && m.by !== me) return note('That’s not your game.');
       if (c.status !== 'playing') return { ok: true };
       if (move === 'double' && balanceOf(m.by) < c.bet) return note('Not enough coins to double.');
-      if (move === 'double' && 2 * c.bet > demoCfg().bets.max)
+      if (move === 'double' && demoRules(m.by).betLimit && 2 * c.bet > demoCfg().bets.max)
         return note(`The most you can bet is ${coinsText(demoCfg().bets.max)}.`, 'Doubling would put this bet over it.');
       const r = casino.moveGame(c.name, { ...c.game, status: c.status }, secret, String(move), c.bet, now);
       if (r.error) return note(r.error);
@@ -3160,9 +3193,10 @@ export const demoStore = {
       if (r.done) {
         // Like the server: a win pays up to a googol at most (before: now plus the bet held).
         const won = r.payout - bet;
-        const net = won > 0 ? capWin(won, balanceOf(m.by) + c.bet) : won;
+        const byRules = demoRules(m.by);
+        const net = won > 0 ? capWin(won, balanceOf(m.by) + c.bet, byRules) : won;
         const capped = net < won;
-        const label = `${LABEL[c.name]}: ${net > 0 ? `won ${net}` : net < 0 ? `lost ${-net}` : 'bet back'}${capped ? casino.CAPPED : ''}`;
+        const label = `${LABEL[c.name]}: ${net > 0 ? `won ${net}` : net < 0 ? `lost ${-net}` : 'bet back'}${capped ? cappedText(byRules) : ''}`;
         loud = demoBigWin(m.by, LABEL[c.name], bet, net, bank(m.by), now, state.controls?.off);
         setBank(m.by, casino.bankAfter(bank(m.by), m.by, bet + net - (r.extraBet || 0), { ...result(net, c.name), label, shown: net, settles: msgId, card: `${conv}/${msgId}` }, loud.extra, now));
         Object.assign(cmd, { payout: bet + net, net, ...(capped && { capped: true }) });
@@ -3190,8 +3224,11 @@ export const demoStore = {
       (state.shifts || []).some((x) => !x.end && x.person === me)
     )
       return note(...casino.SHIFT_NOTE);
+    // Board games and Parts Empire came with 4.0 (like the server).
+    if (V4_GAMES.includes(game) && !demoV4For(me)) return note(SOON);
     const balance = balanceOf(me);
     const mine = bank(me);
+    const myRules = demoRules(me);
     if (arcade.MULTI.includes(game)) {
       // /challenge: who they asked, and whether you already have one waiting (like the server).
       let more = {};
@@ -3211,7 +3248,12 @@ export const demoStore = {
       }
       const r = arcade.start(game, { me, words, roster, balance, bank: mine, now, content: { ...DEMO_ARCADE, empire: state.settings?.partsEmpire || null }, ...more });
       if (r.error) return note(r.error);
-      const big = betTooBig(stakeOf(r.money, me), balance, demoCfg());
+      // The owner can't start one with someone who doesn't have 4.0 yet.
+      if (V4_GAMES.includes(game)) {
+        const without = [r.pub.b, ...(r.pub.invited || [])].filter((n) => n && n !== arcade.BOT && n !== me && !demoV4For(n));
+        if (without.length) return note(`${String(without[0]).split(' ')[0]} can’t play this one yet.`, 'Play Trotbot for now.');
+      }
+      const big = betTooBig(stakeOf(r.money, me), balance, demoCfg(), myRules);
       if (big) return note(...big);
       const { status, ...g } = r.pub;
       const m = post({ game: g, status, bet: g.bet || 0 }, r.mentions);
@@ -3234,7 +3276,7 @@ export const demoStore = {
       if (words[0] && (!n || n < 1)) return note('How many tickets?', `Tickets are ${casino.TICKET} coins. Try: /lottery 3`);
       const cost = (n || 0) * casino.TICKET;
       if (cost > balance) return note(`That’s ${coinsText(cost)} coins. You have ${coinsText(balance)}.`);
-      const bigLot = betTooBig(cost, balance, demoCfg());
+      const bigLot = betTooBig(cost, balance, demoCfg(), myRules);
       if (bigLot) return note(...bigLot);
       const tickets = { ...(lot.tickets || {}) };
       if (n) tickets[me] = (tickets[me] || 0) + n;
@@ -3256,14 +3298,14 @@ export const demoStore = {
       const bet = casino.parseBet(words[0], balance);
       if (!bet || bet < 1) return note(`/${game} needs a bet`, `Try: /${game} 20 (or 1k, all, half, 25%). You have ${coinsText(balance)} coins.`);
       if (bet > balance) return note(`You only have ${coinsText(balance)} coins.`, 'Try /daily, /work, or /beg.');
-      const big = betTooBig(bet, balance, demoCfg());
+      const big = betTooBig(bet, balance, demoCfg(), myRules);
       if (big) return note(...big);
       const r = casino.startGame(game, bet, words.slice(1), secureRandom, now);
       if (r.error) return note(r.error);
       const { status = 'done', ...g } = r.pub;
       if (r.done) {
         // Like the server: a win pays up to a googol at most.
-        const net = capWin(r.payout - bet, balance);
+        const net = capWin(r.payout - bet, balance, myRules);
         const capped = net < r.payout - bet;
         const m = post({ game: g, status, bet, payout: bet + net, net, ...(capped && { capped: true }) });
         const loud = demoBigWin(me, LABEL[game], bet, net, mine, now, state.controls?.off);
@@ -3283,7 +3325,7 @@ export const demoStore = {
         people.find((n) => target.includes(n.toLowerCase())) || people.find((n) => n.toLowerCase().split(' ')[0] === target.split(' ')[0]);
       if (!them) return note('Rob who?', 'Try: /rob @name');
       if (them === me) return note('You can’t rob yourself.', 'You’d just be moving coins between pockets.');
-      const r = casino.capRob(casino.rob(mine, balance, balanceOf(them), now), balance, balanceOf(them));
+      const r = casino.capRob(casino.rob(mine, balance, balanceOf(them), now), balance, balanceOf(them), myRules, demoRules(them));
       if (r.error) return note(r.error);
       setBank(
         me,
@@ -3329,9 +3371,18 @@ export const demoStore = {
             })
           : casino.beg(mine, now);
     if (r.error) return note(r.error);
+    // Before 4.0, /work grows with the balance (3.2), like the server.
+    const workRules = demoRules(me);
+    if (game === 'work' && r.amount > 0 && workRules.scale) {
+      const scaled = scaledPay('work', r.amount, demoLow(me, now), workRules);
+      if (scaled > r.amount) {
+        r.amount = scaled;
+        r.card = { ...r.card, amount: scaled, scaled: true };
+      }
+    }
     // /work and /beg pay up to the ceiling at most (like the server).
-    if (game !== 'daily' && capWin(r.amount, balance) < r.amount) {
-      r.amount = capWin(r.amount, balance);
+    if (game !== 'daily' && capWin(r.amount, balance, workRules) < r.amount) {
+      r.amount = capWin(r.amount, balance, workRules);
       r.card = { ...r.card, amount: r.amount, capped: true };
     }
     const label = { daily: `Daily coins (streak ${r.card.streak})`, work: `Work: ${r.card.job}`, beg: 'Begging' }[game];
@@ -3443,6 +3494,7 @@ export const demoStore = {
     const action = String(req?.action || 'get');
     if (action === 'get') return { ok: true, board: empireRules.boardOf(state.settings?.partsEmpire), base: empireRules.DEFAULT_BOARD };
     if (!actor.admin) return { note: { title: 'Only team management can change the board.', body: '' } };
+    if (!demoV4For(actor.name)) return { note: { title: SOON, body: '' } };
     if (action === 'reset') {
       const { partsEmpire, ...rest } = state.settings || {};
       void partsEmpire;
@@ -3520,8 +3572,8 @@ export const demoStore = {
       if (seen === 'missing') return note('I can’t find that loss in their coin history.', 'Dismiss it, or add the coins yourself as a bonus.');
       const link = demoLine({ who: x.by, conv: x.conv, msgId: x.msgId, game: x.cmd, net: -refund, cardAt: kept.cardAt || x.at });
       if (link.problem) return link.problem;
-      if (ctx.balanceOf && overCeiling(ctx.balanceOf(x.by) + (ctx.paid?.[x.by] || 0), refund)) {
-        const c = ceilingNote(x.by, 'Nobody can hold more than that. Nothing was refunded.');
+      if (ctx.balanceOf && overCeiling(ctx.balanceOf(x.by) + (ctx.paid?.[x.by] || 0), refund, demoRules(x.by))) {
+        const c = ceilingNote(x.by, 'Nobody can hold more than that. Nothing was refunded.', demoRules(x.by));
         return note(c.error, c.body);
       }
       keys[key] = { mode: 'refund', via: 'report', at: now };
@@ -3603,6 +3655,32 @@ export const demoStore = {
   // The app's wallets (the ceiling on awards, goals).
   useWallets(fn) {
     demoWallet = fn;
+  },
+  // What the server's onTaskEarn and onShiftEarn do before 4.0 (functions/earn.js),
+  // run while the app is open: a task's top-up once, a lab day's top-up up to
+  // what the day pays now. name: whose (the demo's signed-in person).
+  scaleTick(name, now = Date.now()) {
+    if (!demoWallet || (state.controls?.off || []).includes('coins')) return;
+    const rules = demoRules(name);
+    if (!rules.scale) return;
+    const w = demoWallet(name);
+    let changed = false;
+    for (const item of w.history) {
+      if (!(item.amount > 0) || (item.kind !== 'task' && item.kind !== 'hours') || item.note) continue;
+      if (item.kind === 'hours' && item.day === teamDay(now) && (state.shifts || []).some((x) => !x.end && x.person === name)) continue;
+      const base = item.base ?? item.amount;
+      const kind = item.kind;
+      const ref = kind === 'task' ? item.id : item.day;
+      const id = scaleId(kind, ref, name);
+      const had = (state.coins || []).find((x) => x.id === id);
+      if (kind === 'task' && (had || item.boost)) continue;
+      const extra = scaledPay(kind, base, earnBalance(w.history.filter((x) => x !== item), now), rules) - base;
+      if (!(extra > 0) || (had && had.amount >= extra)) continue;
+      const entry = { id, type: 'scale', person: name, ref: `${kind}:${ref}`, source: kind, amount: extra, base, label: item.label, at: had?.at || now };
+      state.coins = [...(state.coins || []).filter((x) => x.id !== id), entry];
+      changed = true;
+    }
+    if (changed) commit();
   },
   // What the server's onTaskEarn and onShiftEarn do (functions/earn.js), run
   // while the app is open: the daily and weekly goals see finished tasks and
@@ -3750,7 +3828,7 @@ export const demoStore = {
       if (!list.length) return note('I can’t find that gift in the coin history.', 'Nothing was changed.');
       const total = sumCoins(list);
       // Like the server: the giver never goes past a googol.
-      if (ctx.balanceOf && overCeiling(ctx.balanceOf(m.by), total)) return note(ceilingNote(m.by).error, 'Nobody can hold more than that. Nothing was undone.');
+      if (ctx.balanceOf && overCeiling(ctx.balanceOf(m.by), total, demoRules(m.by))) return note(ceilingNote(m.by, undefined, demoRules(m.by)).error, 'Nobody can hold more than that. Nothing was undone.');
       state.coins = [
         ...(state.coins || []),
         ...list.map((x) => ({ id: `undo-${c.batch}-${personId(x.to)}`, type: 'refund', person: x.to, amount: -x.amount, label: `Gift undone by ${boss}: from ${x.from}`, at: now })),
@@ -3769,8 +3847,8 @@ export const demoStore = {
     const link = demoLine({ who, conv, msgId, game: check.game, net: check.net, cardAt: m.at || 0 });
     if (link.problem) return link.problem;
     const amount = check.amount;
-    if (mode === 'refund' && ctx.balanceOf && overCeiling(ctx.balanceOf(who), amount)) {
-      const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.');
+    if (mode === 'refund' && ctx.balanceOf && overCeiling(ctx.balanceOf(who), amount, demoRules(who))) {
+      const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.', demoRules(who));
       return note(c.error, c.body);
     }
     keys[key] = { mode, via: 'card', at: now };

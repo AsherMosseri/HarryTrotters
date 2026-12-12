@@ -5,11 +5,12 @@
 // Michael asking Sebastian; Sebastian lending to Jackson; Ira overdue
 // (locked); Sophia's paid off.
 import * as L from '../../functions/shared/loans.js';
-import { ceilingNote, overCeiling, teamDay } from '../../functions/shared/coins.js';
+import { ceilingNote, coinRules, overCeiling, teamDay } from '../../functions/shared/coins.js';
 import { REQUESTS_TO } from '../config.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 
-export function demoLoans({ get, commit, uid }) {
+// rulesFor(name): that person's coin rules (the ceiling; a googol before 4.0).
+export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }) {
   const S = () => get();
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
@@ -40,7 +41,7 @@ export function demoLoans({ get, commit, uid }) {
     const bank = req.lender === 'bank';
     const lender = bank ? '' : String(req.lender || '');
     const c = cfg();
-    const t = L.cleanTerms(req, { bank, cfg: c });
+    const t = L.cleanTerms(req, { bank, cfg: c, rules: rulesFor(me) });
     if (t.error) return note(t.error);
     const mine = all().filter((l) => l.borrower === me || l.lender === me);
     const problem = L.requestProblem({
@@ -74,7 +75,7 @@ export function demoLoans({ get, commit, uid }) {
     const loan = find(req.id);
     const role = L.roleOf(loan, actor.name, { owner: isOwner(actor) ? actor.name : REQUESTS_TO });
     if (!role) return note(loan ? 'That isn’t your loan.' : 'That loan is gone.');
-    const r = L.respond(loan, { role, action: req.action, input: req.terms, note: req.note, cfg: cfg(), now });
+    const r = L.respond(loan, { role, action: req.action, input: req.terms, note: req.note, cfg: cfg(), now, rules: rulesFor(loan.borrower) });
     if (r.error) return note(r.error);
     if (r.move && !cfg().on) return note('Loans are off right now.', 'Nothing was lent.');
     if (r.move) {
@@ -82,8 +83,8 @@ export function demoLoans({ get, commit, uid }) {
         return note(`${role === 'borrower' ? 'You have' : `${first(loan.borrower)} has`} an overdue loan, so this one can’t start now.`);
       if (coinsOff(loan.borrower)) return note('🪙 Jackson coins are off right now.');
       // Like the server: a loan that would put the borrower over the ceiling doesn't start.
-      if (overCeiling(balanceOf(loan.borrower), loan.terms.amount)) {
-        const c = ceilingNote(loan.borrower, 'Nobody can hold more than that. The loan didn’t start.');
+      if (overCeiling(balanceOf(loan.borrower), loan.terms.amount, rulesFor(loan.borrower))) {
+        const c = ceilingNote(loan.borrower, 'Nobody can hold more than that. The loan didn’t start.', rulesFor(loan.borrower));
         return note(c.error, c.body);
       }
       if (!loan.bank) {
@@ -94,6 +95,7 @@ export function demoLoans({ get, commit, uid }) {
           theirs: all().filter((l) => l.borrower === loan.lender),
           lock: lockFor(loan.lender, balanceOf, now),
           coinsOff: coinsOff(loan.lender),
+          rules: rulesFor(loan.borrower),
         });
         if (problem) return note(problem);
       }
@@ -123,8 +125,8 @@ export function demoLoans({ get, commit, uid }) {
     const r = L.repayCheck(loan, { role, amount: req.amount, balance: balanceOf(actor.name), now });
     if (r.error) return note(r.error, r.body);
     // Like the server: a payment that would put a teammate lender over a googol is refused.
-    if (!loan.bank && overCeiling(balanceOf(loan.lender), r.amount)) {
-      const c = ceilingNote(loan.lender, 'Nobody can hold more than that. Nothing was paid.');
+    if (!loan.bank && overCeiling(balanceOf(loan.lender), r.amount, rulesFor(loan.lender))) {
+      const c = ceilingNote(loan.lender, 'Nobody can hold more than that. Nothing was paid.', rulesFor(loan.lender));
       return note(c.error, c.body);
     }
     pay(loan, 'repay', r.amount, now);
