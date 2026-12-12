@@ -85,6 +85,8 @@ export const COMMANDS = [
   { name: 'mines', group: 'casino', args: 'bet bombs', desc: 'Open tiles, dodge the bombs, cash out', server: true },
   { name: 'highlow', group: 'casino', args: 'bet', desc: 'Higher or lower? Keep the streak going', server: true },
   { name: 'lottery', bare: true, group: 'casino', args: 'tickets', desc: `Tickets are 5 coins; Friday's draw takes the pot`, server: true },
+  // 4.0 (shared/v4.js V4_COMMANDS): hidden without it. The price and the daily limit are in the coin settings.
+  { name: 'jackpot', bare: true, group: 'casino', args: 'tickets', desc: 'Tickets for today’s jackpot: one wins the whole pot at 6 PM', server: true },
 
   { name: 'rps', group: 'arcade', args: '@person bet', desc: 'Rock paper scissors (anyone, or @Trotbot)', server: true },
   { name: 'tictactoe', group: 'arcade', args: '@person bet', desc: 'Tic-tac-toe (anyone, or @Trotbot)', server: true },
