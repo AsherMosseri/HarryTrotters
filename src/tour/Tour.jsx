@@ -20,7 +20,7 @@ import './tour.css';
 // last step and the finish card, 'skip' for Skip tour or Escape.
 
 const WAIT_MS = 4000; // how long a step's element gets to show up
-const FALLBACK_MS = 1200; // a step's later targets wait this long for the first
+const FALLBACK_MS = 700; // a step's later targets wait this long for the first
 const PAD = 6; // room around the element inside the spotlight
 const AIR = 8; // room between the spotlight and any bar or the card
 const MOVE_MS = 300; // the spotlight, card and scroll moving to a step
@@ -619,11 +619,14 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
 
   const step = shown >= 0 ? steps[shown] : null;
   const ready = phase === 'shown';
-  const faded = phase === 'finding' || phase === 'placing';
+  // Moving on: the old words stay, dimmed, while the next screen gets ready
+  // (never an empty card); the new words come in as the card moves.
+  const faded = phase === 'finding';
+  const swapping = phase === 'placing';
   const dots = dotsFor(count, shown, skipped);
   const last = shown >= 0 && nextStep(count, shown, 1, skipped) < 0;
   const first = shown >= 0 && nextStep(count, shown, -1, skipped) < 0;
-  const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '']
+  const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', swapping ? 'swapping' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '']
     .filter(Boolean)
     .join(' ');
   return (

@@ -44,6 +44,7 @@ const RUNS = (
         { name: 'phone-dark', device: devices['iPhone 13'], scheme: 'dark', phone: true },
         { name: 'ipad-light', device: IPAD, scheme: 'light', welcome: true },
         { name: 'ipad-dark', device: IPAD, scheme: 'dark' },
+        { name: 'phone-reduced', device: devices['iPhone 13'], scheme: 'light', phone: true, reducedMotion: 'reduce' },
       ]
 ).filter((r) => !ONLY || ONLY.split(',').includes(r.name));
 
@@ -201,6 +202,8 @@ const watchMoves = (context) =>
 // checking each one.
 async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
   const seen = [];
+  const waits = [];
+  let clicked = Date.now();
   for (let i = 0; i < 25; i++) {
     if (!(await page.locator('.tour').count())) break;
     const ready = page.locator('.tour[data-step] .tour-card:not(.moving) .tour-title');
@@ -213,6 +216,7 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
       await page.screenshot({ path: `${OUT}/${run.name}-${tag}-stuck-${i + 1}.png` });
       return seen;
     }
+    waits.push(Date.now() - clicked);
     if (await finish.count()) {
       await sleep(700);
       await page.screenshot({ path: `${OUT}/${run.name}-${tag}-zz-finish.png` });
@@ -269,13 +273,16 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
     if (stopAt && seen.length === stopAt) return seen;
     if (tryAt && title === tryAt) {
       await page.locator('.tour-tryit').click();
+      clicked = Date.now();
       await sleep(900);
       continue;
     }
     const nb = await page.locator('.tour-next').boundingBox();
     if (seen.length === 1) check(nb && nb.height >= 44, `${run.name} ${tag}: the card's buttons are 44 px tall`);
     await page.locator('.tour-next').click();
+    clicked = Date.now();
   }
+  console.log(`  ${run.name} ${tag}: ms from tap to the next step showing: ${waits.join(' ')}`);
   // Nothing was shown while it was still moving.
   const moves = await page.evaluate(() => window.__tourMoves.splice(0));
   const moving = moves.filter((m) => m.missing || m.moved > 1);
@@ -285,7 +292,7 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
 
 const browser = await (ENGINE === 'webkit' ? webkit : chromium).launch();
 for (const run of RUNS) {
-  const context = await browser.newContext({ ...run.device, colorScheme: run.scheme });
+  const context = await browser.newContext({ ...run.device, colorScheme: run.scheme, reducedMotion: run.reducedMotion || 'no-preference' });
   await watchMoves(context);
   const page = await context.newPage();
   const errors = [];
