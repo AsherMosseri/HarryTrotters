@@ -1,5 +1,5 @@
 // FTC tools that came with 4.0: judge interview practice and the outreach
-// log. The rules for both, with no imports, so the server (functions/ftc.js),
+// log. The rules for both, with no imports but the random numbers (rng.js), so the server (functions/ftc.js),
 // demo mode (src/data/demoStore.js) and the tests (scripts/test-ftc.mjs) all
 // use the same code. No coins anywhere in here.
 //
@@ -12,6 +12,8 @@
 // DEFAULT_QUESTIONS (same ids); that first change writes them all (seeded).
 
 // ---------- the question bank ----------
+
+import { secureRandom } from './rng.js';
 
 export const TOPICS = [
   ['robot', 'Robot design'],
@@ -173,7 +175,7 @@ export const questionsFor = (bank, name) => bank.filter((q) => (q.who || []).inc
 // The next question in a practice run: random, but never one already asked
 // this run, favoring questions someone here answers (or nobody's assigned
 // to), then never-practiced ones (3x) and weak ones (2x). rand: () => [0, 1).
-export function pickQuestion(bank, stats, { present = [], asked = [], rand = Math.random } = {}) {
+export function pickQuestion(bank, stats, { present = [], asked = [], rand = secureRandom } = {}) {
   const done = new Set(asked);
   const left = bank.filter((q) => !done.has(q.id));
   if (!left.length) return null;

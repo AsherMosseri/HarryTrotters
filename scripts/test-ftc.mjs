@@ -4,6 +4,7 @@
 // practice stats and question picking, outreach totals, and the portfolio text.
 // Run: node scripts/test-ftc.mjs
 import * as F from '../functions/shared/ftc.js';
+import { readiness } from '../src/readiness.js';
 
 let passes = 0;
 let failures = 0;
@@ -241,6 +242,14 @@ eq(text.includes('Maya Cohen (2 h), Sam Lee (1.25 h)'), true, 'who went, with ho
 eq(text.includes('https://example.org/post') && text.includes('1 photo in the app'), true, 'the link and photo count');
 eq(text.includes('Old season'), false, 'outside the range: left out');
 eq(F.outreachText([], {}).includes('0 events'), true, 'nothing logged still reads');
+
+// ---------- "Before the event" on Today ----------
+const day = { today: '2026-12-01', eventDate: '2026-12-10' };
+eq(readiness({ ...day }).ready, true, 'nothing open: ready (no Judging page: the interview isn’t asked)');
+eq(readiness({ ...day, interviewRuns: 0 }).interview, { practiced: false }, 'never practiced: a line');
+eq(readiness({ ...day, interviewRuns: 0 }).ready, false, 'and not ready yet');
+eq(readiness({ ...day, interviewRuns: 2 }).ready, true, 'practiced: ready');
+eq(readiness({ ...day, interviewRuns: null }).interview, null, 'without 4.0 (null): nothing about it');
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
