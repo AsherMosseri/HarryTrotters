@@ -19,6 +19,9 @@ import {
   stakeOf,
   bigWinLine,
   capWin,
+  cappedText,
+  earnBalance,
+  scaledPay,
   coinSettings,
   coinsByName,
   coinTasks,
@@ -89,6 +92,8 @@ import { coinSeasonFunctions } from './coinSeason.js';
 import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
+import { v4Functions } from './v4.js';
+import { SOON, V4_GAMES } from './shared/v4.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
 // from the database's location; nam5 (the US multi-region) pairs with us-central1.
@@ -131,6 +136,17 @@ async function renamer() {
 
 // Same as REQUESTS_TO in src/config.js: who feature requests go to.
 const REQUESTS_TO = 'Asher Mosseri';
+
+// 4.0 (functions/v4.js): on for the owner, and for everyone once he launches
+// it (settings/controls.v4Live). v4For gates everything from 3.13–3.15;
+// rulesFor(name) is the coin rules every check of that person's coins uses.
+const v4 = v4Functions({ db, owner: REQUESTS_TO });
+const { v4For, rulesFor } = v4;
+// Each of these people's coin rules: { name: rules }.
+async function rulesBy(names) {
+  const list = [...new Set(names.filter(Boolean))];
+  return Object.fromEntries(await Promise.all(list.map(async (n) => [n, await rulesFor(n)])));
+}
 
 const first = (name) => (name || 'Someone').split(' ')[0];
 const clip = (text, n = 180) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -1387,7 +1403,7 @@ function withBalance(handler) {
 
 // Loans (functions/loans.js): from the bank or a teammate. loans.lockOf(name)
 // is the overdue lock that play and the market check.
-const loans = loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner: REQUESTS_TO, timeZone: TIME_ZONE });
+const loans = loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner: REQUESTS_TO, timeZone: TIME_ZONE, rulesFor });
 export const { loanRequest, loanRespond, loanRepay, loanManage, loanTick, loanRenames } = loans;
 
 // Gambling buddy (functions/buddy.js): a teammate's password locks someone's
@@ -1415,12 +1431,14 @@ export const { buy, joinTournament, marketManage, pet, payTournaments } = market
   timeZone: TIME_ZONE,
   loanLock: (name) => loans.lockOf(name),
   petDeath: petDeath.run,
+  v4For,
+  rulesFor,
 });
 
 // Earnings that grow with the balance, and hidden coins (functions/earn.js, 3.2).
 // Daily and weekly goals (functions/goals.js), told about tasks and shifts by earn.js.
-const goals = goalFunctions({ db, owner: REQUESTS_TO });
-const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: REQUESTS_TO, goals });
+const goals = goalFunctions({ db, owner: REQUESTS_TO, v4For });
+const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: REQUESTS_TO, goals, rulesFor });
 setEarnBalance(earn.balanceFor);
 export const { onTaskEarn, onShiftEarn, hiddenCoin } = earn;
 
@@ -1440,7 +1458,7 @@ export const { coinSeason } = coinSeasonFunctions({
 export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
 
 // The weekly casino board's Monday post (functions/weekly.js).
-const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE });
+const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE, v4State: () => v4.state() });
 export const { weeklyCasino } = weekly;
 
 // Compare my balance with the server's (Coins screen).
@@ -1448,7 +1466,7 @@ export const { coinCheck } = coinCheckFunctions({ db, coinData, freshCoins, bank
 // Casino reports (functions/disputes.js): a teammate reports a result, team
 // management refunds by hand or dismisses it.
 // The owner's Refund / Take back on a game card in chat (ownerRefund) shares their refund key.
-export const { dispute, disputeDecide, disputeRefundAll, ownerRefund } = disputeFunctions({ db, coinData, freshCoins, notify, bankRef, owner: REQUESTS_TO, personId });
+export const { dispute, disputeDecide, disputeRefundAll, ownerRefund } = disputeFunctions({ db, coinData, freshCoins, notify, bankRef, owner: REQUESTS_TO, personId, rulesFor });
 
 // Team events: the team's lab time fills a meter, tiers give pet gear.
 export const { petEvent, petEventTick } = petEventFunctions({
@@ -1489,6 +1507,8 @@ const note = (title, body = '') => ({ note: { title, body } });
 async function bigWin(tx, { who, game, bet, net, bank, now, id }) {
   const line = bigWinLine(who, LABEL[game] || game, bet, net, bank.bigWinAt, now);
   if (!line) return {};
+  // Big win posts came with 4.0: only for whoever has it.
+  if (!(await v4For(who))) return {};
   if ((((await db.doc('settings/controls').get()).data() || {}).off || []).includes('bigWins')) return {};
   tx.set(db.doc(`channels/${ARCADE}/messages/bigwin-${id}`), {
     text: line,
@@ -1520,8 +1540,8 @@ async function workContext(me, data) {
 // (Prizes from the free games are awards instead: payAwards.)
 // card: { game, id }, so a bet held for the game and its result share one
 // line in each person's history (arcade.moneyLine).
-// A win that would put someone over a googol (MAX_BALANCE) is cut so
-// they end there (arcade.capMoney, from their balance read fresh); the rest
+// A win that would put someone over their ceiling (1,000,000, or a googol
+// before 4.0: rulesFor) is cut so they end there (arcade.capMoney, from their balance read fresh); the rest
 // of the pot isn't paid. Returns { name: net paid } for the wins it cut, for
 // the card (pub.capped).
 async function payOut(tx, money, banks, now, card, data) {
@@ -1529,7 +1549,9 @@ async function payOut(tx, money, banks, now, card, data) {
   for (const n of names) if (!banks[n]) banks[n] = (await tx.get(bankRef(n))).data() || {};
   const winners = [...new Set(money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name))];
   const balances = Object.fromEntries(await Promise.all(winners.map(async (n) => [n, (await freshCoins(n, banks[n], data)).balance])));
-  const { money: paid, capped } = arcade.capMoney(money, balances);
+  // Each winner's own ceiling (their coin rules: a googol before 4.0).
+  const rules = await rulesBy(winners);
+  const { money: paid, capped } = arcade.capMoney(money, balances, (n) => rules[n]);
   for (const x of paid)
     banks[x.name] = casino.bankAfter(banks[x.name], x.name, x.delta, arcade.moneyLine(x, card.game, card.id, card.conv), x.extra || {}, now);
   for (const n of names) tx.set(bankRef(n), banks[n]);
@@ -1610,7 +1632,7 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       if (!r.write) return { ok: true, serverNow: now };
       // Accepting or joining puts in a bet: the same limit as starting one.
       if (!house) {
-        const big = betTooBig(stakeOf(r.money, me), await balanceOf(me, myBank, data), data.cfg);
+        const big = betTooBig(stakeOf(r.money, me), await balanceOf(me, myBank, data), data.cfg, await rulesFor(me));
         if (big) return note(...big);
       }
       const capped = await payOut(tx, r.money, house ? {} : { [me]: myBank }, now, { game: c.name, id: msgId, conv }, data);
@@ -1631,8 +1653,10 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
     const bank = (await tx.get(bankRef(player))).data() || {};
     // Doubling down puts in the bet again, so it has to be there.
     if (move === 'double' && (await balanceOf(player, bank, data)) < c.bet) return note('Not enough coins to double.');
-    // Doubling makes it one bet of twice the size: never past the most a bet can be.
-    if (move === 'double' && 2 * c.bet > data.cfg.bets.max)
+    // Doubling makes it one bet of twice the size: never past the most a bet
+    // can be (with the 4.0 rules; before them, only the balance limits it).
+    const playerRules = await rulesFor(player);
+    if (move === 'double' && playerRules.betLimit && 2 * c.bet > data.cfg.bets.max)
       return note(`The most you can bet is ${coinsText(data.cfg.bets.max)}.`, 'Doubling would put this bet over it.');
     const r = casino.moveGame(c.name, { ...c.game, status: c.status }, secret.data(), move, c.bet, now);
     if (r.error) return note(r.error);
@@ -1644,16 +1668,16 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
     if (r.done) {
       // The bet was taken when the game started (and again when doubling):
       // pay back what it won; the history shows the overall result. A win
-      // that would put them over a googol pays up to it (capWin): their
+      // that would put them over their ceiling pays up to it (capWin): their
       // balance before the game is what they have now plus the bet held.
       const won = r.payout - bet;
-      const net = won > 0 ? capWin(won, (await balanceOf(player, bank, data)) + c.bet) : won;
+      const net = won > 0 ? capWin(won, (await balanceOf(player, bank, data)) + c.bet, playerRules) : won;
       const capped = net < won;
       const payout = bet + net;
       const entry = {
         game: c.name,
         icon: ICON[c.name],
-        label: `${LABEL[c.name]}: ${net > 0 ? `won ${net}` : net < 0 ? `lost ${-net}` : 'bet back'}${capped ? casino.CAPPED : ''}`,
+        label: `${LABEL[c.name]}: ${net > 0 ? `won ${net}` : net < 0 ? `lost ${-net}` : 'bet back'}${capped ? cappedText(playerRules) : ''}`,
         shown: net,
         settles: msgId,
         card: `${conv}/${msgId}`,
@@ -1850,17 +1874,19 @@ async function giveMany(me, body, data, now) {
       data,
       tx,
     );
+    // Each one's own ceiling (their coin rules).
+    const rules = await rulesBy(people);
     const made = g
       ? groupGiftEntries(
           me,
           { people, amount: body.amount, note: body.note, batch, group: label },
-          { roster: team.roster, balance: mine.balance, balances, now },
+          { roster: team.roster, balance: mine.balance, balances, rulesOf: (n) => rules[n], now },
         )
       : (() => {
           const e = giftEntry(
             me,
             { to: people[0], amount: body.amount, note: body.note },
-            { roster: team.roster, balance: mine.balance, toBalance: balances[people[0]], now },
+            { roster: team.roster, balance: mine.balance, toBalance: balances[people[0]], toRules: rules[people[0]], now },
           );
           return e.error ? e : { entries: [e], total: e.amount };
         })();
@@ -1935,9 +1961,10 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const mine = await freshCoins(me, myBank, data);
       // The person it goes to, for the ceiling (MAX_BALANCE).
       const toBalance = to && to !== me && roster.includes(to) ? (await balancesOf([to], data, tx))[to] : undefined;
+      const toRules = to ? await rulesFor(to) : undefined;
       const entry =
         action === 'gift'
-          ? giftEntry(me, { ...body, to }, { roster, balance: mine.balance, toBalance, now })
+          ? giftEntry(me, { ...body, to }, { roster, balance: mine.balance, toBalance, toRules, now })
           : prizeEntry(me, body, { ledger: mine.ledger, gameCap: data.gameCap, now });
       if (entry.error) return note(entry.error, entry.body);
       tx.set(db.collection('coins').doc(), entry);
@@ -1949,6 +1976,9 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   // A move in a running game (or a peek at a crash).
   if (action === 'move') {
     if (!/^[\w-]{1,40}$/.test(conv) || !/^[\w-]{1,40}$/.test(msgId || '')) throw new HttpsError('invalid-argument', 'Which game?');
+    // The board games and Parts Empire came with 4.0: nobody else accepts or
+    // joins one (moves in a game already going still work, so it can finish).
+    if ((String(move) === 'accept' || String(move) === 'join') && V4_GAMES.includes(joining?.name) && !(await v4For(me))) return note(SOON);
     // Accepting a challenge puts coins in: not while coins are off (Controls).
     // Accepting or joining any game: not on shift when Casino and games during shifts is off.
     // Pet battles switched off (Controls): no accepting (one already going can finish).
@@ -1986,6 +2016,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   const isCasino = casino.CASINO.includes(game);
   const isArcade = arcade.MULTI.includes(game);
   if (!isCasino && !isArcade && !casino.ECONOMY.includes(game)) throw new HttpsError('invalid-argument', 'Unknown command.');
+  // The board games and Parts Empire came with 4.0: only for whoever has it.
+  if (V4_GAMES.includes(game) && !(await v4For(me))) return note(SOON);
   // Asher's switches: off, or not allowed in this channel (read fresh, not cached).
   const stop = blocked(game, serverGroup(game), conv, (await db.doc('settings/team').get()).get('commands'));
   if (stop) return { note: stop };
@@ -2027,6 +2059,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       photo: null,
     });
 
+  // My coin rules (the bet limit, my ceiling): the 4.0 rules, or the ones from before.
+  const myRules = await rulesFor(me);
   return db.runTransaction(async (tx) => {
     const myBank = (await tx.get(bankRef(me))).data() || {};
     const balance = await balanceOf(me, myBank, data);
@@ -2042,7 +2076,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       if (words[0] && (!n || n < 1)) return note('How many tickets?', `Tickets are ${casino.TICKET} coins. Try: /lottery 3`);
       const cost = (n || 0) * casino.TICKET;
       if (cost > balance) return note(`That’s ${coinsText(cost)} coins. You have ${coinsText(balance)}.`);
-      const big = betTooBig(cost, balance, data.cfg);
+      const big = betTooBig(cost, balance, data.cfg, myRules);
       if (big) return note(...big);
       const tickets = { ...(lot.tickets || {}) };
       if (n) tickets[me] = (tickets[me] || 0) + n;
@@ -2072,8 +2106,13 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const r = arcade.start(game, { me, words, roster, balance, bank: myBank, now, content, ...more });
       if (r.error) return note(r.error);
       // The bet limit, on whatever the game takes from you to start.
-      const big = betTooBig(stakeOf(r.money, me), balance, data.cfg);
+      const big = betTooBig(stakeOf(r.money, me), balance, data.cfg, myRules);
       if (big) return note(...big);
+      // A board game or Parts Empire (4.0) only with people who have 4.0 too.
+      if (V4_GAMES.includes(game)) {
+        const others = [r.pub.b, ...(r.pub.invited || [])].filter((n) => n && n !== me && n !== arcade.BOT && !String(n).startsWith('Trotbot'));
+        for (const n of others) if (!(await v4For(n))) return note(`${n.split(' ')[0]} can’t play this one yet.`, 'Play Trotbot for now.');
+      }
       // Where this card is, so "one challenge (or battle) waiting at a time" can be checked later.
       if (r.open) r.money[0].extra = { ...r.money[0].extra, [game === 'battle' ? 'btOpen' : 'chOpen']: { conv, id: msgRef.id } };
       const capped = await payOut(tx, r.money, { [me]: myBank }, now, { game, id: msgRef.id, conv }, data);
@@ -2088,14 +2127,14 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       if (!bet || bet < 1) return note(`/${game} needs a bet`, `Try: /${game} 20 (or 1k, all, half, 25%). You have ${coinsText(balance)} coins.`);
       if (bet > balance) return note(`You only have ${coinsText(balance)} coins.`, 'Try /daily, /work, or /beg.');
       // The bet limit (coins.js maxBet: half your coins, 1,000 at most, by default).
-      const big = betTooBig(bet, balance, data.cfg);
+      const big = betTooBig(bet, balance, data.cfg, myRules);
       if (big) return note(...big);
       const r = casino.startGame(game, bet, words.slice(1), secureRandom, now);
       if (r.error) return note(r.error);
       const { status = 'done', ...game2 } = r.pub;
       if (r.done) {
-        // A win that would put them over a googol pays up to it (capWin).
-        const net = capWin(r.payout - bet, balance);
+        // A win that would put them over their ceiling pays up to it (capWin).
+        const net = capWin(r.payout - bet, balance, myRules);
         const capped = net < r.payout - bet;
         const loud = await bigWin(tx, { who: me, game, bet, net, bank: myBank, now, id: msgRef.id });
         tx.set(
@@ -2104,7 +2143,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
             myBank,
             me,
             net,
-            { game, icon: ICON[game], label: `${LABEL[game]}: ${net >= 0 ? `won ${net}` : `lost ${-net}`}${capped ? casino.CAPPED : ''}`, card: `${conv}/${msgRef.id}` },
+            { game, icon: ICON[game], label: `${LABEL[game]}: ${net >= 0 ? `won ${net}` : `lost ${-net}`}${capped ? cappedText(myRules) : ''}`, card: `${conv}/${msgRef.id}` },
             loud,
             now,
           ),
@@ -2132,7 +2171,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const theirBank = (await tx.get(bankRef(them))).data() || {};
       const theirBalance = await balanceOf(them, theirBank, data);
       // Near the ceiling, whoever gets the coins takes in only up to it (capRob).
-      const r = casino.capRob(casino.rob(myBank, balance, theirBalance, now), balance, theirBalance);
+      const r = casino.capRob(casino.rob(myBank, balance, theirBalance, now), balance, theirBalance, myRules, await rulesFor(them));
       if (r.error) return note(r.error);
       tx.set(
         bankRef(me),
@@ -2174,9 +2213,18 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
           ? casino.work(myBank, now, secureRandom, await workContext(me, data))
           : casino.beg(myBank, now);
     if (r.error) return note(r.error);
-    // /work and /beg pay up to the ceiling (MAX_BALANCE) at most.
-    if (game !== 'daily' && capWin(r.amount, balance) < r.amount) {
-      r.amount = capWin(r.amount, balance);
+    // /work grows with the balance (3.2, EARN_SCALE.work: its lowest in the
+    // last day), only with the rules from before 4.0 (myRules.scale).
+    if (game === 'work' && r.amount > 0 && myRules.scale) {
+      const scaled = scaledPay('work', r.amount, earnBalance((await freshCoins(me, myBank, data)).history, now), myRules);
+      if (scaled > r.amount) {
+        r.amount = scaled;
+        r.card = { ...r.card, amount: scaled, scaled: true };
+      }
+    }
+    // /work and /beg pay up to the ceiling at most.
+    if (game !== 'daily' && capWin(r.amount, balance, myRules) < r.amount) {
+      r.amount = capWin(r.amount, balance, myRules);
       r.card = { ...r.card, amount: r.amount, capped: true };
     }
     const label = { daily: `Daily coins (streak ${r.card.streak})`, work: `Work: ${r.card.job}`, beg: 'Begging' }[game];
@@ -2561,6 +2609,8 @@ export const empireBoard = onCall({ maxInstances: 2, invoker: 'public' }, async 
   const ref = db.doc('settings/partsEmpire');
   if (action === 'get') return { ok: true, board: empire.boardOf((await ref.get()).data()), base: empire.DEFAULT_BOARD };
   if (member.get('admin') !== true) return note('Only team management can change the board.');
+  // Parts Empire came with 4.0: its board editor too.
+  if (!(await v4For((await renamer())(member.get('name') || '')))) return note(SOON);
   if (action === 'reset') {
     await ref.delete();
     return { ok: true, board: empire.DEFAULT_BOARD };
@@ -2594,6 +2644,8 @@ async function tourneyAction({ me, member, body, data, now }) {
   const controls = (await db.doc('settings/controls').get()).data() || {};
   const coinsOff = me !== REQUESTS_TO && (controls.off || []).includes('coins');
   if ((controls.channelsOff || []).includes(ARCADE) && me !== REQUESTS_TO) return note('Not here.', '#arcade is off right now.');
+  // Tournaments came with 4.0: nobody else starts one or signs up.
+  if ((op === 'create' || op === 'join') && !(await v4For(me))) return note(SOON);
   if (op === 'create') {
     if (!admin) return note('Only team management can start a tournament.');
     const ref = db.collection(`channels/${ARCADE}/messages`).doc();
@@ -2655,7 +2707,7 @@ async function tourneyAction({ me, member, body, data, now }) {
     let r;
     if (op === 'join') {
       if (t.fee) {
-        const big = betTooBig(t.fee, balance, data.cfg);
+        const big = betTooBig(t.fee, balance, data.cfg, await rulesFor(me));
         if (big) return note(...big);
       }
       r = tourney.join(t, me, { balance, now });
@@ -2819,23 +2871,24 @@ export const drawLottery = onSchedule({ schedule: '0 18 * * 5', timeZone: TIME_Z
     const bank = (await tx.get(bankRef(winner))).data() || {};
     // The pot pays up to the ceiling (MAX_BALANCE) at most; the rest isn't
     // paid to anyone. pot: what was in it; won: what the winner got.
-    const won = capWin(lot.pot, await balanceOf(winner, bank, await coinData()));
+    const winRules = await rulesFor(winner);
+    const won = capWin(lot.pot, await balanceOf(winner, bank, await coinData()), winRules);
     const capped = won < lot.pot;
     if (openCard)
       tx.update(openRef, { 'cmd.closed': true, 'cmd.pot': lot.pot, 'cmd.people': entries.length, 'cmd.winner': winner, ...(capped && { 'cmd.won': won }) });
     tx.set(
       bankRef(winner),
-      casino.bankAfter(bank, winner, won, { icon: '🎟️', label: `Won the lottery (${won} coins)${capped ? casino.CAPPED : ''}` }, {}, now),
+      casino.bankAfter(bank, winner, won, { icon: '🎟️', label: `Won the lottery (${won} coins)${capped ? cappedText(winRules) : ''}` }, {}, now),
     );
     const last = { winner, pot: lot.pot, tickets: theirs, of: total, people: entries.length, at: now, ...(capped && { won }) };
     tx.set(lotteryRef, { pot: 0, tickets: {}, drawAt: nextFriday(now + 60000), round: (lot.round || 1) + 1, last });
     tx.set(db.collection('channels/arcade/messages').doc(), {
-      text: `🎟️ ${winner} won the lottery: ${coinsText(won)} coins!${capped ? casino.CAPPED : ''}`,
+      text: `🎟️ ${winner} won the lottery: ${coinsText(won)} coins!${capped ? cappedText(winRules) : ''}`,
       by: 'Trotbot',
       byUid: 'trotbot',
       bot: true,
       at: now,
-      cmd: { name: 'lottery', draw: last, line: `won the lottery: ${coinsText(won)} coins${capped ? casino.CAPPED : ''}` },
+      cmd: { name: 'lottery', draw: last, line: `won the lottery: ${coinsText(won)} coins${capped ? cappedText(winRules) : ''}` },
       mentions: [winner],
       taskIds: [],
       replyTo: null,
@@ -3207,11 +3260,12 @@ export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   owner: REQUESTS_TO,
   timeZone: TIME_ZONE,
   loanLock: (name) => loans.lockOf(name),
+  rulesFor,
 });
 
 // Auto shifts from the lab check-in, and the lab location check
 // (functions/autoshift.js): the 5-minute sweep and the labLocation callable.
-export const { autoShiftSweep, labLocation } = autoShiftFunctions({ db, notify, renamer, personId, timeZone: TIME_ZONE });
+export const { autoShiftSweep, labLocation } = autoShiftFunctions({ db, notify, renamer, personId, timeZone: TIME_ZONE, v4For });
 
 // The one always-warm callable (functions/api.js): the app sends { fn, data }
 // for the names in functions/shared/api.js and it runs the same handler as

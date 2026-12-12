@@ -9,7 +9,7 @@
 // Only the server sells anything (functions/market.js): it reads the balance
 // fresh and writes the spend itself. These checks are shared with demo mode.
 
-import { MAX_BALANCE, OVER_MAX, capWin, teamMidnight, teamDay } from './coins.js';
+import { MAX_BALANCE, RULES_V4, capWin, overMax, teamMidnight, teamDay } from './coins.js';
 import { OVER_GOOGOL, amountTip, readAmount } from './amount.js';
 import { weekStart } from './streaks.js';
 import { PET_ITEMS, careAfter, petItem } from './pets.js';
@@ -155,7 +155,8 @@ export function buyCheck(item, ctx) {
   if (kind === 'pet') {
     const it = petItem(id);
     if (!it) return { error: 'That isn’t for sale.' };
-    const after = careAfter(ctx.pet, it, now, { extra: ctx.extra === true });
+    // ctx.v4: 4.0 is on for the buyer (overfeeding; the old "is full" before it).
+    const after = careAfter(ctx.pet, it, now, { extra: ctx.extra === true, v4: ctx.v4 !== false });
     if (after.error) return after;
     return afford(it.price) || { price: it.price, label: `${it.name} for ${ctx.pet.name}`, pet: after };
   }
@@ -163,6 +164,8 @@ export function buyCheck(item, ctx) {
   if (kind === 'perk') {
     const p = ctx.perk;
     if (!p || p.active === false || p.deleted) return { error: p?.candy ? 'That candy isn’t for sale right now.' : 'That perk isn’t for sale right now.' };
+    // The candy shop came with 4.0: nobody else buys candy until it's on for them.
+    if (p.candy && ctx.v4 === false) return { error: 'That isn’t for sale right now.' };
     // Candy: stock is what's left now (the server takes one off with the sale).
     if (p.candy && p.stock != null && p.stock <= 0) return { error: `Out of stock: ask ${ctx.owner || 'Asher'} to restock.` };
     const sold = (ctx.purchases || []).filter(counts).length;
@@ -344,8 +347,8 @@ const HOUR = 3600000;
 
 // The entry as team management types it: "50", "2.5k", "1,000", "7Sx",
 // "2.5e40" or "googol" (amount.js, the same as the rest of the app). Returns
-// { entry } (whole coins, 1 to a googol) or { error }.
-export function readEntry(v) {
+// { entry } (whole coins, 1 to rules.max: the ceiling of whoever sets it) or { error }.
+export function readEntry(v, rules = RULES_V4) {
   const word = typeof v === 'number' ? v : String(v ?? '').replace(/\s+/g, '');
   if (word === '') return { error: 'How much is the entry?' };
   const r = readAmount(word);
@@ -353,15 +356,15 @@ export function readEntry(v) {
   if (r.over) return { error: OVER_GOOGOL };
   if (r.amount === undefined) return { error: amountTip(word) };
   if (!(r.amount >= 1)) return { error: 'The entry is at least 1 coin.' };
-  if (r.amount > ENTRY_MAX) return { error: OVER_MAX };
+  if (r.amount > rules.max) return { error: overMax(rules) };
   return { entry: r.amount };
 }
 
 // A new tournament from team management's form, or { error }.
-export function newTournament(form, { by, now = Date.now(), seed }) {
+export function newTournament(form, { by, now = Date.now(), seed, rules = RULES_V4 }) {
   const g = TOURNAMENT_GAMES[form.game];
   if (!g) return { error: 'Pick a game.' };
-  const read = readEntry(form.entry);
+  const read = readEntry(form.entry, rules);
   if (read.error) return read;
   const { entry } = read;
   const opensAt = Math.max(now, Number(form.opensAt) || now);
@@ -476,11 +479,12 @@ export const listedTournaments = (list = []) => list.filter((t) => !t.deleted);
 // Prizes or entries back near the ceiling (coins.js MAX_BALANCE): each pays
 // up to what keeps its person at a googol, counting what they already
 // got from this list. have: { name: balance now }. Ones cut to 0 are left out.
-export function capPays(pays = [], have = {}) {
+// rulesOf(name): each person's coin rules (their own ceiling).
+export function capPays(pays = [], have = {}, rulesOf = () => RULES_V4) {
   const left = { ...have };
   const out = [];
   for (const p of pays) {
-    const amount = typeof left[p.name] === 'number' ? capWin(p.amount, left[p.name]) : p.amount;
+    const amount = typeof left[p.name] === 'number' ? capWin(p.amount, left[p.name], rulesOf(p.name) || RULES_V4) : p.amount;
     if (typeof left[p.name] === 'number') left[p.name] += amount;
     // Cut: one line of what's left to a googol (its exact parts don't apply).
     if (amount > 0) out.push(amount < p.amount ? { name: p.name, amount, capped: true } : p);

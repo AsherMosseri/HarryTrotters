@@ -3,11 +3,13 @@
 // source has a daily cap per person (AWARD_CAPS, team days), and a `key`
 // makes an award one-time (the same question, the same bingo row, the same
 // streak milestone), so nothing can be farmed by repeating it.
-import { teamDay, AWARD_CAPS, ceilingRoom } from './shared/coins.js';
+import { teamDay, AWARD_CAPS, ceilingRoom, scaledPay } from './shared/coins.js';
 
-// The balance now, for the ceiling (MAX_BALANCE: an award is cut to what
-// still fits). Set once by functions/index.js. balanceFor(person, now) →
-// { balance }. (Pay no longer grows with the balance: that ended with the reset.)
+// The person's coin rules and balance. Set once by functions/index.js.
+// balanceFor(person, now) → { rules, low, balance }: with the 4.0 rules an
+// award is cut to what still fits under the ceiling (1,000,000); with the
+// rules from before 4.0 (rules.scale) it grows with the balance (EARN_SCALE:
+// low is the balance earnings go by, its lowest in the last day).
 let balanceFor = null;
 export const setEarnBalance = (fn) => {
   balanceFor = fn;
@@ -40,17 +42,18 @@ export async function prepareAward(tx, db, { person, amount, source, label = '',
   const today = await tx.get(
     db.collection('coins').where('type', '==', 'award').where('person', '==', person).where('source', '==', source).where('day', '==', day),
   );
-  // The daily cap counts normal coins (base: what an award paid before
-  // 3.2's top-ups were counted in).
+  // The daily cap counts normal coins (base), so a big balance pays more for
+  // the same earnings (before 4.0), not more earnings.
   const sofar = today.docs.reduce((t, d) => t + (d.data().base ?? d.data().amount ?? 0), 0);
   let base = Math.min(want, Math.max(0, cap - sofar));
   if (!base) return none;
+  let pay = base;
   if (balanceFor) {
     const b = await balanceFor(person, now).catch(() => null);
-    if (b) base = Math.min(base, Math.floor(ceilingRoom(b.balance)));
+    if (b?.rules?.scale) pay = scaledPay(source, base, b.low, b.rules);
+    else if (b) pay = base = Math.min(base, Math.floor(ceilingRoom(b.balance, b.rules)));
   }
-  if (!(base > 0)) return none;
-  const pay = base;
+  if (!(pay > 0)) return none;
   return {
     pay,
     base,
@@ -59,6 +62,7 @@ export async function prepareAward(tx, db, { person, amount, source, label = '',
         type: 'award',
         person,
         amount: pay,
+        ...(pay !== base && { base }),
         source,
         label: String(label).slice(0, 80),
         day,

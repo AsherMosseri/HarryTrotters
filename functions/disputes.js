@@ -35,12 +35,12 @@ import { FieldPath } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import * as d from './shared/disputes.js';
 import { memberOk, nameKey } from './shared/team.js';
-import { ceilingNote, overCeiling, sumCoins, teamDay } from './shared/coins.js';
+import { RULES_V4, ceilingNote, overCeiling, sumCoins, teamDay } from './shared/coins.js';
 import { coinsText } from './shared/coinText.js';
 
 const OPEN = { maxInstances: 5, invoker: 'public' };
 
-export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, owner, personId }) {
+export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, owner, personId, rulesFor = async () => RULES_V4 }) {
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
   const validId = (id) => typeof id === 'string' && /^[\w-]{1,60}$/.test(id);
@@ -150,9 +150,11 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
   // transaction (their bank doc read in it), before anything is written.
   async function ceilingCheck(tx, who, amount, data) {
     const bank = (await tx.get(bankRef(who))).data() || {};
-    if (!overCeiling((await freshCoins(who, bank, data)).balance, amount)) return null;
-    const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.');
-    return { problem: note(c.error, c.body) };
+    // Their own ceiling (their coin rules: a googol before 4.0).
+    const rules = await rulesFor(who);
+    if (!overCeiling((await freshCoins(who, bank, data)).balance, amount, rules)) return null;
+    const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.', rules);
+    return { problem: note(c.error, c.body), rules };
   }
 
   const isOwner = ({ me, admin, data }) => admin && me === data.rename(owner);
@@ -376,7 +378,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
       const total = sumCoins(list);
       // The giver gets it all back, but never past a googol (MAX_BALANCE).
       const over = await ceilingCheck(tx, giver, total, data);
-      if (over) return note(ceilingNote(giver).error, 'Nobody can hold more than that. Nothing was undone.');
+      if (over) return note(ceilingNote(giver, undefined, over.rules).error, 'Nobody can hold more than that. Nothing was undone.');
       const toWhat = c.group || list[0].to;
       tx.set(keyRef, { via: 'gift', mode: 'undogift', batch, giver, total, n: list.length, by: me, at: now });
       for (const x of list)

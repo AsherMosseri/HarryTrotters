@@ -96,9 +96,11 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
         && request.resource.data.categories is list && request.resource.data.categories.size() <= 30;
       // settings/controls: Asher's switches (src/controls.js). Asher only.
+      // v4Live: 4.0 is on for everyone (his Launch 4.0); v4LiveAt: when.
       allow write: if id == 'controls' && isOwner()
-        && request.resource.data.keys().hasOnly(['off', 'tabsOff', 'channelsOff', 'labLog', 'applyToMe', 'by', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['off', 'tabsOff', 'channelsOff', 'labLog', 'applyToMe', 'v4Live', 'v4LiveAt', 'by', 'updatedAt'])
         && request.resource.data.get('applyToMe', false) is bool
+        && request.resource.data.get('v4Live', false) is bool && request.resource.data.get('v4LiveAt', 0) is int
         && request.resource.data.get('off', []) is list && request.resource.data.get('tabsOff', []) is list
         && request.resource.data.get('channelsOff', []) is list
         && request.resource.data.get('labLog', 'required') in ['required', 'optional', 'off'];

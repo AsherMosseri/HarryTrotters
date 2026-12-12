@@ -33,14 +33,14 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import * as L from './shared/loans.js';
 import { cleanName, memberOk } from './shared/team.js';
-import { ceilingNote, overCeiling, teamDay } from './shared/coins.js';
+import { RULES_V4, ceilingNote, overCeiling, teamDay } from './shared/coins.js';
 import { coinsText } from './shared/coinText.js';
 
 const OPEN_FN = { maxInstances: 5, invoker: 'public' };
 // The time everything here goes by (tests move it to a due date).
 export const loanClock = { now: () => Date.now() };
 
-export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner, timeZone }) {
+export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner, timeZone, rulesFor = async () => RULES_V4 }) {
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
   const validId = (id) => typeof id === 'string' && /^[\w-]{1,60}$/.test(id);
@@ -103,7 +103,8 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     const bank = body.lender === 'bank';
     const lender = bank ? '' : data.rename(cleanName(String(body.lender || '')));
     const cfg = await cfgNow();
-    const t = L.cleanTerms(body, { bank, cfg });
+    // The most I can borrow: my own ceiling (my coin rules).
+    const t = L.cleanTerms(body, { bank, cfg, rules: await rulesFor(me) });
     if (t.error) return note(t.error);
     const roster = bank ? [] : (await db.collection('people').get()).docs.map((d) => data.rename(d.get('name') || '')).filter(Boolean);
     const off = await coinsOff(me, boss);
@@ -161,7 +162,9 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
       const loan = snap.exists ? { id, ...snap.data() } : null;
       const role = L.roleOf(loan, me, { owner: boss, rename: data.rename });
       if (!role) return note(loan ? 'That isn’t your loan.' : 'That loan is gone.');
-      const r = L.respond(loan, { role, action, input: terms, note: text, cfg, now });
+      // The borrower's coin rules: their ceiling (a googol before 4.0).
+      const borrowerRules = await rulesFor(data.rename(loan.borrower));
+      const r = L.respond(loan, { role, action, input: terms, note: text, cfg, now, rules: borrowerRules });
       if (r.error) return note(r.error);
       // Loans off (Controls): no loan starts, even one asked for before.
       if (r.move && !cfg.on) return note('Loans are off right now.', 'Nothing was lent.');
@@ -176,12 +179,12 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
         if (await lockFrom(borrower, bList, data, undefined, now))
           return note(`${role === 'borrower' ? 'You have' : `${first(borrower)} has`} an overdue loan, so this one can’t start now.`);
         if (await coinsOff(borrower, boss)) return note('🪙 Jackson coins are off right now.');
-        // The ceiling (MAX_BALANCE): a loan that would put the borrower over
-        // a googol doesn't start. Their bank doc is read here too, so a
+        // The ceiling (the borrower's coin rules): a loan that would put them
+        // over it doesn't start. Their bank doc is read here too, so a
         // bet of theirs at the same moment takes turns with this.
         const borrowerBank = await tx.get(bankRef(borrower));
-        if (overCeiling(await balanceOf(borrower, data, borrowerBank.data() || {}), loan.terms.amount)) {
-          const c = ceilingNote(borrower, 'Nobody can hold more than that. The loan didn’t start.');
+        if (overCeiling(await balanceOf(borrower, data, borrowerBank.data() || {}), loan.terms.amount, borrowerRules)) {
+          const c = ceilingNote(borrower, 'Nobody can hold more than that. The loan didn’t start.', borrowerRules);
           return note(c.error, c.body);
         }
         if (lender) {
@@ -196,6 +199,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
             lock: await lockFrom(lender, lList, data, lenderBank.data() || {}, now),
             coinsOff: await coinsOff(lender, boss),
             rename: data.rename,
+            rules: borrowerRules,
           });
           if (problem) return note(problem);
           touch(tx, lender, lenderBank, now);
@@ -253,8 +257,9 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
       // over a googol is refused (the bank keeps nothing it's paid).
       if (lender) {
         const lenderBank = await tx.get(bankRef(lender));
-        if (overCeiling(await balanceOf(lender, data, lenderBank.data() || {}), r.amount)) {
-          const c = ceilingNote(lender, 'Nobody can hold more than that. Nothing was paid.');
+        const lenderRules = await rulesFor(lender);
+        if (overCeiling(await balanceOf(lender, data, lenderBank.data() || {}), r.amount, lenderRules)) {
+          const c = ceilingNote(lender, 'Nobody can hold more than that. Nothing was paid.', lenderRules);
           return note(c.error, c.body);
         }
       }

@@ -55,9 +55,75 @@ export const AWARD_CAPS = {
   goal: 120, // daily and weekly goals (shared/goals.js): 3 a day (up to 50) and 2 a week (30 each)
 };
 
-// Earnings that grew with your balance (3.2) are gone (the coin reset):
-// everyone earns the base rates in the coin settings. The 'scale' top-ups
-// written back then still count (withBoosts), so old balances stay as they were.
+// ---------- the coin rules: before 4.0 and with it ----------
+// 4.0 (3.13–3.15, launched by the owner from Controls: settings/controls
+// v4Live) brought a ceiling of 1,000,000, bet limits, and the same pay for
+// everyone. Until it launches, only the owner plays by those; everyone else
+// keeps the rules from before (3.13.0): a googol ceiling, no bet limit, and
+// earnings that grow with the balance (EARN_SCALE). Every check below takes
+// the rules of the person it's about (whoever bets, or takes the coins in):
+// the server's rulesFor(name), demo mode's, the app's for the viewer. Left
+// out, it's the 4.0 rules.
+export const RULES_V4 = Object.freeze({ v4: true, max: 1000000, maxText: '1,000,000', betLimit: true, scale: false });
+export const RULES_OLD = Object.freeze({ v4: false, max: 1e100, maxText: 'a googol', betLimit: false, scale: true });
+export const coinRules = (v4) => (v4 ? RULES_V4 : RULES_OLD);
+
+// Earnings that grow with your balance (3.2; the rules from before 4.0, and
+// only for whoever still has them): "4 an hour means nothing if
+// you have 18 quintillion". Every earning pays its normal amount or a share
+// of the person's balance, whichever is bigger: about 0.01% of the balance for
+// one ordinary earning of each kind. The numbers live here, in one place:
+//   per: the normal amount that pays pct percent of the balance (an amount
+//        twice that pays twice the share, so the daily limits, counted in
+//        normal coins, still cap a day's share);
+//   pct: that share, in percent.
+// The balance is the lowest it's been in the last 24 hours (earnBalance), so
+// coins passed around or borrowed for a moment don't earn more. Below zero:
+// the normal amount. Never past the ceiling (rules.max). The server works it
+// out and pays it (awards: functions/award.js; tasks and lab time: 'scale'
+// entries, functions/earn.js; /work: the play function); the app only shows it.
+// Most a rich person can earn in a day from everything together is about 0.5%.
+// With the 4.0 rules (rules.scale false) everyone earns the base rates, and
+// the 'scale' top-ups already written still count (withBoosts).
+export const EARN_SCALE = {
+  task: { per: 15, pct: 0.01 }, // a finished task: 0.01% (5 a day: 0.05%)
+  hours: { per: 4, pct: 0.01 }, // an hour at the lab: 0.01% (10 hours: 0.1%)
+  work: { per: 20, pct: 0.01 }, // /work (10 to 30, once an hour on shift)
+  quiz: { per: 3, pct: 0.01 }, // learning games (30 a day: 0.1%)
+  daily: { per: 5, pct: 0.01 }, // the daily question (10 a day: 0.02%)
+  bingo: { per: 5, pct: 0.01 }, // lab bingo (25 a day: 0.05%)
+  predict: { per: 5, pct: 0.01 }, // score predictions (20 a day: 0.04%)
+  streak: { per: 10, pct: 0.01 }, // streak milestones (20 a day: 0.02%)
+  game: { per: 5, pct: 0.01 }, // game prizes and /daily (20 a day: 0.04%)
+  find: { per: 4, pct: 0.01 }, // a hidden coin (3 to 6; 5 a day: about 0.06%)
+};
+// What one earning pays: its normal amount (base) or its share of balance.
+export function scaledPay(source, base, balance, rules = RULES_V4) {
+  const s = EARN_SCALE[source];
+  const b = Math.max(0, Math.floor(Number(base) || 0));
+  if (!rules.scale || !s || !b || !(balance > 0) || !Number.isFinite(balance)) return b;
+  const share = Math.floor(balance * (s.pct / 100) * (b / s.per));
+  if (!(share > b)) return b;
+  return Math.max(b, Math.min(share, Math.floor(ceilingRoom(balance, rules))));
+}
+// The balance earnings grow with: the lowest it's been in the last 24 hours
+// (history: a wallet's lines, newest or any order).
+export const EARN_WINDOW = 86400000;
+// Walked back exactly (whole coins as BigInt): with huge balances, plain
+// subtraction left rounding crumbs of billions behind, so the lowest could
+// come out far from what it really was.
+export function earnBalance(history = [], now = Date.now()) {
+  const whole = (v) => (typeof v === 'number' && Number.isFinite(v) ? BigInt(Math.trunc(v)) : 0n);
+  let bal = 0n;
+  for (const x of history) bal += whole(x.amount);
+  let low = bal;
+  const recent = history.filter((x) => (x.at || 0) > now - EARN_WINDOW).sort((a, b) => (b.at || 0) - (a.at || 0));
+  for (const x of recent) {
+    bal -= whole(x.amount);
+    if (bal < low) low = bal;
+  }
+  return recent.length ? Number(low) : sumCoins(history);
+}
 // The ledger doc that tops up a task's or a lab day's pay (written once by
 // the server; it counts only while that task or day still pays).
 export const scaleId = (kind, ref, name) => `scale-${kind}-${String(ref).replace(/[^\w-]/g, '_').slice(0, 120)}-${nameKey(name)}`;
@@ -146,7 +212,9 @@ function betSettings(raw) {
   return { pct: int(r.pct, 1, 100, BET_DEFAULTS.pct), min, max: Math.max(min, int(r.max, 1, 1000000, BET_DEFAULTS.max)) };
 }
 // The most someone with `balance` can put on one bet.
-export function maxBet(balance, cfg) {
+// With the rules from before 4.0 (no bet limit): only the balance limits it.
+export function maxBet(balance, cfg, rules = RULES_V4) {
+  if (!rules.betLimit) return Infinity;
   const b = cfg?.bets || BET_DEFAULTS;
   const share = Math.floor((Math.max(0, Number(balance) || 0) * b.pct) / 100);
   return Math.min(b.max, Math.max(b.min, share));
@@ -155,8 +223,10 @@ export function maxBet(balance, cfg) {
 // bets: negative deltas, arcade.js money), for the bet limit.
 export const stakeOf = (money = [], name) => money.filter((x) => x.name === name && x.delta < 0).reduce((t, x) => t - x.delta, 0);
 // null when `stake` is fine; otherwise [title, body] for the note.
-export function betTooBig(stake, balance, cfg) {
-  const most = maxBet(balance, cfg);
+// rules: the bettor's (no limit before 4.0).
+export function betTooBig(stake, balance, cfg, rules = RULES_V4) {
+  if (!rules.betLimit) return null;
+  const most = maxBet(balance, cfg, rules);
   if (!(stake > most)) return null;
   const b = cfg?.bets || BET_DEFAULTS;
   return [
@@ -711,8 +781,9 @@ export function oldBankIds(name, aliases) {
 // Gifts and ad prizes are paid by the server (the play function), which
 // checks them against the real balance and today's limits; demo mode runs the
 // same checks. Each returns the ledger entry to add, or { error }.
-// The most anyone can hold: 1,000,000 (the coin reset; it was a googol from
-// 3.1.5, and balances got so big they meant nothing). Coins sent to someone
+// The most anyone can hold with the 4.0 rules: 1,000,000 (the coin reset; it
+// was a googol from 3.1.5, and balances got so big they meant nothing; it's
+// still a googol for whoever has the rules from before 4.0: RULES_OLD). Coins sent to someone
 // (gifts, /request, loans, refunds, the owner's Add/Set) that would put them
 // over are refused; game wins are cut so the balance ends at MAX_BALANCE
 // (capWin); awards (games, goals, quizzes) are cut to what fits. Earned coins
@@ -733,17 +804,23 @@ export const GIFT_MAX = NO_LIMIT;
 // whole. NaN, Infinity and fractions below 2^53 are not.
 export const wholeCoins = (n) => typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= MAX_BALANCE;
 // How many more coins someone with `balance` can take in (never below 0).
-export const ceilingRoom = (balance) => Math.max(0, MAX_BALANCE - (Number(balance) || 0));
+// rules: theirs (coinRules); the ceiling is rules.max (a googol before 4.0).
+export const ceilingRoom = (balance, rules = RULES_V4) => Math.max(0, rules.max - (Number(balance) || 0));
 // Would adding `amount` put someone with `balance` over the ceiling? Against
-// the room left, not balance + amount (old huge balances are rounded doubles).
-export const overCeiling = (balance, amount) => amount > 0 && amount > ceilingRoom(balance);
+// the room left, not balance + amount: at a googol a small credit would
+// vanish in the rounding (1e100 + 10 is 1e100) and never look "over".
+export const overCeiling = (balance, amount, rules = RULES_V4) => amount > 0 && amount > ceilingRoom(balance, rules);
 // The note for a refused credit: "That would put Cooper over 1,000,000 coins."
+// ("…over a googol coins." with the rules from before 4.0.)
 export const MAX_TEXT = MAX_BALANCE.toLocaleString('en-US');
-export const OVER_MAX = `That’s more than ${MAX_TEXT}.`;
-export const ceilingNote = (name, body = 'Nobody can hold more than that.') => ({
-  error: `That would put ${String(name || 'them').split(' ')[0]} over ${MAX_TEXT} coins.`,
+export const overMax = (rules = RULES_V4) => `That’s more than ${rules.maxText}.`;
+export const OVER_MAX = overMax(RULES_V4);
+export const ceilingNote = (name, body = 'Nobody can hold more than that.', rules = RULES_V4) => ({
+  error: `That would put ${String(name || 'them').split(' ')[0]} over ${rules.maxText} coins.`,
   body,
 });
+// The end of a history line for a win cut at the ceiling: " (capped at 1,000,000)".
+export const cappedText = (rules = RULES_V4) => ` (capped at ${rules.maxText})`;
 // Do two balances agree? Exactly, below 2^53. Past it they are approximate
 // doubles: within a billionth of the balance counts as the same.
 export function coinsAgree(a, b) {
@@ -805,7 +882,7 @@ export function setParts(target, list, amount = (x) => x.amount) {
 // A game's result for someone whose balance before it was `before`: a win
 // is cut so they end at MAX_BALANCE at most (never below 0); a loss or a
 // push is unchanged.
-export const capWin = (net, before) => (net > 0 ? Math.min(net, ceilingRoom(before)) : net);
+export const capWin = (net, before, rules = RULES_V4) => (net > 0 ? Math.min(net, ceilingRoom(before, rules)) : net);
 // The prize wheel's slices, in the order AdGames.jsx draws them, and how
 // likely each one is. The server spins it (prizeEntry); the app only shows
 // where it landed, so it can't pick the +10.
@@ -829,16 +906,17 @@ const text = (v, n) => String(v || '').slice(0, n);
 
 // amount: a number, or the text of one ("2k", "1,000"; amount.js).
 // toBalance: what the person it goes to has (the server reads it fresh), for
-// the ceiling (MAX_BALANCE); left out, it isn't checked.
-export function giftEntry(from, { to, amount, note }, { roster, balance, toBalance, now = Date.now() }) {
+// the ceiling (rules.max); left out, it isn't checked. toRules: the coin
+// rules of the person it goes to (their ceiling, and the most one gift can be).
+export function giftEntry(from, { to, amount, note }, { roster, balance, toBalance, toRules = RULES_V4, now = Date.now() }) {
   const n = typeof amount === 'string' ? (parseAmount(amount) ?? (readAmount(amount)?.over ? Infinity : NaN)) : Number(amount);
   if (!roster.includes(to)) return { error: 'Who’s that?' };
   if (to === from) return { error: 'That’s you.', body: 'Your coins are already yours.' };
-  if (n === Infinity && typeof amount === 'string') return { error: OVER_MAX, body: 'Nobody can hold more than that.' };
+  if (n === Infinity && typeof amount === 'string') return { error: overMax(toRules), body: 'Nobody can hold more than that.' };
   if (!Number.isInteger(n) || n < 1) return { error: 'Send at least 1 coin.' };
-  if (n > GIFT_MAX) return { error: OVER_MAX, body: 'Nobody can hold more than that.' };
+  if (n > toRules.max) return { error: overMax(toRules), body: 'Nobody can hold more than that.' };
   if (n > balance) return { error: `You only have ${coinsText(balance)} coins.` };
-  if (typeof toBalance === 'number' && overCeiling(toBalance, n)) return ceilingNote(to);
+  if (typeof toBalance === 'number' && overCeiling(toBalance, n, toRules)) return ceilingNote(to, undefined, toRules);
   return { type: 'gift', from, to, amount: n, note: text(note, 140).trim(), at: now };
 }
 
@@ -849,14 +927,15 @@ export function giftEntry(from, { to, amount, note }, { roster, balance, toBalan
 // history shows one line) or { error, body } saying who and why.
 // people: who it goes to (already worked out from the server's own team).
 // balances: { name: balance } of the people it goes to, for the ceiling
-// (MAX_BALANCE); anyone left out isn't checked.
-export function groupGiftEntries(from, { people = [], amount, note, batch, group }, { roster, balance, balances = {}, now = Date.now() }) {
+// (MAX_BALANCE); anyone left out isn't checked. rulesOf(name): each one's
+// coin rules (the 4.0 rules when left out).
+export function groupGiftEntries(from, { people = [], amount, note, batch, group }, { roster, balance, balances = {}, rulesOf = () => RULES_V4, now = Date.now() }) {
   if (!people.length) return { error: 'Nobody to give to.', body: `${group || 'That group'} has nobody in it besides you.` };
   const entries = [];
   for (const to of people) {
     if (!roster.includes(to) || to === BOT)
       return { error: `${to} can’t get coins right now.`, body: `They aren’t on the team. Nothing was sent.` };
-    const e = giftEntry(from, { to, amount, note }, { roster, balance: Infinity, toBalance: balances[to], now });
+    const e = giftEntry(from, { to, amount, note }, { roster, balance: Infinity, toBalance: balances[to], toRules: rulesOf(to), now });
     if (e.error) return { error: e.error, body: [e.body, people.length > 1 ? 'Nothing was sent.' : ''].filter(Boolean).join(' ') };
     entries.push({ ...e, batch: String(batch || ''), group: String(group || '').slice(0, 80) });
   }

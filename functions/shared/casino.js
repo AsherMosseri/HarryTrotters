@@ -5,7 +5,7 @@
 // code locally. A game returns { pub, secret, done, payout }: pub goes on the
 // chat message, payout is everything paid back (0 = lost the bet, bet = push).
 import { secureRandom } from './rng.js';
-import { capWin, keepRecent, weekAfter } from './coins.js';
+import { RULES_V4, capWin, cappedText, keepRecent, weekAfter } from './coins.js';
 import { amountTip, parseAmount } from './amount.js';
 import { coinsText } from './coinText.js';
 import { BOARD_GAMES } from './boards.js';
@@ -424,17 +424,19 @@ export function beg(bank, now, rng = secureRandom) {
 }
 
 // The end of a history line for a win cut at the ceiling (coins.js
-// MAX_BALANCE): "Slots: won 120 (capped at 1,000,000)".
-export const CAPPED = ' (capped at 1,000,000)';
+// MAX_BALANCE): "Slots: won 120 (capped at 1,000,000)". With the rules from
+// before 4.0: cappedText(RULES_OLD), " (capped at a googol)".
+export const CAPPED = cappedText(RULES_V4);
 
 // /rob near the ceiling (coins.js MAX_BALANCE): whoever the coins go to (the
 // robber, or the person robbed when the robber is caught and fined) takes in
 // at most what keeps them at a googol, and the other side loses only
 // that, so no coins are made or lost. myBalance, theirBalance: before the rob.
-export function capRob(r, myBalance, theirBalance) {
+// myRules, theirRules: each side's coin rules (their own ceiling).
+export function capRob(r, myBalance, theirBalance, myRules = RULES_V4, theirRules = RULES_V4) {
   if (r.error) return r;
   const mine = r.amount > 0;
-  const n = mine ? capWin(r.amount, myBalance) : capWin(r.theirs, theirBalance);
+  const n = mine ? capWin(r.amount, myBalance, myRules) : capWin(r.theirs, theirBalance, theirRules);
   if (n === (mine ? r.amount : r.theirs)) return r;
   return { ...r, amount: mine ? n : -n, theirs: mine ? -n : n, card: { ...r.card, amount: n, capped: true } };
 }

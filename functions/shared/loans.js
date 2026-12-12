@@ -25,7 +25,7 @@
 
 import { nameKey } from './team.js';
 import { coinsText } from './coinText.js';
-import { MAX_BALANCE } from './coins.js';
+import { MAX_BALANCE, RULES_V4, overMax } from './coins.js';
 
 export const WEEK = 7 * 86400000;
 export const DAY = 86400000;
@@ -95,12 +95,13 @@ export const standardOf = (bank, cfg) => (bank ? { style: cfg.bankStyle, rate: c
 
 // What someone asked for (or countered with), checked: { terms } or { error }.
 // style 'standard' becomes the lender's standard style and rate.
-export function cleanTerms(input, { bank, cfg }) {
+// rules: the borrower's coin rules (the most they can take: their ceiling).
+export function cleanTerms(input, { bank, cfg, rules = RULES_V4 }) {
   const x = input || {};
   const amount = int(x.amount);
-  const max = bank ? cfg.bankMax : PEER_MAX;
+  const max = rules.max;
   if (!(amount >= 1)) return { error: 'How many coins?' };
-  if (amount > max) return { error: 'That’s more than 1,000,000.' };
+  if (amount > max) return { error: overMax(rules) };
   const term = int(x.term);
   const allowed = bank ? cfg.terms : TERMS;
   if (!allowed.includes(term)) return { error: `Pick ${allowed.map((t) => `${t} week${t > 1 ? 's' : ''}`).join(', ')}.` };
@@ -210,19 +211,19 @@ export function requestProblem({ me, lender, bank, owner, roster, cfg, mine, the
 
 // A lender handing over their own coins: '' or why not (checked when the
 // coins move). theirs: the lender's loans; lock: lockOf for the lender.
-export function lendProblem({ lender, amount, balance, theirs, lock, coinsOff, rename = (n) => n }) {
+export function lendProblem({ lender, amount, balance, theirs, lock, coinsOff, rename = (n) => n, rules = RULES_V4 }) {
   if (coinsOff) return '🪙 Jackson coins are off right now.';
   if (lock) return `${lender.split(' ')[0]} has an overdue loan and can’t lend right now.`;
   if (theirs.some((l) => rename(l.borrower) === lender && LIVE.includes(l.status)))
     return `${lender.split(' ')[0]} is paying back a loan, so they can’t lend right now.`;
-  if (amount > PEER_MAX) return 'That’s more than 1,000,000.';
+  if (amount > rules.max) return overMax(rules);
   if (amount > balance) return `${lender.split(' ')[0]} only has ${coinsText(Math.max(0, balance))} coins.`;
   return '';
 }
 
 // Accept, deny or counter a pending loan (or cancel your own request).
 // Returns { error } or { patch, history, move } where move: the coins move now.
-export function respond(loan, { role, action, input, note, cfg, now }) {
+export function respond(loan, { role, action, input, note, cfg, now, rules = RULES_V4 }) {
   if (!loan) return { error: 'That loan is gone.' };
   if (loan.status !== 'pending') return { error: loan.status === 'active' ? 'That loan already started.' : 'That loan is closed.' };
   const side = sideOf(role);
@@ -246,7 +247,7 @@ export function respond(loan, { role, action, input, note, cfg, now }) {
   }
   if (action === 'counter') {
     if ((loan.counters || 0) >= LIMITS.counters) return { error: 'That’s a lot of back and forth. Accept or say no.' };
-    const r = cleanTerms(input, { bank: loan.bank, cfg });
+    const r = cleanTerms(input, { bank: loan.bank, cfg, rules });
     if (r.error) return r;
     if (sameTerms(r.terms, loan.terms)) return { error: 'That’s the same as now. Change something, or accept.' };
     return {

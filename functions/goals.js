@@ -6,15 +6,17 @@
 // and pays any goal just reached, in the same transaction: an 'award' line
 // with a one-time key (functions/award.js prepareAward), under the daily cap
 // and the ceiling. Asking twice, or the same task or shift again, pays nothing.
-// Off in Controls ('goals', or coins): nothing is counted or paid.
+// Off in Controls ('goals', or coins), or 4.0 not on for them yet: nothing is counted or paid.
 
 import { prepareAward } from './award.js';
 import { nameKey } from './shared/team.js';
 import * as G from './shared/goals.js';
 
-export function goalFunctions({ db, owner, clock = { now: () => Date.now() } }) {
+// v4For(name): goals came with 4.0 (functions/v4.js): nobody else's are counted or paid.
+export function goalFunctions({ db, owner, clock = { now: () => Date.now() }, v4For = async () => true }) {
   async function off(name) {
     if (name === owner) return false;
+    if (!(await v4For(name))) return true;
     const list = ((await db.doc('settings/controls').get()).data() || {}).off || [];
     return list.includes('goals') || list.includes('coins');
   }

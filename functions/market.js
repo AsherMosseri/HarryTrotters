@@ -43,10 +43,12 @@ import { PHOTO_ACTIONS } from './shared/petphotos.js';
 import { DEATH_ACTIONS } from './shared/petdeath.js';
 import { memberOk } from './shared/team.js';
 import { coinsText } from './shared/coinText.js';
+import { RULES_V4 } from './shared/coins.js';
 
 const OPEN = { maxInstances: 5, invoker: 'public' };
 
-export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, personId, owner, timeZone, loanLock = async () => null, petDeath = null }) {
+// v4For(name), rulesFor(name): functions/v4.js (4.0 and the coin rules).
+export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, personId, owner, timeZone, loanLock = async () => null, petDeath = null, v4For = async () => true, rulesFor = async () => RULES_V4 }) {
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
 
@@ -158,6 +160,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     if (!['pet', 'perk', 'extra'].includes(kind) || !id || !/^[\w-]{1,40}$/.test(id)) return note('That isn’t for sale.');
     // Pets under two of your names: one doc first, so the pet fed is the one you see.
     if (kind === 'pet') await unitePets(db, personId, aliases);
+    // 4.0 for me? (candy is for sale, and a full pet can be fed, only with it)
+    const v4 = await v4For(me);
     const result = await db.runTransaction(async (tx) => {
       // Reads first (a transaction reads before it writes).
       const myBank = (await tx.get(bankRef(me))).data() || {};
@@ -183,6 +187,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         text: req.data?.text,
         extra: req.data?.extra === true,
         owner: first(owner),
+        v4,
       });
       if (r.error) return note(r.error, r.body);
       tx.set(db.collection('coins').doc(), market.spendEntry(me, item, r.price, r.label, now));
@@ -280,14 +285,15 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
       const r0 = cancel
         ? { winners: [], pays: [], refunds: Object.keys(t.players || {}).map((n) => ({ name: rename(n), amount: t.entry })) }
         : market.payoutOf(t, rename);
-      // Nobody ends up over a googol (MAX_BALANCE): each prize or entry
-      // back pays up to it at most; the rest isn't paid to anyone.
+      // Nobody ends up over their ceiling (their coin rules): each prize or
+      // entry back pays up to it at most; the rest isn't paid to anyone.
       const names = [...new Set([...r0.pays, ...r0.refunds].map((p) => p.name))];
       const banks = await Promise.all(names.map((n) => tx.get(bankRef(n))));
       const have = Object.fromEntries(
         await Promise.all(names.map(async (n, i) => [n, (await freshCoins(n, banks[i].data() || {}, data)).balance])),
       );
-      const r = { ...r0, pays: market.capPays(r0.pays, have), refunds: market.capPays(r0.refunds, have) };
+      const rules = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await rulesFor(n)])));
+      const r = { ...r0, pays: market.capPays(r0.pays, have, (n) => rules[n]), refunds: market.capPays(r0.refunds, have, (n) => rules[n]) };
       // A prize past 2^53 can be a few lines that add up to it exactly (payParts).
       for (const p of r.pays)
         for (const amount of market.payParts(p))
@@ -418,7 +424,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     }
 
     if (action === 'createTournament') {
-      const { seed, ...t } = market.newTournament(req.data || {}, { by: me, now: Date.now(), seed: randomBytes(6).toString('hex') });
+      const { seed, ...t } = market.newTournament(req.data || {}, { by: me, now: Date.now(), seed: randomBytes(6).toString('hex'), rules: await rulesFor(me) });
       if (t.error) return note(t.error);
       // The seed goes where only the server reads it.
       const ref = db.collection('tournaments').doc();
@@ -487,7 +493,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
 
   // Pets: free to adopt, name, show, dress up and rehome; a pet can have one
   // baby, and can be given to a teammate (petfamily.js). Care is bought (buy).
-  const runPet = petFamily({ db, notify, personId });
+  const runPet = petFamily({ db, notify, personId, v4For });
   // Photos of real pets (petphotos.js) ride on the same callable.
   const runPhotos = petPhotos({ db, notify, personId, managers, owner });
   // Best scores in the pet games, for the team boards (petgames.js).

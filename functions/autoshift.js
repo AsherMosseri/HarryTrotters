@@ -41,7 +41,12 @@ const REMIND_AFTER = 10 * MIN;
 // check on doesn't buzz everyone already at the lab).
 const ASK_WITHIN = 30 * MIN;
 
-export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, clock = { now: () => Date.now() } }) {
+// v4For(name): auto shifts and the location check came with 4.0
+// (functions/v4.js). Until it's on for someone, the sweep makes no auto shift
+// for them and never asks them to check in; running auto shifts already made
+// still end as planned. The lab location settings are only for team
+// management who have 4.0 (the owner, until it launches).
+export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, clock = { now: () => Date.now() }, v4For = async () => true }) {
   const hhmm = (ms) => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
   const say = (notes) => (notes.length ? notify(notes).catch((e) => logger.warn('auto shift notify', e.message)) : null);
 
@@ -130,6 +135,15 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
         const logged = plans.length ? await db.getAll(...plans.map((p) => db.doc(`autoShiftLog/${p.id}`))) : [];
         for (const [i, p] of plans.entries()) {
           if (logged[i].exists) continue;
+          // Not on for them yet: written down as skipped, so launching 4.0
+          // later the same day never makes a shift that started before it.
+          if (!(await v4For(p.person))) {
+            await db
+              .doc(`autoShiftLog/${p.id}`)
+              .create({ person: p.person, day, slot: p.slot, at: now, skipped: 'v4' })
+              .catch(() => {});
+            continue;
+          }
           const ok = await db.runTransaction(async (tx) => {
             const logRef = db.doc(`autoShiftLog/${p.id}`);
             const log = await tx.get(logRef);
@@ -174,6 +188,7 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
       const checks = running.length ? await db.getAll(...running.map((s) => db.doc(`shiftLocs/${s.id}`))) : [];
       for (const [i, s] of running.entries()) {
         if (checks[i].exists) continue;
+        if (!(await v4For(rename(s.person)))) continue;
         const began = Math.max(s.start || 0, Number.isFinite(s.at) ? s.at : 0);
         if (!(began >= (loc.since || Infinity))) continue;
         const ask = !s.locAsked && now - began <= ASK_WITHIN;
@@ -236,8 +251,9 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     const point = { lat: num(input.lat), lng: num(input.lng) };
     const acc = num(input.acc);
 
+    const v4 = await v4For(me);
     if (action === 'check') {
-      if (!loc.on || !loc.set) return { ok: false, off: true };
+      if (!loc.on || !loc.set || !v4) return { ok: false, off: true };
       const shiftId = typeof input.shiftId === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(input.shiftId) ? input.shiftId : '';
       if (!shiftId) return fail('That shift isn’t there.');
       const shiftRef = db.doc(`shifts/${shiftId}`);
@@ -261,6 +277,7 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     }
 
     if (!admin) return fail('Only team management can do that.');
+    if (!v4) return fail('That isn’t on yet.');
 
     if (action === 'test') {
       const spot = (await spotRef.get()).data();

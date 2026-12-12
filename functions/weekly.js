@@ -10,12 +10,20 @@
 
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
-import { ceilingRoom, teamWeek, weekBefore, weeklyFromDocs, weeklyPost } from './shared/coins.js';
+import { ceilingRoom, teamMidnight, teamWeek, weekBefore, weeklyFromDocs, weeklyPost } from './shared/coins.js';
 import { ARCADE } from './shared/commandRules.js';
+import { weekCounts } from './shared/v4.js';
 
-export function weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone }) {
+// v4State(): functions/v4.js state ({ live, liveAt }). The weekly board came
+// with 4.0: until it launches this does nothing at all (no post, and the week
+// isn't marked done), and after, only a whole week that started after the
+// launch is posted (shared/v4.js weekCounts), so launch day never posts an old
+// week full of numbers from before the reset.
+export function weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone, v4State = async () => ({ live: true, liveAt: 0 }) }) {
   async function runWeekly(now = Date.now()) {
     const mon = weekBefore(teamWeek(now));
+    const v = await v4State();
+    if (!weekCounts({ live: v.live, at: v.liveAt }, teamMidnight(mon))) return { ok: true, skipped: true, mon };
     const doneRef = db.doc(`weeklyCasino/${mon}`);
     if ((await doneRef.get()).exists) return { ok: true, already: true, mon };
     const data = await coinData();

@@ -45,6 +45,9 @@ export const SPECIES = [
   { id: 'pig', name: 'Pig', food: 'apples', also: ['piggy', 'hog', 'piglet', 'swine', 'potbellied pig', 'pot-bellied pig'] },
 ];
 export const isSpecies = (id) => SPECIES.some((s) => s.id === id);
+// Kinds of pet that came with 4.0 (3.13): adopted only once 4.0 is on for you.
+export const V4_SPECIES = ['pig'];
+export const speciesFor = (v4) => (v4 ? SPECIES : SPECIES.filter((s) => !V4_SPECIES.includes(s.id)));
 export const speciesOf = (id) => SPECIES.find((s) => s.id === id) || null;
 
 // Pet items (sold in the market). food/fun: how much each fills.
@@ -89,15 +92,26 @@ export function overfeeds(item, food, fun) {
 export const chubbyOf = (food) => (food >= VERY_CHUBBY ? 2 : food >= CHUBBY ? 1 : 0);
 
 // A pet after an item: { food, fun } as stored ({ v, at }), or { error }.
-// Since 3.13 a full pet can always be fed (it still costs coins): when the
-// item fills nothing that isn't full, its food goes past 100, up to STUFFED
-// (and stays there once stuffed), and fun stays at 100. `extra` (sent by
-// older versions of the app for "Feed anyway") changes nothing now.
-export function careAfter(pet, item, now = Date.now(), _opts = {}) {
+// With 4.0 (v4: the owner, or everyone once it launches) a full pet can always
+// be fed (it still costs coins): when the item fills nothing that isn't full,
+// its food goes past 100, up to STUFFED (and stays there once stuffed), and
+// fun stays at 100; `extra` changes nothing. Before 4.0 (v4 false, the rules
+// from 3.12): a full pet refuses it ("is full"), unless it's food and the
+// app asked to feed it anyway (extra: food past 100, up to STUFFED, until it
+// can't eat another bite). The caller says which (shared code stays pure).
+export function careAfter(pet, item, now = Date.now(), { extra = false, v4 = true } = {}) {
   if (!pet) return { error: 'Adopt a pet first.' };
   if (!item) return { error: 'That isn’t a pet item.' };
   const food = needNow(pet, 'food', now);
   const fun = needNow(pet, 'fun', now);
+  if (!v4 && overfeeds(item, food, fun)) {
+    if (!extra || !(item.food > 0)) return { error: `${pet.name || 'Your pet'} is full.`, body: 'Save your coins for when it needs something.' };
+    if (food >= STUFFED - 5) return { error: `${pet.name || 'Your pet'} can’t eat another bite.`, body: 'Wait a day or two.' };
+    return {
+      food: { v: clamp(food + item.food, STUFFED), at: now },
+      fun: { v: clamp(fun + (item.fun || 0)), at: now },
+    };
+  }
   if (overfeeds(item, food, fun))
     return {
       food: { v: Math.max(food, clamp(food + (item.food || 0), STUFFED)), at: now },
@@ -546,13 +560,15 @@ export const levelsOf = (list, shifts = [], now = Date.now()) => list.map((p) =>
 // doc: your pets doc (or null). earned: the event gear you have earned.
 // Returns { note }, { unknown } or
 // { ok, doc } (doc: what to save, or null to delete it), plus `born` for a baby.
-export function petEdit(action, input = {}, { me, doc, shifts = [], earned = [], now = Date.now() }) {
+// v4: 4.0 is on for me (the owner, or everyone once it launches): the pig
+// (3.13) can be adopted only then. Anyone who already has one keeps it.
+export function petEdit(action, input = {}, { me, doc, shifts = [], earned = [], now = Date.now(), v4 = true }) {
   const list = petsIn(doc);
   const name = cleanPetName(input.name);
   if (action === 'adopt') {
     const block = roomBlock(levelsOf(list.map((p) => ({ ...p, person: me })), shifts, now));
     if (block) return block;
-    if (!isSpecies(input.species)) return note('Pick a pet.');
+    if (!isSpecies(input.species) || (!v4 && V4_SPECIES.includes(input.species))) return note('Pick a pet.');
     if (!name) return note('Give your pet a name.');
     const born = Math.max(now, ...list.map((p) => (p.adoptedAt || 0) + 1));
     return { ok: true, doc: docOf(me, [...list, newPet(input.species, name, born)]), born };

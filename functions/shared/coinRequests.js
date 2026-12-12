@@ -11,7 +11,7 @@
 // No count limits since 3.1.5: ask as many people, as many times, as often
 // as you like (the same person twice too); a group can be the whole team.
 
-import { GIFT_MAX, giftEntry } from './coins.js';
+import { RULES_V4, giftEntry, overMax } from './coins.js';
 import { looksLikeAmount, parseAmount } from './amount.js';
 import { namesShort } from './groups.js';
 import { coinsText } from './coinText.js';
@@ -69,7 +69,8 @@ export function parseAsk(text, roster = []) {
 //   waiting to be let in or removed (the server looks it up, not the app)
 // No limit on how many are waiting or made in a day (3.1.5).
 // Returns { error, body? } or { pub }: what the card and the request doc hold.
-export function startAsk({ me, to, amount, reason = '', roster = [], active = false, now = Date.now() }) {
+// rules: the coin rules of the person asking (the coins come to them).
+export function startAsk({ me, to, amount, reason = '', roster = [], active = false, rules = RULES_V4, now = Date.now() }) {
   const usage = 'Try: /request @Cooper 25 for pizza';
   if (!to) return { error: 'Ask who?', body: usage };
   if (String(to).toLowerCase() === BOT.toLowerCase()) return { error: 'Trotbot doesn’t carry coins.', body: 'Ask a teammate.' };
@@ -77,7 +78,7 @@ export function startAsk({ me, to, amount, reason = '', roster = [], active = fa
   if (!roster.includes(to)) return { error: 'Who’s that?', body: usage };
   if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1)
     return { error: 'Ask for a whole number of coins, at least 1.', body: usage };
-  if (amount > GIFT_MAX) return { error: 'That’s more than 1,000,000.', body: 'Nobody can hold more than that.' };
+  if (amount > rules.max) return { error: overMax(rules), body: 'Nobody can hold more than that.' };
   if (!active) return { error: `${first(to)} isn’t on the team.` };
   return {
     pub: { from: me, to, amount, reason: cleanReason(reason), at: now, expiresAt: now + EXPIRES, status: 'open' },
@@ -92,8 +93,9 @@ export function startAsk({ me, to, amount, reason = '', roster = [], active = fa
 // { write: true, pub, entry?, error? }: the new state, and for pay the gift to
 // add to the ledger. A pay on a request that just ran out writes 'expired' and
 // says so.
-// toBalance: what the person asking has now (for the ceiling, MAX_BALANCE).
-export function askMove({ pub, me, move, balance = 0, toBalance, roster = [], now = Date.now() }) {
+// toBalance: what the person asking has now (for the ceiling, MAX_BALANCE);
+// toRules: their coin rules.
+export function askMove({ pub, me, move, balance = 0, toBalance, toRules = RULES_V4, roster = [], now = Date.now() }) {
   const m = String(move || '');
   if (!MOVES.includes(m)) return { error: 'Unknown move.' };
   if (pub.status !== 'open') return { write: false, already: pub.status };
@@ -108,7 +110,7 @@ export function askMove({ pub, me, move, balance = 0, toBalance, roster = [], no
     return { error: me === pub.from ? `Waiting for ${first(pub.to)}.` : `This request is for ${first(pub.to)}.` };
   if (m === 'decline') return end('declined');
   // Pay: a gift from the person asked to the person asking, checked like /give.
-  const entry = giftEntry(me, { to: pub.from, amount: pub.amount, note: pub.reason }, { roster, balance, toBalance, now });
+  const entry = giftEntry(me, { to: pub.from, amount: pub.amount, note: pub.reason }, { roster, balance, toBalance, toRules, now });
   if (entry.error) return { error: entry.error, ...(entry.body && { body: entry.body }) };
   return { ...end('paid', { paidAt: now }), entry };
 }
@@ -126,11 +128,11 @@ export const groupAskLine = (p) => `asks ${p.label} for ${coinText(p.amount)} ea
 // without me, Trotbot and anyone off the team; someone already waiting on
 // one from me is asked again); label: "@Programming".
 // Returns { error, body? } or { pub }.
-export function startGroupAsk({ me, people = [], label = '', amount, reason = '', now = Date.now() }) {
+export function startGroupAsk({ me, people = [], label = '', amount, reason = '', rules = RULES_V4, now = Date.now() }) {
   const usage = `Try: /request ${label || '@Programming'} 5 for pizza`;
   if (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1)
     return { error: 'Ask for a whole number of coins each, at least 1.', body: usage };
-  if (amount > GIFT_MAX) return { error: 'That’s more than 1,000,000.', body: 'Nobody can hold more than that.' };
+  if (amount > rules.max) return { error: overMax(rules), body: 'Nobody can hold more than that.' };
   if (people.some((n) => n === me || !n)) return { error: 'That’s you.', body: 'Your coins are already yours.' };
   if (!people.length) return { error: `Nobody in ${label || 'that group'} to ask.` };
   return {

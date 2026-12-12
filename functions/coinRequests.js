@@ -69,6 +69,7 @@ import { GROUP_MAX, groupLabel, resolveTargets } from './shared/groups.js';
 import { groupTeam } from './groups.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff } from './shared/commandRules.js';
 import * as ask from './shared/coinRequests.js';
+import { RULES_V4 } from './shared/coins.js';
 
 const OPEN = { maxInstances: 5, invoker: 'public' };
 const first = (n) => (n || 'Someone').split(' ')[0];
@@ -86,7 +87,7 @@ export function messagesOf(conv) {
   return null;
 }
 
-export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify, owner, timeZone, loanLock = async () => null }) {
+export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify, owner, timeZone, loanLock = async () => null, rulesFor = async () => RULES_V4 }) {
   const reqRef = (id) => db.doc(`coinRequests/${id}`);
   const groupRef = (id) => db.doc(`coinRequestGroups/${id}`);
 
@@ -150,7 +151,9 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
     const to = rename(String(body.to || '').slice(0, 80));
     const roster = await rosterOf(rename);
     // The checks that don't need the transaction: who, how much.
-    const pre = ask.startAsk({ me, to, amount: body.amount, reason: body.reason, roster, active: true, now: Date.now() });
+    // My coin rules: the coins come to me, so my ceiling is the most I can ask for.
+    const myRules = await rulesFor(me);
+    const pre = ask.startAsk({ me, to, amount: body.amount, reason: body.reason, roster, active: true, rules: myRules, now: Date.now() });
     if (pre.error) return note(pre.error, pre.body);
     if (!(await isActive(to, rename))) return note(`${first(to)} isn’t on the team.`);
     // Who can see the card: a DM's people, or a private channel's members.
@@ -173,7 +176,7 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
     const replyTo = body.replyTo && typeof body.replyTo === 'object' ? body.replyTo : null;
     const res = await db.runTransaction(async (tx) => {
       const now = Date.now();
-      const r = ask.startAsk({ me, to, amount: body.amount, reason: body.reason, roster, active: true, now });
+      const r = ask.startAsk({ me, to, amount: body.amount, reason: body.reason, roster, active: true, rules: myRules, now });
       if (r.error) return note(r.error, r.body);
       const pub = r.pub;
       tx.set(reqRef(id), { ...pub, id, conv, by: uid });
@@ -260,7 +263,7 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
       // Everyone in it is asked, even someone already waiting on one from me.
       const asking = people;
       const skipped = [];
-      const r = ask.startGroupAsk({ me, people: asking, label, amount: body.amount, reason: body.reason, now });
+      const r = ask.startGroupAsk({ me, people: asking, label, amount: body.amount, reason: body.reason, rules: await rulesFor(me), now });
       if (r.error) return note(r.error, r.body);
       const pub = r.pub;
       const rows = asking.map((to, i) => ({ id: `${id}-${i}`, to, row: `r${i}` }));
@@ -391,7 +394,8 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
         // that would put them over is refused, and nothing moves.
         if (pub.from && pub.from !== me) toBalance = (await freshCoins(pub.from, (await tx.get(bankRef(pub.from))).data() || {}, data)).balance;
       }
-      const r = ask.askMove({ pub, me, move: mv, balance, toBalance, roster, now });
+      const toRules = pub.from ? await rulesFor(pub.from) : undefined;
+      const r = ask.askMove({ pub, me, move: mv, balance, toBalance, toRules, roster, now });
       if (!r.write) return r.error ? note(r.error, r.body) : { ok: true, status: pub.status, ...(r.already && { already: r.already }) };
       const { status, decidedAt, paidAt } = r.pub;
       if (r.entry) {

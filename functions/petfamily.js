@@ -17,7 +17,8 @@ import { giftAccept, giftEnd, giftOffer, petEdit } from './shared/pets.js';
 import { earnedIds } from './shared/events.js';
 import { adoptWait, adoptWaitNote } from './shared/petdeath.js';
 
-export function petFamily({ db, notify, personId }) {
+// v4For(name): 4.0 is on for them (functions/v4.js): the pig can be adopted only then.
+export function petFamily({ db, notify, personId, v4For = async () => true }) {
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
   const say = (n) => notify(n).catch((e) => logger.warn('pet notify', e.message));
@@ -63,7 +64,8 @@ export function petFamily({ db, notify, personId }) {
           );
           if (wait) return adoptWaitNote(wait, now);
         }
-        const r = petEdit(action, input, { me, doc: mine.data, shifts: data.shifts, earned, now });
+        const v4 = action === 'adopt' ? await v4For(me) : true;
+        const r = petEdit(action, input, { me, doc: mine.data, shifts: data.shifts, earned, now, v4 });
         if (r.note) return r;
         save(tx, mine, r.doc);
         return { ok: true, ...(r.born && { born: r.born }) };

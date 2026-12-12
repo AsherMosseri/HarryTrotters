@@ -21,8 +21,8 @@ import * as chess from './chess.js';
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
 import { secureRandom } from './rng.js';
 import * as empire from './empire.js';
-import { CAPPED, holdEntry } from './casino.js';
-import { capWin } from './coins.js';
+import { holdEntry } from './casino.js';
+import { RULES_V4, capWin, cappedText } from './coins.js';
 import { coinsText } from './coinText.js';
 
 export const MULTI = ['rps', 'tictactoe', 'connect4', 'duel', 'trivia', 'hangman', 'typerace', 'heist', 'battleship', 'tetris', 'minesweep', 'challenge', 'battle', 'chess', ...BOARD_GAMES, 'empire'];
@@ -171,7 +171,8 @@ export function moneyLine(x, game, id, conv = '') {
 // { name: balance now, before this money }, for everyone with a win in it
 // (anyone left out isn't checked). Money for the same person later in the
 // list counts what came before it. Returns { money, capped: { name: net } }.
-export function capMoney(money = [], balances = {}) {
+// rulesOf(name): each person's coin rules (their own ceiling).
+export function capMoney(money = [], balances = {}, rulesOf = () => RULES_V4) {
   const have = { ...balances };
   const capped = {};
   const out = money.map((x) => {
@@ -179,10 +180,11 @@ export function capMoney(money = [], balances = {}) {
     const shown = x.entry?.shown;
     if (shown > 0 && x.delta > 0 && typeof have[x.name] === 'number') {
       const held = x.delta - shown;
-      const net = capWin(shown, have[x.name] + held);
+      const rules = rulesOf(x.name) || RULES_V4;
+      const net = capWin(shown, have[x.name] + held, rules);
       if (net < shown) {
         const prefix = String(x.entry.label || '').split(':')[0] || 'Game';
-        y = { ...x, delta: held + net, entry: { ...x.entry, shown: net, label: `${prefix}: won ${net}${CAPPED}` } };
+        y = { ...x, delta: held + net, entry: { ...x.entry, shown: net, label: `${prefix}: won ${net}${cappedText(rules)}` } };
         capped[x.name] = net;
       }
     }
