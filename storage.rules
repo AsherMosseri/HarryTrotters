@@ -152,6 +152,21 @@ service firebase.storage {
         && request.resource.size < 5 * 1024 * 1024;
     }
 
+    // Outreach log photos (shrunk JPEGs, a folder per photo). Came with 4.0:
+    // only the owner adds them until he launches it (settings/controls.v4Live).
+    // Removing the photo or the event removes them.
+    match /outreach/{folder}/{file} {
+      function v4On() {
+        return (isManager() && myPersonId() == 'asher-mosseri')
+          || (firestore.exists(/databases/(default)/documents/settings/controls)
+            && firestore.get(/databases/(default)/documents/settings/controls).data.get('v4Live', false) == true);
+      }
+      allow get, delete: if isMember();
+      allow create: if isMember() && v4On()
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
     match /tasks/{taskId}/{file} {
       allow read, delete: if isMember();
       allow create: if isMember()

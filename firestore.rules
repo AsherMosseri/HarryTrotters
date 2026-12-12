@@ -357,6 +357,18 @@ service cloud.firestore {
     match /jackpot/{id} {
       allow read: if isMember();
     }
+    // Judge interview practice (judging: the questions and settings;
+    // judgeRuns: practice runs) and the outreach log. The team reads them;
+    // only the ftcTools function (functions/ftc.js) writes them.
+    match /judging/{id} {
+      allow read: if isMember();
+    }
+    match /judgeRuns/{id} {
+      allow read: if isMember();
+    }
+    match /outreach/{id} {
+      allow read: if isMember();
+    }
     // Coin seasons (functions/coinSeason.js): each finished season's hall of
     // fame, read by the team; the weekly casino board's posts (functions/weekly.js)
     // and goals (functions/goals.js): written by the server only.

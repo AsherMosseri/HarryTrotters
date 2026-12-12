@@ -94,6 +94,7 @@ import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 import { v4Functions } from './v4.js';
 import { jackpotFunctions } from './jackpot.js';
+import { ftcFunctions } from './ftc.js';
 import * as jackpot from './shared/jackpot.js';
 import { SOON, V4_GAMES } from './shared/v4.js';
 
@@ -3305,6 +3306,9 @@ export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
 // (functions/autoshift.js): the 5-minute sweep and the labLocation callable.
 export const { autoShiftSweep, labLocation } = autoShiftFunctions({ db, notify, renamer, personId, timeZone: TIME_ZONE, v4For });
 
+// Judge interview practice and the outreach log (functions/ftc.js): came with 4.0, no coins.
+export const { ftcTools } = ftcFunctions({ db, renamer, v4For });
+
 // The one always-warm callable (functions/api.js): the app sends { fn, data }
 // for the names in functions/shared/api.js and it runs the same handler as
 // the function of that name. Every function above stays deployed as it is
@@ -3341,4 +3345,5 @@ export const api = apiFunction({
   channelRequest,
   displayName,
   labLocation,
+  ftcTools,
 });

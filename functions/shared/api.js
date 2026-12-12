@@ -47,4 +47,6 @@ export const API_FNS = [
   'displayName',
   // Shifts: the lab location check (functions/autoshift.js)
   'labLocation',
+  // Judge interview practice and the outreach log (functions/ftc.js)
+  'ftcTools',
 ];
