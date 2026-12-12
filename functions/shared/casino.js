@@ -13,7 +13,8 @@ import { BOARD_GAMES } from './boards.js';
 export const TICKET = 5; // lottery ticket price
 export const MINUTE = 60000;
 export const COOLDOWN = { work: 60 * MINUTE, beg: 15 * MINUTE, rob: 3 * 60 * MINUTE };
-export const CASINO = ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery'];
+// jackpot: the daily jackpot's tickets (4.0, shared/jackpot.js).
+export const CASINO = ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery', 'jackpot'];
 export const ECONOMY = ['daily', 'work', 'beg', 'rob'];
 // Controls, "Casino and games during shifts" off (id casinoOnShift): someone
 // clocked in can't start, accept or join these until their shift ends (games

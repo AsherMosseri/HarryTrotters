@@ -14,8 +14,9 @@ export const has4 = (controls, isOwner) => controls?.v4Live === true || !!isOwne
 // (shared/boards.js BOARD_GAMES) and Parts Empire. Nobody without 4.0 can
 // start, accept or join one; moves in a game already going still work.
 export const V4_GAMES = ['checkers', 'reversi', 'dots', 'mancala', 'fiveinrow', 'backgammon', 'morris', 'empire'];
-// Their commands in the app, with the board games picker and tournaments.
-export const V4_COMMANDS = [...V4_GAMES, 'games', 'tournament'];
+// Their commands in the app, with the board games picker, tournaments and
+// the daily jackpot (shared/jackpot.js; the server refuses its tickets too).
+export const V4_COMMANDS = [...V4_GAMES, 'games', 'tournament', 'jackpot'];
 // What someone without 4.0 hears when they try one.
 export const SOON = 'Coming soon.';
 

@@ -155,6 +155,7 @@ export function coinSettings(raw, season = null) {
     prices: { ...COIN_DEFAULTS.prices, ...(raw?.prices || {}) },
     bets: betSettings(raw?.bets),
     weekly: weeklySettings(raw?.weekly),
+    jackpot: jackpotSettings(raw?.jackpot),
     season: cleanSeason(season),
   };
 }
@@ -246,6 +247,18 @@ function weeklySettings(raw) {
   const r = raw || {};
   const coins = Math.floor(Number(r.coins) || 0);
   return { prize: String(r.prize || '').slice(0, 120), coins: Math.min(1000, Math.max(0, coins)) };
+}
+// The daily jackpot (4.0, shared/jackpot.js): a ticket's price and how many
+// tickets a person can buy a day, each a whole number from 1 to 100.
+export const JACKPOT_DEFAULTS = { price: 5, perDay: 5 };
+export const JACKPOT_LIMITS = { price: [1, 100], perDay: [1, 100] };
+export function jackpotSettings(raw) {
+  const r = raw || {};
+  const int = (v, [lo, hi], d) => {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+  };
+  return { price: int(r.price, JACKPOT_LIMITS.price, JACKPOT_DEFAULTS.price), perDay: int(r.perDay, JACKPOT_LIMITS.perDay, JACKPOT_DEFAULTS.perDay) };
 }
 // The Monday (a team day, '2026-12-07') of the week `ms` is in.
 export function teamWeek(ms) {
