@@ -126,6 +126,17 @@ eq(snap.stats.richest.name, 'A', 'richest');
 eq(snap.stats.topEarner.name, 'B', 'earned the most');
 eq(snap.stats.mostPlayed.played, 40, 'most games');
 
+// The week's casino board starts again at the reset, and comes back on undo.
+{
+  const wk = { name: ME, net: 5e90, recent: [], week: { mon: '2026-12-07', net: 5e90, played: 9 } };
+  const r = S.bankAtReset(wk, 4);
+  eq(r.week, null, 'reset: this week’s board starts empty');
+  const later = { ...r, week: { mon: '2026-12-07', net: 40, played: 2 } };
+  eq(S.bankAtUndo(later, 4).week, { mon: '2026-12-07', net: 5e90 + 40, played: 11 }, 'undo: the week comes back, added to games since');
+  eq(S.bankAtUndo(r, 4).week, wk.week, 'undo with no games since: the week as it was');
+  eq(S.bankAtUndo(later, 4).pastWeek, {}, 'undo: nothing left aside');
+}
+
 // The app's season line in the history and the demo's settings read the same season.
 eq(C.coinSettings({ season: { n: 9, from: 1 } }).season, null, 'a season can’t come from the coin settings team management saves');
 eq(C.coinSettings({}, season).season, season, 'only from the server’s season doc');

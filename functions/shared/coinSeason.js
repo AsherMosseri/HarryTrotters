@@ -44,14 +44,31 @@ export function bankAtReset(bank, n) {
   const key = String(n);
   if (bank?.pastNet && Object.prototype.hasOwnProperty.call(bank.pastNet, key)) return null;
   const held = sumCoins((bank?.recent || []).filter((x) => x.hold));
-  return { ...bank, net: held, pastNet: { ...(bank?.pastNet || {}), [key]: (bank?.net || 0) - held } };
+  // This week's casino board starts again too (old huge wins would top it
+  // all week); what it had is kept for undo.
+  return {
+    ...bank,
+    net: held,
+    pastNet: { ...(bank?.pastNet || {}), [key]: (bank?.net || 0) - held },
+    week: null,
+    pastWeek: { ...(bank?.pastWeek || {}), [key]: bank?.week || null },
+  };
 }
 // Undo of season n: what was moved aside comes back.
 export function bankAtUndo(bank, n) {
   const key = String(n);
   if (!bank?.pastNet || !Object.prototype.hasOwnProperty.call(bank.pastNet, key)) return null;
   const { [key]: moved, ...rest } = bank.pastNet;
-  return { ...bank, net: (bank.net || 0) + (moved || 0), pastNet: rest };
+  const { [key]: oldWeek = null, ...weeks } = bank.pastWeek || {};
+  return { ...bank, net: (bank.net || 0) + (moved || 0), pastNet: rest, week: weekBack(bank.week, oldWeek), pastWeek: weeks };
+}
+// The week's board after an undo: the moved week comes back, added to what
+// was played since if it's the same week.
+function weekBack(now, old) {
+  if (!old) return now || null;
+  if (!now) return old;
+  if (now.mon !== old.mon) return now.mon > old.mon ? now : old;
+  return { mon: now.mon, net: (now.net || 0) + (old.net || 0), played: (now.played || 0) + (old.played || 0) };
 }
 
 // The hall of fame for the season that ends: rows { name, balance, earned,
