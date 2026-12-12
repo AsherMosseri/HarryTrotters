@@ -1518,8 +1518,9 @@ if (!state.pets32Seeded) {
     ];
   state.pets32Seeded = 1;
 }
-// The pig: a second pet for Cooper (he asked for it), round and pink.
-if (!state.pigSeeded) {
+// The pig: a second pet for Cooper (he asked for it), round and pink. The pig
+// came with 4.0, so only once it's on for everyone.
+if (!state.pigSeeded && state.controls?.v4Live === true) {
   const waffles = (state.pets || []).find((p) => p.person === 'Cooper Mlezcko');
   if (waffles && !waffles.extra) {
     const fed = Date.now() - 86400000;
