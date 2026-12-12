@@ -87,6 +87,12 @@ service cloud.firestore {
     }
     // settings/names (renames) is readable before joining so the join screen shows current names.
     match /settings/{id} {
+      function validShutdown(d) {
+        return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
+          && d.on is bool && d.message is string && d.message.size() <= 2000
+          && d.get('question', '') is string && d.get('question', '').size() <= 300
+          && d.get('people', []) is list && d.get('people', []).size() <= 100;
+      }
       allow read: if isMember() || (id == 'names' && signedIn());
       // settings/coinSeason (the coin reset), settings/usage and settings/partsEmpire
       // (the Parts Empire board, through the empireBoard function) are written by the server only.
@@ -117,12 +123,6 @@ service cloud.firestore {
     // Asher: the manager who joined as Asher Mosseri (that needs his manager code).
     function isOwner() { return isManager() && myName().lower() == 'asher mosseri'; }
     // people: who it's shut down for (names); empty means everyone but Asher.
-    function validShutdown(d) {
-      return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
-        && d.on is bool && d.message is string && d.message.size() <= 2000
-        && d.get('question', '') is string && d.get('question', '').size() <= 300
-        && d.get('people', []) is list && d.get('people', []).size() <= 100;
-    }
     function shutdownFor(sd) { return sd.get('on', false) == true && (sd.get('people', []).size() == 0 || inPeople(sd.get('people', []))); }
     // The shutdown chats: each teammate's back-and-forth with Asher
     // (person = whose chat, name = who wrote it). Teammates read and write
@@ -568,37 +568,37 @@ service cloud.firestore {
     // linking a part) but who added it and the votes. Anyone adds or takes
     // back only their own +1, and nothing else in that write. The server
     // moves a wish along when its part is ordered or arrives.
-    function validWish(d) {
-      return d.keys().hasOnly(['name', 'category', 'why', 'url', 'price', 'qty', 'priority', 'subteam', 'photo', 'status',
-          'statusBy', 'statusAt', 'reason', 'partId', 'votes', 'by', 'byUid', 'createdAt', 'updatedAt', 'updatedBy'])
-        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
-        && d.category is string && d.category.size() > 0 && d.category.size() <= 40
-        && d.why is string && d.why.size() <= 300
-        && d.url is string && d.url.size() <= 2000 && (d.url == '' || d.url.matches('https?://.+'))
-        && (d.price == null || (d.price is number && d.price >= 0 && d.price <= 100000))
-        && d.qty is int && d.qty >= 1 && d.qty <= 999
-        && d.priority in ['nice', 'want', 'need']
-        && d.subteam is string && d.subteam.size() <= 40
-        && (d.photo == null || (d.photo is map && d.photo.size() <= 10))
-        && d.status in ['wished', 'approved', 'ordered', 'got', 'notnow']
-        && d.statusBy is string && d.statusBy.size() <= 60 && d.statusAt is number
-        && d.reason is string && d.reason.size() <= 200
-        && d.partId is string && d.partId.size() <= 60
-        && d.votes is map && d.votes.size() <= 200
-        && d.by is string && d.byUid is string;
-    }
-    function wishChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
-    function onlyMyWishVote() {
-      return wishChanged().hasOnly(['votes']) && request.resource.data.votes is map
-        && request.resource.data.votes.size() <= 200
-        && myVoteOnly(request.resource.data.votes.diff(resource.data.votes).affectedKeys());
-    }
-    function myVoteOnly(mine) {
-      return (mine.hasOnly([myName()]) || (renamedMe() != '' && mine.hasOnly([renamedMe()])))
-        && request.resource.data.votes.get(myName(), true) == true
-        && (renamedMe() == '' || request.resource.data.votes.get(renamedMe(), true) == true);
-    }
     match /wishes/{id} {
+      function validWish(d) {
+        return d.keys().hasOnly(['name', 'category', 'why', 'url', 'price', 'qty', 'priority', 'subteam', 'photo', 'status',
+            'statusBy', 'statusAt', 'reason', 'partId', 'votes', 'by', 'byUid', 'createdAt', 'updatedAt', 'updatedBy'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+          && d.category is string && d.category.size() > 0 && d.category.size() <= 40
+          && d.why is string && d.why.size() <= 300
+          && d.url is string && d.url.size() <= 2000 && (d.url == '' || d.url.matches('https?://.+'))
+          && (d.price == null || (d.price is number && d.price >= 0 && d.price <= 100000))
+          && d.qty is int && d.qty >= 1 && d.qty <= 999
+          && d.priority in ['nice', 'want', 'need']
+          && d.subteam is string && d.subteam.size() <= 40
+          && (d.photo == null || (d.photo is map && d.photo.size() <= 10))
+          && d.status in ['wished', 'approved', 'ordered', 'got', 'notnow']
+          && d.statusBy is string && d.statusBy.size() <= 60 && d.statusAt is number
+          && d.reason is string && d.reason.size() <= 200
+          && d.partId is string && d.partId.size() <= 60
+          && d.votes is map && d.votes.size() <= 200
+          && d.by is string && d.byUid is string;
+      }
+      function wishChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function onlyMyWishVote() {
+        return wishChanged().hasOnly(['votes']) && request.resource.data.votes is map
+          && request.resource.data.votes.size() <= 200
+          && myVoteOnly(request.resource.data.votes.diff(resource.data.votes).affectedKeys());
+      }
+      function myVoteOnly(mine) {
+        return (mine.hasOnly([myName()]) || (renamedMe() != '' && mine.hasOnly([renamedMe()])))
+          && request.resource.data.votes.get(myName(), true) == true
+          && (renamedMe() == '' || request.resource.data.votes.get(renamedMe(), true) == true);
+      }
       allow read: if isMember();
       allow create: if isMember() && validWish(request.resource.data)
         && isMe(request.resource.data.by) && request.resource.data.byUid == request.auth.uid
@@ -901,6 +901,9 @@ service cloud.firestore {
     // Feature requests: anyone on the team sends one as themselves and adds 👍;
     // team management sets the status and replies. Authors can delete theirs.
     match /requests/{id} {
+      function onlyMyVote(field) {
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myName()]);
+      }
       allow read: if isMember();
       allow create: if isMember() && !featureOff('requests') && request.resource.data.byUid == request.auth.uid
         && isMe(request.resource.data.by)
@@ -916,9 +919,6 @@ service cloud.firestore {
     // Who feature requests go to (REQUESTS_TO in src/config.js): only they set
     // the status and reply. Joining under this name takes their manager code.
     function requestsOwner() { return isManager() && isMe('Asher Mosseri'); }
-    function onlyMyVote(field) {
-      return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myName()]);
-    }
 
     // Shifts (clock in/out). You clock yourself in (now, or up to 12 hours
     // earlier) and out; team management can add, fix, or remove anyone's.
