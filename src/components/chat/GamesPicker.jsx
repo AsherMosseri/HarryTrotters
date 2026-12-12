@@ -60,7 +60,11 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const people = roster.filter((n) => n && n !== me && n !== BOT).sort();
+  // Opened on one game (the Pet City door, /games checkers): bring it into view.
+  useEffect(() => {
+    if (start) document.querySelector('.gp-row.open')?.scrollIntoView?.({ block: 'nearest' });
+  }, [start]);
+  const people =roster.filter((n) => n && n !== me && n !== BOT).sort();
   const go = async (game, args, key) => {
     setBusy(key);
     setNote('');
@@ -104,7 +108,7 @@ export function GamesPicker({ me, roster = [], run, onClose, coinsOn = true, ext
                       <b>{name}</b>
                       <span className="muted small">{line}</span>
                     </span>
-                    {players && <span className="muted tiny">{players}</span>}
+                    {players && <span className="muted tiny nowrap" aria-label={`${players} players`}>{players}</span>}
                     <span className="gp-chev">
                       <Icon name="down" size={16} />
                     </span>
