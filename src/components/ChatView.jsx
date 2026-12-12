@@ -139,6 +139,8 @@ export default function ChatView({
   onRequestChannel,
   chanWaiting = 0,
   onReviewChannels,
+  // #arcade's weekly casino board strip (CoinSeason.jsx ArcadeWeekStrip), or null.
+  arcadeTop = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
   const feat = useControls().isOn;
@@ -967,6 +969,7 @@ export default function ChatView({
             onAll={() => setSide('pins')}
           />
         )}
+        {conv.key === 'arcade' && arcadeTop}
         <div className="msg-list" ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && (

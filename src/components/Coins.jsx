@@ -36,16 +36,20 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   const f = useCoinFormat();
   // What one task and one lab hour pay (the same for everyone).
   const pay = { task: cfg.perTask, hour: perHourOf(cfg) };
-  const [tab, setTab] = useState(initialTab);
+  // 'week': the leaderboard's This week (from #arcade's board strip).
+  const [tab, setTab] = useState(initialTab === 'week' ? 'board' : initialTab);
   // The owner can reverse a line of their own history (CoinsEveryone.jsx useReverse).
   const rev = useReverse(actor.name, wallet.history, onAdjust, onFix);
   // Opened again from a notification while it's already open.
-  useEffect(() => setTab(initialTab), [initialTab]);
+  useEffect(() => {
+    setTab(initialTab === 'week' ? 'board' : initialTab);
+    if (initialTab === 'week') setKind('week');
+  }, [initialTab]);
   const [range, setRange] = useState('week');
   // Two boards: what everyone has now (matches balances and /leaderboard),
   // and what they earned by working (tasks, lab hours, grants). ranked: the
   // roster without inactive members (functions/shared/activity.js).
-  const [kind, setKind] = useState('coins');
+  const [kind, setKind] = useState(initialTab === 'week' ? 'week' : 'coins');
   // The last finished season's hall of fame (CoinSeason.jsx), when there's been a reset.
   const hall = useMemo(() => lastSeason(seasons), [seasons]);
   const [to, setTo] = useState('');

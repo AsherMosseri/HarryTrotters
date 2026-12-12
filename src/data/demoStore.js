@@ -26,7 +26,7 @@ import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight } from '../../functions/shared/coins.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
 import * as mines from '../../functions/shared/minesweeper.js';
@@ -1764,8 +1764,6 @@ const demoBalance = (name) => {
 };
 // The coin settings as the server reads them (bet limits, the season).
 const demoCfg = () => coinSettings(state.settings?.coins, state.coinSeason);
-// What a game's money takes from one person (its bets), for the bet limit.
-const stakeOf = (money = [], name) => money.filter((x) => x.name === name && x.delta < 0).reduce((t, x) => t - x.delta, 0);
 
 // Coins from games and quizzes, the way functions/award.js pays them: each
 // source capped per person per team day, and a key pays only once.

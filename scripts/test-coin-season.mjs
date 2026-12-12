@@ -1,0 +1,134 @@
+// Coin seasons (the owner's reset): every way a balance is worked out counts
+// only what came after the season's start, plus the start (100). Each path is
+// checked on its own, so one that ignored the season would fail here:
+// wallet (the app), coinInput (the app's and server's documents → input),
+// freshWallet (the server's freshCoins), bankItems, leaderboard, coinsByName
+// (old names' bank docs), and the reset and undo themselves.
+// Run: node scripts/test-coin-season.mjs
+import * as C from '../functions/shared/coins.js';
+import * as S from '../functions/shared/coinSeason.js';
+import { bankAfter, holdEntry } from '../functions/shared/casino.js';
+
+let failures = 0;
+let passes = 0;
+const eq = (got, want, msg) => {
+  const ok = Object.is(got, want) || JSON.stringify(got) === JSON.stringify(want);
+  if (ok) passes++;
+  else failures++;
+  console.log(ok ? 'PASS' : 'FAIL', msg, ok ? '' : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+};
+
+const ME = 'Mia Chen';
+const OLD = 'Mia Chenn'; // an old spelling, with its own bank doc
+const H = 3600000;
+const T0 = Date.UTC(2026, 10, 10, 15); // before the reset
+const RESET = Date.UTC(2026, 11, 1, 15);
+const T1 = RESET + 2 * H; // after
+const NOW = RESET + 48 * H;
+const rename = (n) => (n === OLD ? ME : n);
+const season = { n: 2, from: RESET, start: 100 };
+const cfgOf = (s) => C.coinSettings({ start: '2026-08-28', ratesFrom: '2026-01-01' }, s);
+
+// Before the reset: a fortune (a grant of a googol, a huge casino net, tasks,
+// lab time). After: a few small things.
+const tasks = [
+  { id: 'a', title: 'Old task', status: 'done', assignees: [ME], createdBy: 'Cooper Mlezcko', completedAt: T0 },
+  { id: 'b', title: 'New task', status: 'done', assignees: [ME], createdBy: 'Cooper Mlezcko', completedAt: T1 },
+];
+const shifts = [
+  { person: ME, start: T0, end: T0 + 2 * H },
+  { person: ME, start: T1, end: T1 + H },
+];
+const ledger = [
+  { id: 'g1', type: 'grant', to: ME, amount: 1e100, note: 'old googol', at: T0 },
+  { id: 'g2', type: 'grant', to: ME, amount: 20, note: 'new bonus', at: T1 + 10 },
+  { id: 's1', type: 'spend', person: ME, amount: 5, what: 'skip', at: T1 + 20 },
+];
+// Bank docs as they are after the reset (bankAtReset moved the old nets aside).
+let bank = { name: ME, net: 3e45, since: T0, recent: [{ at: T0 + 5, amount: 3e45, icon: '🎰', label: 'Slots: won a lot', game: 'slots' }] };
+let oldBank = { name: OLD, net: -2e30, since: T0, recent: [{ at: T0 + 6, amount: -2e30, icon: '🎰', label: 'Dice: lost' }] };
+bank = S.bankAtReset(bank, 2);
+oldBank = S.bankAtReset(oldBank, 2);
+eq(bank.net, 0, 'reset: the bank net is moved aside');
+eq(bank.pastNet['2'], 3e45, 'reset: what was moved is kept (pastNet)');
+eq(S.bankAtReset(bank, 2), null, 'reset twice for the same season: nothing more');
+// A small win after the reset (the old net would swallow it in the rounding).
+bank = bankAfter(bank, ME, 7, { game: 'slots', icon: '🎰', label: 'Slots: won 7', shown: 7 }, {}, T1 + 30);
+eq(bank.net, 7, 'a win of 7 after the reset counts exactly');
+
+// In season: 15 (new task) + 4 (1 h lab) + 20 (bonus) − 5 (skip) + 7 (slots) + 100 (start) = 141.
+const WANT = 141;
+const cfg = cfgOf(season);
+const input = C.coinInput({ tasks, shifts, ledger, bank: [{ ...bank, id: 'mia-chen' }, { ...oldBank, id: 'mia-chenn' }], rename, cfg, names: [ME], now: NOW });
+eq(C.wallet(ME, input).balance, WANT, 'wallet (the app): only this season, plus 100');
+const fresh = C.freshWallet(ME, { tasks, shifts, rename, cfg }, { ledger, banks: [{ ...bank, id: 'mia-chen', name: ME }, { ...oldBank, id: 'mia-chenn' }], now: NOW });
+eq(fresh.balance, WANT, 'freshWallet (the server): the same');
+eq(C.wallet(ME, input).history.some((x) => x.kind === 'season' && x.amount === 100), true, 'the history starts with the season line');
+eq(C.wallet(ME, input).history.every((x) => x.at >= RESET || x.held), true, 'nothing from before the reset in the history');
+eq(C.wallet(ME, input).earned, 19, 'earned: only this season’s task and lab time');
+
+// Each path on its own.
+eq(C.bankItems(ME, { [ME]: bank }, season).reduce((t, x) => t + x.amount, 0), 7, 'bankItems: only this season’s casino');
+eq(C.bankItems(ME, { [ME]: { name: ME, net: 3e45, since: T0, recent: [] } }, season).length, 0, 'bankItems: a doc the reset missed counts nothing from before');
+eq(C.bankItems(ME, { [ME]: { name: ME, net: 9, since: T1, recent: [{ at: T1, amount: 9 }] } }, season)[0].amount, 9, 'bankItems: a doc made after the reset counts whole');
+const lb = C.leaderboard([ME], { tasks, shifts, ledger, bank: {}, cfg, now: NOW });
+eq(lb[0].coins, 15 + 4 + 20, 'leaderboard: earned this season only (grants count, the old googol doesn’t)');
+const merged = C.coinsByName({ bank: [{ ...bank, id: 'mia-chen' }, { ...oldBank, id: 'mia-chenn' }].map((b) => C.seasonBank(b, season)) }, rename, [ME]).bank[ME];
+eq(merged.net, 7, 'coinsByName: old names’ bank docs counted for this season only');
+eq(C.seasonBank(C.seasonBank(bank, season), season), C.seasonBank(bank, season), 'seasonBank twice changes nothing');
+
+// Without a season everything counts, the old way (the old googol dominates).
+const all = C.coinInput({ tasks, shifts, ledger, bank: [{ ...S.bankAtUndo(bank, 2), id: 'mia-chen' }], rename, cfg: cfgOf(null), names: [ME], now: NOW });
+eq(C.wallet(ME, all).balance >= 1e100, true, 'no season (undone): the old balance is back');
+
+// Bets held across the reset: the stake stays in the new season and its result settles there.
+let held = bankAfter({ name: ME, net: 500, recent: [] }, ME, -50, holdEntry('🃏', 'Blackjack', 50, 'm1'), {}, RESET - 1000);
+held = S.bankAtReset(held, 2);
+eq(held.net, -50, 'a held bet stays in the new season');
+eq(held.pastNet['2'] + held.net, 450, 'and the rest is moved aside (nothing lost)');
+eq(C.bankItems(ME, { [ME]: held }, season).reduce((t, x) => t + x.amount, 0), -50, 'while the game runs: −50 held');
+held = bankAfter(held, ME, 100, { game: 'blackjack', icon: '🃏', label: 'Blackjack: won 50', shown: 50, settles: 'm1' }, {}, T1);
+eq(C.bankItems(ME, { [ME]: held }, season).reduce((t, x) => t + x.amount, 0), 50, 'the win settles in the new season: +50');
+
+// Undo puts everything back exactly as it was before.
+const back = S.bankAtUndo(S.bankAtReset({ name: ME, net: 1234, recent: [] }, 3), 3);
+eq(back.net, 1234, 'undo: the net is back');
+eq(back.pastNet, {}, 'undo: nothing left aside');
+eq(S.bankAtUndo({ name: ME, net: 5 }, 3), null, 'undo of a doc the reset never touched: nothing');
+
+// The season docs.
+const first = S.nextSeason(null, { now: RESET, by: 'Asher Mosseri' });
+eq([first.ending, first.doc.n, first.doc.start, first.doc.prev], [1, 2, 100, null], 'the first reset ends Season 1 and starts Season 2');
+const second = S.nextSeason(first.doc, { now: RESET + 1000, by: 'Asher Mosseri' });
+eq([second.ending, second.doc.n, second.doc.prev.n], [2, 3, 2], 'the next one ends Season 2');
+eq(S.previousSeason(second.doc).n, 2, 'undo of Season 3 goes back to Season 2');
+eq(S.previousSeason(first.doc).n, 0, 'undo of Season 2 goes back to no season');
+eq(C.cleanSeason(S.previousSeason(first.doc)), null, 'no season after undoing the first reset');
+eq(C.cleanSeason({ n: 2, from: 'x' }), null, 'a broken season doc counts as none');
+eq(C.cleanSeason({ n: 2, from: RESET, start: -5 }).start, 100, 'a bad start is 100');
+
+// The reset's options and confirm word.
+eq(S.resetOptions({ confirm: 'RESET' }), { confirmed: true, cancelLoans: true, clearExtras: false }, 'defaults: cancel loans on, clear extras off');
+eq(S.resetOptions({ confirm: 'reset' }).confirmed, false, 'the word has to be RESET');
+eq(S.resetOptions({ confirm: 'RESET', cancelLoans: false, clearExtras: true }), { confirmed: true, cancelLoans: false, clearExtras: true }, 'options as ticked');
+
+// The hall of fame.
+const snap = S.seasonSnapshot(
+  [
+    { name: 'A', balance: 1e100, earned: 10, casino: 1e100, played: 4, best: 500 },
+    { name: 'B', balance: -1e100, earned: 99, casino: -1e100, played: 40, best: 9 },
+    { name: 'C', balance: 100.4e63, earned: 0, played: 0 },
+  ],
+  { n: 1, to: RESET, by: 'Asher Mosseri' },
+);
+eq(snap.people.map((r) => [r.name, r.rank]), [['A', 1], ['C', 2], ['B', 3]], 'ranked by final balance');
+eq(snap.stats.richest.name, 'A', 'richest');
+eq(snap.stats.topEarner.name, 'B', 'earned the most');
+eq(snap.stats.mostPlayed.played, 40, 'most games');
+
+// The app's season line in the history and the demo's settings read the same season.
+eq(C.coinSettings({ season: { n: 9, from: 1 } }).season, null, 'a season can’t come from the coin settings team management saves');
+eq(C.coinSettings({}, season).season, season, 'only from the server’s season doc');
+
+console.log(failures ? `${failures} FAILED, ${passes} passed` : `${passes} passed, 0 failed`);
+process.exit(failures ? 1 : 0);

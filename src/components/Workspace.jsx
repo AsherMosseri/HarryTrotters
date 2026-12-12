@@ -101,7 +101,7 @@ import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
-import { CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
+import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -3317,6 +3317,19 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
+                    arcadeTop={
+                      controls.isOn('coins') ? (
+                        <ArcadeWeekStrip
+                          bank={coinData.bank}
+                          cfg={coinCfg}
+                          me={actor.name}
+                          onOpen={() => {
+                            setCoinsTab('week');
+                            setCoinsOpen(true);
+                          }}
+                        />
+                      ) : null
+                    }
                     messages={chat}
                     unread={unread}
                     readAt={chatRead || {}}

@@ -219,3 +219,32 @@ export function NewSeasonCard({ season, cfg, onClose }) {
   );
 }
 
+
+// The weekly board in #arcade: one line under the header (top 3, the
+// prize); tap for the whole board (the coin leaderboard's This week).
+export function ArcadeWeekStrip({ bank, cfg, me, onOpen, now = Date.now() }) {
+  const mon = teamWeek(now);
+  const rows = useMemo(() => weeklyBoard(bank, mon), [bank, mon]);
+  const mineAt = rows.findIndex((r) => r.name === me);
+  const sign = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('en-US')}`;
+  const prize = cfg?.weekly?.prize;
+  return (
+    <button className="cs-week-strip" onClick={onOpen} aria-label="This week’s casino board">
+      <span aria-hidden="true">🏆</span>
+      <span className="grow cs-week-strip-text">
+        <b>This week</b>
+        {rows.length
+          ? rows.slice(0, 3).map((r, i) => (
+              <span key={r.name} className="cs-week-strip-row">
+                {' '}
+                {i + 1}. {first(r.name)} <span className={r.net >= 0 ? 'coins-plus' : 'coins-minus'}>{sign(r.net)}</span>
+              </span>
+            ))
+          : ' · nobody yet'}
+        {mineAt >= 3 && <span className="muted"> · you #{mineAt + 1}</span>}
+        {prize && <span className="muted cs-week-strip-prize"> · Prize: {prize}</span>}
+      </span>
+      <span className="muted tiny">Board</span>
+    </button>
+  );
+}

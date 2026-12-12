@@ -16,6 +16,7 @@ import { fetchPage, firstLink, readPreview } from './preview.js';
 import {
   AWARD_CAPS,
   betTooBig,
+  stakeOf,
   capWin,
   coinSettings,
   coinsByName,
@@ -82,6 +83,7 @@ import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
 import { coinSeasonFunctions } from './coinSeason.js';
+import { weeklyFunctions } from './weekly.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
 // from the database's location; nam5 (the US multi-region) pairs with us-central1.
@@ -1427,6 +1429,10 @@ export const { coinSeason } = coinSeasonFunctions({
   },
 });
 
+// The weekly casino board's Monday post (functions/weekly.js).
+const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE });
+export const { weeklyCasino } = weekly;
+
 // Compare my balance with the server's (Coins screen).
 export const { coinCheck } = coinCheckFunctions({ db, coinData, freshCoins, bankRef, cacheAge: () => Date.now() - coinCache.at });
 // Casino reports (functions/disputes.js): a teammate reports a result, team
@@ -1497,8 +1503,6 @@ async function payOut(tx, money, banks, now, card, data) {
   for (const n of names) tx.set(bankRef(n), banks[n]);
   return capped;
 }
-// What a game's money takes from one person (its bets: negative deltas), for the bet limit.
-const stakeOf = (money = [], name) => money.filter((x) => x.name === name && x.delta < 0).reduce((t, x) => t - x.delta, 0);
 // The card keeps the wins the ceiling cut (pub.capped: { name: net paid }).
 const withCapped = (pub, capped) => (Object.keys(capped).length ? { ...pub, capped: { ...(pub.capped || {}), ...capped } } : pub);
 

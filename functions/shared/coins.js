@@ -150,6 +150,9 @@ export function maxBet(balance, cfg) {
   const share = Math.floor((Math.max(0, Number(balance) || 0) * b.pct) / 100);
   return Math.min(b.max, Math.max(b.min, share));
 }
+// What a game's coin moves take from one person to start or join (its
+// bets: negative deltas, arcade.js money), for the bet limit.
+export const stakeOf = (money = [], name) => money.filter((x) => x.name === name && x.delta < 0).reduce((t, x) => t - x.delta, 0);
 // null when `stake` is fine; otherwise [title, body] for the note.
 export function betTooBig(stake, balance, cfg) {
   const most = maxBet(balance, cfg);
@@ -190,6 +193,30 @@ export function weeklyBoard(banks, mon) {
     .filter((r) => r.w && r.w.mon === mon && (r.w.played || 0) > 0)
     .map((r) => ({ name: r.name, net: r.w.net || 0, played: r.w.played || 0 }))
     .sort((a, b) => b.net - a.net || b.played - a.played || a.name.localeCompare(b.name));
+}
+// The same from raw bank docs (the server's read of the bank collection):
+// docs under old names add up under the current name.
+export function weeklyFromDocs(docs = [], mon, rename = (n) => n) {
+  const by = {};
+  for (const b of docs) {
+    const w = b?.week;
+    if (!w || w.mon !== mon || !b.name) continue;
+    const name = rename(b.name);
+    const had = by[name]?.week || { mon, net: 0, played: 0 };
+    by[name] = { name, week: { mon, net: had.net + (w.net || 0), played: had.played + (w.played || 0) } };
+  }
+  return weeklyBoard(by, mon);
+}
+// The #arcade post for a finished week: "🏆 Last week’s casino board…".
+export function weeklyPost(rows, { prize = '', coins = 0, paid = 0 } = {}) {
+  const top = rows.slice(0, 3);
+  if (!top.length) return '';
+  const medal = ['🥇', '🥈', '🥉'];
+  const sign = (n) => `${n >= 0 ? '+' : '−'}${coinsText(Math.abs(n))}`;
+  const lines = top.map((r, i) => `${medal[i]} ${r.name} ${sign(r.net)}`);
+  const win = top[0].name.split(' ')[0];
+  const gift = [prize, paid > 0 ? `${coinsText(paid)} coins` : coins > 0 ? '' : ''].filter(Boolean).join(' + ');
+  return `🏆 Last week’s casino board: ${win} wins!${gift ? ` Prize: ${gift}.` : ''}\n${lines.join('\n')}\nA new week started this morning.`;
 }
 // A bank doc's week after a game result of `shown` coins.
 export function weekAfter(week, shown, now) {
