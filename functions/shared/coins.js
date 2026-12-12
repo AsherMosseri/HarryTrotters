@@ -225,6 +225,21 @@ export function weekAfter(week, shown, now) {
   const w = week && week.mon === mon ? week : { mon, net: 0, played: 0 };
   return { mon, net: (w.net || 0) + (Number(shown) || 0), played: (w.played || 0) + 1 };
 }
+// Big casino wins, said out loud: Trotbot posts "🎉 Cooper hit 8× on Crash"
+// in #arcade for a win of at least 5× the bet and 100 coins, at most once an
+// hour per person (bank.bigWinAt). Team management can turn it off in
+// Controls (bigWins). The server and the demo both use this.
+export const BIG_WIN = { times: 5, min: 100, gapMs: 60 * 60 * 1000 };
+export function bigWinLine(name, gameLabel, bet, net, lastAt, now) {
+  bet = Number(bet) || 0;
+  net = Number(net) || 0;
+  if (bet <= 0 || net < BIG_WIN.min) return '';
+  const times = (bet + net) / bet;
+  if (times < BIG_WIN.times) return '';
+  if (lastAt && now - lastAt < BIG_WIN.gapMs) return '';
+  const x = times >= 10 ? Math.floor(times) : Math.floor(times * 10) / 10;
+  return `🎉 ${String(name).split(' ')[0]} hit ${x}× on ${gameLabel}`;
+}
 // Coins an hour at the lab (for the help text and the Coins page).
 export const perHourOf = (cfg) => cfg.perQuarter * 4;
 

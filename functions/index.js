@@ -17,6 +17,7 @@ import {
   AWARD_CAPS,
   betTooBig,
   stakeOf,
+  bigWinLine,
   capWin,
   coinSettings,
   coinsByName,
@@ -1480,6 +1481,28 @@ const LABEL = {
 };
 const note = (title, body = '') => ({ note: { title, body } });
 
+// A big casino win (coins.js bigWinLine): Trotbot says so in #arcade, in the
+// same transaction as the payout, unless Big win posts is off in Controls.
+// Gives back the bank fields to save with it ({ bigWinAt }), or {}.
+async function bigWin(tx, { who, game, bet, net, bank, now, id }) {
+  const line = bigWinLine(who, LABEL[game] || game, bet, net, bank.bigWinAt, now);
+  if (!line) return {};
+  if ((((await db.doc('settings/controls').get()).data() || {}).off || []).includes('bigWins')) return {};
+  tx.set(db.doc(`channels/${ARCADE}/messages/bigwin-${id}`), {
+    text: line,
+    by: 'Trotbot',
+    byUid: 'trotbot',
+    bot: true,
+    at: now + 1,
+    mentions: [],
+    taskIds: [],
+    replyTo: null,
+    reactions: {},
+    photo: null,
+  });
+  return { bigWinAt: now };
+}
+
 // /work: is this person clocked in right now (read fresh, not cached), and
 // what are their open tasks?
 async function workContext(me, data) {
@@ -1633,7 +1656,8 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
         settles: msgId,
         card: `${conv}/${msgId}`,
       };
-      tx.set(bankRef(player), casino.bankAfter(bank, player, payout - (r.extraBet || 0), entry, {}, now));
+      const loud = await bigWin(tx, { who: player, game: c.name, bet, net, bank, now, id: msgId });
+      tx.set(bankRef(player), casino.bankAfter(bank, player, payout - (r.extraBet || 0), entry, loud, now));
       Object.assign(update, { 'cmd.payout': payout, 'cmd.net': net, ...(capped && { 'cmd.capped': true }) });
       tx.delete(secretRef);
     } else tx.set(secretRef, secretWith(r.secret, conv, now, [player]));
@@ -2058,6 +2082,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
         // A win that would put them over a googol pays up to it (capWin).
         const net = capWin(r.payout - bet, balance);
         const capped = net < r.payout - bet;
+        const loud = await bigWin(tx, { who: me, game, bet, net, bank: myBank, now, id: msgRef.id });
         tx.set(
           bankRef(me),
           casino.bankAfter(
@@ -2065,7 +2090,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
             me,
             net,
             { game, icon: ICON[game], label: `${LABEL[game]}: ${net >= 0 ? `won ${net}` : `lost ${-net}`}${capped ? casino.CAPPED : ''}`, card: `${conv}/${msgRef.id}` },
-            {},
+            loud,
             now,
           ),
         );

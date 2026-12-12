@@ -28,7 +28,7 @@ import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage } from '../../functions/shared/usage.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
 import * as mines from '../../functions/shared/minesweeper.js';
@@ -70,6 +70,16 @@ import * as wishlist from '../../functions/shared/wishlist.js';
 const KEY = 'ftc32313-demo-v13';
 const listeners = new Set();
 const uid = () => Math.random().toString(36).slice(2, 11);
+
+// A big casino win, like the server (functions/index.js bigWin): Trotbot's
+// line for #arcade, unless Big win posts is off. { extra, msg }: the bank
+// fields to save and the message to add once the card is written.
+function demoBigWin(who, label, bet, net, b, now, off) {
+  const line = bigWinLine(who, label, bet, net, b.bigWinAt, now);
+  if (!line || (off || []).includes('bigWins')) return { extra: {}, msg: null };
+  const msg = { id: uid(), text: line, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [], taskIds: [], replyTo: null, reactions: {} };
+  return { extra: { bigWinAt: now }, msg };
+}
 
 function seed() {
   const now = Date.now();
@@ -2975,17 +2985,20 @@ export const demoStore = {
       const bet = c.bet + (r.extraBet || 0);
       const { status, ...g } = r.pub;
       const cmd = { ...c, game: g, status, bet };
+      let loud = null;
       if (r.done) {
         // Like the server: a win pays up to a googol at most (before: now plus the bet held).
         const won = r.payout - bet;
         const net = won > 0 ? capWin(won, balanceOf(m.by) + c.bet) : won;
         const capped = net < won;
         const label = `${LABEL[c.name]}: ${net > 0 ? `won ${net}` : net < 0 ? `lost ${-net}` : 'bet back'}${capped ? casino.CAPPED : ''}`;
-        setBank(m.by, casino.bankAfter(bank(m.by), m.by, bet + net - (r.extraBet || 0), { ...result(net, c.name), label, shown: net, settles: msgId, card: `${conv}/${msgId}` }, {}, now));
+        loud = demoBigWin(m.by, LABEL[c.name], bet, net, bank(m.by), now, state.controls?.off);
+        setBank(m.by, casino.bankAfter(bank(m.by), m.by, bet + net - (r.extraBet || 0), { ...result(net, c.name), label, shown: net, settles: msgId, card: `${conv}/${msgId}` }, loud.extra, now));
         Object.assign(cmd, { payout: bet + net, net, ...(capped && { capped: true }) });
         delete state.gameSecrets[msgId];
       } else state.gameSecrets = { ...state.gameSecrets, [msgId]: r.secret };
       state.chat = { ...state.chat, [conv]: list.map((x) => (x.id === msgId ? { ...x, cmd } : x)) };
+      if (loud?.msg) state.chat = { ...state.chat, arcade: [...(state.chat.arcade || []), loud.msg] };
       const card = { game: g, status, bet, ...(r.done && { payout: cmd.payout, net: cmd.net, ...(cmd.capped && { capped: true }) }) };
       return done({ ok: true, serverNow: now, ...(localStorage.getItem('demo-no-card') ? {} : { card }) });
     }
@@ -3080,7 +3093,9 @@ export const demoStore = {
         const net = capWin(r.payout - bet, balance);
         const capped = net < r.payout - bet;
         const m = post({ game: g, status, bet, payout: bet + net, net, ...(capped && { capped: true }) });
-        setBank(me, casino.bankAfter(mine, me, net, { ...result(net, game, capped), card: `${conv}/${m.id}` }, {}, now));
+        const loud = demoBigWin(me, LABEL[game], bet, net, mine, now, state.controls?.off);
+        setBank(me, casino.bankAfter(mine, me, net, { ...result(net, game, capped), card: `${conv}/${m.id}` }, loud.extra, now));
+        if (loud.msg) state.chat = { ...state.chat, arcade: [...(state.chat.arcade || []), loud.msg] };
       } else {
         const m = post({ game: g, status, bet });
         setBank(me, casino.bankAfter(mine, me, -bet, casino.holdEntry(ICON[game], LABEL[game], bet, m.id), {}, now));

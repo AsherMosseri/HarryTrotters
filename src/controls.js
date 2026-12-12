@@ -48,6 +48,7 @@ export const FEATURE_GROUPS = [
       ['coins', 'Jackson coins', 'Coins, the casino, games, and coin commands'],
       ['hiddenCoins', 'Hidden coins', 'Little coins that now and then show up around the app to tap'],
       ['goals', 'Daily and weekly goals', 'Goals on Today and in Jackson coins, and the coins they pay'],
+      ['bigWins', 'Big win posts', 'Trotbot’s “hit 8× on Crash” line in #arcade after a big casino win'],
       ['petBattles', 'Pet battles', 'Battling a teammate’s pet (with Jackson coins off, battles still work, just with no bets)'],
       ['casinoOnShift', 'Casino and games during shifts', 'Off: nobody can start, accept or join a casino or arcade game while they’re clocked in'],
       ['ads', 'Ads', 'Every ad in the app'],
