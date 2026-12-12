@@ -183,9 +183,13 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
       if (st.level !== seen) saveNum(key, st.level);
     }
     if (grew.length) {
-      celebrate();
-      // At the top of the screen (above a game or the food shop), after any "+N XP".
-      showXp(`🎉 ${grew.join(' ')}`);
+      // At the top of the screen (above a game or the food shop). A short wait
+      // so the "+N XP" that caused it (it comes with the server's answer,
+      // which can land after the new level) shows first.
+      setTimeout(() => {
+        celebrate();
+        showXp(`🎉 ${grew.join(' ')}`);
+      }, 700);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [levelKey]);
