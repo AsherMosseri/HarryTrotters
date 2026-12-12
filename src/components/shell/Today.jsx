@@ -18,7 +18,6 @@ import { MascotCard } from '../Pet.jsx';
 import { ShoutOuts } from '../Market.jsx';
 import { ParkCardToday } from '../PetPark.jsx';
 import { useMarket } from '../../market.js';
-import { statusOf as eventStatus } from '../../../functions/shared/events.js';
 import { LabLogContext } from '../LabLog.jsx';
 import { BingoCard, RecapRow } from '../Life.jsx';
 import Readiness from './Readiness.jsx';
@@ -212,9 +211,8 @@ function UsualToday({
   const lab = useContext(LabLogContext);
   const market = useMarket();
   const all = tasks || [];
-  // The pet park (with a team event's meter): up top while an event is on or
-  // coming, else under the robot. Open goes to Market, Pets.
-  const eventOn = !!market?.events.some((e) => ['live', 'upcoming'].includes(eventStatus(e, market.now)));
+  // The pet park (with a team event's meter, when one is on): first of the
+  // fun things, after what needs you. Open goes to Market, Pets.
   const openPark = on.includes('market')
     ? () => {
         try {
@@ -286,14 +284,13 @@ function UsualToday({
         text: `${market.photos.waiting.length} pet photo${market.photos.waiting.length === 1 ? '' : 's'} waiting for you`,
         go: openPark,
       },
+    // Overdue only: "Your tasks" sits right under the band with the rest, so
+    // a "Next up" line here would say the same thing twice.
     on.includes('tasks') &&
+      overdue > 0 &&
       (overdue === 1
         ? { tone: 'bad', text: `${firstOverdue.title || 'A task'} is overdue`, go: () => onOpenTask(firstOverdue.id) }
-        : overdue > 1
-          ? { tone: 'bad', text: `${overdue} of your tasks are overdue`, go: () => onOpenTask(firstOverdue.id) }
-          : mine.length
-            ? { tone: 'warn', text: `Next up: ${mine[0].title || 'Untitled'}`, go: () => onOpenTask(mine[0].id) }
-            : { tone: 'calm', text: 'Nothing on your plate', go: () => onPage('tasks') }),
+        : { tone: 'bad', text: `${overdue} of your tasks are overdue`, go: () => onOpenTask(firstOverdue.id) }),
     on.includes('shifts') && {
       tone: atLab.length ? 'good' : 'calm',
       text: others.length
@@ -303,9 +300,11 @@ function UsualToday({
           : 'Nobody’s at the lab',
       go: () => onPage('shifts'),
     },
+    // Unread: only when someone mentioned you (the Unread list below has the rest).
     on.includes('chat') &&
-      unreadCount > 0 && {
-        tone: waiting.some((w) => w.u.mentions) ? 'warn' : 'calm',
+      unreadCount > 0 &&
+      waiting.some((w) => w.u.mentions) && {
+        tone: 'warn',
         text: `${unreadCount} unread in ${waiting.length === 1 ? (waiting[0].c.kind === 'dm' ? first(waiting[0].c.short) + '’s DM' : `#${waiting[0].c.name}`) : `${waiting.length} chats`}`,
         go: () => onOpenConv(waiting[0].c.key),
       },
@@ -427,7 +426,6 @@ function UsualToday({
 
       <div className="today-grid" ref={gridRef}>
         <div className="today-col">
-          {eventOn && park}
           {showReady && (
             <Readiness
               r={ready}
@@ -472,54 +470,6 @@ function UsualToday({
             </section>
           )}
           {goals}
-          {on.includes('tasks') && soon.length > 0 && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>Due this week</h2>
-              </div>
-              <ul className="t-list">
-                {soon.map((t) => (
-                  <TaskRow key={t.id} task={t} onOpen={onOpenTask} showWho />
-                ))}
-              </ul>
-            </section>
-          )}
-        </div>
-
-        <div className="today-col side">
-          {/* The team's robot: its mood is the whole team's last seven days. */}
-          <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
-          {!eventOn && park}
-          {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
-          {api && actor.admin && <RecapRow api={api} />}
-          {on.includes('shifts') && (
-            <section className="today-sec">
-              <div className="sec-head">
-                <h2>At the lab</h2>
-                <button className="text-btn" onClick={() => onPage('shifts')}>
-                  Shifts
-                </button>
-              </div>
-              {atLab.length ? (
-                <ul className="p-list">
-                  {atLab.map((s) => (
-                    <li key={s.id}>
-                      <button className="p-row" onClick={() => onPerson(s.person)}>
-                        <Avatar name={s.person} size={26} showOnline />
-                        <span className="grow">
-                          <PlainName name={s.person} />
-                        </span>
-                        <span className="p-since mono">{timeOf(s.start)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="today-empty">Nobody’s checked in.</p>
-              )}
-            </section>
-          )}
-
           {on.includes('chat') && waiting.length > 0 && (
             <section className="today-sec">
               <div className="sec-head">
@@ -546,7 +496,18 @@ function UsualToday({
               </ul>
             </section>
           )}
-
+          {on.includes('tasks') && soon.length > 0 && (
+            <section className="today-sec">
+              <div className="sec-head">
+                <h2>Due this week</h2>
+              </div>
+              <ul className="t-list">
+                {soon.map((t) => (
+                  <TaskRow key={t.id} task={t} onOpen={onOpenTask} showWho />
+                ))}
+              </ul>
+            </section>
+          )}
           {on.includes('milestones') && nextMs && (
             <section className="today-sec">
               <div className="sec-head">
@@ -574,6 +535,38 @@ function UsualToday({
               </button>
             </section>
           )}
+        </div>
+
+        <div className="today-col side">
+          {/* Who's at the lab, when anyone is: the fun things come after. */}
+          {on.includes('shifts') && atLab.length > 0 && (
+            <section className="today-sec">
+              <div className="sec-head">
+                <h2>At the lab</h2>
+                <button className="text-btn" onClick={() => onPage('shifts')}>
+                  Shifts
+                </button>
+              </div>
+              <ul className="p-list">
+                {atLab.map((s) => (
+                  <li key={s.id}>
+                    <button className="p-row" onClick={() => onPerson(s.person)}>
+                      <Avatar name={s.person} size={26} showOnline />
+                      <span className="grow">
+                        <PlainName name={s.person} />
+                      </span>
+                      <span className="p-since mono">{timeOf(s.start)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {park}
+          {/* The team's robot: its mood is the whole team's last seven days. */}
+          <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
+          {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
+          {api && actor.admin && <RecapRow api={api} />}
         </div>
       </div>
     </main>
