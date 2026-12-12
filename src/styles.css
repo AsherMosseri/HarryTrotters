@@ -3567,9 +3567,10 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 :root[data-theme="dark"] .usage-quiet, :root[data-theme="dark"] .mk-status.s-waiting { color: #fbbf24; }
 /* Barely used games (UsagePage.jsx BarelyUsed, owner only). */
 .usage-games { list-style: none; margin: 0; padding: 0; }
-.usage-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; flex-wrap: wrap; }
+.usage-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
 .usage-g-icon { flex: none; width: 28px; text-align: center; font-size: 20px; }
-.usage-g-name { display: flex; flex-direction: column; gap: 1px; flex: 1 1 160px; min-width: 0; }
+.usage-g-name { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1 1 0; min-width: 0; }
+.usage-g-name > .muted { overflow-wrap: anywhere; }
 .usage-g-name code { font-weight: 400; }
 .usage-games li.off .usage-g-name b { color: var(--muted); }
 .usage-off { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); }

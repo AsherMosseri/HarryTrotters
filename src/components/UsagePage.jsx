@@ -338,26 +338,13 @@ function BarelyUsed({ games, off, setOff }) {
                     {g.plays} {g.plays === 1 ? 'play' : 'plays'} · {agoText(g.last)}
                     {g.total > 0 && ` · ${g.total.toLocaleString('en-US')} all time`}
                   </span>
+                  {isOff ? <span className="usage-off">Off</span> : g.barely ? <span className="usage-quiet">Barely used</span> : null}
                 </span>
-                {isOff ? (
-                  <>
-                    <span className="usage-off">Off</span>
-                    {setOff && (
-                      <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, false)}>
-                        Turn on
-                      </button>
-                    )}
-                  </>
-                ) : g.barely ? (
-                  <>
-                    <span className="usage-quiet">Barely used</span>
-                    {setOff && (
-                      <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, true)}>
-                        Turn off
-                      </button>
-                    )}
-                  </>
-                ) : null}
+                {setOff && (isOff || g.barely) && (
+                  <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, !isOff)}>
+                    {isOff ? 'Turn on' : 'Turn off'}
+                  </button>
+                )}
               </li>
             );
           })}
