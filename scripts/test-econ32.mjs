@@ -94,11 +94,12 @@ eq(L.lockOf([apply(apply(late, r), L.changeCheck(apply(late, r), { role: 'lender
 eq(L.collectOf(l2, { balance: 500, now: l2.dueAt }).patch.change, null, 'collection clears a waiting ask');
 eq(L.lineText({ act: 'change', by: 'borrower', dueAt: now }, loan).startsWith('Mia asked to move the due date to'), true, 'history line');
 
-// ---------- pay no longer grows with the balance (the coin reset) ----------
+// ---------- pay no longer grows with the balance under 4.0's rules (the coin reset) ----------
+// (It still does with the rules from before 4.0: scripts/test-v4-gate.mjs.)
 const C = await import('../functions/shared/coins.js');
-eq(C.scaledPay, undefined, 'no scaled pay any more');
-eq(C.EARN_SCALE, undefined, 'no earn scale any more');
-eq(C.earnBalance, undefined, 'no earn balance any more');
+eq(C.scaledPay('task', 15, 1e12), 15, 'no scaled pay under 4.0 rules');
+eq(C.scaledPay('task', 15, 1e12, C.RULES_V4), 15, 'no scaled pay under 4.0 rules (named)');
+eq(C.RULES_V4.scale, false, 'no earn scale under 4.0 rules');
 // Old top-ups written in 3.2 still count, so old balances don't change.
 // The wallet counts a top-up only while its task still pays.
 const cfg = C.coinSettings({ ratesFrom: '2026-01-01', start: '2026-01-01' });
