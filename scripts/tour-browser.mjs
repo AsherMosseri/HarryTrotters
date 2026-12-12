@@ -162,6 +162,7 @@ for (const run of RUNS) {
     await openHelp(page, run.phone);
     const chip = page.locator('.tour-chip');
     check(await chip.count(), `${run.name}: Help has Show me 4.0`);
+    await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-help.png` });
     await chip.click();
     const steps = await walk(page, run, 'tour', { stopAt: 4 });
@@ -172,6 +173,7 @@ for (const run of RUNS) {
     check((await currentView(page)) === 'shifts', `${run.name}: Escape puts back Shifts`);
     check(await page.locator('.dialog.help').count(), `${run.name}: and Help, where it started`);
     check(!(await page.locator('.games-picker').count()), `${run.name}: the picker is closed`);
+    await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-after-escape.png` });
     // From the version log: the tour button first, Skip on step 2 puts the log back.
     await page.locator('.dialog.help .version-chip').first().click();
@@ -179,6 +181,7 @@ for (const run of RUNS) {
     const btn = page.locator('.version-log .version-tour .btn');
     check(await btn.count(), `${run.name}: the log shows 4.0's tour button`);
     check(await page.locator('.version-log .version-details').count(), `${run.name}: and its list under Details`);
+    await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-log.png` });
     await btn.first().click();
     await walk(page, run, 'replay', { stopAt: 2 });
