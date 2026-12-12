@@ -27,7 +27,7 @@ import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage } from '../../functions/shared/usage.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
 import * as mines from '../../functions/shared/minesweeper.js';
@@ -1043,6 +1043,10 @@ function seedMarket() {
     return { id: market.candyId(key), ...c, desc: '', limit: null, per: 'season', approval: false, active: true, candy: true, by: 'Asher Mosseri', at: now - 4 * day, ...extra };
   };
   state.perks.push(candy('small-candy'), candy('medium-chocolate'), candy('candy-box', { stock: 2 }));
+  // This week's casino board (the weekly tournament): a few people's week so far.
+  const mon = teamWeek(now);
+  const week = (name, net, played) => ({ name, net: 0, week: { mon, net, played } });
+  state.bank = { ...(state.bank || {}), 'Jackson Lucks': week('Jackson Lucks', 180, 9), 'Sophia Bermudez': week('Sophia Bermudez', 65, 4), 'Cooper Mlezcko': week('Cooper Mlezcko', -40, 6), ...(state.bank || {}) };
   state.purchases = [];
   state.coins = state.coins || [];
   // Each seeded buy comes with a bonus that pays for it, so nobody starts the
@@ -3173,7 +3177,7 @@ export const demoStore = {
     const opts = seasons.resetOptions(req);
     if (!opts.confirmed) return note(`Type ${seasons.RESET_WORD} to start a new season.`);
     const { ending, doc } = seasons.nextSeason(cur, { now, by: actor.name });
-    const names = [...new Set([...(state.people || []).map((p) => p.name), ...Object.keys(state.bank || {})].filter(Boolean))];
+    const names = [...new Set([...demoNames(), ...Object.keys(state.bank || {})].filter(Boolean))];
     const rows = names.map((name) => {
       const w = demoWallet ? demoWallet(name) : { balance: 0, earned: 0 };
       const b = state.bank?.[name] || {};

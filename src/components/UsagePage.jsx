@@ -129,7 +129,7 @@ function DailyChart({ u }) {
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1="0" x2={W} y1={y(top * f)} y2={y(top * f)} className="usage-grid" />
-            <text x={W} y={y(top * f) - 3} className="usage-axis" textAnchor="end">
+            <text x={W} y={f === 1 ? y(top * f) + 12 : y(top * f) - 3} className="usage-axis" textAnchor="end">
               {Math.round(top * f)}
             </text>
           </g>
