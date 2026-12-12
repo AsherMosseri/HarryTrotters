@@ -124,5 +124,5 @@ export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owne
     return note('Unknown.');
   });
 
-  return { onTaskEarn, onShiftEarn, hiddenCoin, boostTask, boostHours, balanceFor };
+  return { onTaskEarn, onShiftEarn, hiddenCoin, balanceFor };
 }
