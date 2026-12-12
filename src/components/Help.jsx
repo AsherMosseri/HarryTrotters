@@ -90,6 +90,9 @@ const SECTIONS = [
       'Edit your own past shifts: delete one, or make it shorter, and it saves right away. Making one longer, or adding a shift you forgot to clock, goes to team management to approve first (it shows “waiting for approval” until then). Every change is written down.',
       'Streaks: school days in a row with a shift (days without school never break it) and weeks in a row. They’re on your profile and the Shifts tab, next to the team’s season numbers.',
       'Lab check-in: when team management asks who’s going to the lab, the app asks you when you open it. Answer Yes or No for lunch and after school; change it later in the Shifts tab.',
+      'Lab check-in shifts: a Yes starts a shift for you when that lunch or after school starts (the time shows next to Yes), and it ends by itself when that time is over. On the shift button: End now to leave early, Stay later for 10 or 20 more minutes, or Not going after all in the first 15 minutes (that takes the shift back and changes your answer to No). You get a notification when it starts and a few minutes before it ends.',
+      'Lab location check: when team management turns it on, the app checks once that you’re at the lab when a shift starts, while the app is open (it asks to use your location). Only how far you were from the lab is kept, never where you are. It never starts or ends a shift and doesn’t change coins or pet XP; team management just sees “Not at the lab” or “Location off” on that shift. If it couldn’t tell, tap Try again.',
+      'Shift notifications (bottom of the Shifts tab): turn them off and the start, ending and check-in reminders only go to your inbox, with no notification on your phone.',
       'Required polls work the same way: a poll in #announcements that everyone has to answer pops up until you vote (or write your answer).',
       'Drafts: anything you type and don’t send stays in that channel’s or DM’s box until you come back, and a small pencil next to its name in the channel list shows where one is waiting. Return (Enter) sends; Shift+Return starts a new line.',
     ],
@@ -265,6 +268,8 @@ const MANAGER_TIPS = [
   'Team emoji: open the emoji picker and tap ＋ under Team emoji to add your own (:name:), or remove them. Stickers: open stickers and tap ＋.',
   'Lab log: ending your shift asks what you did, mostly with taps: the areas you worked in (required), which tasks, how each went (Finished can move it to Done, Stuck can mark it Blocked), then an optional line with suggestion chips, a photo, a voice note (hold to talk, up to 30 seconds) and who you worked with. Done is always at the bottom, and Same as last time fills in your previous log. A visit under 15 minutes just ends with “Quick visit, nothing to log”. It’s required, and #lab-log has one Trotbot card per lab day that fills in as people log. Edit yours from that card. If a shift ends without a log (you forgot to clock out), the app asks the next time you open it.',
   'Shifts: Lab check-in asks everyone who’s going to the lab (lunch / after school). Lunch is split by middle and high school lunch using each person’s grade, which you set on the Roster (Edit). Repeat makes it ask by itself every school day (at 12:00 AM unless you change it), every weekday, or on the days you pick. Tap upcoming days to skip them, or use Not today / Not tomorrow on the Shifts tab (each with Undo). In #announcements, polls can be set so everyone has to answer.',
+  'Shifts: a Yes on the lab check-in starts that person’s shift at the start of that lunch or after school and ends it at the end (plus up to 20 minutes if they stay later). Change the times in the check-in settings (Shift times).',
+  'Lab location (Shifts tab): stand in the lab and tap Set the lab’s location here, or paste “lat, lng” from Apple or Google Maps. Then turn on Check location for shifts. Test my location shows how far you are and how sure the phone is. The check counts anyone within the distance you set (75 m to start), so nearby buildings count too. Shifts show “Not at the lab”, “Location unsure”, “Location off” or “Didn’t check in”; nothing shows when they were there. Only the person and team management see these.',
   'Shifts: Clock in… several people at once, End anyone’s shift, Plan a shift (once or weekly), set the season hours goal, add a missed shift, fix or delete any shift, approve or decline people’s requests for longer or missed shifts, see every shift change, and Export CSV.',
   'DMs: you can read every DM (under Team messages in the sidebar, or Team DMs on a phone) but can’t post in other people’s. You can change anyone’s profile picture and custom status from their profile (Edit profile → Status), and clear anyone’s display name (Edit profile → Profile → Clear display name; they’re told).',
 ];
@@ -373,7 +378,7 @@ const SECTION_TABS = {
 };
 const LINE_FEATURES = [
   [/^Casino and coins|^Games in #arcade|^Jackson coins|^Spend Jackson coins|^Pets:|^Tournaments:|^Guess the score|^Market:|^Loans:|^Bank loans:/, 'coins'],
-  [/^Lab check-in|Lab check-in asks/, 'checkins'],
+  [/^Lab check-in|Lab check-in asks|a Yes on the lab check-in/, 'checkins'],
   [/^Required polls/, 'requiredPolls'],
   [/^Polls:/, 'polls'],
   [/^Tap Aa/, 'formatting'],

@@ -16,8 +16,7 @@ import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { getStorage } from 'firebase-admin/storage';
 import { teamDay } from './shared/coins.js';
-import { MAX_BYTES, cleanBorn, decideCheck, pathOk, petSlot, pngSize, removeCheck, slotFor, submitCheck } from './shared/petphotos.js';
-import { petsIn } from './shared/pets.js';
+import { MAX_BYTES, cleanBorn, decideCheck, pathOk, petSlot, photoPets, pngSize, removeCheck, slotFor, submitCheck } from './shared/petphotos.js';
 
 export function petPhotos({ db, notify, personId, managers, owner }) {
   const note = (title, body = '') => ({ note: { title, body } });
@@ -87,7 +86,7 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
     for (const n of aliases) {
       const s = await db.doc(`pets/${personId(n)}`).get();
       if (s.exists) {
-        list = petsIn(s.data());
+        list = photoPets(s.data());
         break;
       }
     }
@@ -208,7 +207,7 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
       const owned = rs.exists ? rs.get('by') : ls.get('by');
       const who = data.rename(owned || '');
       const line = {
-        approved: ['Your pet photo is up', 'It shows on your profile now.'],
+        approved: ['Your pet photo is up', r.live?.pet ? 'It shows beside that pet now.' : 'It shows on your profile now.'],
         declined: ['Your pet photo wasn’t approved', r.request.note],
         removed: ['Your pet photo was taken down', r.request.note || 'Ask team management if you’re not sure why.'],
       }[r.told];

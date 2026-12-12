@@ -424,7 +424,7 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
                 fs={Math.round(fs * 1000) / 1000}
                 big={fs * size * s.z > Math.min(box.w || 1, box.h || 1) * 0.6}
                 photo={photoPetOf(market, e.owner, e.pet, e.lead)}
-                sticker={e.lead && !card ? market.photos?.of(e.owner) || null : null}
+                sticker={card ? null : (e.lead ? market.photos?.of(e.owner) : market.photos?.ofPet?.(e.owner, e.pet, false)) || null}
                 onPick={onPick}
                 reg={reg}
               />

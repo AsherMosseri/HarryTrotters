@@ -5,8 +5,7 @@
 // Cooper (?demo=member) to add a photo and as Asher (?demo) to answer it.
 import { personId } from './diff.js';
 import { teamDay } from '../../functions/shared/coins.js';
-import { MAX_BYTES, cleanBorn, decideCheck, petSlot, pngSize, removeCheck, slotFor, submitCheck } from '../../functions/shared/petphotos.js';
-import { petsIn } from '../../functions/shared/pets.js';
+import { MAX_BYTES, cleanBorn, decideCheck, petSlot, photoPets, pngSize, removeCheck, slotFor, submitCheck } from '../../functions/shared/petphotos.js';
 
 export function demoPetPhotos({ get, commit, uid }) {
   const S = () => get();
@@ -45,7 +44,7 @@ export function demoPetPhotos({ get, commit, uid }) {
       // Which pet's photo (one per pet, as on the server): its own slot when
       // it isn't the first pet or already has one, else the first pet's.
       const born = data.action === 'photoDecide' ? 0 : cleanBorn(data.born);
-      const myPets = petsIn((s.pets || []).find((p) => p.person === me) || null);
+      const myPets = photoPets((s.pets || []).find((p) => p.person === me) || null);
       const pi = born ? myPets.findIndex((p) => p.adoptedAt === born) : 0;
       if (born && pi < 0) return note('That pet isn’t yours anymore.');
       const base = personId(me);
@@ -98,7 +97,7 @@ export function demoPetPhotos({ get, commit, uid }) {
         put('petPhotos', r.live, who);
         const owner = (req || showing)?.by;
         const line = {
-          approved: ['Your pet photo is up', 'It shows on your profile now.'],
+          approved: ['Your pet photo is up', r.live?.pet ? 'It shows beside that pet now.' : 'It shows on your profile now.'],
           declined: ['Your pet photo wasn’t approved', r.request.note],
           removed: ['Your pet photo was taken down', r.request.note || 'Ask team management if you’re not sure why.'],
         }[r.told];

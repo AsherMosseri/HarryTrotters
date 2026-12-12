@@ -14,6 +14,8 @@
 //                          the old approved one showing until the new one is
 //                          approved)
 
+import { mergePetDocs, petsIn, petsInOrder } from './pets.js';
+
 export const CAPTION_MAX = 30;
 export const NOTE_MAX = 140;
 export const DAILY_LIMIT = 3;
@@ -34,6 +36,15 @@ export const petSlot = (id, born) => (born ? `${id}--${born}` : id);
 // Which slot a photo for this pet goes in: its own when it isn't the first
 // pet, or when it already has one; else the first pet's (the person's id).
 export const slotFor = (id, { born = 0, lead = true, ownExists = false } = {}) => (born && (!lead || ownExists) ? petSlot(id, born) : id);
+// A person's pets in the order the app shows them (src/market.js puts a doc
+// whose pets are out of order back in order before showing it), so "first pet"
+// means the same pet to the app and to the server. Without this, a second pet
+// on screen could be the first one in the stored doc, and its photo went to the
+// first pet's slot (it never showed on the pet it was sent for).
+export function photoPets(doc) {
+  if (!doc) return [];
+  return petsIn(petsInOrder(doc) ? doc : mergePetDocs(doc.person, [doc]));
+}
 
 // A PNG's width and height from its first bytes (the server reads them from
 // the uploaded file, so the app can't claim a size), or null if it isn't a PNG.

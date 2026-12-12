@@ -66,8 +66,11 @@ export function useParty(ev, ref) {
 export function ParkCard({ entry, onClose }) {
   useEscape(onClose);
   const { pet, st, owner } = entry;
-  const photo = usePetPhoto(owner);
-  const asPet = photoPetOf(useMarket(), owner, pet, entry.lead);
+  const market = useMarket();
+  // The first pet's photo is the person's own; any other pet shows its own (3.9.2).
+  const first = usePetPhoto(owner);
+  const photo = entry.lead ? first : market?.photos?.ofPet?.(owner, pet, false) || null;
+  const asPet = photoPetOf(market, owner, pet, entry.lead);
   const worn = Object.values(cleanGear(pet.gear, pet.species))
     .filter(Boolean)
     .map((id) => (gearItem(id) || eventGearItem(id))?.name)
@@ -92,9 +95,9 @@ export function ParkCard({ entry, onClose }) {
                   <PetWithGear species={pet.species} mood={st.mood} stage={st.stage} size={120} gear={pet.gear} title={`${pet.name} the ${pet.species}`} chubby={st.chubby} />
                 )}
               </div>
-              {entry.lead && !asPet && <PetSticker photo={photo} size={84} />}
+              {!asPet && <PetSticker photo={photo} size={84} />}
             </div>
-            {entry.lead && photo?.caption && <p className="pp-caption">{photo.caption}, the real pet</p>}
+            {photo?.caption && <p className="pp-caption">{photo.caption}, the real pet</p>}
             <dl className="park-facts">
               <dt>Owner</dt>
               <dd>

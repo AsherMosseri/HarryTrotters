@@ -1,7 +1,8 @@
 // One photo per pet (3.9.2, functions/shared/petphotos.js): which doc a pet's
 // photo lives in, and the pet field carried through submit, approve, decline,
 // take down and remove.
-import { cleanBorn, decideCheck, petSlot, removeCheck, slotFor, submitCheck } from '../functions/shared/petphotos.js';
+import { cleanBorn, decideCheck, petSlot, photoPets, removeCheck, slotFor, submitCheck } from '../functions/shared/petphotos.js';
+import { mergePetDocs, petsIn, petsInOrder } from '../functions/shared/pets.js';
 
 let ok = 0;
 let bad = 0;
@@ -41,6 +42,28 @@ let mine = null;
 for (let i = 0; i < 3; i++) mine = submitCheck({}, { me: 'Ira', off: false, mine, file, day: 'd', now: i, pet: 7 }).request;
 check(!!submitCheck({}, { me: 'Ira', off: false, mine, file, day: 'd', now: 9, pet: 7 }).note, 'three photos a day for one pet');
 check(!submitCheck({}, { me: 'Ira', off: false, mine: null, file, day: 'd', now: 9, pet: 8 }).note, 'another pet still has its own three');
+
+
+// The second pet on screen is the second pet to the server too (Kasha: "I
+// can't change the photo of my second pet"). The app shows a doc whose pets
+// are out of order in order (src/market.js); the server used the stored order,
+// so a pet shown second could be first to it, and its photo went to the first
+// pet's slot and never showed on the pet it was for.
+const appOrder = (doc) => petsIn(petsInOrder(doc) ? doc : mergePetDocs(doc.person, [doc])); // as src/market.js does
+const ordered = { person: 'Kasha', species: 'cat', name: 'Mochi', adoptedAt: 100, extra: { species: 'pig', name: 'Pudding', adoptedAt: 200 } };
+const jumbled = { person: 'Kasha', species: 'pig', name: 'Pudding', adoptedAt: 200, extra: { species: 'cat', name: 'Mochi', adoptedAt: 100 } };
+check(photoPets(ordered).map((p) => p.name).join() === 'Mochi,Pudding', 'pets in order stay in order');
+check(photoPets(jumbled).map((p) => p.name).join() === appOrder(jumbled).map((p) => p.name).join(), 'out of order: the server sees the same order the app shows');
+check(photoPets(jumbled)[1].name === 'Pudding', 'the pet shown second is second to the server');
+const slotOfPet = (doc, born, ownExists = false) => {
+  const list = photoPets(doc);
+  const i = list.findIndex((p) => p.adoptedAt === born);
+  return slotFor('kasha', { born, lead: i === 0, ownExists });
+};
+check(slotOfPet(jumbled, 200) === 'kasha--200', 'the second pet’s photo goes in its own slot, even when the stored doc has it first');
+check(slotOfPet(jumbled, 100) === 'kasha', 'and the first pet’s in the person’s slot');
+check(slotOfPet(jumbled, 200, true) === 'kasha--200', 'changing a second pet’s photo that is already up replaces that one');
+check(photoPets(null).length === 0, 'no pets doc: no pets');
 
 console.log(`${ok} passed, ${bad} failed`);
 if (bad) process.exit(1);

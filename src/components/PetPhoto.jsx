@@ -99,6 +99,19 @@ export function OwnSticker({ size = 96 }) {
   return null;
 }
 
+// The same beside another of your pets (not the first): its own approved
+// photo, or your waiting one for it while there is none yet.
+export function OwnPetSticker({ pet, size = 96 }) {
+  const market = useMarket();
+  const photos = market?.photos;
+  if (!photos?.on || !pet) return null;
+  const live = photos.ofPet?.(market.me, pet, false);
+  if (live) return <PetSticker photo={live} size={size} />;
+  const mine = photos.mineFor?.(pet, false);
+  if (mine?.status === 'pending') return <PetSticker photo={mine} size={size} pending />;
+  return null;
+}
+
 // Your buttons for it, under your pet's card: add, change, remove, and where
 // the latest one stands.
 // lead: this is your first pet (its photo is also the one on your profile);
