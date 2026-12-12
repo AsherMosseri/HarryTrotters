@@ -4,6 +4,17 @@
 // Plain JS (no imports) so vite.config.js can publish it in version.json.
 export const CHANGELOG = [
   {
+    version: '3.12.0',
+    date: '2026-12-12',
+    title: 'Pet XP and display names',
+    items: [
+      'Pets now earn XP from pet games and feeding, not just lab hours. Harder games and new bests give more, up to 15 XP a day from games and 10 from food. No pet lost a level.',
+      'Pet cards, the Pets shelf and Pet City show an XP bar and how much is left to the next level.',
+      'After a pet game or feeding you’ll see “+N XP”, and a celebration when your pet grows a level.',
+      'Set a display name in Edit profile (up to 30 characters, emoji welcome). Your real name always shows next to it, like “Captain Gears 🚀 (Asher Mosseri)”. @mentions still use real names.',
+    ],
+  },
+  {
     version: '3.11.0',
     date: '2026-12-12',
     title: 'Chess and Pet Defense',
