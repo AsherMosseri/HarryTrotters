@@ -83,9 +83,16 @@ export default function ControlsPage({
           </div>
           <div className="ads-pause">
             <div className="grow">
-              <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for everyone but you` : 'Everything is on'}</b>
+              <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for ${doc.applyToMe ? 'everyone, you too' : 'everyone but you'}` : 'Everything is on'}</b>
               <span className="muted small">Changes apply right away. Off means hidden everywhere; nothing is deleted.</span>
             </div>
+          </div>
+          <div className={`cmd-admin-row ctl-apply${doc.applyToMe ? '' : ' off'}`}>
+            <span className="grow ctl-apply-text">
+              <b className="ctl-title">Apply to me too</b>
+              <span className="muted small">What’s off here (and hidden tabs) is off for you as well. Controls and this switch always stay in your menu.</span>
+            </span>
+            <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
           </div>
           <div className="ctl-quick">
             <button className={`btn${shutdown?.on ? ' danger' : ''}`} onClick={onShutdown}>

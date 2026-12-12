@@ -72,9 +72,11 @@ export function useLoans({ store, actor, call, balance, walletOf }) {
       (l) => l.status === 'pending' && roleOf(l) && l.waitingOn === (roleOf(l) === 'borrower' ? 'borrower' : 'lender'),
     );
     const bankWaiting = owner ? list.filter((l) => l.bank && l.status === 'pending' && l.waitingOn === 'lender').length : 0;
+    // Loans still going on either side (with loans off, the tab stays for these).
+    const live = [...borrowing, ...lending].filter((l) => L.LIVE.includes(l.status)).length;
     // Anyone's coins (the app has everyone's), for a lender looking at an overdue loan.
     const balanceOf = (n) => walletOf(n).balance;
-    return { list, cfg, owner, borrowing, lending, lock, myTurn, bankWaiting, now, call, roleOf, balance, balanceOf };
+    return { list, cfg, owner, borrowing, lending, lock, myTurn, bankWaiting, live, now, call, roleOf, balance, balanceOf };
   }, [list, cfg, owner, actor.name, balance, now, call, walletOf]);
 }
 
@@ -220,7 +222,7 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
       <section className="loan-sec">
         <h3 className="loan-head">Borrow</h3>
         {!cfg.on && !owner ? (
-          <p className="muted small">Loans are off right now.</p>
+          <p className="muted small">Loans are off right now. Loans already going are paused (no interest or late fees) and can still be paid back.</p>
         ) : ask ? (
           <AskForm
             key={fill?.n || 0}
@@ -593,6 +595,11 @@ function LoanCard({ loan, loans, focus, onToast }) {
         <span className={`loan-status ${st.cls}`}>{st.text}</span>
       </header>
 
+      {loan.status === 'active' && loan.pausedAt && (
+        <p className="loan-paused small" role="status">
+          Paused while loans are off: no interest or late fees, and the due date moves on by the time it’s paused. You can still pay it back.
+        </p>
+      )}
       {live && (
         <div className="loan-facts">
           <div>
@@ -956,7 +963,9 @@ export function LoanSettings({ cfg, call }) {
     <section className="cmd-admin-group loan-settings">
       <div className={`cmd-admin-row${draft.on ? '' : ' off'}`}>
         <b className="ctl-title">Loans</b>
-        <span className="muted small grow">Asking the bank or a teammate. Off stops new requests; loans already going keep going.</span>
+        <span className="muted small grow">
+          Asking the bank or a teammate. Off hides the Loans tab and stops new loans. Loans already going pause (no interest or late fees) and can still be paid back.
+        </span>
         <Switch
           checked={draft.on}
           onChange={(v) => {

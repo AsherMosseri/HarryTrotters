@@ -693,7 +693,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // everyone but him. He's never switched off himself (unless previewing).
   const [controlsDoc, setControlsDoc] = useState({});
   useEffect(() => store.subscribeControls(setControlsDoc), [store]);
-  const exempt = actor.admin && actor.name === REQUESTS_TO;
+  // "Apply to me too" (controlsDoc.applyToMe): his own switches apply to him
+  // as well. Controls itself, and that setting, stay in his menu either way.
+  const ownerHere = actor.admin && actor.name === REQUESTS_TO;
+  const exempt = ownerHere && !controlsDoc.applyToMe;
   const controls = useMemo(() => makeControls(controlsDoc, exempt, settings.hiddenTabs), [controlsDoc, exempt, settings.hiddenTabs]);
   // Tabs: Asher turns tabs off for everyone else (controls.tabsOff, and the
   // older settings.hiddenTabs); each person orders their own (profile.tabOrder).
@@ -702,14 +705,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Tabs Asher hid before Controls (settings.hiddenTabs) move into Controls,
   // so Controls and Edit tabs show and change the same list.
   useEffect(() => {
-    if (!exempt || !settings.hiddenTabs?.length) return;
+    if (!ownerHere || !settings.hiddenTabs?.length) return;
     const tabsOff = [...new Set([...(controlsDoc.tabsOff || []), ...settings.hiddenTabs])];
     store
       .saveControls({ tabsOff }, actor)
       .then(() => store.saveSettings({ hiddenTabs: [] }, actor))
       .catch((e) => console.warn('move hidden tabs', e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exempt, settings.hiddenTabs]);
+  }, [ownerHere, settings.hiddenTabs]);
   const myProfileDoc = profileDocs.find((d) => d.id === personId(actor.name));
   const tabOrder = myProfileDoc?.tabOrder;
   // Checklists pinned to your Today (Checklists tab), like your tab order.
@@ -2565,7 +2568,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     lottery,
     everyoneCoins: loadEveryoneCoins,
     team: {
-      commandCfg: commandCfgFor(settings.commands || {}, controls, { loansOn: loans.cfg.on || loans.owner }),
+      commandCfg: commandCfgFor(settings.commands || {}, controls, { loansOn: loans.cfg.on || controls.exempt }),
       // /loan (loanCommand.js): the loans it checks, and the coins screen on Loans, filled in.
       loans,
       openLoan: (p) => (openLoanForm(p), openLoans(p.focus)),
@@ -3930,7 +3933,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           {coinsOpen && (
             <CoinsDialog
               disputes={myDisputes}
-              loans={controls.isOn('coins') ? { ...loans, everyone: ledgerAll } : null}
+              // Loans off (Controls, Loans): the tab is hidden unless you still have one going.
+              loans={controls.isOn('coins') && (loans.cfg.on || controls.exempt || loans.live > 0) ? { ...loans, everyone: ledgerAll } : null}
               everyone={ledgerAll}
               buddy={controls.isOn('coins') ? buddy : null}
               loanFocus={loanFocus}

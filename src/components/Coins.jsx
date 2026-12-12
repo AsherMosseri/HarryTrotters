@@ -38,6 +38,10 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   const pay = { task: cfg.perTask, hour: perHourOf(cfg) };
   // 'week': the leaderboard's This week (from #arcade's board strip).
   const [tab, setTab] = useState(initialTab === 'week' ? 'board' : initialTab);
+  // Loans switched off (no tab): back to the wallet.
+  useEffect(() => {
+    if (tab === 'loans' && !loans) setTab('wallet');
+  }, [tab, loans]);
   // The owner can reverse a line of their own history (CoinsEveryone.jsx useReverse).
   const rev = useReverse(actor.name, wallet.history, onAdjust, onFix);
   // Opened again from a notification while it's already open.

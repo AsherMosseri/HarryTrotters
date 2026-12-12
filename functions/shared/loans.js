@@ -158,7 +158,8 @@ export function lockOf(asBorrower, balance, now = Date.now()) {
   let owe = 0;
   let overdue = false;
   for (const l of asBorrower) {
-    if (l.status === 'active' && l.dueAt && now >= l.dueAt) owe += leftOf(l, now);
+    // A paused loan (loans off) waits: its due date moves on when they're back.
+    if (l.status === 'active' && !l.pausedAt && l.dueAt && now >= l.dueAt) owe += leftOf(l, now);
     if (l.status === 'overdue') overdue = true;
   }
   if (overdue && balance < 0) owe += -balance;
