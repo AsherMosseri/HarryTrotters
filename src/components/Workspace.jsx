@@ -2908,10 +2908,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     setMeMenu(false);
     setTour({ version, steps, n: Date.now() });
   };
-  const endTour = useCallback(() => {
+  // The tour puts the screen back while its finish card (or fade) is still
+  // up, so the screen they were on is there when the dim lifts; ending it
+  // puts it back too, if that hasn't happened yet.
+  const restoreTour = useCallback(() => {
     const back = tourBack.current;
     tourBack.current = null;
-    setTour(null);
     closeGames();
     if (!back) return;
     setMarketShelf(back.shelf);
@@ -2921,6 +2923,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     if (back.from === 'help') setShowHelp(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setChatChannel, setView]);
+  const endTour = useCallback(() => {
+    restoreTour();
+    setTour(null);
+  }, [restoreTour]);
   // After an update: a version with a tour gets the welcome sheet instead of
   // the text card (versions without one keep the card).
   const tourOffer = whatsNew ? tourVersion(whatsNew) : null;
@@ -3772,6 +3778,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   <TourWelcome
                     version={tourOffer}
                     stops={offerSteps}
+                    steps={stepsFor(tourOffer)}
                     onStart={() => {
                       seenNew();
                       startTour(tourOffer.version, 'welcome');
@@ -4207,7 +4214,18 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               />
             </Suspense>
           )}
-          {tour && <Tour key={tour.n} steps={tour.steps} nav={(v) => tourNav.current(v)} onEnd={endTour} phone={phone} label={`What’s new in ${shortVersion(tour.version)}`} />}
+          {tour && (
+            <Tour
+              key={tour.n}
+              steps={tour.steps}
+              nav={(v) => tourNav.current(v)}
+              onRestore={restoreTour}
+              onEnd={endTour}
+              phone={phone}
+              label={`What’s new in ${shortVersion(tour.version)}`}
+              finishTitle={`That’s ${shortVersion(tour.version)}!`}
+            />
+          )}
           {showSeasonCard && !tour && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
           {ads.splash && <TakeoverSplash ad={ads.value.takeover} />}
           {ads.couponShown && <CouponDialog coupon={ads.couponShown} onClose={ads.closeCoupon} />}

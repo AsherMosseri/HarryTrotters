@@ -1,23 +1,43 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Overlay } from '../components/common.jsx';
-import { cardPlace, dotsFor, nextStep, targetsOf } from './steps.js';
+import { cardPlace, dotsFor, nextStep, overlaps, planStep, targetsOf } from './steps.js';
 import './tour.css';
 
 // The tour itself: dims the screen, cuts a spotlight around each step's real
 // element (data-tour="…"), and puts a small card next to it. It opens each
 // step's screen through nav(view) (Workspace.jsx), waits for the element to
-// show up, scrolls it into view, and skips the step quietly if it never does.
-// onEnd(reason): 'done' after the last step, 'skip' for Skip tour or Escape.
+// show up and the screen to settle, scrolls it clear of every bar, and skips
+// the step quietly if it never shows up.
+//
+// Motion: one animation moves everything together (the spotlight, the card
+// and the scroll) on the same curve, from requestAnimationFrame. The card
+// moves by transform and the spotlight is one SVG path, so nothing on the
+// page is laid out again while it moves. Reduced motion: it jumps, still to
+// the right place.
+//
+// onRestore(): put back the screen they were on (called as the tour starts to
+// close, under the dim, so nothing jumps). onEnd(reason): 'done' after the
+// last step and the finish card, 'skip' for Skip tour or Escape.
 
 const WAIT_MS = 4000; // how long a step's element gets to show up
 const FALLBACK_MS = 1200; // a step's later targets wait this long for the first
 const PAD = 6; // room around the element inside the spotlight
+const AIR = 8; // room between the spotlight and any bar or the card
+const MOVE_MS = 300; // the spotlight, card and scroll moving to a step
+const CLOSE_MS = 180; // the spotlight closing when the screen changes
+const FADE_MS = 140; // the card's words fading out
+const OUT_MS = 200; // the dim fading away at the end
+const FINISH_MS = 2600; // the finish card, before it closes by itself
+const RADIUS = 12;
 
 const reduced = () =>
   typeof window !== 'undefined' &&
   document.documentElement.dataset.motion !== 'on' &&
   !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const frame = () => new Promise((ok) => requestAnimationFrame(() => ok()));
+const within = (p, ms) => Promise.race([p, wait(ms)]);
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const visible = (el) => {
   if (!el?.isConnected) return false;
   const r = el.getBoundingClientRect();
@@ -34,65 +54,368 @@ function findTarget(step, waited) {
   }
   return null;
 }
-// The nearest box the element scrolls in (the page, a dialog's list).
-function scroller(el) {
-  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-    const s = getComputedStyle(p);
-    if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1) return p;
+// What can be seen: visualViewport (leaves out the iOS toolbars and the
+// keyboard), in the same coordinates as getBoundingClientRect, plus the
+// notch and home bar insets (read off a hidden probe).
+function screenBox(probe) {
+  const vv = window.visualViewport;
+  const ps = probe ? getComputedStyle(probe) : null;
+  return {
+    top: vv ? vv.offsetTop : 0,
+    left: vv ? vv.offsetLeft : 0,
+    w: vv ? vv.width : window.innerWidth,
+    h: vv ? vv.height : window.innerHeight,
+    insetTop: ps ? parseFloat(ps.paddingTop) || 0 : 0,
+    insetBottom: ps ? parseFloat(ps.paddingBottom) || 0 : 0,
+  };
+}
+const boxOf = (r) => ({ top: r.top, left: r.left, width: r.width, height: r.height });
+// Is the element the top thing on screen at its middle (not under a pop-up)?
+function onTop(el, r = el.getBoundingClientRect()) {
+  const hit = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((e) => !e.closest('.tour'));
+  return !!hit && (hit === el || el.contains(hit) || hit.contains(el));
+}
+// The box an element is clipped by (its nearest box that hides overflow).
+function clipBox(el) {
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    if (getComputedStyle(p).overflowY !== 'visible') return p;
   }
   return null;
 }
-const rectOf = (el) => {
-  const r = el.getBoundingClientRect();
-  // Keep the spotlight inside what's visible: the box it scrolls in (so a
-  // tall card never runs up under the header), and the screen.
-  const box = scroller(el)?.getBoundingClientRect();
-  const lim = { top: Math.max(4, box?.top ?? 0), left: Math.max(4, box?.left ?? 0), bottom: Math.min(window.innerHeight - 4, box?.bottom ?? Infinity), right: Math.min(window.innerWidth - 4, box?.right ?? Infinity) };
-  const top = Math.max(lim.top, r.top - PAD);
-  const left = Math.max(lim.left, r.left - PAD);
-  const bottom = Math.min(lim.bottom, r.bottom + PAD);
-  const right = Math.min(lim.right, r.right + PAD);
-  return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
-};
-const same = (a, b) => a && b && ['top', 'left', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 1);
+const clientTop = (p) => (p ? p.getBoundingClientRect().top + p.clientTop : 0);
+const clientBottom = (p, scr) => (p ? clientTop(p) + p.clientHeight : scr.top + scr.h);
 
-export default function Tour({ steps, nav, onEnd, phone = false, label = 'What’s new' }) {
+// Everything that limits where the element can be seen: the boxes it scrolls
+// or is clipped in, and the bars over them (sticky headers in a pop-up or a
+// page, fixed bars like the status bar strip). Done once per step; recalc()
+// redoes the math from the same elements, cheaply, in any frame that needs it.
+function measure(el, probe) {
+  const clips = [];
+  const sy = [];
+  const sx = [];
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    const cy = s.overflowY !== 'visible';
+    const cx = s.overflowX !== 'visible';
+    if (cy || cx) clips.push([p, cx, cy]);
+    if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1) sy.push(p);
+    if (/(auto|scroll)/.test(s.overflowX) && p.scrollWidth > p.clientWidth + 1) sx.push(p);
+    if (s.position === 'fixed') break;
+  }
+  const t = el.getBoundingClientRect();
+  const scr0 = screenBox(probe);
+  const bars = [];
+  for (const e of document.body.getElementsByTagName('*')) {
+    if (e === el || e.contains(el) || el.contains(e)) continue;
+    const s = getComputedStyle(e);
+    if (s.position !== 'fixed' && s.position !== 'sticky') continue;
+    if (s.visibility === 'hidden' || Number(s.opacity) === 0 || e.closest('.tour')) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1 || r.right <= t.left || r.left >= t.right) continue;
+    if (s.position === 'fixed') {
+      if (r.height > scr0.h * 0.5) continue; // a pop-up's backdrop, not a bar
+      if (s.pointerEvents !== 'none' && !onTop(e, r)) continue; // under the element's own pop-up
+      bars.push({ el: e, edge: r.top + r.height / 2 < scr0.top + scr0.h / 2 ? 'top' : 'bottom' });
+    } else {
+      // Sticky: where it will stick once the element is scrolled to.
+      const box = clipBox(e);
+      if (box && !box.contains(el)) continue; // it sticks in a box the element isn't in
+      const mine = !!e.parentElement?.contains(el);
+      const top = parseFloat(s.top);
+      const bottom = parseFloat(s.bottom);
+      if (!Number.isNaN(top) && (mine || r.top <= clientTop(box) + top + 1)) bars.push({ el: e, edge: 'top', stick: top, box });
+      else if (!Number.isNaN(bottom) && (mine || r.bottom >= clientBottom(box, scr0) - bottom - 1)) bars.push({ el: e, edge: 'bottom', stick: bottom, box });
+    }
+  }
+  const recalc = () => {
+    const scr = screenBox(probe);
+    const a = { top: scr.top, left: scr.left, bottom: scr.top + scr.h, right: scr.left + scr.w };
+    for (const [p, cx, cy] of clips) {
+      const r = p.getBoundingClientRect();
+      if (cy) {
+        a.top = Math.max(a.top, r.top + p.clientTop);
+        a.bottom = Math.min(a.bottom, r.top + p.clientTop + p.clientHeight);
+      }
+      if (cx) {
+        a.left = Math.max(a.left, r.left + p.clientLeft);
+        a.right = Math.min(a.right, r.left + p.clientLeft + p.clientWidth);
+      }
+    }
+    for (const b of bars) {
+      if (!b.el.isConnected) continue;
+      if (b.stick === undefined) {
+        const r = b.el.getBoundingClientRect();
+        if (b.edge === 'top') a.top = Math.max(a.top, r.bottom);
+        else a.bottom = Math.min(a.bottom, r.top);
+      } else {
+        const h = b.el.offsetHeight;
+        if (b.edge === 'top') a.top = Math.max(a.top, clientTop(b.box) + b.stick + h);
+        else a.bottom = Math.min(a.bottom, clientBottom(b.box, scr) - b.stick - h);
+      }
+    }
+    return a;
+  };
+  return { scrollY: sy, scrollX: sx, recalc };
+}
+const padded = (r) => ({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
+// The spotlight: the padded element, kept inside what can be seen.
+function holeOf(r, area) {
+  const p = padded(r);
+  const top = Math.max(area.top, p.top);
+  const left = Math.max(area.left, p.left);
+  const bottom = Math.min(area.bottom, p.top + p.height);
+  const right = Math.min(area.right, p.left + p.width);
+  if (bottom - top < 1 || right - left < 1) return null;
+  return { top, left, width: right - left, height: bottom - top };
+}
+const sameHole = (a, b) => (!a && !b) || (!!a && !!b && ['top', 'left', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) < 0.5));
+const closedAt = (r) => (r ? { top: r.top + r.height / 2, left: r.left + r.width / 2, width: 0, height: 0 } : null);
+const mix = (a, b, k) => a + (b - a) * k;
+function mixHole(a, b, k) {
+  if (!a && !b) return null;
+  const from = a || closedAt(b);
+  const to = b || closedAt(a);
+  return { top: mix(from.top, to.top, k), left: mix(from.left, to.left, k), width: mix(from.width, to.width, k), height: mix(from.height, to.height, k) };
+}
+function roundRect({ top, left, width, height }, inset = 0) {
+  const x = left + inset;
+  const y = top + inset;
+  const w = width - inset * 2;
+  const h = height - inset * 2;
+  if (w <= 0 || h <= 0) return '';
+  const r = Math.max(0, Math.min(RADIUS - inset, w / 2, h / 2));
+  const n = (v) => Math.round(v * 100) / 100;
+  const a = `A${n(r)} ${n(r)} 0 0 1`;
+  return `M${n(x + r)} ${n(y)}H${n(x + w - r)}${a} ${n(x + w)} ${n(y + r)}V${n(y + h - r)}${a} ${n(x + w - r)} ${n(y + h)}H${n(x + r)}${a} ${n(x)} ${n(y + h - r)}V${n(y + r)}${a} ${n(x + r)} ${n(y)}Z`;
+}
+// The screen settles before a step shows: fonts in, the element's pictures
+// loaded, pop-ups done opening, nothing around it fading in, and the element
+// in the same spot three frames in a row.
+async function settle(el, alive) {
+  await within(document.fonts?.ready || Promise.resolve(), 800);
+  const imgs = [...(el.tagName === 'IMG' ? [el] : []), ...el.querySelectorAll('img')].filter((i) => !i.complete);
+  if (imgs.length) await within(Promise.all(imgs.map((i) => new Promise((ok) => (i.addEventListener('load', ok), i.addEventListener('error', ok))))), 1500);
+  const finite = (a) => a.playState === 'running' && Number.isFinite(a.effect?.getTiming?.().iterations ?? 1);
+  const busy = () => {
+    for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+      if (p.getAnimations?.().some(finite)) return true;
+      if (Number(getComputedStyle(p).opacity) < 0.99) return true;
+    }
+    return false;
+  };
+  const until = performance.now() + 1500;
+  let last = null;
+  let still = 0;
+  while (alive() && performance.now() < until) {
+    await frame();
+    const r = el.getBoundingClientRect();
+    still = last && ['top', 'left', 'width', 'height'].every((k) => Math.abs(r[k] - last[k]) < 0.5) ? still + 1 : 0;
+    last = r;
+    if (still >= 2 && !busy()) return;
+  }
+}
+
+export default function Tour({ steps, nav, onEnd, onRestore, phone = false, label = 'What’s new', finishTitle = 'All done!' }) {
   const count = steps.length;
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(0); // the step being found
+  const [shown, setShown] = useState(-1); // the step whose words are on the card
+  const [phase, setPhase] = useState('finding'); // finding · placing · moving · shown · finish · closing
+  const [finished, setFinished] = useState(false);
   const [skipped, setSkipped] = useState(() => new Set());
-  const [shown, setShown] = useState(-1); // the step on screen (-1: still finding the first)
-  const [rect, setRect] = useState(null);
-  const [place, setPlace] = useState(null);
+  const [tries, setTries] = useState(false);
   const dir = useRef(1);
   const target = useRef(null);
   const card = useRef(null);
-  const ended = useRef(false);
+  const tourEl = useRef(null);
+  const dimPath = useRef(null);
+  const ringPath = useRef(null);
+  const pulse = useRef(null);
+  const probe = useRef(null);
+  const blockEls = useRef([]);
+  const run = useRef(0);
+  const ending = useRef(false);
+  const placed = useRef(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const skippedRef = useRef(skipped);
   skippedRef.current = skipped;
-  const end = useCallback(
-    (reason) => {
-      if (ended.current) return;
-      ended.current = true;
-      onEnd?.(reason);
-    },
-    [onEnd],
+  // What's painted now, and what the engine knows about the step on screen.
+  const eng = useRef({ hole: null, card: null, cardH: 0, place: null, m: null, raf: 0, finishDone: null });
+
+  // ---------- painting (straight to the elements, no React render per frame) ----------
+  const paint = useCallback((hole, cardXY, { open = false, tapThrough = false } = {}) => {
+    const e = eng.current;
+    e.hole = hole;
+    e.card = cardXY;
+    const cut = hole && hole.width > 0.5 && hole.height > 0.5 ? roundRect(hole) : '';
+    dimPath.current?.setAttribute('d', `M-50 -50H20000V20000H-50Z${cut}`);
+    if (ringPath.current) {
+      ringPath.current.setAttribute('d', cut ? roundRect(hole, 1) : '');
+      ringPath.current.style.opacity = cut ? String(Math.min(1, Math.min(hole.width, hole.height) / 20)) : '0';
+    }
+    if (card.current && cardXY) card.current.style.transform = `translate3d(${Math.round(cardXY.x * 2) / 2}px, ${Math.round(cardXY.y * 2) / 2}px, 0)`;
+    const px = (v) => `${Math.round(v * 10) / 10}px`;
+    if (tourEl.current) {
+      if (open && hole) tourEl.current.dataset.hole = [hole.top, hole.left, hole.width, hole.height].map((v) => Math.round(v * 10) / 10).join(',');
+      else delete tourEl.current.dataset.hole;
+    }
+    if (pulse.current) {
+      const on = open && hole && tapThrough;
+      Object.assign(pulse.current.style, on ? { display: '', top: px(hole.top), left: px(hole.left), width: px(hole.width), height: px(hole.height) } : { display: 'none' });
+    }
+    // Taps on the dimmed screen do nothing (so nothing changes under the
+    // tour); only a step with "Try it" lets taps through to its element.
+    const [t, b, l, r, c] = blockEls.current;
+    if (!t) return;
+    const set = (el, s) => Object.assign(el.style, s);
+    if (!open || !hole) {
+      set(t, { top: '0px', left: '0px', right: '0px', bottom: '0px', width: '', height: '', display: '' });
+      [b, l, r, c].forEach((x) => set(x, { display: 'none' }));
+      return;
+    }
+    set(t, { top: '0px', left: '0px', right: '0px', bottom: '', width: '', height: px(hole.top), display: '' });
+    set(b, { top: px(hole.top + hole.height), left: '0px', right: '0px', bottom: '0px', width: '', height: '', display: '' });
+    set(l, { top: px(hole.top), left: '0px', right: '', bottom: '', width: px(hole.left), height: px(hole.height), display: '' });
+    set(r, { top: px(hole.top), left: px(hole.left + hole.width), right: '0px', bottom: '', width: '', height: px(hole.height), display: '' });
+    set(c, { top: px(hole.top), left: px(hole.left), right: '', bottom: '', width: px(hole.width), height: px(hole.height), display: tapThrough ? 'none' : '' });
+  }, []);
+
+  // One animation for everything: spotlight, card and scroll boxes.
+  const tween = useCallback(
+    (toHole, toCard, { ms = MOVE_MS, scrolls = [] } = {}) =>
+      new Promise((done) => {
+        const e = eng.current;
+        cancelAnimationFrame(e.raf);
+        const fromHole = e.hole;
+        const fromCard = e.card || toCard;
+        const from = scrolls.map((s) => s.el[s.prop]);
+        const finish = () => {
+          scrolls.forEach((s) => (s.el[s.prop] = s.to));
+          paint(toHole, toCard);
+          done();
+        };
+        if (reduced() || ms <= 0) return finish();
+        const t0 = performance.now();
+        const step = (now) => {
+          const p = Math.min(1, (now - t0) / ms);
+          if (p >= 1) return finish();
+          const k = easeInOut(p);
+          scrolls.forEach((s, i) => (s.el[s.prop] = mix(from[i], s.to, k)));
+          paint(mixHole(fromHole, toHole, k), { x: mix(fromCard.x, toCard.x, k), y: mix(fromCard.y, toCard.y, k) });
+          e.raf = requestAnimationFrame(step);
+        };
+        e.raf = requestAnimationFrame(step);
+      }),
+    [paint],
   );
 
-  // Find step `at`: open its screen, wait for its element, scroll it into view.
+  // The card's size once React has put the new words in (the layout effect
+  // below answers; a timer in case nothing re-renders).
+  const cardSize = () =>
+    new Promise((ok) => {
+      placed.current = ok;
+      setTimeout(() => {
+        if (placed.current !== ok) return;
+        placed.current = null;
+        ok({ w: card.current?.offsetWidth || 340, h: card.current?.offsetHeight || 180 });
+      }, 300);
+    });
+  useLayoutEffect(() => {
+    if ((phase === 'placing' || phase === 'finish') && placed.current && card.current) {
+      const ok = placed.current;
+      placed.current = null;
+      ok({ w: card.current.offsetWidth, h: card.current.offsetHeight });
+    }
+  }, [phase, shown]);
+  // A card that changes height keeps its anchored edge still (a card at the
+  // bottom keeps its bottom), so new words never push it off the screen.
+  const keepEdge = (before, after) => {
+    const e = eng.current;
+    const p = e.place;
+    const bottomAnchored = p ? p.dock === 'bottom' || p.side === 'above' || p.side === 'over' : true;
+    if (e.card && bottomAnchored) e.card = { x: e.card.x, y: e.card.y + before - after };
+  };
+
+  // ---------- closing ----------
+  const close = useCallback(
+    async (reason) => {
+      if (ending.current) return;
+      ending.current = true;
+      run.current++;
+      cancelAnimationFrame(eng.current.raf);
+      if (target.current) delete target.current.dataset.tourOn;
+      setTries(false);
+      if (reason === 'done') {
+        // A small finish moment, with their own screen put back under the dim.
+        const before = card.current?.offsetHeight || eng.current.cardH;
+        const sizeP = cardSize();
+        setFinished(true);
+        setPhase('finish');
+        const size = await sizeP;
+        onRestore?.();
+        keepEdge(before, size.h);
+        const scr = screenBox(probe.current);
+        await tween(null, { x: scr.left + (scr.w - size.w) / 2, y: scr.top + (scr.h - size.h) / 2 });
+        await new Promise((ok) => {
+          const t = setTimeout(ok, FINISH_MS);
+          eng.current.finishDone = () => {
+            clearTimeout(t);
+            ok();
+          };
+        });
+      } else {
+        paint(eng.current.hole, eng.current.card);
+        onRestore?.();
+      }
+      setPhase('closing');
+      await wait(reduced() ? 0 : OUT_MS);
+      onEnd?.(reason);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onEnd, onRestore, tween, paint],
+  );
+
+  // ---------- the first paint: everything dimmed, the card waiting ----------
+  useLayoutEffect(() => {
+    const scr = screenBox(probe.current);
+    const w = card.current?.offsetWidth || 340;
+    const h = card.current?.offsetHeight || 120;
+    const spot = phone ? cardPlace(null, { w, h }, scr, { phone }) : { left: scr.left + (scr.w - w) / 2, top: scr.top + (scr.h - h) / 2 };
+    eng.current.cardH = h;
+    paint(null, { x: spot.left, y: spot.top });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---------- find, settle, place and show step `at` ----------
   useEffect(() => {
-    let alive = true;
+    const my = ++run.current;
+    const alive = () => run.current === my && !ending.current;
     const step = steps[at];
     if (!step) return;
     (async () => {
+      const e = eng.current;
+      const prev = target.current;
+      const prevRect = prev?.isConnected ? prev.getBoundingClientRect() : null;
       try {
         await nav?.(step.view);
       } catch {
         /* the screen didn't open: the element won't be there either */
       }
+      await frame();
+      await frame();
+      if (!alive()) return;
+      // The screen changed under the old spotlight: close it while the new
+      // one gets ready (on the same screen it stays, and glides over).
+      if (e.hole && e.hole.width > 0) {
+        const r = prev?.isConnected ? prev.getBoundingClientRect() : null;
+        const gone = !r || !prevRect || !visible(prev) || !onTop(prev, r) || Math.abs(r.top - prevRect.top) > 2 || Math.abs(r.left - prevRect.left) > 2;
+        if (gone) await tween(closedAt(e.hole), e.card, { ms: CLOSE_MS });
+        if (!alive()) return;
+      }
       const t0 = Date.now();
       let el = null;
-      while (alive && !(el = findTarget(step, Date.now() - t0)) && Date.now() - t0 < WAIT_MS) await wait(100);
-      if (!alive) return;
+      while (alive() && !(el = findTarget(step, Date.now() - t0)) && Date.now() - t0 < WAIT_MS) await wait(50);
+      if (!alive()) return;
       if (!el) {
         const skip = new Set(skippedRef.current).add(at);
         setSkipped(skip);
@@ -101,86 +424,145 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'What�
           dir.current = 1;
           next = nextStep(count, at, 1, skip);
         }
-        if (next < 0) return end('done');
+        if (next < 0) return close('done');
         setAt(next);
         return;
       }
-      // Phones: near the top (the card docks at the bottom); a tall element
-      // shows its top. Otherwise in the middle.
-      const tall = el.getBoundingClientRect().height > window.innerHeight * 0.45;
-      el.scrollIntoView?.({ block: phone || tall ? 'start' : 'center', inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
-      // Wait for the scroll (and the page's own fade-in or late data) to settle:
-      // the same spot three looks in a row.
-      let last = null;
-      let still = 0;
-      for (let i = 0; i < 25 && alive && still < 3; i++) {
-        await wait(70);
-        if (!el.isConnected) el = findTarget(step, Infinity) || el;
-        const r = rectOf(el);
-        still = same(r, last) ? still + 1 : 0;
-        last = r;
-      }
-      if (!alive) return;
+      await settle(el, alive);
+      if (!alive()) return;
+      if (!visible(el)) el = findTarget(step, Infinity) || el;
+      if (prev && prev !== el) delete prev.dataset.tourOn;
       target.current = el;
-      setRect(rectOf(el));
+      // New words on the card (still faded), then its size.
+      const before = card.current?.offsetHeight || e.cardH;
+      const sizeP = cardSize();
       setShown(at);
+      setPhase('placing');
+      const size = await sizeP;
+      if (!alive()) return;
+      const scr = screenBox(probe.current);
+      const m = measure(el, probe.current);
+      const area = m.recalc();
+      const room = (list, pos, max, client) => list.map((p) => ({ back: p[pos], fwd: Math.max(0, p[max] - p[client] - p[pos]) }));
+      const plan = planStep({
+        rect: padded(el.getBoundingClientRect()),
+        card: size,
+        screen: scr,
+        area,
+        rooms: { y: room(m.scrollY, 'scrollTop', 'scrollHeight', 'clientHeight'), x: room(m.scrollX, 'scrollLeft', 'scrollWidth', 'clientWidth') },
+        phone,
+        air: AIR,
+      });
+      const scrolls = [
+        ...m.scrollY.map((p, i) => ({ el: p, prop: 'scrollTop', to: p.scrollTop + plan.scrollY[i] })),
+        ...m.scrollX.map((p, i) => ({ el: p, prop: 'scrollLeft', to: p.scrollLeft + plan.scrollX[i] })),
+      ].filter((s) => Math.abs(s.to - s.el[s.prop]) >= 1);
+      const toHole = holeOf({ top: plan.rect.top + PAD, left: plan.rect.left + PAD, width: plan.rect.width - PAD * 2, height: plan.rect.height - PAD * 2 }, area);
+      keepEdge(before, size.h);
+      // The spotlight grows out of the element when it was closed.
+      if (!e.hole || e.hole.width === 0) e.hole = closedAt(toHole);
+      e.place = plan.place;
+      e.cardH = size.h;
+      setPhase('moving');
+      await tween(toHole, { x: plan.place.left, y: plan.place.top }, { scrolls });
+      if (!alive()) return;
+      // Snap to where it really is.
+      e.m = m;
+      const hole = holeOf(el.getBoundingClientRect(), m.recalc());
+      el.dataset.tourOn = '';
+      paint(hole, e.card, { open: true, tapThrough: !!step.try });
+      setTries(!!step.try);
+      setPhase('shown');
     })();
-    return () => {
-      alive = false;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
 
-  // Follow the element every frame while it's shown (scrolling, rotating,
-  // data loading). A re-drawn element is found again.
+  // ---------- follow the element while a step is shown ----------
+  // Only while something moves (a scroll, a resize, the element changing
+  // size, or a quick look twice a second for late data); then it rests.
   useEffect(() => {
-    if (shown < 0) return;
+    if (phase !== 'shown') return;
+    const e = eng.current;
     let raf = 0;
-    const measure = () => {
+    let still = 0;
+    const loop = () => {
+      raf = 0;
       let el = target.current;
       if (!visible(el)) {
-        el = findTarget(steps[shown], Infinity);
-        if (el) target.current = el;
+        const again = findTarget(steps[shown], Infinity);
+        if (again) {
+          if (el) delete el.dataset.tourOn;
+          el = target.current = again;
+          el.dataset.tourOn = '';
+          e.m = measure(el, probe.current);
+        }
       }
-      if (el) {
-        const r = rectOf(el);
-        setRect((prev) => (same(prev, r) ? prev : r));
+      if (el && e.m) {
+        const hole = holeOf(el.getBoundingClientRect(), e.m.recalc());
+        if (!sameHole(hole, e.hole)) {
+          still = 0;
+          let c = e.card;
+          // Moved under the card: the card moves out of the way.
+          const box = card.current?.getBoundingClientRect();
+          if (hole && box && overlaps(hole, boxOf(box))) {
+            const p = cardPlace(hole, { w: box.width, h: box.height }, screenBox(probe.current), { phone });
+            e.place = p;
+            c = { x: p.left, y: p.top };
+          }
+          paint(hole, c, { open: true, tapThrough: tries });
+        } else still++;
       }
-      raf = requestAnimationFrame(measure);
+      if (still < 8) raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(measure);
-    return () => cancelAnimationFrame(raf);
+    const kick = () => {
+      still = 0;
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    const resized = () => {
+      if (target.current) e.m = measure(target.current, probe.current);
+      kick();
+    };
+    document.addEventListener('scroll', kick, true);
+    window.addEventListener('resize', resized);
+    window.visualViewport?.addEventListener('resize', resized);
+    window.visualViewport?.addEventListener('scroll', kick);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(kick) : null;
+    if (ro && target.current) ro.observe(target.current);
+    const iv = setInterval(kick, 500);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(iv);
+      ro?.disconnect();
+      document.removeEventListener('scroll', kick, true);
+      window.removeEventListener('resize', resized);
+      window.visualViewport?.removeEventListener('resize', resized);
+      window.visualViewport?.removeEventListener('scroll', kick);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown]);
-  // The spotlight glides from one step to the next (not while it follows a scroll).
-  const [glide, setGlide] = useState(false);
-  useEffect(() => {
-    if (shown < 0) return;
-    setGlide(true);
-    const t = setTimeout(() => setGlide(false), 400);
-    return () => clearTimeout(t);
-  }, [shown]);
+  }, [phase, shown, tries]);
 
   const go = useCallback(
     (d) => {
-      if (shown < 0) return;
+      if (phaseRef.current !== 'shown' || ending.current) return;
       const next = nextStep(count, shown, d, skippedRef.current);
       if (next < 0) {
-        if (d > 0) end('done');
+        if (d > 0) close('done');
         return;
       }
       dir.current = d;
-      setAt(next);
+      setTries(false);
+      paint(eng.current.hole, eng.current.card); // taps wait while it moves
+      setPhase('finding');
+      // The words fade out before anything moves.
+      setTimeout(() => !ending.current && setAt(next), reduced() ? 0 : FADE_MS);
     },
-    [shown, count, end],
+    [shown, count, close, paint],
   );
 
   // "Try it": the tap goes through to the real control, then the tour moves on.
-  const step = shown >= 0 ? steps[shown] : null;
-  const tries = !!step?.try && at === shown;
   useEffect(() => {
     const el = target.current;
-    if (!tries || !el) return;
+    if (!tries || phase !== 'shown' || !el) return;
     let t = 0;
     const onTap = () => {
       clearTimeout(t);
@@ -191,7 +573,7 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'What�
       el.removeEventListener('click', onTap);
       clearTimeout(t);
     };
-  }, [tries, go]);
+  }, [tries, phase, go]);
 
   // Keys: Escape ends it, arrows move, Tab stays in the card.
   useEffect(() => {
@@ -199,7 +581,8 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'What�
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        end('skip');
+        if (eng.current.finishDone) eng.current.finishDone();
+        else close('skip');
       } else if (e.key === 'ArrowRight' && card.current?.contains(document.activeElement)) {
         e.preventDefault();
         go(1);
@@ -216,73 +599,66 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'What�
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [go, end]);
+  }, [go, close]);
 
-  // Focus goes back where it was when the tour ends.
+  // Focus goes back where it was when the tour ends; the mark comes off.
   useEffect(() => {
     const before = document.activeElement;
+    const e = eng.current;
     return () => {
+      run.current++;
+      cancelAnimationFrame(e.raf);
+      if (target.current) delete target.current.dataset.tourOn;
       if (before?.isConnected) before.focus?.({ preventScroll: true });
     };
   }, []);
   // Each new step: the card takes focus (screen readers read it).
   useEffect(() => {
-    if (shown >= 0) card.current?.focus({ preventScroll: true });
-  }, [shown]);
+    if (phase === 'shown' || phase === 'finish') card.current?.focus({ preventScroll: true });
+  }, [phase]);
 
-  // Place the card next to the spotlight once its size is known.
-  useLayoutEffect(() => {
-    if (!card.current) return;
-    const c = card.current.getBoundingClientRect();
-    setPlace(cardPlace(rect, { w: c.width || 340, h: c.height || 180 }, { w: window.innerWidth, h: window.innerHeight }, { phone }));
-  }, [rect, shown, phone]);
-
-  const moving = at !== shown;
+  const step = shown >= 0 ? steps[shown] : null;
+  const ready = phase === 'shown';
+  const faded = phase === 'finding' || phase === 'placing';
   const dots = dotsFor(count, shown, skipped);
   const last = shown >= 0 && nextStep(count, shown, 1, skipped) < 0;
   const first = shown >= 0 && nextStep(count, shown, -1, skipped) < 0;
-  const hole = rect && step ? rect : null;
-  const vw = typeof window === 'undefined' ? 0 : window.innerWidth;
-  const vh = typeof window === 'undefined' ? 0 : window.innerHeight;
-  // Taps on the dimmed screen do nothing (so nothing changes under the tour);
-  // only a step with "Try it" lets taps through to its element.
-  const blocks = hole
-    ? [
-        { top: 0, left: 0, width: vw, height: hole.top },
-        { top: hole.top + hole.height, left: 0, width: vw, height: Math.max(0, vh - hole.top - hole.height) },
-        { top: hole.top, left: 0, width: hole.left, height: hole.height },
-        { top: hole.top, left: hole.left + hole.width, width: Math.max(0, vw - hole.left - hole.width), height: hole.height },
-        ...(tries ? [] : [hole]),
-      ]
-    : [{ top: 0, left: 0, width: vw, height: vh }];
-  const cardStyle = place && !place.dock ? { top: place.top, left: place.left } : undefined;
-  const cardClass = `tour-card${place?.dock ? ` dock-${place.dock}` : ' float'}${moving ? ' moving' : ''}${step ? '' : ' waiting'}`;
+  const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '']
+    .filter(Boolean)
+    .join(' ');
   return (
     <Overlay>
-      <div className="tour" data-phone={phone ? '' : undefined}>
-        {blocks.map((b, i) => (
-          <div key={i} className="tour-block" style={b} onClick={(e) => e.stopPropagation()} />
+      <div ref={tourEl} className={`tour${phase === 'closing' ? ' closing' : ''}`} data-phone={phone ? '' : undefined} data-step={ready && step ? step.id : undefined} data-pad={PAD}>
+        <div className="tour-probe" ref={probe} aria-hidden="true" />
+        <svg className="tour-dim" aria-hidden="true" focusable="false">
+          <path ref={dimPath} fillRule="evenodd" d="M-50 -50H20000V20000H-50Z" />
+          <path ref={ringPath} className="tour-ring" d="" />
+        </svg>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div key={i} ref={(el) => (blockEls.current[i] = el)} className="tour-block" onClick={(e) => e.stopPropagation()} />
         ))}
-        <div className={`tour-hole${hole ? '' : ' none'}${tries ? ' tries' : ''}${glide ? ' glide' : ''}`} style={hole || undefined} aria-hidden="true" />
-        <div
-          ref={card}
-          className={cardClass}
-          style={cardStyle}
-          role="dialog"
-          aria-modal="true"
-          aria-label={label}
-          aria-describedby={step ? 'tour-text' : undefined}
-          tabIndex={-1}
-        >
-          {step ? (
-            <>
+        <div ref={pulse} className="tour-pulse" aria-hidden="true" style={{ display: 'none' }} />
+        <div ref={card} className={cardClass} role="dialog" aria-modal="true" aria-label={label} aria-describedby={step && !finished ? 'tour-text' : undefined} tabIndex={-1}>
+          {finished ? (
+            <div className="tour-body tour-finish-body">
+              <div className="tour-finish-pop" aria-hidden="true">
+                🎉
+              </div>
+              <h2 className="tour-finish-title">{finishTitle}</h2>
+              <p className="tour-finish-text">You’re all set. The tour is in Help any time.</p>
+              <button type="button" className="btn primary tour-finish-done" onClick={() => eng.current.finishDone?.()}>
+                Done
+              </button>
+            </div>
+          ) : step ? (
+            <div className="tour-body">
               <div className="tour-top">
                 <span className="tour-dots" aria-hidden="true">
                   {Array.from({ length: dots.total }, (_, i) => (
                     <i key={i} className={i === dots.at ? 'on' : i < dots.at ? 'past' : ''} />
                   ))}
                 </span>
-                <span className="tour-count muted tiny">
+                <span className="tour-count">
                   {dots.at + 1} of {dots.total}
                 </span>
               </div>
@@ -290,39 +666,43 @@ export default function Tour({ steps, nav, onEnd, phone = false, label = 'What�
               <p className="tour-text" id="tour-text">
                 {step.text}
               </p>
-              {step.try && <p className="tour-try muted small">{step.try}</p>}
+              {step.try && (
+                <p className="tour-try">
+                  <span aria-hidden="true">👆</span> {step.try}
+                </p>
+              )}
               <div className="tour-actions">
-                <button type="button" className="link-btn small tour-skip" onClick={() => end('skip')}>
+                <button type="button" className="link-btn tour-skip" onClick={() => close('skip')}>
                   Skip tour
                 </button>
                 <span className="spacer" />
                 {!first && (
-                  <button type="button" className="btn small" disabled={moving} onClick={() => go(-1)}>
+                  <button type="button" className="btn tour-back" aria-disabled={!ready} onClick={() => go(-1)}>
                     Back
                   </button>
                 )}
                 {step.try && (
-                  <button type="button" className="btn small tour-tryit" disabled={moving} onClick={() => target.current?.click()}>
+                  <button type="button" className="btn tour-tryit" aria-disabled={!ready} onClick={() => ready && target.current?.click()}>
                     Try it
                   </button>
                 )}
-                <button type="button" className="btn small primary tour-next" disabled={moving} onClick={() => go(1)}>
+                <button type="button" className="btn primary tour-next" aria-disabled={!ready} onClick={() => go(1)}>
                   {last ? 'Done' : 'Next'}
                 </button>
               </div>
-            </>
+            </div>
           ) : (
-            <div className="tour-actions">
-              <span className="muted small">Getting the first stop ready…</span>
+            <div className="tour-body tour-actions">
+              <span className="tour-getting">Getting the first stop ready…</span>
               <span className="spacer" />
-              <button type="button" className="link-btn small tour-skip" onClick={() => end('skip')}>
+              <button type="button" className="link-btn tour-skip" onClick={() => close('skip')}>
                 Skip tour
               </button>
             </div>
           )}
         </div>
         <div className="tour-live" aria-live="polite">
-          {step && !moving ? `Step ${dots.at + 1} of ${dots.total}. ${step.title}. ${step.text}${step.try ? ` ${step.try}` : ''}` : ''}
+          {finished ? `${finishTitle} You’re all set.` : step && ready ? `Step ${dots.at + 1} of ${dots.total}. ${step.title}. ${step.text}${step.try ? ` ${step.try}` : ''}` : ''}
         </div>
       </div>
     </Overlay>

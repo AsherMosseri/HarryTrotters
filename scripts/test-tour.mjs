@@ -99,15 +99,69 @@ eq(T.cardPlace({ top: 20, left: 10, width: 800, height: 1140 }, card, screen).si
 const p = T.cardPlace({ top: 100, left: 790, width: 20, height: 20 }, card, screen);
 eq(p.left + card.w <= screen.w - 16 && p.left >= 16, true, 'never off the right edge');
 eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, screen).left, 16, 'never off the left edge');
-eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'bottom' }, 'phone, target high: docked at the bottom');
-eq(T.cardPlace({ top: 700, left: 0, width: 10, height: 20 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'top' }, 'phone, target low: docked at the top');
-eq(T.cardPlace({ top: 130, left: 0, width: 390, height: 650 }, card, { w: 390, h: 844 }, { phone: true }), { dock: 'bottom' }, 'phone, a tall target from the top: card at the bottom');
+const phoneScr = { w: 390, h: 844 };
+eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, phoneScr, { phone: true }), { dock: 'bottom', top: 844 - 12 - 180, left: 12, width: 366 }, 'phone, target high: docked at the bottom, 12 px from the edges');
+eq(T.cardPlace({ top: 700, left: 0, width: 10, height: 20 }, card, phoneScr, { phone: true }), { dock: 'top', top: 12, left: 12, width: 366 }, 'phone, target low: docked at the top');
+eq(T.cardPlace({ top: 130, left: 0, width: 390, height: 650 }, card, phoneScr, { phone: true }).dock, 'bottom', 'phone, a tall target from the top: card at the bottom');
+eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, { ...phoneScr, insetBottom: 34 }, { phone: true }).top, 844 - 42 - 180, 'phone: clear of the home bar');
+eq(T.cardPlace({ top: 700, left: 0, width: 10, height: 20 }, card, { ...phoneScr, insetTop: 47 }, { phone: true }).top, 55, 'phone: clear of the notch');
+eq(T.cardPlace({ top: 100, left: 0, width: 10, height: 20 }, card, { ...phoneScr, top: 40 }, { phone: true }).top, 40 + 844 - 12 - 180, 'phone: follows the visible part of the page (visualViewport)');
 eq(T.cardPlace(null, card, screen).side, 'below', 'no target yet: still somewhere on screen');
+// Beside, when neither below nor above fits (a tall target on an iPad).
+const tallLeft = { top: 100, left: 20, width: 300, height: 1000 };
+const beside = T.cardPlace(tallLeft, card, screen);
+eq(beside.side, 'right', 'a tall target on the left: the card beside it, on the right');
+eq(T.overlaps(tallLeft, { top: beside.top, left: beside.left, width: card.w, height: card.h }), false, 'and not over it');
+eq(T.cardPlace({ top: 100, left: 480, width: 300, height: 1000 }, card, screen).side, 'left', 'a tall target on the right: on the left');
+// The card never covers the target when anything else fits.
+for (const r of [{ top: 50, left: 30, width: 200, height: 40 }, { top: 1000, left: 500, width: 280, height: 100 }, { top: 400, left: 100, width: 600, height: 300 }]) {
+  const pl = T.cardPlace(r, card, screen);
+  eq(T.overlaps(r, { top: pl.top, left: pl.left, width: card.w, height: card.h }), false, `the card doesn't cover a target at ${r.top},${r.left}`);
+}
+
+// ---------- scrolling a step into view ----------
+const band = { start: 100, end: 500 };
+eq(T.planScroll(200, 300, band), 0, 'already inside: no scroll');
+eq(T.planScroll(600, 700, band), 200, 'below: the least scroll that brings it in');
+eq(T.planScroll(20, 80, band), -80, 'above (under a header): scrolls back');
+eq(T.planScroll(600, 1200, band), 500, 'taller than the band: its top at the top');
+eq(T.planScroll(600, 700, band, { back: 0, fwd: 50 }), 50, 'never past the end of the page');
+eq(T.planScroll(20, 80, band, { back: 30, fwd: 0 }), -30, 'never past the top');
+eq(T.spreadScroll(120, [{ back: 0, fwd: 50 }, { back: 0, fwd: 500 }]), [50, 70], 'the inner box first, the rest to the outer one');
+eq(T.spreadScroll(-40, [{ back: 100, fwd: 0 }]), [-40], 'back up');
+// A phone: Today's goals below the fold, a 70 px header, a card docked at the bottom.
+const ph = { w: 390, h: 664 };
+const goals = T.planStep({ rect: { top: 700, left: 10, width: 370, height: 260 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { y: [{ back: 0, fwd: 2000 }] }, phone: true });
+eq(goals.fits, true, 'phone: the goals card fits above the docked card');
+eq(goals.place.dock, 'bottom', 'phone: card at the bottom');
+eq(goals.rect.top >= 138 && goals.rect.top + goals.rect.height <= 664 - 12 - 170 - 12, true, 'phone: below the header with room, above the card');
+eq(goals.scrollY[0] > 0, true, 'phone: by scrolling the page down');
+// Under a sticky header (the area starts below it): it's scrolled back out from under.
+const under = T.planStep({ rect: { top: 140, left: 10, width: 200, height: 40 }, card: { w: 340, h: 180 }, screen: { w: 820, h: 1180 }, area: { top: 200, left: 0, right: 820, bottom: 1180 }, rooms: { y: [{ back: 500, fwd: 500 }] } });
+eq(under.rect.top >= 208, true, 'under a sticky bar: moved below it, with air');
+eq(under.place.side, 'below', 'and the card below it');
+// The last thing on a page that can't scroll further: the card goes on top instead.
+const low = T.planStep({ rect: { top: 530, left: 10, width: 370, height: 60 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { y: [{ back: 800, fwd: 0 }] }, phone: true });
+eq([low.fits, low.place.dock, low.scrollY[0]], [true, 'top', 0], 'phone: at the end of the page, the card docks at the top');
+// Too tall for any band: its top shows, below the header.
+const tall = T.planStep({ rect: { top: 300, left: 0, width: 390, height: 900 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { y: [{ back: 0, fwd: 3000 }] }, phone: true });
+eq([tall.fits, tall.place.dock, tall.rect.top], [false, 'bottom', 138], 'a target taller than the room: its top in view, the card at the bottom');
+// Sideways: a shelf tab off the right edge of its row.
+const tab = T.planStep({ rect: { top: 200, left: 420, width: 80, height: 36 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { x: [{ back: 0, fwd: 300 }] }, phone: true });
+eq(tab.rect.left + tab.rect.width <= 382, true, 'a tab off the side: scrolled into its row');
+
+// ---------- the welcome sheet's tiles ----------
+const tiles = T.welcomeTiles([step('a', { icon: '🍬', tile: 'Candy' }), step('b')]);
+eq(tiles.map((t) => [t.icon, t.label]), [['🍬', 'Candy'], ['✨', 'A thing']], 'a tile per stop: its icon and short name (or its title)');
+const many = T.welcomeTiles(Array.from({ length: 14 }, (_, i) => step(`s${i}`)));
+eq([many.length, many.at(-1).icon, many.at(-1).more], [8, '+7', true], 'fourteen stops: seven tiles and +7 more');
+eq(T.welcomeTiles(Array.from({ length: 8 }, (_, i) => step(`s${i}`))).length, 8, 'eight stops: all eight');
 
 // ---------- the 4.0 tour ----------
 const four = CHANGELOG.find((v) => v.version === '4.0.0');
 eq(Array.isArray(four?.tour), true, '4.0.0 has a tour');
 for (const s of four.tour) eq(T.stepProblems(s), [], `4.0 step ${s.id} is well formed`);
+for (const s of four.tour) eq(!!s.icon && !!s.tile && s.tile.length <= 14, true, `4.0 step ${s.id} has a welcome tile (an icon, a short name)`);
 eq(new Set(four.tour.map((s) => s.id)).size, four.tour.length, '4.0 step ids are all different');
 eq(
   ids(four.tour),

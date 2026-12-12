@@ -463,7 +463,7 @@ function UsualToday({
           ) : (
             <h1 className="pit-title">Harry Trotters</h1>
           )}
-          <ul className="pit-lines">
+          <ul className="pit-lines" data-tour="today-needs">
             {lines.map((l) => (
               <li key={l.text}>
                 <button className={`pit-line ${l.tone}`} onClick={l.go}>

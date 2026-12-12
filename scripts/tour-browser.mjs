@@ -3,13 +3,20 @@
 // of each, no stuck step, no page errors, no sideways scroll, Escape and Skip
 // putting back the screen you were on, Try it, and replays from the version
 // log and Help. Needs a browser (not part of the test-*.mjs suite).
+// Every step, on every device: the element is fully on screen, under no bar
+// (header, tab rows, sticky pop-up titles, bottom nav) and not under the
+// card; the spotlight matches it within 2 px; it wasn't moving when the step
+// showed; and the finish card comes up and closes.
 //
 //   npx vite build && npx vite preview --port 5820 --strictPort &
 //   node scripts/tour-browser.mjs --port 5820 --out /some/folder [--only phone-light]
+//     [--browser webkit]   iPhone 14/15 and iPad on WebKit (PLAYWRIGHT_BROWSERS_PATH
+//                          pointing at a folder with Playwright's webkit in it)
+//     [--video /folder]    also records the whole tour on a phone, once
 import { createRequire } from 'module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
-const { chromium, devices } = require('playwright');
+const { chromium, webkit, devices } = require('playwright');
 
 const argv = process.argv.slice(2);
 const opt = (name, def) => {
@@ -19,14 +26,26 @@ const opt = (name, def) => {
 const BASE = `http://localhost:${opt('port', 5820)}`;
 const OUT = opt('out', '/tmp/tour-shots');
 const ONLY = opt('only', '');
+const ENGINE = opt('browser', 'chromium');
+const VIDEO = opt('video', '');
 mkdirSync(OUT, { recursive: true });
 
-const RUNS = [
-  { name: 'phone-light', device: devices['iPhone 13'], scheme: 'light', phone: true },
-  { name: 'phone-dark', device: devices['iPhone 13'], scheme: 'dark', phone: true },
-  { name: 'ipad-light', device: { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }, scheme: 'light' },
-  { name: 'ipad-dark', device: { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }, scheme: 'dark' },
-].filter((r) => !ONLY || ONLY.split(',').includes(r.name));
+const IPAD = { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true };
+const RUNS = (
+  ENGINE === 'webkit'
+    ? [
+        { name: 'wk-iphone14-light', device: devices['iPhone 14'], scheme: 'light', phone: true, welcome: true },
+        { name: 'wk-iphone15-dark', device: devices['iPhone 15'], scheme: 'dark', phone: true },
+        { name: 'wk-ipad-light', device: IPAD, scheme: 'light', welcome: true },
+        { name: 'wk-ipad-dark', device: IPAD, scheme: 'dark' },
+      ]
+    : [
+        { name: 'phone-light', device: devices['iPhone 13'], scheme: 'light', phone: true, welcome: true },
+        { name: 'phone-dark', device: devices['iPhone 13'], scheme: 'dark', phone: true },
+        { name: 'ipad-light', device: IPAD, scheme: 'light', welcome: true },
+        { name: 'ipad-dark', device: IPAD, scheme: 'dark' },
+      ]
+).filter((r) => !ONLY || ONLY.split(',').includes(r.name));
 
 let failures = 0;
 let passes = 0;
@@ -66,21 +85,147 @@ async function goTo(page, phone, label) {
   } else await page.locator('.sidebar button, aside button', { hasText: new RegExp(`^${label}$`) }).first().click();
 }
 
-// Walks the tour from the card on screen to its end, a screenshot per step.
+// Where everything is at a step: the element, the spotlight, the card, and
+// the bars around it, measured in the page.
+const stepFacts = (page) =>
+  page.evaluate(() => {
+    const tour = document.querySelector('.tour');
+    const el = document.querySelector('[data-tour-on]');
+    const card = document.querySelector('.tour-card')?.getBoundingClientRect();
+    if (!tour || !el || !card) return null;
+    const box = (r) => ({ top: r.top, left: r.left, bottom: r.bottom, right: r.right, width: r.width, height: r.height });
+    const r = box(el.getBoundingClientRect());
+    const vv = window.visualViewport || { offsetTop: 0, offsetLeft: 0, width: innerWidth, height: innerHeight };
+    const screen = { top: vv.offsetTop, left: vv.offsetLeft, bottom: vv.offsetTop + vv.height, right: vv.offsetLeft + vv.width };
+    // The bars: the app's fixed and sticky bits and its header, tab rows,
+    // banner and bottom nav (not the ones the element is in).
+    const named = [...document.querySelectorAll('.topbar, .demo-banner, .bottom-nav, .phone-tabs, .status-bar-band, .panel-head, .sheet-top')];
+    const fixed = [...document.body.getElementsByTagName('*')].filter((e) => {
+      if (e.closest('.tour')) return false;
+      const s = getComputedStyle(e);
+      return (s.position === 'fixed' || s.position === 'sticky') && e.getBoundingClientRect().height < vv.height * 0.5;
+    });
+    const bars = [...new Set([...named, ...fixed])]
+      .filter((b) => !b.contains(el) && !el.contains(b) && getComputedStyle(b).visibility !== 'hidden')
+      .map((b) => ({ name: (b.className?.toString() || b.tagName).split(' ')[0], r: box(b.getBoundingClientRect()), z: b }))
+      .filter((b) => b.r.width > 0 && b.r.height > 0);
+    // A bar only counts where it's drawn over the element's area (a pop-up's own
+    // title counts, the page header under the pop-up's backdrop doesn't).
+    const over = (b) => {
+      const x = Math.max(b.r.left, r.left) + 1;
+      const x2 = Math.min(b.r.right, r.right) - 1;
+      const y = Math.max(b.r.top, r.top) + 1;
+      const y2 = Math.min(b.r.bottom, r.bottom) - 1;
+      if (x2 <= x || y2 <= y) return false;
+      const hit = document.elementsFromPoint((x + x2) / 2, (y + y2) / 2).find((e) => !e.closest('.tour'));
+      return !!hit && (hit === b.z || b.z.contains(hit));
+    };
+    const covering = bars.filter(over).map((b) => ({ name: b.name, top: b.r.top }));
+    // What's on top across the element, at its edges and middle.
+    // (a little in from the corners, which are rounded)
+    const ix = Math.min(16, r.width / 4);
+    const iy = Math.min(6, r.height / 4);
+    const xs = [r.left + ix, r.left + r.width / 2, r.right - ix];
+    const ys = [r.top + iy, r.top + r.height / 2, r.bottom - iy];
+    let hidden = 0;
+    const hiddenBy = [];
+    for (const x of xs)
+      for (const y of ys) {
+        if (y > card.top - 1 && y < card.bottom + 1 && x > card.left - 1 && x < card.right + 1) continue; // counted below
+        const hit = document.elementsFromPoint(x, y).find((e) => !e.closest('.tour'));
+        if (!hit || !(hit === el || el.contains(hit))) {
+          hidden++;
+          hiddenBy.push(`${Math.round(x)},${Math.round(y)}:${hit ? `${hit.tagName}.${String(hit.className).split(' ')[0]}` : 'nothing'}`);
+        }
+      }
+    const hole = (tour.dataset.hole || '').split(',').map(Number);
+    return {
+      r,
+      card: box(card),
+      screen,
+      covering,
+      hidden,
+      hiddenBy,
+      pad: Number(tour.dataset.pad || 0),
+      anc: tour.dataset.hole
+        ? ''
+        : (() => {
+            const out = [];
+            for (let q = el; q && q !== document.body; q = q.parentElement) {
+              const st = getComputedStyle(q);
+              const qr = q.getBoundingClientRect();
+              out.push(`${q.tagName}.${String(q.className).split(' ')[0]} ${st.overflowX}/${st.overflowY} ${st.position} ${Math.round(qr.top)}-${Math.round(qr.bottom)} ch${q.clientHeight}`);
+            }
+            return out.join(' < ');
+          })(),
+      hole: hole.length === 4 ? { top: hole[0], left: hole[1], width: hole[2], height: hole[3] } : null,
+      // Below the lowest top bar, above the highest bottom bar.
+      topBars: Math.max(screen.top, ...bars.filter((b) => b.r.bottom <= r.top + 1 && b.r.top < screen.top + vv.height / 2).map((b) => b.r.bottom)),
+      scrollers: (() => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const s = getComputedStyle(p);
+          if (/(auto|scroll)/.test(s.overflowY) && p.scrollHeight > p.clientHeight + 1) return box(p.getBoundingClientRect());
+        }
+        return null;
+      })(),
+    };
+  });
+
+// Records, the moment each step shows, whether its element was still moving.
+const watchMoves = (context) =>
+  context.addInitScript(() => {
+    window.__tourMoves = [];
+    const look = () => {
+      const tour = document.querySelector('.tour');
+      const id = tour?.dataset.step;
+      if (!id || look.last === id) {
+        if (!id) look.last = '';
+        return;
+      }
+      look.last = id;
+      const el = document.querySelector('[data-tour-on]');
+      if (!el) return window.__tourMoves.push({ id, missing: true });
+      const a = el.getBoundingClientRect();
+      let n = 0;
+      const after = () => {
+        if (++n < 3) return requestAnimationFrame(after);
+        const b = el.getBoundingClientRect();
+        window.__tourMoves.push({ id, moved: Math.max(Math.abs(a.top - b.top), Math.abs(a.left - b.left), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) });
+      };
+      requestAnimationFrame(after);
+    };
+    new MutationObserver(look).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-step'], childList: true });
+  });
+
+// Walks the tour from the card on screen to its end, a screenshot per step,
+// checking each one.
 async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
   const seen = [];
   for (let i = 0; i < 25; i++) {
-    const gone = await page.locator('.tour').count();
-    if (!gone) break;
-    const ready = page.locator('.tour-card:not(.moving) .tour-title');
+    if (!(await page.locator('.tour').count())) break;
+    const ready = page.locator('.tour[data-step] .tour-card:not(.moving) .tour-title');
+    const finish = page.locator('.tour-card.tour-finish .tour-finish-title');
     try {
-      await ready.waitFor({ timeout: 12000 });
+      await ready.or(finish).first().waitFor({ timeout: 12000 });
     } catch {
+      if (!(await page.locator('.tour').count())) break;
       check(false, `${run.name} ${tag}: step ${i + 1} got stuck`);
       await page.screenshot({ path: `${OUT}/${run.name}-${tag}-stuck-${i + 1}.png` });
       return seen;
     }
-    await sleep(700);
+    if (await finish.count()) {
+      await sleep(700);
+      await page.screenshot({ path: `${OUT}/${run.name}-${tag}-zz-finish.png` });
+      const title = await finish.innerText();
+      check(/^That’s \d/.test(title), `${run.name} ${tag}: the finish card says "${title}"`);
+      const box = await page.locator('.tour-card').boundingBox();
+      const vp = page.viewportSize();
+      check(box && Math.abs(box.y + box.height / 2 - vp.height / 2) < 4, `${run.name} ${tag}: the finish card is in the middle`);
+      await page.locator('.tour-finish-done').click();
+      await page.locator('.tour').waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+      break;
+    }
+    await sleep(400);
     const title = await ready.innerText();
     if (seen.at(-1) === title) {
       await sleep(300);
@@ -90,31 +235,64 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
     const file = `${OUT}/${run.name}-${tag}-${String(seen.length).padStart(2, '0')}-${title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
     await page.screenshot({ path: file });
     check(!(await sideways(page)), `${run.name} ${tag}: no sideways scroll at "${title}"`);
-    // The card sits on screen.
-    const box = await page.locator('.tour-card').boundingBox();
-    const vp = page.viewportSize();
-    check(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1, `${run.name} ${tag}: the card is on screen at "${title}"`);
+    const f = await stepFacts(page);
+    if (!f) check(false, `${run.name} ${tag}: "${title}" has its element marked`);
+    else {
+      const { r, card, screen } = f;
+      check(card.left >= screen.left - 1 && card.top >= screen.top - 1 && card.right <= screen.right + 1 && card.bottom <= screen.bottom + 1, `${run.name} ${tag}: the card is on screen at "${title}"`);
+      const cardOver = r.top < card.bottom - 1 && card.top < r.bottom - 1 && r.left < card.right - 1 && card.left < r.right - 1;
+      // A target taller than the room between the bars and the card shows
+      // its top; everything else is fully in view.
+      const room = (card.top > r.top ? card.top : screen.bottom) - f.topBars;
+      const tall = r.height + 2 * f.pad > room - 4;
+      check(r.left >= screen.left && r.right <= screen.right + 0.5 && r.top >= f.topBars - 0.5, `${run.name} ${tag}: "${title}" starts below every top bar (top ${Math.round(r.top)}, bars end ${Math.round(f.topBars)})`);
+      // (a target taller than the room only needs the bars above the card clear)
+      const cover = f.covering.filter((b) => !tall || b.top < Math.min(card.top, screen.bottom) - 1);
+      check(!cover.length, `${run.name} ${tag}: "${title}" has no bar over it${cover.length ? `: ${cover.map((b) => b.name).join(', ')}` : ''}`);
+      if (tall) console.log(`  (${run.name} "${title}" is taller than the room: ${Math.round(r.height)} px in ${Math.round(room)})`);
+      else {
+        check(!cardOver, `${run.name} ${tag}: the card doesn't cover "${title}"`);
+        check(r.bottom <= screen.bottom + 0.5 && f.hidden === 0, `${run.name} ${tag}: "${title}" is fully on screen${f.hidden ? ` (${f.hidden} spots hidden: ${f.hiddenBy.join(' ')}; element ${[r.top, r.left, r.width, r.height].map(Math.round)})` : ''}`);
+      }
+      // The spotlight: around the element with its padding (cut short only
+      // where something it scrolls in ends), within 2 px.
+      const h = f.hole;
+      const pad = f.pad + 2;
+      const fitsAround =
+        !!h &&
+        h.top <= r.top + 2 && h.top >= r.top - pad &&
+        h.left <= r.left + 2 && h.left >= r.left - pad &&
+        h.left + h.width >= r.right - 2 && h.left + h.width <= r.right + pad &&
+        (tall ? h.height > 40 : h.top + h.height >= r.bottom - 2 && h.top + h.height <= r.bottom + pad);
+      check(fitsAround, `${run.name} ${tag}: the spotlight matches "${title}"${h ? ` (${[h.top, h.left, h.width, h.height].map(Math.round)} vs element ${[r.top, r.left, r.width, r.height].map(Math.round)})` : ` (none: ${f.anc})`}`);
+    }
     if (stopAt && seen.length === stopAt) return seen;
     if (tryAt && title === tryAt) {
       await page.locator('.tour-tryit').click();
       await sleep(900);
       continue;
     }
-    const next = page.locator('.tour-next');
-    await next.click();
+    const nb = await page.locator('.tour-next').boundingBox();
+    if (seen.length === 1) check(nb && nb.height >= 44, `${run.name} ${tag}: the card's buttons are 44 px tall`);
+    await page.locator('.tour-next').click();
   }
+  // Nothing was shown while it was still moving.
+  const moves = await page.evaluate(() => window.__tourMoves.splice(0));
+  const moving = moves.filter((m) => m.missing || m.moved > 1);
+  check(moves.length > 0 && !moving.length, `${run.name} ${tag}: no step showed while its element moved (${moves.length} looked at${moving.length ? `; moving: ${moving.map((m) => `${m.id} ${m.moved?.toFixed?.(1)}`).join(', ')}` : ''})`);
   return seen;
 }
 
-const browser = await chromium.launch();
+const browser = await (ENGINE === 'webkit' ? webkit : chromium).launch();
 for (const run of RUNS) {
   const context = await browser.newContext({ ...run.device, colorScheme: run.scheme });
+  await watchMoves(context);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   // The first run starts as if just updated from 3.12 (the welcome sheet);
   // the rest as up to date.
-  const welcome = run === RUNS[0] || run.name === 'ipad-light';
+  const welcome = !!run.welcome;
   await context.addInitScript((seen) => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -143,7 +321,13 @@ for (const run of RUNS) {
     const sheet = page.locator('.tour-welcome');
     await sheet.waitFor({ timeout: 8000 }).catch(() => {});
     check(await sheet.count(), `${run.name}: the welcome sheet shows after updating`);
+    await sleep(700);
     await page.screenshot({ path: `${OUT}/${run.name}-00-welcome.png` });
+    const sheet0 = await sheet.boundingBox();
+    const vp0 = page.viewportSize();
+    check(sheet0 && sheet0.height < vp0.height * 0.8, `${run.name}: the welcome sheet is sized to what's in it (${Math.round(sheet0?.height)} of ${vp0.height})`);
+    check((await page.locator('.tw-tile').count()) >= 4, `${run.name}: the welcome sheet shows the new things as tiles`);
+    check(((await page.locator('.tour-start').boundingBox())?.height || 0) >= 48, `${run.name}: Start tour is big`);
     check(!(await page.locator('.whats-new').count()), `${run.name}: no text card under it`);
     await page.locator('.tour-start').click();
     const steps = await walk(page, run, 'tour', { tryAt: 'Candy shop' });
@@ -231,6 +415,36 @@ for (const run of RUNS) {
   check(!(await page.locator('.tour-chip').count()), 'member without 4.0: no tour in Help');
   check(errors.length === 0, `member: no page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
   await context.close();
+}
+// A video of the whole tour on a phone, from the welcome sheet to the end.
+if (VIDEO) {
+  mkdirSync(VIDEO, { recursive: true });
+  const device = ENGINE === 'webkit' ? devices['iPhone 15'] : devices['iPhone 13'];
+  const context = await browser.newContext({ ...device, recordVideo: { dir: VIDEO, size: device.viewport } });
+  await watchMoves(context);
+  const page = await context.newPage();
+  await context.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('welcome-seen-v1', 'true');
+    localStorage.setItem('seen-version', JSON.stringify('3.12.0'));
+    localStorage.setItem('seen-log-3.0', 'true');
+    localStorage.setItem('versions-renumbered', '1');
+    localStorage.setItem('v246-merged', '1');
+  });
+  await page.goto(`${BASE}/?demo`);
+  await page.locator('.app').waitFor({ timeout: 30000 });
+  await sleep(2500);
+  await closePopups(page);
+  await page.locator('.tour-welcome').waitFor({ timeout: 8000 }).catch(() => {});
+  await sleep(1200);
+  await page.locator('.tour-start').click();
+  const steps = await walk(page, { name: 'video' }, 'tour', { tryAt: 'Candy shop' });
+  check(steps.length >= 8, `video: walked ${steps.length} steps`);
+  await sleep(1000);
+  const video = page.video();
+  await context.close();
+  console.log('video:', await video.path());
 }
 await browser.close();
 console.log(`${passes} passed, ${failures} failed`);

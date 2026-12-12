@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Overlay } from '../components/common.jsx';
-import { shortVersion } from './steps.js';
+import { shortVersion, welcomeTiles } from './steps.js';
 import './tour.css';
 
 // After updating to a version with a tour: a small sheet instead of the text
-// "What's new" card. Start tour runs it; Later and the list both count as seen
-// (the tour stays in the version log and Help).
-export default function TourWelcome({ version, stops, onStart, onLater, onList }) {
+// "What's new" card, with a tile for each stop first (the step's icon and short
+// name). Start tour runs it; Later and the list both count as seen (the tour
+// stays in the version log and Help). On phones it's a sheet from the bottom,
+// as tall as what's in it; on iPad a card in the middle.
+export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList }) {
   const start = useRef(null);
   useEffect(() => start.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -15,26 +17,43 @@ export default function TourWelcome({ version, stops, onStart, onLater, onList }
     return () => window.removeEventListener('keydown', onKey);
   }, [onLater]);
   const v = shortVersion(version.version);
+  const tiles = welcomeTiles(steps);
   return (
     <Overlay>
-      <div className="panel-backdrop center tour-welcome-backdrop" onClick={onLater}>
-        <div className="dialog tour-welcome" role="dialog" aria-labelledby="tw-title" aria-describedby="tw-text" onClick={(e) => e.stopPropagation()}>
-          <div className="whats-new-badge">v{v}</div>
-          <h2 id="tw-title">{v} is here</h2>
-          <p id="tw-text" className="muted">
-            A quick look at what’s new, right where it is. {stops} stops, about a minute.
-          </p>
-          <button type="button" className="btn primary tour-start" ref={start} onClick={onStart}>
-            Start tour
-          </button>
-          <div className="row gap tour-welcome-more">
-            <button type="button" className="link-btn small" onClick={onList}>
-              Read the list instead
+      <div className="panel-backdrop tour-welcome-backdrop" onClick={onLater}>
+        <div className="tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tw-title" aria-describedby="tw-text" onClick={(e) => e.stopPropagation()}>
+          {tiles.length > 0 && (
+            <div className="tw-hero">
+              <ul className="tw-tiles" aria-label="What’s new">
+                {tiles.map((t, i) => (
+                  <li key={t.key} className={`tw-tile${t.more ? ' more' : ''}`} style={{ '--i': i }}>
+                    <span className="tw-icon" aria-hidden="true">
+                      {t.icon}
+                    </span>
+                    <span className="tw-label">{t.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="tw-body">
+            <span className="whats-new-badge">v{v}</span>
+            <h2 id="tw-title">{v} is here</h2>
+            <p id="tw-text">
+              A quick look at what’s new, right where it is. {stops} stops, about a minute.
+            </p>
+            <button type="button" className="btn primary tour-start" ref={start} onClick={onStart}>
+              Start tour
             </button>
-            <span className="spacer" />
-            <button type="button" className="btn" onClick={onLater}>
-              Later
-            </button>
+            <div className="tw-more">
+              <button type="button" className="link-btn small" onClick={onList}>
+                Read the list instead
+              </button>
+              <span className="spacer" />
+              <button type="button" className="btn tour-later" onClick={onLater}>
+                Later
+              </button>
+            </div>
           </div>
         </div>
       </div>

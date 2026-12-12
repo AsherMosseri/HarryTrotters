@@ -17,6 +17,8 @@
 //                                control, then the tour moves on
 //     feature: 'coins',          optional: a Controls feature id (or a list):
 //                                skipped when it's off for this person
+//     icon: '🍬', tile: 'Candy', optional: the welcome sheet's tile for the step
+//                                (an emoji and a name of 14 characters at most)
 //     gate: 'v4',                optional: only for people with 4.0 (a tour on
 //                                a gated version gets the version's gate too)
 //   }
@@ -104,22 +106,116 @@ export function dotsFor(count, at, skipped = new Set()) {
   return { total: shown.length, at: Math.max(0, shown.indexOf(at)) };
 }
 
-// Where the card goes, next to the target (all in CSS pixels).
-// phone: dock to the bottom, or the top when the target starts low on the
-// screen (a tall target that starts high keeps the card at the bottom, so its
-// top, usually the point, stays in view).
-// Otherwise below the target when it fits, else above, else over the middle.
+// Where the card goes, next to the target (all in CSS pixels; the screen is
+// the visible part of the page: visualViewport, so the iOS toolbars and the
+// keyboard are left out). screen: { w, h, top, left, insetTop, insetBottom }.
+// phone: docked across the bottom, or the top when the target can't sit above
+// a bottom card (a tall target that starts high keeps the card at the bottom,
+// so its top, usually the point, stays in view).
+// Otherwise below the target when it fits, else above, else beside it, else
+// over the bottom of the screen (only when nothing else fits).
+// Returns { top, left, width } plus dock ('bottom' | 'top') or side.
 export function cardPlace(rect, card, screen, { phone = false, gap = 12, margin = 16 } = {}) {
-  const r = rect || { top: screen.h / 2, left: screen.w / 2, width: 0, height: 0 };
+  const sTop = screen.top || 0;
+  const sLeft = screen.left || 0;
+  const sBottom = sTop + screen.h;
+  const sRight = sLeft + screen.w;
+  const r = rect || { top: sTop + screen.h / 2, left: sLeft + screen.w / 2, width: 0, height: 0 };
+  const rBottom = r.top + r.height;
   if (phone) {
-    const low = r.top > screen.h * 0.5;
-    return { dock: low ? 'top' : 'bottom' };
+    const width = screen.w - 24;
+    const bottomY = sBottom - Math.max(12, (screen.insetBottom || 0) + 8) - card.h;
+    const topY = sTop + Math.max(12, (screen.insetTop || 0) + 8);
+    const below = rBottom + gap <= bottomY;
+    const above = r.top - gap >= topY + card.h;
+    const dock = below || (!above && r.top < sTop + screen.h / 2) ? 'bottom' : 'top';
+    return { dock, top: Math.round(dock === 'bottom' ? bottomY : topY), left: sLeft + 12, width };
   }
   const w = Math.min(card.w, screen.w - margin * 2);
-  const left = Math.round(Math.min(Math.max(margin, r.left + r.width / 2 - w / 2), screen.w - margin - w));
-  const below = r.top + r.height + gap;
-  if (below + card.h <= screen.h - margin) return { top: Math.round(below), left, side: 'below' };
-  const above = r.top - gap - card.h;
-  if (above >= margin) return { top: Math.round(above), left, side: 'above' };
-  return { top: Math.round(Math.max(margin, screen.h - margin - card.h)), left, side: 'over' };
+  const left = Math.round(Math.min(Math.max(sLeft + margin, r.left + r.width / 2 - w / 2), sRight - margin - w));
+  const fitTop = (y) => Math.round(Math.min(Math.max(sTop + margin, y), sBottom - margin - card.h));
+  if (rBottom + gap + card.h <= sBottom - margin) return { top: Math.round(rBottom + gap), left, width: w, side: 'below' };
+  if (r.top - gap - card.h >= sTop + margin) return { top: Math.round(r.top - gap - card.h), left, width: w, side: 'above' };
+  if (r.left + r.width + gap + w <= sRight - margin) return { top: fitTop(r.top), left: Math.round(r.left + r.width + gap), width: w, side: 'right' };
+  if (r.left - gap - w >= sLeft + margin) return { top: fitTop(r.top), left: Math.round(r.left - gap - w), width: w, side: 'left' };
+  return { top: fitTop(sBottom - margin - card.h), left, width: w, side: 'over' };
+}
+
+// How far to scroll one way (y or x) so a target fits a band: the least
+// movement that puts it inside, or its start at the band's start when it's
+// bigger than the band. room: how far the box can scroll back and forward.
+// Positive: scroll forward (the content moves up or left).
+export function planScroll(start, end, band, room = { back: Infinity, fwd: Infinity }) {
+  let want = 0;
+  if (end - start > band.end - band.start || start < band.start) want = start - band.start;
+  else if (end > band.end) want = end - band.end;
+  return Math.round(Math.max(-(room.back || 0), Math.min(room.fwd || 0, want)));
+}
+// Spread one scroll over the scroll boxes the target is in, innermost first:
+// each takes what it can, the rest goes to the next one out.
+export function spreadScroll(want, rooms = []) {
+  let left = want;
+  return rooms.map((room) => {
+    const d = Math.max(-(room.back || 0), Math.min(room.fwd || 0, left));
+    left -= d;
+    return d;
+  });
+}
+
+// One step's plan: how far to scroll each box, where the target will be,
+// and where the card goes, so the target sits fully inside `area` (the part
+// of the screen no bar covers, from the engine) with `air` to spare, and the
+// card doesn't cover it. rect: the target with its padding. rooms: { y: [..],
+// x: [..] }, innermost box first. Tries the card's spots in order (phone:
+// bottom, then top; otherwise below, above, beside) and takes the first one
+// the target fits next to after scrolling; when none fits (a target taller
+// than the room), the first spot with the target's top in view.
+export function planStep({ rect, card, screen, area, rooms = {}, phone = false, air = 8, gap = 12, margin = 16 }) {
+  const sTop = screen.top || 0;
+  const sBottom = sTop + screen.h;
+  const ry = rooms.y || [];
+  const rx = rooms.x || [];
+  const total = (list) => list.reduce((a, r) => ({ back: a.back + (r.back || 0), fwd: a.fwd + (r.fwd || 0) }), { back: 0, fwd: 0 });
+  const bands = [];
+  if (phone) {
+    const bottomY = sBottom - Math.max(12, (screen.insetBottom || 0) + 8) - card.h;
+    const topY = sTop + Math.max(12, (screen.insetTop || 0) + 8);
+    bands.push({ top: area.top + air, bottom: Math.min(area.bottom - air, bottomY - gap) });
+    bands.push({ top: Math.max(area.top + air, topY + card.h + gap), bottom: area.bottom - air });
+  } else {
+    bands.push({ top: area.top + air, bottom: Math.min(area.bottom - air, sBottom - margin - card.h - gap) });
+    bands.push({ top: Math.max(area.top + air, sTop + margin + card.h + gap), bottom: area.bottom - air });
+    bands.push({ top: area.top + air, bottom: area.bottom - air });
+  }
+  const dx = planScroll(rect.left, rect.left + rect.width, { start: area.left + air, end: area.right - air }, total(rx));
+  const tries = bands.map((b) => {
+    const dy = planScroll(rect.top, rect.top + rect.height, { start: b.top, end: b.bottom }, total(ry));
+    const top = rect.top - dy;
+    return { dy, fits: top >= b.top - 1 && top + rect.height <= b.bottom + 1 };
+  });
+  const pick = tries.find((t) => t.fits) || tries[0];
+  const moved = { top: rect.top - pick.dy, left: rect.left - dx, width: rect.width, height: rect.height };
+  return {
+    scrollY: spreadScroll(pick.dy, ry),
+    scrollX: spreadScroll(dx, rx),
+    rect: moved,
+    fits: !!pick.fits,
+    place: cardPlace(moved, card, screen, { phone, gap, margin }),
+  };
+}
+
+// Do two boxes overlap (by more than `tol` pixels)?
+export const overlaps = (a, b, tol = 1) =>
+  !!a && !!b && a.left + a.width - tol > b.left && b.left + b.width - tol > a.left && a.top + a.height - tol > b.top && b.top + b.height - tol > a.top;
+
+// The welcome sheet's tiles: one per stop (its `icon` and short `tile` name,
+// or its title), at most eight; past that, seven and a "+N more" tile.
+export const MAX_TILES = 8;
+export function welcomeTiles(steps = []) {
+  const all = list(steps)
+    .filter((s) => s && s.id)
+    .map((s) => ({ key: s.id, icon: s.icon || '✨', label: s.tile || s.title }));
+  if (all.length <= MAX_TILES) return all;
+  const rest = all.length - (MAX_TILES - 1);
+  return [...all.slice(0, MAX_TILES - 1), { key: 'more', icon: `+${rest}`, label: 'more', more: true }];
 }

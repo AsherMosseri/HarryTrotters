@@ -1,56 +1,100 @@
 /* "What's new" tours (Tour.jsx, TourWelcome.jsx). */
-.tour { position: fixed; inset: 0; z-index: 5000; pointer-events: none; }
-.tour-block { position: fixed; pointer-events: auto; background: transparent; touch-action: none; }
-/* The spotlight: a rounded hole, the rest of the screen dimmed by its shadow. */
-.tour-hole {
-  position: fixed; border-radius: 12px; pointer-events: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 80%, #fff), 0 0 0 200vmax rgb(8 10 20 / 58%);
-}
-.tour-hole.glide {
-  transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.tour-hole.none { top: 50%; left: 50%; width: 0; height: 0; box-shadow: 0 0 0 200vmax rgb(8 10 20 / 58%); }
-.tour-hole.tries::after {
-  content: ''; position: absolute; inset: -4px; border-radius: 14px; border: 2px solid var(--accent);
+.tour { position: fixed; inset: 0; z-index: 5000; pointer-events: none; animation: tour-in 0.2s ease both; }
+.tour.closing { opacity: 0; transition: opacity 0.2s ease; }
+@keyframes tour-in { from { opacity: 0; } }
+/* The notch and home bar insets, read by the engine. */
+.tour-probe { position: fixed; top: 0; left: 0; width: 0; height: 0; visibility: hidden; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+/* Taps on the dim go nowhere. */
+.tour-block { position: fixed; pointer-events: auto; background: transparent; touch-action: none; -webkit-tap-highlight-color: transparent; }
+/* The dim and the spotlight: one SVG path with a rounded hole, and a thin ring
+   just inside the hole's edge (so it never spills onto a bar). */
+.tour-dim { position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tour-dim path { fill: rgb(8 10 20 / 58%); }
+.tour-dim .tour-ring { fill: none; stroke: color-mix(in srgb, var(--accent) 85%, #fff); stroke-width: 2; }
+/* Try it: a soft pulse around the spotlight. */
+.tour-pulse { position: fixed; pointer-events: none; border-radius: 12px; }
+.tour-pulse::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--accent);
   animation: tour-pulse 1.6s ease-out infinite;
 }
-@keyframes tour-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.08); } }
+@keyframes tour-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.06); } }
 
+/* The card: placed by transform (the engine), one width per device. */
 .tour-card {
-  position: fixed; pointer-events: auto; width: min(340px, calc(100vw - 32px)); box-sizing: border-box;
-  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px;
-  box-shadow: var(--shadow-lg); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 6px;
-  transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), left 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
-  outline: none;
+  position: fixed; top: 0; left: 0; pointer-events: auto; box-sizing: border-box; width: min(340px, calc(100vw - 32px));
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
+  box-shadow: var(--shadow-lg); padding: 14px 16px 10px; outline: none; will-change: transform;
 }
+.tour[data-phone] .tour-card { width: calc(100vw - 24px); }
 .tour-card:focus-visible { box-shadow: var(--shadow-lg), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
-.tour-card.waiting { top: 50%; left: 50%; transform: translate(-50%, -50%); }
-.tour-card.moving > :not(.tour-actions) { opacity: 0.45; }
-/* Phones: docked to the bottom (or the top, when the element sits low), clear of the notch and home bar. */
-.tour-card.dock-bottom { left: 12px; right: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom)); }
-.tour-card.dock-top { left: 12px; right: 12px; width: auto; top: calc(12px + max(var(--sat, 0px), env(safe-area-inset-top))); }
-.tour-card.waiting.dock-bottom, .tour-card.waiting.dock-top { transform: none; top: auto; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
-.tour-top { display: flex; align-items: center; gap: 8px; }
-.tour-dots { display: inline-flex; gap: 5px; flex-wrap: wrap; }
-.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--border); transition: background 0.2s, width 0.2s; }
+.tour-body { display: flex; flex-direction: column; gap: 6px; transition: opacity 0.14s ease; }
+.tour-card.faded .tour-body { opacity: 0; }
+.tour-card.moving:not(.faded) .tour-body { transition-duration: 0.22s; transition-delay: 0.06s; }
+.tour-top { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+.tour-dots { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--border); transition: background 0.25s ease, width 0.25s ease; }
 .tour-dots i.past { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.tour-dots i.on { width: 18px; border-radius: 4px; background: var(--accent); }
-.tour-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.tour-title { margin: 2px 0 0; font-size: 17px; line-height: 1.25; }
-.tour-text { margin: 0; line-height: 1.4; }
-.tour-try { margin: 0; }
-.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.tour-dots i.on { width: 18px; background: var(--accent); }
+.tour-count { margin-left: auto; color: var(--muted); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tour-title { margin: 2px 0 0; font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.tour-text { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); }
+.tour-try { margin: 0; font-size: 14px; color: var(--accent); font-weight: 600; }
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .tour-actions .spacer { flex: 1; }
-.tour-skip { color: var(--muted); padding-left: 0; }
+.tour-actions .btn { min-height: 44px; padding: 0 16px; border-radius: 12px; justify-content: center; }
+.tour-actions .btn.primary { min-width: 76px; }
+.tour-actions .btn[aria-disabled='true'] { cursor: default; }
+.tour-skip { color: var(--muted); padding: 0 6px 0 0; min-height: 44px; font-weight: 600; }
+.tour-getting { color: var(--muted); font-size: 14px; opacity: 0; animation: tour-show 0.2s ease 0.5s forwards; }
+@keyframes tour-show { to { opacity: 1; } }
 .tour-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* The welcome sheet after an update. */
-.dialog.tour-welcome { max-width: 380px; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.tour-welcome h2 { margin: 2px 0 0; font-size: 24px; }
-.tour-welcome p { margin: 0; }
-.btn.tour-start { font-size: 17px; padding: 12px 18px; min-height: 48px; justify-content: center; margin-top: 4px; }
-.tour-welcome-more { align-items: center; }
+/* The finish moment. */
+.tour-finish-body { align-items: center; text-align: center; gap: 6px; padding: 8px 4px 6px; }
+.tour-finish-pop { font-size: 44px; line-height: 1; animation: tour-pop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes tour-pop { from { transform: scale(0.4) rotate(-12deg); opacity: 0; } }
+.tour-finish-title { margin: 4px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; }
+.tour-finish-text { margin: 0; color: var(--muted); font-size: 15px; }
+.btn.tour-finish-done { min-height: 44px; min-width: 120px; justify-content: center; border-radius: 12px; margin-top: 8px; }
+
+/* The welcome sheet after an update: pictures first, sized to what's in it. */
+.panel-backdrop.tour-welcome-backdrop { justify-content: center; align-items: center; padding: 16px; }
+.tour-welcome {
+  width: min(420px, 100%); max-height: calc(var(--vvh, 100dvh) - 32px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--text); border-radius: 22px; box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; animation: tw-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes tw-in { from { transform: translateY(16px) scale(0.98); opacity: 0; } }
+.tw-hero {
+  padding: 18px 16px 16px; border-radius: 22px 22px 0 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, #ec4899 14%, var(--surface)));
+}
+.tw-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tw-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 74px; padding: 8px 4px;
+  background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); text-align: center;
+  animation: tw-tile 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 35ms + 80ms);
+}
+@keyframes tw-tile { from { transform: translateY(8px) scale(0.92); opacity: 0; } }
+.tw-icon { font-size: 26px; line-height: 1.1; }
+.tw-label { font-size: 11.5px; font-weight: 700; line-height: 1.2; color: var(--muted); overflow-wrap: anywhere; }
+.tw-tile.more .tw-icon { font-size: 20px; font-weight: 800; color: var(--accent); }
+.tw-body { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px 18px; }
+.tw-body .whats-new-badge { margin-bottom: 2px; }
+.tw-body h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.tw-body p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.btn.tour-start { font-size: 17px; padding: 0 18px; min-height: 52px; justify-content: center; margin-top: 8px; border-radius: 14px; }
+.tw-more { display: flex; align-items: center; gap: 8px; }
+.tw-more .spacer { flex: 1; }
+.tw-more .btn, .tw-more .link-btn { min-height: 44px; }
+.tw-more .btn { padding: 0 18px; border-radius: 12px; }
+/* Phones: a sheet from the bottom, as tall as what's in it. */
+@media (max-width: 760px) {
+  .panel-backdrop.tour-welcome-backdrop { align-items: flex-end; padding: 0; }
+  .tour-welcome { width: 100%; max-height: calc(var(--vvh, 100dvh) - max(24px, env(safe-area-inset-top))); border-radius: 22px 22px 0 0; animation-name: tw-up; }
+  .tw-body { padding-bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px)); }
+  @keyframes tw-up { from { transform: translateY(40px); opacity: 0; } }
+}
 
 /* The version log and Help: a version's tour first, its list folded under Details. */
 .version-tour { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 6px; }
@@ -59,8 +103,14 @@
 .version-chip.tour-chip b { color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion='on']) .tour-hole,
-  :root:not([data-motion='on']) .tour-card,
+  :root:not([data-motion='on']) .tour,
+  :root:not([data-motion='on']) .tour-welcome,
+  :root:not([data-motion='on']) .tw-tile,
+  :root:not([data-motion='on']) .tour-finish-pop,
+  :root:not([data-motion='on']) .tour-getting { animation: none; opacity: 1; }
+  :root:not([data-motion='on']) .tour.closing,
+  :root:not([data-motion='on']) .tour-body,
   :root:not([data-motion='on']) .tour-dots i { transition: none; }
-  :root:not([data-motion='on']) .tour-hole.tries::after { animation: none; }
+  :root:not([data-motion='on']) .tour.closing { opacity: 0; }
+  :root:not([data-motion='on']) .tour-pulse::after { animation: none; opacity: 0.6; }
 }
