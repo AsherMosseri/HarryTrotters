@@ -3516,3 +3516,9 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .cs-new-season p { margin: 0; }
 .cs-new-ic { font-size: 40px; line-height: 1; }
 .cs-new-list { text-align: left; margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+
+/* The candy shop (CandyShop.jsx). */
+.cy-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.cy-emoji { font-size: 34px; line-height: 1; }
+.mk-status.s-waiting { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #b45309; }
+.mk-status.s-handed { background: color-mix(in srgb, var(--st-done) 16%, transparent); color: var(--st-done); }

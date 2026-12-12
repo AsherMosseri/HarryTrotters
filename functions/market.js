@@ -8,9 +8,12 @@
 //   buy({ item, text })            pet items, perks, chat extras
 //   buy({ action: 'extraSwitch', id, on })  turn your own chat extra off or
 //                                  back on (no coins move)
+//   buy({ action: 'candyGot', id })  say you got the candy you bought
+//   buy({ item: 'perk:candy-…' })   candy: one fewer in stock, in the sale's
+//                                  transaction ("Out of stock" when none left)
 //   joinTournament({ id })         pay the entry, join, add it to the pot
 //   marketManage({ action, … })    team management: approve/decline/redeem a
-//                                  perk, take down a shout-out, start or
+//                                  perk, hand over or cancel (refund) candy, take down a shout-out, start or
 //                                  cancel a tournament (and delete it), delete
 //                                  a finished one, void a result, clear or
 //                                  void a run held for review
@@ -127,9 +130,25 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     });
   }
 
+  // The buyer saying they got their candy (buy({ action: 'candyGot', id })).
+  // No coins move. Only the buyer, and asking twice changes nothing.
+  async function candyGot({ aliases }, d) {
+    const id = String(d?.id || '');
+    if (!/^[\w-]{1,40}$/.test(id)) return note('Which one?');
+    const ref = db.doc(`purchases/${id}`);
+    return db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const r = market.candyGotCheck(snap.exists ? snap.data() : null, { aliases, now: Date.now() });
+      if (r.error) return note(r.error);
+      if (r.patch) tx.update(ref, r.patch);
+      return { ok: true, changed: !r.same };
+    });
+  }
+
   const buy = onCall(OPEN, async (req) => {
     const ctx = await caller(req);
     if (req.data?.action === 'extraSwitch') return extraSwitch(ctx, req.data);
+    if (req.data?.action === 'candyGot') return candyGot(ctx, req.data);
     const { me, data, aliases } = ctx;
     if (await coinsOff(me)) return note('🪙 Jackson coins are off right now.');
     const lock = await locked(me);
@@ -148,7 +167,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
       const at = req.data?.born == null ? 0 : pets.findIndex((p) => p.adoptedAt === Number(req.data.born));
       // Its XP for today (3.12: a pet item pays the pet fed some XP, up to a daily cap).
       const ledger = kind === 'pet' ? await xpLedger(tx, aliases) : null;
-      const perkSnap = kind === 'perk' ? await tx.get(db.doc(`perks/${id}`)) : null;
+      const perkRef = kind === 'perk' ? db.doc(`perks/${id}`) : null;
+      const perkSnap = perkRef ? await tx.get(perkRef) : null;
       const bought = kind === 'pet' ? null : await tx.get(db.collection('purchases').where('item', '==', item));
       const { balance } = await freshCoins(me, myBank, data);
       const now = Date.now();
@@ -162,9 +182,12 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         purchases: bought ? bought.docs.map((d) => d.data()) : [],
         text: req.data?.text,
         extra: req.data?.extra === true,
+        owner: first(owner),
       });
       if (r.error) return note(r.error, r.body);
       tx.set(db.collection('coins').doc(), market.spendEntry(me, item, r.price, r.label, now));
+      // Candy: one fewer left, in the same write as the sale.
+      if (r.stockLeft != null) tx.update(perkRef, { stock: r.stockLeft });
       tx.set(bankRef(me), { ...myBank, name: me, touched: now });
       let purchaseId = null;
       if (r.purchase) {
@@ -192,9 +215,13 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         to.map((n) => ({
           to: n,
           type: 'market',
-          icon: '🛍️',
+          icon: p.candy ? p.emoji || '🍬' : '🛍️',
           title: `${first(me)} bought “${p.name}”`,
-          body: p.status === 'pending' ? 'Approve or decline it in the Market.' : 'Mark it done in the Market once it happens.',
+          body: p.candy
+            ? `${first(owner)} hands it over, then taps Handed over in the Market’s Candy shop.`
+            : p.status === 'pending'
+              ? 'Approve or decline it in the Market.'
+              : 'Mark it done in the Market once it happens.',
           open: 'view:market',
           by: me,
         })),
@@ -343,12 +370,29 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         const p = snap.data();
         const d = market.decideCheck(p, req.data.status);
         if (d.error) return note(d.error);
+        // Candy cancelled: one goes back in stock (if it has a count).
+        const perkRef = d.restock ? db.doc(`perks/${String(p.item).slice(5)}`) : null;
+        const perk = perkRef ? await tx.get(perkRef) : null;
         const now = Date.now();
-        tx.update(ref, { status: d.status, decidedBy: me, decidedAt: now });
+        tx.update(ref, { status: d.status, decidedBy: me, decidedAt: now, ...(d.status === 'handed' && { handedBy: me, handedAt: now }) });
         if (d.refund) tx.set(db.collection('coins').doc(), market.refundEntry(p.person, p.price, p.name, p.item, now));
+        if (perk?.exists && perk.get('stock') != null) tx.update(perkRef, { stock: Math.min(1000, perk.get('stock') + 1) });
         return { ok: true, p, status: d.status };
       });
-      if (r.ok && r.status !== 'redeemed') {
+      if (r.ok && r.status === 'cancelled') {
+        await notify([
+          {
+            to: data.rename(r.p.person),
+            type: 'market',
+            icon: '↩️',
+            title: `Your “${r.p.name}” was cancelled`,
+            body: `Your ${coinsText(r.p.price)} coins are back.`,
+            open: 'view:market',
+            by: me,
+          },
+        ]).catch((e) => logger.warn('market notify', e.message));
+      }
+      if (r.ok && !['redeemed', 'handed', 'cancelled'].includes(r.status)) {
         const buyer = data.rename(r.p.person);
         await notify([
           {

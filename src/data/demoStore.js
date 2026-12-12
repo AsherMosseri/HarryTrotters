@@ -1036,6 +1036,12 @@ function seedMarket() {
   const day = 86400000;
   const idea = (i, extra = {}) => ({ id: `perk${i}`, ...PERK_IDEAS[i], stock: null, limit: null, per: 'season', approval: true, active: true, by: 'Asher Mosseri', at: now - 9 * day, ...extra });
   state.perks = [idea(0, { limit: 1, per: 'week' }), idea(1), idea(3, { stock: 3 }), idea(6, { approval: false, price: 30 })];
+  // The candy shop: two of the starting items turned on (the rest show to Asher, off).
+  const candy = (key, extra = {}) => {
+    const { key: _k, ...c } = market.CANDY_SEED.find((x) => x.key === key);
+    return { id: market.candyId(key), ...c, desc: '', limit: null, per: 'season', approval: false, active: true, candy: true, by: 'Asher Mosseri', at: now - 4 * day, ...extra };
+  };
+  state.perks.push(candy('small-candy'), candy('medium-chocolate'), candy('candy-box', { stock: 2 }));
   state.purchases = [];
   state.coins = state.coins || [];
   // Each seeded buy comes with a bonus that pays for it, so nobody starts the
@@ -1050,6 +1056,8 @@ function seedMarket() {
   };
   buy('Cooper Mlezcko', 'perk:perk1', PERK_IDEAS[1].name, PERK_IDEAS[1].price, now - 3 * 3600000, { status: 'pending' });
   buy('Jackson Lucks', 'perk:perk0', PERK_IDEAS[0].name, PERK_IDEAS[0].price, now - 2 * day, { status: 'approved', decidedBy: 'Asher Mosseri', decidedAt: now - day });
+  buy('Cooper Mlezcko', 'perk:candy-small-candy', 'Small candy', 30, now - 50 * 60000, { status: 'waiting', candy: true, emoji: '🍬' });
+  buy('Sophia Bermudez', 'perk:candy-candy-box', 'Small box of candy', 2000, now - 3 * day, { status: 'handed', candy: true, emoji: '🎁', handedBy: 'Asher Mosseri', handedAt: now - 3 * day + 3600000 });
   buy('Sophia Bermudez', 'extra:banner', 'Shout-out on Today', 40, now - 2 * 3600000, {
     status: 'active',
     until: now + 22 * 3600000,
@@ -2179,9 +2187,11 @@ export const demoStore = {
   },
   async savePerk(id, data, actor) {
     const now = Date.now();
-    state.perks = id
+    // An id that isn't saved yet (a candy item turned on) is added under it, like setDoc.
+    const had = id && (state.perks || []).some((p) => p.id === id);
+    state.perks = had
       ? (state.perks || []).map((p) => (p.id === id ? { ...p, ...data, by: actor.name, updatedAt: now } : p))
-      : [...(state.perks || []), { id: `perk${uid()}`, ...data, by: actor.name, at: now }];
+      : [...(state.perks || []), { id: id || `perk${uid()}`, ...data, by: actor.name, at: now }];
     commit();
   },
   async deletePerk(id) {
@@ -2273,6 +2283,14 @@ export const demoStore = {
       }
       return done({ ok: true, on, changed: !r.same });
     }
+    // The buyer saying they got their candy (functions/market.js candyGot): no coins move.
+    if (fn === 'buy' && data.action === 'candyGot') {
+      const p = (state.purchases || []).find((x) => x.id === data.id) || null;
+      const r = market.candyGotCheck(p, { aliases: [me], now });
+      if (r.error) return note(r.error);
+      if (r.patch) Object.assign(p, r.patch);
+      return done({ ok: true, changed: !r.same });
+    }
     if (coinsOff && (fn === 'buy' || fn === 'joinTournament')) return note('🪙 Jackson coins are off right now.');
     // An overdue loan locks buying (functions/market.js does the same).
     const lock = fn === 'buy' || fn === 'joinTournament' ? loans.lockFor(me, balanceOf) : null;
@@ -2290,9 +2308,12 @@ export const demoStore = {
         purchases: (state.purchases || []).filter((p) => p.item === item),
         text: data.text,
         extra: data.extra === true,
+        owner: 'Asher',
       });
       if (r.error) return note(r.error, r.body);
       state.coins = [...(state.coins || []), { id: `c${uid()}`, ...market.spendEntry(me, item, r.price, r.label, now) }];
+      // Candy: one fewer left (the server does it in the sale's transaction).
+      if (r.stockLeft != null) state.perks = state.perks.map((p) => (p.id === id ? { ...p, stock: r.stockLeft } : p));
       let purchase = null;
       if (r.purchase) {
         purchase = { id: uid(), ...r.purchase };
@@ -2303,9 +2324,13 @@ export const demoStore = {
             {
               id: uid(),
               type: 'market',
-              icon: '🛍️',
+              icon: purchase.candy ? purchase.emoji || '🍬' : '🛍️',
               title: `${me.split(' ')[0]} bought “${purchase.name}”`,
-              body: purchase.status === 'pending' ? 'Approve or decline it in the Market.' : 'Mark it done in the Market once it happens.',
+              body: purchase.candy
+                ? 'Asher hands it over, then taps Handed over in the Market’s Candy shop.'
+                : purchase.status === 'pending'
+                  ? 'Approve or decline it in the Market.'
+                  : 'Mark it done in the Market once it happens.',
               open: 'view:market',
               at: now,
               read: false,
@@ -2349,8 +2374,9 @@ export const demoStore = {
         const p = (state.purchases || []).find((x) => x.id === id);
         const d = market.decideCheck(p, data.status);
         if (d.error) return note(d.error);
-        Object.assign(p, { status: d.status, decidedBy: me, decidedAt: now });
+        Object.assign(p, { status: d.status, decidedBy: me, decidedAt: now }, d.status === 'handed' ? { handedBy: me, handedAt: now } : {});
         if (d.refund) state.coins = [...(state.coins || []), { id: `c${uid()}`, ...market.refundEntry(p.person, p.price, p.name, p.item, now) }];
+        if (d.restock) state.perks = state.perks.map((x) => (`perk:${x.id}` === p.item && x.stock != null ? { ...x, stock: Math.min(1000, x.stock + 1) } : x));
         return done({ ok: true, status: d.status });
       }
       if (action === 'removeBanner') {

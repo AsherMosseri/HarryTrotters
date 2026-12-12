@@ -200,7 +200,8 @@ service cloud.firestore {
     // tournaments happen only on the server, so the app just reads them.
     match /perks/{id} {
       function validPerk(d) {
-        return d.keys().hasOnly(['name', 'desc', 'price', 'stock', 'limit', 'per', 'approval', 'active', 'idea', 'by', 'at', 'updatedAt'])
+        return d.keys().hasOnly(['name', 'desc', 'price', 'stock', 'limit', 'per', 'approval', 'active', 'idea', 'by', 'at', 'updatedAt', 'candy', 'emoji'])
+          && d.get('candy', false) is bool && d.get('emoji', '') is string && d.get('emoji', '').size() <= 16
           && d.name is string && d.name.size() > 0 && d.name.size() <= 60
           && d.get('desc', '') is string && d.get('desc', '').size() <= 200
           && d.price is int && d.price >= 1 && d.price <= 5000
@@ -209,9 +210,15 @@ service cloud.firestore {
           && d.get('per', 'season') in ['season', 'week']
           && d.get('approval', true) is bool && d.get('active', true) is bool;
       }
+      // The candy shop (candy: true) is Asher's alone: he stocks and prices it.
+      function candyOk() {
+        return !request.resource.data.get('candy', false) || isOwner();
+      }
+      function wasCandy() { return resource.data.get('candy', false) == true; }
       allow read: if isMember();
-      allow create, update: if isManager() && validPerk(request.resource.data);
-      allow delete: if isManager();
+      allow create: if isManager() && validPerk(request.resource.data) && candyOk();
+      allow update: if isManager() && validPerk(request.resource.data) && candyOk() && (!wasCandy() || isOwner());
+      allow delete: if isManager() && (!wasCandy() || isOwner());
     }
     match /purchases/{id} {
       allow read: if isMember();

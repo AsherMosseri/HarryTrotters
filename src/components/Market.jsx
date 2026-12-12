@@ -23,6 +23,7 @@ import { PetsShelf } from './PetFamily.jsx';
 import { Icon } from './shell/icons.jsx';
 import ServerButton from './ServerButton.jsx';
 import { useNeedsConnection } from '../connection.js';
+import { CandyShelf, candyOwed } from './CandyShop.jsx';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -31,6 +32,7 @@ import { useNeedsConnection } from '../connection.js';
 
 const SHELVES = [
   ['pets', 'Pets', 'paw'],
+  ['candy', 'Candy', 'gift'],
   ['perks', 'Perks', 'ticket'],
   ['extras', 'Chat extras', 'sparkle'],
   ['games', 'Game entries', 'game'],
@@ -56,7 +58,8 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
   const market = useMarket();
   const [shelf, setShelf] = useLocalStorage('market-shelf', 'pets');
   const isManager = !!actor.admin;
-  const pending = isManager && market ? market.purchases.filter((p) => p.kind === 'perk' && p.status === 'pending').length : 0;
+  const pending = isManager && market ? market.purchases.filter((p) => p.kind === 'perk' && !p.candy && p.status === 'pending').length : 0;
+  const owed = isManager && market ? candyOwed(market.purchases).length : 0;
   // One buy at a time; the server answers with { ok } or a note to show.
   const [busy, setBusy] = useState('');
   const offline = useNeedsConnection();
@@ -89,10 +92,12 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
             <Icon name={icon} size={16} />
             <span className="mk-shelf-label">{label}</span>
             {id === 'perks' && pending > 0 && <span className="mk-dot mono">{pending}</span>}
+            {id === 'candy' && owed > 0 && <span className="mk-dot mono">{owed}</span>}
           </button>
         ))}
       </div>
       {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} onArcadeChat={onOpenArcade} />}
+      {shelf === 'candy' && <CandyShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'perks' && <PerksShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'extras' && <ExtrasShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'games' && <GamesShelf actor={actor} balance={balance} onToast={onToast} onPlay={onPlay} />}
@@ -116,12 +121,13 @@ function PerksShelf({ actor, balance, buy, busy, onToast }) {
   const isManager = !!actor.admin;
   const [editing, setEditing] = useState(null); // a perk, or {} for a new one
   const [ideasOpen, setIdeasOpen] = useState(false);
-  const perks = market.perks.filter((p) => isManager || p.active !== false).sort((a, b) => a.price - b.price);
-  const mineAll = market.purchases.filter((p) => p.kind === 'perk' && p.person === actor.name).sort((a, b) => b.at - a.at);
+  // Candy has its own shelf (CandyShop.jsx).
+  const perks = market.perks.filter((p) => !p.candy && (isManager || p.active !== false)).sort((a, b) => a.price - b.price);
+  const mineAll = market.purchases.filter((p) => p.kind === 'perk' && !p.candy && p.person === actor.name).sort((a, b) => b.at - a.at);
   const requests = market.purchases
-    .filter((p) => p.kind === 'perk' && (p.status === 'pending' || p.status === 'approved'))
+    .filter((p) => p.kind === 'perk' && !p.candy && (p.status === 'pending' || p.status === 'approved'))
     .sort((a, b) => (a.status === b.status ? a.at - b.at : a.status === 'pending' ? -1 : 1));
-  const have = new Set(market.perks.map((p) => p.name.toLowerCase()));
+  const have = new Set(market.perks.filter((p) => !p.candy).map((p) => p.name.toLowerCase()));
   const ideas = PERK_IDEAS.filter((i) => !have.has(i.name.toLowerCase()));
   const decide = async (p, status) => {
     if (status === 'declined' && !(await confirmDialog({ title: `Decline “${p.name}”?`, body: withExact(`${first(p.person)} gets ${coinStyled(p.price)} coins back.`, p.price), okLabel: 'Decline', danger: true })))

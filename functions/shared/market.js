@@ -82,9 +82,56 @@ export function cleanPerk(p) {
     stock,
     limit,
     per: p.per === 'week' ? 'week' : 'season',
-    approval: p.approval !== false,
+    // Candy is handed over by the owner: no OK step, just "waiting" until it is.
+    approval: p.candy ? false : p.approval !== false,
     active: p.active !== false,
+    ...(p.candy && { candy: true, emoji: [...text(p.emoji, 16)].slice(0, 2).join('') || '🍬' }),
   };
+}
+
+// ---------- the candy shop ----------
+// Real candy the owner keeps at the lab. Each item is a perk doc with
+// candy: true and an emoji (perks/candy-<key>). The five below are the
+// starting list: they show to the owner, off, until he turns each on (that
+// saves the doc). stock is what's left right now (null: no limit); the
+// server takes one off in the same transaction as the sale, and puts it back
+// if the owner cancels. A purchase waits ("Waiting for Asher") until it's
+// handed over: the owner taps Handed over, or the buyer taps I got it.
+export const CANDY_SEED = [
+  { key: 'small-candy', name: 'Small candy', emoji: '🍬', price: 30, stock: null },
+  { key: 'small-chocolate', name: 'Small chocolate', emoji: '🍫', price: 50, stock: null },
+  { key: 'medium-candy', name: 'Medium candy', emoji: '🍭', price: 80, stock: null },
+  { key: 'medium-chocolate', name: 'Medium chocolate', emoji: '🍫', price: 120, stock: null },
+  { key: 'candy-box', name: 'Small box of candy', emoji: '🎁', price: 2000, stock: 3 },
+];
+export const candyId = (key) => `candy-${key}`;
+// The shelf: saved candy docs, then the starting items not saved yet (off,
+// seed: true), cheapest first.
+export function candyShelf(perks = []) {
+  const saved = perks.filter((p) => p.candy && !p.deleted);
+  const ids = new Set(saved.map((p) => p.id));
+  const seeds = CANDY_SEED.filter((c) => !ids.has(candyId(c.key))).map(({ key, ...c }) => ({
+    id: candyId(key),
+    ...c,
+    desc: '',
+    limit: null,
+    per: 'season',
+    approval: false,
+    active: false,
+    candy: true,
+    seed: true,
+  }));
+  return [...saved, ...seeds].sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
+}
+export const candyStatus = (s, owner = 'Asher') =>
+  ({ waiting: `Waiting for ${owner}`, handed: 'Handed over', cancelled: 'Cancelled, refunded' })[s] || s;
+// The buyer saying they got it: { patch } (or same: true), or { error }.
+export function candyGotCheck(purchase, { aliases = [], now = Date.now() } = {}) {
+  if (!purchase?.candy) return { error: 'That order is gone.' };
+  if (!aliases.includes(purchase.person)) return { error: 'That’s someone else’s candy.' };
+  if (purchase.status === 'handed') return { same: true };
+  if (purchase.status !== 'waiting') return { error: 'That order was cancelled.' };
+  return { patch: { status: 'handed', handedBy: purchase.person, handedAt: now, got: true } };
 }
 
 // The purchases that still count against stock and limits (not declined).
@@ -115,9 +162,11 @@ export function buyCheck(item, ctx) {
 
   if (kind === 'perk') {
     const p = ctx.perk;
-    if (!p || p.active === false || p.deleted) return { error: 'That perk isn’t for sale right now.' };
+    if (!p || p.active === false || p.deleted) return { error: p?.candy ? 'That candy isn’t for sale right now.' : 'That perk isn’t for sale right now.' };
+    // Candy: stock is what's left now (the server takes one off with the sale).
+    if (p.candy && p.stock != null && p.stock <= 0) return { error: `Out of stock: ask ${ctx.owner || 'Asher'} to restock.` };
     const sold = (ctx.purchases || []).filter(counts).length;
-    if (p.stock != null && sold >= p.stock) return { error: 'Sold out.', body: 'Team management can add more.' };
+    if (!p.candy && p.stock != null && sold >= p.stock) return { error: 'Sold out.', body: 'Team management can add more.' };
     if (p.limit != null) {
       const from = p.per === 'week' ? weekFrom(now) : 0;
       const had = mine.filter((x) => counts(x) && x.at >= from).length;
@@ -137,9 +186,11 @@ export function buyCheck(item, ctx) {
           name: p.name,
           price: p.price,
           person: me,
-          status: p.approval === false ? 'approved' : 'pending',
+          status: p.candy ? 'waiting' : p.approval === false ? 'approved' : 'pending',
           at: now,
+          ...(p.candy && { candy: true, emoji: p.emoji || '🍬' }),
         },
+        ...(p.candy && p.stock != null && { stockLeft: p.stock - 1 }),
       }
     );
   }
@@ -203,6 +254,12 @@ export const refundEntry = (person, amount, label, item, now) => ({
 // Team management moving a perk purchase along: the new status, or { error }.
 export function decideCheck(purchase, status) {
   if (!purchase || purchase.kind !== 'perk') return { error: 'That purchase is gone.' };
+  // Candy: handed over, or cancelled (coins back, and one back in stock).
+  if (purchase.candy) {
+    if (!['handed', 'cancelled'].includes(status)) return { error: 'Unknown choice.' };
+    if (purchase.status !== 'waiting') return { error: `It’s already ${candyStatus(purchase.status).toLowerCase()}.` };
+    return { status, refund: status === 'cancelled', restock: status === 'cancelled' };
+  }
   const from = purchase.status;
   const ok = { approved: ['pending'], declined: ['pending', 'approved'], redeemed: ['pending', 'approved'] }[status];
   if (!ok) return { error: 'Unknown choice.' };
