@@ -352,6 +352,10 @@ service cloud.firestore {
     // Coin seasons (functions/coinSeason.js): each finished season's hall of
     // fame, read by the team; the weekly casino board's posts (functions/weekly.js)
     // and goals (functions/goals.js): written by the server only.
+    // Server-only caches (the owner's Usage summary, functions/usage.js): nobody reads them from the app.
+    match /serverCache/{id} {
+      allow read, write: if false;
+    }
     match /coinSeasons/{id} {
       allow read: if isMember();
       allow write: if false;

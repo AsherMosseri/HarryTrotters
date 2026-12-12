@@ -83,6 +83,7 @@ import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
 import { coinSeasonFunctions } from './coinSeason.js';
+import { usageFunctions } from './usage.js';
 import { weeklyFunctions } from './weekly.js';
 
 // Functions run next to the database. The deploy workflow writes location.json
@@ -1428,6 +1429,9 @@ export const { coinSeason } = coinSeasonFunctions({
     coinCache = { at: 0, data: null };
   },
 });
+
+// The owner's Usage page (functions/usage.js).
+export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
 
 // The weekly casino board's Monday post (functions/weekly.js).
 const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE });

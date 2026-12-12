@@ -25,6 +25,7 @@ import { skipReason as moveSkip } from '../../functions/shared/moveArcade.js';
 import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
+import { buildUsage } from '../../functions/shared/usage.js';
 import * as loanRules from '../../functions/shared/loans.js';
 import { AWARD_CAPS, betTooBig, stakeOf, breakdown, capWin, ceilingNote, ceilingRoom, coinSettings, giftEntry, overCeiling, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight } from '../../functions/shared/coins.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
@@ -3124,6 +3125,25 @@ export const demoStore = {
   },
   subscribeBank(cb) {
     return listen(() => cb({ ...(state.bank || {}) }));
+  },
+  // The owner's Usage page (functions/usage.js): the same summary from the
+  // demo's own data. Owner only, like the server.
+  async usage(req, actor) {
+    if (!(actor?.admin && actor.name === 'Asher Mosseri')) throw Object.assign(new Error('Only the owner can see this.'), { code: 'permission-denied' });
+    const now = Date.now();
+    const events = [];
+    for (const [conv, list] of Object.entries(state.chat || {}))
+      for (const m of list || []) events.push({ name: m.by, feature: conv === 'arcade' ? 'arcade' : 'chat', at: Number(m.at) });
+    for (const key of Object.keys(state.labTouches || {})) {
+      const day = key.slice(0, 10);
+      const who = demoNames().find((n) => `${day}_${personId(n)}` === key);
+      if (who) events.push({ name: who, feature: 'tasks', day });
+    }
+    for (const x of state.shifts || []) events.push({ name: x.person, feature: 'shifts', at: Number(x.start) });
+    for (const x of state.labLogs || []) events.push({ name: x.person, feature: 'lablogs', day: x.day });
+    for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
+    for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
+    return { ok: true, at: now, cached: false, usage: buildUsage(events, { now, people: demoNames() }) };
   },
   // The coin season and the hall of fame (functions/coinSeason.js), run here.
   subscribeCoinSeason(cb) {

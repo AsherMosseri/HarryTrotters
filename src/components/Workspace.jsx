@@ -114,6 +114,7 @@ import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, overrideEntry, teamActivity } from '../../functions/shared/activity.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
+import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
 import { RequestForms } from './RequestForms.jsx';
 import { CoinFormatSetting } from './CoinNum.jsx';
@@ -2369,6 +2370,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Asher's shutdown switch (Shutdown.jsx) and the replies people send him.
   const [shutdownPage, setShutdownPage] = useState(false);
   const [controlsPage, setControlsPage] = useState(false);
+  const [usagePage, setUsagePage] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   // Asher asked to reset my password (answered in ResetGate).
@@ -2957,6 +2959,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           </button>
         )}
         {isOwner && <button onClick={go('controls', () => setControlsPage(true))}>Controls</button>}
+        {isOwner && store.usage && <button onClick={go('usage', () => setUsagePage(true))}>Usage</button>}
       </div>
       <button
         className="link-btn me-switch"
@@ -4052,6 +4055,15 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 goBack('appearance');
               }}
             />}
+          {usagePage && isOwner && (
+            <UsagePage
+              load={(req) => store.usage(req, actor)}
+              onClose={() => {
+                setUsagePage(false);
+                goBack('usage');
+              }}
+            />
+          )}
           {controlsPage && isOwner && (
             <ControlsPage
               doc={{ ...controlsDoc, tabsOff: hiddenTabs }}

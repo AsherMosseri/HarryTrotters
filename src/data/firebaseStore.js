@@ -1858,6 +1858,10 @@ export const firebaseStore = {
   async coinSeason(req) {
     return (await callable('coinSeason')(req)).data;
   },
+  // The owner's Usage page (functions/usage.js): { ok, at, usage }.
+  async usage(req = {}) {
+    return (await callable('usage')(req)).data;
+  },
   subscribeLottery(cb) {
     return onSnapshot(
       doc(db, 'lottery', 'current'),
