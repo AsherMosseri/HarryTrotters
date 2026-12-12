@@ -2656,7 +2656,7 @@ async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
       if (secret.exists) {
         const fee = secret.get('fee') || 0;
         const money = fee
-          ? (secret.get('entrants') || []).map((n) => ({ name: data.rename(n), delta: fee, entry: { game: 'tourney', icon: tourney.ICON, label: 'Tournament: card deleted, fee back', shown: 0 } }))
+          ? (secret.get('entrants') || []).map((n) => ({ name: data.rename(n), delta: fee, entry: { icon: tourney.ICON, label: 'Tournament: card deleted, fee back', shown: 0 } }))
           : [];
         if (money.length) await payOut(tx, money, {}, now, { game: 'tourney', id, conv: ARCADE }, data);
         tx.delete(secretRef);

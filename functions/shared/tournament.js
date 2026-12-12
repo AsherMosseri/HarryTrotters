@@ -77,8 +77,9 @@ export function create(input, { by, now, id }) {
 }
 
 const bump = (t) => ({ ...t, n: (t.n || 0) + 1 });
-// A fee given back: the line that replaces "held" in their coin history.
-const feeBack = (t, name, why) => ({ name, delta: t.fee, entry: { game: 'tourney', icon: ICON, label: `Tournament ${t.name}: ${why}`, shown: 0 } });
+// A fee given back: the line that replaces "held" in their coin history (not a
+// game result, so it doesn't count on the weekly board).
+const feeBack = (t, name, why) => ({ name, delta: t.fee, entry: { icon: ICON, label: `Tournament ${t.name}: ${why}`, shown: 0 } });
 
 // Signing up (the fee goes into the pot): { error } or { t, money }.
 export function join(t, me, { balance = 0, now }) {
