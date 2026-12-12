@@ -10,6 +10,7 @@
    just inside the hole's edge (so it never spills onto a bar). */
 .tour-dim { position: fixed; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .tour-dim path { fill: rgb(8 10 20 / 58%); }
+.tour-dim .tour-fill { opacity: 0; }
 .tour-dim .tour-ring { fill: none; stroke: color-mix(in srgb, var(--accent) 85%, #fff); stroke-width: 2; }
 /* Try it: a soft pulse around the spotlight. */
 .tour-pulse { position: fixed; pointer-events: none; border-radius: 12px; }
@@ -24,13 +25,19 @@
   position: fixed; top: 0; left: 0; pointer-events: auto; box-sizing: border-box; width: min(360px, calc(100vw - 32px));
   background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
   box-shadow: var(--shadow-lg); padding: 14px 16px 10px; outline: none; will-change: transform;
+  display: flex; flex-direction: column; overflow: hidden; transition: opacity 0.2s ease;
 }
+/* While it grows or shrinks, the words stay by the edge the card is held by. */
+.tour-card.anchor-bottom { justify-content: flex-end; }
+.tour-card > .tour-body { flex: none; }
+/* The first stop's card fades in once it's ready, words and all. */
+.tour-card.intro { opacity: 0; pointer-events: none; }
 .tour[data-phone] .tour-card { width: calc(100vw - 24px); }
 .tour-card:focus-visible { box-shadow: var(--shadow-lg), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
 .tour-body { display: flex; flex-direction: column; gap: 6px; transition: opacity 0.14s ease; }
-.tour-card.faded .tour-body { opacity: 0.35; }
-.tour-card.swapping .tour-body { opacity: 0; transition: none; }
-.tour-card.moving:not(.faded):not(.swapping) .tour-body { transition-duration: 0.22s; transition-delay: 0.04s; }
+.tour-card.faded .tour-body { opacity: 0.45; }
+.tour-card.swapping .tour-body { opacity: 0.45; transition: none; }
+.tour-card.moving:not(.faded):not(.swapping) .tour-body { transition-duration: 0.24s; }
 .tour-top { display: flex; align-items: center; gap: 8px; min-height: 18px; }
 .tour-dots { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .tour-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--border); transition: background 0.25s ease, width 0.25s ease; }
@@ -46,8 +53,7 @@
 .tour-actions .btn.primary { min-width: 76px; }
 .tour-actions .btn[aria-disabled='true'] { cursor: default; }
 .tour-skip { color: var(--muted); padding: 0 6px 0 0; min-height: 44px; font-weight: 600; white-space: nowrap; }
-.tour-getting { color: var(--muted); font-size: 14px; opacity: 0; animation: tour-show 0.2s ease 0.5s forwards; }
-@keyframes tour-show { to { opacity: 1; } }
+.tour-getting { color: var(--muted); font-size: 14px; }
 .tour-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The finish moment. */
@@ -107,8 +113,8 @@
   :root:not([data-motion='on']) .tour,
   :root:not([data-motion='on']) .tour-welcome,
   :root:not([data-motion='on']) .tw-tile,
-  :root:not([data-motion='on']) .tour-finish-pop,
-  :root:not([data-motion='on']) .tour-getting { animation: none; opacity: 1; }
+  :root:not([data-motion='on']) .tour-finish-pop { animation: none; opacity: 1; }
+  :root:not([data-motion='on']) .tour-card { transition: none; }
   :root:not([data-motion='on']) .tour.closing,
   :root:not([data-motion='on']) .tour-body,
   :root:not([data-motion='on']) .tour-dots i { transition: none; }

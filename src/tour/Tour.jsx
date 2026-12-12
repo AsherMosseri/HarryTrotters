@@ -24,7 +24,7 @@ const FALLBACK_MS = 700; // a step's later targets wait this long for the first
 const PAD = 6; // room around the element inside the spotlight
 const AIR = 8; // room between the spotlight and any bar or the card
 const MOVE_MS = 300; // the spotlight, card and scroll moving to a step
-const CLOSE_MS = 180; // the spotlight closing when the screen changes
+const CLOSE_MS = 140; // the spotlight fading shut when the screen changes
 const FADE_MS = 140; // the card's words fading out
 const OUT_MS = 200; // the dim fading away at the end
 const FINISH_MS = 2600; // the finish card, before it closes by itself
@@ -229,6 +229,7 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
   const tourEl = useRef(null);
   const dimPath = useRef(null);
   const ringPath = useRef(null);
+  const fillPath = useRef(null);
   const pulse = useRef(null);
   const probe = useRef(null);
   const blockEls = useRef([]);
@@ -237,24 +238,48 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
   const placed = useRef(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   const skippedRef = useRef(skipped);
   skippedRef.current = skipped;
   // What's painted now, and what the engine knows about the step on screen.
-  const eng = useRef({ hole: null, card: null, cardH: 0, place: null, m: null, raf: 0, finishDone: null });
+  // fill: how far the spotlight has faded shut (1: all dim). boxH: the card's
+  // height while it changes (null: its own height).
+  const eng = useRef({ hole: null, card: null, fill: 1, boxH: null, cardH: 0, place: null, m: null, raf: 0, finishDone: null });
+  const [intro, setIntro] = useState(true); // the card stays out of sight until the first stop is ready
+  const [slow, setSlow] = useState(false); // …unless that takes a while
+  const fresh = intro && !slow; // the first stop's card fades in, in place
+  const freshRef = useRef(fresh);
+  freshRef.current = fresh;
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
 
   // ---------- painting (straight to the elements, no React render per frame) ----------
-  const paint = useCallback((hole, cardXY, { open = false, tapThrough = false } = {}) => {
+  const paint = useCallback((hole, cardXY, { open = false, tapThrough = false, fill = 0, boxH = null } = {}) => {
     const e = eng.current;
     e.hole = hole;
     e.card = cardXY;
-    const cut = hole && hole.width > 0.5 && hole.height > 0.5 ? roundRect(hole) : '';
+    e.fill = hole ? fill : 1;
+    e.boxH = boxH;
+    // The spotlight fades shut by filling the hole with the same dim (no
+    // shrinking sliver), and fades open the same way.
+    const cut = hole && hole.width > 0.5 && hole.height > 0.5 && e.fill < 0.999 ? roundRect(hole) : '';
     dimPath.current?.setAttribute('d', `M-50 -50H20000V20000H-50Z${cut}`);
+    if (fillPath.current) {
+      fillPath.current.setAttribute('d', cut && e.fill > 0.001 ? cut : '');
+      fillPath.current.style.opacity = String(e.fill);
+    }
     if (ringPath.current) {
       ringPath.current.setAttribute('d', cut ? roundRect(hole, 1) : '');
-      ringPath.current.style.opacity = cut ? String(Math.min(1, Math.min(hole.width, hole.height) / 20)) : '0';
+      ringPath.current.style.opacity = cut ? String((1 - e.fill) * Math.min(1, Math.min(hole.width, hole.height) / 20)) : '0';
     }
-    if (card.current && cardXY) card.current.style.transform = `translate3d(${Math.round(cardXY.x * 2) / 2}px, ${Math.round(cardXY.y * 2) / 2}px, 0)`;
     const px = (v) => `${Math.round(v * 10) / 10}px`;
+    if (card.current && cardXY) {
+      card.current.style.transform = `translate3d(${Math.round(cardXY.x * 2) / 2}px, ${Math.round(cardXY.y * 2) / 2}px, 0)`;
+      card.current.style.height = boxH == null ? '' : px(boxH);
+    }
     if (tourEl.current) {
       if (open && hole) tourEl.current.dataset.hole = [hole.top, hole.left, hole.width, hole.height].map((v) => Math.round(v * 10) / 10).join(',');
       else delete tourEl.current.dataset.hole;
@@ -282,16 +307,23 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
 
   // One animation for everything: spotlight, card and scroll boxes.
   const tween = useCallback(
-    (toHole, toCard, { ms = MOVE_MS, scrolls = [] } = {}) =>
+    // to: { hole, card: {x, y}, fill (0 open … 1 shut), h (the card's height to grow or shrink to) }
+    (to, { ms = MOVE_MS, scrolls = [] } = {}) =>
       new Promise((done) => {
         const e = eng.current;
         cancelAnimationFrame(e.raf);
-        const fromHole = e.hole;
+        const toHole = to.hole;
+        const toCard = to.card || e.card;
+        const toFill = to.fill ?? 0;
+        const fromHole = e.hole || toHole;
         const fromCard = e.card || toCard;
+        const fromFill = e.hole ? e.fill : 1;
+        const fromH = e.boxH;
+        const growH = fromH != null && to.h != null && Math.abs(fromH - to.h) >= 1;
         const from = scrolls.map((s) => s.el[s.prop]);
         const finish = () => {
           scrolls.forEach((s) => (s.el[s.prop] = s.to));
-          paint(toHole, toCard);
+          paint(toHole, toCard, { fill: toFill });
           done();
         };
         if (reduced() || ms <= 0) return finish();
@@ -301,7 +333,7 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
           if (p >= 1) return finish();
           const k = easeInOut(p);
           scrolls.forEach((s, i) => (s.el[s.prop] = mix(from[i], s.to, k)));
-          paint(mixHole(fromHole, toHole, k), { x: mix(fromCard.x, toCard.x, k), y: mix(fromCard.y, toCard.y, k) });
+          paint(mixHole(fromHole, toHole, k), { x: mix(fromCard.x, toCard.x, k), y: mix(fromCard.y, toCard.y, k) }, { fill: mix(fromFill, toFill, k), boxH: growH ? mix(fromH, to.h, k) : null });
           e.raf = requestAnimationFrame(step);
         };
         e.raf = requestAnimationFrame(step);
@@ -320,21 +352,28 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
         ok({ w: card.current?.offsetWidth || 340, h: card.current?.offsetHeight || 180 });
       }, 300);
     });
+  // New words go in at once (no empty card); the box keeps its old height
+  // for now (before it's painted) and the move grows or shrinks it.
   useLayoutEffect(() => {
     if ((phase === 'placing' || phase === 'finish') && placed.current && card.current) {
       const ok = placed.current;
       placed.current = null;
-      ok({ w: card.current.offsetWidth, h: card.current.offsetHeight });
+      const c = card.current;
+      c.style.height = '';
+      const size = { w: c.offsetWidth, h: c.offsetHeight };
+      const e = eng.current;
+      if (e.lockH && !fresh) {
+        c.style.height = `${e.lockH}px`;
+        e.boxH = e.lockH;
+      } else e.boxH = null;
+      ok(size);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, shown]);
-  // A card that changes height keeps its anchored edge still (a card at the
-  // bottom keeps its bottom), so new words never push it off the screen.
-  const keepEdge = (before, after) => {
-    const e = eng.current;
-    const p = e.place;
-    const bottomAnchored = p ? p.dock === 'bottom' || p.side === 'above' || p.side === 'over' : true;
-    if (e.card && bottomAnchored) e.card = { x: e.card.x, y: e.card.y + before - after };
-  };
+  // Whether the card is held by its bottom edge (docked at the bottom, or
+  // above its element): its words line up with that edge while it resizes.
+  const bottomHeld = (p) => (p ? p.dock === 'bottom' || p.side === 'above' || p.side === 'over' : phone);
+  const [anchor, setAnchor] = useState('');
 
   // ---------- closing ----------
   const close = useCallback(
@@ -347,15 +386,16 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
       setTries(false);
       if (reason === 'done') {
         // A small finish moment, with their own screen put back under the dim.
-        const before = card.current?.offsetHeight || eng.current.cardH;
+        eng.current.lockH = card.current?.offsetHeight || eng.current.cardH;
+        setAnchor('');
         const sizeP = cardSize();
         setFinished(true);
         setPhase('finish');
         const size = await sizeP;
         onRestore?.();
-        keepEdge(before, size.h);
         const scr = screenBox(probe.current);
-        await tween(null, { x: scr.left + (scr.w - size.w) / 2, y: scr.top + (scr.h - size.h) / 2 });
+        const e = eng.current;
+        await tween({ hole: e.hole, fill: 1, card: { x: scr.left + (scr.w - size.w) / 2, y: scr.top + (scr.h - size.h) / 2 }, h: size.h });
         await new Promise((ok) => {
           const t = setTimeout(ok, FINISH_MS);
           eng.current.finishDone = () => {
@@ -396,6 +436,13 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
       const e = eng.current;
       const prev = target.current;
       const prevRect = prev?.isConnected ? prev.getBoundingClientRect() : null;
+      // Off to another screen: the spotlight fades shut first, so the new
+      // screen never shows through the old spot.
+      const before = steps[shownRef.current];
+      if (e.hole && e.fill < 0.999 && before && before.view !== step.view) {
+        await tween({ hole: e.hole, card: e.card, fill: 1 }, { ms: CLOSE_MS });
+        if (!alive()) return;
+      }
       try {
         await nav?.(step.view);
       } catch {
@@ -406,10 +453,10 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
       if (!alive()) return;
       // The screen changed under the old spotlight: close it while the new
       // one gets ready (on the same screen it stays, and glides over).
-      if (e.hole && e.hole.width > 0) {
+      if (e.hole && e.fill < 0.999) {
         const r = prev?.isConnected ? prev.getBoundingClientRect() : null;
         const gone = !r || !prevRect || !visible(prev) || !onTop(prev, r) || Math.abs(r.top - prevRect.top) > 2 || Math.abs(r.left - prevRect.left) > 2;
-        if (gone) await tween(closedAt(e.hole), e.card, { ms: CLOSE_MS });
+        if (gone) await tween({ hole: e.hole, card: e.card, fill: 1 }, { ms: CLOSE_MS });
         if (!alive()) return;
       }
       const t0 = Date.now();
@@ -433,8 +480,9 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
       if (!visible(el)) el = findTarget(step, Infinity) || el;
       if (prev && prev !== el) delete prev.dataset.tourOn;
       target.current = el;
-      // New words on the card (still faded), then its size.
-      const before = card.current?.offsetHeight || e.cardH;
+      // New words on the card, then its size.
+      e.lockH = card.current?.offsetHeight || e.cardH;
+      setAnchor(bottomHeld(e.place) ? 'bottom' : 'top');
       const sizeP = cardSize();
       setShown(at);
       setPhase('placing');
@@ -458,13 +506,21 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
         ...m.scrollX.map((p, i) => ({ el: p, prop: 'scrollLeft', to: p.scrollLeft + plan.scrollX[i] })),
       ].filter((s) => Math.abs(s.to - s.el[s.prop]) >= 1);
       const toHole = holeOf({ top: plan.rect.top + PAD, left: plan.rect.left + PAD, width: plan.rect.width - PAD * 2, height: plan.rect.height - PAD * 2 }, area);
-      keepEdge(before, size.h);
-      // The spotlight grows out of the element when it was closed.
-      if (!e.hole || e.hole.width === 0) e.hole = closedAt(toHole);
+      // A shut spotlight fades open on the element, following it as it scrolls.
+      if (!e.hole || e.fill >= 0.999) {
+        e.hole = holeOf(el.getBoundingClientRect(), area) || toHole;
+        e.fill = 1;
+      }
+      // The first stop: the card fades in where it belongs, words and all.
+      if (freshRef.current) {
+        e.card = { x: plan.place.left, y: plan.place.top };
+        e.boxH = null;
+      }
       e.place = plan.place;
       e.cardH = size.h;
+      setIntro(false);
       setPhase('moving');
-      await tween(toHole, { x: plan.place.left, y: plan.place.top }, { scrolls });
+      await tween({ hole: toHole, card: { x: plan.place.left, y: plan.place.top }, fill: 0, h: size.h }, { scrolls });
       if (!alive()) return;
       // Snap to where it really is.
       e.m = m;
@@ -619,14 +675,15 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
 
   const step = shown >= 0 ? steps[shown] : null;
   const ready = phase === 'shown';
-  // Moving on: the old words stay, dimmed, while the next screen gets ready
-  // (never an empty card); the new words come in as the card moves.
+  // Moving on: the old words stay, dimmed, while the next screen gets ready;
+  // the new words go in at once, still dimmed, and brighten as the card
+  // moves. The card is never empty.
   const faded = phase === 'finding';
   const swapping = phase === 'placing';
   const dots = dotsFor(count, shown, skipped);
   const last = shown >= 0 && nextStep(count, shown, 1, skipped) < 0;
   const first = shown >= 0 && nextStep(count, shown, -1, skipped) < 0;
-  const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', swapping ? 'swapping' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '']
+  const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', swapping ? 'swapping' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '', fresh ? 'intro' : '', anchor === 'bottom' ? 'anchor-bottom' : '']
     .filter(Boolean)
     .join(' ');
   return (
@@ -635,6 +692,7 @@ export default function Tour({ steps, nav, onEnd, onRestore, phone = false, labe
         <div className="tour-probe" ref={probe} aria-hidden="true" />
         <svg className="tour-dim" aria-hidden="true" focusable="false">
           <path ref={dimPath} fillRule="evenodd" d="M-50 -50H20000V20000H-50Z" />
+          <path ref={fillPath} className="tour-fill" d="" />
           <path ref={ringPath} className="tour-ring" d="" />
         </svg>
         {[0, 1, 2, 3, 4].map((i) => (

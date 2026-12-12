@@ -196,6 +196,32 @@ const watchMoves = (context) =>
       requestAnimationFrame(after);
     };
     new MutationObserver(look).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-step'], childList: true });
+    // Every frame while the tour is up: is the card on screen with no words
+    // to read (blank, or its words faded below 30%)? Is the spotlight a
+    // thin sliver?
+    window.__tourFrames = { seen: 0, blank: [], sliver: [] };
+    const frame = () => {
+      const c = document.querySelector('.tour-card');
+      if (c) {
+        const f = window.__tourFrames;
+        f.seen++;
+        const tour = c.closest('.tour');
+        const cardOp = Number(getComputedStyle(c).opacity) * Number(getComputedStyle(tour).opacity);
+        if (cardOp > 0.05) {
+          const body = c.querySelector('.tour-body');
+          const text = body ? body.innerText.trim() : '';
+          const bodyOp = body ? Number(getComputedStyle(body).opacity) : 0;
+          if (!text || bodyOp < 0.3) f.blank.push(`${tour.dataset.step || c.className.split(' ').slice(1, 4).join('.')} text "${text.slice(0, 16)}" at ${bodyOp.toFixed(2)}`);
+        }
+        const ring = document.querySelector('.tour-ring');
+        if (ring && (ring.getAttribute('d') || '').length > 10 && Number(ring.style.opacity || 1) > 0.1) {
+          const b = ring.getBBox();
+          if (b.width < 16 || b.height < 16) f.sliver.push(`${Math.round(b.width)}x${Math.round(b.height)}`);
+        }
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   });
 
 // Walks the tour from the card on screen to its end, a screenshot per step,
@@ -283,6 +309,15 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
     clicked = Date.now();
   }
   console.log(`  ${run.name} ${tag}: ms from tap to the next step showing: ${waits.join(' ')}`);
+  // The card was never on screen without words, and the spotlight never a sliver.
+  const frames = await page.evaluate(() => {
+    const f = window.__tourFrames;
+    const out = { seen: f.seen, blank: f.blank.splice(0), sliver: f.sliver.splice(0) };
+    f.seen = 0;
+    return out;
+  });
+  check(frames.seen > 50 && !frames.blank.length, `${run.name} ${tag}: the card always has words on it (${frames.seen} frames looked at${frames.blank.length ? `; ${frames.blank.length} without: ${[...new Set(frames.blank)].slice(0, 4).join(' | ')}` : ''})`);
+  check(!frames.sliver.length, `${run.name} ${tag}: the spotlight is never a thin sliver${frames.sliver.length ? ` (${frames.sliver.length} frames: ${frames.sliver.slice(0, 5).join(' ')})` : ''}`);
   // Nothing was shown while it was still moving.
   const moves = await page.evaluate(() => window.__tourMoves.splice(0));
   const moving = moves.filter((m) => m.missing || m.moved > 1);
