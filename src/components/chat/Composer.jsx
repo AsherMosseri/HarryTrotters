@@ -72,6 +72,10 @@ export default function Composer({
   useCommand,
   // Coins and games live in #arcade (3.2): opens it, the command in its draft.
   onGoArcade,
+  // 4.0: "+", the box and a camera button (Send shows once there's something
+  // to send); autoFocus: the box is ready when the conversation opens.
+  v4 = false,
+  autoFocus = false,
 }) {
   const people = usePeople();
   // Asher's Controls: features switched off don't show up here at all.
@@ -94,6 +98,13 @@ export default function Composer({
   const [formatBar, setFormatBar] = useState(false);
   const [emojiReady, setEmojiReady] = useState(!!emojiList());
   const box = useRef(null);
+  // 4.0: ready to type when the conversation opens from the list or a
+  // notification. (On an iPhone the keyboard only opens if the tap that got
+  // here focused a text box: the list does that, ChatHome.jsx.)
+  useEffect(() => {
+    if (autoFocus) box.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const fileInput = useRef(null);
   const anyFileInput = useRef(null);
   const [upload, setUpload] = useState(null); // { name, progress }
@@ -488,7 +499,7 @@ export default function Composer({
   const toArcade = cmdHint && conv !== 'arcade' ? arcadeNote(parseCommand(text), conv, roster) : null;
 
   return (
-    <div className="composer">
+    <div className={`composer${v4 ? ` composer4${text.trim() || photo || editing ? ' has-text' : ''}` : ''}`}>
       {(replyTo || editing) && (
         <div className="composer-context">
           {editing ? (
@@ -664,7 +675,7 @@ export default function Composer({
             {/* Phones: one ＋ button with a menu; wider screens show the buttons. */}
             <button
               ref={moreBtn}
-              className="icon-btn show-phone"
+              className={`icon-btn${v4 ? ' c4-plus' : ' show-phone'}`}
               onClick={() => setPanel(panel === 'more' ? null : 'more')}
               aria-label="Add"
               title="Add"
@@ -697,9 +708,14 @@ export default function Composer({
                 <button onClick={() => setPanel('emoji')}>
                   <Icon name="smile" /> Emoji
                 </button>
+                {v4 && feat('formatting') && (
+                  <button onClick={() => (setPanel(null), setFormatBar(!formatBar))}>
+                    <span className="aa">Aa</span> {formatBar ? 'Hide text formatting' : 'Text formatting'}
+                  </button>
+                )}
               </div>
             )}
-            {feat('photos') && (
+            {!v4 && feat('photos') && (
               <button
                 className="icon-btn hide-phone"
                 onClick={() => fileInput.current?.click()}
@@ -709,7 +725,7 @@ export default function Composer({
                 <Icon name="camera" />
               </button>
             )}
-            {feat('gifs') && (
+            {!v4 && feat('gifs') && (
               <button
                 className="icon-btn gif-btn hide-phone"
                 onClick={() => setPanel(panel === 'gif' ? null : 'gif')}
@@ -719,12 +735,12 @@ export default function Composer({
                 GIF
               </button>
             )}
-            {feat('polls') && (
+            {!v4 && feat('polls') && (
               <button className="icon-btn hide-phone" onClick={() => setPanel('poll')} aria-label="Make a poll" title="Poll">
                 <Icon name="poll" />
               </button>
             )}
-            {feat('files') && (
+            {!v4 && feat('files') && (
               <button
                 className="icon-btn hide-phone"
                 onClick={() => anyFileInput.current?.click()}
@@ -734,7 +750,7 @@ export default function Composer({
                 <Icon name="clip" />
               </button>
             )}
-            {feat('stickers') && (
+            {!v4 && feat('stickers') && (
               <button
                 className="icon-btn hide-phone"
                 onClick={() => setPanel(panel === 'sticker' ? null : 'sticker')}
@@ -830,7 +846,7 @@ export default function Composer({
           placeholder={`Message ${label}`}
           title="/ for commands, @ to mention, # to link a task, : for emoji"
         />
-        {feat('formatting') && (
+        {!v4 && feat('formatting') && (
           <button
             className={`icon-btn${formatBar ? ' on' : ''}`}
             onClick={() => setFormatBar(!formatBar)}
@@ -848,7 +864,12 @@ export default function Composer({
         >
           <Icon name="smile" />
         </button>
-        <button className="btn primary" onClick={send} disabled={sending || (!text.trim() && !photo) || !!toArcade}>
+        {v4 && !editing && feat('photos') && (
+          <button className="icon-btn c4-camera" onClick={() => fileInput.current?.click()} aria-label="Add a photo" title="Add a photo">
+            <Icon name="camera" />
+          </button>
+        )}
+        <button className={`btn primary${v4 ? ' c4-send' : ''}`} onClick={send} disabled={sending || (!text.trim() && !photo) || !!toArcade}>
           {editing ? 'Save' : sending ? '…' : 'Send'}
         </button>
       </div>

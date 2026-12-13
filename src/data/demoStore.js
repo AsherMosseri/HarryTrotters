@@ -944,6 +944,51 @@ if (!state.joinSeeded) {
   state.joinSeeded = 1;
 }
 
+// 4.0's chat list: #arcade busy with 12 new messages (one folded row),
+// channels nobody has posted in for over a week (Quiet channels), a mention
+// for Cooper, and some unread to start with (the read marks every demo
+// person shares here; the real app keeps them per person).
+if (!state.chat40Seeded) {
+  const now = Date.now();
+  const min = 60000;
+  const line = (minsAgo, by, text, extra = {}) => ({ id: uid(), text, by, byUid: by, at: now - minsAgo * min, mentions: [], taskIds: [], replyTo: null, photo: null, reactions: {}, ...extra });
+  const add = (conv, msgs) => {
+    state.chat = { ...(state.chat || {}), [conv]: [...((state.chat || {})[conv] || []), ...msgs].sort((a, b) => a.at - b.at) };
+  };
+  add('arcade', [
+    line(95, 'Jackson Lucks', 'who’s up for checkers after practice?'),
+    line(93, 'Matthew Kuehl', 'I’m in'),
+    line(90, 'Shrey Kumar', 'me too, winner plays me'),
+    line(84, 'Katarina Jurasic', 'the jackpot is huge today 👀'),
+    line(80, 'Jackson Lucks', 'I bought 3 tickets'),
+    line(72, 'Michael Meidan', 'Parts Empire tonight? we need 4'),
+    line(70, 'Ira Kumar', 'count me in'),
+    line(66, 'Sophia Bermudez', 'same'),
+    line(52, 'Matthew Kuehl', 'gg Jackson 😤'),
+    line(50, 'Jackson Lucks', 'rematch tomorrow'),
+    line(35, 'Shrey Kumar', 'Reversi is way harder than it looks'),
+    line(12, 'Katarina Jurasic', 'starting Parts Empire in 5'),
+  ]);
+  add('parts', [line(12 * 24 * 60, 'Sebastian Tolbert', 'Order list for the season is in the Parts tab')]);
+  add('cad', [line(10 * 24 * 60, 'Shrey Kumar', 'Uploaded the new intake STEP to the drive')]);
+  add('electrical', [line(15 * 24 * 60, 'Matthew Kuehl', 'Rewired the control hub, labels are on every port')]);
+  add('team-management', [line(9 * 24 * 60, 'Sebastian Tolbert', 'Budget sheet is updated through November')]);
+  add('mechanical', [
+    line(8 * 24 * 60, 'Jackson Lucks', 'Lift string replaced'),
+    line(25, 'Sophia Bermudez', '@Cooper Mlezcko can you bring the spare bearings tomorrow?', { mentions: ['Cooper Mlezcko'] }),
+  ]);
+  state.chatReads = {
+    ...(state.chatReads || {}),
+    announcements: now - 60 * min,
+    general: now - 100 * min,
+    programming: now - 30 * min,
+    arcade: now - 2 * 60 * min,
+    mechanical: now - 60 * min,
+    assembly: now - 50 * min,
+  };
+  state.chat40Seeded = 1;
+}
+
 // 3.7: the robot wishlist (functions/shared/wishlist.js): a handful of
 // wishes across the categories, with votes and every status. The servo is
 // linked both ways to the Smart Robot Servo in Parts (ordered).

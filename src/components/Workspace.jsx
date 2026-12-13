@@ -42,6 +42,7 @@ import CatParty from './CatParty.jsx';
 import TrashDialog from './TrashDialog.jsx';
 import RunsView from './RunsView.jsx';
 import ChatView from './ChatView.jsx';
+import { ChatHomePage } from './chat/ChatHome.jsx';
 import Sidebar from './shell/Sidebar.jsx';
 import ConnectionPill, { DemoOfflineSwitch } from './shell/ConnectionPill.jsx';
 import { isOnline, noteFor } from '../connection.js';
@@ -1221,7 +1222,24 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // #parts also shows inside the Parts tab; the conversation on screen is that or the Chat tab's.
   // (Not when the Chat tab is switched off in Controls: chat is hidden everywhere.)
   const partsConv = controls.tabOn('chat') ? convs.channels.find((c) => c.id === 'parts') : null;
-  const shownConv = view === 'chat' ? currentConv : view === 'parts' ? partsConv : null;
+  // 4.0 phones: Chat opens on the list of chats (chat/ChatHome.jsx); a
+  // conversation opens over it, full screen, and Back returns to the list.
+  // Nothing is read while the list is on screen.
+  const [chatHome, setChatHome] = useState(true);
+  const chatListShown = four && phone && view === 'chat' && chatHome;
+  const chatConvFull = four && phone && view === 'chat' && !chatHome;
+  // Arriving in a conversation from the list or a notification: the text box
+  // is ready (focus), or a message from search is shown (jump).
+  const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
+  const shownConv = view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : null;
+  // 4.0's list: each conversation's newest message, while Chat is open.
+  const [lastMsgs, setLastMsgs] = useState({});
+  const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
+  useEffect(() => {
+    if (!lastKeys) return undefined;
+    const stops = lastKeys.split('|').map((key) => store.subscribeChannel(key, 1, (msgs) => setLastMsgs((all) => (all[key] === msgs[0] ? all : { ...all, [key]: msgs[0] || null })), () => {}));
+    return () => stops.forEach((stop) => stop?.());
+  }, [lastKeys, store]);
 
   // Live chat for every channel and my DMs (for unread counts), plus a team DM
   // being viewed. The conversation on screen and #announcements (its required
@@ -1441,6 +1459,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     },
     [profiles, actor.name],
   );
+  // The list's last message for each chat: what Chat's own subscription got,
+  // or a newer one in the conversations the app already follows.
+  const chatLast = useMemo(() => {
+    const out = { ...lastMsgs };
+    for (const [k, list] of Object.entries(chat)) {
+      const m = list?.[list.length - 1];
+      if (m && !(out[k]?.at >= m.at)) out[k] = m;
+    }
+    return out;
+  }, [lastMsgs, chat]);
 
   // Unread chat: other people's messages newer than what you've read (on any
   // device). On first use everything already there counts as read.
@@ -2041,6 +2069,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     }),
     [store, actor, fail, ok, quiet, setFilters, renames, rename, privateDocs],
   );
+  const setNotifyLevel = useCallback((c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } }), [api, actor.name]);
+  // 4.0's chat list: your own folds and hides ({ [conv key]: 'fold' | 'hide' |
+  // 'keep' }), saved on your profile so every device agrees.
+  const chatPrefs = useMemo(() => profiles.get(actor.name)?.chatList || {}, [profiles, actor.name]);
+  const setChatPref = useCallback(
+    (key, v) => api.saveProfile(actor.name, { chatList: { ...(profiles.get(actor.name)?.chatList || {}), [key]: v || '' } }),
+    [api, actor.name, profiles],
+  );
   const apiRef = useRef(api);
   apiRef.current = api;
 
@@ -2417,6 +2453,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       } else if (kind === 'chat') {
         setChatChannel(id);
         setView('chat');
+        // 4.0: straight into the conversation, ready to answer.
+        setChatHome(false);
+        setChatArrive((a) => ({ focus: true, jump: null, n: a.n + 1 }));
       } else if (kind === 'view') setView(id);
       // A wish (its status moved, or a part's "From the wishlist").
       else if (kind === 'wish') {
@@ -3008,9 +3047,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const on = views.map(([v]) => v);
     setView(on.includes(tasksMode) ? tasksMode : on.includes('board') ? 'board' : 'table');
   };
-  const openConv = (key) => {
+  const openConv = (key, arrive = {}) => {
     setChatChannel(key);
     setView('chat');
+    setChatHome(false);
+    setChatArrive((a) => ({ focus: !!arrive.focus, jump: arrive.jump || null, n: a.n + 1 }));
   };
   // Today's "Before the event" card: the tasks page with a filter on (and the table, if asked and on).
   const showTasks = (patch = {}, mode = '') => {
@@ -3041,6 +3082,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const { page, sub } = parseView(v);
     if (page === 'chat' || page === 'games') {
       const key = page === 'games' ? 'arcade' : sub;
+      if (key === 'list') return sidebarOn.includes('chat') && four;
       return sidebarOn.includes('chat') && (!key || allConvs.some((c) => c.key === key));
     }
     return sidebarOn.includes(page);
@@ -3050,7 +3092,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const { page, sub } = parseView(v);
     if (page !== 'games') closeGames();
     if (page === 'chat' || page === 'games') {
-      setChatChannel(page === 'games' ? 'arcade' : sub || chatChannel);
+      // 'chat:list' is 4.0's list of chats (on a phone, the Chat page itself).
+      const list = page === 'chat' && sub === 'list';
+      if (!list) setChatChannel(page === 'games' ? 'arcade' : sub || chatChannel);
+      setChatHome(list);
       setView('chat');
       if (page === 'games') openGames();
     } else {
@@ -3073,7 +3118,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     } catch {
       /* storage unavailable */
     }
-    tourBack.current = { view, chat: chatChannel, shelf, from, top: scrollRef.current?.scrollTop || 0, tasksTab };
+    tourBack.current = { view, chat: chatChannel, chatHome, shelf, from, top: scrollRef.current?.scrollTop || 0, tasksTab };
     setShowHelp(false);
     setShowLog(false);
     setPhoneSheet(null);
@@ -3090,6 +3135,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     if (!back) return;
     setMarketShelf(back.shelf);
     setChatChannel(back.chat);
+    setChatHome(back.chatHome !== false);
     setView(back.view);
     if (back.tasksTab) setTasksTab(back.tasksTab);
     // …and where it was scrolled to (the tour scrolled the page, and every
@@ -3161,6 +3207,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           currentConv={currentConv}
           unread={unread}
           onOpenConv={openConv}
+          four={four}
           onNewDm={() => {
             setView('chat');
             setChatAsk({ type: 'dm', n: Date.now() });
@@ -3436,7 +3483,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       <AdsProvider value={ads.value}>
         <XpPop />
         <div
-          className={`app${view === 'chat' || view === 'robot' ? ' chat-mode' : ''}${preview ? ' previewing' : ''}`}
+          className={`app${view === 'chat' || view === 'robot' ? ' chat-mode' : ''}${chatConvFull ? ' c4-conv' : ''}${preview ? ' previewing' : ''}`}
           style={takeoverStyle(ads.value.takeover)}
         >
           {preview && <PreviewBar as={preview.as} onExit={onExitPreview} />}
@@ -3448,7 +3495,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           <AppBackdrop theme={activeTheme} />
           {frame(
             <>
-              {phone ? (
+              {phone && !chatConvFull ? (
                 <header className="topbar phone-top">
                   <h1 className="phone-title" onClick={() => controls.isOn('catParty') && view === 'today' && setCat(true)}>
                     {taskView
@@ -3474,7 +3521,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   </button>
                 </header>
               ) : null}
-              {phone && <ConnectionPill className="conn-phone" />}
+              {phone && !chatConvFull && <ConnectionPill className="conn-phone" />}
               {isOwner && shutdown?.on && (
                 <div className="shutdown-banner" role="status">
                   <span>
@@ -3767,7 +3814,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                         stickers={stickers}
                         typing={typingIn(partsConv.key)}
                         levelOf={levelOf}
-                        setLevel={(c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } })}
+                        setLevel={setNotifyLevel}
                         onPerson={openPerson}
                         onOpenTask={setOpenId}
                         onMakeTask={(m, c) =>
@@ -3822,12 +3869,42 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   <main className="content">
                     <p className="muted empty-note">No channels right now.</p>
                   </main>
+                ) : chatListShown ? (
+                  <ChatHomePage
+                    convs={convs}
+                    unread={unread}
+                    last={chatLast}
+                    prefs={chatPrefs}
+                    setPref={setChatPref}
+                    levelOf={levelOf}
+                    setLevel={setNotifyLevel}
+                    actor={actor}
+                    isManager={actor.admin}
+                    currentConv={currentConv}
+                    onOpen={(key, o = {}) => openConv(key, { focus: o.focus, jump: o.jumpId })}
+                    onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
+                    chanWaiting={chanWaiting}
+                    onReviewChannels={() => setChanDlg('review')}
+                    api={api}
+                    roster={roster}
+                    teamEmoji={teamEmoji}
+                    stickers={stickers}
+                    searchOn={controls.isOn('search')}
+                    dmsOn={controls.isOn('dms')}
+                  />
                 ) : view === 'chat' ? (
                   <ChatView
+                    key={four ? `c4-${chatArrive.n}` : 'chat'}
                     convs={convs}
                     current={currentConv}
                     setCurrent={setChatChannel}
                     noList={!phone}
+                    onHome={chatConvFull ? () => setChatHome(true) : null}
+                    last={chatLast}
+                    listPrefs={chatPrefs}
+                    setListPref={setChatPref}
+                    focus={chatArrive.focus}
+                    jumpId={chatArrive.jump}
                     ask={chatAsk}
                     onAsked={clearChatAsk}
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
@@ -3863,7 +3940,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     stickers={stickers}
                     typing={typingIn(currentConv.key)}
                     levelOf={levelOf}
-                    setLevel={(c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } })}
+                    setLevel={setNotifyLevel}
                     onPerson={openPerson}
                     onOpenTask={setOpenId}
                     onMakeTask={(m, c) =>
@@ -4773,17 +4850,23 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           )}
           {phone && (
             <>
-              <BottomNav
+              {!chatConvFull && <BottomNav
                 views={phoneTabs}
                 view={phoneTab}
                 setView={(v) => {
                   setPhoneSheet(null);
+                  // 4.0: Chat opens on the list; tapping Chat again there goes
+                  // back to the last conversation.
+                  if (four && v === 'chat') {
+                    if (view === 'chat' && chatHome) return openConv(currentConv?.key || 'general', { focus: false });
+                    setChatHome(true);
+                  }
                   openPhoneTab(v);
                 }}
                 badges={{ chat: unreadTotal }}
                 moreOn={phoneSheet === 'more'}
                 onMore={() => setPhoneSheet(phoneSheet === 'more' ? null : 'more')}
-              />
+              />}
               {phoneSheet === 'more' && (
                 <MoreSheet views={phoneTabs} view={phoneTab} setView={openPhoneTab} badges={{ chat: unreadTotal }} onClose={closeSheet} />
               )}

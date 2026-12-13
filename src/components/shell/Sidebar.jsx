@@ -164,6 +164,9 @@ export default function Sidebar({
   onLogo,
   rail, // folded to a narrow strip of icons (more room for the page)
   onToggleRail,
+  // 4.0: the chats are listed on the Chat page (chat/ChatHome.jsx), so the
+  // sidebar has one Chat row with the unread count instead of every channel.
+  four = false,
 }) {
   const show = (id) => on.includes(id);
   const chatOn = show('chat');
@@ -274,10 +277,20 @@ export default function Sidebar({
                   onClick={() => setPage(id)}
                 />
               ))}
+              {!title && four && chatOn && currentConv && (
+                <Row
+                  icon={<Icon name="chat" />}
+                  label="Chat"
+                  active={page === 'chat'}
+                  count={Object.values(unread).reduce((n, u) => n + (u.muted ? u.mentions : u.count), 0)}
+                  strong={Object.values(unread).some((u) => u.pings > 0 || (u.mentions > 0 && !u.muted))}
+                  onClick={() => onOpenConv(currentConv.key)}
+                />
+              )}
             </div>
           );
         })}
-        {chatOn && (
+        {chatOn && !four && (
           <div className="sb-group">
             <div className="sb-head-row">
               <h3 className="sb-head">Channels</h3>

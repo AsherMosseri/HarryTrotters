@@ -17,6 +17,10 @@ import { glows } from '../../../functions/shared/market.js';
 import { PetBadge } from '../Pet.jsx';
 import { REPORTS_TO, ReportDialog, reportInfo } from '../Disputes.jsx';
 import { REQUESTS_TO } from '../../config.js';
+import { Sheet } from '../PhoneChrome.jsx';
+import { useEscape } from '../../util.js';
+import { hasAnswered } from '../../../functions/shared/polls.js';
+import { usePress } from './gestures.js';
 
 export const QUICK_REACTIONS = ['👍', '✅', '😂', '❤️', '🔥', '👀'];
 // Commands that post a poll: the poll is the card (Trotbot's name on top).
@@ -68,6 +72,63 @@ function FloatingPicker({ anchor, onClose, children }) {
       <div className="picker-scrim" onClick={onClose} />
       <div ref={box} className="floating-picker" style={pos ? pos : { visibility: 'hidden' }} onClick={(e) => e.stopPropagation()}>
         {children}
+      </div>
+    </Overlay>
+  );
+}
+
+// 4.0's reaction bar: five reactions (your quick ones first), then Reply,
+// Task and More…, every button a finger's size (44 px), next to the message
+// you held. Escape, a tap outside or picking something closes it.
+const fiveOf = (quick) => [...new Set([...(quick || []), ...QUICK_REACTIONS])].slice(0, 5);
+function PressBar({ anchor, quick, teamEmoji, mineOf, onReact, onReply, onTask, onMore, onClose }) {
+  const box = useRef(null);
+  const [pos, setPos] = useState(null);
+  useEscape(onClose);
+  useLayoutEffect(() => {
+    const a = anchor.current?.getBoundingClientRect();
+    const el = box.current;
+    if (!el) return;
+    const vv = window.visualViewport;
+    const vt = vv?.offsetTop || 0;
+    const vh = vt + (vv?.height || window.innerHeight);
+    const h = el.offsetHeight;
+    const w = el.offsetWidth;
+    const r = a || { top: vh / 2, bottom: vh / 2, left: 0, right: window.innerWidth };
+    const above = r.top - 8 - h;
+    const top = above >= vt + 8 ? above : r.bottom + 8 + h <= vh - 8 ? r.bottom + 8 : Math.max(vt + 8, vh - 8 - h);
+    const left = Math.min(Math.max(8, (r.left + r.right) / 2 - w / 2), window.innerWidth - w - 8);
+    setPos({ top, left });
+    el.querySelector('button')?.focus({ preventScroll: true });
+  }, [anchor]);
+  return (
+    <Overlay>
+      <div className="b4-scrim" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <div ref={box} className="b4-bar" role="menu" aria-label="Message actions" style={pos || { visibility: 'hidden' }}>
+        {quick.length > 0 && (
+          <div className="b4-bar-emoji">
+            {quick.map((e) => (
+              <button key={e} type="button" role="menuitem" className={mineOf(e) ? 'on' : ''} onClick={() => onReact(e)} aria-label={`React ${e}`}>
+                <ReactionGlyph emoji={e} teamEmoji={teamEmoji} />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="b4-bar-acts">
+          {onReply && (
+            <button type="button" role="menuitem" onClick={onReply}>
+              <Icon name="reply" size={18} /> Reply
+            </button>
+          )}
+          {onTask && (
+            <button type="button" role="menuitem" onClick={onTask}>
+              <Icon name="tasks" size={18} /> Task
+            </button>
+          )}
+          <button type="button" role="menuitem" onClick={onMore}>
+            <Icon name="more" size={18} /> More…
+          </button>
+        </div>
       </div>
     </Overlay>
   );
@@ -653,6 +714,15 @@ export default function Message({
   onStartPick,
   onAskDelete,
   quoted, // the message this one replies to, when it's loaded
+  // 4.0 chat: bubbles (yours on the right, grouped by sender; runLast: the
+  // last of its group, with the avatar beside it). A tap does nothing; press
+  // and hold opens the reaction bar (pressed), swipe right replies.
+  bubbles = false,
+  runLast = true,
+  pressed = false,
+  onPress = () => {},
+  // A poll opens from one bubble in this conversation (not in #arcade).
+  pollBubble = false,
 }) {
   const [picker, setPicker] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -727,13 +797,36 @@ export default function Message({
   }, [selected]);
   const yt = feat('linkPreviews') && (youtubeId(m.preview?.url) || youtubeId(/https?:\/\/\S+/.exec(m.text || '')?.[0]));
   const jumbo = !m.poll && isJumbo(m.text, ctx.emoji);
+  // 4.0: the whole message, for the reaction picker opened from its menu.
+  const rootRef = useRef(null);
+  const [more, setMore] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const replyOk = canPost && feat('replies') && !m.deleted;
+  const press = usePress({ onHold: () => !m.deleted && onPress(m.id), onSwipe: replyOk ? () => onReply(m) : null, on: bubbles && !picking });
+  const showPollBubble = bubbles && pollBubble && m.poll && feat('polls') && !m.deleted;
+  const pollPlain = (
+    <Poll
+      m={m}
+      actor={actor}
+      canEnd={mine || isManager}
+      onVote={(optionId, on) => api.vote(conv, m, optionId, on)}
+      onPicks={(ids, text) => api.votePicks(conv, m, ids, text)}
+      onAnswer={(text) => api.answerPoll(conv, m, text)}
+      onEnd={() => api.editMessage(conv, m.id, { poll: { ...m.poll, closed: true } })}
+      onReopen={() => api.editMessage(conv, m.id, { poll: { ...m.poll, closed: false } })}
+    />
+  );
+  const people = usePeople();
 
   return (
     <div
-      className={`msg${first ? ' first' : ''}${(selected || picker) && !picking ? ' selected' : ''}${mentionsMe ? ' mentions-me' : ''}${m.pinned && feat('pins') ? ' pinned' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}${glows(market?.extras, m) ? ' glow' : ''}`}
+      ref={rootRef}
+      className={`msg${first ? ' first' : ''}${(selected || picker) && !picking ? ' selected' : ''}${mentionsMe ? ' mentions-me' : ''}${m.pinned && feat('pins') ? ' pinned' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}${glows(market?.extras, m) ? ' glow' : ''}${bubbles ? ` b4${mine ? ' mine' : ''}${runLast ? ' run-last' : ''}${m.bot ? ' bot' : ''}${pressed ? ' pressed' : ''}` : ''}`}
       id={`msg-${m.id}`}
+      {...press}
       onPointerEnter={(e) => e.pointerType === 'mouse' && requestAnimationFrame(() => placeActions())}
       onClickCapture={(e) => {
+        press.onClickCapture?.(e);
         // Choosing messages: a tap anywhere on one checks or unchecks it.
         if (!picking) return;
         e.preventDefault();
@@ -741,6 +834,8 @@ export default function Message({
         if (mine || isManager) onPick(m);
       }}
       onClick={(e) => {
+        // 4.0: a tap does nothing (hold for the menu).
+        if (bubbles) return;
         if (e.target.closest('a,button,input,.emoji-picker,.spoiler:not(.shown)')) return;
         // A game or casino card: a tap that just misses a tile or a button (or
         // lands on one that's disabled) isn't a tap on the message. Its buttons
@@ -756,6 +851,21 @@ export default function Message({
           {picked ? '✓' : ''}
         </span>
       )}
+      {bubbles ? (
+        !mine && (
+          <div className="msg-gutter">
+            {!runLast ? null : m.bot ? (
+              <span className="cmd-bot" aria-hidden="true">
+                <Icon name="robot" size={18} />
+              </span>
+            ) : (
+              <button className="avatar-btn" onClick={(e) => onPerson(m.by, e)} aria-label={m.by}>
+                <Avatar name={m.by} size={30} />
+              </button>
+            )}
+          </div>
+        )
+      ) : (
       <div className="msg-gutter">
         {first && m.bot ? (
           <span className="cmd-bot big" aria-hidden="true">
@@ -769,8 +879,26 @@ export default function Message({
           <span className="msg-time-hover">{timeOf(m.at)}</span>
         )}
       </div>
+      )}
       <div className="msg-body">
-        {first && (
+        {first && bubbles && (
+          <div className="msg-head b4-head">
+            {mine ? null : m.bot ? (
+              <>
+                <b>Trotbot</b> <span className="cmd-tag">BOT</span>
+              </>
+            ) : (
+              <DisplayName as="button" name={m.by} className="name-btn" onClick={(e) => onPerson(m.by, e)} />
+            )}{' '}
+            <span className="muted tiny">{timeOf(m.at)}</span>
+            {m.pinned && feat('pins') && (
+              <span className="msg-pinned" title={`Pinned by ${m.pinnedBy}`}>
+                <Icon name="pin" size={13} /> Pinned
+              </span>
+            )}
+          </div>
+        )}
+        {first && !bubbles && (
           <div className="msg-head">
             {m.bot ? (
               <>
@@ -832,17 +960,15 @@ export default function Message({
               />
             )}
             {POLL_COMMANDS.includes(m.cmd?.name) && <Trotbot name={m.cmd.name} />}
-            {m.poll && feat('polls') && (
-              <Poll
-                m={m}
-                actor={actor}
-                canEnd={mine || isManager}
-                onVote={(optionId, on) => api.vote(conv, m, optionId, on)}
-                onPicks={(ids, text) => api.votePicks(conv, m, ids, text)}
-                onAnswer={(text) => api.answerPoll(conv, m, text)}
-                onEnd={() => api.editMessage(conv, m.id, { poll: { ...m.poll, closed: true } })}
-                onReopen={() => api.editMessage(conv, m.id, { poll: { ...m.poll, closed: false } })}
-              />
+            {showPollBubble ? (
+              <button type="button" className="msg-text poll-bubble" onClick={() => setPollOpen(true)}>
+                <span>
+                  <b>Poll:</b> {m.poll.question}
+                </span>{' '}
+                <span className="poll-bubble-go">{m.poll.closed ? 'See results' : hasAnswered(m, actor.name, people?.rename) ? 'Change vote' : 'Vote'} ›</span>
+              </button>
+            ) : (
+              m.poll && feat('polls') && pollPlain
             )}
             {m.gif && feat('gifs') && <img className="msg-gif" src={m.gif.url} alt={m.gif.title || 'GIF'} loading="lazy" />}
             {m.sticker && feat('stickers') && (
@@ -899,6 +1025,12 @@ export default function Message({
               </button>
             ))}
           </div>
+        )}
+        {/* 4.0: the reaction bar for keyboards and screen readers (holding is for fingers). */}
+        {bubbles && !m.deleted && !picking && (
+          <button type="button" className="sr-only" onClick={() => onPress(m.id)}>
+            Actions for this message
+          </button>
         )}
         {/* Tap a message to see who reacted with what. */}
         {selected && !removing && (reactions.length > 0 || supers.length > 0) && (
@@ -1028,7 +1160,7 @@ export default function Message({
             </button>
           )}
           {picker && feat('reactions') && (
-            <FloatingPicker anchor={actionsRef} onClose={() => setPicker(false)}>
+            <FloatingPicker anchor={bubbles ? rootRef : actionsRef} onClose={() => setPicker(false)}>
               <EmojiPicker
                 title={
                   picker === 'super' ? (
@@ -1054,6 +1186,78 @@ export default function Message({
             </FloatingPicker>
           )}
         </div>
+      )}
+      {pressed && bubbles && (
+        <PressBar
+          anchor={rootRef}
+          quick={feat('reactions') ? fiveOf(quick) : []}
+          teamEmoji={teamEmoji}
+          mineOf={(e) => !!m.reactions?.[e]?.[actor.uid]}
+          onReact={(e) => {
+            onPress(null);
+            react(e);
+          }}
+          onReply={replyOk ? () => (onPress(null), onReply(m)) : null}
+          onTask={feat('makeTask') ? () => (onPress(null), onMakeTask(m)) : null}
+          onMore={() => {
+            onPress(null);
+            setMore(true);
+          }}
+          onClose={() => onPress(null)}
+        />
+      )}
+      {more && (
+        <Sheet title="Message" onClose={() => setMore(false)} className="b4-more">
+          <div className="more-list">
+            {(() => {
+              const item = (key, icon, label, run, cls = '') => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`more-row${cls ? ` ${cls}` : ''}`}
+                  onClick={() => {
+                    setMore(false);
+                    run();
+                  }}
+                >
+                  <Icon name={icon} size={20} />
+                  <span className="grow">{label}</span>
+                </button>
+              );
+              return [
+                feat('reactions') && item('react', 'smilePlus', 'More reactions', () => setPicker(true)),
+                feat('reactions') && item('super', 'superReact', 'Super reaction', () => setPicker('super')),
+                replyOk && item('reply', 'reply', 'Reply', () => onReply(m)),
+                m.text && !m.cmd && item('copy', 'copy', 'Copy text', () => navigator.clipboard?.writeText(m.text).catch(() => {})),
+                feat('pins') && (canPost || isManager) && item('pin', 'pin', m.pinned ? 'Unpin' : 'Pin to this channel', () => api.pin(conv, m.id, !m.pinned)),
+                feat('makeTask') && item('task', 'tasks', 'Make a task', () => onMakeTask(m)),
+                m.poll && feat('polls') && (mine || isManager) && item('poll', 'edit', 'Edit poll', () => setEditPoll(true)),
+                mine && feat('editing') && !m.poll && !m.cmd && item('edit', 'edit', 'Edit', () => onEdit(m)),
+                isManager && reactions.length + supers.length > 0 && item('unreact', 'smileOff', 'Remove reactions', () => setRemoving(true)),
+                canReport && item('report', 'flag', `Report this result to ${REPORTS_TO}`, () => setReporting(true)),
+                (mine || isManager) && item('select', 'select', 'Select messages', () => onStartPick(m)),
+                (mine || isManager) && item('delete', 'trash', 'Delete', () => onAskDelete([m]), 'danger-text'),
+              ].filter(Boolean);
+            })()}
+          </div>
+          {(reactions.length > 0 || supers.length > 0) && (
+            <div className="reacted-by b4-reacted" aria-label="Who reacted">
+              {[...supers.map(([e, who]) => [e, who, true]), ...reactions.map(([e, who]) => [e, who, false])].map(([emoji, who, sup]) => (
+                <div key={`${sup ? 's' : 'r'}-${emoji}`}>
+                  <span className="reacted-glyph">
+                    <ReactionGlyph emoji={emoji} teamEmoji={teamEmoji} />
+                  </span>
+                  <span>{Object.values(who).join(', ')}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Sheet>
+      )}
+      {pollOpen && showPollBubble && (
+        <Sheet title="Poll" onClose={() => setPollOpen(false)} className="b4-poll">
+          {pollPlain}
+        </Sheet>
       )}
       {reporting && (
         <ReportDialog

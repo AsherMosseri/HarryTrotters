@@ -8,10 +8,12 @@ import Composer from './chat/Composer.jsx';
 import Message, { messageShows } from './chat/Message.jsx';
 import { CommandNote } from './chat/Commands.jsx';
 import { mentionPattern } from './chat/format.jsx';
-import { EmojiManager, StickerManager } from './chat/Pickers.jsx';
 import { useDraftKeys } from '../drafts.js';
 import { useEscape } from '../util.js';
-import { ChannelDialog, ChannelIcon, MembersPanel, NewDmDialog, NotifyMenu, PinnedBar, PinsPanel, SearchPanel, slugChannel } from './chat/Panels.jsx';
+import { ChannelIcon, MembersPanel, NotifyMenu, PinnedBar, PinsPanel, SearchPanel } from './chat/Panels.jsx';
+import ChatDialogs from './chat/ChatDialogs.jsx';
+import ChatHome from './chat/ChatHome.jsx';
+import { bubbleRuns } from '../../functions/shared/chatList.js';
 import { Icon } from './shell/icons.jsx';
 import { BotReplies, ChatAd, chatAdSpots, useAds } from './Ads.jsx';
 import GameView from './chat/GameView.jsx';
@@ -147,12 +149,28 @@ export default function ChatView({
   arcadeTop = null,
   // #arcade's daily jackpot strip (Casino.jsx JackpotStrip, 4.0), or null.
   arcadeJackpot = null,
+  // 4.0 chat: on a phone, onHome goes back to the list of chats (ChatHome,
+  // shown by Workspace); on an iPad or computer the list is a column here.
+  // last: each conversation's newest message, for the list. listPrefs /
+  // setListPref: your folds and hides. focus: arriving from the list or a
+  // notification, the text box is ready. jumpId: a message to show (search).
+  onHome = null,
+  last = {},
+  listPrefs = {},
+  setListPref = () => {},
+  focus = false,
+  jumpId = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
   const controlsNow = useControls();
   const feat = controlsNow.isOn;
   // The board games, their picker and tournaments came with 4.0.
   const four = controlsNow.v4 === true;
+  // 4.0's chat: the list of chats, bubbles, the slim header, hold and swipe.
+  const v4 = four && !embedded;
+  // The message held for its reaction bar (one at a time).
+  const [pressed, setPressed] = useState(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const teamEmoji = feat('teamEmoji') ? allTeamEmoji : [];
   const people = usePeople();
   const [selected, setSelected] = useState(null);
@@ -207,7 +225,7 @@ export default function ChatView({
   // over it: one popping up over the card would take the next tap.
   const [pillDocked, setPillDocked] = useState(false);
   const [side, setSide] = useState(() =>
-    !embedded && typeof matchMedia === 'function' && matchMedia('(min-width: 1200px)').matches ? 'members' : null,
+    !embedded && !four && typeof matchMedia === 'function' && matchMedia('(min-width: 1200px)').matches ? 'members' : null,
   );
   const [dialog, setDialog] = useState(null); // { type: 'channel', channel? } | { type: 'dm' } | { type: 'emoji' }
   useEffect(() => {
@@ -242,7 +260,7 @@ export default function ChatView({
   const selfScroll = useRef(false);
   const lastCount = useRef(0);
   const lastNewest = useRef(null);
-  const pendingJump = useRef(null);
+  const pendingJump = useRef(jumpId);
 
   const conv = current;
   // Switching conversations drops the reply, edit, and picked command right
@@ -498,6 +516,8 @@ export default function ChatView({
 
   useLayoutEffect(() => {
     setSelected(null);
+    setPressed(null);
+    setToolsOpen(false);
     setPicks(null);
     setNewBelow(0);
     setNotifyOpen(false);
@@ -708,12 +728,29 @@ export default function ChatView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, conv.key]);
   const myConvs = useMemo(() => [...convs.channels, ...convs.dms], [convs]);
+  useEscape(() => setToolsOpen(false), toolsOpen);
+  useEscape(() => setNotifyOpen(false), v4 && notifyOpen);
+  // 4.0's back button: how many unread wait in the other chats.
+  const otherUnread = Object.entries(unread).reduce((n, [k, u]) => (k === conv.key ? n : n + (u.muted ? u.pings || 0 : u.count)), 0);
+  // The newest message of each conversation for the list: the live window's
+  // when it's newer than the one the list got (Workspace).
+  const lastFor = useMemo(() => {
+    const out = { ...last };
+    for (const [k, list] of Object.entries(messages)) {
+      const m = list?.[list.length - 1];
+      if (m && !(out[k]?.at >= m.at)) out[k] = m;
+    }
+    return out;
+  }, [last, messages]);
   // A private channel team management isn't in: they can read it, not post.
   const canPost = conv.kind === 'dm' ? conv.mine : conv.private && !conv.mine ? false : !conv.announce || isManager;
   const level = levelOf(conv);
   const memberNames = conv.kind === 'dm' ? conv.people : conv.private ? conv.members : roster;
   let lastDay = '';
   let newShown = false;
+  // 4.0 bubbles: groups by sender (shared/chatList.js); the New line starts one.
+  const newIdx = v4 ? shownMessages.findIndex((m) => m.at > newSince && m.at <= newUntil && !sentByMe(m, actor)) : -1;
+  const runs = v4 ? bubbleRuns(shownMessages, { breaks: newIdx >= 0 ? [newIdx] : [] }) : null;
   const myNotes = notes[conv.key] || NONE;
   const noteView = (n) => (
     <CommandNote
@@ -727,15 +764,6 @@ export default function ChatView({
       onTaskDone={(t) => api.update(t, { status: 'done' })}
     />
   );
-
-  const moveChannel = (channel, dir) => {
-    const ordered = [...convs.channels];
-    const i = ordered.findIndex((c) => c.id === channel.id);
-    const j = i + dir;
-    if (j < 0 || j >= ordered.length) return;
-    [ordered[i], ordered[j]] = [ordered[j], ordered[i]];
-    ordered.forEach((c, k) => c.order !== k && api.saveChannel(c.id, { order: k }));
-  };
 
   const sideList = (
     <>
@@ -794,9 +822,30 @@ export default function ChatView({
   );
 
   return (
-    <main className={`content chat${side ? ' with-side' : ''}${embedded ? ' embedded' : ''}${noList ? ' no-list' : ''}`}>
-      {!embedded && !noList && <aside className="channel-list">{sideList}</aside>}
-      {!embedded && !noList && (
+    <main className={`content chat${v4 ? ` chat4${onHome ? '' : ' c4-split'}` : `${side ? ' with-side' : ''}${embedded ? ' embedded' : ''}${noList ? ' no-list' : ''}`}`}>
+      {!embedded && !noList && !v4 && <aside className="channel-list">{sideList}</aside>}
+      {v4 && !onHome && (
+        <ChatHome
+          convs={convs}
+          unread={unread}
+          last={lastFor}
+          prefs={listPrefs}
+          setPref={setListPref}
+          levelOf={levelOf}
+          setLevel={setLevel}
+          actor={actor}
+          current={conv.key}
+          onOpen={(key) => setCurrent(key)}
+          onSearch={feat('search') ? () => setSide('search') : null}
+          onNewDm={feat('dms') ? () => setDialog({ type: 'dm' }) : null}
+          onNewChannel={isManager ? () => setDialog({ type: 'channel' }) : null}
+          onRequestChannel={onRequestChannel}
+          chanWaiting={chanWaiting}
+          onChannelSettings={isManager ? (c) => setDialog({ type: 'channel', channel: c }) : null}
+          isManager={isManager}
+        />
+      )}
+      {!embedded && !noList && !v4 && (
         <div className="chat-mobile-bar">
           <select className="input channel-select" value={conv.key} onChange={(e) => setCurrent(e.target.value)} aria-label="Channel or DM">
             <optgroup label="Channels">
@@ -865,6 +914,85 @@ export default function ChatView({
       )}
 
       <section className="chat-main">
+        {v4 ? (
+          <header className="chat-head c4-head">
+            {onHome && (
+              <button type="button" className="icon-btn c4-back" onClick={onHome} aria-label={otherUnread ? `All chats, ${otherUnread} unread` : 'All chats'}>
+                <Icon name="left" size={22} />
+                {otherUnread > 0 && <span className="c4-back-count">{otherUnread > 99 ? '99+' : otherUnread}</span>}
+              </button>
+            )}
+            <div className="c4-head-title">
+              <h2>
+                {conv.kind === 'dm' ? (
+                  conv.people.length === 2 ? (
+                    <Avatar name={conv.people.find((n) => n !== actor.name) || conv.people[0]} size={24} showOnline />
+                  ) : (
+                    <Icon name="team" size={20} />
+                  )
+                ) : (
+                  <ChannelIcon conv={conv} />
+                )}
+                <span className="chat-name">{conv.kind === 'dm' ? conv.label : conv.name}</span>
+              </h2>
+              <span className="muted small chat-topic">
+                {conv.kind === 'dm'
+                  ? conv.mine
+                    ? `${conv.people.length} people`
+                    : 'Viewing as team management'
+                  : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Only team management posts here' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
+              </span>
+            </div>
+            {feat('search') && (
+              <button className={`icon-btn${side === 'search' ? ' on' : ''}`} onClick={() => setSide(side === 'search' ? null : 'search')} title="Search" aria-label="Search messages">
+                <Icon name="search" />
+              </button>
+            )}
+            <span className="notify-wrap">
+              <button
+                className={`icon-btn notify-btn c4-tools-btn${toolsOpen || notifyOpen ? ' on' : ''}`}
+                onClick={() => {
+                  setNotifyOpen(false);
+                  setToolsOpen(!toolsOpen);
+                }}
+                aria-haspopup="menu"
+                aria-expanded={toolsOpen}
+                aria-label="Pins, members and notifications"
+                title="Pins, members and notifications"
+              >
+                <Icon name="more" />
+                {level.value === 'none' && <span className="c4-muted-dot" aria-hidden="true" />}
+              </button>
+              {toolsOpen && (
+                <ChatTools
+                  onClose={() => setToolsOpen(false)}
+                  items={[
+                    feat('pins') && { icon: 'pin', label: 'Pinned messages', note: pins.length ? String(pins.length) : 'None', run: () => setSide('pins') },
+                    { icon: 'team', label: 'Members', note: String(memberNames.length), run: () => setSide('members') },
+                    (conv.kind !== 'dm' || conv.mine) && {
+                      icon: level.value === 'none' ? 'bellOff' : 'bell',
+                      label: 'Notifications',
+                      note: level.value === 'all' ? 'All' : level.value === 'none' ? 'Off' : 'Mentions',
+                      run: () => setNotifyOpen(true),
+                    },
+                    isManager && conv.kind !== 'dm' && convs.channels.some((c) => c.key === conv.key) && { icon: 'gear', label: 'Channel settings', run: () => setDialog({ type: 'channel', channel: conv }) },
+                  ].filter(Boolean)}
+                />
+              )}
+              {notifyOpen && (
+                <NotifyMenu
+                  level={level.value}
+                  isDefault={level.isDefault}
+                  onChange={(v) => {
+                    setLevel(conv, v);
+                    setNotifyOpen(false);
+                  }}
+                  onClose={() => setNotifyOpen(false)}
+                />
+              )}
+            </span>
+          </header>
+        ) : (
         <header className="chat-head">
           <div className="chat-title">
             {conv.kind === 'dm' ? (
@@ -971,7 +1099,8 @@ export default function ChatView({
             )}
           </div>
         </header>
-        {feat('pins') && pins.length > 0 && side !== 'pins' && (
+        )}
+        {!v4 && feat('pins') && pins.length > 0 && side !== 'pins' && (
           <PinnedBar
             pins={pins}
             at={Math.min(pinAt, pins.length - 1)}
@@ -1013,15 +1142,16 @@ export default function ChatView({
             lastDay = day;
             const isNew = !newShown && m.at > newSince && m.at <= newUntil && !sentByMe(m, actor);
             if (isNew) newShown = true;
-            const first =
-              showDay ||
-              isNew ||
-              !prev ||
-              prev.by !== m.by ||
-              !!prev.bot !== !!m.bot ||
-              m.at - prev.at > GROUP_MINUTES * 60000 ||
-              !!m.replyTo ||
-              !!m.poll;
+            const first = runs
+              ? runs[i].first
+              : showDay ||
+                isNew ||
+                !prev ||
+                prev.by !== m.by ||
+                !!prev.bot !== !!m.bot ||
+                m.at - prev.at > GROUP_MINUTES * 60000 ||
+                !!m.replyTo ||
+                !!m.poll;
             // Notes only you see go in time order with the messages.
             const notesHere = myNotes.filter((n) => n.at <= m.at && (!prev || n.at > prev.at));
             return (
@@ -1088,6 +1218,11 @@ export default function ChatView({
                   onPhoto={setViewing}
                   onJump={(id) => jumpTo(id)}
                   onPerson={onPerson}
+                  bubbles={v4}
+                  runLast={runs ? runs[i].last : true}
+                  pressed={pressed === m.id}
+                  onPress={setPressed}
+                  pollBubble={v4 && conv.key !== 'arcade'}
                 />
                 {adHere && <ChatAd k={i} />}
               </div>
@@ -1158,6 +1293,8 @@ export default function ChatView({
             stickers={stickers}
             onManageStickers={() => setDialog({ type: 'stickers' })}
             onTyping={() => api.typing(conv.key)}
+            v4={v4}
+            autoFocus={v4 && focus}
             useCommand={useCmd}
             onGoArcade={() => setCurrent('arcade')}
             onNote={(n) => {
@@ -1211,50 +1348,20 @@ export default function ChatView({
         <SearchPanel convs={myConvs} current={conv} api={api} roster={roster} onOpen={openAt} onClose={() => setSide(null)} />
       )}
 
-      {dialog?.type === 'channel' && (
-        <ChannelDialog
-          waiting={dialog.channel ? 0 : chanWaiting}
-          onReview={() => {
-            setDialog(null);
-            onReviewChannels?.();
-          }}
-          channel={dialog.channel}
-          channels={convs.channels}
-          onClose={() => setDialog(null)}
-          onMove={(dir) => moveChannel(dialog.channel, dir)}
-          onDelete={() => {
-            api.saveChannel(dialog.channel.id, { deleted: true });
-            if (conv.key === dialog.channel.key) setCurrent('general');
-            setDialog(null);
-          }}
-          onSave={async (data) => {
-            if (dialog.channel) await api.saveChannel(dialog.channel.id, data);
-            else {
-              // New channels get an id from their name (kept if renamed later).
-              let id = slugChannel(data.name);
-              const ids = new Set(convs.allChannelIds);
-              for (let n = 2; ids.has(id); n++) id = `${slugChannel(data.name)}-${n}`;
-              await api.saveChannel(id, { ...data, order: convs.channels.length, deleted: false });
-              setCurrent(id);
-            }
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog?.type === 'dm' && (
-        <NewDmDialog
-          roster={roster}
-          actor={actor}
-          onClose={() => setDialog(null)}
-          onStart={async (names, name) => {
-            const key = await api.openDm(names, name);
-            setDialog(null);
-            if (key) setCurrent(key);
-          }}
-        />
-      )}
-      {dialog?.type === 'emoji' && <EmojiManager teamEmoji={teamEmoji} api={api} onClose={() => setDialog(null)} />}
-      {dialog?.type === 'stickers' && <StickerManager stickers={stickers} api={api} onClose={() => setDialog(null)} />}
+      <ChatDialogs
+        dialog={dialog}
+        setDialog={setDialog}
+        convs={convs}
+        api={api}
+        roster={roster}
+        actor={actor}
+        chanWaiting={chanWaiting}
+        onReviewChannels={onReviewChannels}
+        currentKey={conv.key}
+        setCurrent={setCurrent}
+        teamEmoji={teamEmoji}
+        stickers={stickers}
+      />
       {viewing && (
         <PhotoViewer
           photos={[{ ...viewing.photo, by: viewing.by, at: viewing.at }]}
@@ -1264,6 +1371,35 @@ export default function ChatView({
         />
       )}
     </main>
+  );
+}
+
+// 4.0's "…" in the chat header: pins, members, notifications and (team
+// management) the channel's settings. A tap outside or Escape closes it.
+function ChatTools({ items, onClose }) {
+  useEffect(() => {
+    const away = (e) => !e.target.closest('.c4-tools, .c4-tools-btn') && onClose();
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [onClose]);
+  return (
+    <div className="c4-tools" role="menu">
+      {items.map((it) => (
+        <button
+          key={it.label}
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            onClose();
+            it.run();
+          }}
+        >
+          <Icon name={it.icon} size={18} />
+          <span className="grow">{it.label}</span>
+          {it.note && <span className="muted small">{it.note}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
 
