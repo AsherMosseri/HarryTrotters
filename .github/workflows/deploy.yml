@@ -284,9 +284,21 @@ jobs:
     permissions:
       pages: write
       id-token: write
+      contents: read
+      deployments: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Runs can finish out of order (one waits for the server, a newer one
+      # doesn't): never let an older run overwrite a newer live site.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/deploy-check.mjs live
       - id: deployment
+        if: steps.live.outputs.ship == 'true'
         uses: actions/deploy-pages@v5

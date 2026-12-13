@@ -12,7 +12,14 @@
 //     main? If main has moved on, its own run ships the site and re-running
 //     this old one would roll the site back. Writes ship=true|false.
 //
-// Env: GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (actions: read), GITHUB_OUTPUT.
+//   node scripts/deploy-check.mjs live
+//     Right before the site deploys (inside the one-at-a-time pages group):
+//     is a newer commit's site already live? Runs finish out of order (one
+//     waits for the server, the next doesn't), and the slower, older one must
+//     not overwrite the newer site. Writes ship=true|false.
+//
+// Env: GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN (actions: read; deployments:
+// read for live), GITHUB_OUTPUT. LIVE_SHA skips the deployments lookup.
 // FORCE_SERVER=true deploys the server anyway; CLIENT_ONLY=true never does.
 // DEPLOYED_SHA skips the artifact lookup (for trying it locally).
 import { execFileSync } from 'node:child_process';
@@ -88,6 +95,39 @@ export function newest(head = process.env.GITHUB_SHA || git('rev-parse', 'HEAD')
   return [true, `main (${short(main)}) doesn't contain this commit, so shipping`];
 }
 
+// The commit of the newest successful github-pages deployment (each deploy
+// job's environment records one; one still running isn't counted).
+async function liveSha() {
+  if (process.env.LIVE_SHA !== undefined) return process.env.LIVE_SHA || null;
+  const api = (path) =>
+    fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/${path}`, {
+      headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    }).then((res) => {
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      return res.json();
+    });
+  const deployments = await api('deployments?environment=github-pages&per_page=10');
+  for (const d of deployments || []) {
+    const [latest] = await api(`deployments/${d.id}/statuses?per_page=1`);
+    if (latest?.state === 'success') return d.sha;
+  }
+  return null;
+}
+
+export async function notOlderThanLive(head = process.env.GITHUB_SHA || git('rev-parse', 'HEAD')) {
+  let live;
+  try {
+    live = await liveSha();
+  } catch (e) {
+    return [true, `couldn't look up the live site (${e.message}), so shipping`];
+  }
+  if (!live) return [true, 'no record of a live site yet'];
+  if (live === head) return [true, 'this commit is already live; shipping it again'];
+  if (!tryGit('cat-file', '-e', `${live}^{commit}`).ok) tryGit('fetch', '--no-tags', '--quiet', 'origin', live);
+  if (tryGit('merge-base', '--is-ancestor', head, live).ok) return [false, `a newer site (${short(live)}) is already live; not rolling it back`];
+  return [true, `the live site (${short(live)}) is older, so shipping`];
+}
+
 const cmd = process.argv[2];
 if (cmd === 'server') {
   const [yes, why] = await serverNeeded();
@@ -95,7 +135,10 @@ if (cmd === 'server') {
 } else if (cmd === 'newest') {
   const [yes, why] = newest();
   out('ship', yes, why);
+} else if (cmd === 'live') {
+  const [yes, why] = await notOlderThanLive();
+  out('ship', yes, why);
 } else if (cmd) {
-  console.error('Use: node scripts/deploy-check.mjs server|newest');
+  console.error('Use: node scripts/deploy-check.mjs server|newest|live');
   process.exit(1);
 }

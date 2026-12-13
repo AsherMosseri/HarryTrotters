@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checks } from './assert.mjs';
-import { newest, serverNeeded } from './deploy-check.mjs';
+import { newest, notOlderThanLive, serverNeeded } from './deploy-check.mjs';
 
 const { eq, done } = checks();
 const dir = mkdtempSync(join(tmpdir(), 'deploycheck-'));
@@ -27,7 +27,7 @@ const commit = (file, text) => {
 };
 process.chdir(repo);
 const env = (vars) => {
-  for (const k of ['DEPLOYED_SHA', 'FORCE_SERVER', 'CLIENT_ONLY']) delete process.env[k];
+  for (const k of ['DEPLOYED_SHA', 'FORCE_SERVER', 'CLIENT_ONLY', 'LIVE_SHA']) delete process.env[k];
   Object.assign(process.env, vars);
 };
 
@@ -61,4 +61,15 @@ sh(repo, 'push', '-q', 'origin', 'main');
 eq(newest(w, 1)[0], true, 'first attempt: always ship');
 eq(newest(w, 2)[0], true, 're-run of the newest commit: ship');
 eq(newest(c, 2)[0], false, 're-run of an older commit after main moved on: don’t roll the site back');
+
+// Runs finishing out of order: the older one must not overwrite a newer live site.
+env({ LIVE_SHA: w });
+eq((await notOlderThanLive(c))[0], false, 'an older run finishing last doesn’t roll the site back');
+eq((await notOlderThanLive(w))[0], true, 'the live commit itself can ship again');
+env({ LIVE_SHA: c });
+eq((await notOlderThanLive(w))[0], true, 'a newer commit than the live one ships');
+env({ LIVE_SHA: '' });
+eq((await notOlderThanLive(c))[0], true, 'no record of a live site: ship');
+env({ LIVE_SHA: '0123456789abcdef0123456789abcdef01234567' });
+eq((await notOlderThanLive(w))[0], true, 'a live commit that isn’t in this history: ship');
 done();
