@@ -74,7 +74,8 @@ const REFUSED = new Set([...SERVER_CALLS, ...COIN_WRITES, ...FILE_CALLS]);
 
 // Store methods that only read, and background bookkeeping the real app
 // doesn't count as a change waiting to send (or that runs by itself).
-const READS = /^(subscribe|watch|get|load|recent|search|list|new|on[A-Z]|ping|is|has|can|warm|peek)/;
+// (can[A-Z]: canX checks are reads; cancelShiftRequest is a change.)
+const READS = /^(subscribe|watch|get|load|recent|search|list|new|on[A-Z]|ping|is|has|can[A-Z]|warm|peek)/;
 const QUIET = new Set([
   'setPresence',
   'saveChatReads',

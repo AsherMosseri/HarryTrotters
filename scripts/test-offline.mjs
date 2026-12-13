@@ -69,6 +69,9 @@ eq(offlineKind('sendMessage', ['general', { text: 'hi' }, {}]), 'count', 'a text
 eq(offlineKind('sendMessage', ['general', { text: 'hi' }, {}, { full: 1 }]), 'refuse', 'a message with a photo: refused');
 for (const n of ['setChecklistItem', 'patchChecklistItems', 'moveChecklistItem', 'saveChecklistRun', 'answerCheckin', 'vote', 'votePicks', 'createRun', 'updateTask', 'logMatchScore', 'saveScoutPicks'])
   eq(offlineKind(n), 'count', `${n}: waits to send`);
+for (const n of ['cancelShiftRequest', 'updateTaskList'])
+  eq(offlineKind(n), 'count', `${n}: a change that waits (not a can… check)`);
+eq(offlineKind('canEditShift'), 'pass', 'a canX check: a read');
 for (const n of ['subscribeTasks', 'getMember', 'setPresence', 'saveChatReads', 'markInboxRead', 'newMessageId'])
   eq(offlineKind(n), 'pass', `${n}: not a change that waits`);
 

@@ -1535,6 +1535,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         if (patch.status === 'done' && task.status !== 'done') celebrate();
         return store.updateTask(task.id, patch, actor, task).catch(fail);
       },
+      // One change to a task's checklist or links, on the newest copy (shared/taskLists.js).
+      updateList: (task, field, op) => {
+        touchTask.current(task.id);
+        return store.updateTaskList(task.id, field, op, actor, task).catch(fail);
+      },
       remove: async (task) => {
         try {
           await store.trashTask(task.id, actor);
@@ -3836,6 +3841,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
 
                 {openTask && (
                   <TaskPanel
+                    key={openTask.id}
                     task={openTask}
                     api={api}
                     roster={roster}

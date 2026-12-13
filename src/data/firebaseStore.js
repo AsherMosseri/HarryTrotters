@@ -27,6 +27,7 @@ import {
   FieldPath,
   where,
   waitForPendingWrites,
+  runTransaction,
 } from 'firebase/firestore';
 import {
   getStorage,
@@ -52,6 +53,7 @@ import {
 import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/polls.js';
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
+import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { OTHER as WISH_OTHER, newWish, partFromWish, statusPatch as wishStatusPatch } from '../../functions/shared/wishlist.js';
 import { nameKey } from '../../functions/shared/team.js';
 import { NEXT } from '../next.js';
@@ -533,6 +535,38 @@ export const firebaseStore = {
       batch.set(doc(collection(ref, 'activity')), { ...c, ...actorFields(actor), at: serverTimestamp() });
     }
     await batch.commit();
+  },
+
+  // One change to a task's checklist or links (shared/taskLists.js), applied
+  // to the newest copy: in a transaction when online, so two people ticking
+  // steps at once don't undo each other; offline, to this device's copy
+  // (it goes through when the Wi-Fi is back).
+  async updateTaskList(id, field, op, actor, local) {
+    if (!TASK_LISTS.includes(field)) throw new Error('That isn’t a list on a task.');
+    const ref = doc(tasksCol, id);
+    const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
+    if (isOnline()) {
+      try {
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) return;
+          const prev = snap.data();
+          const next = applyListOp(prev[field], op);
+          if (same(next, prev[field])) return;
+          tx.update(ref, { [field]: next, updatedAt: serverTimestamp(), updatedBy: actor.name });
+          for (const c of describeChanges(prev, { [field]: next })) {
+            tx.set(doc(collection(ref, 'activity')), { ...c, ...actorFields(actor), at: serverTimestamp() });
+          }
+        });
+        return;
+      } catch (e) {
+        // The connection went: save it the offline way below. A refusal is a refusal.
+        if (!['unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted'].includes(e?.code)) throw e;
+      }
+    }
+    const next = applyListOp(local?.[field], op);
+    if (same(next, local?.[field])) return;
+    return firebaseStore.updateTask(id, { [field]: next }, actor, local);
   },
 
   // "Deleting" moves a task to Recently deleted; it can be restored for 30 days.

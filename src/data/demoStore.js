@@ -13,6 +13,7 @@ import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklist
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import * as CL from '../../functions/shared/checklists.js';
+import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { RENAMED, REQUESTS_TO } from '../config.js';
 import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
@@ -2367,6 +2368,14 @@ export const demoStore = {
     commit();
     // The server ticks the checklist item a task was made from (onTaskChecklist).
     if (patch.status === 'done' && prev?.status !== 'done') demoTaskDone(state.tasks.find((t) => t.id === id), actor.name);
+  },
+
+  // One change to a checklist or the links, on the newest copy (like the real
+  // app's transaction).
+  async updateTaskList(id, field, op, actor) {
+    const prev = state.tasks.find((t) => t.id === id);
+    if (!prev || !TASK_LISTS.includes(field)) return;
+    return this.updateTask(id, { [field]: applyListOp(prev[field], op) }, actor, prev);
   },
 
   async trashTask(id, actor, restore = false) {

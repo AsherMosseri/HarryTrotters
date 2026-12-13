@@ -160,7 +160,8 @@ function TaskPhotos({ task, api }) {
   );
 }
 
-// Steps inside a task, e.g. "cut plate", "drill holes", "mount".
+// Steps inside a task, e.g. "cut plate", "drill holes", "mount". Each tap is
+// one change (shared/taskLists.js), so two people ticking steps at once keep both.
 function TaskChecklist({ items, onChange }) {
   const [text, setText] = useState('');
   const done = items.filter((i) => i.done).length;
@@ -168,7 +169,7 @@ function TaskChecklist({ items, onChange }) {
     e.preventDefault();
     const t = text.trim();
     if (!t) return;
-    onChange([...items, { id: itemId(), text: t, done: false }]);
+    onChange({ add: { id: itemId(), text: t, done: false } });
     setText('');
   };
   return (
@@ -186,11 +187,11 @@ function TaskChecklist({ items, onChange }) {
               <input
                 type="checkbox"
                 checked={!!i.done}
-                onChange={(e) => onChange(items.map((x) => (x.id === i.id ? { ...x, done: e.target.checked } : x)))}
+                onChange={(e) => onChange({ id: i.id, done: e.target.checked })}
               />
               <span className="check-text">{i.text}</span>
             </label>
-            <button className="check-remove" aria-label={`Remove ${i.text}`} onClick={() => onChange(items.filter((x) => x.id !== i.id))}>
+            <button className="check-remove" aria-label={`Remove ${i.text}`} onClick={() => onChange({ removeId: i.id })}>
               <CloseIcon />
             </button>
           </li>
@@ -259,7 +260,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
     let url = link.trim();
     if (!url) return;
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-    set({ links: [...(task.links || []), url] });
+    api.updateList(task, 'links', { add: url });
     setLink('');
   };
 
@@ -422,7 +423,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
               </button>
             )}
 
-            <TaskChecklist items={task.checklist || []} onChange={(checklist) => set({ checklist })} />
+            <TaskChecklist items={task.checklist || []} onChange={(op) => api.updateList(task, 'checklist', op)} />
 
             <TaskPhotos task={task} api={api} />
 
@@ -453,7 +454,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
                   </a>
                   <button
                     className="link-btn link-remove"
-                    onClick={() => set({ links: task.links.filter((_, j) => j !== i) })}
+                    onClick={() => api.updateList(task, 'links', { removeValue: url })}
                     aria-label="Remove link"
                   >
                     <CloseIcon />
