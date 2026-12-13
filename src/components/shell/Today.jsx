@@ -429,7 +429,7 @@ function UsualToday({
           ))}
         </ul>
       ) : (
-        <p className="today-empty">Nobody’s checked in.</p>
+        <p className="today-empty">Nobody’s clocked in.</p>
       )}
     </section>
   );

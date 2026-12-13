@@ -117,7 +117,7 @@ function nameState(name, taken) {
   return { ok: `Shows as #${n}` };
 }
 
-const STATUS = { pending: 'Waiting', approved: 'Approved', declined: 'Not now' };
+const STATUS = { pending: 'Waiting', approved: 'Approved', declined: 'Declined' };
 
 // The person's own requests under the form: waiting ones (with Cancel) and the
 // last few answers.

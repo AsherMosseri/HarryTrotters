@@ -84,7 +84,7 @@ const SECTIONS = [
   [
     'Shifts',
     [
-      'Tap the clock next to the bell to start a shift. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.',
+      'Tap the clock next to the bell to clock in. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.',
       'Tapped it by mistake? Tap Undo, or Cancel shift in the first 15 minutes.',
       'Shifts tab: who’s at the lab now, the schedule (tap I’m in or Can’t), everyone’s hours, and the log of past shifts.',
       'You get a reminder after 4 hours on shift and an hour before a shift you said you’d come to. A shift left running past midnight ends at the last time you used the app (marked auto-ended).',
@@ -165,7 +165,7 @@ const SECTIONS = [
     [
       `Loans: borrow Jackson coins from the bank or from a teammate. Open your coins (the gold pill at the top right), then Loans, and tap Ask the bank or Ask a teammate. Say how many coins, the interest and when you’ll pay it back (1, 2 or 4 weeks). ${REQUESTS_TO.split(' ')[0]} answers for the bank; its coins are made up, not his. A teammate lends their own coins.`,
       'Loans: interest is Standard (the bank’s rate, or 10% once from a teammate), Once (100 at 10% means you pay back 110) or Per week (5% a week for every week started until you pay it back; pay early and you pay less). Up to 50%, rounded up to whole coins.',
-      'Loans: whoever you asked can say yes, say no, or counter with a different amount, interest or length. You can take a counter, say no, or counter back. Every step is in the loan’s History. You get a notification for each answer.',
+      'Loans: whoever you asked can accept, decline, or counter with a different amount, interest or length. You can take a counter, decline it, or counter back. Every step is in the loan’s History. You get a notification for each answer.',
       'Loans: pay back any amount any time with Pay, or Pay all. You get a reminder 2 days before it’s due. On the due date, whatever is left is taken from your coins, even if that puts you below zero.',
       `Loans: below zero after a due date, you’re locked until you’re back to 0: no betting, no Market, no sending coins, no lending and no new loans. Coins you earn still count and get you there. The lender (${REQUESTS_TO.split(' ')[0]} for the bank) can forgive the loan or give more time.`,
       'Loans: by default, one bank loan at a time (any amount) and two from teammates. Nobody lends while paying back a loan of their own, and two people can only have one loan between them at a time.',
@@ -271,7 +271,7 @@ const SECTIONS = [
 ];
 
 const MANAGER_TIPS = [
-  `Bank loans: only ${REQUESTS_TO.split(' ')[0]} answers bank loan requests (Today and his menu show what’s waiting; Approve, Counter or Say no), and can forgive or extend any bank loan. Controls, Loans sets the bank: on or off, the most in one loan, loans at a time, its standard rate and the lengths it allows.`,
+  `Bank loans: only ${REQUESTS_TO.split(' ')[0]} answers bank loan requests (Today and his menu show what’s waiting; Approve, Counter or Decline), and can forgive or extend any bank loan. Controls, Loans sets the bank: on or off, the most in one loan, loans at a time, its standard rate and the lengths it allows.`,
   `Refund or take back a game (${REQUESTS_TO.split(' ')[0]} only): every finished casino or arcade card with coins on it has Refund (a loss) and Take back (a win) for each player. It moves exactly what the card shows, once, even if they also reported it, and the card then says “Refunded by ${REQUESTS_TO.split(' ')[0]}” for everyone. Reversing a game’s line in someone’s coin history does the same.`,
   `Refund all casino reports (${REQUESTS_TO.split(' ')[0]} only): in Casino reports, Waiting, pick Everyone or one person and tap Refund all. Each report is checked like its own Refund button; any that can’t be refunded stay waiting and are listed.`,
   'Everyone’s coins: in the Coins screen, the Everyone tab lists each person’s balance, earned coins and casino net (search by name). Tap someone for their whole history with the balance after each entry, filters (Earned, Spent, Casino, Gifts, Prizes, Market), a total, and Compare with the server for that person.',

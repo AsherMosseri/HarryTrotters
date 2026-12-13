@@ -92,7 +92,7 @@ export function PartsTable({ pred, score }) {
   };
   const rows = [
     ['auto', 'Auto'],
-    ['dc', joined ? 'Teleop + endgame' : 'Teleop'],
+    ['dc', joined ? 'TeleOp + endgame' : 'TeleOp'],
     ...(joined ? [] : [['eg', 'Endgame']]),
     ...(score ? [['foul', 'Penalty points']] : []),
     ['tot', 'Total'],
@@ -168,7 +168,7 @@ const HELP = {
   ],
   opr: [
     'OPR',
-    'Offensive power rating: about how many points a team adds to its alliance in a match, worked out from every alliance score it was part of. Penalty points are left out. Higher is better; “#120 in the world” compares it with every team this season. Auto, Teleop and Endgame are the same thing for each part of the match.',
+    'Offensive power rating: about how many points a team adds to its alliance in a match, worked out from every alliance score it was part of. Penalty points are left out. Higher is better; “#120 in the world” compares it with every team this season. Auto, TeleOp and Endgame are the same thing for each part of the match.',
   ],
   predict: [
     'Predicted score and win chance',
@@ -176,7 +176,7 @@ const HELP = {
   ],
   parts: [
     'The score by part',
-    'Real scores come from FTC Events: Auto, Teleop and Endgame (when FTC Events splits endgame out; otherwise it’s counted in Teleop). Penalty points are what the other alliance gave them by fouling. ≈ numbers are the prediction, so you can see where a match beat or missed it.',
+    'Real scores come from FTC Events: Auto, TeleOp and Endgame (when FTC Events splits endgame out; otherwise it’s counted in TeleOp). Penalty points are what the other alliance gave them by fouling. ≈ numbers are the prediction, so you can see where a match beat or missed it.',
   ],
   strategy: [
     'Strategy tips',

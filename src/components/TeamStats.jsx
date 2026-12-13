@@ -86,7 +86,7 @@ export default function TeamStats({ number, api, eventCode = '', onHere }) {
           <span className="ts-s mono">{q.auto?.rank ? `#${q.auto.rank}` : ''}</span>
         </div>
         <div className="ts-tile">
-          <span className="ts-k">Teleop</span>
+          <span className="ts-k">TeleOp</span>
           <span className="ts-v mono">{pts(q.dc?.value)}</span>
           <span className="ts-s mono">{q.dc?.rank ? `#${q.dc.rank}` : ''}</span>
         </div>

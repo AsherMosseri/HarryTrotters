@@ -505,8 +505,8 @@ function statusOf(loan, role, now) {
     {
       overdue: { cls: 'late', text: 'Overdue' },
       repaid: { cls: 'done', text: 'Paid off' },
-      denied: { cls: 'closed', text: 'Said no' },
-      declined: { cls: 'closed', text: 'Said no to the counter' },
+      denied: { cls: 'closed', text: 'Declined' },
+      declined: { cls: 'closed', text: 'Counter declined' },
       cancelled: { cls: 'closed', text: 'Canceled' },
       expired: { cls: 'closed', text: 'No answer' },
       forgiven: { cls: 'done', text: 'Forgiven' },
@@ -660,8 +660,8 @@ function LoanCard({ loan, loans, focus, onToast }) {
             <button className="btn" disabled={busy} onClick={() => setCountering(true)}>
               Counter
             </button>
-            <button className="btn" disabled={busy} onClick={() => run('loanRespond', { action: 'deny', note: text.trim() }, 'Said no.')}>
-              Say no
+            <button className="btn" disabled={busy} onClick={() => run('loanRespond', { action: 'deny', note: text.trim() }, 'Declined.')}>
+              Decline
             </button>
           </div>
         </>
@@ -862,8 +862,8 @@ function ChangeLength({ loan, side, busy, run, now, open: lenderOpen, setOpen: s
               <button className="btn primary" disabled={busy} onClick={() => run('loanManage', { action: 'change', step: 'accept' }, `Now due ${L.dueText(waiting.dueAt)}.`)}>
                 Accept new date
               </button>
-              <button className="btn" disabled={busy} onClick={() => run('loanManage', { action: 'change', step: 'decline' }, 'Said no. The due date stays.')}>
-                Say no
+              <button className="btn" disabled={busy} onClick={() => run('loanManage', { action: 'change', step: 'decline' }, 'Declined. The due date stays.')}>
+                Decline
               </button>
             </>
           )}

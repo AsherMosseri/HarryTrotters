@@ -107,8 +107,8 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
     const who = role === 'borrower' ? first(loan.borrower) : loan.bank ? 'The bank' : first(loan.lender);
     const title = {
       accept: role === 'borrower' ? `${who} took your counter: the loan started` : `${who} said yes to your loan`,
-      deny: `${who} said no to your loan`,
-      decline: `${who} said no to your counter`,
+      deny: `${who} declined your loan`,
+      decline: `${who} declined your counter`,
       counter: `${who} countered your loan`,
       cancel: `${who} canceled their loan request`,
     }[r.history.act];
@@ -207,9 +207,9 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
     const to = role === 'borrower' ? (loan.bank ? REQUESTS_TO : loan.lender) : loan.borrower;
     const who = role === 'borrower' ? first(loan.borrower) : loan.bank ? 'The bank' : first(loan.lender);
     const msg = {
-      change: [`${who} asked to change your loan’s due date`, `To ${L.dueText(r.history.dueAt)} (now ${L.dueText(loan.dueAt)}). Accept or say no in Loans.`],
+      change: [`${who} asked to change your loan’s due date`, `To ${L.dueText(r.history.dueAt)} (now ${L.dueText(loan.dueAt)}). Accept or decline in Loans.`],
       changeAccept: [`${who} agreed to the new due date`, `Your loan is now due ${L.dueText(next.dueAt)}.`],
-      changeDecline: [`${who} said no to the new due date`, `It’s still due ${L.dueText(next.dueAt)}.`],
+      changeDecline: [`${who} declined the new due date`, `It’s still due ${L.dueText(next.dueAt)}.`],
       changeCancel: [`${who} took back their due date change`, `It’s still due ${L.dueText(next.dueAt)}.`],
     }[r.history.act];
     if (msg) tell(to, msg[0], msg[1], loan.id);

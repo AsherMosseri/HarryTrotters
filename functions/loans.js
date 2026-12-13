@@ -154,7 +154,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     const { me, data, boss } = await caller(req);
     const { id, action, terms, note: text } = req.data || {};
     if (!validId(id)) return note('Which loan?');
-    if (!['accept', 'deny', 'counter', 'cancel'].includes(action)) return note('Accept, say no, or counter?');
+    if (!['accept', 'deny', 'counter', 'cancel'].includes(action)) return note('Accept, decline, or counter?');
     const cfg = await cfgNow();
     const now = loanClock.now();
     const res = await db.runTransaction(async (tx) => {
@@ -215,8 +215,8 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     const who = res.role === 'borrower' ? first(loan.borrower) : loan.bank ? 'The bank' : first(loan.lender);
     const title = {
       accept: res.role === 'borrower' ? `${who} took your counter: the loan started` : `${who} said yes to your loan`,
-      deny: `${who} said no to your loan`,
-      decline: `${who} said no to your counter`,
+      deny: `${who} declined your loan`,
+      decline: `${who} declined your counter`,
       counter: `${who} countered your loan`,
       cancel: `${who} canceled their loan request`,
     }[res.act];
@@ -369,7 +369,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
   // transaction reads the loan and checks its status and who's waiting, so a
   // double tap or a race with the due date changes it once at most.
   async function changeLength(me, data, boss, { id, step, weeks, dueAt, note: text }) {
-    if (!['ask', 'accept', 'decline', 'cancel'].includes(step)) return note('Ask, accept, or say no?');
+    if (!['ask', 'accept', 'decline', 'cancel'].includes(step)) return note('Ask, accept, or decline?');
     const now = loanClock.now();
     const res = await db.runTransaction(async (tx) => {
       const snap = await tx.get(loanRef(id));
@@ -387,9 +387,9 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     const who = res.role === 'borrower' ? first(loan.borrower) : loan.bank ? 'The bank' : first(loan.lender);
     const day = (ms) => L.dueText(ms);
     const msg = {
-      change: [`${who} asked to change your loan’s due date`, `To ${day(res.line.dueAt)} (now ${day(res.line.was)}). Accept or say no in Loans.`],
+      change: [`${who} asked to change your loan’s due date`, `To ${day(res.line.dueAt)} (now ${day(res.line.was)}). Accept or decline in Loans.`],
       changeAccept: [`${who} agreed to the new due date`, `Your loan is now due ${day(res.line.dueAt)}.`],
-      changeDecline: [`${who} said no to the new due date`, `It’s still due ${day(loan.dueAt)}.`],
+      changeDecline: [`${who} declined the new due date`, `It’s still due ${day(loan.dueAt)}.`],
       changeCancel: [`${who} took back their due date change`, `It’s still due ${day(loan.dueAt)}.`],
     }[res.line.act];
     if (msg) await tell([{ to, type: 'loan', title: msg[0], body: msg[1], open: `loans:${id}`, by: me }]);
