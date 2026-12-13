@@ -234,6 +234,15 @@ self.addEventListener('push', (event) => {
     payload = { data: { title: event.data?.text() || 'FTC 32313' } };
   }
   const d = { ...(payload.notification || {}), ...(payload.data || {}) };
+  // Buttons, where the phone shows them (Android, computers; iPhone doesn't):
+  // [{ id, title, open?, post? }] from the server (functions/index.js notify).
+  let actions = [];
+  try {
+    actions = JSON.parse(d.actions || '[]').filter((a) => a && a.id && a.title);
+  } catch {
+    actions = [];
+  }
+  const max = self.Notification?.maxActions ?? 2;
   // The Home Screen icon's number: unread notifications, counted by the server.
   const count = Number(d.badge);
   const badge = Number.isFinite(count) && self.navigator.setAppBadge ? self.navigator.setAppBadge(count).catch(() => {}) : null;
@@ -245,28 +254,52 @@ self.addEventListener('push', (event) => {
         tag: d.tag || undefined,
         icon: 'icon-192.png',
         badge: 'icon-192.png',
-        data: { open: d.open || '' },
+        data: { open: d.open || '', actions },
+        ...(actions.length && max > 0 && { actions: actions.slice(0, max).map((a) => ({ action: a.id, title: a.title })) }),
       }),
     ]),
   );
 });
 
-// Tapping a notification opens the site (or the open tab) at the right place.
+// Opens the site (or the open tab) at a place in the app ('task:…', 'checkin:…').
+async function openAt(open) {
+  const url = new URL(self.registration.scope);
+  if (open) url.searchParams.set('open', open);
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const tab = windows.find((w) => w.url.startsWith(self.registration.scope));
+  if (tab) {
+    await tab.focus();
+    tab.postMessage({ type: 'open', open });
+  } else {
+    await self.clients.openWindow(url.href);
+  }
+}
+
+// A button that answers without opening the app (the check-in's Yes / No
+// lab today): posts to the server function (a callable, with the one-time
+// token the server put in the button), then says what was saved. If that
+// fails, the app opens where the notification points instead.
+async function post(btn, open) {
+  try {
+    const res = await fetch(btn.post.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data: btn.post.body || {} }),
+    });
+    const out = (await res.json())?.result;
+    if (!res.ok || !out?.ok) throw new Error(out?.title || 'not saved');
+    await self.registration.showNotification(out.title || 'Saved', { body: out.body || '', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'checkin-saved', data: { open, actions: [] } });
+  } catch {
+    await openAt(open);
+  }
+}
+
+// Tapping a notification opens the site (or the open tab) at the right place;
+// a button does what it says.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const open = event.notification.data?.open || '';
-  const url = new URL(self.registration.scope);
-  if (open) url.searchParams.set('open', open);
-  event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const tab = windows.find((w) => w.url.startsWith(self.registration.scope));
-      if (tab) {
-        await tab.focus();
-        tab.postMessage({ type: 'open', open });
-      } else {
-        await self.clients.openWindow(url.href);
-      }
-    })(),
-  );
+  const btn = event.action ? (event.notification.data?.actions || []).find((a) => a.id === event.action) : null;
+  if (btn?.post?.url) event.waitUntil(post(btn, open));
+  else event.waitUntil(openAt(btn?.open || open));
 });

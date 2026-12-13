@@ -28,7 +28,7 @@
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import { autoEnds, autoShiftDoc, autoLabel, autoWord, endReminders, planAutoShifts, busyIn } from './shared/autoshift.js';
+import { autoEnds, autoEndNote, autoShiftDoc, autoLabel, autoWord, endReminderNote, endReminders, planAutoShifts, busyIn } from './shared/autoshift.js';
 import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from './shared/labspot.js';
 import { DEFAULT_GRADE, GRADE_DEFAULTS, memberOk } from './shared/team.js';
 import { teamDay, teamMidnight } from './shared/coins.js';
@@ -59,6 +59,13 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     return (n) => (off.has(rename(n.to)) ? { ...n, quiet: true } : n);
   }
 
+  // Did they already log this shift's day (after it started)? labLogs ids are
+  // <day>_<person> with the day on the phone's clock: the team's day here.
+  async function loggedSince(person, s) {
+    const log = await db.doc(`labLogs/${teamDay(s.start)}_${personId(person)}`).get();
+    return log.exists && Math.max(Number(log.get('updatedAt')) || 0, Number(log.get('at')) || 0) >= s.start;
+  }
+
   async function gradesOf(rename) {
     const roles = await db.collection('roles').get();
     const saved = new Map(roles.docs.map((d) => [d.id, d.get('grade')]));
@@ -78,6 +85,7 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     ]);
     const team = teamSnap.data() || {};
     const checkinsOff = (controlsSnap.get('off') || []).includes('checkins');
+    const labLog = controlsSnap.get('labLog') || 'required';
     const loc = team.locCheck || {};
     const locOn = !!(loc.on && loc.set);
     const notes = [];
@@ -86,12 +94,21 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     const open = openSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     for (const { id } of autoEnds(open, now)) {
       const ref = db.doc(`shifts/${id}`);
-      await db.runTransaction(async (tx) => {
+      const ended = await db.runTransaction(async (tx) => {
         const s = await tx.get(ref);
-        if (!s.exists || s.get('end') != null) return;
+        if (!s.exists || s.get('end') != null) return null;
         const [due] = autoEnds([{ id, ...s.data() }], now);
-        if (due) tx.update(ref, { end: due.end, autoEndedAt: now });
+        if (!due) return null;
+        tx.update(ref, { end: due.end, autoEndedAt: now });
+        return { ...s.data(), id, end: due.end };
       });
+      // 4.0: "Lunch shift done · 45 min. Tap to log it." (only by the run
+      // that ended it, so it's sent once).
+      if (!ended?.person) continue;
+      const person = rename(ended.person);
+      const four = labLog !== 'off' && (await v4For(person));
+      const note = four && autoEndNote(ended, ended.end, { four, labLog, logged: await loggedSince(person, ended) });
+      if (note) notes.push({ to: person, type: 'shift', ...note });
     }
 
     // ---- "ends at 12:35" reminders ----
@@ -103,15 +120,19 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
         tx.update(ref, { endReminded: true });
         return true;
       });
-      if (sent)
-        notes.push({
-          to: rename(s.person || ''),
-          type: 'shift',
-          title: `${autoLabel(s)} ends at ${hhmm(s.plannedEnd)}`,
-          body: s.plannedEnd < s.latestEnd ? `Staying later? Tap to add up to ${Math.round((s.latestEnd - s.plannedEnd) / MIN)} minutes.` : 'It ends by itself.',
-          open: 'shift:end',
-          tag: `autoend-${s.id}`,
-        });
+      if (!sent) continue;
+      const to = rename(s.person || '');
+      // With 4.0 it offers the log too ("Or log it now.", and a button).
+      const words = endReminderNote(s, { four: await v4For(to), labLog });
+      notes.push({
+        to,
+        type: 'shift',
+        title: `${autoLabel(s)} ends at ${hhmm(s.plannedEnd)}`,
+        body: words.body,
+        open: 'shift:end',
+        tag: `autoend-${s.id}`,
+        ...(words.actions.length && { actions: words.actions }),
+      });
     }
 
     // ---- new auto shifts ----

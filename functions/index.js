@@ -88,6 +88,7 @@ import { wishlistFunctions } from './wishlist.js';
 import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
+import { checkinFunctions } from './checkin.js';
 import { coinSeasonFunctions } from './coinSeason.js';
 import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
@@ -184,7 +185,7 @@ async function notify(notes) {
   const batch = db.batch();
   const at = Date.now();
   for (const n of notes) {
-    const { to, quiet, ...item } = n; // quiet only matters for the push below
+    const { to, quiet, actions: _actions, ...item } = n; // quiet and actions only matter for the push below
     batch.set(
       db
         .collection('inbox')
@@ -242,7 +243,8 @@ async function notify(notes) {
     // Data-only, so the site's service worker decides how to show it.
     const res = await getMessaging().sendEachForMulticast({
       tokens: list,
-      data: { title: n.title, body: n.body || '', open: n.open || '', tag: n.tag || n.open || n.type, badge },
+      // actions: buttons where the phone shows them (public/sw.js): [{ id, title, open? , post? }].
+      data: { title: n.title, body: n.body || '', open: n.open || '', tag: n.tag || n.open || n.type, badge, ...(n.actions?.length && { actions: JSON.stringify(n.actions) }) },
       webpush: { headers: { Urgency: 'high', TTL: String(24 * 3600) } },
     });
     res.responses.forEach((r, i) => {
@@ -453,6 +455,20 @@ async function inactiveNames(rename, names, peopleDocs = null) {
   return inactiveSet(activity);
 }
 
+// The check-in's notification and its one-tap buttons (functions/checkin.js):
+// with 4.0 it says your usual answer and opens Today's card.
+const checkinActUrl = () => {
+  let project = process.env.GCLOUD_PROJECT || '';
+  try {
+    project = project || JSON.parse(process.env.FIREBASE_CONFIG || '{}').projectId || '';
+  } catch {
+    /* no config: no buttons */
+  }
+  return project ? `https://${region()}-${project}.cloudfunctions.net/checkinAct` : '';
+};
+const checkin = checkinFunctions({ db, renamer, v4For, actUrl: checkinActUrl });
+export const { checkinAct } = checkin;
+
 // A new lab check-in: everyone gets a notification to answer it (the app
 // also asks when it opens), but inactive members (above), who aren't asked.
 export const onCheckin = onDocumentCreated('checkins/{id}', async (event) => {
@@ -463,18 +479,8 @@ export const onCheckin = onDocumentCreated('checkins/{id}', async (event) => {
   const peopleDocs = (await db.collection('people').get()).docs;
   const people = new Set(peopleDocs.map((p) => rename(p.get('name') || '')));
   const away = await inactiveNames(rename, [...people], peopleDocs);
-  await notify(
-    [...people]
-      .filter((to) => to && to !== by && !away.has(to))
-      .map((to) => ({
-        to,
-        type: 'checkin',
-        title: `Lab check-in from ${first(by)}`,
-        body: c.question || 'Are you going to the lab today?',
-        open: 'view:shifts',
-        by,
-      })),
-  );
+  const to = [...people].filter((n) => n && n !== by && !away.has(n));
+  await notify(await checkin.notesFor(c, event.params.id, to, by, rename));
 });
 
 // Asking to add a missed shift or make one longer (Shifts): team management
