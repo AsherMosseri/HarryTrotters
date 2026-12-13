@@ -254,6 +254,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .shell .shift-now li, .shell .shift-plans li { border-color: var(--hairline); }
 .shell .shift-board { gap: 0; }
 .shell .shift-board li { padding: 7px 6px; border-radius: 6px; }
+.phone-shell .shift-board li { padding-right: 10px; }
 .shell .shift-board li.me { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .shell .shift-bar { height: 6px; background: var(--surface-2); }
 .shell .shift-bar span { background: var(--accent); }
@@ -3738,6 +3739,14 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .shell .shifts .stat-tiles { margin: 2px 0 20px; padding: 8px 0; }
 .shell .shifts .stat b { font-size: 22px; }
 .shell .shifts .stat small { font-size: 13px; }
+/* Shifts has three figures: always three across, so the third never sits alone on a row. */
+.shell .shifts .stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.shell .shifts .stat { min-width: 0; }
+.phone-shell .shifts .stat { padding: 0 10px; }
+.phone-shell .shifts .stat:nth-child(odd) { border-left: 1px solid var(--hairline); padding-left: 10px; }
+.phone-shell .shifts .stat:first-child { border-left: 0; padding-left: 0; }
+.phone-shell .shifts .stat b { font-size: 20px; line-height: 1.15; }
+.phone-shell .shifts .stat span { font-size: 12px; }
 .shell .shifts .season-strip { margin: -8px 0 24px; }
 .shell .shifts .season-strip h2 { margin-bottom: 4px; }
 .shell .shifts .ss-items { padding: 8px 0; }

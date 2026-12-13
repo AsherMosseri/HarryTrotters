@@ -36,6 +36,11 @@ export function useNow(every = 30000) {
 const timer = (ms) => `${Math.floor(Math.max(0, ms) / HOUR)}:${String(Math.floor((Math.max(0, ms) % HOUR) / MIN)).padStart(2, '0')}`;
 const hoursText = hoursLabel;
 const clock = (ms) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+// "14:05" for a time input.
+const hhmmOf = (ms) => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 const dayLabel = (iso) => {
   const today = todayISO();
   if (iso === today) return 'Today';
@@ -151,20 +156,30 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
             <div className="shift-earlier">
               <span className="muted small">Started earlier?</span>
               {[15, 30, 60].map((m) => (
-                <button key={m} className="chip" onClick={() => moveStart(shift.start - m * MIN)}>
+                <button
+                  key={m}
+                  className="chip"
+                  onClick={() => {
+                    setAt('');
+                    moveStart(shift.start - m * MIN);
+                  }}
+                >
                   −{m < 60 ? `${m} min` : '1 h'}
                 </button>
               ))}
-              <input
-                type="time"
-                className="input shift-time"
-                value={at}
-                aria-label="Started at"
-                onChange={(e) => {
-                  setAt(e.target.value);
-                  if (e.target.value) moveStart(startFromTime(e.target.value, now));
-                }}
-              />
+              {/* Shows when the shift started (not "--:--"); change it to move the start. */}
+              <label className="shift-time-field">
+                <span className="muted small">Started at</span>
+                <input
+                  type="time"
+                  className="input shift-time"
+                  value={at || hhmmOf(shift.start)}
+                  onChange={(e) => {
+                    setAt(e.target.value);
+                    if (e.target.value) moveStart(startFromTime(e.target.value, now));
+                  }}
+                />
+              </label>
             </div>
           )}
           <textarea
@@ -210,9 +225,11 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
             {shift.auto ? 'End now' : 'End shift now'}
           </button>
           <div className="row gap">
-            <button className="link-btn small" onClick={onOpenTab}>
-              Open Shifts tab
-            </button>
+            {onOpenTab && (
+              <button className="link-btn small" onClick={onOpenTab}>
+                Open Shifts tab
+              </button>
+            )}
             <span className="spacer" />
             {now - shift.start < CANCEL_WITHIN && (four || !shift.auto) && (
               <button className="link-btn small danger" onClick={shift.auto && onNotGoing ? onNotGoing : onCancel}>
@@ -1340,7 +1357,7 @@ export default function ShiftsView({
                       )}
                       {isManager && (
                         <button
-                          className="icon-btn small"
+                          className="icon-btn plan-del"
                           aria-label="Delete planned shift"
                           title="Delete"
                           onClick={async () => {
@@ -1359,7 +1376,7 @@ export default function ShiftsView({
                             api.deleteShiftPlans([p.id, ...(alsoLater ? later : [])]);
                           }}
                         >
-                          <CloseIcon />
+                          <Icon name="trash" size={18} />
                         </button>
                       )}
                     </div>
@@ -1437,7 +1454,7 @@ export default function ShiftsView({
                 <PlainName name={name} />
               </span>
               <span className="shift-bar">
-                <span style={{ width: `${Math.min(100, (ms / barMax) * 100)}%` }} />
+                <span style={{ width: `${Math.min(100, (ms / barMax) * 100)}%`, minWidth: ms ? 4 : 0 }} />
               </span>
               <b className="shift-hours">{hoursText(ms)}</b>
             </li>
@@ -1474,7 +1491,8 @@ export default function ShiftsView({
         </div>
         {log.length ? (
           <ul className="shift-log">
-            {log.slice(0, moreLog).map((s) => {
+            {log.slice(0, moreLog).map((s, _i, shown) => {
+              const anyEdit = isManager || shown.some((x) => x.person === me && x.end);
               const canEdit = isManager || (s.person === me && s.end);
               return (
                 <li key={s.id}>
@@ -1522,10 +1540,13 @@ export default function ShiftsView({
                     )}
                   </div>
                   <b className="shift-hours">{hoursText(lengthOf(s, now))}</b>
-                  {canEdit && (
-                    <button className="link-btn small" onClick={() => setDialog({ shift: s })}>
+                  {/* Rows you can't edit keep the Edit spot empty, so the hours line up. */}
+                  {canEdit ? (
+                    <button className="link-btn small shift-edit" onClick={() => setDialog({ shift: s })}>
                       Edit
                     </button>
+                  ) : (
+                    anyEdit && <span className="shift-edit" aria-hidden="true" />
                   )}
                 </li>
               );

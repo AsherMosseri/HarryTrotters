@@ -2689,10 +2689,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         setToast({ text: 'Shift canceled. Your check-in answer is now No.' });
       }}
       labCheck={labCheck}
-      onOpenTab={() => {
-        setShiftPanel(false);
-        setView('shifts');
-      }}
+      // Already on Shifts: no link to it.
+      onOpenTab={
+        view === 'shifts'
+          ? null
+          : () => {
+              setShiftPanel(false);
+              setView('shifts');
+            }
+      }
     />
   );
   const themeMenuProps = {
