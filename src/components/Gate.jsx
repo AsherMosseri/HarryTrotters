@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TEAM_NAME, TEAM_NICKNAME, ROSTER, MANAGER_NAMES, PASSWORD_MIN, cleanName, sameName } from '../config.js';
+import { TEAM_NAME, TEAM_NICKNAME, PASSWORD_MIN, cleanName, sameName } from '../config.js';
 import { Avatar } from './common.jsx';
 import { homeAppUrl } from '../data/push.js';
 import { promptDialog } from './Dialogs.jsx';
@@ -397,7 +397,6 @@ const OTHER = '__other';
 // members doc, so the app opens by itself the moment they do.
 export function WaitingScreen({ name, onLeave }) {
   const [busy, setBusy] = useState(false);
-  const managers = MANAGER_NAMES.map((n) => n.split(' ')[0]).join(' or ');
   return (
     <Shell>
       <div className="wait-who">
@@ -408,7 +407,7 @@ export function WaitingScreen({ name, onLeave }) {
       </div>
       <h1>Waiting for team management to let you in</h1>
       <p className="muted">
-        {name.split(' ')[0]} isn’t on the team yet, so {managers} has to let you in first. This opens by itself as soon as they do.
+        {name.split(' ')[0]} isn’t on the team yet, so team management has to let you in first. This opens by itself as soon as they do.
       </p>
       <p className="wait-status" role="status">
         <span className="wait-dot" aria-hidden="true" />
@@ -428,17 +427,27 @@ export function WaitingScreen({ name, onLeave }) {
   );
 }
 
-// Signing in: pick your name, then your password. A name with no password
-// yet gets one now: right away on a device that was already signed in as that
-// person (before passwords), or with the team code on a new device.
-// account(data) calls the account function; it returns { ok, member } or { error }.
-export function SignInScreen({ rename, account, saveTicket, current, notice, onSignedIn }) {
-  const names = [...new Set(ROSTER.map(rename))];
-  const [picked, setPicked] = useState(current && names.includes(current) ? current : current ? OTHER : '');
-  const [other, setOther] = useState(current && !names.includes(current) ? current : '');
+// Signing in. On a new device: the team code first, then the team's names
+// from the server (signInNames; they aren't in the app's code), then your
+// password. A device that knows who it was (current: its members doc, or
+// remembered: the name it last signed in with) goes straight to the password,
+// with a way to switch to someone else (the team code again). A name with no
+// password yet gets one now: right away on a device that was already signed
+// in as that person (before passwords), or with the team code.
+// account(data) calls the account function ({ ok, member } or { error });
+// signInNames(code) gives { names } or { error }.
+export function SignInScreen({ rename, account, signInNames, saveTicket, current, remembered, notice, onSignedIn }) {
+  const known = current || remembered || '';
+  // The team's names once the code was right (null: not yet), and that code.
+  const [names, setNames] = useState(null);
+  const [okCode, setOkCode] = useState('');
+  const [someoneElse, setSomeoneElse] = useState(!known);
+  const [picked, setPicked] = useState(known ? known : '');
+  const [other, setOther] = useState('');
+  const list = names || [];
   // "Someone else" can't be a second copy of someone on the team: a name that
   // matches one (any capitals, spaces, or dots) is that person.
-  const sameAs = picked === OTHER ? names.find((n) => sameName(n, other)) : null;
+  const sameAs = picked === OTHER ? list.find((n) => sameName(n, other)) : null;
   const name = sameAs || (picked === OTHER ? cleanName(other) : picked);
   const [step, setStep] = useState(null); // null | { hasPassword, thisDevice }
   const [password, setPassword] = useState('');
@@ -446,6 +455,7 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const askCode = someoneElse && !names;
 
   // Which step: sign in, or make a first password (once a name is picked).
   // A new name starts with empty boxes: the password typed for someone else
@@ -456,7 +466,7 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
     setPassword('');
     setAgain('');
     setCode('');
-    if (!name || (picked === OTHER && name.length < 3)) return;
+    if (askCode || !name || (picked === OTHER && name.length < 3)) return;
     let alive = true;
     const t = setTimeout(
       () =>
@@ -469,11 +479,36 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
       alive = false;
       clearTimeout(t);
     };
-  }, [name]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [name, askCode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The team code, checked by the server (it limits wrong tries). Gives the names.
+  const checkCode = async (typed) => {
+    const r = await signInNames(typed);
+    if (r?.error) throw new Error(r.error);
+    setOkCode(typed);
+    return Array.isArray(r?.names) ? r.names.map(rename) : [];
+  };
 
   const creating = step && !step.hasPassword;
   const needCode = creating && !step.thisDevice;
-  const ready = name && step && password && (!creating || (password.length >= PASSWORD_MIN && password === again && (!needCode || code.trim())));
+  // Entered at the start (new device) or in the form (a name this device knows).
+  const codeToUse = okCode || code.trim();
+  const ready = name && step && password && (!creating || (password.length >= PASSWORD_MIN && password === again && (!needCode || codeToUse)));
+
+  const enterCode = async (e) => {
+    e.preventDefault();
+    if (!code.trim() || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const got = await checkCode(code.trim());
+      setNames([...new Set(got)]);
+      setPicked('');
+    } catch (ex) {
+      setErr(ex?.message || String(ex));
+    }
+    setBusy(false);
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -482,8 +517,9 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
     setErr('');
     try {
       if (needCode) {
+        if (!okCode) await checkCode(codeToUse);
         try {
-          await saveTicket(name, code);
+          await saveTicket(name, codeToUse);
         } catch (ex) {
           throw new Error(ex?.code === 'permission-denied' ? 'That team code isn’t right. Check with a teammate.' : ex?.message || String(ex));
         }
@@ -497,13 +533,65 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
     }
   };
 
+  const toSomeoneElse = () => {
+    setSomeoneElse(true);
+    setPicked('');
+    setErr('');
+  };
+
+  if (askCode)
+    return (
+      <Shell>
+        <h1>Sign in</h1>
+        <p className="muted">New on this device? Enter the team code, then pick your name. You only need the code the first time.</p>
+        {notice && (
+          <p className="gate-notice" role="status">
+            {notice}
+          </p>
+        )}
+        <form className="join-form" onSubmit={enterCode}>
+          <input
+            className="input"
+            type="password"
+            autoCapitalize="none"
+            autoComplete="off"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Team code"
+            aria-label="Team code"
+            autoFocus
+          />
+          <button className="btn primary" disabled={busy || !code.trim()}>
+            {busy ? 'Checking…' : 'Continue'}
+          </button>
+        </form>
+        {err && <p className="form-error">{err}</p>}
+        <p className="muted small">Don’t have the code? Ask a teammate or team management.</p>
+        {known && (
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              setSomeoneElse(false);
+              setPicked(known);
+              setErr('');
+            }}
+          >
+            Back to {known.split(' ')[0]}
+          </button>
+        )}
+      </Shell>
+    );
+
   return (
     <Shell>
       <h1>{current && creating && step?.thisDevice ? 'Create your password' : 'Sign in'}</h1>
       <p className="muted">
         {current && creating && step?.thisDevice
           ? `${TEAM_NICKNAME} uses passwords now, so nobody else can sign in as you. Make one for ${current.split(' ')[0]}. You’ll use it on any new device.`
-          : 'Pick your name and enter your password.'}
+          : someoneElse
+            ? 'Pick your name and enter your password.'
+            : 'Enter your password.'}
       </p>
       {notice && (
         <p className="gate-notice" role="status">
@@ -516,16 +604,24 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
         </p>
       )}
       <form className="join-form" onSubmit={submit}>
-        <div className="join-names">
-          {names.map((n) => (
-            <button type="button" key={n} className={`person${picked === n ? ' on' : ''}`} onClick={() => setPicked(n)}>
-              <Avatar name={n} size={22} /> {n}
+        {someoneElse ? (
+          <div className="join-names">
+            {list.map((n) => (
+              <button type="button" key={n} className={`person${picked === n ? ' on' : ''}`} onClick={() => setPicked(n)}>
+                <Avatar name={n} size={22} /> {n}
+              </button>
+            ))}
+            <button type="button" className={`person${picked === OTHER ? ' on' : ''}`} onClick={() => setPicked(OTHER)}>
+              Someone else
             </button>
-          ))}
-          <button type="button" className={`person${picked === OTHER ? ' on' : ''}`} onClick={() => setPicked(OTHER)}>
-            Someone else
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div className="join-names">
+            <span className="person on">
+              <Avatar name={known} size={22} /> {known}
+            </span>
+          </div>
+        )}
         {picked === OTHER && (
           <input
             className="input"
@@ -562,7 +658,7 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
               />
             )}
             {creating && again && password !== again && <p className="form-error">The two passwords don’t match.</p>}
-            {needCode && (
+            {needCode && !okCode && (
               <input
                 className="input"
                 type="password"
@@ -581,6 +677,11 @@ export function SignInScreen({ rename, account, saveTicket, current, notice, onS
       </form>
       {err && <p className="form-error">{err}</p>}
       {step?.hasPassword && <p className="muted small">Forgot your password? Ask Asher to reset it.</p>}
+      {!someoneElse && (
+        <button type="button" className="link-btn" onClick={toSomeoneElse}>
+          Not {known.split(' ')[0]}? Sign in as someone else
+        </button>
+      )}
     </Shell>
   );
 }

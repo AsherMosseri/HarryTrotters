@@ -27,6 +27,24 @@ const AUTH_ERRORS = {
   'auth/network-request-failed': SIGN_IN_OFFLINE,
 };
 
+// The name this device last signed in with: Sign in goes straight to its
+// password next time (no team code). The demo keeps its own.
+const LAST_NAME = isDemo ? 'demo-last-name' : 'last-name-v1';
+function lastName() {
+  try {
+    return localStorage.getItem(LAST_NAME) || '';
+  } catch {
+    return '';
+  }
+}
+function rememberName(name) {
+  try {
+    if (name) localStorage.setItem(LAST_NAME, name);
+  } catch {
+    /* private mode */
+  }
+}
+
 // Who this device is signed in as, remembered so the app opens right away next
 // time (the check with the server still runs; signed out or reset goes back to
 // Sign in). Only password sign-ins count.
@@ -219,6 +237,7 @@ export default function App() {
   useEffect(() => {
     document.title = `${TEAM_NAME} Task Board${NEXT ? ' (Next)' : ''}`;
   }, []);
+  useEffect(() => rememberName(actor?.name), [actor?.name]);
   // Asher can shut the app down for everyone else.
   const shutdown = useShutdown(store, !!actor);
   // Asher's preview (Controls): the app as a regular teammate, or as one
@@ -258,7 +277,9 @@ export default function App() {
         rename={rename}
         notice={notice}
         current={member?.name ? rename(member.name) : ''}
+        remembered={lastName()}
         account={(data) => store.account(data)}
+        signInNames={(code) => store.signInNames(code)}
         saveTicket={(name, code) => store.saveSetupTicket(user.uid, name, code)}
         onSignedIn={(m) => {
           saveMember(user.uid, m);

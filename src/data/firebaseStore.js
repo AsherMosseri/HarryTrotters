@@ -411,6 +411,18 @@ export const firebaseStore = {
       throw e;
     }
   },
+  // A new device's team code: the server checks it (and limits wrong tries)
+  // and gives the team's names to pick from. { names } or { error }.
+  async signInNames(code) {
+    const call = callable('signInNames', { offline: 'Needs a connection. Connect to Wi‑Fi and try again.' });
+    try {
+      return (await call({ code })).data;
+    } catch (e) {
+      if (['functions/internal', 'functions/not-found'].includes(e?.code))
+        throw Object.assign(new Error('Can’t reach the server right now. Try again in a minute.'), { code: e.code });
+      throw e;
+    }
+  },
   // Asher asked to reset this person's password (they answer with account()).
   subscribeResetRequest(name, cb) {
     return onSnapshot(
@@ -420,7 +432,8 @@ export const firebaseStore = {
     );
   },
   // Setting up a name on a new device: the rules accept this only with the
-  // right team code, and the account function then lets the name get a password.
+  // right team code (after signInNames said so), and the account function
+  // then lets the name get a password.
   saveSetupTicket(uid, name, code) {
     return setDoc(doc(db, 'setupTickets', uid), { name, code: code.trim().toLowerCase(), at: Date.now() });
   },

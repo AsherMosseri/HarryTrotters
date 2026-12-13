@@ -11,6 +11,7 @@
 export const API_FNS = [
   // Sign-in and accounts
   'account',
+  'signInNames',
   // Casino, games, arcade tournaments
   'play',
   'funGame',

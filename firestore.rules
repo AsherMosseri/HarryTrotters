@@ -32,11 +32,12 @@ service cloud.firestore {
       allow create, update: if false;
     }
     // Setting up a name with no password yet on a new device: the device leaves
-    // a ticket with the team code (checked here), and the account function
-    // accepts it. Nobody reads them.
+    // a ticket with the team code (checked here, and first by signInNames: codeOk),
+    // and the account function accepts it. Nobody reads them.
     match /setupTickets/{uid} {
       allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.code == teamCode() && validName(request.resource.data)
+        && request.resource.data.code == teamCode() && exists(/databases/$(database)/documents/codeOk/$(uid))
+        && validName(request.resource.data)
         && request.resource.data.keys().hasOnly(['code', 'name', 'at']) && request.resource.data.at is int;
       allow read: if false;
       allow delete: if signedIn() && request.auth.uid == uid;
@@ -86,8 +87,7 @@ service cloud.firestore {
       allow write: if isManager();
     }
     // settings/names (renames): only the renamePerson function writes it (it refuses manager
-    // names and names already taken). settings/managers (team management): the server's.
-    // Neither is readable before joining (the sign-in names come from signInNames).
+    // names and names already taken). settings/managers: the server's.
     match /settings/{id} {
       function validShutdown(d) {
         return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])

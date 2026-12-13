@@ -2516,6 +2516,11 @@ export const demoStore = {
       return { accounts: ['Asher Mosseri', 'Sebastian Tolbert', 'Cooper Mlezcko'].map((name, i) => ({ name, hasPassword: i < 2, setAt: Date.now() - 864e5, lastSignIn: Date.now() - i * 36e5 })) };
     return { ok: true };
   },
+  // The demo's team code is "trotters" (functions/signin.js checks the real one).
+  async signInNames(code) {
+    if (String(code || '').trim().toLowerCase() !== 'trotters') return { error: 'That team code isn’t right. Check with a teammate.' };
+    return { names: demoNames().sort((a, b) => a.localeCompare(b)) };
+  },
   async saveSetupTicket() {},
   subscribeResetRequest(name, cb) {
     return listen(() => cb(state.resetRequest?.name === name ? state.resetRequest : null));

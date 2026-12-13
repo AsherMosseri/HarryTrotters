@@ -12,13 +12,20 @@
 // Once the lists are gone from the code it says so and leaves Firestore as it is.
 // It prints only counts, never a name (the deploy's logs are public).
 //
+// It also saves a hash of the team code (signInGate/code) for signInNames
+// (functions/signin.js), from firestore.rules after keep-live-codes.mjs has
+// put the live code in it (RULES_FILE to read another file). Never printed.
+//
 //   node scripts/seed-roster.mjs            seed
 //   node scripts/seed-roster.mjs --check    say what it would write, write nothing
 //
 // Needs TOKEN (a Google access token, as the deploy has) and PROJECT
 // (default ftc-32313-tasks), or FIRESTORE_EMULATOR_HOST to use the emulator.
+import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import * as team from '../functions/shared/team.js';
 import { seedPlan } from '../functions/shared/roster.js';
+import { cleanCode, codeFromRules } from '../functions/shared/signin.js';
 
 const args = process.argv.slice(2);
 const say = (msg) => console.log(msg);
@@ -82,6 +89,31 @@ const fieldsOf = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) =>
 const dataOf = (doc) => (doc ? Object.fromEntries(Object.entries(doc.fields || {}).map(([k, v]) => [k, decode(v)])) : null);
 // A field path segment that isn't a plain identifier goes in backticks.
 const segment = (k) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : `\`${k.replace(/\\/g, '\\\\').replace(/`/g, '\\`')}\``);
+
+// ---------- the team code's hash (new-device sign-in) ----------
+let rulesText = '';
+try {
+  rulesText = readFileSync(process.env.RULES_FILE || 'firestore.rules', 'utf8');
+} catch {
+  rulesText = '';
+}
+const teamCode = cleanCode(codeFromRules(rulesText));
+if (!teamCode) say('Team code: not in the rules file, left as it is.');
+else {
+  const saved = await api('GET', `${DOCS}/signInGate/code`);
+  const salt = saved?.fields?.salt?.stringValue || '';
+  const hash = saved?.fields?.hash?.stringValue || '';
+  const same = salt && hash && hash.length === 64 && timingSafeEqual(scryptSync(teamCode, salt, 32), Buffer.from(hash, 'hex'));
+  if (same) say('Team code: unchanged.');
+  else if (args.includes('--check')) say('Team code: would be saved. --check: nothing written.');
+  else {
+    const fresh = randomBytes(16).toString('hex');
+    await api('PATCH', `${DOCS}/signInGate/code`, {
+      fields: { salt: { stringValue: fresh }, hash: { stringValue: scryptSync(teamCode, fresh, 32).toString('hex') }, setAt: { integerValue: String(Date.now()) } },
+    });
+    say('Team code: saved for new-device sign-in.');
+  }
+}
 
 // ---------- what the code has ----------
 // Read through the module object: once step C deletes a list, it's just missing.

@@ -20,9 +20,9 @@ A live, shared task board for the team — replaces the old Google Sheet task lo
 - **Phone layout** (≤ 760px wide): a slim top bar, a bottom tab bar (`src/components/PhoneChrome.jsx`) with More and Me sheets, a one-status-at-a-time board, a Filters sheet, and a floating ＋.
 - **Feature requests**: 💡 at the top (and the idea box on the “What’s new” card after each update) sends an idea to `REQUESTS_TO` in `src/config.js` (Asher) as a notification. Everyone can see ideas and 👍 them; only Asher (`REQUESTS_TO`; enforced in firestore.rules) sets the status (New, Planned, In progress, Added, Not now), replies, or turns one into a task, and the person who asked is notified.
 - **Robot** tab: 3D viewer for Onshape GLTF exports (three.js, loaded only on this tab) with a parts tree, hide/show/isolate, exploded view, pinned notes linked to tasks and parts, a sandbox to move/rotate parts and save layouts, and side-by-side version compare (added/removed/moved). Model files need CORS enabled on the Storage bucket to download (see the in-app message).
-- **Team** tab: organization chart by subteam plus each person's role and responsibilities (editable on the site; starting values in `ORG_DEFAULTS` in `src/config.js`).
+- **Team** tab: organization chart by subteam plus each person's role, grade and responsibilities (editable on the site; saved in the `roles` collection).
 - **Task details**: multiple assignees, subteam, priority, due date, blocker notes, links, comments, and an automatic history of every change.
-- Join by picking your name and entering the team code (once per device). The code is checked by the Firestore security rules, so a wrong code can't read or change anything.
+- Sign in on a new device with the team code first; then the server (`signInNames`, `functions/signin.js`) shows the team's names to pick from, and you enter your password. The names are never in the code: the roster lives in Firestore (`roles`, `settings/managers`, `settings/names`; `functions/shared/roster.js`). Wrong codes are limited on the server.
 
 Try it without signing in: open the site with `?demo` at the end of the URL (`?demo=member` to preview a regular teammate's view).
 
@@ -52,7 +52,8 @@ functions (`functions/`) whenever they changed since the last server deploy, and
 waits for it, so it never calls functions that aren't live yet. If it fails on a Google
 limit, **Re-run failed jobs**: the site ships once the server is up. It copies the real
 team and manager codes from the live rules first, so they never need to be on GitHub, and
-copies the quiz banks into Firestore (`scripts/seed-quiz-banks.mjs`, only when they changed).
+copies the quiz banks into Firestore (`scripts/seed-quiz-banks.mjs`, only when they changed)
+and the roster (`scripts/seed-roster.mjs`: never overwrites anything, prints only counts).
 It needs a one-time setup in Google Cloud Shell (no keys or secrets are created):
 
 ```bash
@@ -83,13 +84,14 @@ typed in instead. To set it up:
 
 ## Configuration
 
-- `src/config.js` — Firebase config, roster, statuses, subteams, priorities.
-- `firestore.rules` — database security rules, including the team code and the
-  manager codes (joining as one of `MANAGER_NAMES` requires that person's code; managers can edit the
-  org chart, add/remove people, delete milestones, and change the competition
-  date). The file in this repo has `CHANGE-ME` placeholders; the real codes only live in
-  Firebase console → Firestore Database → Rules. To change the code, edit it
-  there and Publish. Devices that already joined stay signed in.
+- `src/config.js` — Firebase config, statuses, subteams, priorities. The roster and team
+  management are in Firestore (`roles`, `settings/managers`; only the server writes the latter).
+- `firestore.rules` — database security rules, including the team code. The file in this
+  repo has a `CHANGE-ME` placeholder; the real code only lives in Firebase console →
+  Firestore Database → Rules. To change the code, edit it there and Publish. Devices that
+  already joined stay signed in. New-device sign-in (`signInNames`) reads the code from the
+  published rules; if the server can't read them it uses the hash the last server deploy
+  saved, so after changing the code run the workflow with "Deploy the server".
 - Firebase Authentication must have the **Anonymous** provider enabled.
 - `storage.rules` — Cloud Storage rules for photos, GIFs, and robot files.
 - `GIPHY_API_KEY` in `src/config.js` — free key from developers.giphy.com for GIF search (public, like the Firebase config). Empty means GIF uploads only.

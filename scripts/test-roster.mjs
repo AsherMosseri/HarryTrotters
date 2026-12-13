@@ -1,13 +1,14 @@
 // The roster in Firestore (functions/shared/roster.js): managersFrom (the
 // owner plus settings/managers, the code's list until that doc exists),
-// signInList (the names signInNames gives once the team code is right) and
-// seedPlan (what scripts/seed-roster.mjs writes: never a field that's there,
+// signInList (the names signInNames gives once the team code is right),
+// the team code checks (shared/signin.js: limits on wrong codes) and seedPlan (what scripts/seed-roster.mjs writes: never a field that's there,
 // never someone who was removed, renames applied). All names here are made up.
 // Run: node scripts/test-roster.mjs
 import { checks } from './assert.mjs';
 import { OWNER, isManagerName, nameKey, onTeam, renameCheck } from '../functions/shared/team.js';
 import { managersFrom, seedPlan, signInList } from '../functions/shared/roster.js';
 import { activityOf } from '../functions/shared/activity.js';
+import { DEVICE_LOCK_MS, DEVICE_TRIES, TEAM_LOCK_MS, TEAM_TRIES, TEAM_WINDOW_MS, afterWrong, cleanCode, codeFromRules, waitLeft, waitText } from '../functions/shared/signin.js';
 
 const { eq, ok, done } = checks();
 const renamerOf = (renames) => (n) => {
@@ -117,5 +118,36 @@ const gone = seedPlan({ code: { managers: [OWNER] }, roles: seeded, names: null,
 eq([gone.empty, gone.create.length, gone.managers], [true, 0, null], 'no lists in the code: nothing to write, settings/managers untouched');
 eq(seedPlan({ code: {}, roles: [] }).empty, true, 'nothing at all: empty');
 ok(seedPlan({ code, roles: [] }).create.every((c) => c.id === nameKey(c.data.name)), 'each doc id is the person’s id');
+
+// ---------- the team code (shared/signin.js) ----------
+eq(codeFromRules("function teamCode() { return 'blue-otter'; }"), 'blue-otter', 'the code from the rules');
+eq(codeFromRules("    function teamCode() { return 'CHANGE-ME'; }"), '', 'the placeholder is no code');
+eq(codeFromRules('rules with no team code'), '', 'none at all');
+eq(cleanCode('  Blue-Otter '), 'blue-otter', 'trimmed and lowercase, like the app and the rules');
+eq(cleanCode(null), '', 'nothing typed');
+
+const T0 = Date.UTC(2026, 11, 13, 18);
+let state = { device: null, team: null };
+for (let i = 1; i < DEVICE_TRIES; i++) {
+  state = afterWrong(state, T0 + i);
+  eq(waitLeft(state, T0 + i), 0, `wrong code ${i}: can try again`);
+}
+state = afterWrong(state, T0 + DEVICE_TRIES);
+eq(waitLeft(state, T0 + DEVICE_TRIES), DEVICE_LOCK_MS, `wrong code ${DEVICE_TRIES}: this device waits`);
+eq(waitLeft({ device: state.device }, T0 + DEVICE_TRIES + DEVICE_LOCK_MS), 0, 'and can try again after the wait');
+eq(state.device.fails, 0, 'its count starts over after the wait');
+eq(waitLeft({ device: null, team: state.team }, T0 + DEVICE_TRIES), 0, 'another device is not locked by this one alone');
+
+// Many devices (anyone can make new ones): the team's hourly limit.
+let teamTries = null;
+for (let i = 1; i < TEAM_TRIES; i++) teamTries = afterWrong({ device: null, team: teamTries }, T0 + i * 1000).team;
+eq(waitLeft({ team: teamTries }, T0 + TEAM_TRIES * 1000), 0, `${TEAM_TRIES - 1} wrong codes in an hour from new devices: still open`);
+teamTries = afterWrong({ device: null, team: teamTries }, T0 + TEAM_TRIES * 1000).team;
+eq(waitLeft({ team: teamTries }, T0 + TEAM_TRIES * 1000), TEAM_LOCK_MS, `${TEAM_TRIES} in an hour: new-device sign-in waits for everyone`);
+let spread = null;
+for (let i = 0; i < TEAM_TRIES * 2; i++) spread = afterWrong({ team: spread }, T0 + i * (TEAM_WINDOW_MS / (TEAM_TRIES / 2))).team;
+eq(waitLeft({ team: spread }, T0 + TEAM_TRIES * 2 * (TEAM_WINDOW_MS / (TEAM_TRIES / 2))), 0, 'spread out over hours: the count starts over each hour');
+eq(waitText(61000), 'Too many tries. Try again in 2 min.', 'says how long');
+eq(waitLeft({ device: { lockedUntil: 'x' }, team: { lockedUntil: null } }, T0), 0, 'junk in the docs is no lock');
 
 done();

@@ -49,6 +49,7 @@ import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
 import { OWNER, PASSWORD_MIN, RENAMED, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import { managersFrom } from './shared/roster.js';
+import { signInFunctions } from './signin.js';
 import {
   TEAM_NUMBER,
   alreadyAlerted,
@@ -1353,6 +1354,10 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   }
   throw new HttpsError('invalid-argument', 'Unknown action.');
 });
+
+// Signing in on a new device (functions/signin.js): the team code, then the
+// team's names to pick from. ROSTER: the code's starting list, until the seed.
+export const { signInNames } = signInFunctions({ db, renamer, managers: teamManagers, roster: ROSTER });
 
 // ---------- Jackson coins casino and economy (slash commands) ----------
 // The house: every roll, card, and coin change for /slots, /blackjack,
@@ -3442,6 +3447,7 @@ export const { scoutFeed, scoutPartners } = scoutFeedFunctions({ db, renamer });
 // (older app versions call them by name); only this one is kept awake.
 export const api = apiFunction({
   account,
+  signInNames,
   play,
   funGame,
   submitTournamentScore,
