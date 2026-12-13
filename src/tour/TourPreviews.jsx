@@ -81,12 +81,12 @@ const PREVIEWS = {
   'quick-add': () => (
     <>
       <div className="tw-p-input">
-        Fix intake <b>@Cooper</b> <b>fri</b>
+        Fix intake <b>@Leonard</b> <b>fri</b>
         <i className="tw-p-btn">Add</i>
       </div>
       <div className="tw-p-row">
         <i className="tw-p-chip">Fix intake</i>
-        <i className="tw-p-chip">Cooper</i>
+        <i className="tw-p-chip">Leonard</i>
         <i className="tw-p-chip">Fri</i>
       </div>
     </>

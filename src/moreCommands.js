@@ -251,7 +251,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
       const here = (ctx.onShift?.() || []).map((p) => p.name);
       let pool = named.length >= 2 ? named : sub ? roster.filter((n) => (ctx.subteamsOf?.(n) || []).includes(sub)) : here;
       if (cmd.name !== 'pick' && named.length < 2 && !here.length)
-        return note('Who?', `Name at least two people (/${cmd.name} @Cooper @Sophia…), or use it when people are at the lab.`);
+        return note('Who?', `Name at least two people (/${cmd.name} @Leonard @Grace…), or use it when people are at the lab.`);
       if (!pool.length) pool = roster.filter((n) => n !== me);
       const from = sub
         ? `from ${sub}`

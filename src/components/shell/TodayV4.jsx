@@ -354,7 +354,7 @@ export default function TodayV4({
               {cards.map(card)}
             </section>
           )}
-          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Cooper fri”" />}
+          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Leonard fri”" />}
           <ShoutOuts actor={actor} />
         </div>
         <div className="today-col t4-col side">

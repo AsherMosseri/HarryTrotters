@@ -39,7 +39,7 @@ export function presetRange(preset, now = Date.now()) {
 
 // ---------- one person's day, in plain sentences ----------
 
-// "Cooper finished 'Fix the intake' and got stuck on 'Wire the hub' (waiting on a cable)."
+// "Leonard finished 'Fix the intake' and got stuck on 'Wire the hub' (waiting on a cable)."
 export function outcomeSentence(person, tasks) {
   const by = (o) => tasks.filter((t) => (t.outcome || '') === o);
   const title = (t) => `'${oneLine(t.title)}'`;

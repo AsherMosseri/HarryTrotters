@@ -473,7 +473,7 @@ export function sameAsLast(prev, { day, person, shift = null, tasks = [], shifts
 }
 
 // What "Same as last time" will save, in one line: "Tune auto path ·
-// Tuned auto, tested on the robot · with Jackson".
+// Tuned auto, tested on the robot · with Owen".
 export function samePreview(form, nameOf = (n) => (n || '').split(' ')[0]) {
   if (!form) return '';
   const parts = [];

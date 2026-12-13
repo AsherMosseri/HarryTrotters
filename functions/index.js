@@ -1114,7 +1114,7 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     team.people = people.docs.map((d) => d.data());
     team.roles = roles.docs.map((d) => d.data());
     // The spellings the team already uses come first (a device that joined as
-    // "katarina jurasic" keeps the name its data is saved under); the
+    // "emma novak" keeps the name its data is saved under); the
     // built-in roster only counts for someone who never signed in. Old names
     // count too, in any capitals ("sam ortiz" is Sammy Ortiz after a rename).
     const names = [

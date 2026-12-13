@@ -246,7 +246,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   };
 }
 
-// "Cooper: 12 school days in a row" style lines for the streak shout-outs.
+// "Leonard: 12 school days in a row" style lines for the streak shout-outs.
 export function streakShout(s) {
   const parts = [];
   if (s.daily >= 5) parts.push(`${s.daily} school days in a row`);

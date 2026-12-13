@@ -104,7 +104,7 @@ const LABELS = [
   ['Slots: lost 12345', 'Slots: lost 12,345', 'Slots: lost 12.3k'],
   ['Slots: won 999', 'Slots: won 999', 'Slots: won 999'],
   ['Crash: won 1050', 'Crash: won 1,050', 'Crash: won 1.1k'],
-  ['Challenge: beat Cooper (won 2500)', 'Challenge: beat Cooper (won 2,500)', 'Challenge: beat Cooper (won 2.5k)'],
+  ['Challenge: beat Leonard (won 2500)', 'Challenge: beat Leonard (won 2,500)', 'Challenge: beat Leonard (won 2.5k)'],
   ['Heist: got away with 4000', 'Heist: got away with 4,000', 'Heist: got away with 4k'],
   ['Heist: caught (lost 1500)', 'Heist: caught (lost 1,500)', 'Heist: caught (lost 1.5k)'],
   ['Won the lottery (1234567 coins)', 'Won the lottery (1,234,567 coins)', 'Won the lottery (1.2m coins)'],
@@ -116,7 +116,7 @@ const LABELS = [
   // Not coins: left alone.
   ['8 h at the lab', '8 h at the lab', '8 h at the lab'],
   ['Streak: 1000 school days in a row', 'Streak: 1000 school days in a row', 'Streak: 1000 school days in a row'],
-  ['From Cooper: “FTC 32313 rules, won 12345 times”', 'From Cooper: “FTC 32313 rules, won 12345 times”', 'From Cooper: “FTC 32313 rules, won 12345 times”'],
+  ['From Leonard: “FTC 32313 rules, won 12345 times”', 'From Leonard: “FTC 32313 rules, won 12345 times”', 'From Leonard: “FTC 32313 rules, won 12345 times”'],
   ['Market: Pizza for 2025', 'Market: Pizza for 2025', 'Market: Pizza for 2025'],
   ['Type race: 1st of 3', 'Type race: 1st of 3', 'Type race: 1st of 3'],
 ];

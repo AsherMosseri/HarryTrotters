@@ -160,7 +160,7 @@ eq(petFate(watched, { now: Math.ceil(both0) + 7 * D - 1 }).status, 'neglected', 
   );
   // With the real inactivity rule: 3 weeks with no lab time.
   const shifts = [{ person: 'Asher Mosseri', start: T0 - 30 * D, end: T0 - 30 * D + 2 * H }];
-  eq(activityOf('Matthew Kuehl', { shifts: [{ person: 'Matthew Kuehl', start: T0 - 30 * D, end: T0 - 30 * D + H }], now: T0 }).inactive, true, 'activity.js: 30 days away is inactive');
+  eq(activityOf('Lucas Hart', { shifts: [{ person: 'Lucas Hart', start: T0 - 30 * D, end: T0 - 30 * D + H }], now: T0 }).inactive, true, 'activity.js: 30 days away is inactive');
   eq(activityOf('Asher Mosseri', { shifts, now: T0 }).inactive, false, 'team management is never inactive (their pets never sleep)');
 }
 
@@ -203,8 +203,8 @@ eq(petFate(watched, { now: Math.ceil(both0) + 7 * D - 1 }).status, 'neglected', 
 // it came (a gift of a starving pet starts at the gift).
 {
   const starving = { ...watched, food: { v: 0, at: T0 }, fun: { v: 0, at: T0 } };
-  const gift = { status: 'pending', at: T0 + 20 * D, from: 'Jackson Lucks', to: 'Asher Mosseri', pet: { adoptedAt: starving.adoptedAt, name: 'Bolt' } };
-  const r = giftAccept(gift, { me: 'Asher Mosseri', doc: null, giverDoc: docOf('Jackson Lucks', [starving]), giver: 'Jackson Lucks', now: T0 + 21 * D });
+  const gift = { status: 'pending', at: T0 + 20 * D, from: 'Owen Parker', to: 'Asher Mosseri', pet: { adoptedAt: starving.adoptedAt, name: 'Bolt' } };
+  const r = giftAccept(gift, { me: 'Asher Mosseri', doc: null, giverDoc: docOf('Owen Parker', [starving]), giver: 'Owen Parker', now: T0 + 21 * D });
   eq(r.ok && r.pet.neglect, undefined, 'a gift leaves the old owner’s clock behind');
   const f = petFate({ ...r.pet, person: 'Asher Mosseri' }, { now: T0 + 22 * D });
   eq([f.status, f.day, f.warn], ['neglected', 0, 0], 'not watched yet: starving, but day 0 from now');
@@ -255,85 +255,85 @@ eq(petFate(watched, { now: Math.ceil(both0) + 7 * D - 1 }).status, 'neglected', 
 
 // Paying respects: once per person, never the owner, renamed people count once.
 {
-  const rename = (n) => (n === 'Matthew Kuhle' ? 'Matthew Kuehl' : n);
+  const rename = (n) => (n === 'Lucas Harte' ? 'Lucas Hart' : n);
   let m = { id: 'x', person: 'Asher Mosseri', name: 'Bolt', diedAt: T0, respects: [] };
   eq(respectsCheck(m, { me: 'Asher Mosseri' }).note?.title, 'Your teammates pay respects here.', 'the owner can’t pay respects to their own pet');
-  const r1 = respectsCheck(m, { me: 'Jackson Lucks', now: T0 + 1 });
-  eq(r1.respects, [{ name: 'Jackson Lucks', at: T0 + 1 }], 'a teammate pays respects');
+  const r1 = respectsCheck(m, { me: 'Owen Parker', now: T0 + 1 });
+  eq(r1.respects, [{ name: 'Owen Parker', at: T0 + 1 }], 'a teammate pays respects');
   m = { ...m, respects: r1.respects };
-  eq(respectsCheck(m, { me: 'Jackson Lucks' }), { ok: true, already: true }, 'twice: nothing more');
-  m = { ...m, respects: [...m.respects, { name: 'Matthew Kuhle', at: T0 + 2 }] };
-  eq(respectsCheck(m, { me: 'Matthew Kuehl', rename }), { ok: true, already: true }, 'under a new name: still once');
-  eq(respectsOf(m, rename), ['Jackson Lucks', 'Matthew Kuehl'], 'the list, under current names');
+  eq(respectsCheck(m, { me: 'Owen Parker' }), { ok: true, already: true }, 'twice: nothing more');
+  m = { ...m, respects: [...m.respects, { name: 'Lucas Harte', at: T0 + 2 }] };
+  eq(respectsCheck(m, { me: 'Lucas Hart', rename }), { ok: true, already: true }, 'under a new name: still once');
+  eq(respectsOf(m, rename), ['Owen Parker', 'Lucas Hart'], 'the list, under current names');
   eq(respectsCheck(null, { me: 'X' }).note?.title, 'That memorial is gone.', 'no memorial');
   // A renamed owner still can't.
-  const mo = { id: 'y', person: 'Matthew Kuhle', name: 'Pip', diedAt: T0, respects: [] };
-  eq(!!respectsCheck(mo, { me: 'Matthew Kuehl', rename }).note, true, 'renamed owner: still their own pet');
+  const mo = { id: 'y', person: 'Lucas Harte', name: 'Pip', diedAt: T0, respects: [] };
+  eq(!!respectsCheck(mo, { me: 'Lucas Hart', rename }).note, true, 'renamed owner: still their own pet');
 }
 
 // Adopting again: 3 respects or 3 days, whichever comes first.
 {
-  const rename = (n) => (n === 'Matthew Kuhle' ? 'Matthew Kuehl' : n);
-  const m = { id: 'm1', person: 'Matthew Kuhle', name: 'Pip', diedAt: T0, respects: [] };
-  const w = adoptWait([m], { me: 'Matthew Kuehl', now: T0 + H, rename });
+  const rename = (n) => (n === 'Lucas Harte' ? 'Lucas Hart' : n);
+  const m = { id: 'm1', person: 'Lucas Harte', name: 'Pip', diedAt: T0, respects: [] };
+  const w = adoptWait([m], { me: 'Lucas Hart', now: T0 + H, rename });
   eq([w?.need, w?.respects, w?.until], [RESPECTS_NEEDED, 0, T0 + ADOPT_WAIT_DAYS * D], 'right after: waiting (renamed owner found)');
   eq(adoptWaitText(w, T0 + H), 'You can adopt again once 3 more teammates pay respects to Pip, or in 3 days.', 'the words');
-  eq(adoptWait([m], { me: 'Jackson Lucks', now: T0 + H, rename }), null, 'someone else isn’t held back');
+  eq(adoptWait([m], { me: 'Owen Parker', now: T0 + H, rename }), null, 'someone else isn’t held back');
   const two = { ...m, respects: [{ name: 'A B' }, { name: 'C D' }] };
-  eq(adoptWait([two], { me: 'Matthew Kuehl', now: T0 + H, rename })?.need, 1, 'two respects: one more to go');
-  eq(adoptWaitText(adoptWait([two], { me: 'Matthew Kuehl', now: T0 + 2 * D + 20 * H, rename }), T0 + 2 * D + 20 * H), 'You can adopt again once 1 more teammate pays respects to Pip, or in 4 hours.', 'singular, hours');
+  eq(adoptWait([two], { me: 'Lucas Hart', now: T0 + H, rename })?.need, 1, 'two respects: one more to go');
+  eq(adoptWaitText(adoptWait([two], { me: 'Lucas Hart', now: T0 + 2 * D + 20 * H, rename }), T0 + 2 * D + 20 * H), 'You can adopt again once 1 more teammate pays respects to Pip, or in 4 hours.', 'singular, hours');
   const three = { ...m, respects: [{ name: 'A B' }, { name: 'C D' }, { name: 'E F' }] };
   eq(adoptFree(three, T0 + H, rename), true, 'three respects: free at once');
-  const ownerToo = { ...m, respects: [{ name: 'A B' }, { name: 'C D' }, { name: 'Matthew Kuehl' }] };
+  const ownerToo = { ...m, respects: [{ name: 'A B' }, { name: 'C D' }, { name: 'Lucas Hart' }] };
   eq(adoptFree(ownerToo, T0 + H, rename), false, 'the owner’s own name doesn’t count');
   const dup = { ...m, respects: [{ name: 'A B' }, { name: 'A B' }, { name: 'C D' }] };
   eq(adoptFree(dup, T0 + H, rename), false, 'the same person twice counts once');
   eq(adoptFree(m, T0 + ADOPT_WAIT_DAYS * D - 1, rename), false, 'a moment before 3 days: still waiting');
   eq(adoptFree(m, T0 + ADOPT_WAIT_DAYS * D, rename), true, '3 days: free with no respects');
   const later = { ...m, id: 'm2', diedAt: T0 + D };
-  eq(adoptWait([m, later], { me: 'Matthew Kuehl', now: T0 + H, rename })?.memorial.id, 'm2', 'two pets died: waits for the later one');
+  eq(adoptWait([m, later], { me: 'Lucas Hart', now: T0 + H, rename })?.memorial.id, 'm2', 'two pets died: waits for the later one');
 }
 
 // Asking Asher to turn it off: one at a time, declined can ask again.
 {
   const owner = 'Asher Mosseri';
-  const a1 = askCheck({ reason: ' Away for <b>winter</b> break ' }, { me: 'Cooper Mlezcko', doc: null, owner, now: T0 });
-  eq([a1.doc.status, a1.doc.reason, a1.doc.by], ['pending', 'Away for b winter /b break', 'Cooper Mlezcko'], 'asking: pending, reason cleaned');
-  eq(askCheck({}, { me: 'Cooper Mlezcko', doc: a1.doc, owner }).note?.title, 'You already asked.', 'one ask at a time');
+  const a1 = askCheck({ reason: ' Away for <b>winter</b> break ' }, { me: 'Leonard Brandt', doc: null, owner, now: T0 });
+  eq([a1.doc.status, a1.doc.reason, a1.doc.by], ['pending', 'Away for b winter /b break', 'Leonard Brandt'], 'asking: pending, reason cleaned');
+  eq(askCheck({}, { me: 'Leonard Brandt', doc: a1.doc, owner }).note?.title, 'You already asked.', 'one ask at a time');
   eq(askCheck({ reason: 'x'.repeat(500) }, { me: 'C', doc: null, owner }).doc.reason.length, 140, 'reason capped at 140');
   const dec = answerCheck({ decision: 'decline', note: 'Not during build season' }, { doc: a1.doc, me: owner, now: T0 + H });
   eq([dec.doc.status, dec.doc.note, dec.told], ['declined', 'Not during build season', 'declined'], 'declined with a reason');
   eq(answerNote('declined', dec.doc).body, 'Not during build season You can ask again later.', 'they see why, and that they can ask again');
   eq(answerCheck({ decision: 'approve' }, { doc: dec.doc, me: owner }).note?.title, 'That ask was already answered.', 'can’t approve an answered ask');
-  const again = askCheck({ reason: 'Please' }, { me: 'Cooper Mlezcko', doc: dec.doc, owner, now: T0 + D });
+  const again = askCheck({ reason: 'Please' }, { me: 'Leonard Brandt', doc: dec.doc, owner, now: T0 + D });
   eq(again.doc.status, 'pending', 'declined: can ask again');
   const ok = answerCheck({ decision: 'approve', note: '' }, { doc: again.doc, me: owner, now: T0 + D + H });
   eq([ok.doc.status, ok.doc.note], ['off', 'Asher said yes.'], 'approved (no reason given: a kind default)');
-  eq(askCheck({}, { me: 'Cooper Mlezcko', doc: ok.doc, owner }).note?.title, 'Pet death is already off for you.', 'off: nothing to ask');
-  eq([...offNames([ok.doc, { by: 'Matthew Kuhle', status: 'off' }], (n) => (n === 'Matthew Kuhle' ? 'Matthew Kuehl' : n))], ['Cooper Mlezcko', 'Matthew Kuehl'], 'who has it off (renamed too)');
+  eq(askCheck({}, { me: 'Leonard Brandt', doc: ok.doc, owner }).note?.title, 'Pet death is already off for you.', 'off: nothing to ask');
+  eq([...offNames([ok.doc, { by: 'Lucas Harte', status: 'off' }], (n) => (n === 'Lucas Harte' ? 'Lucas Hart' : n))], ['Leonard Brandt', 'Lucas Hart'], 'who has it off (renamed too)');
   const back = answerCheck({ decision: 'restore', note: 'Season’s over' }, { doc: ok.doc, me: owner, now: T0 + 9 * D });
   eq([back.doc.status, back.told], ['on', 'on'], 'Asher turns it back on');
   eq(answerCheck({ decision: 'restore' }, { doc: back.doc, me: owner }).note?.title, 'Pet death isn’t off for them.', 'can’t turn on what isn’t off');
-  eq(askCheck({}, { me: 'Cooper Mlezcko', doc: back.doc, owner, now: T0 + 10 * D }).doc.status, 'pending', 'back on: can ask again');
+  eq(askCheck({}, { me: 'Leonard Brandt', doc: back.doc, owner, now: T0 + 10 * D }).doc.status, 'pending', 'back on: can ask again');
   eq(askCheck({}, { me: owner, doc: null, owner, now: T0 }).doc.status, 'off', 'Asher’s own ask is just done');
   eq(answerCheck({ decision: 'nope' }, { doc: a1.doc, me: owner }).note?.title, 'Approve, decline or turn back on?', 'unknown decision');
 }
 
 // The words on cards: sleeping, and when the owner can adopt again.
 {
-  eq(sleepLine('Pepper', { owner: 'Matthew Kuehl', mine: false, why: 'away' }), 'Pepper is asleep until Matthew is back at the lab.', 'asleep: teammates see why');
+  eq(sleepLine('Pepper', { owner: 'Lucas Hart', mine: false, why: 'away' }), 'Pepper is asleep until Lucas is back at the lab.', 'asleep: teammates see why');
   eq(sleepLine('Pepper', { mine: true, why: 'away' }).startsWith('Pepper is asleep while you’re away'), true, 'asleep: the owner is told it’s safe');
   eq(sleepLine('Pepper', { why: 'coins' }).includes('Jackson coins are off'), true, 'asleep while coins are off');
-  const m = { id: 'x', person: 'Shrey Kumar', name: 'Noodle', diedAt: T0, respects: [{ name: 'Jackson Lucks', at: T0 }] };
-  eq(memorialLine(m, { me: 'Shrey Kumar', now: T0 + H }), 'You can adopt again once 2 more teammates pay respects, or in 3 days.', 'owner: how long');
-  eq(memorialLine(m, { me: 'Cooper Mlezcko', now: T0 + H }), 'Shrey can adopt again once 2 more teammates pay respects, or in 3 days.', 'teammate: how long');
-  const m3 = { ...m, respects: [...m.respects, { name: 'Sophia Bermudez' }, { name: 'Cooper Mlezcko' }] };
-  eq(memorialLine(m3, { me: 'Shrey Kumar', now: T0 + H }), 'You can adopt a new pet whenever you’re ready.', 'owner: 3 respects frees it');
-  eq(memorialLine(m3, { me: 'Cooper Mlezcko', now: T0 + H }), '', 'teammate: nothing to say once free');
-  eq(memorialLine({ ...m, respects: [] }, { me: 'Shrey Kumar', now: T0 + 3 * D }), 'You can adopt a new pet whenever you’re ready.', 'owner: 3 days frees it');
-  eq(memorialLine(m, { me: 'Shrey Kumar', now: T0 - 59000 }).endsWith('or in 3 days.'), true, 'a minute over 3 days still says 3 days');
-  eq(memorialLine(m, { me: 'Shrey Kumar', now: T0 + 2 * D }).endsWith('or tomorrow.'), true, 'one day left: tomorrow');
-  eq(memorialLine({ ...m, respects: [{ name: 'A' }, { name: 'B' }] }, { me: 'Cooper Mlezcko', now: T0 + 2 * D + 20 * H }), 'Shrey can adopt again once 1 more teammate pays respects, or in 4 hours.', 'one more, hours left');
+  const m = { id: 'x', person: 'Arjun Mehta', name: 'Noodle', diedAt: T0, respects: [{ name: 'Owen Parker', at: T0 }] };
+  eq(memorialLine(m, { me: 'Arjun Mehta', now: T0 + H }), 'You can adopt again once 2 more teammates pay respects, or in 3 days.', 'owner: how long');
+  eq(memorialLine(m, { me: 'Leonard Brandt', now: T0 + H }), 'Arjun can adopt again once 2 more teammates pay respects, or in 3 days.', 'teammate: how long');
+  const m3 = { ...m, respects: [...m.respects, { name: 'Grace Molina' }, { name: 'Leonard Brandt' }] };
+  eq(memorialLine(m3, { me: 'Arjun Mehta', now: T0 + H }), 'You can adopt a new pet whenever you’re ready.', 'owner: 3 respects frees it');
+  eq(memorialLine(m3, { me: 'Leonard Brandt', now: T0 + H }), '', 'teammate: nothing to say once free');
+  eq(memorialLine({ ...m, respects: [] }, { me: 'Arjun Mehta', now: T0 + 3 * D }), 'You can adopt a new pet whenever you’re ready.', 'owner: 3 days frees it');
+  eq(memorialLine(m, { me: 'Arjun Mehta', now: T0 - 59000 }).endsWith('or in 3 days.'), true, 'a minute over 3 days still says 3 days');
+  eq(memorialLine(m, { me: 'Arjun Mehta', now: T0 + 2 * D }).endsWith('or tomorrow.'), true, 'one day left: tomorrow');
+  eq(memorialLine({ ...m, respects: [{ name: 'A' }, { name: 'B' }] }, { me: 'Leonard Brandt', now: T0 + 2 * D + 20 * H }), 'Arjun can adopt again once 1 more teammate pays respects, or in 4 hours.', 'one more, hours left');
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

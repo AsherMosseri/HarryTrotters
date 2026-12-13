@@ -62,14 +62,14 @@ export function demoEvents({ get, commit, uid }) {
     // Lab time inside the event's days (two days back until yesterday).
     const lab = [
       ['Asher Mosseri', 1, 15, 3],
-      ['Jackson Lucks', 2, 14, 4],
-      ['Jackson Lucks', 1, 15, 3],
-      ['Sophia Bermudez', 1, 16, 2.5],
-      ['Cooper Mlezcko', 2, 15, 2],
-      ['Sebastian Tolbert', 1, 13, 3],
-      ['Michael Meidan', 2, 16, 1.5],
-      ['Katarina Jurasic', 1, 17, 1],
-      ['Katarina Jurasic', 2, 17, 1],
+      ['Owen Parker', 2, 14, 4],
+      ['Owen Parker', 1, 15, 3],
+      ['Grace Molina', 1, 16, 2.5],
+      ['Leonard Brandt', 2, 15, 2],
+      ['Daniel Reyes', 1, 13, 3],
+      ['Nicholas Fischer', 2, 16, 1.5],
+      ['Emma Novak', 1, 17, 1],
+      ['Emma Novak', 2, 17, 1],
     ];
     const added = lab.map(([person, back, h, len]) => ({ id: uid(), person, start: at(back, h), end: at(back, h) + len * hour, note: '', subteam: '', taskIds: [], createdBy: person, at: at(back, h) }));
     s.shifts = [...(s.shifts || []), ...added];
@@ -100,7 +100,7 @@ export function demoEvents({ get, commit, uid }) {
     ];
     s.petUnlocks = s.petUnlocks || [];
 
-    // More pets so the park isn't empty (Asher's Bolt and Jackson's Hoot are
+    // More pets so the park isn't empty (Asher's Bolt and Owen's Hoot are
     // already there; Bolt's baby is born here).
     const need = (food, fun) => ({ food: { v: food, at: now - 2 * hour }, fun: { v: fun, at: now - 2 * hour } });
     const pet = (person, species, name, ago, food, fun, gear = {}) => ({
@@ -117,13 +117,13 @@ export function demoEvents({ get, commit, uid }) {
     });
     const have = new Set((s.pets || []).map((p) => p.person));
     const more = [
-      pet('Sophia Bermudez', 'fox', 'Ember', 14, 75, 90, { neck: 'bandana' }),
-      pet('Sebastian Tolbert', 'panda', 'Bao', 16, 90, 80),
-      pet('Michael Meidan', 'frog', 'Pogo', 6, 40, 55),
-      pet('Katarina Jurasic', 'cat', 'Mochi', 11, 20, 30),
-      pet('Shrey Kumar', 'cassowary', 'Casey', 5, 80, 85),
-      pet('Ira Kumar', 'monkey', 'Gus', 8, 65, 60),
-      pet('Matthew Kuehl', 'dog', 'Pepper', 4, 15, 10),
+      pet('Grace Molina', 'fox', 'Ember', 14, 75, 90, { neck: 'bandana' }),
+      pet('Daniel Reyes', 'panda', 'Bao', 16, 90, 80),
+      pet('Nicholas Fischer', 'frog', 'Pogo', 6, 40, 55),
+      pet('Emma Novak', 'cat', 'Mochi', 11, 20, 30),
+      pet('Arjun Mehta', 'cassowary', 'Casey', 5, 80, 85),
+      pet('Priya Mehta', 'monkey', 'Gus', 8, 65, 60),
+      pet('Lucas Hart', 'dog', 'Pepper', 4, 15, 10),
     ].filter((p) => !have.has(p.person));
     s.pets = [...(s.pets || []), ...more];
     const bolt = (s.pets || []).find((p) => p.person === 'Asher Mosseri');

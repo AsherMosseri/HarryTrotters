@@ -19,7 +19,7 @@ const ok = (cond, msg) => {
 };
 const eq = (got, want, msg) => ok(got === want, `${msg}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 
-const ME = 'Cooper Mlezcko';
+const ME = 'Leonard Brandt';
 const HOUR = 3600000;
 const now = Date.UTC(2026, 10, 5, 18, 0);
 const t = (h) => now - h * HOUR;
@@ -41,7 +41,7 @@ line(-15, holdEntry('🔼', 'High-low', 15, 'hl1'), t(1.95));
 line(15, { game: 'highlow', icon: '🔼', label: 'High-low: bet back', shown: 0, settles: 'hl1' }, t(1.9));
 line(30, { icon: '🛠️', label: 'Work: fixed the intake' }, t(1.5));
 line(4, { icon: '🥺', label: 'Begging' }, t(1.4));
-line(-12, { icon: '🚓', label: 'Caught robbing Ira Kumar' }, t(1.3));
+line(-12, { icon: '🚓', label: 'Caught robbing Priya Mehta' }, t(1.3));
 // An arcade bet: a duel, held then won (arcade.moneyLine).
 line(-30, moneyLine({ name: ME, delta: -30 }, 'duel', 'du1', 'arcade'), t(1.2));
 line(60, moneyLine({ name: ME, delta: 60, entry: { game: 'duel', icon: '🤠', label: 'Duel: won 30', shown: 30 } }, 'duel', 'du1', 'arcade'), t(1.1));
@@ -50,22 +50,22 @@ bank = { ...bank, net: bank.net - 500 };
 
 const ledger = [
   { type: 'grant', to: ME, amount: 1000, note: 'Welcome', at: t(200) },
-  { type: 'gift', from: 'Ira Kumar', to: ME, amount: 50, note: 'pizza', at: t(30) },
-  { type: 'gift', from: ME, to: 'Ira Kumar', amount: 20, note: '', at: t(29) },
+  { type: 'gift', from: 'Priya Mehta', to: ME, amount: 50, note: 'pizza', at: t(30) },
+  { type: 'gift', from: ME, to: 'Priya Mehta', amount: 20, note: '', at: t(29) },
   { type: 'spend', person: ME, amount: 25, what: 'market', label: 'Sticker', at: t(28) },
   { type: 'spend', person: ME, amount: 2, what: 'skip', label: 'Skipped an ad', at: t(27) },
   { type: 'refund', person: ME, amount: 40, label: 'Refund: Coin flip', game: 'coinflip', at: t(20) },
   { type: 'award', person: ME, amount: 12, label: 'Tetris', at: t(10) },
   { type: 'prize', person: ME, amount: 5, what: 'wheel', label: 'Prize wheel: +5', at: t(9) },
-  { type: 'loan', to: ME, from: 'Sophia Bermudez', amount: 200, what: 'lend', at: t(8) },
-  { type: 'loan', to: 'Sophia Bermudez', from: ME, amount: 110, what: 'repay', at: t(7) },
-  { type: 'loan', to: 'Ira Kumar', from: ME, amount: 60, what: 'lend', at: t(6) },
-  { type: 'loan', to: ME, from: 'Ira Kumar', amount: 60, what: 'collect', at: t(5) },
+  { type: 'loan', to: ME, from: 'Grace Molina', amount: 200, what: 'lend', at: t(8) },
+  { type: 'loan', to: 'Grace Molina', from: ME, amount: 110, what: 'repay', at: t(7) },
+  { type: 'loan', to: 'Priya Mehta', from: ME, amount: 60, what: 'lend', at: t(6) },
+  { type: 'loan', to: ME, from: 'Priya Mehta', amount: 60, what: 'collect', at: t(5) },
 ];
 const cfg = coinSettings({ start: '2026-08-28' });
 const tasks = [{ id: 'a', status: 'done', assignees: [ME], createdBy: 'Asher Mosseri', completedAt: t(40), title: 'Wire the arm' }];
 const shifts = [{ person: ME, start: t(33), end: t(31) }];
-const data = coinInput({ tasks, shifts, ledger, bank: [{ ...bank, id: 'cooper-mlezcko' }], rename: (n) => n, cfg, names: [ME], now });
+const data = coinInput({ tasks, shifts, ledger, bank: [{ ...bank, id: 'leonard-brandt' }], rename: (n) => n, cfg, names: [ME], now });
 const w = wallet(ME, data);
 const s = coinStats(w.history, { now });
 
@@ -78,8 +78,8 @@ eq(s.balance[s.balance.length - 1].v, w.balance, 'the balance line ends at the b
 // ---------- classifying ----------
 eq(classify({ kind: 'casino', label: 'Earlier casino and economy', amount: -500 }).source, 'earlier', 'the folded line');
 eq(classify({ kind: 'casino', label: 'Work: fixed the intake', amount: 30 }).source, 'economy', '/work');
-eq(classify({ kind: 'casino', label: 'Robbed by Ira Kumar', amount: -30 }).source, 'economy', 'robbed');
-eq(classify({ kind: 'casino', label: 'Ira Kumar paid you a fine', amount: 5 }).source, 'economy', 'a fine');
+eq(classify({ kind: 'casino', label: 'Robbed by Priya Mehta', amount: -30 }).source, 'economy', 'robbed');
+eq(classify({ kind: 'casino', label: 'Priya Mehta paid you a fine', amount: 5 }).source, 'economy', 'a fine');
 eq(classify({ kind: 'casino', label: 'Coin flip: lost 40', amount: -40 }).game, 'coinflip', 'coin flip by label');
 eq(classify({ kind: 'casino', label: 'High-low: won 2.5e+40', amount: 2.5e40 }).game, 'highlow', 'high-low with a huge number');
 eq(classify({ kind: 'casino', label: 'Bet held: Mines 20 (playing)', amount: -20, held: true }).kind, 'held', 'held bet');

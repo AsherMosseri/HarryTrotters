@@ -27,7 +27,7 @@ const MAX_REROLLS = 10; // dice ties are rolled again
 const KIND_WORDS = { coinflip: 'coinflip', coin: 'coinflip', flip: 'coinflip', dice: 'dice', die: 'dice' };
 const rint = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
 
-// "@Cooper Mlezcko coinflip 20 tails" -> { them, kind, call, betWord }. The
+// "@Leonard Brandt coinflip 20 tails" -> { them, kind, call, betWord }. The
 // words can come in any order after the name: game, bet, and heads/tails.
 export function parseWords(words, roster) {
   let kind = '';

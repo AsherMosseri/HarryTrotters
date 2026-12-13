@@ -62,9 +62,9 @@ const RUNS = (
 
 // A real team's worth of data in the demo's saved state (run in the page).
 function stressData(now) {
-  const KEY = 'ftc32313-demo-v13';
+  const KEY = 'ftc32313-demo-v14';
   const s = JSON.parse(localStorage.getItem(KEY));
-  const names = ['Cooper Mlezcko', 'Jackson Lucks', 'Asher Mosseri', 'Sebastian Tolbert', 'Sophia Bermudez', 'Michael Meidan', 'Katarina Jurasic', 'Shrey Kumar', 'Matthew Kuehl', 'Ira Kumar'];
+  const names = ['Leonard Brandt', 'Owen Parker', 'Asher Mosseri', 'Daniel Reyes', 'Grace Molina', 'Nicholas Fischer', 'Emma Novak', 'Arjun Mehta', 'Lucas Hart', 'Priya Mehta'];
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = (a) => a[Math.floor(rnd() * a.length)];

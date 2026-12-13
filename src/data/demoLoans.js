@@ -1,9 +1,9 @@
 // Loans in demo mode: the same checks and math the server runs
 // (functions/loans.js, with the rules in functions/shared/loans.js), on the
-// demo's own data. A few sample loans are already going: Cooper's from the
-// bank, part paid back, and one he gave Michael; Jackson waiting on the bank;
-// Michael asking Sebastian; Sebastian lending to Jackson; Ira overdue
-// (locked); Sophia's paid off.
+// demo's own data. A few sample loans are already going: Leonard's from the
+// bank, part paid back, and one he gave Nicholas; Owen waiting on the bank;
+// Nicholas asking Daniel; Daniel lending to Owen; Priya overdue
+// (locked); Grace's paid off.
 import * as L from '../../functions/shared/loans.js';
 import { ceilingNote, ceilingRoom, coinRules, overCeiling, teamDay } from '../../functions/shared/coins.js';
 import { REQUESTS_TO } from '../config.js';
@@ -272,7 +272,7 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
   }
 
   // Sample loans, once (the first time the app asks for loans: it needs the
-  // wallet to leave Ira 30 below zero).
+  // wallet to leave Priya 30 below zero).
   function seedSamples(balanceOf) {
     const s = S();
     if (s.loansSeeded) return;
@@ -287,11 +287,11 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       return l;
     };
     const entry = (l, what, amount, at, n = 0) => coins.push({ id: L.entryId(l.id, what, n), ...L.loanEntry(l, what, amount, at) });
-    // Cooper: from the bank, Asher countered, 20 paid back so far.
+    // Leonard: from the bank, Asher countered, 20 paid back so far.
     const c = add({
-      id: 'loan-demo-cooper',
+      id: 'loan-demo-leonard',
       ...L.newLoan({
-        me: 'Cooper Mlezcko',
+        me: 'Leonard Brandt',
         lender: '',
         bank: true,
         terms: t(150, 'flat', 10, 2, true),
@@ -320,11 +320,11 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
     Object.assign(c, { change: { by: 'borrower', dueAt: more, at: now - 3 * H, note: 'Paying the rest after the competition' }, changes: 1, updatedAt: now - 3 * H });
     entry(c, 'lend', 100, c.startAt);
     entry(c, 'repay', 20, now - D, 0);
-    // Jackson: waiting on the bank.
+    // Owen: waiting on the bank.
     add({
-      id: 'loan-demo-jackson',
+      id: 'loan-demo-owen',
       ...L.newLoan({
-        me: 'Jackson Lucks',
+        me: 'Owen Parker',
         lender: '',
         bank: true,
         terms: t(60, 'weekly', 5, 2),
@@ -333,13 +333,13 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
         today: teamDay(now),
       }),
     });
-    // Cooper lent Michael 40 (before his own bank loan: nobody lends while
+    // Leonard lent Nicholas 40 (before his own bank loan: nobody lends while
     // paying one back).
     const cm = add({
-      id: 'loan-demo-cooper-michael',
+      id: 'loan-demo-leonard-nicholas',
       ...L.newLoan({
-        me: 'Michael Meidan',
-        lender: 'Cooper Mlezcko',
+        me: 'Nicholas Fischer',
+        lender: 'Leonard Brandt',
         bank: false,
         terms: t(40, 'flat', 10, 1, true),
         note: 'Pay you back Friday',
@@ -358,12 +358,12 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       updatedAt: now - 5 * D + H,
     });
     entry(cm, 'lend', 40, cm.startAt);
-    // Michael asks Sebastian.
+    // Nicholas asks Daniel.
     add({
-      id: 'loan-demo-michael',
+      id: 'loan-demo-nicholas',
       ...L.newLoan({
-        me: 'Michael Meidan',
-        lender: 'Sebastian Tolbert',
+        me: 'Nicholas Fischer',
+        lender: 'Daniel Reyes',
         bank: false,
         terms: t(30, 'weekly', 5, 2),
         note: 'For the robot dance party snacks',
@@ -371,12 +371,12 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
         today: teamDay(now),
       }),
     });
-    // Sebastian lent Jackson 50 at 5% a week.
+    // Daniel lent Owen 50 at 5% a week.
     const sj = add({
-      id: 'loan-demo-seb',
+      id: 'loan-demo-dan',
       ...L.newLoan({
-        me: 'Jackson Lucks',
-        lender: 'Sebastian Tolbert',
+        me: 'Owen Parker',
+        lender: 'Daniel Reyes',
         bank: false,
         terms: t(50, 'weekly', 5, 4),
         now: now - 9 * D,
@@ -394,24 +394,24 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       updatedAt: now - 9 * D + H,
     });
     entry(sj, 'lend', 50, sj.startAt);
-    // Sebastian's coins to lend (the demo gives him no earnings of his own).
+    // Daniel's coins to lend (the demo gives him no earnings of his own).
     coins.push({
-      id: 'loan-demo-seb-bonus',
+      id: 'loan-demo-dan-bonus',
       type: 'grant',
-      to: 'Sebastian Tolbert',
+      to: 'Daniel Reyes',
       amount: 150,
       note: 'Ran the outreach demo',
       by: REQUESTS_TO,
       at: now - 10 * D,
     });
-    // Ira: a bank loan that came due and left her below zero.
-    const ira = add({
-      id: 'loan-demo-ira',
-      ...L.newLoan({ me: 'Ira Kumar', lender: '', bank: true, terms: t(80, 'flat', 10, 1, true), now: now - 9 * D, today: '' }),
+    // Priya: a bank loan that came due and left her below zero.
+    const priya = add({
+      id: 'loan-demo-priya',
+      ...L.newLoan({ me: 'Priya Mehta', lender: '', bank: true, terms: t(80, 'flat', 10, 1, true), now: now - 9 * D, today: '' }),
     });
-    ira.history.push({ act: 'accept', by: 'lender', at: now - 9 * D + H });
-    ira.history.push({ act: 'collect', by: 'bank', at: now - 2 * D + H, amount: 88, short: 30 });
-    Object.assign(ira, {
+    priya.history.push({ act: 'accept', by: 'lender', at: now - 9 * D + H });
+    priya.history.push({ act: 'collect', by: 'bank', at: now - 2 * D + H, amount: 88, short: 30 });
+    Object.assign(priya, {
       status: 'overdue',
       waitingOn: null,
       startAt: now - 9 * D + H,
@@ -422,24 +422,24 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       collectedAt: now - 2 * D + H,
       updatedAt: now - 2 * D + H,
     });
-    entry(ira, 'lend', 80, ira.startAt);
-    entry(ira, 'collect', 88, ira.dueAt, 0);
+    entry(priya, 'lend', 80, priya.startAt);
+    entry(priya, 'collect', 88, priya.dueAt, 0);
     // Spent before the due date, so the collection took her 30 below zero.
-    const spent = Math.max(0, balanceOf('Ira Kumar') + 22);
+    const spent = Math.max(0, balanceOf('Priya Mehta') + 22);
     if (spent)
       coins.push({
-        id: 'loan-demo-ira-spend',
+        id: 'loan-demo-priya-spend',
         type: 'spend',
-        person: 'Ira Kumar',
+        person: 'Priya Mehta',
         amount: spent,
         what: 'market',
         label: 'Market: new headphones',
         at: now - 6 * D,
       });
-    // Sophia: paid off.
+    // Grace: paid off.
     const so = add({
-      id: 'loan-demo-sophia',
-      ...L.newLoan({ me: 'Sophia Bermudez', lender: '', bank: true, terms: t(30, 'flat', 0, 1), now: now - 20 * D, today: '' }),
+      id: 'loan-demo-grace',
+      ...L.newLoan({ me: 'Grace Molina', lender: '', bank: true, terms: t(30, 'flat', 0, 1), now: now - 20 * D, today: '' }),
     });
     so.history.push({ act: 'accept', by: 'lender', at: now - 20 * D + H }, { act: 'repay', by: 'borrower', at: now - 16 * D, amount: 30 });
     Object.assign(so, {
@@ -460,9 +460,9 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       {
         id: uid(),
         type: 'loan',
-        title: 'Jackson asked the bank for 60 coins',
+        title: 'Owen asked the bank for 60 coins',
         body: L.termsText(loans[1].terms),
-        open: 'loans:loan-demo-jackson',
+        open: 'loans:loan-demo-owen',
         at: now - 2 * H,
         read: false,
         to: REQUESTS_TO,
@@ -470,12 +470,12 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       {
         id: uid(),
         type: 'loan',
-        title: 'Michael asked you for a loan',
+        title: 'Nicholas asked you for a loan',
         body: L.termsText(loans[3].terms),
-        open: 'loans:loan-demo-michael',
+        open: 'loans:loan-demo-nicholas',
         at: now - 5 * H,
         read: false,
-        to: 'Sebastian Tolbert',
+        to: 'Daniel Reyes',
       },
       ...(s.inbox || []),
     ];

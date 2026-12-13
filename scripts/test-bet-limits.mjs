@@ -43,25 +43,25 @@ eq(C.coinSettings({ bets: { pct: 500, min: -3, max: 'x' } }).bets, { pct: 100, m
 eq(C.coinSettings({ bets: { min: 50, max: 20 } }).bets.max, 50, 'max is never below min');
 
 // What a game takes to start (stakeOf on arcade.start's money).
-const roster = ['Mia Chen', 'Cooper Mlezcko'];
+const roster = ['Mia Chen', 'Leonard Brandt'];
 const startStake = (game, words, balance, more = {}) => {
   const r = arcade.start(game, { me: 'Mia Chen', words, roster, balance, now: NOW, ...more });
   return r.error ? r.error : C.stakeOf(r.money, 'Mia Chen');
 };
-eq(startStake('rps', ['@Cooper', '200'], 300), 200, 'rps with a bet: the bet is the stake');
-eq(C.betTooBig(startStake('rps', ['@Cooper', '200'], 300), 300, cfg)?.[0], 'The most you can bet is 150.', 'rps: 200 of 300 is over the limit');
-eq(startStake('rps', ['@Cooper'], 300), 0, 'rps with no bet: nothing taken (free)');
-eq(startStake('chess', ['@Cooper', '900'], 5000), 900, 'chess with a bet: the bet is the stake');
-eq(C.betTooBig(startStake('chess', ['@Cooper', '1200'], 5000), 5000, cfg)?.[0], 'The most you can bet is 1,000.', 'chess: 1,200 is over the limit');
+eq(startStake('rps', ['@Leonard', '200'], 300), 200, 'rps with a bet: the bet is the stake');
+eq(C.betTooBig(startStake('rps', ['@Leonard', '200'], 300), 300, cfg)?.[0], 'The most you can bet is 150.', 'rps: 200 of 300 is over the limit');
+eq(startStake('rps', ['@Leonard'], 300), 0, 'rps with no bet: nothing taken (free)');
+eq(startStake('chess', ['@Leonard', '900'], 5000), 900, 'chess with a bet: the bet is the stake');
+eq(C.betTooBig(startStake('chess', ['@Leonard', '1200'], 5000), 5000, cfg)?.[0], 'The most you can bet is 1,000.', 'chess: 1,200 is over the limit');
 eq(startStake('heist', ['80'], 100), 80, 'heist: the bet');
 eq(C.betTooBig(80, 100, cfg) !== null, true, 'heist: 80 of 100 is over');
 eq(startStake('trivia', [], 100, { content: { trivia: [['Q?', 'A', 'B', 'C', 'D']] } }), 0, 'trivia is free');
-const peer = { name: 'Cooper Mlezcko', active: true, balance: 5000 };
-eq(startStake('challenge', ['@Cooper', 'coinflip', '400'], 700, { peer }), 400, 'challenge: the bet');
+const peer = { name: 'Leonard Brandt', active: true, balance: 5000 };
+eq(startStake('challenge', ['@Leonard', 'coinflip', '400'], 700, { peer }), 400, 'challenge: the bet');
 eq(C.betTooBig(400, 700, cfg)?.[0], 'The most you can bet is 350.', 'challenge: 400 of 700 is over');
 
 // Accepting puts the same bet in, checked against the accepter's balance.
-const open = arcade.start('rps', { me: 'Cooper Mlezcko', words: ['@Mia', '100'], roster, balance: 5000, now: NOW });
+const open = arcade.start('rps', { me: 'Leonard Brandt', words: ['@Mia', '100'], roster, balance: 5000, now: NOW });
 const acc = arcade.move('rps', { pub: { ...open.pub }, secret: open.secret, me: 'Mia Chen', move: 'accept', balance: 150, now: NOW + 1000 });
 eq(C.stakeOf(acc.money || [], 'Mia Chen'), 100, 'accepting a 100 bet: 100 from the accepter');
 eq(C.betTooBig(100, 150, cfg)?.[0], 'The most you can bet is 75.', 'with 150 coins that’s over their limit');

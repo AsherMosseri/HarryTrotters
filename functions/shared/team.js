@@ -10,7 +10,7 @@ export const isManagerName = (name, managers = MANAGER_NAMES) =>
 export const PASSWORD_MIN = 6;
 
 // Names: two names are the same person if they match ignoring capitals,
-// spaces, and punctuation ("cooper  mlezcko." is Cooper Mlezcko), the same
+// spaces, and punctuation ("leonard  brandt." is Leonard Brandt), the same
 // way personId (src/data/diff.js) makes ids. Nobody can join, sign in, or be
 // added under a name that matches someone else's.
 export const nameKey = (name) =>

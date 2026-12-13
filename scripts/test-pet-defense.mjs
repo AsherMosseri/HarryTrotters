@@ -420,11 +420,11 @@ for (const m of DEF_MAPS) {
   // The board for a map and difficulty.
   const docs = [
     { person: 'Asher Mosseri', defense: { normal: { 1: { score: 1700, stars: 3, at: 5 } } } },
-    { person: 'Cooper Mlezcko', defense: { normal: { 1: { score: 2000, stars: 2, at: 6 }, 2: { score: 900, stars: 1, at: 7 } } } },
+    { person: 'Leonard Brandt', defense: { normal: { 1: { score: 2000, stars: 2, at: 6 }, 2: { score: 900, stars: 1, at: 7 } } } },
     { person: 'Old Name', defense: { normal: { 1: { score: 99999999, stars: 3, at: 1 } } } },
   ];
   const b1 = S.boardOf(docs, 'defense', { level: 1, mode: 'normal' });
-  ok(b1.length === 2 && b1[0].name === 'Cooper Mlezcko' && b1[0].best === 2000 && b1[0].stars === 2 && b1[1].stars === 3, 'the board: highest score first, with stars (impossible ones left off)');
+  ok(b1.length === 2 && b1[0].name === 'Leonard Brandt' && b1[0].best === 2000 && b1[0].stars === 2 && b1[1].stars === 3, 'the board: highest score first, with stars (impossible ones left off)');
   ok(S.boardOf(docs, 'defense', { level: 2, mode: 'normal' }).length === 1, 'each map has its own board');
   ok(S.boardOf(docs, 'defense', { level: 1, mode: 'hard' }).length === 0, 'and each difficulty');
   const inf = S.boardOf([{ person: 'A', inf: { defense: { best: 12, ms: 600000, at: 1 } } }], 'defense', { mode: INFINITE });

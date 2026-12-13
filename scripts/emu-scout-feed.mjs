@@ -60,7 +60,7 @@ const post = (body, key, extra = {}) =>
 const imports = async () => (await adb.collection('scoutImports').get()).docs;
 
 const owner = await device('Asher Mosseri', { admin: true });
-const manager = await device('Cooper Mlezcko', { admin: true });
+const manager = await device('Leonard Brandt', { admin: true });
 const member = await device('Sam Lee');
 
 // ---------- keys ----------
@@ -163,7 +163,7 @@ ok(await denied(setDoc(doc(member.db, 'scoutData', 's6'), data(member, { coins: 
 const other = await device('Ana Ruiz');
 ok(await denied(updateDoc(doc(other.db, 'scoutData', 's1'), { d: { teleopPollen: 9 } })), 'another teammate can’t change it');
 ok(!(await denied(updateDoc(doc(manager.db, 'scoutData', 's1'), { d: { teleopPollen: 4 } }))), 'team management can');
-ok(await denied(updateDoc(doc(manager.db, 'scoutData', 's1'), { by: 'Cooper Mlezcko' })), 'but not whose it is');
+ok(await denied(updateDoc(doc(manager.db, 'scoutData', 's1'), { by: 'Leonard Brandt' })), 'but not whose it is');
 ok(!(await denied(updateDoc(doc(member.db, 'scoutData', 's1'), { d: { teleopPollen: 5 }, updatedAt: 2 }))), 'its scout changes it');
 ok(await denied(deleteDoc(doc(other.db, 'scoutData', 's1'))), 'another teammate can’t delete it');
 ok(!(await denied(deleteDoc(doc(member.db, 'scoutData', 's1')))), 'its scout deletes it');

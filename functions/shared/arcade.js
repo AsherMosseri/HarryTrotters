@@ -104,7 +104,7 @@ const shuffle = (rng, list) => {
 };
 export const isLive = (status) => status && status !== 'done';
 
-// "@Cooper Mlezcko 20", "cooper 20", "trotbot" → { them, betWord }
+// "@Leonard Brandt 20", "leonard 20", "trotbot" → { them, betWord }
 export function parseChallenge(words, roster) {
   const list = [...words];
   const betWord = list.length && parseBet(list[list.length - 1], 1) != null ? list.pop() : '';
@@ -369,11 +369,11 @@ export function start(
   // A pet battle (battles.js): peer and myPets carry the pets, as the server found them.
   if (game === 'battle') return battles.start({ me, words, roster, balance, bank, now, peer, myPets, hasOpen, coinsOff });
   if (CHALLENGES.includes(game)) {
-    // A Minesweeper race's board size: "/minesweep @Cooper expert 10".
+    // A Minesweeper race's board size: "/minesweep @Leonard expert 10".
     const level = game === 'minesweep' ? words.map((w) => w.toLowerCase()).find((w) => LEVELS[w]) || 'beginner' : '';
-    // Battleship's rules, picked by the challenger: "/battleship @Cooper 10 hitagain".
+    // Battleship's rules, picked by the challenger: "/battleship @Leonard 10 hitagain".
     const bsRules = game === 'battleship' ? battleshipMode(words) : null;
-    // Chess: a color and Trotbot's level: "/chess @Cooper black 10", "/chess @Trotbot hard".
+    // Chess: a color and Trotbot's level: "/chess @Leonard black 10", "/chess @Trotbot hard".
     const chOpts = game === 'chess' ? chessWords(words) : BOARDS[game] ? boardWords(game, words) : null;
     const rest = level ? words.filter((w) => w.toLowerCase() !== level) : bsRules ? bsRules.rest : chOpts ? chOpts.rest : words;
     const { them, betWord } = parseChallenge(rest, roster);
@@ -1109,7 +1109,7 @@ function rpsPick(p, s, me, pick, now) {
 // state). pub: a (host), b (''), crew (everyone else, for the live list),
 // seats [{ name, level? }], invited, bet, n, turn (whose turn, a name), and
 // at the end winner ('' for a tie) and how. The card texts the game started
-// with are in the secret (texts). /empire @Cooper @Sophia 20, /empire bot hard.
+// with are in the secret (texts). /empire @Leonard @Grace 20, /empire bot hard.
 export function empireWords(words, roster) {
   let bet = 0;
   const list = [...words].map(String);

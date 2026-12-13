@@ -197,7 +197,7 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false }) {
 // The quick-add line. Typing shows what it will add as chips (title, who,
 // when); tapping a chip fixes it. Add saves it; More details opens the full
 // form with all of it filled in. compact: Today's smaller version.
-export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Cooper fri”', tour = false }) {
+export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Leonard fri”', tour = false }) {
   const kit = useTaskKit();
   const people = usePeople();
   const [text, setText] = useState('');
@@ -549,7 +549,7 @@ export function WeekPlanCard({ onDone }) {
         rows={3}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'One task a line, like:\nMount the shooter @Cooper wed\nPortfolio pages @Katarina fri'}
+        placeholder={'One task a line, like:\nMount the shooter @Leonard wed\nPortfolio pages @Emma fri'}
         aria-label="This week’s plan, one task a line"
       />
       {lines.length > 0 && (

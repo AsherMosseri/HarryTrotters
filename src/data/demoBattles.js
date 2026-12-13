@@ -80,12 +80,12 @@ export function demoBattles({ get, commit, play }) {
   function seed() {
     const s = S();
     if (s.battlesSeeded) return;
-    const hoot = docOf('Jackson Lucks');
-    const waffles = docOf('Cooper Mlezcko');
+    const hoot = docOf('Owen Parker');
+    const waffles = docOf('Leonard Brandt');
     const now = Date.now();
     s.petBattles = [
-      ...(hoot ? [{ id: 'jackson-lucks', person: 'Jackson Lucks', pets: { [hoot.adoptedAt]: { name: hoot.name, species: hoot.species, w: 3, l: 1, d: 0 } }, updatedAt: now - DAY }] : []),
-      ...(waffles ? [{ id: 'cooper-mlezcko', person: 'Cooper Mlezcko', pets: { [waffles.adoptedAt]: { name: waffles.name, species: waffles.species, w: 1, l: 2, d: 1 } }, updatedAt: now - 2 * DAY }] : []),
+      ...(hoot ? [{ id: 'owen-parker', person: 'Owen Parker', pets: { [hoot.adoptedAt]: { name: hoot.name, species: hoot.species, w: 3, l: 1, d: 0 } }, updatedAt: now - DAY }] : []),
+      ...(waffles ? [{ id: 'leonard-brandt', person: 'Leonard Brandt', pets: { [waffles.adoptedAt]: { name: waffles.name, species: waffles.species, w: 1, l: 2, d: 1 } }, updatedAt: now - 2 * DAY }] : []),
     ];
     s.battlesSeeded = 1;
     commit();

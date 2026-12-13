@@ -666,19 +666,19 @@ for (const [v, why] of [
 for (const lv of [0, 1, 9, 17, 19, 100, 101, 106, 10.5, '11', null, -11]) ok(P.cleanScore({ game: 'jam', level: lv, value: 300 }).note, `jam: level ${String(lv)} refused`);
 {
   const now = 1000;
-  let r = P.scoreAfter(null, P.cleanScore({ game: 'jam', level: 21, value: 5000 }), { me: 'Cooper Mlezcko', now });
+  let r = P.scoreAfter(null, P.cleanScore({ game: 'jam', level: 21, value: 5000 }), { me: 'Leonard Brandt', now });
   ok(r.better && r.doc.jam['21'].score === 5000 && r.doc.jam['21'].at === now, 'a first jam score is a best');
   const withHop = { ...r.doc, hop: { best: 9, at: 1 }, rally: { 1: { ms: 9000, at: 1 } } };
-  r = P.scoreAfter(withHop, P.cleanScore({ game: 'jam', level: 21, value: 4000 }), { me: 'Cooper Mlezcko', now: 2000 });
+  r = P.scoreAfter(withHop, P.cleanScore({ game: 'jam', level: 21, value: 4000 }), { me: 'Leonard Brandt', now: 2000 });
   ok(!r.better && r.doc.jam['21'].score === 5000, 'a lower jam score is not kept');
-  r = P.scoreAfter(withHop, P.cleanScore({ game: 'jam', level: 22, value: 4000 }), { me: 'Cooper Mlezcko', now: 2000 });
+  r = P.scoreAfter(withHop, P.cleanScore({ game: 'jam', level: 22, value: 4000 }), { me: 'Leonard Brandt', now: 2000 });
   ok(
     r.better && r.doc.jam['21'].score === 5000 && r.doc.jam['22'].score === 4000 && r.doc.hop.best === 9 && r.doc.rally['1'].ms === 9000,
     'another song’s score keeps everything else',
   );
-  const h = P.scoreAfter(r.doc, P.cleanScore({ game: 'hop', value: 12 }), { me: 'Cooper Mlezcko', now: 3000 });
+  const h = P.scoreAfter(r.doc, P.cleanScore({ game: 'hop', value: 12 }), { me: 'Leonard Brandt', now: 3000 });
   ok(h.better && h.doc.jam['22'].score === 4000, 'a Pet Hop best keeps the jam scores');
-  const ra = P.scoreAfter(r.doc, P.cleanScore({ game: 'rally', level: 2, value: 20000 }), { me: 'Cooper Mlezcko', now: 3000 });
+  const ra = P.scoreAfter(r.doc, P.cleanScore({ game: 'rally', level: 2, value: 20000 }), { me: 'Leonard Brandt', now: 3000 });
   ok(ra.better && ra.doc.jam['21'].score === 5000, 'a Pet Rally best keeps the jam scores');
   ok(
     !('food' in r.doc) && !('fun' in r.doc) && !('coins' in r.doc) && Object.keys(r.doc).sort().join() === 'hop,jam,person,rally',
@@ -863,11 +863,11 @@ for (const s of J.SONGS)
     [{ value: 1e15, ms: 3 * 3600000, seed: 5 }, 'huge'],
   ])
     ok(P.cleanScore({ game: 'jam', mode: 'infinite', ...inp }).note, `Infinite: ${why} refused`);
-  let r = P.scoreAfter(null, okScore, { me: 'Cooper Mlezcko', now: 5 });
+  let r = P.scoreAfter(null, okScore, { me: 'Leonard Brandt', now: 5 });
   ok(r.better && r.doc.inf.jam.best === 12300 && r.doc.inf.jam.ms === 95000 && r.doc.inf.jam.seed === 4242 && !Object.keys(r.doc.jam).length, 'Infinite: a best goes in inf.jam');
-  const lower = P.scoreAfter(r.doc, P.cleanScore({ game: 'jam', mode: 'infinite', value: 9000, ms: 300000, seed: 9 }), { me: 'Cooper Mlezcko', now: 6 });
+  const lower = P.scoreAfter(r.doc, P.cleanScore({ game: 'jam', mode: 'infinite', value: 9000, ms: 300000, seed: 9 }), { me: 'Leonard Brandt', now: 6 });
   ok(!lower.better && lower.doc.inf.jam.best === 12300, 'Infinite: a lower score isn’t kept, however long it lasted');
-  r = P.scoreAfter(r.doc, P.cleanScore({ game: 'jam', level: 11, value: 900 }), { me: 'Cooper Mlezcko', now: 7 });
+  r = P.scoreAfter(r.doc, P.cleanScore({ game: 'jam', level: 11, value: 900 }), { me: 'Leonard Brandt', now: 7 });
   ok(r.doc.inf.jam.best === 12300 && r.doc.jam['11'].score === 900, 'Infinite and a song’s best live side by side');
   const docs = [
     { person: 'A', inf: { jam: { best: 5000, ms: 61000, seed: 3, at: 4 } } },

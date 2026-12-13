@@ -16,11 +16,11 @@ const ok = (cond, msg) => {
   }
 };
 
-const roster = ['Asher Mosseri', 'Cooper Mlezcko', 'Sophia Bermudez', 'Ira Kumar'];
+const roster = ['Asher Mosseri', 'Leonard Brandt', 'Grace Molina', 'Priya Mehta'];
 const now = 1_800_000_000_000;
 const ctx = (me, extra = {}) => ({ me, roster, now, owner: 'Asher Mosseri', isOwner: me === 'Asher Mosseri', ...extra });
-const C = 'Cooper Mlezcko';
-const S = 'Sophia Bermudez';
+const C = 'Leonard Brandt';
+const S = 'Grace Molina';
 
 // What it stops.
 for (const g of CASINO) ok(buddyBlocks({ action: 'run', game: g, args: ['10'] }), `blocks /${g} 10`);
@@ -31,7 +31,7 @@ ok(buddyBlocks({ action: 'run', game: 'challenge' }), 'stops starting a /challen
 ok(buddyBlocks({ action: 'move', move: 'double' }), 'blocks doubling down');
 for (const mv of ['hit', 'stand', 'cash', 'peek', '3', 'higher', 'accept', 'join']) ok(!buddyBlocks({ action: 'move', move: mv }), `lets the move ${mv} through`);
 ok(!buddyBlocks({ action: 'gift', game: 'slots' }) && !buddyBlocks({ action: 'prize' }), 'gifts and prizes go through');
-ok(/locked by your buddy/.test(lockNote({ buddy: S }).title) && /Sophia/.test(lockNote({ buddy: S }).body), 'the note names the buddy');
+ok(/locked by your buddy/.test(lockNote({ buddy: S }).title) && /Grace/.test(lockNote({ buddy: S }).body), 'the note names the buddy');
 
 // Asking.
 let r = buddyAction(null, { action: 'ask', buddy: S }, ctx(C));
@@ -40,7 +40,7 @@ ok(buddyAction(null, { action: 'ask', buddy: C }, ctx(C)).error, 'not yourself')
 ok(buddyAction(null, { action: 'ask', buddy: 'Nobody Here' }, ctx(C)).error, 'only teammates');
 ok(buddyAction(null, { action: 'ask', buddy: 'Trotbot' }, ctx(C)).error, 'not Trotbot');
 const asked = r.lock;
-ok(roleOf(asked, C) === 'person' && roleOf(asked, S) === 'buddy' && roleOf(asked, 'Ira Kumar') === '', 'roles');
+ok(roleOf(asked, C) === 'person' && roleOf(asked, S) === 'buddy' && roleOf(asked, 'Priya Mehta') === '', 'roles');
 
 // Accepting.
 ok(buddyAction(asked, { action: 'accept', password: 'abcd' }, ctx(C)).error, 'the person can’t accept');
@@ -52,10 +52,10 @@ const on = r.lock;
 
 // While it's on.
 for (const a of ['cancel', 'remove', 'leave', 'decline', 'clear', 'accept']) ok(buddyAction(on, { action: a, password: 'abcd' }, ctx(C)).error, `the person can’t ${a}`);
-ok(buddyAction(on, { action: 'ask', buddy: 'Ira Kumar' }, ctx(C)).error, 'no switching buddies while locked');
+ok(buddyAction(on, { action: 'ask', buddy: 'Priya Mehta' }, ctx(C)).error, 'no switching buddies while locked');
 ok(buddyAction(on, { action: 'unlock' }, ctx(C)).error, 'no password, no unlock (person)');
 ok(buddyAction(on, { action: 'unlock' }, ctx(C, { check: 'wrong' })).secret === 'wrong', 'a wrong try is counted');
-ok(buddyAction(on, { action: 'unlock' }, ctx('Ira Kumar', { check: 'right' })).error, 'someone else can’t unlock');
+ok(buddyAction(on, { action: 'unlock' }, ctx('Priya Mehta', { check: 'right' })).error, 'someone else can’t unlock');
 r = buddyAction(on, { action: 'unlock' }, ctx(C, { check: 'right' }));
 ok(r.lock.state === 'off' && r.secret === 'reset' && r.tell[0].to === S, 'the person unlocks with the password');
 r = buddyAction(on, { action: 'unlock' }, ctx(S));
@@ -69,7 +69,7 @@ ok(buddyAction(on, { action: 'clear' }, ctx('Asher Mosseri')).lock === null, 'th
 ok(buddyAction(on, { action: 'clear' }, ctx(S)).error, 'only the owner clears');
 ok(buddyAction(asked, { action: 'decline' }, ctx(S)).lock === null, 'the buddy says no');
 ok(buddyAction(asked, { action: 'cancel' }, ctx(C)).lock === null, 'the person takes it back while asked');
-ok(buddyAction(on, { action: 'unlock' }, { ...ctx(C), rename: (n) => (n === C ? 'Cooper M' : n), me: 'Cooper M', check: 'right' }).lock.state === 'off', 'after a rename');
+ok(buddyAction(on, { action: 'unlock' }, { ...ctx(C), rename: (n) => (n === C ? 'Leonard M' : n), me: 'Leonard M', check: 'right' }).lock.state === 'off', 'after a rename');
 
 // The limit: 5 wrong tries in a rolling hour.
 const tries = [1, 2, 3, 4, 5].map((k) => now - k * 60000);

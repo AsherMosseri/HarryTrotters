@@ -50,7 +50,7 @@ const KEEP_CAPS = new Set([
   'Dad',
   'Ohio',
   'Asher',
-  'Cooper',
+  'Leonard',
   'Monday',
   'Friday',
   'Saturday',

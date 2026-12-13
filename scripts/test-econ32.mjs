@@ -14,15 +14,15 @@ const eq = (got, want, msg) => {
   else failures++;
   console.log(ok ? 'PASS' : 'FAIL', msg, ok ? '' : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
 };
-const roster = ['Asher Mosseri', 'Cooper Mlezcko', 'Mia Chen'];
+const roster = ['Asher Mosseri', 'Leonard Brandt', 'Mia Chen'];
 
 // ---------- arcade only ----------
 for (const name of ['slots', 'lottery', 'tetris', 'minesweep', 'battleship', 'trivia', 'hangman', 'typerace', 'rps', 'tictactoe', 'connect4', 'duel', 'heist', 'challenge', 'give', 'balance', 'leaderboard', 'loan', 'work', 'daily', 'beg', 'rob'])
   eq(isCoinCommand(name), true, `/${name} is a coins-and-games command`);
 for (const name of ['roll', 'flip', 'bestof', 'whois', 'poll', 'task', 'request']) eq(isCoinCommand(name), false, `/${name} is not`);
 eq(isCoinCommand('request', { coinAsk: true }), true, '/request for coins is');
-eq(isCoinAsk('@Cooper 25 for pizza', roster), true, '/request @Cooper 25 asks for coins');
-eq(isCoinAsk('Cooper 25 pizza', roster), true, '/request Cooper 25 asks for coins');
+eq(isCoinAsk('@Leonard 25 for pizza', roster), true, '/request @Leonard 25 asks for coins');
+eq(isCoinAsk('Leonard 25 pizza', roster), true, '/request Leonard 25 asks for coins');
 eq(isCoinAsk('coins', roster), true, '/request coins opens the coin form');
 eq(isCoinAsk('dark mode for the robot tab', roster), false, 'an idea is not');
 eq(isCoinAsk('channel build-log', roster), false, 'a channel request is not');
@@ -38,8 +38,8 @@ eq(blocked('work', serverGroup('work'), 'arcade', anywhere), null, 'the play che
 eq(blocked('give', 'economy', 'dm:x', {})?.go, 'arcade', 'coin requests refused in DMs (the give check)');
 eq(blocked('slots', 'casino', 'arcade', { off: ['slots'] })?.title, '/slots is turned off', 'off still wins in #arcade');
 const P = (t) => parseCommand(t);
-eq(arcadeNote(P('/give @Cooper 5'), 'general', roster)?.go, 'arcade', 'composer: /give in #general');
-eq(arcadeNote(P('/request @Cooper 5 pizza'), 'general', roster)?.go, 'arcade', 'composer: coin /request in #general');
+eq(arcadeNote(P('/give @Leonard 5'), 'general', roster)?.go, 'arcade', 'composer: /give in #general');
+eq(arcadeNote(P('/request @Leonard 5 pizza'), 'general', roster)?.go, 'arcade', 'composer: coin /request in #general');
 eq(arcadeNote(P('/request a dark mode'), 'general', roster), null, 'composer: idea /request stays');
 eq(arcadeNote(P('/balance'), 'arcade', roster), null, 'composer: /balance in #arcade sends');
 eq(arcadeNote(P('/roll 2d6'), 'dm:x', roster), null, 'composer: /roll in a DM sends');
@@ -53,7 +53,7 @@ const D = L.DAY;
 const W = L.WEEK;
 const now = 1_800_000_000_000;
 const loan = {
-  id: 'l1', borrower: 'Mia Chen', lender: 'Cooper Mlezcko', bank: false, status: 'active', startAt: now - 3 * D, dueAt: now - 3 * D + 2 * W,
+  id: 'l1', borrower: 'Mia Chen', lender: 'Leonard Brandt', bank: false, status: 'active', startAt: now - 3 * D, dueAt: now - 3 * D + 2 * W,
   terms: { amount: 100, style: 'weekly', rate: 5, term: 2, standard: false }, paid: 0, history: [],
 };
 const apply = (l, r) => ({ ...l, ...r.patch, history: L.withLine(l.history, r.history) });
@@ -103,7 +103,7 @@ eq(C.RULES_V4.scale, false, 'no earn scale under 4.0 rules');
 // Old top-ups written in 3.2 still count, so old balances don't change.
 // The wallet counts a top-up only while its task still pays.
 const cfg = C.coinSettings({ ratesFrom: '2026-01-01', start: '2026-01-01' });
-const t = { id: 't1', title: 'X', status: 'done', assignees: ['Mia Chen'], createdBy: 'Cooper Mlezcko', completedAt: Date.UTC(2026, 10, 5, 15) };
+const t = { id: 't1', title: 'X', status: 'done', assignees: ['Mia Chen'], createdBy: 'Leonard Brandt', completedAt: Date.UTC(2026, 10, 5, 15) };
 const top = { type: 'scale', person: 'Mia Chen', ref: 'task:t1', amount: 985, base: 15, at: t.completedAt };
 const w = (tasks) => C.wallet('Mia Chen', C.coinInput({ tasks, shifts: [], ledger: [top], bank: [], rename: (x) => x, cfg, names: ['Mia Chen'], now: Date.UTC(2026, 10, 6) }));
 eq(w([t]).balance, 1000, 'done task with a top-up: 15 + 985');

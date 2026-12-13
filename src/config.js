@@ -19,8 +19,8 @@ export const TEAM_NICKNAME = 'Harry Trotters';
 // RENAMED are the code's starting lists, only until the seed has run.
 export { MANAGER_NAMES, isManagerName, PASSWORD_MIN, cleanName, knownName, sameName, ROSTER, RENAMED } from '../functions/shared/team.js';
 import { RENAMED } from '../functions/shared/team.js';
-// Old spellings still stored on devices or tasks are mapped to the right name;
-// renames made on the Team tab are stored in the database (settings/names).
+// Renames (old spellings, and renames made on the Team tab) are stored in the
+// database (settings/names, seeded with the old built-in ones).
 
 // Builds a function that maps any old name to the person's current name,
 // following chains (A renamed to B, later B renamed to C).

@@ -34,8 +34,8 @@ export function dueFrom(word, now = Date.now()) {
 
 const PRIORITY = { '!urgent': 'urgent', '!!!': 'urgent', '!high': 'high', '!!': 'high', '!low': 'low', '!medium': 'medium' };
 
-// "/task Fix the intake @Cooper Mlezcko by friday !high"
-//   → { title: 'Fix the intake', assignees: ['Cooper Mlezcko'], dueDate: '…', priority: 'high' }
+// "/task Fix the intake @Leonard Brandt by friday !high"
+//   → { title: 'Fix the intake', assignees: ['Leonard Brandt'], dueDate: '…', priority: 'high' }
 export function parseTask(text, roster, me, now = Date.now()) {
   let rest = ` ${text} `;
   const assignees = [];
@@ -46,7 +46,7 @@ export function parseTask(text, roster, me, now = Date.now()) {
       rest = rest.slice(0, at) + rest.slice(at + n.length + 1);
     }
   }
-  // "@me", and "@cooper" (first names)
+  // "@me", and "@leonard" (first names)
   rest = rest.replace(/@(\S+)/g, (all, w) => {
     const n = w.toLowerCase() === 'me' ? me : roster.find((r) => r.toLowerCase().split(' ')[0] === w.toLowerCase());
     if (!n) return all;

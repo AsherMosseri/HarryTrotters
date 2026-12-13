@@ -576,7 +576,7 @@ function ShiftDialog({ shift, roster, tasks, isManager, me, pending, history, re
   );
 }
 
-// One change from shiftEdits, in plain words: "Cooper made their shift
+// One change from shiftEdits, in plain words: "Leonard made their shift
 // shorter: 3:00–5:00 PM → 3:00–4:30 PM · Tue 4:12 PM".
 const EDIT_WORDS = {
   shorten: 'made a shift shorter',

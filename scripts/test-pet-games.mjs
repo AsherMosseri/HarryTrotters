@@ -113,7 +113,7 @@ ok(bad(S.cleanScore({ game: 'rally', level: RALLY_COUNT + 1, value: 20000 })) &&
 ok(bad(S.cleanScore({ game: 'rally', level: 1, value: S.rallyMinMs(1) - 1 })) && bad(S.cleanScore({ game: 'rally', level: 1, value: S.RALLY_MAX_MS + 1 })), 'Scores: impossible Rally times refused');
 ok(S.cleanScore({ game: 'rally', level: 1, value: 7900 }).value === 7900, 'Scores: a real Rally time is fine');
 {
-  const me = 'Ira Kumar';
+  const me = 'Priya Mehta';
   let r = S.scoreAfter(null, { game: 'hop', level: 0, value: 12 }, { me, now: 1 });
   ok(r.better && r.doc.hop.best === 12 && r.doc.person === me, 'Scores: a first Hop best');
   r = S.scoreAfter(r.doc, { game: 'hop', level: 0, value: 8 }, { me, now: 2 });

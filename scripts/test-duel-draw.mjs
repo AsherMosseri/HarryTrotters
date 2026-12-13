@@ -16,7 +16,7 @@ const eq = (got, want, msg) => {
 };
 
 const ME = 'Mia Chen';
-const YOU = 'Ira Kumar';
+const YOU = 'Priya Mehta';
 const T = 1_800_000_000_000;
 let seed = 7;
 const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

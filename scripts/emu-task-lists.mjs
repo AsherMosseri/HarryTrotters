@@ -63,17 +63,17 @@ await adb.doc('tasks/t1').set({
   links: [],
 });
 const maya = await device('Maya Cohen');
-const cooper = await device('Cooper Mlezcko');
+const leonard = await device('Leonard Brandt');
 const outsider = await device('Someone Else', false);
 
 // Both tap at the same moment.
-await Promise.all([tap(maya, 't1', 'checklist', { id: 'a', done: true }), tap(cooper, 't1', 'checklist', { id: 'c', done: true })]);
+await Promise.all([tap(maya, 't1', 'checklist', { id: 'a', done: true }), tap(leonard, 't1', 'checklist', { id: 'c', done: true })]);
 let t = (await adb.doc('tasks/t1').get()).data();
 eq(t.checklist.map((x) => x.done), [true, false, true], 'two ticks at once: both kept');
-await Promise.all([tap(maya, 't1', 'checklist', { add: step('d', 'Paint') }), tap(cooper, 't1', 'checklist', { removeId: 'b' })]);
+await Promise.all([tap(maya, 't1', 'checklist', { add: step('d', 'Paint') }), tap(leonard, 't1', 'checklist', { removeId: 'b' })]);
 t = (await adb.doc('tasks/t1').get()).data();
 eq(t.checklist.map((x) => x.id), ['a', 'c', 'd'], 'an add and a remove at once: both kept');
-await Promise.all([tap(maya, 't1', 'links', { add: 'https://a.example' }), tap(cooper, 't1', 'links', { add: 'https://b.example' })]);
+await Promise.all([tap(maya, 't1', 'links', { add: 'https://a.example' }), tap(leonard, 't1', 'links', { add: 'https://b.example' })]);
 t = (await adb.doc('tasks/t1').get()).data();
 eq([...t.links].sort(), ['https://a.example', 'https://b.example'], 'two links added at once: both kept');
 const acts = await adb.collection('tasks/t1/activity').get();

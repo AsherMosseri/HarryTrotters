@@ -2,7 +2,7 @@
 // (functions/shared/buddy.js), on the demo's own data. The password is kept
 // as a salted PBKDF2 hash (the server uses scrypt), never as typed, and the
 // wrong tries count the same way (5 an hour). The demo's devices share one
-// browser, so ?demo=member (Cooper) can ask ?demo=manager (Sebastian) and
+// browser, so ?demo=member (Leonard) can ask ?demo=manager (Daniel) and
 // each answers from their own tab.
 import { buddyAction, lockId, roleOf, triesState } from '../../functions/shared/buddy.js';
 import { REQUESTS_TO } from '../config.js';

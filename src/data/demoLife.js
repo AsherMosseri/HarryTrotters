@@ -7,7 +7,7 @@ import { bingoAwards, bingoCard, bingoWeek, dailyAnswersIn } from '../../functio
 import { buildRecap, recapWeek } from '../../functions/shared/recap.js';
 import { cleanScore, guessProblem, isLive, matchRoundId, predictKey, ROUND_TTL, runTotal, settle } from '../../functions/shared/predict.js';
 import { streakAwards } from '../../functions/shared/streakRewards.js';
-import { ROSTER } from '../config.js';
+import { DEMO_ROSTER as ROSTER } from './demoRoster.js';
 import { recapCompetition } from '../../functions/shared/competitions.js';
 
 export function demoLife({ get, commit, uid }) {
@@ -297,7 +297,7 @@ export function demoLife({ get, commit, uid }) {
           mentions: [],
           taskIds: [],
           replyTo: null,
-          reactions: { '🔥': { 'Cooper Mlezcko': 'Cooper Mlezcko', 'Sophia Bermudez': 'Sophia Bermudez' } },
+          reactions: { '🔥': { 'Leonard Brandt': 'Leonard Brandt', 'Grace Molina': 'Grace Molina' } },
         },
       ],
     };
@@ -307,12 +307,12 @@ export function demoLife({ get, commit, uid }) {
       kind: 'run',
       label: 'Next practice run',
       status: 'open',
-      openedBy: 'Jackson Lucks',
+      openedBy: 'Owen Parker',
       openedAt: now - 20 * 60000,
-      guessers: ['Jackson Lucks', 'Sophia Bermudez'],
-      times: { 'Jackson Lucks': now - 19 * 60000, 'Sophia Bermudez': now - 12 * 60000 },
+      guessers: ['Owen Parker', 'Grace Molina'],
+      times: { 'Owen Parker': now - 19 * 60000, 'Grace Molina': now - 12 * 60000 },
     });
-    secrets()[rid] = { 'Jackson Lucks': { score: 105, at: now - 19 * 60000 }, 'Sophia Bermudez': { score: 88, at: now - 12 * 60000 } };
+    secrets()[rid] = { 'Owen Parker': { score: 105, at: now - 19 * 60000 }, 'Grace Molina': { score: 88, at: now - 12 * 60000 } };
   }
 
   return { claimBingo, predict, recap, runLogged, shiftEnded, tick, seedSamples };

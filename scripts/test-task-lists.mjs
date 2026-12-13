@@ -19,20 +19,20 @@ const ticks = (list) => list.map((x) => (x.done ? 'x' : '-')).join('');
 
 // ---------- the two-people race ----------
 {
-  // Both screens show the same list; Maya ticks a, Cooper ticks c.
+  // Both screens show the same list; Maya ticks a, Leonard ticks c.
   const maya = { id: 'a', done: true };
-  const cooper = { id: 'c', done: true };
+  const leonard = { id: 'c', done: true };
   // The old way: each saved their whole screen; the last save wins.
   const oldWay = base.map((x) => (x.id === 'c' ? { ...x, done: true } : x));
   eq(ticks(oldWay), '--x', 'the old way: Maya\'s tick is lost');
   // Now: each change lands on the newest copy, in whatever order.
-  eq(ticks(applyListOp(applyListOp(base, maya), cooper)), 'x-x', 'Maya then Cooper: both ticks stay');
-  eq(ticks(applyListOp(applyListOp(base, cooper), maya)), 'x-x', 'Cooper then Maya: both ticks stay');
+  eq(ticks(applyListOp(applyListOp(base, maya), leonard)), 'x-x', 'Maya then Leonard: both ticks stay');
+  eq(ticks(applyListOp(applyListOp(base, leonard), maya)), 'x-x', 'Leonard then Maya: both ticks stay');
   // One adds a step while the other ticks one.
   const added = applyListOp(applyListOp(base, { add: step('d', 'Paint') }), maya);
   eq([added.length, ticks(added), added.at(-1).text], [4, 'x---', 'Paint'], 'adding while someone ticks: both kept');
   // One removes a step while the other ticks a different one.
-  const removed = applyListOp(applyListOp(base, { removeId: 'b' }), cooper);
+  const removed = applyListOp(applyListOp(base, { removeId: 'b' }), leonard);
   eq([removed.map((x) => x.id), ticks(removed)], [['a', 'c'], '-x'], 'removing while someone ticks: both kept');
   // Ticking a step someone just removed does nothing (it doesn't come back).
   eq(applyListOp(applyListOp(base, { removeId: 'a' }), maya).map((x) => x.id), ['b', 'c'], 'a tick on a removed step doesn\'t bring it back');

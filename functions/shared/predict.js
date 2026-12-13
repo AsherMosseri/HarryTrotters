@@ -69,7 +69,7 @@ export function settle(guesses, score, before = Infinity, out = []) {
 // The one-time award key for a round's win.
 export const predictKey = (roundId, name) => `predict-${roundId}-${nameKey(name)}`;
 
-// "Cooper was closest with 92", "Cooper and Mia tied at 92", "Spot on: Cooper guessed 95".
+// "Leonard was closest with 92", "Leonard and Mia tied at 92", "Spot on: Leonard guessed 95".
 export function winnerLine(round) {
   const w = round?.winners || [];
   if (round?.status !== 'done') return '';

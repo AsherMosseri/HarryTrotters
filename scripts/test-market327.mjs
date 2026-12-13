@@ -37,20 +37,20 @@ const H = 3600000;
 const now = 1_800_000_000_000;
 
 // ---------- chat extras: off and back on ----------
-const glow = { id: 'g1', item: 'extra:glow', kind: 'extra', person: 'Cooper Mlezcko', status: 'active', at: now - 2 * H, until: now + 22 * H, price: 25 };
-const me = { aliases: ['Cooper Mlezcko', 'Cooper M'], now };
+const glow = { id: 'g1', item: 'extra:glow', kind: 'extra', person: 'Leonard Brandt', status: 'active', at: now - 2 * H, until: now + 22 * H, price: 25 };
+const me = { aliases: ['Leonard Brandt', 'Leonard M'], now };
 eq(extraOn(glow, now), true, 'bought: on');
 eq(extraOn({ ...glow, paused: true }, now), false, 'paused: off');
 eq(extraOn({ ...glow, until: now - 1 }, now), false, 'run out: off');
 eq(extraOn({ ...glow, status: 'removed' }, now), false, 'taken down: off');
 
 // Who can.
-eq(extraSwitchCheck(glow, false, { aliases: ['Ira Kumar'], now }).error, 'That isn’t yours.', 'someone else can’t turn it off');
+eq(extraSwitchCheck(glow, false, { aliases: ['Priya Mehta'], now }).error, 'That isn’t yours.', 'someone else can’t turn it off');
 eq(extraSwitchCheck(null, false, me).error, 'That chat extra is gone.', 'missing purchase');
 eq(extraSwitchCheck({ ...glow, kind: 'perk', item: 'perk:p1' }, false, me).error, 'That chat extra is gone.', 'not a chat extra');
 eq(extraSwitchCheck({ ...glow, until: now }, false, me).error, 'It already ran out.', 'ran out');
 eq(extraSwitchCheck({ ...glow, status: 'removed' }, false, me).error, 'Team management took that one down.', 'taken down');
-eq(extraSwitchCheck({ ...glow, person: 'Cooper M' }, false, me).patch, { paused: true, pausedAt: now }, 'bought under an old name: still the buyer');
+eq(extraSwitchCheck({ ...glow, person: 'Leonard M' }, false, me).patch, { paused: true, pausedAt: now }, 'bought under an old name: still the buyer');
 
 // Off, then back on, both idempotent.
 const off = extraSwitchCheck(glow, false, me);
@@ -66,7 +66,7 @@ eq(extraOn(again, now + H), true, 'on again');
 
 // Glow: messages sent while it was off don't glow; while it's off, none do.
 const ex = (list, t) => activeExtras(list, t);
-const msg = (at) => ({ by: 'Cooper Mlezcko', at });
+const msg = (at) => ({ by: 'Leonard Brandt', at });
 eq(glows(ex([glow], now), msg(now - H)), true, 'on: a message glows');
 eq(glows(ex([paused], now + 1), msg(now - H)), false, 'off: earlier messages stop glowing');
 eq(glows(ex([again], now + H), msg(now - H)), true, 'back on: earlier messages glow again');
@@ -75,22 +75,22 @@ eq(glows(ex([again], now + 2 * H), msg(now + 1.5 * H)), true, 'back on: a new me
 
 // Mega and the shout-out banner.
 const mega = { ...glow, id: 'm1', item: 'extra:mega' };
-eq(ex([mega], now).mega.has('Cooper Mlezcko'), true, 'mega on');
-eq(ex([{ ...mega, paused: true }], now).mega.has('Cooper Mlezcko'), false, 'mega off while paused');
+eq(ex([mega], now).mega.has('Leonard Brandt'), true, 'mega on');
+eq(ex([{ ...mega, paused: true }], now).mega.has('Leonard Brandt'), false, 'mega off while paused');
 const banner = (id, person, extra = {}) => ({ id, item: 'extra:banner', kind: 'extra', person, status: 'active', at: now - H, until: now + 23 * H, text: 'Hi', ...extra });
-eq(ex([banner('b1', 'Cooper Mlezcko')], now).banners.length, 1, 'banner on Today');
-eq(ex([banner('b1', 'Cooper Mlezcko', { paused: true })], now).banners.length, 0, 'paused banner not on Today');
+eq(ex([banner('b1', 'Leonard Brandt')], now).banners.length, 1, 'banner on Today');
+eq(ex([banner('b1', 'Leonard Brandt', { paused: true })], now).banners.length, 0, 'paused banner not on Today');
 
 // Buying again while yours is off: still yours (turn it back on instead).
-const bc = buyCheck('extra:glow', { me: 'Cooper Mlezcko', balance: 1000, now, purchases: [paused] });
+const bc = buyCheck('extra:glow', { me: 'Leonard Brandt', balance: 1000, now, purchases: [paused] });
 eq(bc.error, 'You already have this.', 'can’t buy a second while yours is off');
 eq(/turn it back on/.test(bc.body), true, 'says to turn it back on');
 
 // Shout-out limit: off ones don't take a place; coming back on needs one.
 const three = [banner('b1', 'A'), banner('b2', 'B'), banner('b3', 'C')];
 eq(three.length, BANNERS_MAX, 'three shout-outs is the limit');
-const mine = banner('b4', 'Cooper Mlezcko', { paused: true, pausedAt: now - 10 });
-eq(buyCheck('extra:banner', { me: 'Ira Kumar', balance: 1000, now, text: 'Yo', purchases: [...three.slice(0, 2), { ...three[2], paused: true }] }).error, undefined, 'a paused shout-out leaves room to buy one');
+const mine = banner('b4', 'Leonard Brandt', { paused: true, pausedAt: now - 10 });
+eq(buyCheck('extra:banner', { me: 'Priya Mehta', balance: 1000, now, text: 'Yo', purchases: [...three.slice(0, 2), { ...three[2], paused: true }] }).error, undefined, 'a paused shout-out leaves room to buy one');
 eq(extraSwitchCheck(mine, true, { ...me, purchases: three }).error, 'Today is full of shout-outs.', 'back on refused when Today is full');
 eq(extraSwitchCheck(mine, true, { ...me, purchases: three.slice(0, 2) }).patch?.paused, false, 'back on when there’s room');
 eq(extraSwitchCheck(mine, false, { ...me, purchases: three }), { same: true }, 'off when already off, even when full');

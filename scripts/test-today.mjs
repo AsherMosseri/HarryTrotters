@@ -7,7 +7,7 @@ import * as T from '../functions/shared/today.js';
 
 const { eq, ok, done } = checks();
 const SUN = '2026-12-13';
-const ME = 'Cooper Mlezcko';
+const ME = 'Leonard Brandt';
 const kinds = (r) => r.map((c) => c.kind);
 
 // ---------- Needs you now: order and cap ----------
@@ -55,11 +55,11 @@ eq(T.needsTask(undefined, ME, SUN), null, 'no tasks yet');
 const convs = [
   { key: 'general', kind: 'channel', name: 'general' },
   { key: 'announcements', kind: 'channel', name: 'announcements', announce: true },
-  { key: 'dm:a', kind: 'dm', short: 'Jackson Lucks' },
+  { key: 'dm:a', kind: 'dm', short: 'Owen Parker' },
   { key: 'cad', kind: 'channel', name: 'cad' },
 ];
 const unread = {
-  general: { count: 3, mentions: 1, mention: { id: 'm1', by: 'Cooper', text: 'hi', at: 100 } },
+  general: { count: 3, mentions: 1, mention: { id: 'm1', by: 'Leonard', text: 'hi', at: 100 } },
   announcements: { count: 1, mentions: 1, mention: { id: 'm2', at: 900 } },
   'dm:a': { count: 1, mentions: 1, mention: { id: 'm3', at: 300 } },
   cad: { count: 2, mentions: 0, mention: null },
@@ -104,20 +104,20 @@ eq(T.goalsFact({ done: 0, total: 0 }), null, 'no goals');
 
 eq(T.labFact([], false), 'Nobody right now', 'nobody at the lab');
 eq(T.labFact([], true), 'Just you', 'just you');
-eq(T.labFact(['Cooper'], false), 'Cooper', 'one person');
-eq(T.labFact(['Cooper', 'Jackson'], false), 'Cooper and Jackson', 'two people');
-eq(T.labFact(['Cooper', 'Jackson', 'Ira', 'Sam'], false), 'Cooper, Jackson and 2 more', 'many people');
-eq(T.labFact(['Cooper'], true), 'You and Cooper', 'you and one');
-eq(T.labFact(['Cooper', 'Jackson'], true), 'You, Cooper and Jackson', 'you and two');
-eq(T.labFact(['Cooper', 'Jackson', 'Ira'], true), 'You and 3 others', 'you and many');
+eq(T.labFact(['Leonard'], false), 'Leonard', 'one person');
+eq(T.labFact(['Leonard', 'Owen'], false), 'Leonard and Owen', 'two people');
+eq(T.labFact(['Leonard', 'Owen', 'Priya', 'Sam'], false), 'Leonard, Owen and 2 more', 'many people');
+eq(T.labFact(['Leonard'], true), 'You and Leonard', 'you and one');
+eq(T.labFact(['Leonard', 'Owen'], true), 'You, Leonard and Owen', 'you and two');
+eq(T.labFact(['Leonard', 'Owen', 'Priya'], true), 'You and 3 others', 'you and many');
 
 eq(T.weekFact({ hours: 38.94, last: 9.72 }), '38.9 h (last week 9.7 h)', 'team this week, with last week');
 eq(T.weekFact({ hours: 5, last: 0 }), '5.0 h', 'nothing last week');
 eq(T.weekFact({ hours: 0, last: 9.5 }), 'No hours yet (last week 9.5 h)', 'none yet');
 eq(T.weekFact({}), 'No hours yet', 'nothing at all');
 
-eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'dm', short: 'Cooper Mlezcko', count: 1 }]), '2 in #cad, 1 from Cooper', 'unread in two chats');
-eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'channel', name: 'general', count: 1 }, { kind: 'dm', short: 'Ira', count: 4 }]), '7 in 3 chats', 'three chats: a total');
+eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'dm', short: 'Leonard Brandt', count: 1 }]), '2 in #cad, 1 from Leonard', 'unread in two chats');
+eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'channel', name: 'general', count: 1 }, { kind: 'dm', short: 'Priya', count: 4 }]), '7 in 3 chats', 'three chats: a total');
 eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 0 }]), null, 'nothing unread');
 
 const tier = (label, done, hours) => ({ label, done, hours });

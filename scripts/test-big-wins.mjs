@@ -15,16 +15,16 @@ const eq = (got, want, msg) => {
 const NOW = Date.UTC(2026, 11, 10, 17);
 const H = 60 * 60 * 1000;
 
-eq(bigWinLine('Cooper Hayes', 'Crash', 25, 175, 0, NOW), '🎉 Cooper hit 8× on Crash', '8× and 175 coins: posted, first name only');
-eq(bigWinLine('Cooper Hayes', 'Slots', 20, 80, 0, NOW), '', '5× but only 80 coins: quiet');
-eq(bigWinLine('Cooper Hayes', 'Slots', 100, 300, 0, NOW), '', '4× and 300 coins: quiet');
-eq(bigWinLine('Cooper Hayes', 'Mines', 40, 160, 0, NOW), '🎉 Cooper hit 5× on Mines', 'exactly 5× and 160: posted');
-eq(bigWinLine('Cooper Hayes', 'Mines', 40, 196, 0, NOW), '🎉 Cooper hit 5.9× on Mines', 'under 10×: one decimal, rounded down');
-eq(bigWinLine('Cooper Hayes', 'Crash', 10, 1190, 0, NOW), '🎉 Cooper hit 120× on Crash', '10× and up: whole number');
-eq(bigWinLine('Cooper Hayes', 'Crash', 25, 175, NOW - 30 * 60 * 1000, NOW), '', 'another big win within the hour: quiet');
-eq(bigWinLine('Cooper Hayes', 'Crash', 25, 175, NOW - H, NOW), '🎉 Cooper hit 8× on Crash', 'an hour later: posted again');
-eq(bigWinLine('Cooper Hayes', 'Crash', 0, 500, 0, NOW), '', 'no bet: quiet');
-eq(bigWinLine('Cooper Hayes', 'Crash', 50, -50, 0, NOW), '', 'a loss: quiet');
+eq(bigWinLine('Leonard Hayes', 'Crash', 25, 175, 0, NOW), '🎉 Leonard hit 8× on Crash', '8× and 175 coins: posted, first name only');
+eq(bigWinLine('Leonard Hayes', 'Slots', 20, 80, 0, NOW), '', '5× but only 80 coins: quiet');
+eq(bigWinLine('Leonard Hayes', 'Slots', 100, 300, 0, NOW), '', '4× and 300 coins: quiet');
+eq(bigWinLine('Leonard Hayes', 'Mines', 40, 160, 0, NOW), '🎉 Leonard hit 5× on Mines', 'exactly 5× and 160: posted');
+eq(bigWinLine('Leonard Hayes', 'Mines', 40, 196, 0, NOW), '🎉 Leonard hit 5.9× on Mines', 'under 10×: one decimal, rounded down');
+eq(bigWinLine('Leonard Hayes', 'Crash', 10, 1190, 0, NOW), '🎉 Leonard hit 120× on Crash', '10× and up: whole number');
+eq(bigWinLine('Leonard Hayes', 'Crash', 25, 175, NOW - 30 * 60 * 1000, NOW), '', 'another big win within the hour: quiet');
+eq(bigWinLine('Leonard Hayes', 'Crash', 25, 175, NOW - H, NOW), '🎉 Leonard hit 8× on Crash', 'an hour later: posted again');
+eq(bigWinLine('Leonard Hayes', 'Crash', 0, 500, 0, NOW), '', 'no bet: quiet');
+eq(bigWinLine('Leonard Hayes', 'Crash', 50, -50, 0, NOW), '', 'a loss: quiet');
 eq(BIG_WIN.times === 5 && BIG_WIN.min === 100 && BIG_WIN.gapMs === H, true, 'limits: 5×, 100 coins, an hour');
 
 console.log(`\n${passes} passed, ${failures} failed`);

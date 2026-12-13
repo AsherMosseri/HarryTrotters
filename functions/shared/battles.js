@@ -350,7 +350,7 @@ export function ahead(pa, pb) {
 
 // ---------- the words ----------
 
-// "@Ira Harrison 50" → { them, betWord, born, theirBorn, known }. The app's
+// "@Priya Harrison 50" → { them, betWord, born, theirBorn, known }. The app's
 // Battle button adds "mine:<born>" and "theirs:<born>" to pick the two pets
 // (typed, it's each person's first pet).
 export function parseWords(words, roster) {

@@ -75,8 +75,8 @@ const NOW = Date.UTC(2026, 10, 3, 20, 0, 0);
 const START = Date.UTC(2026, 7, 28, 14, 0, 0);
 
 // ---------- the world ----------
-const FIRST = ['Cooper', 'Asher', 'Jackson', 'Michael', 'Matthew', 'Sophia', 'Kasha', 'Shrey', 'Ira', 'Sebastian', 'Gabe', 'Nora'];
-const LAST = ['Mlezcko', 'Mosseri', 'Lucks', 'Meidan', 'Kuehl', 'Bermudez', 'Jurasic', 'Kumar', 'Tolbert', 'Fox', 'Reed'];
+const FIRST = ['Leonard', 'Asher', 'Owen', 'Nicholas', 'Lucas', 'Grace', 'Kasha', 'Arjun', 'Priya', 'Daniel', 'Gabe', 'Nora'];
+const LAST = ['Brandt', 'Mosseri', 'Parker', 'Fischer', 'Hart', 'Molina', 'Novak', 'Mehta', 'Reyes', 'Fox', 'Reed'];
 
 // Old spellings of a name: the kinds of rename the Team tab allows.
 function spellings(rand, base) {
@@ -491,22 +491,22 @@ console.log(`${groupGiftCases} people gave to a group (one history line each, ad
 console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capitals-only rename (same bank doc), the old server code was off for ${gapCases} of them`);
 
 // ---------- the minimized failing case ----------
-// Cooper's team: renamed "cooper mlezcko" to "Cooper Mlezcko" (capitals only),
-// then lost 69 coins at the casino. One bank doc (bank/cooper-mlezcko).
+// Leonard's team: renamed "leonard brandt" to "Leonard Brandt" (capitals only),
+// then lost 69 coins at the casino. One bank doc (bank/leonard-brandt).
 {
-  const rename = (n) => (n === 'cooper mlezcko' ? 'Cooper Mlezcko' : n);
+  const rename = (n) => (n === 'leonard brandt' ? 'Leonard Brandt' : n);
   const w = {
     rename,
-    aliasesOf: (n) => (n === 'Cooper Mlezcko' ? ['Cooper Mlezcko', 'cooper mlezcko'] : [n]),
-    people: [{ current: 'Cooper Mlezcko' }],
+    aliasesOf: (n) => (n === 'Leonard Brandt' ? ['Leonard Brandt', 'leonard brandt'] : [n]),
+    people: [{ current: 'Leonard Brandt' }],
     cfg: coinSettings({}),
-    shifts: [{ person: 'Cooper Mlezcko', start: NOW - 20 * DAY, end: NOW - 20 * DAY + 10 * HOUR }],
+    shifts: [{ person: 'Leonard Brandt', start: NOW - 20 * DAY, end: NOW - 20 * DAY + 10 * HOUR }],
     tasks: [],
-    ledger: [{ type: 'grant', to: 'Cooper Mlezcko', amount: 100, note: 'Bonus', at: NOW - 15 * DAY }],
-    bank: new Map([['cooper-mlezcko', { name: 'Cooper Mlezcko', net: -69, recent: [{ at: NOW - DAY, amount: -69, icon: '🎰', label: 'Slots: lost 69' }], since: NOW - 10 * DAY, stats: {} }]]),
+    ledger: [{ type: 'grant', to: 'Leonard Brandt', amount: 100, note: 'Bonus', at: NOW - 15 * DAY }],
+    bank: new Map([['leonard-brandt', { name: 'Leonard Brandt', net: -69, recent: [{ at: NOW - DAY, amount: -69, icon: '🎰', label: 'Slots: lost 69' }], since: NOW - 10 * DAY, stats: {} }]]),
   };
-  const was = { app: oldAppBalance(w, 'Cooper Mlezcko'), server: oldServerBalance(w, 'Cooper Mlezcko') };
-  const now = { app: appView(w, 'Cooper Mlezcko').balance, server: serverView(w, 'Cooper Mlezcko').balance };
+  const was = { app: oldAppBalance(w, 'Leonard Brandt'), server: oldServerBalance(w, 'Leonard Brandt') };
+  const now = { app: appView(w, 'Leonard Brandt').balance, server: serverView(w, 'Leonard Brandt').balance };
   console.log(`minimized case (100 granted + 50 for the shift - 69 lost = 81): old app ${was.app}, old server ${was.server}; now app ${now.app}, server ${now.server}`);
   ok(was.app - was.server === 69, 'the old code should show the 69-coin gap');
   ok(now.app === 81 && now.server === 81, 'now both say 81');
@@ -542,8 +542,8 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
 }
 {
   // Alias ids: same nameKey, current doc skipped, each old doc once.
-  const ids = oldBankIds('Cooper Mlezcko', ['Cooper Mlezcko', 'cooper mlezcko', 'Cooper  Mlezcko', 'Cooper Mlezko', 'cooper mlezko']);
-  ok(JSON.stringify(ids) === JSON.stringify(['cooper-mlezko']), `old ids: ${ids}`);
+  const ids = oldBankIds('Leonard Brandt', ['Leonard Brandt', 'leonard brandt', 'Leonard  Brandt', 'Leonard Mlezko', 'leonard mlezko']);
+  ok(JSON.stringify(ids) === JSON.stringify(['leonard-mlezko']), `old ids: ${ids}`);
 }
 {
   // Running shift: the app counts up to its minute; the server's number may
@@ -604,34 +604,34 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
   ok(b.recent.some((x) => x.hold === 'keep'), 'overflow: the held bet is kept');
   ok(b.recent.length === 60, `overflow: keeps 60 lines (${b.recent.length})`);
   {
-  // Loans: Cooper borrows 100 from the bank at 10%, gives 80 to Mia, and on
+  // Loans: Leonard borrows 100 from the bank at 10%, gives 80 to Mia, and on
   // the due date the 110 is taken from his 70: he's at −40 (locked), the
   // history says so line by line, and the app and server agree. Then Mia
-  // borrows 30 from Cooper (his own coins) and pays back 33.
-  const loan = { id: 'b1', bank: true, borrower: 'Cooper Mlezcko', lender: '', terms: { amount: 100, style: 'flat', rate: 10, term: 1 }, status: 'active', startAt: NOW - 8 * DAY, dueAt: NOW - DAY, paid: 0 };
+  // borrows 30 from Leonard (his own coins) and pays back 33.
+  const loan = { id: 'b1', bank: true, borrower: 'Leonard Brandt', lender: '', terms: { amount: 100, style: 'flat', rate: 10, term: 1 }, status: 'active', startAt: NOW - 8 * DAY, dueAt: NOW - DAY, paid: 0 };
   const c = collectOf(loan, { balance: 70, now: NOW - DAY });
-  const peer = { id: 'p1', bank: false, borrower: 'Mia Teammate', lender: 'cooper mlezcko' };
+  const peer = { id: 'p1', bank: false, borrower: 'Mia Teammate', lender: 'leonard brandt' };
   const w = {
-    rename: (n) => (n === 'cooper mlezcko' ? 'Cooper Mlezcko' : n),
-    aliasesOf: (n) => (n === 'Cooper Mlezcko' ? ['Cooper Mlezcko', 'cooper mlezcko'] : [n]),
-    people: [{ current: 'Cooper Mlezcko' }, { current: 'Mia Teammate' }],
+    rename: (n) => (n === 'leonard brandt' ? 'Leonard Brandt' : n),
+    aliasesOf: (n) => (n === 'Leonard Brandt' ? ['Leonard Brandt', 'leonard brandt'] : [n]),
+    people: [{ current: 'Leonard Brandt' }, { current: 'Mia Teammate' }],
     cfg: coinSettings({}),
     shifts: [],
     tasks: [],
     ledger: [
-      { type: 'grant', to: 'Cooper Mlezcko', amount: 50, note: 'Bonus', at: NOW - 9 * DAY },
+      { type: 'grant', to: 'Leonard Brandt', amount: 50, note: 'Bonus', at: NOW - 9 * DAY },
       loanEntry(loan, 'lend', 100, NOW - 8 * DAY),
-      { type: 'gift', from: 'Cooper Mlezcko', to: 'Mia Teammate', amount: 80, note: '', at: NOW - 7 * DAY },
+      { type: 'gift', from: 'Leonard Brandt', to: 'Mia Teammate', amount: 80, note: '', at: NOW - 7 * DAY },
       loanEntry(loan, 'collect', c.take, NOW - DAY),
       loanEntry(peer, 'lend', 30, NOW - 2 * HOUR),
       loanEntry(peer, 'repay', 33, NOW - HOUR),
     ],
     bank: new Map(),
   };
-  const a = appView(w, 'Cooper Mlezcko');
-  const s = serverView(w, 'Cooper Mlezcko');
+  const a = appView(w, 'Leonard Brandt');
+  const s = serverView(w, 'Leonard Brandt');
   const lines = a.history.filter((x) => x.kind === 'loan').map((x) => `${x.label} ${x.amount}`);
-  console.log(`loan case: Cooper ${a.balance} (server ${s.balance}); ${lines.join(' | ')}`);
+  console.log(`loan case: Leonard ${a.balance} (server ${s.balance}); ${lines.join(' | ')}`);
   ok(c.take === 110 && c.patch.status === 'overdue' && c.patch.short === 40, `collection takes 110 past zero: ${JSON.stringify(c)}`);
   ok(a.balance === 50 + 100 - 80 - 110 - 30 + 33 && s.balance === a.balance, `loan balance: app ${a.balance}, server ${s.balance}`);
   ok(a.history.reduce((t, x) => t + x.amount, 0) === a.balance, 'loan history adds up');
@@ -645,38 +645,38 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
 }
 
 {
-  // 3.1.1: Asher refunds Cooper's lost Mines bet from its card (+429,149, a
+  // 3.1.1: Asher refunds Leonard's lost Mines bet from its card (+429,149, a
   // 'refund' with the game and the casino line it undoes) and takes back a
   // Slots win (−1,200, a negative 'refund'). Old apps count both already;
   // the line names its card; history adds up; app and server agree.
   const at = NOW - 3 * HOUR;
-  let b = bankAfter({}, 'Cooper Mlezcko', -429149, { game: 'mines', icon: '💣', label: 'Mines: lost 429149', shown: -429149, card: 'arcade/m1' }, {}, at);
-  b = bankAfter(b, 'Cooper Mlezcko', 1200, { game: 'slots', icon: '🎰', label: 'Slots: won 1200', card: 'arcade/s1' }, {}, at + HOUR);
+  let b = bankAfter({}, 'Leonard Brandt', -429149, { game: 'mines', icon: '💣', label: 'Mines: lost 429149', shown: -429149, card: 'arcade/m1' }, {}, at);
+  b = bankAfter(b, 'Leonard Brandt', 1200, { game: 'slots', icon: '🎰', label: 'Slots: won 1200', card: 'arcade/s1' }, {}, at + HOUR);
   const line = b.recent.find((x) => x.card === 'arcade/m1');
   const key = `casino|${line.at}|${line.amount}|${line.label}`;
   const w = {
     rename: (n) => n,
     aliasesOf: (n) => [n],
-    people: [{ current: 'Cooper Mlezcko' }],
+    people: [{ current: 'Leonard Brandt' }],
     cfg: coinSettings({}),
     shifts: [],
     tasks: [],
     ledger: [
-      { type: 'grant', to: 'Cooper Mlezcko', amount: 430000, note: 'Bonus', at: NOW - DAY },
-      { type: 'refund', person: 'Cooper Mlezcko', amount: 429149, item: 'card:m1', label: 'Refund: Mines (Asher refunded)', game: 'mines', by: 'Asher Mosseri', reverses: key, at: NOW - HOUR },
-      { type: 'refund', person: 'Cooper Mlezcko', amount: -1200, item: 'card:s1', label: 'Taken back: Slots win (Asher)', game: 'slots', by: 'Asher Mosseri', at: NOW - HOUR + 1 },
+      { type: 'grant', to: 'Leonard Brandt', amount: 430000, note: 'Bonus', at: NOW - DAY },
+      { type: 'refund', person: 'Leonard Brandt', amount: 429149, item: 'card:m1', label: 'Refund: Mines (Asher refunded)', game: 'mines', by: 'Asher Mosseri', reverses: key, at: NOW - HOUR },
+      { type: 'refund', person: 'Leonard Brandt', amount: -1200, item: 'card:s1', label: 'Taken back: Slots win (Asher)', game: 'slots', by: 'Asher Mosseri', at: NOW - HOUR + 1 },
     ],
-    bank: new Map([['cooper-mlezcko', { ...b, name: 'Cooper Mlezcko' }]]),
+    bank: new Map([['leonard-brandt', { ...b, name: 'Leonard Brandt' }]]),
   };
-  const a = appView(w, 'Cooper Mlezcko');
-  const sv = serverView(w, 'Cooper Mlezcko');
+  const a = appView(w, 'Leonard Brandt');
+  const sv = serverView(w, 'Leonard Brandt');
   ok(a.balance === 430000 && sv.balance === a.balance, `owner refund case: app ${a.balance}, server ${sv.balance}`);
   ok(a.history.reduce((t, x) => t + x.amount, 0) === a.balance, 'owner refund case: history adds up');
   const casinoLine = a.history.find((x) => x.kind === 'casino' && x.card === 'arcade/m1');
   ok(casinoLine && historyKey(casinoLine) === key, 'the casino line carries its card and the key the refund names');
   ok(a.history.filter((x) => x.kind === 'refund').every((x) => historyGroup(x) === 'casino'), 'card refunds are under Casino');
   ok(a.history.find((x) => x.amount === 429149)?.reverses === key, 'the refund names the line it undoes');
-  console.log(`owner refund case: Cooper ${a.balance} (server ${sv.balance})`);
+  console.log(`owner refund case: Leonard ${a.balance} (server ${sv.balance})`);
 }
 
 // ---------- 3.1.5: balances past 2^53, up to a googol ----------
@@ -720,7 +720,7 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
     [7e99, 'near a googol'],
   ]) {
     const A = 'Asher Mosseri';
-    const C = 'Cooper Mlezcko';
+    const C = 'Leonard Brandt';
     const amounts = [];
     const ledger = [{ type: 'grant', to: A, amount: scale, note: 'Bonus', at: NOW - 9 * DAY }];
     amounts.push(scale);
@@ -772,8 +772,8 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
       seen.add(serverView(world(s), A).balance);
     }
     ok(seen.size === 1, `${tag}: the same balance in every order (${[...seen].join(', ')})`);
-    const cooper = appView(w, C);
-    ok(cooper.balance === serverView(w, C).balance, `${tag}: Cooper app ${cooper.balance} = server`);
+    const leonard = appView(w, C);
+    ok(leonard.balance === serverView(w, C).balance, `${tag}: Leonard app ${leonard.balance} = server`);
     ok(breakdownGaps(breakdown(app.history), breakdown(srv.history)).length === 0, `${tag}: no breakdown gaps`);
     console.log(`big case ${tag}: Asher ${app.balance} (server ${srv.balance}, exact ${truth})`);
   }

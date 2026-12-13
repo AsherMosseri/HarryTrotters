@@ -227,7 +227,7 @@ export function votesFit(m, nextPoll, { rename = (n) => n } = {}) {
   return { ok: lost.length === 0, lost };
 }
 
-// Who is leading, in words: "Cooper", "Tied: A and B", "Top 3: A, B, and C",
+// Who is leading, in words: "Leonard", "Tied: A and B", "Top 3: A, B, and C",
 // or "Top 3: A and B, then a tie for third: C, D, and E" (ties shown as they are).
 const PLACES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 export function pollHeadline(m, { rename = (n) => n } = {}) {

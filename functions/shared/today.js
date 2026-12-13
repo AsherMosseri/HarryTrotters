@@ -124,7 +124,7 @@ export function weekFact({ hours = 0, last = 0 } = {}) {
   return h > 0 ? `${h.toFixed(1)} h${was}` : `No hours yet${was}`;
 }
 // Unread: waiting = [{ kind: 'dm'|'channel', name, short, count }], newest first.
-// "2 in #cad, 1 from Cooper" / "9 in 4 chats".
+// "2 in #cad, 1 from Leonard" / "9 in 4 chats".
 export function unreadFact(waiting = []) {
   const list = (waiting || []).filter((w) => w && w.count > 0);
   if (!list.length) return null;

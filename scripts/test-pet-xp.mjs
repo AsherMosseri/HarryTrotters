@@ -32,7 +32,7 @@ const oldLevel = (pet, person, shifts, now) => P.levelOf(P.petXp(person, shifts,
 // A seeded random, so the season is the same every run.
 let seed = 12345;
 const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-const people = ['Asher Mosseri', 'Cooper Mlezcko', 'Sophia Bermudez', 'Shrey Kumar', 'Ira Kumar', 'Jackson Lucks', 'Matthew Kuehl'];
+const people = ['Asher Mosseri', 'Leonard Brandt', 'Grace Molina', 'Arjun Mehta', 'Priya Mehta', 'Owen Parker', 'Lucas Hart'];
 const shifts = [];
 for (const person of people) {
   const keen = 0.3 + rnd() * 0.6;
@@ -62,7 +62,7 @@ for (const person of people) {
 }
 check(compared === people.length * 4 * 9, `compared ${compared} pets`);
 {
-  const person = 'Cooper Mlezcko';
+  const person = 'Leonard Brandt';
   const pet = { ...P.newPet('dog', 'Biscuit', NOW - 100 * D), person };
   const lab = P.petXp(person, shifts, pet.adoptedAt, NOW);
   const st = P.petState({ ...pet, xpEarned: 40 }, { shifts, now: NOW });
@@ -148,7 +148,7 @@ eq([X.cleanRun('a1b2c3d4e5'), X.cleanRun('short'), X.cleanRun('has space in it')
   const a = P.newPet('cat', 'Mochi', NOW - 90 * D);
   const b = P.newPet('dog', 'Rex', NOW - 60 * D);
   const c = P.newPet('fox', 'Ember', NOW - 30 * D);
-  const doc = P.docOf('Sophia Bermudez', [a, b, c]);
+  const doc = P.docOf('Grace Molina', [a, b, c]);
   const d1 = X.withXp(doc, 0, 5);
   eq(P.petsIn(d1).map((p) => p.xpEarned || 0), [5, 0, 0], 'the first pet');
   const d2 = X.withXp(d1, 1, 3);
@@ -166,20 +166,20 @@ eq([X.cleanRun('a1b2c3d4e5'), X.cleanRun('short'), X.cleanRun('has space in it')
   eq(X.playingPet(list, 12345), 0, 'game XP: a pet that’s gone pays the first pet');
   eq(P.petsIn(X.withXp(doc, X.playingPet(list, c.adoptedAt), 4)).map((p) => p.xpEarned || 0), [0, 0, 4], 'game XP lands on the third pet');
   // The other moves keep it.
-  const r = P.petEdit('rename', { born: c.adoptedAt, name: 'Blaze' }, { me: 'Sophia Bermudez', doc: d3, shifts, now: NOW });
+  const r = P.petEdit('rename', { born: c.adoptedAt, name: 'Blaze' }, { me: 'Grace Molina', doc: d3, shifts, now: NOW });
   eq(P.petsIn(r.doc)[2].xpEarned, 8, 'a rename keeps its XP');
-  const rel = P.petEdit('release', { born: a.adoptedAt }, { me: 'Sophia Bermudez', doc: d3, shifts, now: NOW });
+  const rel = P.petEdit('release', { born: a.adoptedAt }, { me: 'Grace Molina', doc: d3, shifts, now: NOW });
   eq(P.petsIn(rel.doc).map((p) => p.xpEarned || 0), [3, 8], 'rehoming the first moves the next one up with its XP');
   // Two copies (a rename): the larger XP.
-  const old = P.docOf('Sophia B', [{ ...a, xpEarned: 9 }]);
-  const merged = P.mergePetDocs('Sophia Bermudez', [d3, old]);
+  const old = P.docOf('Grace B', [{ ...a, xpEarned: 9 }]);
+  const merged = P.mergePetDocs('Grace Molina', [d3, old]);
   eq(P.petsIn(merged)[0].xpEarned, 9, 'merged copies keep the larger XP');
-  const merged2 = P.mergePetDocs('Sophia Bermudez', [P.docOf('Sophia Bermudez', [a]), P.docOf('Sophia B', [a])]);
+  const merged2 = P.mergePetDocs('Grace Molina', [P.docOf('Grace Molina', [a]), P.docOf('Grace B', [a])]);
   eq('xpEarned' in P.petsIn(merged2)[0], false, 'no XP anywhere: none added');
   // A gift: its level starts over with the new owner (lab time and XP).
-  const gift = P.giftOffer({ born: b.adoptedAt, to: 'Shrey Kumar' }, { me: 'Sophia Bermudez', doc: d3, to: 'Shrey Kumar', toOk: true, shifts, now: NOW });
+  const gift = P.giftOffer({ born: b.adoptedAt, to: 'Arjun Mehta' }, { me: 'Grace Molina', doc: d3, to: 'Arjun Mehta', toOk: true, shifts, now: NOW });
   check(gift.ok, 'offer made');
-  const acc = P.giftAccept(gift.gift, { me: 'Shrey Kumar', doc: null, giverDoc: d3, giver: 'Sophia Bermudez', shifts, now: NOW + H });
+  const acc = P.giftAccept(gift.gift, { me: 'Arjun Mehta', doc: null, giverDoc: d3, giver: 'Grace Molina', shifts, now: NOW + H });
   eq([acc.ok, 'xpEarned' in acc.pet], [true, false], 'a given pet leaves its earned XP behind');
   // Room for another pet and the baby use the level with XP.
   const young = P.docOf('Nobody Here', [{ ...P.newPet('owl', 'Hoot', NOW - H) }]);

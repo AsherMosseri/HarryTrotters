@@ -89,7 +89,7 @@ function runLine(run, me) {
   return `${who} fired ${run.shots.length} times: ${run.shots.map(word).join(', ')}.`;
 }
 // { head, sub, tone } for a game being played: whose turn it is, and what
-// just happened ("Hit! Your turn again", "Miss. Cooper’s turn").
+// just happened ("Hit! Your turn again", "Miss. Leonard’s turn").
 export function bsNews(g, me) {
   const player = me === g.a || me === g.b;
   const turnName = g.turn === me ? 'Your turn' : `${first(g.turn)}’s turn`;

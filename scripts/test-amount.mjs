@@ -161,17 +161,17 @@ eq(parseBet('0', 5000), 0, 'bet 0 is 0, as before');
 eq(parseBet('-5', 5000), null, 'bet -5 refused');
 
 // Coin requests (coinRequests.js parseAsk).
-const roster = ['Asher Mosseri', 'Cooper Mlezcko', 'Mia Chen'];
+const roster = ['Asher Mosseri', 'Leonard Brandt', 'Mia Chen'];
 eq(parseAsk('@Mia 200,000 for a car', roster), { them: 'Mia Chen', known: true, amount: 200000, reason: 'for a car' }, 'ask @Mia 200,000');
-eq(parseAsk('@Cooper Mlezcko 2k', roster).amount, 2000, 'ask 2k');
-eq(parseAsk('@Cooper 1.5k pizza', roster).amount, 1500, 'ask 1.5k');
-eq(Number.isNaN(parseAsk('@Cooper 1.2345k', roster).amount), true, 'ask 1.2345k is NaN (not whole)');
-eq(Number.isNaN(parseAsk('@Cooper 2.5', roster).amount), true, 'ask 2.5 is NaN, as before');
-eq(Number.isNaN(parseAsk('@Cooper -3', roster).amount), true, 'ask -3 is NaN, as before');
-eq(parseAsk('@Cooper', roster).amount, null, 'ask with no amount');
+eq(parseAsk('@Leonard Brandt 2k', roster).amount, 2000, 'ask 2k');
+eq(parseAsk('@Leonard 1.5k pizza', roster).amount, 1500, 'ask 1.5k');
+eq(Number.isNaN(parseAsk('@Leonard 1.2345k', roster).amount), true, 'ask 1.2345k is NaN (not whole)');
+eq(Number.isNaN(parseAsk('@Leonard 2.5', roster).amount), true, 'ask 2.5 is NaN, as before');
+eq(Number.isNaN(parseAsk('@Leonard -3', roster).amount), true, 'ask -3 is NaN, as before');
+eq(parseAsk('@Leonard', roster).amount, null, 'ask with no amount');
 
 // Gifts (coins.js giftEntry): a number, as before, or the text of one.
-const g = (amount, balance = 1e9) => giftEntry('Asher Mosseri', { to: 'Cooper Mlezcko', amount }, { roster, balance, now: 1 });
+const g = (amount, balance = 1e9) => giftEntry('Asher Mosseri', { to: 'Leonard Brandt', amount }, { roster, balance, now: 1 });
 eq(g(2000).amount, 2000, 'gift 2000');
 eq(g('2k').amount, 2000, 'gift "2k"');
 eq(g('6k').error, undefined, 'gift "6k" is fine (no 5000 cap since 3.1.3)');
@@ -182,10 +182,10 @@ eq(g('2k', 1000).error, 'You only have 1,000 coins.', 'gift "2k" with 1,000: the
 eq(GIFT_MAX, 1e6, 'the gift cap is 1,000,000');
 eq(g('5k', 1.1e16).amount, 5000, 'gift "5k" from an old huge balance');
 eq(g(999999, 1e6).amount, 999999, 'gift just under the cap');
-eq(giftEntry('Asher Mosseri', { to: 'Cooper Mlezcko', amount: 10 }, { roster, balance: 100, toBalance: 1e6, now: 1 }).error, 'That would put Cooper over 1,000,000 coins.', 'a gift past the ceiling is refused');
-eq(giftEntry('Asher Mosseri', { to: 'Cooper Mlezcko', amount: 2000 }, { roster, balance: 3000, toBalance: 999000, now: 1 }).error, 'That would put Cooper over 1,000,000 coins.', 'a gift to someone near the ceiling is refused');
-eq(giftEntry('Asher Mosseri', { to: 'Cooper Mlezcko', amount: 1000 }, { roster, balance: 3000, toBalance: 999000, now: 1 }).amount, 1000, 'a gift that fits exactly is fine');
-eq(giftEntry('Asher Mosseri', { to: 'Cooper Mlezcko', amount: 1 }, { roster, balance: 3e45, toBalance: 2e100, now: 1 }).error, 'That would put Cooper over 1,000,000 coins.', 'someone already over the ceiling (from before the reset) gets nothing');
+eq(giftEntry('Asher Mosseri', { to: 'Leonard Brandt', amount: 10 }, { roster, balance: 100, toBalance: 1e6, now: 1 }).error, 'That would put Leonard over 1,000,000 coins.', 'a gift past the ceiling is refused');
+eq(giftEntry('Asher Mosseri', { to: 'Leonard Brandt', amount: 2000 }, { roster, balance: 3000, toBalance: 999000, now: 1 }).error, 'That would put Leonard over 1,000,000 coins.', 'a gift to someone near the ceiling is refused');
+eq(giftEntry('Asher Mosseri', { to: 'Leonard Brandt', amount: 1000 }, { roster, balance: 3000, toBalance: 999000, now: 1 }).amount, 1000, 'a gift that fits exactly is fine');
+eq(giftEntry('Asher Mosseri', { to: 'Leonard Brandt', amount: 1 }, { roster, balance: 3e45, toBalance: 2e100, now: 1 }).error, 'That would put Leonard over 1,000,000 coins.', 'someone already over the ceiling (from before the reset) gets nothing');
 eq(g('2k', 100).error, 'You only have 100 coins.', 'gift "2k" with 100 coins');
 eq(g('1.2345k').error, 'Send at least 1 coin.', 'gift "1.2345k" refused');
 eq(g('1e3').amount, 1000, 'gift "1e3" is 1000 (3.1.5)');

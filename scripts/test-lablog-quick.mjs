@@ -38,9 +38,9 @@ const H = 3600000;
 const MIN = 60000;
 const at = (day, h, m = 0) => new Date(`${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`).getTime();
 const DAY = '2026-12-14';
-const ME = 'Cooper Mlezcko';
-const J = 'Jackson Lucks';
-const S = 'Sophia Bermudez';
+const ME = 'Leonard Brandt';
+const J = 'Owen Parker';
+const S = 'Grace Molina';
 const tasks = [
   { id: 't-cad', title: 'Finish intake roller CAD', subteam: 'CAD', status: 'in_progress', assignees: [ME], updatedAt: at(DAY, 9) },
   { id: 't-shoot', title: 'Mount the new shooter', subteam: 'Assembly', status: 'todo', assignees: [J], updatedAt: at(DAY, 8) },
@@ -102,7 +102,7 @@ const same = sameAsLast(prev, { day: DAY, person: ME, shift: myShift, tasks, shi
 eq(same.picks.map((p) => [p.id, p.outcome]), [['t-cad', 'progress']], 'copies the still-open tasks as Made progress (not finished ones, not tasks done since)');
 eq(same.chips, ['cad-part', 'asm-fit'], 'copies the chips');
 eq(same.note, 'Modeled a part, fit check', 'the note is just the chips (not last time’s line)');
-eq(same.workedWith, [J], 'teammates only if they were there this time (Jackson overlapped, Sophia didn’t)');
+eq(same.workedWith, [J], 'teammates only if they were there this time (Owen overlapped, Grace didn’t)');
 eq(same.areas, ['cad', 'assembly'], 'areas from the tasks and chips');
 eq(sameAsLast(prev, { day: DAY, person: ME, tasks, shifts: [], now }).workedWith, [], 'can’t tell who was there: nobody');
 eq(sameAsLast(null, {}), null, 'no last log: nothing');
@@ -111,7 +111,7 @@ const sameOld = sameAsLast(oldStyle, { day: DAY, person: ME, tasks, shifts, now 
 eq([sameOld.picks.map((p) => p.id), sameOld.areas, sameOld.chips], [['t-cad'], ['cad'], []], 'works from a log from before 3.0 too');
 const fields = logFields({ ...same, picks: same.picks, photos: [], voice: null });
 eq([fields.v, fields.taskIds, fields.chips, fields.areas.length > 0], [2, ['t-cad'], ['cad-part', 'asm-fit'], true], 'saves the usual shape (v2, taskIds, chips, areas)');
-eq(samePreview(same), 'Finish intake roller CAD · Modeled a part, Fit check · with Jackson', 'the one line shown before the tap');
+eq(samePreview(same), 'Finish intake roller CAD · Modeled a part, Fit check · with Owen', 'the one line shown before the tap');
 eq(samePreview({ areas: ['cad'], picks: [], chips: [], workedWith: [] }), 'CAD', 'nothing else: the areas');
 eq(samePreview({ areas: [], picks: [1, 2, 3].map((i) => ({ title: `T${i}` })), chips: [], workedWith: [] }), 'T1, T2 +1', 'long lists are shortened');
 

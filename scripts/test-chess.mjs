@@ -210,9 +210,9 @@ const legal = (fen) => C.legalMoves(S(fen)).map(C.uciOf).sort();
 
 // ---------- the card ----------
 {
-  const roster = ['Asher Mosseri', 'Cooper Mlezcko', 'Sophia Bermudez'];
+  const roster = ['Asher Mosseri', 'Leonard Brandt', 'Grace Molina'];
   const a = 'Asher Mosseri';
-  const b = 'Cooper Mlezcko';
+  const b = 'Leonard Brandt';
   let now = 1_000_000;
   const fixed = () => 0.1; // White for the challenger (random picks it otherwise)
   const start = (words, me = a, balance = 500) => A.start('chess', { me, words, roster, balance, now, rng: fixed });
@@ -223,21 +223,21 @@ const legal = (fen) => C.legalMoves(S(fen)).map(C.uciOf).sort();
   ok(start(['@Asher']).error, 'not yourself');
   ok(start(['@Trotbot', '10']).error, 'no bet against Trotbot');
   ok(/just for fun/i.test(start(['@Trotbot', '10']).error), 'and it says why');
-  ok(start(['@Cooper', '900']).error, 'not more than you have');
-  const s1 = start(['@Cooper', '20']);
+  ok(start(['@Leonard', '900']).error, 'not more than you have');
+  const s1 = start(['@Leonard', '20']);
   eq([s1.pub.status, s1.pub.a, s1.pub.b, s1.pub.bet, s1.pub.white, s1.pub.turn], ['open', a, b, 20, a, a], 'a challenge with a bet');
   eq(s1.money, [{ name: a, delta: -20, entry: null }], 'the bet is held');
-  eq(s1.mentions, [b], 'Cooper is mentioned');
-  eq(start(['@Cooper', 'black']).pub.white, b, 'the challenger can pick Black');
-  eq(A.start('chess', { me: a, words: ['@Cooper'], roster, balance: 0, now, rng: () => 0.9 }).pub.white, b, 'otherwise colors are random');
+  eq(s1.mentions, [b], 'Leonard is mentioned');
+  eq(start(['@Leonard', 'black']).pub.white, b, 'the challenger can pick Black');
+  eq(A.start('chess', { me: a, words: ['@Leonard'], roster, balance: 0, now, rng: () => 0.9 }).pub.white, b, 'otherwise colors are random');
   // Accept.
   let p = s1.pub;
-  ok(mv(p, a, 'm:e2e4').error, 'no moves before Cooper accepts');
+  ok(mv(p, a, 'm:e2e4').error, 'no moves before Leonard accepts');
   const acc = mv(p, b, 'accept');
-  eq([acc.pub.status, acc.money], ['playing', [{ name: b, delta: -20, entry: null }]], 'Cooper accepts and his bet is held');
+  eq([acc.pub.status, acc.money], ['playing', [{ name: b, delta: -20, entry: null }]], 'Leonard accepts and his bet is held');
   p = acc.pub;
   ok(mv(p, b, 'm:e7e5').error, 'White moves first');
-  ok(mv(p, 'Sophia Bermudez', 'm:e2e4').error, 'nobody else can move');
+  ok(mv(p, 'Grace Molina', 'm:e2e4').error, 'nobody else can move');
   ok(mv(p, a, 'm:e2e5').error, 'an illegal move is refused');
   ok(mv(p, a, 'e2e4').error, 'a move needs its m:');
   // Fool's mate the other way: Asher (White) gets mated.
@@ -266,12 +266,12 @@ const legal = (fen) => C.legalMoves(S(fen)).map(C.uciOf).sort();
   eq(mv(mate.pub, a, 'resign').write, false, 'or a resignation');
 
   // Draw offers.
-  let d = mv(start(['@Cooper', '20']).pub, b, 'accept').pub;
+  let d = mv(start(['@Leonard', '20']).pub, b, 'accept').pub;
   const off = mv(d, a, 'draw');
   eq(off.pub.drawOffer, a, 'Asher offers a draw');
   ok(mv(off.pub, a, 'draw').error || mv(off.pub, a, 'draw').write === false, 'he can’t accept his own offer');
   const agreed = mv(off.pub, b, 'draw');
-  eq([agreed.pub.status, agreed.pub.how, agreed.pub.winner], ['done', 'agreed', ''], 'Cooper agrees');
+  eq([agreed.pub.status, agreed.pub.how, agreed.pub.winner], ['done', 'agreed', ''], 'Leonard agrees');
   eq(agreed.money.map((x) => [x.name, x.delta]), [
     [a, 20],
     [b, 20],
@@ -281,13 +281,13 @@ const legal = (fen) => C.legalMoves(S(fen)).map(C.uciOf).sort();
   // Your own offer stands when you move; the other player moving turns it down.
   const offA = mv(mv(d, a, 'draw').pub, a, 'm:e2e4').pub;
   eq(offA.drawOffer, a, 'Asher offers and moves: his offer stands');
-  eq(mv(offA, b, 'm:e7e5').pub.drawOffer || null, null, 'Cooper plays on: the offer is gone');
+  eq(mv(offA, b, 'm:e7e5').pub.drawOffer || null, null, 'Leonard plays on: the offer is gone');
 
   // Resign.
   const res = mv(d, b, 'resign');
   eq([res.pub.status, res.pub.winner, res.pub.how], ['done', a, 'resigned'], 'resigning hands the win over');
   // Timeouts.
-  d = mv(start(['@Cooper', '20']).pub, b, 'accept').pub;
+  d = mv(start(['@Leonard', '20']).pub, b, 'accept').pub;
   ok(mv(d, b, 'claim').error, 'no claiming early');
   ok(mv(d, a, 'claim').error, 'no claiming on your own turn');
   now += A.TIMES.chessTurn + 1000;

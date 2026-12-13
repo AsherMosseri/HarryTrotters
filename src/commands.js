@@ -175,7 +175,7 @@ const between = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 // The same answer every time for the same thing (so /rate pizza is consistent).
 const hash = (s) => [...String(s).toLowerCase()].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
 
-// Who "@Cooper Mlezcko" / "cooper" / "@coop" means.
+// Who "@Leonard Brandt" / "leonard" / "@leo" means.
 export function findPerson(text, roster) {
   const t = text.toLowerCase();
   const full = [...roster].sort((a, b) => b.length - a.length).find((n) => t.includes(`@${n.toLowerCase()}`) || t === n.toLowerCase());
@@ -540,7 +540,7 @@ export async function runCommand({ cmd, args }, ctx) {
       if (!(await everyone())) return notYet;
       return card({ top: ctx.richest() });
     case 'give': {
-      // The amount is the last word, a whole number ("/give @Cooper 20",
+      // The amount is the last word, a whole number ("/give @Leonard 20",
       // "2k", "1,000"; functions/shared/amount.js, the same as the server).
       const last = args.trim().split(/\s+/).pop() || '';
       const amount = parseAmount(last) || 0;
@@ -578,7 +578,7 @@ export async function runCommand({ cmd, args }, ctx) {
         );
       }
       const to = who && findPerson(who, ctx.roster);
-      if (!to || !amount) return { note: { title: 'Give who how much?', body: 'Try: /give @Cooper 20' } };
+      if (!to || !amount) return { note: { title: 'Give who how much?', body: 'Try: /give @Leonard 20' } };
       // A first name or start of a name that fits more than one person: ask.
       const word = who.toLowerCase().replace(/^@/, '');
       const fits = ctx.roster.filter((n) => n.toLowerCase() === word || n.toLowerCase().startsWith(word));
@@ -598,7 +598,7 @@ export async function runCommand({ cmd, args }, ctx) {
 
     case 'task': {
       const t = parseTask(args, ctx.roster, me);
-      if (!t.title) return { note: { title: 'What’s the task?', body: 'Try: /task Fix the intake @Cooper friday !high' } };
+      if (!t.title) return { note: { title: 'What’s the task?', body: 'Try: /task Fix the intake @Leonard friday !high' } };
       const subteam = ctx.subteam || '';
       const id = await ctx.createTask({ ...t, subteam });
       if (!id) return { done: true };
@@ -774,7 +774,7 @@ export async function runCommand({ cmd, args }, ctx) {
       const pair = findPeople(args, ctx.roster);
       const a = pair[0] && pair[1] ? pair[0] : me;
       const b = pair[0] && pair[1] ? pair[1] : pair[0];
-      if (!b) return { note: { title: 'Ship who?', body: 'Try: /ship @Cooper @Sophia (or just one person to ship them with you)' } };
+      if (!b) return { note: { title: 'Ship who?', body: 'Try: /ship @Leonard @Grace (or just one person to ship them with you)' } };
       const pct = a === b ? 100 : hash([a, b].sort().join('+')) % 101;
       const quip = a === b ? 'Self-love. Valid.' : [...SHIP_QUIPS].reverse().find(([min]) => pct >= min)[1];
       const fa = first(a);

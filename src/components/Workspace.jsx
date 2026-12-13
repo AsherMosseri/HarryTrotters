@@ -1169,11 +1169,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     [rawRuns, rename],
   );
 
-  // Default roster + people the manager added + anyone who joined under their
-  // own name, minus people the manager removed.
+  // The Roster (roles docs: everyone on the team, seeded from the old built-in
+  // list) + anyone who joined under their own name, minus people the manager removed.
+  // ROSTER: the code's starting list, only until the seed has run (never in
+  // the demo, which has its own made-up team).
   const roster = useMemo(() => {
     const removed = new Set(roles.filter((r) => r.removed).map((r) => rename(r.name)));
-    const names = new Set(ROSTER.map(rename));
+    const names = new Set(isDemo ? [] : ROSTER.map(rename));
     for (const r of roles) if (r.name && !r.removed) names.add(rename(r.name));
     for (const p of people) if (p.name) names.add(rename(p.name));
     return [...names].filter((n) => !removed.has(n) || n === actor.name);

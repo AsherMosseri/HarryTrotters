@@ -94,18 +94,18 @@ export function strength(game, { ok }, { games = 6, strong = 'hard', weak = 'eas
 
 // The #arcade card, through arcade.js start/move, the same calls the server makes.
 export function cardChecks(game, { ok, eq }, { firstMove } = {}) {
-  const C = 'Cooper Mlezcko';
-  const S = 'Sophia Bermudez';
+  const C = 'Leonard Brandt';
+  const S = 'Grace Molina';
   const roster = [C, S, 'Asher Mosseri'];
   const rng = seeded(42);
   const t0 = 1_000_000;
   ok(A.MULTI.includes(game) && A.CHALLENGES.includes(game), `${game} is an arcade challenge`);
   // A challenge with a bet, first side picked by word.
-  const s = A.start(game, { me: C, words: ['@Sophia', 'first', '30'], roster, balance: 100, now: t0, rng });
+  const s = A.start(game, { me: C, words: ['@Grace', 'first', '30'], roster, balance: 100, now: t0, rng });
   ok(!s.error, `${game}: challenge made`);
   eq(s.money, [{ name: C, delta: -30, entry: null }], `${game}: the bet is held`);
-  eq([s.pub.status, s.pub.a, s.pub.b, s.pub.bet, s.pub.first], ['open', C, S, 30, C], `${game}: open card, Cooper goes first`);
-  eq(s.mentions, [S], `${game}: Sophia is mentioned`);
+  eq([s.pub.status, s.pub.a, s.pub.b, s.pub.bet, s.pub.first], ['open', C, S, 30, C], `${game}: open card, Leonard goes first`);
+  eq(s.mentions, [S], `${game}: Grace is mentioned`);
   const mv = (p, me, move, now = t0 + 1000, balance = 100) => A.move(game, { pub: p, secret: {}, me, move, balance, now, rng });
   eq(mv(s.pub, 'Asher Mosseri', 'accept').error, `This challenge is for ${S}.`, `${game}: someone else can’t accept`);
   eq(mv(s.pub, S, 'accept', t0 + 1000, 10).error, 'It’s a 30 coin bet. You have 10.', `${game}: not enough to accept`);
@@ -164,7 +164,7 @@ export function cardChecks(game, { ok, eq }, { firstMove } = {}) {
   ok(!tb.error, `${game}: Trotbot game made`);
   eq([tb.pub.status, tb.pub.level, tb.pub.bet, tb.money.length], ['playing', 'easy', 0, 0], `${game}: playing at once, easy, no bet`);
   ok(tb.pub.turn === C || tb.pub.st.turn !== undefined, `${game}: Trotbot moved first if it starts`);
-  if (game !== 'backgammon') eq(tb.pub.turn, C, `${game}: after Trotbot’s opening, it’s Cooper’s move`);
+  if (game !== 'backgammon') eq(tb.pub.turn, C, `${game}: after Trotbot’s opening, it’s Leonard’s move`);
   // Play a whole game against Trotbot through the card: every reply legal, it ends.
   let q = tb.pub;
   let guard = 0;
@@ -185,7 +185,7 @@ export function cardChecks(game, { ok, eq }, { firstMove } = {}) {
   eq([bad, q.status], [0, 'done'], `${game}: a whole game against Trotbot through the card ends (${q.how}, ${q.winner || 'draw'})`);
   eq(A.move(game, { pub: q, secret: {}, me: C, move: 'resign', now: t0, rng }).write, false, `${game}: and takes no more moves`);
   // A random game between two people through the card, to the end, with the payout.
-  const two = A.start(game, { me: C, words: ['@Sophia', '20'], roster, balance: 100, now: t0, rng });
+  const two = A.start(game, { me: C, words: ['@Grace', '20'], roster, balance: 100, now: t0, rng });
   let g2 = A.move(game, { pub: two.pub, secret: {}, me: S, move: 'accept', balance: 100, now: t0, rng }).pub;
   let last = null;
   for (let k = 0; k < 3000 && g2.status === 'playing'; k++) {

@@ -162,51 +162,51 @@ eq(B.ahead({ hp: 51, max: 100 }, { hp: 57, max: 114 }), 1, 'a bigger share wins'
 
 // ---------- a battle through move() ----------
 const T0 = Date.parse('2026-11-20T17:00:00Z');
-const roster = ['Ira Harrison', 'Cooper Mlezcko', 'Asher Mosseri'];
+const roster = ['Priya Harrison', 'Leonard Brandt', 'Asher Mosseri'];
 const petsFor = (species, level, born, name = species) => [{ pet: newPet(species, name, born), level }];
 function startBattle({ bet = 0, levels = [5, 5], species = ['goat', 'owl'], balance = 1000, peerBalance = 1000, now = T0 } = {}) {
-  const words = ['@Ira', ...(bet ? [String(bet)] : [])];
+  const words = ['@Priya', ...(bet ? [String(bet)] : [])];
   return B.start({
-    me: 'Cooper Mlezcko',
+    me: 'Leonard Brandt',
     words,
     roster,
     balance,
     bank: {},
     now,
     myPets: petsFor(species[0], levels[0], 111, 'Billy'),
-    peer: { name: 'Ira Harrison', active: true, balance: peerBalance, pets: petsFor(species[1], levels[1], 222, 'Hoot') },
+    peer: { name: 'Priya Harrison', active: true, balance: peerBalance, pets: petsFor(species[1], levels[1], 222, 'Hoot') },
   });
 }
-const C = 'Cooper Mlezcko';
-const I = 'Ira Harrison';
+const C = 'Leonard Brandt';
+const I = 'Priya Harrison';
 {
   const s = startBattle({ bet: 50 });
   ok(!s.error, 'a battle starts');
   eq([s.pub.a, s.pub.b, s.pub.bet, s.pub.status, s.pub.pa.name, s.pub.pb.name, s.pub.pa.born, s.pub.pb.born], [C, I, 50, 'open', 'Billy', 'Hoot', 111, 222], 'the card');
   eq(s.money, [{ name: C, delta: -50, entry: null, extra: { btDay: { day: '2026-11-20', n: 1 } } }], 'the challenger’s bet is held');
-  eq(s.mentions, [I], 'Ira is told');
+  eq(s.mentions, [I], 'Priya is told');
   ok(s.open === true, 'it counts as one waiting');
   eq(moneyLine(s.money[0], 'battle', 'card1').label, 'Bet held: Pet battle 50 (playing)', 'the held line');
-  // Only Ira can accept; Cooper waits; others can't.
+  // Only Priya can accept; Leonard waits; others can't.
   ok(B.move({ pub: s.pub, secret: s.secret, me: C, move: 'accept', now: T0 }).error, 'the challenger can’t accept');
   ok(B.move({ pub: s.pub, secret: s.secret, me: 'Asher Mosseri', move: 'accept', now: T0 }).error, 'nobody else can accept');
-  ok(/50 coin bet/.test(B.move({ pub: s.pub, secret: s.secret, me: I, move: 'accept', balance: 49, now: T0 }).error), 'Ira needs the bet');
+  ok(/50 coin bet/.test(B.move({ pub: s.pub, secret: s.secret, me: I, move: 'accept', balance: 49, now: T0 }).error), 'Priya needs the bet');
   const acc = B.move({ pub: s.pub, secret: s.secret, me: I, move: 'accept', balance: 50, now: T0 + 1000 });
   eq([acc.pub.status, acc.pub.round, acc.pub.roundEnds], ['playing', 1, T0 + 1000 + B.ROUND_MS], 'accepted: round 1, 45 s');
-  eq(acc.money, [{ name: I, delta: -50, entry: null }], 'Ira’s bet is held');
-  // Cooper picks: hidden in the secret, only his name is on the card.
+  eq(acc.money, [{ name: I, delta: -50, entry: null }], 'Priya’s bet is held');
+  // Leonard picks: hidden in the secret, only his name is on the card.
   const p1 = B.move({ pub: acc.pub, secret: acc.secret, me: C, move: 'm0', now: T0 + 2000 });
-  eq([p1.pub.picked, p1.secret.picks[C], p1.pub.log.length], [[C], 0, 0], 'a pick: hidden, just “Cooper picked”');
+  eq([p1.pub.picked, p1.secret.picks[C], p1.pub.log.length], [[C], 0, 0], 'a pick: hidden, just “Leonard picked”');
   ok(!JSON.stringify(p1.pub).includes('"picks"'), 'no pick on the card');
   ok(/already picked/.test(B.move({ pub: p1.pub, secret: p1.secret, me: C, move: 'm1', now: T0 + 2100 }).error), 'a second pick (another device, a double tap) is refused');
   ok(/not in this battle/.test(B.move({ pub: p1.pub, secret: p1.secret, me: 'Asher Mosseri', move: 'm0', now: T0 + 2100 }).error), 'someone else can’t pick');
   ok(/learned/.test(B.move({ pub: p1.pub, secret: p1.secret, me: I, move: 'm3', now: T0 + 2100 }).error), 'a move not learned yet is refused');
   ok(/Pick a move/.test(B.move({ pub: p1.pub, secret: p1.secret, me: I, move: 'm9', now: T0 + 2100 }).error), 'not a move');
-  // Ira picks: the round is worked out at once.
+  // Priya picks: the round is worked out at once.
   const p2 = B.move({ pub: p1.pub, secret: p1.secret, me: I, move: 'm0', now: T0 + 3000, rng: rngOf(1) });
   eq([p2.pub.round, p2.pub.log.length, p2.pub.picked, p2.secret.picks], [2, 1, [], {}], 'both in: round 1 done, round 2 open');
   eq(p2.pub.roundEnds, T0 + 3000 + B.ROUND_MS, 'the next round has its own 45 s');
-  eq(p2.pub.log[0].a.m, 0, 'the log has Cooper’s move');
+  eq(p2.pub.log[0].a.m, 0, 'the log has Leonard’s move');
   ok(p2.pub.n > p1.pub.n, 'every change counts up (n)');
   // Play on to the end with attacks only, and pay once.
   let st = p2;
@@ -244,11 +244,11 @@ const I = 'Ira Harrison';
   const one = B.move({ pub: acc.pub, secret: acc.secret, me: '', move: 'peek', now: T0 + B.ROUND_MS + B.GRACE_MS, rng: rngOf(2) });
   eq([one.pub.round, one.pub.log.length, one.pub.log[0].a.auto, one.pub.log[0].b.auto], [2, 1, true, true], 'out of time: both picked for them');
   eq(one.pub.roundEnds, T0 + 2 * B.ROUND_MS, 'the next round counts from when the last should have ended');
-  // Cooper picked, Ira didn't: only Ira's is made for her.
+  // Leonard picked, Priya didn't: only Priya's is made for her.
   const p = B.move({ pub: one.pub, secret: one.secret, me: C, move: 'm0', now: T0 + B.ROUND_MS + 5000 });
   const two = B.move({ pub: p.pub, secret: p.secret, me: '', move: 'peek', now: T0 + 2 * B.ROUND_MS + B.GRACE_MS, rng: rngOf(3) });
   ok(!two.pub.log[1].a.auto && two.pub.log[1].b.auto, 'only the missing pick is made');
-  eq(two.pub.log[1].a.m, 0, 'Cooper’s own pick stood');
+  eq(two.pub.log[1].a.m, 0, 'Leonard’s own pick stood');
   // A pick just after the time (inside the grace) still counts for that round.
   const late = B.move({ pub: two.pub, secret: two.secret, me: I, move: 'm0', now: two.pub.roundEnds + 1000 });
   eq([late.pub.round, late.pub.picked], [3, [I]], 'a pick a moment late counts for the round');
@@ -352,41 +352,41 @@ const I = 'Ira Harrison';
 
 // ---------- starting ----------
 {
-  eq(B.parseWords(['@Ira', '50'], roster), { them: I, betWord: '50', born: null, theirBorn: null, known: true }, '"@Ira 50"');
-  eq(B.parseWords(['@Ira Harrison', '2k', 'mine:5', 'theirs:9'], roster).betWord, '2k', 'a short amount');
-  eq([B.parseWords(['@Ira', 'mine:5', 'theirs:9'], roster).born, B.parseWords(['@Ira', 'mine:5', 'theirs:9'], roster).theirBorn], [5, 9], 'which pets');
-  eq(B.parseWords(['@Ira'], roster).betWord, '', 'no bet');
+  eq(B.parseWords(['@Priya', '50'], roster), { them: I, betWord: '50', born: null, theirBorn: null, known: true }, '"@Priya 50"');
+  eq(B.parseWords(['@Priya Harrison', '2k', 'mine:5', 'theirs:9'], roster).betWord, '2k', 'a short amount');
+  eq([B.parseWords(['@Priya', 'mine:5', 'theirs:9'], roster).born, B.parseWords(['@Priya', 'mine:5', 'theirs:9'], roster).theirBorn], [5, 9], 'which pets');
+  eq(B.parseWords(['@Priya'], roster).betWord, '', 'no bet');
   eq(B.parseWords(['@Nobody'], roster).known, false, 'someone not on the team');
-  ok(B.hasBet(['@Ira', '20']) && !B.hasBet(['@Ira']) && !B.hasBet(['@Ira', '0']) && !B.hasBet(['@Ira', 'Harrison']) && !B.hasBet(['@Ira', 'mine:4']), 'hasBet');
-  eq(B.betIn(['@Ira', 'half'], roster, 100), 50, 'betIn: half');
+  ok(B.hasBet(['@Priya', '20']) && !B.hasBet(['@Priya']) && !B.hasBet(['@Priya', '0']) && !B.hasBet(['@Priya', 'Harrison']) && !B.hasBet(['@Priya', 'mine:4']), 'hasBet');
+  eq(B.betIn(['@Priya', 'half'], roster, 100), 50, 'betIn: half');
   const base = { me: C, roster, balance: 100, bank: {}, now: T0, myPets: petsFor('goat', 5, 111), peer: { name: I, active: true, balance: 100, pets: petsFor('owl', 5, 222) } };
   ok(/Battle who/.test(B.start({ ...base, words: [] }).error), 'nobody named');
-  ok(/itself/.test(B.start({ ...base, words: ['@Cooper'] }).error), 'not yourself');
+  ok(/itself/.test(B.start({ ...base, words: ['@Leonard'] }).error), 'not yourself');
   ok(/Trotbot/.test(B.start({ ...base, words: ['@Trotbot'] }).error), 'not Trotbot');
-  ok(/only have/.test(B.start({ ...base, words: ['@Ira', '500'] }).error), 'not more than you have');
-  ok(/Adopt a pet/.test(B.start({ ...base, words: ['@Ira'], myPets: [] }).error), 'you need a pet');
-  ok(/doesn’t have a pet/.test(B.start({ ...base, words: ['@Ira'], peer: { ...base.peer, pets: [] } }).error), 'they need a pet (a pet that died is no longer theirs)');
-  ok(/isn’t with you/.test(B.start({ ...base, words: ['@Ira', 'mine:999'] }).error), 'a pet that isn’t yours anymore');
-  ok(/isn’t with Ira/.test(B.start({ ...base, words: ['@Ira', 'theirs:999'] }).error), 'a pet that isn’t theirs anymore');
-  ok(/isn’t on the team/.test(B.start({ ...base, words: ['@Ira'], peer: { ...base.peer, active: false } }).error), 'they must be on the team');
-  ok(/coins are off/.test(B.start({ ...base, words: ['@Ira', '5'], coinsOff: true }).error), 'coins off: no bet');
-  ok(!B.start({ ...base, words: ['@Ira'], coinsOff: true }).error, 'coins off: a battle just for fun still works');
-  ok(/already have a battle/.test(B.start({ ...base, words: ['@Ira'], hasOpen: true }).error), 'one waiting at a time');
-  ok(/10 battles today/.test(B.start({ ...base, words: ['@Ira'], bank: { btDay: { day: '2026-11-20', n: 10 } } }).error), 'ten a day');
-  ok(!B.start({ ...base, words: ['@Ira'], bank: { btDay: { day: '2026-11-19', n: 10 } } }).error, 'a new day starts over');
-  const s = B.start({ ...base, words: ['@Ira', 'mine:111', 'theirs:222'] });
+  ok(/only have/.test(B.start({ ...base, words: ['@Priya', '500'] }).error), 'not more than you have');
+  ok(/Adopt a pet/.test(B.start({ ...base, words: ['@Priya'], myPets: [] }).error), 'you need a pet');
+  ok(/doesn’t have a pet/.test(B.start({ ...base, words: ['@Priya'], peer: { ...base.peer, pets: [] } }).error), 'they need a pet (a pet that died is no longer theirs)');
+  ok(/isn’t with you/.test(B.start({ ...base, words: ['@Priya', 'mine:999'] }).error), 'a pet that isn’t yours anymore');
+  ok(/isn’t with Priya/.test(B.start({ ...base, words: ['@Priya', 'theirs:999'] }).error), 'a pet that isn’t theirs anymore');
+  ok(/isn’t on the team/.test(B.start({ ...base, words: ['@Priya'], peer: { ...base.peer, active: false } }).error), 'they must be on the team');
+  ok(/coins are off/.test(B.start({ ...base, words: ['@Priya', '5'], coinsOff: true }).error), 'coins off: no bet');
+  ok(!B.start({ ...base, words: ['@Priya'], coinsOff: true }).error, 'coins off: a battle just for fun still works');
+  ok(/already have a battle/.test(B.start({ ...base, words: ['@Priya'], hasOpen: true }).error), 'one waiting at a time');
+  ok(/10 battles today/.test(B.start({ ...base, words: ['@Priya'], bank: { btDay: { day: '2026-11-20', n: 10 } } }).error), 'ten a day');
+  ok(!B.start({ ...base, words: ['@Priya'], bank: { btDay: { day: '2026-11-19', n: 10 } } }).error, 'a new day starts over');
+  const s = B.start({ ...base, words: ['@Priya', 'mine:111', 'theirs:222'] });
   eq([s.pub.pa.born, s.pub.pb.born, s.money[0].delta], [111, 222, 0], 'no bet: nothing held, the day still counts');
-  ok(/That’s not a bet/.test(B.start({ ...base, words: ['@Ira', 'abc'] }).error) === false, 'a word after the name is part of the name, not a bet');
+  ok(/That’s not a bet/.test(B.start({ ...base, words: ['@Priya', 'abc'] }).error) === false, 'a word after the name is part of the name, not a bet');
   // Through arcade.js, as the server and demo call it.
-  ok(!arcade.start('battle', { ...base, words: ['@Ira'] }).error, 'arcade.start runs it');
+  ok(!arcade.start('battle', { ...base, words: ['@Priya'] }).error, 'arcade.start runs it');
   ok(arcade.MULTI.includes('battle') && arcade.LABEL.battle === 'Pet battle', 'an arcade game');
   const acc = arcade.move('battle', { pub: s.pub, secret: s.secret, me: I, move: 'accept', now: T0, alive: { a: true, b: false } });
   eq(acc.pub.how, 'gone', 'arcade.move passes alive through');
 }
 
 // ---------- the rest of the app's rules ----------
-ok(buddyBlocks({ action: 'run', game: 'battle', args: ['@Ira', '20'] }), 'a gambling buddy’s lock stops a battle with a bet');
-ok(!buddyBlocks({ action: 'run', game: 'battle', args: ['@Ira'] }), 'but not one just for fun');
+ok(buddyBlocks({ action: 'run', game: 'battle', args: ['@Priya', '20'] }), 'a gambling buddy’s lock stops a battle with a bet');
+ok(!buddyBlocks({ action: 'run', game: 'battle', args: ['@Priya'] }), 'but not one just for fun');
 ok(SHIFT_GAMES.includes('battle') && SERVER_COMMANDS.includes('battle'), 'a game on shift, a card only the server posts');
 eq(serverGroup('battle'), 'arcade', 'an arcade game on the Commands page');
 ok(arcadeOnly('battle', 'general') && !arcadeOnly('battle', 'arcade'), 'only in #arcade');
@@ -404,7 +404,7 @@ ok(FIXABLE.includes('battle'), 'the owner can refund a battle’s bet');
   eq(bank.recent.map((x) => [x.amount, x.label]), [[-50, 'Bet held: Pet battle 50 (playing)']], 'held');
   const win = B.settle({ a: C, b: I, bet: 50 }, C)[0];
   bank = bankAfter(bank, C, win.delta, moneyLine(win, 'battle', 'card9', 'arcade'), {}, T0 + 1);
-  eq(bank.recent.map((x) => [x.amount, x.label]), [[50, 'Pet battle with Ira Harrison: won 50']], 'then one line: “Pet battle with Ira Harrison: won 50”');
+  eq(bank.recent.map((x) => [x.amount, x.label]), [[50, 'Pet battle with Priya Harrison: won 50']], 'then one line: “Pet battle with Priya Harrison: won 50”');
   eq(bank.net, 50, 'and the right total');
 }
 
@@ -415,17 +415,17 @@ ok(FIXABLE.includes('battle'), 'the owner can refund a battle’s bet');
   doc = B.recordAfter(doc, { person: C, side: s1, result: 'w', now: T0 });
   doc = B.recordAfter(doc, { person: C, side: s1, result: 'l', now: T0 });
   eq(doc.pets['111'], { name: 'Billy', species: 'goat', w: 2, l: 1, d: 0 }, 'a record adds up');
-  const ira = B.recordAfter(null, { person: I, side: side('owl', 5, 'Hoot', 222), result: 'd', now: T0 });
-  const old = { person: 'Ira Old', pets: { 222: { name: 'Hoot', species: 'owl', w: 1, l: 0, d: 0 } } };
-  const rename = (n) => (n === 'Ira Old' ? I : n);
-  eq(B.recordFor([doc, ira, old], I, 222, rename), { w: 1, l: 0, d: 1 }, 'a record under an old name still counts');
+  const priya = B.recordAfter(null, { person: I, side: side('owl', 5, 'Hoot', 222), result: 'd', now: T0 });
+  const old = { person: 'Priya Old', pets: { 222: { name: 'Hoot', species: 'owl', w: 1, l: 0, d: 0 } } };
+  const rename = (n) => (n === 'Priya Old' ? I : n);
+  eq(B.recordFor([doc, priya, old], I, 222, rename), { w: 1, l: 0, d: 1 }, 'a record under an old name still counts');
   eq(B.recordFor([doc], I, 222), null, 'no battles yet: no record');
   eq(B.recordLine({ w: 2, l: 1, d: 0 }), '2 wins · 1 loss', 'the line');
   eq(B.recordLine({ w: 1, l: 0, d: 2 }), '1 win · 0 losses · 2 draws', 'with draws');
   eq(B.recordLine({ w: 0, l: 0, d: 0 }), '', 'nothing before the first battle');
-  const board = B.battleBoard([doc, ira, old], { rename });
+  const board = B.battleBoard([doc, priya, old], { rename });
   eq(board.map((r) => [r.owner, r.w, r.l, r.d]), [[C, 2, 1, 0], [I, 1, 0, 1]], 'the board: most wins first, old names merged');
-  eq(B.battleBoard([doc, ira], { alive: (o) => o !== C }).length, 1, 'a pet that’s gone leaves the board');
+  eq(B.battleBoard([doc, priya], { alive: (o) => o !== C }).length, 1, 'a pet that’s gone leaves the board');
 }
 
 // ---------- the balance ----------

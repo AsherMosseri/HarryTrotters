@@ -30,7 +30,7 @@ const { chromium } = playwright();
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const QUICK = process.argv.includes('--quick');
-const KEY = 'ftc32313-demo-v13';
+const KEY = 'ftc32313-demo-v14';
 const SECONDS = QUICK ? 6 : 10;
 // The version this build says it is, so the "What's new" card doesn't cover the page.
 const RELEASE = (await (await fetch(`${BASE}/version.json`)).json()).release;
@@ -185,7 +185,7 @@ async function busyChannel(browser) {
   await page.waitForSelector('.sidebar');
   await page.evaluate((KEY) => {
     const st = JSON.parse(localStorage.getItem(KEY));
-    const names = ['Asher Mosseri', 'Sebastian Tolbert', 'Jackson Lucks', 'Cooper Mlezcko', 'Michael Meidan', 'Matthew Kuehl', 'Katarina Jurasic', 'Sophia Bermudez', 'Shrey Kumar', 'Ira Kumar'];
+    const names = ['Asher Mosseri', 'Daniel Reyes', 'Owen Parker', 'Leonard Brandt', 'Nicholas Fischer', 'Lucas Hart', 'Emma Novak', 'Grace Molina', 'Arjun Mehta', 'Priya Mehta'];
     const decos = ['comets', 'flamering', 'electric', 'halo', 'ripple', 'petals', 'circuit', 'catears', 'bunny', 'wizard'];
     const id = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     st.profiles = names.map((name, i) => ({ id: id(name), name, decoration: decos[i], updatedAt: Date.now() }));

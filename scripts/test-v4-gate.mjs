@@ -36,7 +36,7 @@ const eq = (got, want, msg) => {
 const OLD = C.RULES_OLD;
 const NEW = C.RULES_V4;
 const OWNER = 'Asher Mosseri';
-const roster = [OWNER, 'Cooper Mlezcko', 'Mia Chen'];
+const roster = [OWNER, 'Leonard Brandt', 'Mia Chen'];
 
 // ---------- the two rule sets ----------
 eq(C.coinRules(true), NEW, 'coinRules(true) is 4.0');
@@ -79,15 +79,15 @@ eq(typeof C.earnBalance, 'function', 'earnBalance is back for the rules from bef
 eq(C.earnBalance([], Date.now()), 0, 'no history: 0');
 
 // Gifts: the person they go to has the rules that count.
-const gift = (amount, toBalance, toRules) => C.giftEntry('Cooper Mlezcko', { to: 'Mia Chen', amount }, { roster, balance: 1e40, toBalance, toRules });
+const gift = (amount, toBalance, toRules) => C.giftEntry('Leonard Brandt', { to: 'Mia Chen', amount }, { roster, balance: 1e40, toBalance, toRules });
 eq(gift(2e6, 0, OLD).error, undefined, 'before: a 2,000,000 gift is fine');
 eq(gift(2e6, 0, NEW).error, 'That’s more than 1,000,000.', '4.0: a 2,000,000 gift is too much');
 eq(gift(1e30, 0, OLD).error, undefined, 'before: a googol-scale gift is fine');
 eq(gift(100, 999950, NEW).error, 'That would put Mia over 1,000,000 coins.', '4.0: a gift past the ceiling');
 eq(gift(100, 999950, OLD).error, undefined, 'before: the same gift is fine');
-const group = C.groupGiftEntries('Cooper Mlezcko', { people: ['Mia Chen', OWNER], amount: 2e6, batch: 'b', group: 'Programming' }, { roster, balance: 1e9, balances: {}, rulesOf: (n) => (n === OWNER ? NEW : OLD) });
+const group = C.groupGiftEntries('Leonard Brandt', { people: ['Mia Chen', OWNER], amount: 2e6, batch: 'b', group: 'Programming' }, { roster, balance: 1e9, balances: {}, rulesOf: (n) => (n === OWNER ? NEW : OLD) });
 eq(group.error, 'That’s more than 1,000,000.', 'group gift: the owner (4.0) can’t take 2,000,000');
-const group2 = C.groupGiftEntries('Cooper Mlezcko', { people: ['Mia Chen'], amount: 2e6, batch: 'b', group: 'x' }, { roster, balance: 1e9, balances: {}, rulesOf: () => OLD });
+const group2 = C.groupGiftEntries('Leonard Brandt', { people: ['Mia Chen'], amount: 2e6, batch: 'b', group: 'x' }, { roster, balance: 1e9, balances: {}, rulesOf: () => OLD });
 eq(group2.entries?.length, 1, 'group gift before 4.0: 2,000,000 is fine');
 
 // Rob, multiplayer wins, tournament pays, entries.
@@ -111,12 +111,12 @@ eq(L.lendProblem({ lender: 'Mia Chen', amount: 2e6, balance: 3e6, theirs: [], ru
 eq(L.lendProblem({ lender: 'Mia Chen', amount: 2e6, balance: 3e6, theirs: [], rules: NEW }), 'That’s more than 1,000,000.', '4.0: lending 2,000,000 is too much');
 
 // Coin requests: the asker's rules.
-eq(startAsk({ me: 'Mia Chen', to: 'Cooper Mlezcko', amount: 2e6, roster, active: true, rules: OLD }).error, undefined, 'before: asking for 2,000,000 is fine');
-eq(startAsk({ me: 'Mia Chen', to: 'Cooper Mlezcko', amount: 2e6, roster, active: true, rules: NEW }).error, 'That’s more than 1,000,000.', '4.0: asking for 2,000,000 is too much');
-eq(startGroupAsk({ me: 'Mia Chen', people: ['Cooper Mlezcko'], label: 'x', amount: 2e6, rules: OLD }).error, undefined, 'before: a group ask for 2,000,000 is fine');
-const ask = startAsk({ me: 'Mia Chen', to: 'Cooper Mlezcko', amount: 500, roster, active: true, rules: NEW }).pub;
-eq(!!askMove({ pub: ask, me: 'Cooper Mlezcko', move: 'pay', balance: 1000, toBalance: 999900, roster, toRules: NEW }).error, true, '4.0: paying an ask past the ceiling');
-eq(askMove({ pub: ask, me: 'Cooper Mlezcko', move: 'pay', balance: 1000, toBalance: 999900, roster, toRules: OLD }).error, undefined, 'before: the same pay goes through');
+eq(startAsk({ me: 'Mia Chen', to: 'Leonard Brandt', amount: 2e6, roster, active: true, rules: OLD }).error, undefined, 'before: asking for 2,000,000 is fine');
+eq(startAsk({ me: 'Mia Chen', to: 'Leonard Brandt', amount: 2e6, roster, active: true, rules: NEW }).error, 'That’s more than 1,000,000.', '4.0: asking for 2,000,000 is too much');
+eq(startGroupAsk({ me: 'Mia Chen', people: ['Leonard Brandt'], label: 'x', amount: 2e6, rules: OLD }).error, undefined, 'before: a group ask for 2,000,000 is fine');
+const ask = startAsk({ me: 'Mia Chen', to: 'Leonard Brandt', amount: 500, roster, active: true, rules: NEW }).pub;
+eq(!!askMove({ pub: ask, me: 'Leonard Brandt', move: 'pay', balance: 1000, toBalance: 999900, roster, toRules: NEW }).error, true, '4.0: paying an ask past the ceiling');
+eq(askMove({ pub: ask, me: 'Leonard Brandt', move: 'pay', balance: 1000, toBalance: 999900, roster, toRules: OLD }).error, undefined, 'before: the same pay goes through');
 
 // ---------- who has 4.0 ----------
 eq(has4({}, true), true, 'the owner always has it');
@@ -234,7 +234,7 @@ eq(buyCheck('pet:meal', { me: 'Mia Chen', balance: 100, pet: full, now, v4: fals
 // ---------- the app's /give and /request follow the rules ----------
 {
   const ctx = (rulesFor) => ({
-    actor: { name: 'Cooper Mlezcko' },
+    actor: { name: 'Leonard Brandt' },
     roster,
     rulesFor,
     wallet: () => ({ balance: 1e40 }),

@@ -39,14 +39,14 @@ ok(r.none === true, 'nothing finished: no post', JSON.stringify(r));
 ok(!(await db.doc(`channels/general/messages/doneday-${DAY}`).get()).exists, 'nothing finished: no message written');
 
 const coinsBefore = (await db.collection('coins').get()).size;
-await db.doc('tasks/a').set({ title: 'Mount the shooter', status: 'done', assignees: ['Cooper Mlezcko'], completedAt: at(15), updatedBy: 'Cooper Mlezcko' });
-await db.doc('tasks/b').set({ title: 'Portfolio page', status: 'done', assignees: ['Katarina Jurasic'], completedAt: at(17), updatedBy: 'Katarina Jurasic' });
+await db.doc('tasks/a').set({ title: 'Mount the shooter', status: 'done', assignees: ['Leonard Brandt'], completedAt: at(15), updatedBy: 'Leonard Brandt' });
+await db.doc('tasks/b').set({ title: 'Portfolio page', status: 'done', assignees: ['Emma Novak'], completedAt: at(17), updatedBy: 'Emma Novak' });
 // Finished yesterday: not today's.
-await db.doc('tasks/c').set({ title: 'Old thing', status: 'done', assignees: ['Ira Kumar'], completedAt: at(-5), updatedBy: 'Ira Kumar' });
+await db.doc('tasks/c').set({ title: 'Old thing', status: 'done', assignees: ['Priya Mehta'], completedAt: at(-5), updatedBy: 'Priya Mehta' });
 // Finished today, then moved back (completedAt cleared by derivedFields).
-await db.doc('tasks/d').set({ title: 'Undone thing', status: 'in_progress', assignees: ['Jackson Lucks'], completedAt: null, updatedBy: 'Jackson Lucks' });
+await db.doc('tasks/d').set({ title: 'Undone thing', status: 'in_progress', assignees: ['Owen Parker'], completedAt: null, updatedBy: 'Owen Parker' });
 // Deleted after finishing: not named.
-await db.doc('tasks/e').set({ title: 'Trashed thing', status: 'done', assignees: ['Jackson Lucks'], completedAt: at(16), deletedAt: at(18), updatedBy: 'Jackson Lucks' });
+await db.doc('tasks/e').set({ title: 'Trashed thing', status: 'done', assignees: ['Owen Parker'], completedAt: at(16), deletedAt: at(18), updatedBy: 'Owen Parker' });
 
 // Two runs at the same moment: one post.
 const [x, y] = await Promise.all([fns.postDoneToday(), fns.postDoneToday()]);
@@ -54,12 +54,12 @@ ok([x, y].filter((v) => v.posted).length === 1 && [x, y].filter((v) => v.already
 const snap = await db.doc(`channels/general/messages/doneday-${DAY}`).get();
 const m = snap.data() || {};
 ok(snap.exists && m.by === 'Trotbot' && m.bot === true && m.four === true && m.kind === 'doneday' && m.day === DAY, 'the post is from Trotbot, 4.0 only', JSON.stringify(m));
-ok(/Mount the shooter \(Cooper\)/.test(m.text) && /Portfolio page \(Katarina\)/.test(m.text), 'names the tasks and who finished them', m.text);
+ok(/Mount the shooter \(Leonard\)/.test(m.text) && /Portfolio page \(Emma\)/.test(m.text), 'names the tasks and who finished them', m.text);
 ok(!/Old thing|Undone thing|Trashed thing/.test(m.text || ''), 'leaves out yesterday, moved-back and deleted tasks', m.text);
 ok(m.at === NIGHT, 'posted at the run time');
 
 // A later run the same day: already there, unchanged.
-await db.doc('tasks/f').set({ title: 'Late thing', status: 'done', assignees: ['Ira Kumar'], completedAt: at(20.9), updatedBy: 'Ira Kumar' });
+await db.doc('tasks/f').set({ title: 'Late thing', status: 'done', assignees: ['Priya Mehta'], completedAt: at(20.9), updatedBy: 'Priya Mehta' });
 r = await fns.postDoneToday();
 ok(r.already === true, 'a second run the same day: already posted', JSON.stringify(r));
 ok((await db.doc(`channels/general/messages/doneday-${DAY}`).get()).get('text') === m.text, 'the post stays as it was');
@@ -67,7 +67,7 @@ ok((await db.collection('channels/general/messages').get()).size === 1, 'one mes
 
 // Milestone shout-out: once ever.
 await db.doc('milestones/m1').set({ title: 'Before League Meet 2', done: true, start: '2026-12-01', end: '2026-12-24' });
-await db.doc('tasks/g').set({ title: 'Pack the pit box', status: 'done', assignees: ['Sophia Bermudez'], milestoneId: 'm1', completedAt: at(14), updatedBy: 'Sophia Bermudez' });
+await db.doc('tasks/g').set({ title: 'Pack the pit box', status: 'done', assignees: ['Grace Molina'], milestoneId: 'm1', completedAt: at(14), updatedBy: 'Grace Molina' });
 const [s1, s2] = await Promise.all([fns.shoutMilestone('m1', { title: 'Before League Meet 2', done: true, owners: ['Asher Mosseri'] }), fns.shoutMilestone('m1', { title: 'Before League Meet 2', done: true, owners: ['Asher Mosseri'] })]);
 ok([s1, s2].filter((v) => v.posted).length === 1, 'milestone shout-out: once when two runs race', JSON.stringify([s1, s2]));
 const shout = (await db.doc('channels/general/messages/msdone-m1').get()).data() || {};
@@ -86,8 +86,8 @@ const cdb = clientDb(app);
 const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
 connectFirestoreEmulator(cdb, host, Number(port));
 const { user } = await signInAnonymously(auth);
-await db.doc(`members/${user.uid}`).set({ name: 'Cooper Mlezcko', via: 'password' });
-const msg = { text: 'hi', by: 'Cooper Mlezcko', byUid: user.uid, at: Date.now(), mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null };
+await db.doc(`members/${user.uid}`).set({ name: 'Leonard Brandt', via: 'password' });
+const msg = { text: 'hi', by: 'Leonard Brandt', byUid: user.uid, at: Date.now(), mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null };
 const tries = async (id) => setDoc(doc(cdb, 'channels/general/messages', id), msg).then(() => true, () => false);
 ok((await tries('regular-id-123')) === true, 'a member posts a normal message');
 ok((await tries('doneday-2026-12-13')) === false, 'a member can’t take a Done today id');

@@ -104,7 +104,7 @@ export function demoLearn(get, commit, listen) {
           byUid: 'trotbot',
           bot: true,
           at: Date.now() - 3 * 3600000,
-          cmd: { name: 'dailyq', day, prev: '', game: NAMES[q.bank], q: publicOf(q), answered: 1, firstCorrect: ['Sophia Bermudez'] },
+          cmd: { name: 'dailyq', day, prev: '', game: NAMES[q.bank], q: publicOf(q), answered: 1, firstCorrect: ['Grace Molina'] },
           mentions: [],
           taskIds: [],
           replyTo: null,

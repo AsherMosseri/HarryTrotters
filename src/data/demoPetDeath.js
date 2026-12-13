@@ -1,15 +1,17 @@
 // Pets can die (3.3) in demo mode: the same rule the server runs
 // (functions/petdeath.js, shared/petdeath.js) on the demo's own data. The
 // check runs when the demo opens and every minute while the pets are shown
-// (the server checks a few times a day). Samples: Sophia's fox on day 6 of
-// going without food or fun, Matthew's dog asleep while he's inactive,
-// Shrey's hedgehog that died yesterday (its card is in #general), an ask
-// from Katarina waiting for Asher and pet death already off for Michael.
-// Open the demo as Cooper (?demo=member) to ask, and as Asher (?demo) to answer.
+// (the server checks a few times a day). Samples: Grace's fox on day 6 of
+// going without food or fun, Lucas's dog asleep while he's inactive,
+// Arjun's hedgehog that died yesterday (its card is in #general), an ask
+// from Emma waiting for Asher and pet death already off for Nicholas.
+// Open the demo as Leonard (?demo=member) to ask, and as Asher (?demo) to answer.
 import { personId } from './diff.js';
 import { REQUESTS_TO } from '../config.js';
 import { docOf, giftOpen, newPet, petsIn } from '../../functions/shared/pets.js';
 import { teamActivity, inactiveSet } from '../../functions/shared/activity.js';
+import { DEMO_MANAGERS } from './demoRoster.js';
+import { OWNER } from '../../functions/shared/team.js';
 import {
   answerCheck,
   answerNote,
@@ -63,7 +65,7 @@ export function demoPetDeath({ get, commit, uid }) {
   // Who's inactive right now (shared/activity.js, as the app and server ask).
   function asleepNames(names, rename, now) {
     const s = S();
-    return inactiveSet(teamActivity(names, { shifts: s.shifts || [], people: s.people || [], roles: s.roles || [], overrides: s.settings?.inactive || null, rename, now }));
+    return inactiveSet(teamActivity(names, { shifts: s.shifts || [], people: s.people || [], roles: s.roles || [], overrides: s.settings?.inactive || null, rename, now, managers: [OWNER, ...DEMO_MANAGERS] }));
   }
 
   // The server's petCare, on the demo's pets. Returns whether anything changed.
@@ -181,35 +183,35 @@ export function demoPetDeath({ get, commit, uid }) {
       const next = { ...doc, ...fn(doc) };
       s.pets = i >= 0 ? s.pets.map((p, k) => (k === i ? next : p)) : [...(s.pets || []), next];
     };
-    // Sophia's fox: nothing to eat or do for 6 days and a few hours (she was
+    // Grace's fox: nothing to eat or do for 6 days and a few hours (she was
     // told on days 3, 5 and 6). Fed in time, it's fine; if not, it dies a day later.
-    shape('Sophia Bermudez', newPet('fox', 'Ember', now - 34 * DAY), (p) => {
+    shape('Grace Molina', newPet('fox', 'Ember', now - 34 * DAY), (p) => {
       const empty = now - 6 * DAY - 2 * H;
       const pet = { ...p, food: { v: 0, at: empty }, fun: { v: 0, at: empty } };
       return { food: pet.food, fun: pet.fun, neglect: { from: now - 30 * DAY, start: streakStart(pet, now - 30 * DAY, now), stage: 6, asleep: false, off: false } };
     });
-    // Matthew's dog: hungry and bored for weeks, but he's inactive, so it sleeps.
-    shape('Matthew Kuehl', newPet('dog', 'Pepper', now - 60 * DAY), () => ({
+    // Lucas's dog: hungry and bored for weeks, but he's inactive, so it sleeps.
+    shape('Lucas Hart', newPet('dog', 'Pepper', now - 60 * DAY), () => ({
       food: { v: 0, at: now - 25 * DAY },
       fun: { v: 0, at: now - 25 * DAY },
       neglect: { from: now - 30 * DAY, start: 0, stage: 0, asleep: true, off: false },
     }));
-    // Michael's frog: pet death is off for him (Asher said yes).
-    shape('Michael Meidan', newPet('frog', 'Pogo', now - 15 * DAY), (p) => ({ neglect: { from: p.adoptedAt || now, start: 0, stage: 0, asleep: false, off: true } }));
+    // Nicholas's frog: pet death is off for him (Asher said yes).
+    shape('Nicholas Fischer', newPet('frog', 'Pogo', now - 15 * DAY), (p) => ({ neglect: { from: p.adoptedAt || now, start: 0, stage: 0, asleep: false, off: true } }));
     s.petDeathOff = [
-      ...s.petDeathOff.filter((x) => !['michael-meidan', 'katarina-jurasic'].includes(x.id)),
-      { id: 'michael-meidan', by: 'Michael Meidan', status: 'off', reason: 'I’m at robotics camp all of December', at: now - 6 * DAY, note: 'Have fun at camp!', decidedBy: REQUESTS_TO, decidedAt: now - 5 * DAY },
-      { id: 'katarina-jurasic', by: 'Katarina Jurasic', status: 'pending', reason: 'Family trip for two weeks, no phone', at: now - 3 * H, note: '', decidedBy: '', decidedAt: 0 },
+      ...s.petDeathOff.filter((x) => !['nicholas-fischer', 'emma-novak'].includes(x.id)),
+      { id: 'nicholas-fischer', by: 'Nicholas Fischer', status: 'off', reason: 'I’m at robotics camp all of December', at: now - 6 * DAY, note: 'Have fun at camp!', decidedBy: REQUESTS_TO, decidedAt: now - 5 * DAY },
+      { id: 'emma-novak', by: 'Emma Novak', status: 'pending', reason: 'Family trip for two weeks, no phone', at: now - 3 * H, note: '', decidedBy: '', decidedAt: 0 },
     ];
-    // Shrey's hedgehog (he has his cassowary too): died yesterday. Its
+    // Arjun's hedgehog (he has his cassowary too): died yesterday. Its
     // memorial and funeral card, made the way the server makes them, with one
     // teammate's respects.
-    if (!s.petMemorials.some((m) => m.person === 'Shrey Kumar')) {
+    if (!s.petMemorials.some((m) => m.person === 'Arjun Mehta')) {
       const born = now - 45 * DAY;
       const died = now - 20 * H;
       const pet = { ...newPet('hedgehog', 'Noodle', born), gear: { head: 'cap', face: '', neck: 'bandana', body: '', extra: '', palette: '' } };
-      const m = memorialOf(pet, { id: memorialId('shrey-kumar', pet), person: 'Shrey Kumar', shifts: s.shifts || [], now: died });
-      m.respects = [{ name: 'Jackson Lucks', at: died + 2 * H }];
+      const m = memorialOf(pet, { id: memorialId('arjun-mehta', pet), person: 'Arjun Mehta', shifts: s.shifts || [], now: died });
+      m.respects = [{ name: 'Owen Parker', at: died + 2 * H }];
       s.petMemorials.push(m);
       post(funeralPost(m), m.msgId);
     }

@@ -1,7 +1,7 @@
 // 4.0's easier Tasks: the pure parts, shared by the app, demo mode and the
 // server (no imports from the app, so node tests run them as they are).
 //
-//   parseQuickAdd   "Fix intake jam @Cooper fri" → title, people, due day
+//   parseQuickAdd   "Fix intake jam @Leonard fri" → title, people, due day
 //   dueChoices      the Today / Tomorrow / Fri / Next week chips
 //   mineGroups      your open tasks: Overdue, This week, Later (+ Done this week)
 //   teamGroups      everyone's open tasks, by person, overdue counted
@@ -226,7 +226,7 @@ export function parseQuickAdd(text, { me = '', people = [], renames = {}, displa
     const w = words[i];
     if (w.startsWith('@') && w.length > 1) {
       const rest = [w.slice(1), ...words.slice(i + 1)].map((x) => x.replace(/[,.!?;:]+$/, ''));
-      // A mention stops at the next @ or a date word, so "@Cooper fri" is Cooper, Friday.
+      // A mention stops at the next @ or a date word, so "@Leonard fri" is Leonard, Friday.
       const stop = rest.findIndex((x, j) => j > 0 && x.startsWith('@'));
       const who = whoIs(stop > 0 ? rest.slice(0, stop) : rest, dir, me);
       const used = words.slice(i, i + who.n).join(' ').replace(/[,.!?;:]+$/, '');
@@ -391,7 +391,7 @@ export function shortNames(names = [], everyone = []) {
     return f;
   });
 }
-// "Cooper", "Cooper and Sophia", "Cooper, Sophia and Ira"
+// "Leonard", "Leonard and Grace", "Leonard, Grace and Priya"
 export function andList(list = []) {
   if (list.length <= 1) return list.join('');
   return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
@@ -410,8 +410,8 @@ export const doneBy = (t, rename = (n) => n) => {
   const who = [...new Set((t.assignees || []).map(rename).filter(Boolean))];
   return who.length ? who : t.updatedBy ? [rename(t.updatedBy)] : [];
 };
-// Trotbot's daily line: "✅ Done today: Mount the new shooter (Cooper), Fix
-// drift (Jackson and Katarina). Nice work!" '' when nothing was finished.
+// Trotbot's daily line: "✅ Done today: Mount the new shooter (Leonard), Fix
+// drift (Owen and Emma). Nice work!" '' when nothing was finished.
 // Names only, no coins. max: tasks named before "and 3 more".
 export function doneTodayText(tasks = [], day, { everyone = [], rename = (n) => n, max = 8 } = {}) {
   const list = doneOn(tasks, day);

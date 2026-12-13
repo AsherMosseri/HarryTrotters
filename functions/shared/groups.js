@@ -52,7 +52,7 @@ const SUB_RE = SUBTEAMS.map((s) => [s, new RegExp(`(^|[^\\w@])@${s.split(/\s+/).
 const EVERYONE_RE = /(^|[^\w@])@everyone(?![\w])/gi;
 
 // The groups in what someone typed, and the text without them.
-// "/give @programming @Cooper 10" → { groups: ['Programming'], everyone: false, rest: '@Cooper 10' }
+// "/give @programming @Leonard 10" → { groups: ['Programming'], everyone: false, rest: '@Leonard 10' }
 export function groupsIn(text) {
   let rest = ` ${String(text || '')} `;
   const groups = [];
@@ -97,7 +97,7 @@ export function groupLabel({ groups = [], everyone = false }) {
   return `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`;
 }
 
-// "Cooper, Mia, Sam and 3 more" (first names; a full name when two share one).
+// "Leonard, Mia, Sam and 3 more" (first names; a full name when two share one).
 export function namesShort(names = [], max = 4) {
   const firsts = names.map((n) => n.split(' ')[0]);
   const shown = names.slice(0, max).map((n, i) => (firsts.filter((f) => f === firsts[i]).length > 1 ? n : firsts[i]));

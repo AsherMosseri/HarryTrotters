@@ -37,7 +37,7 @@ const statusOf = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 const RANK = { blocked: 0, in_progress: 1, testing: 2, todo: 3, backlog: 4 };
 
 const first = (name = '') => name.split(' ')[0];
-// "Cooper", "Cooper and Sophia", "Cooper and 2 others"
+// "Leonard", "Leonard and Grace", "Leonard and 2 others"
 function namesLine(names) {
   if (names.length <= 2) return names.join(' and ');
   return `${names[0]} and ${names.length - 1} others`;

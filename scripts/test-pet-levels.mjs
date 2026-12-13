@@ -66,7 +66,7 @@ check(P.SPECIES.every((s) => s.name && s.food), 'every species has a name and a 
 check(new Set(P.SPECIES.map((s) => s.id)).size === P.SPECIES.length, 'species ids unique');
 
 // ---- docs with more pets ----
-const me = 'Sebastian Tolbert';
+const me = 'Daniel Reyes';
 const day = 86400000;
 const now = Date.UTC(2026, 10, 5, 20);
 // Lab shifts that give pets adopted 40 days ago plenty of levels (8 h a day).
@@ -126,16 +126,16 @@ r = P.petEdit('style', { born: P.petsIn(three)[2].adoptedAt, gear: { head: 'cap'
 check(!!r.note, 'a level 1 third pet can’t wear a level 4 cap');
 
 // gifts: accept needs room
-const giverDoc = P.docOf('Cooper Mlezcko', [{ ...pet('Gifty', 50), person: 'Cooper Mlezcko' }]);
-const gift = { from: 'Cooper Mlezcko', to: me, pet: { ...P.petsIn(giverDoc)[0] }, at: now, status: 'pending' };
-r = P.giftAccept(gift, { me, doc: two, giverDoc, giver: 'Cooper Mlezcko', shifts, now: now + 1000 });
+const giverDoc = P.docOf('Leonard Brandt', [{ ...pet('Gifty', 50), person: 'Leonard Brandt' }]);
+const gift = { from: 'Leonard Brandt', to: me, pet: { ...P.petsIn(giverDoc)[0] }, at: now, status: 'pending' };
+r = P.giftAccept(gift, { me, doc: two, giverDoc, giver: 'Leonard Brandt', shifts, now: now + 1000 });
 check(!!r.note && !r.status && r.note.body.includes('Clover'), 'gift waits while a pet is under 5');
-r = P.giftAccept(gift, { me, doc: one, giverDoc, giver: 'Cooper Mlezcko', shifts, now: now + 1000 });
+r = P.giftAccept(gift, { me, doc: one, giverDoc, giver: 'Leonard Brandt', shifts, now: now + 1000 });
 check(r.ok && P.petsIn(r.doc).length === 2 && r.giverDoc === null, 'gift accepted with room');
-r = P.giftAccept(gift, { me, doc: three, giverDoc, giver: 'Cooper Mlezcko', shifts: more, now: later });
+r = P.giftAccept(gift, { me, doc: three, giverDoc, giver: 'Leonard Brandt', shifts: more, now: later });
 check(!!r.note, 'gift blocked for a three-pet owner with a level 1 pet');
 const full = P.docOf(me, Array.from({ length: 20 }, (_, i) => pet(`N${i}`, 40 - i * 0.01)));
-r = P.giftAccept(gift, { me, doc: full, giverDoc, giver: 'Cooper Mlezcko', shifts, now: now + 1000 });
+r = P.giftAccept(gift, { me, doc: full, giverDoc, giver: 'Leonard Brandt', shifts, now: now + 1000 });
 check(!!r.note && r.note.title.includes('20'), 'gift blocked at 20 pets');
 
 // The level 100 jersey is the goat's.
@@ -154,21 +154,21 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
 // 3.2.12: the photo as the pet (photoAsPet), on any pet since 3.9.2, and a
 // gifted pet doesn't bring the giver's choice along.
 {
-  const two = P.docOf('Ira', [P.newPet('goat', 'Clover', 1), P.newPet('cat', 'Mochi', 2)]);
-  let e = P.petEdit('photoAsPet', { on: true }, { me: 'Ira', doc: two, now: 10 });
+  const two = P.docOf('Priya', [P.newPet('goat', 'Clover', 1), P.newPet('cat', 'Mochi', 2)]);
+  let e = P.petEdit('photoAsPet', { on: true }, { me: 'Priya', doc: two, now: 10 });
   check(e.ok && P.petsIn(e.doc)[0].photoAsPet === true, 'photo as the first pet: on');
   check(P.petsIn(e.doc)[1].photoAsPet !== true, 'the second pet is untouched');
-  const off = P.petEdit('photoAsPet', { on: false }, { me: 'Ira', doc: e.doc, now: 11 });
+  const off = P.petEdit('photoAsPet', { on: false }, { me: 'Priya', doc: e.doc, now: 11 });
   check(off.ok && P.petsIn(off.doc)[0].photoAsPet === false, 'photo as the pet: off again');
-  const notString = P.petEdit('photoAsPet', { on: 'yes' }, { me: 'Ira', doc: two, now: 12 });
+  const notString = P.petEdit('photoAsPet', { on: 'yes' }, { me: 'Priya', doc: two, now: 12 });
   check(P.petsIn(notString.doc)[0].photoAsPet === false, 'only on: true turns it on');
-  const second = P.petEdit('photoAsPet', { on: true, born: 2 }, { me: 'Ira', doc: two, now: 13 });
+  const second = P.petEdit('photoAsPet', { on: true, born: 2 }, { me: 'Priya', doc: two, now: 13 });
   // 3.9.2: every pet has its own photo, so any pet can show it.
   check(second.ok && P.petsIn(second.doc)[1].photoAsPet === true && P.petsIn(second.doc)[0].photoAsPet !== true, 'the second pet can show its own photo');
-  check(!!P.petEdit('photoAsPet', { on: true }, { me: 'Ira', doc: null, now: 14 }).note, 'no pet: refused');
-  const giver = P.docOf('Ira', [{ ...P.newPet('goat', 'Clover', 1), photoAsPet: true }]);
-  const gift = { from: 'Ira', to: 'Sam', pet: { adoptedAt: 1, name: 'Clover' }, at: 100, status: 'pending' };
-  const got = P.giftAccept(gift, { me: 'Sam', doc: null, giverDoc: giver, giver: 'Ira', now: 200 });
+  check(!!P.petEdit('photoAsPet', { on: true }, { me: 'Priya', doc: null, now: 14 }).note, 'no pet: refused');
+  const giver = P.docOf('Priya', [{ ...P.newPet('goat', 'Clover', 1), photoAsPet: true }]);
+  const gift = { from: 'Priya', to: 'Sam', pet: { adoptedAt: 1, name: 'Clover' }, at: 100, status: 'pending' };
+  const got = P.giftAccept(gift, { me: 'Sam', doc: null, giverDoc: giver, giver: 'Priya', now: 200 });
   check(got.ok && P.petsIn(got.doc)[0].photoAsPet === undefined, 'a gifted pet comes without the giver’s photo choice');
 }
 
@@ -196,7 +196,7 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
   }
   const later = { ...full, food: { v: 156, at: now } };
   check(P.needNow(later, 'food', now) === 156 && P.needNow(later, 'food', now + 4 * 86400000) === 96, 'it slims back down 15 a day');
-  const st = P.petState({ ...later, person: 'Ira', adoptedAt: now - 1 }, { now });
+  const st = P.petState({ ...later, person: 'Priya', adoptedAt: now - 1 }, { now });
   check(st.chubby === 2 && st.mood === 'happy' || st.chubby === 2, 'petState says how chubby');
   check(P.moodLine('Bolt', { ...st, food: 156, fun: 80, mood: 'happy', away: 0 }).includes('chubby'), 'the mood line mentions it');
   const normal = P.careAfter({ ...full, food: { v: 40, at: now } }, meal, now);

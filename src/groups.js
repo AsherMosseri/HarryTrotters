@@ -29,8 +29,8 @@ import { groupKind, groupLabel, groupsIn, namesShort, resolveTargets } from '../
 
 export { EVERYONE, GROUP_COMMANDS, GROUP_MAX, groupKind, groupLabel, groupsIn, namesShort } from '../functions/shared/groups.js';
 
-// The people named with @ in the text (groups already taken out): "@Cooper
-// Mlezcko", or "@cooper" when one person's first name (or the start of one
+// The people named with @ in the text (groups already taken out): "@Leonard
+// Brandt", or "@leonard" when one person's first name (or the start of one
 // name) fits. { people } or { unknown: '@word' } or { which: [names] }.
 export function peopleNamed(text, roster) {
   let rest = ` ${text} `;
@@ -81,7 +81,7 @@ export function groupTargets(cmdName, text, ctx) {
   const roster = ctx.roster || [];
   const subteamsOf = ctx.subteamsOf || (() => []);
   const n = peopleNamed(g.rest, roster);
-  if (n.unknown) return { note: { title: `Who’s “${n.unknown}”?`, body: `Pick people with @, like /${cmdName} ${label} @Cooper` } };
+  if (n.unknown) return { note: { title: `Who’s “${n.unknown}”?`, body: `Pick people with @, like /${cmdName} ${label} @Leonard` } };
   if (n.which) return { note: { title: `Which one is ${n.which.length > 1 ? n.word : ''}?`, body: `${n.which.join(', ')}. Use their full name.` } };
   const people = resolveTargets({ groups: g.groups, everyone: g.everyone, people: n.people }, { roster, subteamsOf, me });
   if (!people.length)

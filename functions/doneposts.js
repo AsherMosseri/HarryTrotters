@@ -2,7 +2,7 @@
 //
 // - doneToday: every evening (8:45 PM team time) Trotbot posts one line in
 //   #general naming the tasks finished that team day and who finished them
-//   ("✅ Done today: Mount the new shooter (Cooper), …"). Nothing finished,
+//   ("✅ Done today: Mount the new shooter (Leonard), …"). Nothing finished,
 //   no post. The post's id is the day (channels/general/messages/
 //   doneday-YYYY-MM-DD), created in a transaction only if it isn't there, so
 //   a retried or doubled run never posts twice. Tasks moved back out of Done

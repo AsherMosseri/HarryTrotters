@@ -4,7 +4,7 @@
 //   /loan                        the coins screen, on Loans
 //   /loan 100 [why]              Ask the bank, 100 filled in
 //   /loan bank 100 [why]         the same
-//   /loan @Cooper 50 [why]       Ask a teammate, Cooper and 50 filled in
+//   /loan @Leonard 50 [why]       Ask a teammate, Leonard and 50 filled in
 //   /loan pay                    My loans, to pay one back
 // After the amount, the terms the form has: 10% (interest), once or weekly
 // (how it works), 1w / 2w / 4w or "2 weeks" (when it's paid back). Anything
@@ -122,8 +122,8 @@ export function runLoan(args, ctx) {
     return { loan: { pay: true, focus: live.length === 1 ? live[0].id : null } };
   }
   const bank = p.mode === 'bank';
-  const usage = bank ? 'Try: /loan bank 100 for parts' : 'Try: /loan @Cooper 50 for parts';
-  if (bank && owner) return note('You’re the bank.', 'Ask a teammate instead: /loan @Cooper 50');
+  const usage = bank ? 'Try: /loan bank 100 for parts' : 'Try: /loan @Leonard 50 for parts';
+  if (bank && owner) return note('You’re the bank.', 'Ask a teammate instead: /loan @Leonard 50');
   if (!bank) {
     if (p.ambiguous) return note('Which one?', `${p.ambiguous.join(', ')}. Use their full name, like /loan @${p.ambiguous[0]} ${p.amount || 50}`);
     if (!p.known) return note(`Who’s “${p.who}”?`, usage);

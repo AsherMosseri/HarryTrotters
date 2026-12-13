@@ -182,7 +182,7 @@ function Tasks({ c }) {
 }
 
 // A group on a card (/hug @Programming, /give @everyone 5): a row of faces
-// and who's in it ("Cooper, Mia, Sam and 3 more"). Tap a name for their card.
+// and who's in it ("Leonard, Mia, Sam and 3 more"). Tap a name for their card.
 export function GroupFaces({ people = [], count, onPerson, Name: Named, max = 6 }) {
   const total = count ?? people.length;
   const shown = people.slice(0, max);

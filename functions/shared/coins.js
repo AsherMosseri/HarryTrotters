@@ -1,4 +1,4 @@
-// Jackson coins (named after Jackson, with his OK). What you've earned is
+// Jackson coins. What you've earned is
 // worked out from the team's data, so it follows the tasks and shifts: move a
 // task out of Done and its coins go away again. Spending, gifts, and Asher's
 // bonuses are entries in the coins ledger (Firestore "coins").
@@ -308,7 +308,7 @@ export function weekAfter(week, shown, now) {
   const w = week && week.mon === mon ? week : { mon, net: 0, played: 0 };
   return { mon, net: (w.net || 0) + (Number(shown) || 0), played: (w.played || 0) + 1 };
 }
-// Big casino wins, said out loud: Trotbot posts "🎉 Cooper hit 8× on Crash"
+// Big casino wins, said out loud: Trotbot posts "🎉 Leonard hit 8× on Crash"
 // in #arcade for a win of at least 5× the bet and 100 coins, at most once an
 // hour per person (bank.bigWinAt). Team management can turn it off in
 // Controls (bigWins). The server and the demo both use this.
@@ -823,7 +823,7 @@ export const ceilingRoom = (balance, rules = RULES_V4) => Math.max(0, rules.max 
 // the room left, not balance + amount: at a googol a small credit would
 // vanish in the rounding (1e100 + 10 is 1e100) and never look "over".
 export const overCeiling = (balance, amount, rules = RULES_V4) => amount > 0 && amount > ceilingRoom(balance, rules);
-// The note for a refused credit: "That would put Cooper over 1,000,000 coins."
+// The note for a refused credit: "That would put Leonard over 1,000,000 coins."
 // ("…over a googol coins." with the rules from before 4.0.)
 export const MAX_TEXT = MAX_BALANCE.toLocaleString('en-US');
 export const overMax = (rules = RULES_V4) => `That’s more than ${rules.maxText}.`;

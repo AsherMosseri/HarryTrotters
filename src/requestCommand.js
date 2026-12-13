@@ -76,7 +76,7 @@ async function idea(text, ctx, { card, isOn, note }) {
 
 // Coins: who, how much and why. The server checks it all again and posts the card.
 export async function coins(text, ctx) {
-  const usage = 'Try: /request @Cooper 25 for pizza';
+  const usage = 'Try: /request @Leonard 25 for pizza';
   const note = (title, body = '') => ({ note: { title, body } });
   if (ctx.isOn && !ctx.isOn('coins')) return note('🪙 Jackson coins are off right now.');
   // A group (@Programming, @everyone): src/groups.js reads it, or says why not.
@@ -103,7 +103,7 @@ async function groupCoins(t, ctx) {
   const note = (title, body = '') => ({ note: { title, body } });
   const usage = `Try: /request ${t.label} 5 for pizza`;
   // The first word that looks like a number (a full name's last word, like
-  // "Mlezcko" in "@Cooper Mlezcko", can come before it).
+  // "Brandt" in "@Leonard Brandt", can come before it).
   const words = t.rest.split(/\s+/).filter(Boolean);
   const at = words.findIndex((x) => /^[-+]?\.?\d/.test(x));
   if (at < 0) return note('How many coins each?', usage);

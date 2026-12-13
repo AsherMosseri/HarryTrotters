@@ -75,7 +75,7 @@ function Picker({ isOn, onPick, onClose }) {
       )}
       <p className="muted tiny req-tip">
         Or type it: <code>/request dark mode</code>, <code>/request channel build-log</code>, <code>/request pet axolotl</code>,{' '}
-        <code>/request @Cooper 25 for pizza</code>
+        <code>/request @Leonard 25 for pizza</code>
       </p>
     </AskDialog>
   );

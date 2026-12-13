@@ -32,8 +32,8 @@ const cfgOf = (s) => C.coinSettings({ start: '2026-08-28', ratesFrom: '2026-01-0
 // Before the reset: a fortune (a grant of a googol, a huge casino net, tasks,
 // lab time). After: a few small things.
 const tasks = [
-  { id: 'a', title: 'Old task', status: 'done', assignees: [ME], createdBy: 'Cooper Mlezcko', completedAt: T0 },
-  { id: 'b', title: 'New task', status: 'done', assignees: [ME], createdBy: 'Cooper Mlezcko', completedAt: T1 },
+  { id: 'a', title: 'Old task', status: 'done', assignees: [ME], createdBy: 'Leonard Brandt', completedAt: T0 },
+  { id: 'b', title: 'New task', status: 'done', assignees: [ME], createdBy: 'Leonard Brandt', completedAt: T1 },
 ];
 const shifts = [
   { person: ME, start: T0, end: T0 + 2 * H },
@@ -142,7 +142,7 @@ eq(snap.stats.mostPlayed.played, 40, 'most games');
 // Everything going on at the reset ends with no payout (endAtReset): a live
 // game's old-season bet can't pay out in the new season.
 {
-  const live = { name: 'duel', status: 'playing', game: { a: ME, b: 'Ira Kumar', bet: 40, status: 'playing' } };
+  const live = { name: 'duel', status: 'playing', game: { a: ME, b: 'Priya Mehta', bet: 40, status: 'playing' } };
   eq(S.endAtReset(live, 4), { 'cmd.status': 'done', 'cmd.game.status': 'done', 'cmd.game.how': 'cancelled', 'cmd.game.winner': '', 'cmd.game.season': 4 }, 'reset: a live arcade game is cancelled, no winner');
   eq(S.endAtReset({ ...live, status: 'done' }, 4), null, 'reset: a game already over is left alone');
   eq(S.endAtReset({ name: 'mines', status: 'playing', bet: 50, game: {} }, 4), { 'cmd.status': 'done', 'cmd.payout': 50, 'cmd.net': 0, 'cmd.season': 4 }, 'reset: a live Mines game shows its bet back');
@@ -151,8 +151,8 @@ eq(snap.stats.mostPlayed.played, 40, 'most games');
   eq(S.endAtReset({ ...tn, game: { status: 'done', paid: true } }, 4), null, 'reset: a paid tournament is left alone');
   eq(S.endAtReset(null, 4), null, 'reset: no card, nothing');
   // The Friday lottery's pot was bought with old coins: it starts over (same draw time).
-  const lot = { pot: 900, tickets: { [ME]: 9 }, drawAt: NOW + H, round: 7, last: { winner: 'Ira Kumar' }, open: { conv: 'c', id: 'm' } };
-  eq(S.lotteryAtReset(lot, 4), { pot: 0, tickets: {}, drawAt: NOW + H, round: 7, last: { winner: 'Ira Kumar' }, open: null, resetSeason: 4 }, 'reset: the lottery pot and tickets start over');
+  const lot = { pot: 900, tickets: { [ME]: 9 }, drawAt: NOW + H, round: 7, last: { winner: 'Priya Mehta' }, open: { conv: 'c', id: 'm' } };
+  eq(S.lotteryAtReset(lot, 4), { pot: 0, tickets: {}, drawAt: NOW + H, round: 7, last: { winner: 'Priya Mehta' }, open: null, resetSeason: 4 }, 'reset: the lottery pot and tickets start over');
   eq(S.lotteryAtReset(null, 4), null, 'reset: no lottery, nothing');
   // A held bet and the game it's for, together: the bet is back in the old
   // season, the game can't pay, so the new season has exactly the start.

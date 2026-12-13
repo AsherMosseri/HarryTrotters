@@ -23,7 +23,7 @@ const back = (weeks, day = MON) => {
   return d.toISOString().slice(0, 10);
 };
 const ci = (date, answers, extra = {}) => ({ id: `c-${date}`, date, slots: ['lunch', 'after'], answers, at: 1, ...extra });
-const A = 'Cooper Mlezcko';
+const A = 'Leonard Brandt';
 const yesLunch = { lunch: true, after: false, at: 1 };
 const noBoth = { lunch: false, after: false, at: 1 };
 
@@ -49,11 +49,11 @@ eq(usualAnswer(A, MON, [ci(back(5), { [A]: yesLunch }), ci(back(4), { [A]: yesLu
 // Today and later don't count.
 eq(usualAnswer(A, MON, [ci(MON, { [A]: yesLunch }), ci(back(-1), { [A]: yesLunch })]), null, 'today and future check-ins do not count');
 // Someone else's answers don't count.
-eq(usualAnswer(A, MON, [ci(back(1), { 'Jackson Lucks': yesLunch }), ci(back(2), { 'Jackson Lucks': yesLunch })]), null, 'only your own answers');
+eq(usualAnswer(A, MON, [ci(back(1), { 'Owen Parker': yesLunch }), ci(back(2), { 'Owen Parker': yesLunch })]), null, 'only your own answers');
 // Renames and look-alike spellings.
-const rename = (n) => (n === 'Cooper M' ? A : n);
-eq(usualAnswer(A, MON, [ci(back(1), { 'Cooper M': yesLunch }), ci(back(2), { 'cooper  mlezcko': yesLunch })], { rename }).lunch, true, 'answers under an old name and another spelling count');
-eq(answerIn(ci(back(1), { 'cooper mlezcko': noBoth, [A]: yesLunch }), A).lunch, true, 'the exact name wins over a look-alike');
+const rename = (n) => (n === 'Leonard M' ? A : n);
+eq(usualAnswer(A, MON, [ci(back(1), { 'Leonard M': yesLunch }), ci(back(2), { 'leonard  brandt': yesLunch })], { rename }).lunch, true, 'answers under an old name and another spelling count');
+eq(answerIn(ci(back(1), { 'leonard brandt': noBoth, [A]: yesLunch }), A).lunch, true, 'the exact name wins over a look-alike');
 // A time that was off that day doesn't count; an unanswered time doesn't count.
 eq(
   usualAnswer(A, MON, [ci(back(1), { [A]: yesLunch }, { off: { lunch: '' } }), ci(back(2), { [A]: yesLunch }), ci(back(3), { [A]: { after: false } })]),

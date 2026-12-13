@@ -15,7 +15,7 @@ const eq = (got, want, msg) => {
 };
 const cats = W.DEFAULT_CATEGORIES;
 const asher = { name: 'Asher Mosseri', uid: 'u-a', admin: true };
-const cooper = { name: 'Cooper Mlezcko', uid: 'u-c', admin: false };
+const leonard = { name: 'Leonard Brandt', uid: 'u-c', admin: false };
 
 // ---------- a wish, checked and tidied ----------
 const form = { name: '  Mecanum   wheels ', category: 'drivetrain', why: ' strafe! ', url: 'gobilda.com/x', price: '$129.995', qty: '2', priority: 'need', subteam: 'Mechanical' };
@@ -90,19 +90,19 @@ eq(W.newCategoryId('Field Elements', ['c-field-elements']), 'c-field-elements-2'
 eq(W.categoryOf(cats, 'nope').id, 'other', 'an unknown category shows as Other');
 
 // ---------- a new wish, edits, votes ----------
-const fresh = W.newWish(bare, cooper);
-eq([fresh.status, fresh.partId, fresh.votes, fresh.by, fresh.byUid, fresh.photo], ['wished', '', {}, 'Cooper Mlezcko', 'u-c', null], 'a new wish: Wished, no part, no votes, who added it');
-eq(W.canEditWish(fresh, cooper), true, 'the adder can edit');
-eq(W.canEditWish(fresh, { name: 'Jackson Lucks', admin: false }), false, 'another teammate can’t');
+const fresh = W.newWish(bare, leonard);
+eq([fresh.status, fresh.partId, fresh.votes, fresh.by, fresh.byUid, fresh.photo], ['wished', '', {}, 'Leonard Brandt', 'u-c', null], 'a new wish: Wished, no part, no votes, who added it');
+eq(W.canEditWish(fresh, leonard), true, 'the adder can edit');
+eq(W.canEditWish(fresh, { name: 'Owen Parker', admin: false }), false, 'another teammate can’t');
 eq(W.canEditWish(fresh, asher), true, 'team management can');
-eq(W.canManageWishes(cooper), false, 'teammates don’t set status');
+eq(W.canManageWishes(leonard), false, 'teammates don’t set status');
 let votes = W.toggleVote({}, 'Asher Mosseri');
-votes = W.toggleVote(votes, 'Jackson Lucks');
-eq(votes, { 'Asher Mosseri': true, 'Jackson Lucks': true }, 'two people +1');
+votes = W.toggleVote(votes, 'Owen Parker');
+eq(votes, { 'Asher Mosseri': true, 'Owen Parker': true }, 'two people +1');
 votes = W.toggleVote(votes, 'Asher Mosseri');
-eq(votes, { 'Jackson Lucks': true }, 'tapping again takes yours back, and only yours');
+eq(votes, { 'Owen Parker': true }, 'tapping again takes yours back, and only yours');
 eq(W.voteNames({ votes: { a: true, b: false } }), ['a'], 'only real votes count');
-eq(W.votedBy({ votes }, 'Jackson Lucks'), true, 'voted');
+eq(W.votedBy({ votes }, 'Owen Parker'), true, 'voted');
 
 // ---------- status ----------
 eq(W.statusPatch('approved', asher, 'ignored', 5), { status: 'approved', statusBy: 'Asher Mosseri', statusAt: 5, reason: '' }, 'approve');
@@ -116,20 +116,20 @@ try {
 eq(threw, true, 'an unknown status is refused');
 eq(W.STATUS_IDS, ['wished', 'approved', 'ordered', 'got', 'notnow'], 'the statuses');
 eq([W.NEXT_STATUS.wished, W.NEXT_STATUS.approved, W.NEXT_STATUS.ordered], ['approved', 'ordered', 'got'], 'the usual flow');
-const base = { name: 'Mecanum wheels', by: 'Cooper Mlezcko', status: 'wished' };
+const base = { name: 'Mecanum wheels', by: 'Leonard Brandt', status: 'wished' };
 const news = (to, extra = {}) => W.wishNews(base, { ...base, status: to, statusBy: 'Asher Mosseri', ...extra });
-eq(news('approved'), { to: 'Cooper Mlezcko', type: 'wish', title: 'Your wish was approved', body: 'Mecanum wheels', by: 'Asher Mosseri' }, 'the adder hears it’s approved');
+eq(news('approved'), { to: 'Leonard Brandt', type: 'wish', title: 'Your wish was approved', body: 'Mecanum wheels', by: 'Asher Mosseri' }, 'the adder hears it’s approved');
 eq(news('ordered').title, 'Your wish was ordered', 'ordered');
 eq(news('got').title, 'Your wish is here', 'got it');
 eq(news('notnow', { reason: 'After the qualifier' }).body, 'Mecanum wheels: After the qualifier', 'Not now with its reason');
 eq(news('wished'), null, 'nothing for no change');
 eq(W.wishNews({ ...base, status: 'approved' }, { ...base, status: 'wished', statusBy: 'Asher Mosseri' }), null, 'nothing for going back to Wished');
-eq(news('approved', { statusBy: 'Cooper Mlezcko' }), null, 'nothing when it’s your own change');
+eq(news('approved', { statusBy: 'Leonard Brandt' }), null, 'nothing when it’s your own change');
 eq(W.wishNews(null, base), null, 'a new wish pings nobody');
 eq(W.wishNews(base, { ...base, name: 'Renamed' }), null, 'an edit pings nobody');
-const rename = (n) => (n === 'Cooper Mlezcko' ? 'Cooper M' : n);
-eq(news('approved', {}).to, 'Cooper Mlezcko', 'to the adder');
-eq(W.wishNews(base, { ...base, status: 'approved', statusBy: 'Asher Mosseri' }, rename).to, 'Cooper M', 'to the adder’s current name');
+const rename = (n) => (n === 'Leonard Brandt' ? 'Leonard M' : n);
+eq(news('approved', {}).to, 'Leonard Brandt', 'to the adder');
+eq(W.wishNews(base, { ...base, status: 'approved', statusBy: 'Asher Mosseri' }, rename).to, 'Leonard M', 'to the adder’s current name');
 
 // ---------- Add to Parts, and the part arriving ----------
 const approved = { id: 'w9', name: 'Viper slide kit', url: 'https://www.gobilda.com/viper', price: 89.99, qty: 2, subteam: 'Assembly', why: 'Reach the high basket', status: 'approved', partId: '' };
@@ -157,15 +157,15 @@ eq(W.shownStatus({ status: 'approved', partId: 'gone' }, parts), 'approved', 'a 
 // ---------- filters, sorts, groups, totals ----------
 const H = 3600000;
 const list = [
-  { id: 'a', name: 'Motor', why: 'faster', category: 'drivetrain', status: 'approved', priority: 'need', subteam: 'Mechanical', by: 'Cooper Mlezcko', price: 40, qty: 4, votes: { x: true }, createdAt: 5 * H, url: 'https://www.gobilda.com/m' },
-  { id: 'b', name: 'Wheels', why: '', category: 'drivetrain', status: 'wished', priority: 'want', subteam: '', by: 'Jackson Lucks', price: 130, qty: 1, votes: { x: true, y: true, z: true }, createdAt: 9 * H, url: '' },
-  { id: 'c', name: 'Camera', why: 'vision', category: 'sensors', status: 'wished', priority: 'nice', subteam: 'Programming', by: 'Cooper Mlezcko', price: null, qty: 1, votes: {}, createdAt: 7 * H, url: '' },
-  { id: 'd', name: 'Sensor', why: '', category: 'sensors', status: 'got', priority: 'want', subteam: 'Programming', by: 'Shrey Kumar', price: 30, qty: 2, votes: { x: true }, createdAt: 1 * H, url: '' },
-  { id: 'e', name: 'Horns', why: '', category: 'spares', status: 'notnow', priority: 'want', subteam: '', by: 'Cooper Mlezcko', price: 10, qty: 4, votes: {}, createdAt: 2 * H, url: '' },
-  { id: 'f', name: 'Charger', why: '', category: 'removed-cat', status: 'approved', priority: 'need', subteam: 'Electrical', by: 'Jackson Lucks', price: 50, qty: 2, votes: { y: true }, createdAt: 3 * H, url: '', partId: 'p9' },
+  { id: 'a', name: 'Motor', why: 'faster', category: 'drivetrain', status: 'approved', priority: 'need', subteam: 'Mechanical', by: 'Leonard Brandt', price: 40, qty: 4, votes: { x: true }, createdAt: 5 * H, url: 'https://www.gobilda.com/m' },
+  { id: 'b', name: 'Wheels', why: '', category: 'drivetrain', status: 'wished', priority: 'want', subteam: '', by: 'Owen Parker', price: 130, qty: 1, votes: { x: true, y: true, z: true }, createdAt: 9 * H, url: '' },
+  { id: 'c', name: 'Camera', why: 'vision', category: 'sensors', status: 'wished', priority: 'nice', subteam: 'Programming', by: 'Leonard Brandt', price: null, qty: 1, votes: {}, createdAt: 7 * H, url: '' },
+  { id: 'd', name: 'Sensor', why: '', category: 'sensors', status: 'got', priority: 'want', subteam: 'Programming', by: 'Arjun Mehta', price: 30, qty: 2, votes: { x: true }, createdAt: 1 * H, url: '' },
+  { id: 'e', name: 'Horns', why: '', category: 'spares', status: 'notnow', priority: 'want', subteam: '', by: 'Leonard Brandt', price: 10, qty: 4, votes: {}, createdAt: 2 * H, url: '' },
+  { id: 'f', name: 'Charger', why: '', category: 'removed-cat', status: 'approved', priority: 'need', subteam: 'Electrical', by: 'Owen Parker', price: 50, qty: 2, votes: { y: true }, createdAt: 3 * H, url: '', partId: 'p9' },
 ];
 const ids = (l) => l.map((w) => w.id).join('');
-const F = (f, me = 'Cooper Mlezcko', p = null) => ids(W.filterWishes(list, f, me, p));
+const F = (f, me = 'Leonard Brandt', p = null) => ids(W.filterWishes(list, f, me, p));
 eq(F({}), 'abcf', 'Got it and Not now hidden by default');
 eq(F({ showClosed: true }), 'abcdef', 'shown with the toggle');
 eq(F({ status: 'got' }), 'd', 'picking a closed status shows it');
@@ -176,7 +176,7 @@ eq(F({ subteam: 'Programming', showClosed: true }), 'cd', 'subteam');
 eq(F({ mine: true }), 'ac', 'mine');
 eq(F({ q: 'VISION' }), 'c', 'search the why, any case');
 eq(F({ q: 'gobilda' }), 'a', 'search the link’s site');
-eq(F({ q: 'jackson' }), 'bf', 'search who added it');
+eq(F({ q: 'owen' }), 'bf', 'search who added it');
 eq(F({}, 'x', { p9: { status: 'arrived' } }), 'abc', 'a wish whose part arrived counts as Got it');
 eq(ids(W.sortWishes(list, 'votes')), 'bafdec', 'most wanted (ties: priority, then newest)');
 eq(ids(W.sortWishes(list, 'newest')), 'bcafed', 'newest');

@@ -254,7 +254,7 @@ function inPage({ engine, busy }) {
       const conv = ns.busyConv;
       if (!conv) return;
       // Teammates: never the one playing (a message of yours takes the chat to the bottom, as it should).
-      const people = ['Cooper Mlezcko', 'Sophia Lee', 'Ethan Park', 'Maya Patel', 'Liam Chen'].filter((x) => x !== ns.me);
+      const people = ['Leonard Brandt', 'Grace Lee', 'Ethan Park', 'Maya Patel', 'Liam Chen'].filter((x) => x !== ns.me);
       const by = people[Math.floor(Math.random() * people.length)];
       const n = ++ns.n;
       const lines = [
@@ -287,7 +287,7 @@ function inPage({ engine, busy }) {
       };
       const msgs = () => {
         try {
-          return JSON.parse(localStorage.getItem('ftc32313-demo-v13') || '{}').chat?.[conv] || [];
+          return JSON.parse(localStorage.getItem('ftc32313-demo-v14') || '{}').chat?.[conv] || [];
         } catch {
           return [];
         }
@@ -469,7 +469,7 @@ async function goChannel(p, name) {
 async function as(p, who, channel = 'arcade') {
   p.who = who;
   await p.evaluate(() => window.__ns.busy(false));
-  await p.goto(`${BASE}/?demo${who === 'cooper' ? '=member' : ''}`);
+  await p.goto(`${BASE}/?demo${who === 'leonard' ? '=member' : ''}`);
   await p.waitForSelector('.shell, .bottom-nav', { timeout: 20000 });
   await p.waitForTimeout(600);
   await goChannel(p, channel);
@@ -492,7 +492,7 @@ async function newest(p, game, { before = null, by = null, timeout = 8000 } = {}
     const id = await p.evaluate(
       ({ game, before, by }) => {
         const conv = window.__ns.busyConv || 'arcade';
-        const msgs = JSON.parse(localStorage.getItem('ftc32313-demo-v13') || '{}').chat?.[conv] || [];
+        const msgs = JSON.parse(localStorage.getItem('ftc32313-demo-v14') || '{}').chat?.[conv] || [];
         const m = msgs.filter((x) => x.cmd?.name === game && (!by || x.by === by)).pop();
         return m && m.id !== before && document.querySelector(`#msg-${m.id} .cmd-card`) ? m.id : null;
       },
@@ -503,12 +503,12 @@ async function newest(p, game, { before = null, by = null, timeout = 8000 } = {}
   }
   throw new Error(`no ${game} card`);
 }
-const ME = { asher: 'Asher Mosseri', cooper: 'Cooper Mlezcko' };
+const ME = { asher: 'Asher Mosseri', leonard: 'Leonard Brandt' };
 async function start(p, game, cmd, wait = 900) {
   const by = ME[p.who || 'asher'];
   const before = await p.evaluate(
     ({ game, by }) => {
-      const msgs = JSON.parse(localStorage.getItem('ftc32313-demo-v13') || '{}').chat?.[window.__ns.busyConv || 'arcade'] || [];
+      const msgs = JSON.parse(localStorage.getItem('ftc32313-demo-v14') || '{}').chat?.[window.__ns.busyConv || 'arcade'] || [];
       return msgs.filter((x) => x.cmd?.name === game && x.by === by).pop()?.id || null;
     },
     { game, by },
@@ -701,7 +701,7 @@ const GAMES = {
       await sleep(rand(100, 400));
     }
     await sleep(LAG * 5 + 1500);
-    const m = await p.evaluate((id) => JSON.parse(localStorage.getItem('ftc32313-demo-v13') || '{}').chat?.arcade?.find((x) => x.id === id), id);
+    const m = await p.evaluate((id) => JSON.parse(localStorage.getItem('ftc32313-demo-v14') || '{}').chat?.arcade?.find((x) => x.id === id), id);
     const g = m?.cmd?.game || {};
     if (!m) problems.push(`${current.vp} mines fast taps: card ${id} not in the demo's saved state`);
     const got = [...(g.open || []), ...(g.hit != null ? [g.hit] : [])];
@@ -735,7 +735,7 @@ const GAMES = {
       await tap(p, tile(b), 'its neighbor', { watch: 300 });
       want.push(b);
       await sleep(LAG + 4000);
-      const m = await p.evaluate((id) => JSON.parse(localStorage.getItem('ftc32313-demo-v13') || '{}').chat?.arcade?.find((x) => x.id === id), id);
+      const m = await p.evaluate((id) => JSON.parse(localStorage.getItem('ftc32313-demo-v14') || '{}').chat?.arcade?.find((x) => x.id === id), id);
       const g = m?.cmd?.game || {};
       const got = [...(g.open || []), ...(g.hit != null ? [g.hit] : [])];
       const said = await p.evaluate(() => window.__ns.said);
@@ -804,16 +804,16 @@ const GAMES = {
     await tap(p, btn(p, id, /Buy 1/), 'Buy 1');
   },
   async challenge(p, r) {
-    // Asher dares Cooper; Cooper accepts (or declines); Asher cancels one.
+    // Asher dares Leonard; Leonard accepts (or declines); Asher cancels one.
     const kind = r % 2 ? 'coinflip' : 'dice';
-    await start(p, 'challenge', `/challenge @Cooper ${kind} 5${kind === 'coinflip' ? ' heads' : ''}`, 500);
-    await as(p, 'cooper');
+    await start(p, 'challenge', `/challenge @Leonard ${kind} 5${kind === 'coinflip' ? ' heads' : ''}`, 500);
+    await as(p, 'leonard');
     let id = await newest(p, 'challenge', { by: ME.asher });
     await p.evaluate((id) => (window.__ns.focusId = id), id);
     await tap(p, btn(p, id, r % 2 ? /^Decline/ : /^Accept/), r % 2 ? 'Decline' : 'Accept', { think: true, ambush: true, watch: LAG + 2400 });
     await report(p, id);
     await as(p, 'asher');
-    id = await start(p, 'challenge', '/challenge @Cooper dice 5', 500);
+    id = await start(p, 'challenge', '/challenge @Leonard dice 5', 500);
     await tap(p, btn(p, id, /^Cancel/), 'Cancel', { ambush: true });
   },
   async rps(p) {
@@ -847,7 +847,7 @@ const GAMES = {
   },
   async heist(p) {
     await start(p, 'heist', '/heist 5', 400);
-    await as(p, 'cooper');
+    await as(p, 'leonard');
     const id = await newest(p, 'heist', { by: ME.asher });
     await p.evaluate((id) => (window.__ns.focusId = id), id);
     await tap(p, btn(p, id, /Join/), 'Join', { think: true, ambush: true });
@@ -902,7 +902,7 @@ const GAMES = {
         ({ g, line }) =>
           dispatchEvent(
             new CustomEvent('demo-post', {
-              detail: { conv: 'arcade', m: { by: 'Sophia Lee', text: `/${g}`, cmd: { name: g, share: true, mode: g === 'tetris' ? 'marathon' : 'classic', level: 'beginner', line } } },
+              detail: { conv: 'arcade', m: { by: 'Grace Lee', text: `/${g}`, cmd: { name: g, share: true, mode: g === 'tetris' ? 'marathon' : 'classic', level: 'beginner', line } } },
             }),
           ),
         { g, line },
@@ -916,8 +916,8 @@ const GAMES = {
     }
   },
   async request(p, r) {
-    await start(p, 'request', '/request @Cooper 5 for pizza', 400);
-    await as(p, 'cooper');
+    await start(p, 'request', '/request @Leonard 5 for pizza', 400);
+    await as(p, 'leonard');
     const id = await newest(p, 'request', { by: ME.asher });
     await p.evaluate((id) => (window.__ns.focusId = id), id);
     if (r % 2) await tap(p, btn(p, id, /^Decline/), 'Decline', { think: true, ambush: true });
@@ -953,7 +953,7 @@ const GAMES = {
       if (await ok.count()) await tap(p, ok, 'Refund / Take back (confirm)', { watch: LAG + 2000 });
     } else problems.push(`${current.vp} owner: no Refund / Take back on the ${g} card`);
     await closeDialogs(p);
-    const gid = await start(p, 'give', '/give @Cooper 5', 800);
+    const gid = await start(p, 'give', '/give @Leonard 5', 800);
     const undo = btn(p, gid, /Undo gift/);
     if (await undo.count()) {
       await tap(p, undo, 'Undo gift', { ambush: true });

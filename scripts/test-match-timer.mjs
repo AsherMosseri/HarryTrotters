@@ -87,7 +87,7 @@ eq(T.elapsed(T.STOPPED, 5), 0, 'reset is back to 0');
 eq(T.elapsed({ base: 0, since: 5000 }, 4000), 0, 'a clock that jumps back never counts below where it was');
 
 // ---------- Log this run ----------
-const team = { drivers: ['Seb Ramos', 'Jackson Lucks'], coach: 'Asher Mosseri', human: '' };
+const team = { drivers: ['Dan Ramos', 'Owen Parker'], coach: 'Asher Mosseri', human: '' };
 const runs = [
   { id: 'a', date: '2026-12-01', createdAt: 5, roles: { driver: 'Old Driver', operator: '', coach: '', human: '' } },
   { id: 'b', date: '2026-12-10', createdAt: 1, roles: { driver: 'Maya Cohen', operator: 'Sam Lee', coach: '', human: '' } },
@@ -98,7 +98,7 @@ const r = T.runFromTimer(runs, team, '2026-12-12');
 eq(r.type, 'practice', 'a practice run');
 eq(r.date, '2026-12-12', 'today');
 eq(r.roles, { driver: 'Sam Lee', operator: 'Maya Cohen', coach: 'Asher Mosseri', human: '' }, 'the drive team from the newest run with roles (same day: logged last)');
-eq(T.runFromTimer([], team, '2026-12-12').roles, { driver: 'Seb Ramos', operator: 'Jackson Lucks', coach: 'Asher Mosseri', human: '' }, 'no runs: the pit screen’s drive team');
+eq(T.runFromTimer([], team, '2026-12-12').roles, { driver: 'Dan Ramos', operator: 'Owen Parker', coach: 'Asher Mosseri', human: '' }, 'no runs: the pit screen’s drive team');
 eq(T.runFromTimer(undefined, null, '2026-12-12').roles, { driver: '', operator: '', coach: '', human: '' }, 'nothing at all: empty roles');
 eq('id' in r, false, 'a new run (no id), so the form says Log a run');
 

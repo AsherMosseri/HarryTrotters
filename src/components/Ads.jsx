@@ -1629,7 +1629,7 @@ export function AdsSettings({
                     ['Classic', [...ADS, ...PACKS[0].ads]],
                     ...PACKS.slice(1).map((p) => [p.label, p.ads]),
                     ['🎮 Games (also on the Fun tab)', GAME_ADS],
-                    ['🎯 Targeted (shown with Cooper’s numbers as an example)', sampleTargeted],
+                    ['🎯 Targeted (shown with Leonard’s numbers as an example)', sampleTargeted],
                   ]}
                   cfg={cfg}
                   set={set}
@@ -1917,8 +1917,8 @@ const SLOT_LABELS = [
   ['full', 'Full-screen'],
 ];
 const SAMPLE_VIEWER = {
-  name: 'Cooper Mlezcko',
-  first: 'Cooper',
+  name: 'Leonard Brandt',
+  first: 'Leonard',
   hoursWeek: 9.5,
   daysSinceLab: 6,
   overdue: 2,

@@ -15,17 +15,17 @@ eq(logsSince(at('2026-11-15', 12)), '2026-10-16', 'since in mid month is the 1st
 eq(logsSince(at('2026-12-31', 12)), '2026-12-01', 'since on the 31st is the 1st');
 
 // The bug: a log on Oct 29 exists but isn't loaded (before since).
-const shifts = [shift('Matthew', '2026-10-29'), shift('Matthew', '2026-11-20')];
-const loaded = [log('Matthew', '2026-11-20')];
-eq(missingLogDay('Matthew', shifts, loaded), '2026-10-29', 'old day without since looks owed (the old bug)');
-eq(missingLogDay('Matthew', shifts, loaded, since), null, 'old day with since is not owed');
-eq(missingLogDay('Matthew', [...shifts, shift('Matthew', '2026-11-27')], loaded, since), '2026-11-27', 'a recent day with no log is still owed');
-eq(missingLogDay('Matthew', [shift('Matthew', '2026-10-31')], [], since), '2026-10-31', 'since day itself counts');
-eq(missingLogDay('Matthew', [shift('Matthew', '2026-11-27')], [log('Matthew', '2026-11-27')], since), null, 'just saved counts as written');
-eq(missingLogDay('Matthew', [shift('Matthew', '2026-11-27')], [log('Michael', '2026-11-27')], since), '2026-11-27', 'someone else\'s log does not count');
-eq(missingLogDay('Matthew', [{ person: 'Matthew', start: at('2026-11-27', 16), end: at('2026-11-27', 16) + 10 * 60000 }], [], since), null, 'short shift is not owed');
-eq(missingLogDay('Matthew', [{ person: 'Matthew', start: at('2026-11-27', 16) }], [], since), null, 'running shift is not owed');
-eq(missingLogDay('Michael', [shift('Michael', '2026-11-25'), shift('Michael', '2026-11-03')], [], since), '2026-11-03', 'earliest owed day first');
+const shifts = [shift('Lucas', '2026-10-29'), shift('Lucas', '2026-11-20')];
+const loaded = [log('Lucas', '2026-11-20')];
+eq(missingLogDay('Lucas', shifts, loaded), '2026-10-29', 'old day without since looks owed (the old bug)');
+eq(missingLogDay('Lucas', shifts, loaded, since), null, 'old day with since is not owed');
+eq(missingLogDay('Lucas', [...shifts, shift('Lucas', '2026-11-27')], loaded, since), '2026-11-27', 'a recent day with no log is still owed');
+eq(missingLogDay('Lucas', [shift('Lucas', '2026-10-31')], [], since), '2026-10-31', 'since day itself counts');
+eq(missingLogDay('Lucas', [shift('Lucas', '2026-11-27')], [log('Lucas', '2026-11-27')], since), null, 'just saved counts as written');
+eq(missingLogDay('Lucas', [shift('Lucas', '2026-11-27')], [log('Nicholas', '2026-11-27')], since), '2026-11-27', 'someone else\'s log does not count');
+eq(missingLogDay('Lucas', [{ person: 'Lucas', start: at('2026-11-27', 16), end: at('2026-11-27', 16) + 10 * 60000 }], [], since), null, 'short shift is not owed');
+eq(missingLogDay('Lucas', [{ person: 'Lucas', start: at('2026-11-27', 16) }], [], since), null, 'running shift is not owed');
+eq(missingLogDay('Nicholas', [shift('Nicholas', '2026-11-25'), shift('Nicholas', '2026-11-03')], [], since), '2026-11-03', 'earliest owed day first');
 eq(dayOf(at('2026-11-03', 23)), '2026-11-03', 'dayOf');
 
 done();

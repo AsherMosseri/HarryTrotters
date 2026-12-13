@@ -11,7 +11,7 @@ const coinText = (n) => `${coinStyled(n)} 🪙`;
 // /request cards in chat (src/requestCommand.js).
 //   kind 'idea':  a feature request someone sent; 👍 and Open read the live
 //                 request (Feature requests).
-//   kind 'coins': "Asher asks Cooper for 25 🪙: for pizza". Only the person
+//   kind 'coins': "Asher asks Leonard for 25 🪙: for pizza". Only the person
 //                 asked sees Pay and Decline, only the asker Cancel. The state
 //                 (open, paid, declined, cancelled, expired) is the server's
 //                 (functions/coinRequests.js); a tap only asks it.

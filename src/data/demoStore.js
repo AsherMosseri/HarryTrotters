@@ -16,7 +16,8 @@ import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.
 import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
-import { RENAMED, REQUESTS_TO } from '../config.js';
+import { REQUESTS_TO } from '../config.js';
+import { DEMO_GRADES, DEMO_MANAGERS, DEMO_RENAMED, DEMO_ROSTER as ROSTER, demoRoles } from './demoRoster.js';
 import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
@@ -45,7 +46,7 @@ import { attemptSeed, newSeed, secureRandom } from '../../functions/shared/rng.j
 import { asksOn, scheduledCheckinFields } from '../../functions/shared/checkin.js';
 import { autoEnds, autoEndNote, autoLabel, autoShiftDoc, autoWord, endReminderNote, endReminders, planAutoShifts } from '../../functions/shared/autoshift.js';
 import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from '../../functions/shared/labspot.js';
-import { DEFAULT_GRADE, GRADE_DEFAULTS } from '../../functions/shared/team.js';
+import { DEFAULT_GRADE } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
 import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
@@ -54,7 +55,7 @@ import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
-import { ROSTER, SUBTEAMS, cleanName, nameKey, renameCheck, sameName } from '../../functions/shared/team.js';
+import { OWNER, SUBTEAMS, cleanName, nameKey, renameCheck, sameName } from '../../functions/shared/team.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
 import { demoLife } from './demoLife.js';
@@ -78,7 +79,7 @@ import * as wishlist from '../../functions/shared/wishlist.js';
 import * as ftcLib from '../../functions/shared/ftc.js';
 import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
 
-const KEY = 'ftc32313-demo-v13';
+const KEY = 'ftc32313-demo-v14';
 const listeners = new Set();
 const uid = () => Math.random().toString(36).slice(2, 11);
 
@@ -99,27 +100,27 @@ const demoDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString
 function demoOutreach() {
   const at = (offset) => Date.now() + offset * 86400000;
   return [
-    { id: 'or1', title: 'Robot demo at the town library', date: demoDay(-40), place: 'Town library', kind: 'demo', hours: { 'Asher Mosseri': 2, 'Cooper Mlezcko': 2, 'Katarina Jurasic': 1.5 }, reached: 45, note: 'Kids took turns driving. Lots of questions about the claw.', link: '', photos: [], by: 'Katarina Jurasic', at: at(-40) },
-    { id: 'or2', title: 'Mentoring FLL team Lego Lightning', date: demoDay(-26), place: 'Middle school', kind: 'mentoring', hours: { 'Jackson Lucks': 1.5, 'Michael Meidan': 1.5 }, reached: 9, note: 'Helped them plan their robot game runs.', link: '', photos: [], by: 'Jackson Lucks', at: at(-26) },
-    { id: 'or3', title: 'STEM night workshop', date: demoDay(-12), place: 'Elementary school gym', kind: 'workshop', hours: { 'Asher Mosseri': 3, 'Sophia Bermudez': 3, 'Matthew Kuehl': 2.5, 'Cooper Mlezcko': 3 }, reached: 120, note: 'Ran a build-a-bristlebot table.', link: 'https://example.org/stem-night', photos: [], by: 'Sophia Bermudez', at: at(-12) },
-    { id: 'or4', title: 'Thank-you visit to our sponsor', date: demoDay(-5), place: 'Machine shop', kind: 'sponsor', hours: { 'Asher Mosseri': 1, 'Sebastian Tolbert': 1 }, reached: 6, note: '', link: '', photos: [], by: 'Asher Mosseri', at: at(-5) },
+    { id: 'or1', title: 'Robot demo at the town library', date: demoDay(-40), place: 'Town library', kind: 'demo', hours: { 'Asher Mosseri': 2, 'Leonard Brandt': 2, 'Emma Novak': 1.5 }, reached: 45, note: 'Kids took turns driving. Lots of questions about the claw.', link: '', photos: [], by: 'Emma Novak', at: at(-40) },
+    { id: 'or2', title: 'Mentoring FLL team Lego Lightning', date: demoDay(-26), place: 'Middle school', kind: 'mentoring', hours: { 'Owen Parker': 1.5, 'Nicholas Fischer': 1.5 }, reached: 9, note: 'Helped them plan their robot game runs.', link: '', photos: [], by: 'Owen Parker', at: at(-26) },
+    { id: 'or3', title: 'STEM night workshop', date: demoDay(-12), place: 'Elementary school gym', kind: 'workshop', hours: { 'Asher Mosseri': 3, 'Grace Molina': 3, 'Lucas Hart': 2.5, 'Leonard Brandt': 3 }, reached: 120, note: 'Ran a build-a-bristlebot table.', link: 'https://example.org/stem-night', photos: [], by: 'Grace Molina', at: at(-12) },
+    { id: 'or4', title: 'Thank-you visit to our sponsor', date: demoDay(-5), place: 'Machine shop', kind: 'sponsor', hours: { 'Asher Mosseri': 1, 'Daniel Reyes': 1 }, reached: 6, note: '', link: '', photos: [], by: 'Asher Mosseri', at: at(-5) },
   ];
 }
 // The default bank, with some people already picked to answer.
 function demoJudging() {
   const who = {
-    q01: ['Cooper Mlezcko', 'Katarina Jurasic'],
-    q02: ['Cooper Mlezcko'],
-    q04: ['Michael Meidan'],
+    q01: ['Leonard Brandt', 'Emma Novak'],
+    q02: ['Leonard Brandt'],
+    q04: ['Nicholas Fischer'],
     q05: ['Asher Mosseri'],
-    q09: ['Jackson Lucks'],
-    q11: ['Jackson Lucks', 'Sebastian Tolbert'],
-    q12: ['Katarina Jurasic', 'Asher Mosseri'],
-    q15: ['Sophia Bermudez'],
+    q09: ['Owen Parker'],
+    q11: ['Owen Parker', 'Daniel Reyes'],
+    q12: ['Emma Novak', 'Asher Mosseri'],
+    q15: ['Grace Molina'],
     q16: ['Asher Mosseri'],
-    q17: ['Asher Mosseri', 'Sophia Bermudez'],
-    q23: ['Sophia Bermudez'],
-    q25: ['Matthew Kuehl'],
+    q17: ['Asher Mosseri', 'Grace Molina'],
+    q23: ['Grace Molina'],
+    q25: ['Lucas Hart'],
   };
   return {
     settings: { seeded: true, minutes: 10, presentMin: 5 },
@@ -129,8 +130,8 @@ function demoJudging() {
 function demoJudgeRuns() {
   const q = (id, rating, note = '') => ({ id, text: DEFAULT_QUESTIONS.find((x) => x.id === id).text, rating, note });
   return [
-    { id: 'jr1', date: demoDay(-9), people: ['Asher Mosseri', 'Cooper Mlezcko', 'Katarina Jurasic'], minutes: 10, presentMin: 5, presented: true, asked: [q('q01', 4), q('q05', 2, 'Talk about the decision matrix.'), q('q12', 3), q('q17', 2, 'Too vague. Give the intake example.')], by: 'Asher Mosseri', at: Date.now() - 9 * 86400000 },
-    { id: 'jr2', date: demoDay(-3), people: ['Asher Mosseri', 'Jackson Lucks', 'Sophia Bermudez'], minutes: 10, presentMin: 5, presented: true, asked: [q('q09', 5), q('q05', 3), q('q23', 4), q('q16', 4)], by: 'Asher Mosseri', at: Date.now() - 3 * 86400000 },
+    { id: 'jr1', date: demoDay(-9), people: ['Asher Mosseri', 'Leonard Brandt', 'Emma Novak'], minutes: 10, presentMin: 5, presented: true, asked: [q('q01', 4), q('q05', 2, 'Talk about the decision matrix.'), q('q12', 3), q('q17', 2, 'Too vague. Give the intake example.')], by: 'Asher Mosseri', at: Date.now() - 9 * 86400000 },
+    { id: 'jr2', date: demoDay(-3), people: ['Asher Mosseri', 'Owen Parker', 'Grace Molina'], minutes: 10, presentMin: 5, presented: true, asked: [q('q09', 5), q('q05', 3), q('q23', 4), q('q16', 4)], by: 'Asher Mosseri', at: Date.now() - 3 * 86400000 },
   ];
 }
 
@@ -150,67 +151,67 @@ function seed() {
   const tasks = [
     t('Finish intake roller CAD', {
       status: 'in_progress',
-      assignees: ['Cooper Mlezcko'],
+      assignees: ['Leonard Brandt'],
       subteam: 'CAD',
       priority: 'high',
       dueDate: iso(2),
     }),
     t('Tune autonomous path for left start', {
       status: 'todo',
-      assignees: ['Jackson Lucks', 'Asher Mosseri'],
+      assignees: ['Owen Parker', 'Asher Mosseri'],
       subteam: '',
       priority: 'urgent',
       dueDate: iso(-1),
     }),
     t('Order 2 more GoBILDA 312 RPM motors', {
       status: 'blocked',
-      assignees: ['Sophia Bermudez'],
+      assignees: ['Grace Molina'],
       subteam: 'Team Management',
       priority: 'high',
       blockedReason: 'Waiting on coach to approve purchase order',
     }),
     t('Rewire control hub with labeled cables', {
       status: 'testing',
-      assignees: ['Michael Meidan'],
+      assignees: ['Nicholas Fischer'],
       subteam: 'Electrical',
       priority: 'medium',
       dueDate: iso(4),
     }),
     t('Write portfolio page on drivetrain design', {
       status: 'backlog',
-      assignees: ['Katarina Jurasic'],
+      assignees: ['Emma Novak'],
       subteam: 'Team Management',
       priority: 'low',
     }),
-    t('Library outreach demo signup', { status: 'done', assignees: ['Matthew Kuehl'], subteam: 'Team Management', priority: 'medium' }),
+    t('Library outreach demo signup', { status: 'done', assignees: ['Lucas Hart'], subteam: 'Team Management', priority: 'medium' }),
     t('Driver practice: 10 full matches', {
       status: 'todo',
-      assignees: ['Sebastian Tolbert'],
+      assignees: ['Daniel Reyes'],
       subteam: 'Assembly',
       priority: 'medium',
       dueDate: iso(6),
     }),
     t('Fix drivetrain drift in TeleOp', {
       status: 'in_progress',
-      assignees: ['Asher Mosseri', 'Katarina Jurasic'],
+      assignees: ['Asher Mosseri', 'Emma Novak'],
       subteam: 'Programming',
       priority: 'high',
     }),
     t('Replace left drivetrain bearings', {
       status: 'in_progress',
-      assignees: ['Cooper Mlezcko'],
+      assignees: ['Leonard Brandt'],
       subteam: 'Mechanical',
       priority: 'high',
     }),
     t('Cable-manage the shooter wiring', {
       status: 'todo',
-      assignees: ['Jackson Lucks'],
+      assignees: ['Owen Parker'],
       subteam: 'Electrical',
       priority: 'medium',
     }),
     t('Mount the new shooter on the robot', {
       status: 'todo',
-      assignees: ['Sebastian Tolbert', 'Cooper Mlezcko'],
+      assignees: ['Daniel Reyes', 'Leonard Brandt'],
       subteam: 'Assembly',
       priority: 'medium',
     }),
@@ -222,10 +223,10 @@ function seed() {
     ...newMilestoneDefaults({ title, subteam, start: iso(start), end: iso(end), ...extra }),
   });
   const milestones = [
-    m('Review robot and pick revisions', 'Team Management', -1, 1, { owners: ['Sebastian Tolbert'], done: true }),
-    m('CAD revised intake', 'CAD', 0, 6, { owners: ['Shrey Kumar', 'Matthew Kuehl'] }),
-    m('Build and assemble revisions', 'Assembly', 7, 15, { owners: ['Cooper Mlezcko', 'Ira Kumar'] }),
-    m('Autonomous + TeleOp updates', 'Programming', 10, 19, { owners: ['Katarina Jurasic', 'Asher Mosseri'] }),
+    m('Review robot and pick revisions', 'Team Management', -1, 1, { owners: ['Daniel Reyes'], done: true }),
+    m('CAD revised intake', 'CAD', 0, 6, { owners: ['Arjun Mehta', 'Lucas Hart'] }),
+    m('Build and assemble revisions', 'Assembly', 7, 15, { owners: ['Leonard Brandt', 'Priya Mehta'] }),
+    m('Autonomous + TeleOp updates', 'Programming', 10, 19, { owners: ['Emma Novak', 'Asher Mosseri'] }),
     m('Full-robot testing', 'Assembly', 18, 23),
   ];
   tasks[0].milestoneId = milestones[1].id;
@@ -248,7 +249,7 @@ function seed() {
   const checklists = STARTER_CHECKLISTS.slice(0, 2).map((c) => ({ id: uid(), title: c.title, items: starterItems(c) }));
   const r = (offset, type, auto, teleop, endgame, extra = {}) => ({
     id: uid(),
-    ...newRunDefaults({ date: iso(offset), type, auto, teleop, endgame, drivers: ['Sebastian Tolbert', 'Jackson Lucks'], ...extra }),
+    ...newRunDefaults({ date: iso(offset), type, auto, teleop, endgame, drivers: ['Daniel Reyes', 'Owen Parker'], ...extra }),
     createdAt: now + offset * day,
   });
   const runs = [
@@ -275,32 +276,32 @@ function seed() {
   });
   const chat = {
     announcements: [
-      msg(45, 'Sebastian Tolbert', 'Inspection practice Thursday at 4pm. Everyone bring safety glasses 🥽', { byUid: 'sebastian' }),
+      msg(45, 'Daniel Reyes', 'Inspection practice Thursday at 4pm. Everyone bring safety glasses 🥽', { byUid: 'daniel' }),
     ],
     general: [
-      msg(180, 'Sebastian Tolbert', 'Practice moved to 4pm tomorrow, everyone bring safety glasses'),
-      msg(170, 'Sophia Bermudez', 'got it 👍', { reactions: { '👍': { 'Jackson Lucks': 'Jackson Lucks' } } }),
-      msg(75, 'Sebastian Tolbert', 'Who should drive in match 1?', {
+      msg(180, 'Daniel Reyes', 'Practice moved to 4pm tomorrow, everyone bring safety glasses'),
+      msg(170, 'Grace Molina', 'got it 👍', { reactions: { '👍': { 'Owen Parker': 'Owen Parker' } } }),
+      msg(75, 'Daniel Reyes', 'Who should drive in match 1?', {
         poll: {
           question: 'Who should drive in match 1? Pick up to 2',
           kind: 'people',
           multi: true,
           pick: { mode: 'upto', n: 2 },
           selfVote: true,
-          options: ['Sebastian Tolbert', 'Jackson Lucks', 'Cooper Mlezcko', 'Michael Meidan', 'Matthew Kuehl', 'Katarina Jurasic'].map((n) => ({
+          options: ['Daniel Reyes', 'Owen Parker', 'Leonard Brandt', 'Nicholas Fischer', 'Lucas Hart', 'Emma Novak'].map((n) => ({
             id: personOptionId(n),
             text: n,
             person: n,
           })),
         },
         votes: {
-          [personOptionId('Sebastian Tolbert')]: { 'jackson-lucks': 'Jackson Lucks', 'katarina-jurasic': 'Katarina Jurasic', 'michael-meidan': 'Michael Meidan' },
-          [personOptionId('Jackson Lucks')]: { 'sebastian-tolbert': 'Sebastian Tolbert', 'sophia-bermudez': 'Sophia Bermudez', 'ira-kumar': 'Ira Kumar' },
-          [personOptionId('Cooper Mlezcko')]: { 'sebastian-tolbert': 'Sebastian Tolbert', 'matthew-kuehl': 'Matthew Kuehl' },
-          [personOptionId('Michael Meidan')]: { 'jackson-lucks': 'Jackson Lucks', 'shrey-kumar': 'Shrey Kumar' },
+          [personOptionId('Daniel Reyes')]: { 'owen-parker': 'Owen Parker', 'emma-novak': 'Emma Novak', 'nicholas-fischer': 'Nicholas Fischer' },
+          [personOptionId('Owen Parker')]: { 'daniel-reyes': 'Daniel Reyes', 'grace-molina': 'Grace Molina', 'priya-mehta': 'Priya Mehta' },
+          [personOptionId('Leonard Brandt')]: { 'daniel-reyes': 'Daniel Reyes', 'lucas-hart': 'Lucas Hart' },
+          [personOptionId('Nicholas Fischer')]: { 'owen-parker': 'Owen Parker', 'arjun-mehta': 'Arjun Mehta' },
         },
       }),
-      msg(55, 'Michael Meidan', 'Which three should we practice most?', {
+      msg(55, 'Nicholas Fischer', 'Which three should we practice most?', {
         poll: {
           question: 'Which 3 things should we practice most this week? Pick exactly 3',
           kind: 'choices',
@@ -315,23 +316,23 @@ function seed() {
           ],
         },
         votes: {
-          a: { 'sebastian-tolbert': 'Sebastian Tolbert', 'jackson-lucks': 'Jackson Lucks', 'katarina-jurasic': 'Katarina Jurasic', 'ira-kumar': 'Ira Kumar' },
-          b: { 'sebastian-tolbert': 'Sebastian Tolbert', 'katarina-jurasic': 'Katarina Jurasic' },
-          c: { 'sebastian-tolbert': 'Sebastian Tolbert', 'jackson-lucks': 'Jackson Lucks', 'ira-kumar': 'Ira Kumar', 'shrey-kumar': 'Shrey Kumar' },
-          d: { 'jackson-lucks': 'Jackson Lucks', 'shrey-kumar': 'Shrey Kumar' },
-          e: { 'katarina-jurasic': 'Katarina Jurasic', 'ira-kumar': 'Ira Kumar', 'shrey-kumar': 'Shrey Kumar' },
+          a: { 'daniel-reyes': 'Daniel Reyes', 'owen-parker': 'Owen Parker', 'emma-novak': 'Emma Novak', 'priya-mehta': 'Priya Mehta' },
+          b: { 'daniel-reyes': 'Daniel Reyes', 'emma-novak': 'Emma Novak' },
+          c: { 'daniel-reyes': 'Daniel Reyes', 'owen-parker': 'Owen Parker', 'priya-mehta': 'Priya Mehta', 'arjun-mehta': 'Arjun Mehta' },
+          d: { 'owen-parker': 'Owen Parker', 'arjun-mehta': 'Arjun Mehta' },
+          e: { 'emma-novak': 'Emma Novak', 'priya-mehta': 'Priya Mehta', 'arjun-mehta': 'Arjun Mehta' },
         },
       }),
-      msg(30, 'Cooper Mlezcko', '@Asher Mosseri can you check the auto path before practice?', {
+      msg(30, 'Leonard Brandt', '@Asher Mosseri can you check the auto path before practice?', {
         mentions: ['Asher Mosseri'],
         taskIds: [tasks[1].id],
       }),
     ],
-    assembly: [msg(60, 'Ira Kumar', 'Intake side plates are printed')],
+    assembly: [msg(60, 'Priya Mehta', 'Intake side plates are printed')],
     programming: [
       msg(
         240,
-        'Katarina Jurasic',
+        'Emma Novak',
         '## Auto plan for Saturday\n- **Left start:** score preload, park\n- *Right start:* 2 samples\n> Test both before 5pm\n-# updated after Tuesday practice',
         {
           pinned: true,
@@ -339,7 +340,7 @@ function seed() {
           pinnedAt: now - 200 * 60000,
         },
       ),
-      msg(90, 'Michael Meidan', 'Which day works for the code review?', {
+      msg(90, 'Nicholas Fischer', 'Which day works for the code review?', {
         poll: {
           question: 'Which day works for the code review?',
           multi: false,
@@ -350,11 +351,11 @@ function seed() {
           ],
         },
         votes: {
-          a: { 'katarina-jurasic': 'Katarina Jurasic' },
-          c: { 'michael-meidan': 'Michael Meidan', 'asher-mosseri': 'Asher Mosseri' },
+          a: { 'emma-novak': 'Emma Novak' },
+          c: { 'nicholas-fischer': 'Nicholas Fischer', 'asher-mosseri': 'Asher Mosseri' },
         },
       }),
-      msg(20, 'Michael Meidan', 'Odometry docs: https://gm0.org/en/latest/docs/software/concepts/odometry.html ||spoiler: it works now||', {
+      msg(20, 'Nicholas Fischer', 'Odometry docs: https://gm0.org/en/latest/docs/software/concepts/odometry.html ||spoiler: it works now||', {
         preview: {
           url: 'https://gm0.org/en/latest/docs/software/concepts/odometry.html',
           site: 'gm0.org',
@@ -363,35 +364,35 @@ function seed() {
         },
       }),
     ],
-    'dm:asher-mosseri--cooper-mlezcko': [msg(15, 'Cooper Mlezcko', 'hey, can you send me the intake CAD link?', { byUid: 'cooper' })],
-    'dm:cooper-mlezcko--sophia-bermudez': [msg(20, 'Sophia Bermudez', 'Can you take a few photos of the new intake for the portfolio?')],
+    'dm:asher-mosseri--leonard-brandt': [msg(15, 'Leonard Brandt', 'hey, can you send me the intake CAD link?', { byUid: 'leonard' })],
+    'dm:leonard-brandt--grace-molina': [msg(20, 'Grace Molina', 'Can you take a few photos of the new intake for the portfolio?')],
   };
   const dms = [
     {
-      id: 'asher-mosseri--cooper-mlezcko',
-      people: ['Asher Mosseri', 'Cooper Mlezcko'],
+      id: 'asher-mosseri--leonard-brandt',
+      people: ['Asher Mosseri', 'Leonard Brandt'],
       name: '',
-      createdBy: 'Cooper Mlezcko',
+      createdBy: 'Leonard Brandt',
       createdAt: now - 15 * 60000,
       lastAt: now - 15 * 60000,
-      lastBy: 'Cooper Mlezcko',
+      lastBy: 'Leonard Brandt',
       lastText: 'hey, can you send me the intake CAD link?',
     },
     {
-      id: 'cooper-mlezcko--sophia-bermudez',
-      people: ['Cooper Mlezcko', 'Sophia Bermudez'],
+      id: 'leonard-brandt--grace-molina',
+      people: ['Leonard Brandt', 'Grace Molina'],
       name: '',
-      createdBy: 'Sophia Bermudez',
+      createdBy: 'Grace Molina',
       createdAt: now - 20 * 60000,
       lastAt: now - 20 * 60000,
-      lastBy: 'Sophia Bermudez',
+      lastBy: 'Grace Molina',
       lastText: 'Can you take a few photos of the new intake for the portfolio?',
     },
   ];
   const profiles = [
     {
-      id: 'sebastian-tolbert',
-      name: 'Sebastian Tolbert',
+      id: 'daniel-reyes',
+      name: 'Daniel Reyes',
       status: { emoji: '🔧', text: 'at the lab' },
       decoration: 'crown',
       effect: 'sparkles',
@@ -402,8 +403,8 @@ function seed() {
       updatedAt: now,
     },
     {
-      id: 'katarina-jurasic',
-      name: 'Katarina Jurasic',
+      id: 'emma-novak',
+      name: 'Emma Novak',
       status: { emoji: '💻', text: 'tuning auto' },
       decoration: 'rainbow',
       nameStyle: { font: 'script', colors: ['#22c55e'] },
@@ -413,8 +414,8 @@ function seed() {
   ];
   const robot = {
     versions: [
-      { id: 'sample-1', name: 'v1 – original robot', notes: 'Built-in sample model', sample: 1, by: 'Shrey Kumar', at: now - 6 * day },
-      { id: 'sample-2', name: 'v2 – raised intake + claw', notes: 'Built-in sample model', sample: 2, by: 'Matthew Kuehl', at: now - day },
+      { id: 'sample-1', name: 'v1 – original robot', notes: 'Built-in sample model', sample: 1, by: 'Arjun Mehta', at: now - 6 * day },
+      { id: 'sample-2', name: 'v2 – raised intake + claw', notes: 'Built-in sample model', sample: 2, by: 'Lucas Hart', at: now - day },
     ],
     pins: [
       {
@@ -426,8 +427,8 @@ function seed() {
         taskId: tasks[0].id,
         partId: '',
         resolved: false,
-        by: 'Cooper Mlezcko',
-        byUid: 'Cooper Mlezcko',
+        by: 'Leonard Brandt',
+        byUid: 'Leonard Brandt',
         at: now - 3 * 3600000,
       },
     ],
@@ -448,7 +449,7 @@ function seed() {
     {
       id: uid(),
       type: 'announcement',
-      title: 'Announcement from Sebastian',
+      title: 'Announcement from Daniel',
       body: chat.announcements?.[0]?.text || 'Team meeting Friday',
       open: 'chat:announcements',
       at: now - 2 * 3600000,
@@ -466,7 +467,7 @@ function seed() {
     {
       id: uid(),
       type: 'mention',
-      title: 'Jackson mentioned you in #assembly',
+      title: 'Owen mentioned you in #assembly',
       body: 'Can you check the drivetrain bolts?',
       open: 'chat:assembly',
       at: now - day,
@@ -488,7 +489,9 @@ function seed() {
     activity,
     people: [],
     milestones,
-    roles: [],
+    // The roster and org chart, as seeded in Firestore (demoRoster.js).
+    roles: demoRoles(),
+    renames: { ...DEMO_RENAMED },
     parts,
     checklists,
     runs,
@@ -511,20 +514,20 @@ function seed() {
       {
         id: uid(),
         text: 'A timer for driver practice that logs the run in the Match Log when it ends.',
-        by: 'Sophia Bermudez',
+        by: 'Grace Molina',
         at: now - 26 * 3600000,
         status: 'planned',
-        votes: { 'Sophia Bermudez': true, 'Jackson Lucks': true, 'Michael Meidan': true },
+        votes: { 'Grace Molina': true, 'Owen Parker': true, 'Nicholas Fischer': true },
         reply: 'Good one. Adding it after the next competition.',
         updatedBy: 'Asher Mosseri',
       },
       {
         id: uid(),
         text: 'Dark mode for the robot viewer',
-        by: 'Jackson Lucks',
+        by: 'Owen Parker',
         at: now - 4 * 86400000,
         status: 'done',
-        votes: { 'Jackson Lucks': true },
+        votes: { 'Owen Parker': true },
         reply: 'Added in 2.2.',
         updatedBy: 'Asher Mosseri',
       },
@@ -532,7 +535,7 @@ function seed() {
   };
 }
 
-// Sample shifts: a few past ones this week and last, and Cooper at the lab now.
+// Sample shifts: a few past ones this week and last, and Leonard at the lab now.
 // Sample lab logs for the sample shifts that already ended, and #lab-log's
 // post for each of those days (the onLabLog function makes these for real).
 function demoLabLog(shifts, tasks) {
@@ -541,16 +544,16 @@ function demoLabLog(shifts, tasks) {
       'Tuned the autonomous path for the left start. It hits the backdrop 4 out of 5 times now.',
       'Planned the next two weeks with the leads and updated the milestones.',
     ],
-    'Sebastian Tolbert': ['Mounted the shooter and re-tightened the drivetrain set screws.'],
-    'Jackson Lucks': ['Labeled every wire on the Control Hub and redid the battery connector.'],
-    'Cooper Mlezcko': ['Rebuilt the drivetrain: new bearings on the left side, and it drives straight again.'],
-    'Sophia Bermudez': ['Finished the intake roller CAD and exported the plates for cutting.'],
-    'Michael Meidan': ['Started the arm pivot in CAD.'],
+    'Daniel Reyes': ['Mounted the shooter and re-tightened the drivetrain set screws.'],
+    'Owen Parker': ['Labeled every wire on the Control Hub and redid the battery connector.'],
+    'Leonard Brandt': ['Rebuilt the drivetrain: new bearings on the left side, and it drives straight again.'],
+    'Grace Molina': ['Finished the intake roller CAD and exported the plates for cutting.'],
+    'Nicholas Fischer': ['Started the arm pivot in CAD.'],
   };
   const extra = {
     'Asher Mosseri': { next: 'Try the right start, and record a video for the portfolio.' },
-    'Jackson Lucks': { blockers: 'Waiting on the new Anderson connectors to arrive.' },
-    'Cooper Mlezcko': { next: 'Check the motor temperatures after a full match run.' },
+    'Owen Parker': { blockers: 'Waiting on the new Anderson connectors to arrive.' },
+    'Leonard Brandt': { next: 'Check the motor temperatures after a full match run.' },
   };
   // Logged with taps (person|n: their nth most recent log).
   const TAPPED = {
@@ -563,21 +566,21 @@ function demoLabLog(shifts, tasks) {
       note: 'Tuned auto, tested on the robot. Left start hits the backdrop 4 out of 5 times.',
       chips: ['coding-auto', 'coding-test'],
     },
-    'Sebastian Tolbert|0': {
+    'Daniel Reyes|0': {
       areas: ['assembly', 'mechanical'],
       tasks: [['Mount the new shooter on the robot', 'progress']],
       note: 'Mounted parts on the robot, tightened / replaced screws',
       chips: ['asm-mounted', 'asm-screws'],
-      with: ['Jackson Lucks'],
+      with: ['Owen Parker'],
     },
-    'Sophia Bermudez|0': {
+    'Grace Molina|0': {
       areas: ['cad'],
       tasks: [['Finish intake roller CAD', 'done']],
       note: 'Modeled a part, exported for printing. The roller plates are ready to cut.',
       chips: ['cad-part', 'cad-print'],
-      with: ['Michael Meidan'],
+      with: ['Nicholas Fischer'],
     },
-    'Jackson Lucks|0': {
+    'Owen Parker|0': {
       areas: ['electrical', 'assembly'],
       tasks: [
         ['Cable-manage the shooter wiring', 'progress'],
@@ -585,7 +588,7 @@ function demoLabLog(shifts, tasks) {
       ],
       note: 'Wired, cable managed',
       chips: ['elec-wired', 'elec-cables'],
-      with: ['Sebastian Tolbert'],
+      with: ['Daniel Reyes'],
     },
   };
   const logs = [];
@@ -668,15 +671,15 @@ function demoShifts(now) {
     ...extra,
   });
   return [
-    s('Cooper Mlezcko', now - 1.4 * h, null, { subteam: 'Mechanical' }),
-    s('Jackson Lucks', now - 2.5 * h, 1.5, { subteam: 'Electrical' }),
+    s('Leonard Brandt', now - 1.4 * h, null, { subteam: 'Mechanical' }),
+    s('Owen Parker', now - 2.5 * h, 1.5, { subteam: 'Electrical' }),
     s('Asher Mosseri', day(1, 15), 3, { subteam: 'Programming', note: 'Tuned the autonomous path' }),
-    s('Sebastian Tolbert', day(1, 15), 2.5, { subteam: 'Assembly', note: 'Shooter mount' }),
-    s('Jackson Lucks', day(1, 16), 2),
-    s('Cooper Mlezcko', day(2, 15), 3.5, { subteam: 'Mechanical', note: 'Drivetrain rebuild' }),
-    s('Sophia Bermudez', day(3, 15), 2, { subteam: 'CAD' }),
+    s('Daniel Reyes', day(1, 15), 2.5, { subteam: 'Assembly', note: 'Shooter mount' }),
+    s('Owen Parker', day(1, 16), 2),
+    s('Leonard Brandt', day(2, 15), 3.5, { subteam: 'Mechanical', note: 'Drivetrain rebuild' }),
+    s('Grace Molina', day(3, 15), 2, { subteam: 'CAD' }),
     s('Asher Mosseri', day(8, 15), 4, { subteam: 'Team Management' }),
-    s('Michael Meidan', day(8, 15), 3, { subteam: 'CAD', autoEnded: true }),
+    s('Nicholas Fischer', day(8, 15), 3, { subteam: 'CAD', autoEnded: true }),
   ];
 }
 // Lab check-ins on the same weekday for the last three weeks, and one today
@@ -684,11 +687,11 @@ function demoShifts(now) {
 // is one button on Today; without it nobody gets a pop-up.
 const DEMO_USUAL = {
   'Asher Mosseri': { lunch: true, after: false },
-  'Cooper Mlezcko': { lunch: false, after: true },
-  'Jackson Lucks': { lunch: true, after: true },
-  'Sebastian Tolbert': { lunch: true, after: false },
-  'Sophia Bermudez': { lunch: false, after: true },
-  'Michael Meidan': { lunch: false, after: false },
+  'Leonard Brandt': { lunch: false, after: true },
+  'Owen Parker': { lunch: true, after: true },
+  'Daniel Reyes': { lunch: true, after: false },
+  'Grace Molina': { lunch: false, after: true },
+  'Nicholas Fischer': { lunch: false, after: false },
 };
 function demoCheckins(now) {
   const today = dayOf(now); // the app's "today" is the phone's day
@@ -700,15 +703,15 @@ function demoCheckins(now) {
     question: 'Who’s going to the lab today?',
     slots: ['lunch', 'after'],
     answers: answers(n, skip),
-    by: 'Sebastian Tolbert',
+    by: 'Daniel Reyes',
     at: now - n * 86400000 - 3 * 3600000,
   });
   return [ask(21), ask(14), ask(7), ask(0, ['Asher Mosseri'])];
 }
-// Jackson asking for his shift yesterday to be 30 minutes longer, so team
+// Owen asking for his shift yesterday to be 30 minutes longer, so team
 // management has one to approve.
 function demoShiftRequests(shifts, now) {
-  const s = shifts.find((x) => x.person === 'Jackson Lucks' && x.end);
+  const s = shifts.find((x) => x.person === 'Owen Parker' && x.end);
   if (!s) return [];
   return [
     {
@@ -740,7 +743,7 @@ function demoPlans() {
       end: '18:00',
       title: 'Build session',
       subteam: '',
-      people: { 'Cooper Mlezcko': 'in', 'Sebastian Tolbert': 'in' },
+      people: { 'Leonard Brandt': 'in', 'Daniel Reyes': 'in' },
     },
     {
       id: uid(),
@@ -749,7 +752,7 @@ function demoPlans() {
       end: '17:30',
       title: 'Driver practice',
       subteam: 'Programming',
-      people: { 'Jackson Lucks': 'out' },
+      people: { 'Owen Parker': 'out' },
     },
   ];
 }
@@ -792,7 +795,7 @@ function seedDemoMatches() {
     return { id: matchId(DEMO_EVENT, label), event: DEMO_EVENT, label, level: 'qual', number, time: base + offset * min, alliance, partners, opponents, source: 'typed', ...extra };
   };
   state.matches = [
-    m(2, -95, 'blue', [24601], [11115, 8565], { ours: { auto: 25, teleop: 62, endgame: 20, total: 107, by: 'Jackson Lucks', at: base - 85 * min }, result: 'win' }),
+    m(2, -95, 'blue', [24601], [11115, 8565], { ours: { auto: 25, teleop: 62, endgame: 20, total: 107, by: 'Owen Parker', at: base - 85 * min }, result: 'win' }),
     m(6, -35, 'red', [16236], [9794, 20409]),
     m(9, 22, 'red', [7244], [14270, 3491]),
     m(14, 70, 'blue', [19055], [23122, 12454]),
@@ -802,7 +805,7 @@ function seedDemoMatches() {
   state.settings = {
     ...(state.settings || {}),
     compEvent: state.settings?.compEvent || { code: DEMO_EVENT, name: 'Demo Qualifier' },
-    driveTeam: state.settings?.driveTeam || { coach: 'Asher Mosseri', drivers: ['Sebastian Tolbert', 'Jackson Lucks'], human: '' },
+    driveTeam: state.settings?.driveTeam || { coach: 'Asher Mosseri', drivers: ['Daniel Reyes', 'Owen Parker'], human: '' },
     // The practice score the "Before the event" card on Today measures against.
     runGoal: state.settings?.runGoal ?? 120,
   };
@@ -836,11 +839,11 @@ function seedDemoBatteries() {
     };
   };
   return [
-    make('1', 'red', 1, [[300, 'Jackson Lucks', 'charged'], [150, 'Jackson Lucks', 'robot', 'Q2'], [100, 'Sebastian Tolbert', 'needs'], [60, 'Jackson Lucks', 'charging'], [25, 'Jackson Lucks', 'charged']]),
-    make('2', 'blue', 2, [[400, 'Cooper Mlezcko', 'charged'], [75, 'Sebastian Tolbert', 'robot', 'Q6']]),
-    make('3', 'green', 3, [[500, 'Cooper Mlezcko', 'charged']]),
-    make('4', 'yellow', 4, [[240, 'Jackson Lucks', 'robot', 'Q1'], [190, 'Jackson Lucks', 'needs'], [45, 'Cooper Mlezcko', 'charging']]),
-    make('5', 'purple', 5, [[200, 'Sebastian Tolbert', 'needs']]),
+    make('1', 'red', 1, [[300, 'Owen Parker', 'charged'], [150, 'Owen Parker', 'robot', 'Q2'], [100, 'Daniel Reyes', 'needs'], [60, 'Owen Parker', 'charging'], [25, 'Owen Parker', 'charged']]),
+    make('2', 'blue', 2, [[400, 'Leonard Brandt', 'charged'], [75, 'Daniel Reyes', 'robot', 'Q6']]),
+    make('3', 'green', 3, [[500, 'Leonard Brandt', 'charged']]),
+    make('4', 'yellow', 4, [[240, 'Owen Parker', 'robot', 'Q1'], [190, 'Owen Parker', 'needs'], [45, 'Leonard Brandt', 'charging']]),
+    make('5', 'purple', 5, [[200, 'Daniel Reyes', 'needs']]),
     make('6', 'gray', 6, [[600, 'Asher Mosseri', 'charged'], [30, 'Asher Mosseri', 'retired']]),
   ];
 }
@@ -949,7 +952,7 @@ if (!state.joinSeeded) {
 
 // 4.0's chat list: #arcade busy with 12 new messages (one folded row),
 // channels nobody has posted in for over a week (Quiet channels), a mention
-// for Cooper, and some unread to start with (the read marks every demo
+// for Leonard, and some unread to start with (the read marks every demo
 // person shares here; the real app keeps them per person).
 if (!state.chat40Seeded) {
   const now = Date.now();
@@ -959,26 +962,26 @@ if (!state.chat40Seeded) {
     state.chat = { ...(state.chat || {}), [conv]: [...((state.chat || {})[conv] || []), ...msgs].sort((a, b) => a.at - b.at) };
   };
   add('arcade', [
-    line(95, 'Jackson Lucks', 'who’s up for checkers after practice?'),
-    line(93, 'Matthew Kuehl', 'I’m in'),
-    line(90, 'Shrey Kumar', 'me too, winner plays me'),
-    line(84, 'Katarina Jurasic', 'the jackpot is huge today 👀'),
-    line(80, 'Jackson Lucks', 'I bought 3 tickets'),
-    line(72, 'Michael Meidan', 'Parts Empire tonight? we need 4'),
-    line(70, 'Ira Kumar', 'count me in'),
-    line(66, 'Sophia Bermudez', 'same'),
-    line(52, 'Matthew Kuehl', 'gg Jackson 😤'),
-    line(50, 'Jackson Lucks', 'rematch tomorrow'),
-    line(35, 'Shrey Kumar', 'Reversi is way harder than it looks'),
-    line(12, 'Katarina Jurasic', 'starting Parts Empire in 5'),
+    line(95, 'Owen Parker', 'who’s up for checkers after practice?'),
+    line(93, 'Lucas Hart', 'I’m in'),
+    line(90, 'Arjun Mehta', 'me too, winner plays me'),
+    line(84, 'Emma Novak', 'the jackpot is huge today 👀'),
+    line(80, 'Owen Parker', 'I bought 3 tickets'),
+    line(72, 'Nicholas Fischer', 'Parts Empire tonight? we need 4'),
+    line(70, 'Priya Mehta', 'count me in'),
+    line(66, 'Grace Molina', 'same'),
+    line(52, 'Lucas Hart', 'gg Owen 😤'),
+    line(50, 'Owen Parker', 'rematch tomorrow'),
+    line(35, 'Arjun Mehta', 'Reversi is way harder than it looks'),
+    line(12, 'Emma Novak', 'starting Parts Empire in 5'),
   ]);
-  add('parts', [line(12 * 24 * 60, 'Sebastian Tolbert', 'Order list for the season is in the Parts tab')]);
-  add('cad', [line(10 * 24 * 60, 'Shrey Kumar', 'Uploaded the new intake STEP to the drive')]);
-  add('electrical', [line(15 * 24 * 60, 'Matthew Kuehl', 'Rewired the control hub, labels are on every port')]);
-  add('team-management', [line(9 * 24 * 60, 'Sebastian Tolbert', 'Budget sheet is updated through November')]);
+  add('parts', [line(12 * 24 * 60, 'Daniel Reyes', 'Order list for the season is in the Parts tab')]);
+  add('cad', [line(10 * 24 * 60, 'Arjun Mehta', 'Uploaded the new intake STEP to the drive')]);
+  add('electrical', [line(15 * 24 * 60, 'Lucas Hart', 'Rewired the control hub, labels are on every port')]);
+  add('team-management', [line(9 * 24 * 60, 'Daniel Reyes', 'Budget sheet is updated through November')]);
   add('mechanical', [
-    line(8 * 24 * 60, 'Jackson Lucks', 'Lift string replaced'),
-    line(25, 'Sophia Bermudez', '@Cooper Mlezcko can you bring the spare bearings tomorrow?', { mentions: ['Cooper Mlezcko'] }),
+    line(8 * 24 * 60, 'Owen Parker', 'Lift string replaced'),
+    line(25, 'Grace Molina', '@Leonard Brandt can you bring the spare bearings tomorrow?', { mentions: ['Leonard Brandt'] }),
   ]);
   state.chatReads = {
     ...(state.chatReads || {}),
@@ -1009,113 +1012,113 @@ if (!state.wishSeeded) {
   });
   const moved = (status, by, agoH, reason = '') => ({ status, statusBy: by, statusAt: now - agoH * h, reason });
   const servo = (state.parts || []).find((p) => /Smart Robot Servo/.test(p.name));
-  const servoWish = w('REV Smart Robot Servo', 'arm', 'Michael Meidan', 200, {
+  const servoWish = w('REV Smart Robot Servo', 'arm', 'Nicholas Fischer', 200, {
     why: 'The claw wrist needs a stronger servo than the one we have.',
     url: 'https://www.revrobotics.com/rev-41-1097/',
     price: 34,
     qty: 3,
     priority: 'need',
     subteam: 'Assembly',
-    votes: votes('Cooper Mlezcko'),
+    votes: votes('Leonard Brandt'),
     ...moved('ordered', 'Asher Mosseri', 90),
     partId: servo?.id || '',
   });
   if (servo) state.parts = state.parts.map((p) => (p.id === servo.id ? { ...p, wishId: servoWish.id } : p));
   state.wishes = [
-    w('goBILDA 5203 motor, 435 RPM', 'drivetrain', 'Jackson Lucks', 30, {
+    w('goBILDA 5203 motor, 435 RPM', 'drivetrain', 'Owen Parker', 30, {
       why: 'Faster drive for cycling to the basket. Our 312s feel slow in matches.',
       url: 'https://www.gobilda.com/5203-series-yellow-jacket-planetary-gear-motor-13-7-1-ratio-24mm-length-8mm-rex-shaft-435-rpm-3-3-5v-encoder/',
       price: 41.99,
       qty: 4,
       priority: 'need',
       subteam: 'Mechanical',
-      votes: votes('Sebastian Tolbert', 'Cooper Mlezcko', 'Michael Meidan'),
+      votes: votes('Daniel Reyes', 'Leonard Brandt', 'Nicholas Fischer'),
       ...moved('approved', 'Asher Mosseri', 6),
     }),
-    w('Mecanum wheel set, 104 mm', 'drivetrain', 'Sebastian Tolbert', 52, {
+    w('Mecanum wheel set, 104 mm', 'drivetrain', 'Daniel Reyes', 52, {
       why: 'Strafing would make lining up with the submersible so much easier.',
       url: 'gobilda.com/104mm-mecanum-wheel-set',
       price: 129.99,
       priority: 'want',
       subteam: 'Mechanical',
-      votes: votes('Jackson Lucks', 'Shrey Kumar'),
+      votes: votes('Owen Parker', 'Arjun Mehta'),
     }),
-    w('Compliant wheels for the intake (2-pack)', 'intake', 'Cooper Mlezcko', 20, {
+    w('Compliant wheels for the intake (2-pack)', 'intake', 'Leonard Brandt', 20, {
       why: 'They grab samples faster than the rubber bands and don’t snap.',
       url: 'https://www.andymark.com/products/2-in-compliant-wheels',
       price: 14.99,
       qty: 3,
       priority: 'want',
       subteam: 'Mechanical',
-      votes: votes('Jackson Lucks', 'Michael Meidan', 'Sophia Bermudez', 'Asher Mosseri'),
+      votes: votes('Owen Parker', 'Nicholas Fischer', 'Grace Molina', 'Asher Mosseri'),
     }),
     servoWish,
-    w('Viper slide kit, 2 stages', 'arm', 'Michael Meidan', 70, {
+    w('Viper slide kit, 2 stages', 'arm', 'Nicholas Fischer', 70, {
       why: 'A second lift stage so we can reach the high basket.',
       url: 'https://www.gobilda.com/viper-slide-kit/',
       price: 89.99,
       qty: 2,
       priority: 'need',
       subteam: 'Assembly',
-      votes: votes('Jackson Lucks', 'Sebastian Tolbert'),
-      ...moved('approved', 'Sebastian Tolbert', 30),
+      votes: votes('Owen Parker', 'Daniel Reyes'),
+      ...moved('approved', 'Daniel Reyes', 30),
     }),
-    w('Limelight 3A camera', 'sensors', 'Katarina Jurasic', 96, {
+    w('Limelight 3A camera', 'sensors', 'Emma Novak', 96, {
       why: 'Find samples on the field in auto without guessing.',
       url: 'https://limelightvision.io/products/limelight-3a',
       price: 199,
       priority: 'nice',
       subteam: 'Programming',
-      votes: votes('Shrey Kumar', 'Cooper Mlezcko', 'Jackson Lucks', 'Sophia Bermudez', 'Matthew Kuehl'),
+      votes: votes('Arjun Mehta', 'Leonard Brandt', 'Owen Parker', 'Grace Molina', 'Lucas Hart'),
     }),
-    w('REV Color Sensor V3', 'sensors', 'Shrey Kumar', 400, {
+    w('REV Color Sensor V3', 'sensors', 'Arjun Mehta', 400, {
       why: 'Tell red and blue samples apart in the intake.',
       url: 'https://www.revrobotics.com/rev-31-1557/',
       price: 29.99,
       qty: 2,
       priority: 'want',
       subteam: 'Programming',
-      votes: votes('Katarina Jurasic'),
+      votes: votes('Emma Novak'),
       ...moved('got', 'Asher Mosseri', 150),
     }),
-    w('Second Control Hub for testing code', 'electronics', 'Katarina Jurasic', 10, {
+    w('Second Control Hub for testing code', 'electronics', 'Emma Novak', 10, {
       why: 'Programmers can test while the robot is being rebuilt.',
       url: 'https://www.revrobotics.com/rev-31-1595/',
       price: 269.99,
       priority: 'want',
       subteam: 'Programming',
-      votes: votes('Shrey Kumar'),
+      votes: votes('Arjun Mehta'),
     }),
-    w('Two more batteries and a charger', 'electronics', 'Jackson Lucks', 120, {
+    w('Two more batteries and a charger', 'electronics', 'Owen Parker', 120, {
       why: 'We run out of charged batteries at long practices.',
       price: 49.99,
       qty: 2,
       priority: 'need',
       subteam: 'Electrical',
-      votes: votes('Cooper Mlezcko', 'Sebastian Tolbert', 'Ira Kumar'),
+      votes: votes('Leonard Brandt', 'Daniel Reyes', 'Priya Mehta'),
       ...moved('approved', 'Asher Mosseri', 48),
     }),
-    w('Ball-end hex key set', 'tools', 'Sophia Bermudez', 26, {
+    w('Ball-end hex key set', 'tools', 'Grace Molina', 26, {
       why: 'Reaching the screws behind the lift is impossible with straight keys.',
       url: 'amazon.com/dp/B0000302Z4',
       price: 18.5,
       priority: 'nice',
       subteam: 'Assembly',
     }),
-    w('Spare servo horns', 'spares', 'Cooper Mlezcko', 160, {
+    w('Spare servo horns', 'spares', 'Leonard Brandt', 160, {
       why: 'We strip them every few weeks.',
       price: 9.99,
       qty: 4,
       priority: 'want',
       ...moved('notnow', 'Asher Mosseri', 100, 'We still have 6 in the bin. Ask again before the qualifier.'),
     }),
-    w('Team hoodies with the horse logo', 'gear', 'Sophia Bermudez', 4, {
+    w('Team hoodies with the horse logo', 'gear', 'Grace Molina', 4, {
       why: 'For competitions, so judges can spot us.',
       price: 35,
       qty: 14,
       priority: 'nice',
       subteam: 'Team Management',
-      votes: votes('Cooper Mlezcko', 'Ira Kumar', 'Matthew Kuehl', 'Katarina Jurasic', 'Jackson Lucks', 'Michael Meidan'),
+      votes: votes('Leonard Brandt', 'Priya Mehta', 'Lucas Hart', 'Emma Novak', 'Owen Parker', 'Nicholas Fischer'),
     }),
   ];
   state.wishCats = null;
@@ -1142,7 +1145,7 @@ if (!state.compsSeeded) {
   state.compsSeeded = 1;
 }
 // 4.0's easier Tasks: a few more tasks so Mine shows every group (one
-// overdue, some due this week, one finished this week) for Asher and Cooper,
+// overdue, some due this week, one finished this week) for Asher and Leonard,
 // and finished work from yesterday and today for Trotbot's Done today post.
 // League Meet 2 (in 12 days) has no milestone yet, so Milestones suggests one.
 if (!state.easyTasksSeeded && Array.isArray(state.tasks)) {
@@ -1153,19 +1156,19 @@ if (!state.easyTasksSeeded && Array.isArray(state.tasks)) {
     id: uid(),
     ...newTaskDefaults({ title, ...extra }),
     createdAt: now - 4 * day,
-    createdBy: extra.createdBy || 'Sebastian Tolbert',
+    createdBy: extra.createdBy || 'Daniel Reyes',
     updatedAt: extra.completedAt || now - day,
-    updatedBy: extra.updatedBy || extra.createdBy || 'Sebastian Tolbert',
+    updatedBy: extra.updatedBy || extra.createdBy || 'Daniel Reyes',
     completedAt: extra.completedAt || null,
   });
   const added = [
     t('Charge and label all the batteries', { status: 'todo', assignees: ['Asher Mosseri'], subteam: 'Electrical', priority: 'medium', dueDate: iso(2) }),
     t('Review the portfolio drafts', { status: 'in_progress', assignees: ['Asher Mosseri'], subteam: 'Team Management', priority: 'high', dueDate: iso(5) }),
     t('Print the robot inspection checklist', { status: 'done', assignees: ['Asher Mosseri'], subteam: 'Team Management', completedAt: now - 2 * 3600000, createdBy: 'Asher Mosseri' }),
-    t('Fix the intake jam on the left side', { status: 'todo', assignees: ['Cooper Mlezcko'], subteam: 'Mechanical', priority: 'high', dueDate: iso(-2), createdBy: 'Asher Mosseri' }),
-    t('Sand the new side plates', { status: 'done', assignees: ['Cooper Mlezcko'], subteam: 'Mechanical', completedAt: now - day - 3600000, createdBy: 'Asher Mosseri' }),
-    t('Tighten the drivetrain chains', { status: 'done', assignees: ['Jackson Lucks'], subteam: 'Assembly', completedAt: now - 3 * 3600000, createdBy: 'Asher Mosseri' }),
-    t('Pack spare servos for the pit', { status: 'todo', assignees: ['Ira Kumar'], subteam: 'Assembly', dueDate: iso(9), createdBy: 'Asher Mosseri' }),
+    t('Fix the intake jam on the left side', { status: 'todo', assignees: ['Leonard Brandt'], subteam: 'Mechanical', priority: 'high', dueDate: iso(-2), createdBy: 'Asher Mosseri' }),
+    t('Sand the new side plates', { status: 'done', assignees: ['Leonard Brandt'], subteam: 'Mechanical', completedAt: now - day - 3600000, createdBy: 'Asher Mosseri' }),
+    t('Tighten the drivetrain chains', { status: 'done', assignees: ['Owen Parker'], subteam: 'Assembly', completedAt: now - 3 * 3600000, createdBy: 'Asher Mosseri' }),
+    t('Pack spare servos for the pit', { status: 'todo', assignees: ['Priya Mehta'], subteam: 'Assembly', dueDate: iso(9), createdBy: 'Asher Mosseri' }),
   ];
   state.tasks = [...state.tasks, ...added];
   state.activity = { ...(state.activity || {}) };
@@ -1212,7 +1215,7 @@ const demoFtcEvents = () => [
 ];
 
 // 3.2.8: older shifts for teammates who come now and then, so two of them
-// (Matthew, 26 days ago, and Ira, 45) are inactive: 3 weeks with no lab time
+// (Lucas, 26 days ago, and Priya, 45) are inactive: 3 weeks with no lab time
 // (functions/shared/activity.js). Not in the lab log: these are from before.
 if (!state.inactiveSeeded) {
   const now = Date.now();
@@ -1223,10 +1226,10 @@ if (!state.inactiveSeeded) {
   };
   state.shifts = [
     ...(state.shifts || []),
-    s('Katarina Jurasic', 5, 2, 'Programming'),
-    s('Shrey Kumar', 12, 2.5, 'CAD'),
-    s('Matthew Kuehl', 26, 2, 'CAD'),
-    s('Ira Kumar', 45, 1.5, 'Assembly'),
+    s('Emma Novak', 5, 2, 'Programming'),
+    s('Arjun Mehta', 12, 2.5, 'CAD'),
+    s('Lucas Hart', 26, 2, 'CAD'),
+    s('Priya Mehta', 45, 1.5, 'Assembly'),
   ];
   state.inactiveSeeded = 1;
 }
@@ -1240,8 +1243,8 @@ if (!state.channelRequestsSeeded) {
   });
   state.channelRequests = [
     ...(state.channelRequests || []),
-    sample('cr-sophia', 'Sophia Bermudez', 'prototypes', 'Early sketches and ideas before we build them', 'public', [], 3 * 3600000),
-    sample('cr-jackson', 'Jackson Lucks', 'driver-prep', 'Driver practice plans, only for the drive team', 'private', ['Cooper Mlezcko', 'Michael Meidan'], 40 * 60000),
+    sample('cr-grace', 'Grace Molina', 'prototypes', 'Early sketches and ideas before we build them', 'public', [], 3 * 3600000),
+    sample('cr-owen', 'Owen Parker', 'driver-prep', 'Driver practice plans, only for the drive team', 'private', ['Leonard Brandt', 'Nicholas Fischer'], 40 * 60000),
   ];
   state.privateChannels = state.privateChannels || [];
   state.channelRequestsSeeded = 1;
@@ -1264,7 +1267,7 @@ function seedMarket() {
   // This week's casino board (the weekly tournament): a few people's week so far.
   const mon = teamWeek(now);
   const week = (name, net, played) => ({ name, net: 0, week: { mon, net, played } });
-  state.bank = { ...(state.bank || {}), 'Jackson Lucks': week('Jackson Lucks', 180, 9), 'Sophia Bermudez': week('Sophia Bermudez', 65, 4), 'Cooper Mlezcko': week('Cooper Mlezcko', -40, 6), ...(state.bank || {}) };
+  state.bank = { ...(state.bank || {}), 'Owen Parker': week('Owen Parker', 180, 9), 'Grace Molina': week('Grace Molina', 65, 4), 'Leonard Brandt': week('Leonard Brandt', -40, 6), ...(state.bank || {}) };
   state.purchases = [];
   state.coins = state.coins || [];
   // Each seeded buy comes with a bonus that pays for it, so nobody starts the
@@ -1277,16 +1280,16 @@ function seedMarket() {
     state.purchases.push({ id, item, kind: item.split(':')[0], name, price, person, at, ...extra });
     state.coins.push({ id: `c${id}`, ...market.spendEntry(person, item, price, name, at) });
   };
-  buy('Cooper Mlezcko', 'perk:perk1', PERK_IDEAS[1].name, PERK_IDEAS[1].price, now - 3 * 3600000, { status: 'pending' });
-  buy('Jackson Lucks', 'perk:perk0', PERK_IDEAS[0].name, PERK_IDEAS[0].price, now - 2 * day, { status: 'approved', decidedBy: 'Asher Mosseri', decidedAt: now - day });
-  buy('Cooper Mlezcko', 'perk:candy-small-candy', 'Small candy', 30, now - 50 * 60000, { status: 'waiting', candy: true, emoji: '🍬' });
-  buy('Sophia Bermudez', 'perk:candy-candy-box', 'Small box of candy', 2000, now - 3 * day, { status: 'handed', candy: true, emoji: '🎁', handedBy: 'Asher Mosseri', handedAt: now - 3 * day + 3600000 });
-  buy('Sophia Bermudez', 'extra:banner', 'Shout-out on Today', 40, now - 2 * 3600000, {
+  buy('Leonard Brandt', 'perk:perk1', PERK_IDEAS[1].name, PERK_IDEAS[1].price, now - 3 * 3600000, { status: 'pending' });
+  buy('Owen Parker', 'perk:perk0', PERK_IDEAS[0].name, PERK_IDEAS[0].price, now - 2 * day, { status: 'approved', decidedBy: 'Asher Mosseri', decidedAt: now - day });
+  buy('Leonard Brandt', 'perk:candy-small-candy', 'Small candy', 30, now - 50 * 60000, { status: 'waiting', candy: true, emoji: '🍬' });
+  buy('Grace Molina', 'perk:candy-candy-box', 'Small box of candy', 2000, now - 3 * day, { status: 'handed', candy: true, emoji: '🎁', handedBy: 'Asher Mosseri', handedAt: now - 3 * day + 3600000 });
+  buy('Grace Molina', 'extra:banner', 'Shout-out on Today', 40, now - 2 * 3600000, {
     status: 'active',
     until: now + 22 * 3600000,
     text: 'Huge thanks to the CAD crew for the new intake! 🎉',
   });
-  buy('Jackson Lucks', 'extra:glow', 'Glowing messages', 25, now - 5 * 3600000, { status: 'active', until: now + 19 * 3600000 });
+  buy('Owen Parker', 'extra:glow', 'Glowing messages', 25, now - 5 * 3600000, { status: 'active', until: now + 19 * 3600000 });
   state.pets = [
     {
       id: 'asher-mosseri',
@@ -1300,8 +1303,8 @@ function seedMarket() {
       cared: 6,
     },
     {
-      id: 'jackson-lucks',
-      person: 'Jackson Lucks',
+      id: 'owen-parker',
+      person: 'Owen Parker',
       species: 'owl',
       name: 'Hoot',
       adoptedAt: now - 12 * day,
@@ -1325,8 +1328,8 @@ function seedMarket() {
   const beat = (game, level, share, ago) => ({ [level]: { score: Math.floor((beatMax(game, level) * share) / 100) * 100, at: now - ago, v: BEAT_GEN } });
   state.petGames = [
     {
-      id: 'jackson-lucks',
-      person: 'Jackson Lucks',
+      id: 'owen-parker',
+      person: 'Owen Parker',
       hop: { best: 23, at: now - day },
       rally: { 1: lap(8420, 2 * day), 2: lap(12950, 2 * day), 3: lap(19310, day) },
       // His 3.6 Pit Crew Way harder best (24) was on the old chart: it's off the board now.
@@ -1363,8 +1366,8 @@ function seedMarket() {
       putt: { normal: holes([2, 3, 2, 2, 3, 2, 3, 4, 3], day), hard: holes([2, 3, 3, 2], 3600000), impossible: holes([3], 1800000), nightmare: holes([2], 900000) },
     },
     {
-      id: 'sophia-bermudez',
-      person: 'Sophia Bermudez',
+      id: 'grace-molina',
+      person: 'Grace Molina',
       hop: { best: 31, at: now - 5 * 3600000 },
       rally: { 1: lap(7990, day) },
       // Her 3.4 Bench Warmup Easy best (10) was on an old chart: it's off the board now.
@@ -1395,8 +1398,8 @@ function seedMarket() {
       putt: { easy: holes([2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 3, 3, 3, 2, 2, 3], 2 * day), normal: holes([2, 2, 3, 2, 2, 3], day), wayharder: holes([3, 3], 3600000) },
     },
     {
-      id: 'cooper-mlezcko',
-      person: 'Cooper Mlezcko',
+      id: 'leonard-brandt',
+      person: 'Leonard Brandt',
       hop: { best: 12, at: now - 2 * day },
       rally: {},
       inf: { hop: { best: 23, ms: 31000, at: now - 2 * day }, catch: { best: 5120, ms: 101000, seed: 64, at: now - day } },
@@ -1409,9 +1412,9 @@ function seedMarket() {
     },
   ];
   const players = {
-    'Jackson Lucks': { joinedAt: now - day, best: 4200, at: now - 20 * 3600000 },
-    'Sophia Bermudez': { joinedAt: now - 20 * 3600000, best: 3100, at: now - 10 * 3600000 },
-    'Sebastian Tolbert': { joinedAt: now - 3 * 3600000, best: null, at: null },
+    'Owen Parker': { joinedAt: now - day, best: 4200, at: now - 20 * 3600000 },
+    'Grace Molina': { joinedAt: now - 20 * 3600000, best: 3100, at: now - 10 * 3600000 },
+    'Daniel Reyes': { joinedAt: now - 3 * 3600000, best: null, at: null },
   };
   state.tournaments = [
     { id: 'tour1', game: 'tetris', title: 'Friday Tetris', entry: 15, pot: 45, seed: 'demo1', better: 'high', status: 'open', opensAt: now - day, endsAt: now + 2 * day, players, winners: [], by: 'Asher Mosseri', at: now - day },
@@ -1614,10 +1617,10 @@ function seedScout() {
     source: 'api',
     rank: { rank: i + 1, wins: w, losses: l, ties: t, played: w + l + t, rp, tb1: 40 + (12 - i) * 3, tb2: 80 + (12 - i) * 5 },
     notes: number === 16236 ? 'Wide drivetrain. Cycles from the left side, good partner for a team that scores in auto.' : '',
-    notesBy: number === 16236 ? 'Cooper Mlezcko' : '',
+    notesBy: number === 16236 ? 'Leonard Brandt' : '',
     syncedAt: now - 20 * min,
   }));
-  const who = ['Cooper Mlezcko', 'Jackson Lucks', 'Sebastian Tolbert', 'Katarina Jurasic', 'Sophia Bermudez'];
+  const who = ['Leonard Brandt', 'Owen Parker', 'Daniel Reyes', 'Emma Novak', 'Grace Molina'];
   const e = (team, match, [a, tp, en, r, d], tags, note, ago, by) => ({
     id: `s${uid()}`,
     team,
@@ -1712,9 +1715,9 @@ function seedScout2() {
   const photo = (by, ago) => ({ id: uid(), path: 'scout/demo', url: DEMO_ROBOT, thumbUrl: DEMO_ROBOT, width: 160, height: 120, by, at: now - ago * min });
   const pit = (team, d, by, ago, event = DEMO_EVENT) => ({ id: `p${uid()}`, kind: 'pit', team, event, d, by, byUid: `demo-${personId(by)}`, at: now - ago * min });
   state.scoutData.push(
-    pit(24601, { drivetrain: 'Mecanum', scoresIn: ['Hive', 'Flower'], autoCapabilities: ['Leave / Park', 'Launches', 'Tips Hive'], parksAtEnd: true, endgameFlowers: true, extraNotes: 'Two-stage launcher. Very proud of their auto.', photos: [photo('Jackson Lucks', 170)] }, 'Jackson Lucks', 170),
-    pit(16236, { drivetrain: 'Tank', scoresIn: ['Hive', 'Garden'], autoCapabilities: ['Leave / Park'], parksAtEnd: true, endgameFlowers: false, extraNotes: 'Wide and heavy. Plays defense on purpose.' }, 'Cooper Mlezcko', 160),
-    pit(7244, { drivetrain: 'Mecanum', scoresIn: ['Hive'], autoCapabilities: ['Launches'], parksAtEnd: true, endgameFlowers: false, photos: [photo('Sophia Bermudez', 60 * 24 * 30)] }, 'Sophia Bermudez', 60 * 24 * 30, 'USNYNYM1'),
+    pit(24601, { drivetrain: 'Mecanum', scoresIn: ['Hive', 'Flower'], autoCapabilities: ['Leave / Park', 'Launches', 'Tips Hive'], parksAtEnd: true, endgameFlowers: true, extraNotes: 'Two-stage launcher. Very proud of their auto.', photos: [photo('Owen Parker', 170)] }, 'Owen Parker', 170),
+    pit(16236, { drivetrain: 'Tank', scoresIn: ['Hive', 'Garden'], autoCapabilities: ['Leave / Park'], parksAtEnd: true, endgameFlowers: false, extraNotes: 'Wide and heavy. Plays defense on purpose.' }, 'Leonard Brandt', 160),
+    pit(7244, { drivetrain: 'Mecanum', scoresIn: ['Hive'], autoCapabilities: ['Launches'], parksAtEnd: true, endgameFlowers: false, photos: [photo('Grace Molina', 60 * 24 * 30)] }, 'Grace Molina', 60 * 24 * 30, 'USNYNYM1'),
   );
   const imp = (srcId, team, kind, rest, ago) => ({
     id: `stallyn-scout__demo${srcId}`,
@@ -1804,17 +1807,17 @@ life.seedSamples();
 const events = demoEvents({ get: () => state, commit: () => commit(), uid });
 const petPhotos = demoPetPhotos({ get: () => state, commit: () => commit(), uid });
 events.seedSamples();
-// 3.2: one of the new pets in the park (Cooper had none). The food values are
+// 3.2: one of the new pets in the park (Leonard had none). The food values are
 // stored as of a day ago, like the other sample pets.
 if (!state.pets32Seeded) {
   const at = Date.now() - 9 * 86400000;
   const fed = Date.now() - 86400000;
-  if (!(state.pets || []).some((p) => p.person === 'Cooper Mlezcko'))
+  if (!(state.pets || []).some((p) => p.person === 'Leonard Brandt'))
     state.pets = [
       ...(state.pets || []),
       {
-        id: 'cooper-mlezcko',
-        person: 'Cooper Mlezcko',
+        id: 'leonard-brandt',
+        person: 'Leonard Brandt',
         species: 'goldendoodle',
         name: 'Waffles',
         adoptedAt: at,
@@ -1828,10 +1831,10 @@ if (!state.pets32Seeded) {
     ];
   state.pets32Seeded = 1;
 }
-// The pig: a second pet for Cooper (he asked for it), round and pink. The pig
+// The pig: a second pet for Leonard (he asked for it), round and pink. The pig
 // came with 4.0, so only once it's on for everyone.
 if (!state.pigSeeded && state.controls?.v4Live === true) {
-  const waffles = (state.pets || []).find((p) => p.person === 'Cooper Mlezcko');
+  const waffles = (state.pets || []).find((p) => p.person === 'Leonard Brandt');
   if (waffles && !waffles.extra) {
     const fed = Date.now() - 86400000;
     waffles.extra = {
@@ -2007,7 +2010,7 @@ function demoAutoShifts() {
       now,
       checkins: state.checkins || [],
       times: state.settings?.autoShiftTimes,
-      gradeOf: (n) => grades[personId(n)] || GRADE_DEFAULTS[n] || DEFAULT_GRADE,
+      gradeOf: (n) => grades[personId(n)] || DEMO_GRADES[n] || DEFAULT_GRADE,
       shifts: state.shifts || [],
       made,
     });
@@ -2453,20 +2456,20 @@ export const demoStore = {
     // ?demo=member previews the app as a regular teammate; ?demo=signin shows
     // the sign-in screen (Asher "has" a password there, everyone else makes one);
     // ?demo=pending, a new name waiting for team management to let it in;
-    // ?demo=manager, Sebastian: team management, but not the owner.
+    // ?demo=manager, Daniel: team management, but not the owner.
     const as = new URLSearchParams(location.search).get('demo');
     if (as === 'signin' && !sessionStorage.getItem('demo-signed-in')) return null;
     // Removed from the team (the preview's stand-in for the server deleting this device's sign-in).
     if (localStorage.getItem('demo-removed') === '1') return null;
     if (as === 'pending') return { name: 'Riley Chen', admin: false, via: 'password', pending: true };
-    if (as === 'manager') return { name: 'Sebastian Tolbert', admin: true, via: 'password' };
+    if (as === 'manager') return { name: 'Daniel Reyes', admin: true, via: 'password' };
     // ?demo=newapp: an old Home Screen app still signed in with the team code
-    // (Cooper, no password yet); ?demo=newapp-pw: Asher, who has one;
+    // (Leonard, no password yet); ?demo=newapp-pw: Asher, who has one;
     // ?demo=newapp-offline: the server can't be reached.
-    if (as === 'newapp' || as === 'newapp-offline') return { name: 'Cooper Mlezcko', admin: false, via: '' };
+    if (as === 'newapp' || as === 'newapp-offline') return { name: 'Leonard Brandt', admin: false, via: '' };
     if (as === 'newapp-pw') return { name: 'Asher Mosseri', admin: true, via: '' };
     const asMember = as === 'member';
-    return asMember ? { name: 'Cooper Mlezcko', admin: false, via: 'password' } : { name: 'Asher Mosseri', admin: true, via: 'password' };
+    return asMember ? { name: 'Leonard Brandt', admin: false, via: 'password' } : { name: 'Asher Mosseri', admin: true, via: 'password' };
   },
   // Says so when this device's sign-in is gone: a test sets demo-removed in
   // localStorage and sends a demo-member-check event (or reopens the app).
@@ -2513,7 +2516,7 @@ export const demoStore = {
       return { ok: true, member: { name, admin: name === 'Asher Mosseri', via: 'password' } };
     }
     if (action === 'list')
-      return { accounts: ['Asher Mosseri', 'Sebastian Tolbert', 'Cooper Mlezcko'].map((name, i) => ({ name, hasPassword: i < 2, setAt: Date.now() - 864e5, lastSignIn: Date.now() - i * 36e5 })) };
+      return { accounts: ['Asher Mosseri', 'Daniel Reyes', 'Leonard Brandt'].map((name, i) => ({ name, hasPassword: i < 2, setAt: Date.now() - 864e5, lastSignIn: Date.now() - i * 36e5 })) };
     return { ok: true };
   },
   // The demo's team code is "trotters" (functions/signin.js checks the real one).
@@ -2681,16 +2684,21 @@ export const demoStore = {
   subscribeNames(cb) {
     return listen(() => cb({ ...(state.renames || {}) }));
   },
+  // Team management besides the owner (settings/managers).
+  subscribeManagers(cb) {
+    cb({ names: [...DEMO_MANAGERS] });
+    return () => {};
+  },
   // Like the server's renamePerson (functions/renames.js): the same checks
   // (shared/team.js renameCheck), then tasks, milestones, DMs and the role follow.
   async renamePerson(oldName, newName, role, actor) {
-    const renames = { ...RENAMED, ...(state.renames || {}) };
+    const renames = { ...DEMO_RENAMED, ...(state.renames || {}) };
     const rename = (n) => {
       let x = n;
       for (let i = 0; i < 10 && renames[x] && renames[x] !== x; i++) x = renames[x];
       return x;
     };
-    const r = renameCheck({ from: oldName, to: newName, names: demoNames().map(rename), renames, rename });
+    const r = renameCheck({ from: oldName, to: newName, names: demoNames().map(rename), renames, rename, managers: [OWNER, ...DEMO_MANAGERS] });
     if (r.error) return { error: r.error };
     const swap = (list) => (list || []).map((n) => (n === r.from ? r.to : n));
     state.dms = (state.dms || []).map((d) => (d.people?.includes(r.from) ? { ...d, people: swap(d.people) } : d));
@@ -3909,7 +3917,7 @@ export const demoStore = {
   },
   // Casino reports, checked the way functions/disputes.js checks them
   // (shared/disputes.js). The owner (Asher) sees every report, everyone else
-  // (Sebastian too, ?demo=manager) their own.
+  // (Daniel too, ?demo=manager) their own.
   subscribeDisputes(actor, cb) {
     const owner = actor.admin && actor.name === REQUESTS_TO;
     return listen(() => cb((state.disputes || []).filter((x) => owner || x.by === actor.name).sort((a, b) => b.at - a.at)));
@@ -5499,9 +5507,9 @@ export const demoStore = {
       const now = Date.now();
       cb([
         ...(state.presence || []),
-        { id: 'p-seb', name: 'Sebastian Tolbert', at: now },
-        { id: 'p-cooper', name: 'Cooper Mlezcko', at: now, typing: 'general', typingAt: now + 3600000 },
-        { id: 'p-sophia', name: 'Sophia Bermudez', at: now - 60000 },
+        { id: 'p-dan', name: 'Daniel Reyes', at: now },
+        { id: 'p-leonard', name: 'Leonard Brandt', at: now, typing: 'general', typingAt: now + 3600000 },
+        { id: 'p-grace', name: 'Grace Molina', at: now - 60000 },
       ]);
     });
   },

@@ -2,7 +2,7 @@
 // (functions/petphotos.js, rules in functions/shared/petphotos.js), on the
 // demo's own data. The sticker is kept as a data URL in the demo state, so
 // it is capped at the same 400 KB the storage rules allow. Open the demo as
-// Cooper (?demo=member) to add a photo and as Asher (?demo) to answer it.
+// Leonard (?demo=member) to add a photo and as Asher (?demo) to answer it.
 import { personId } from './diff.js';
 import { teamDay } from '../../functions/shared/coins.js';
 import { MAX_BYTES, cleanBorn, decideCheck, petSlot, photoPets, pngSize, removeCheck, slotFor, submitCheck } from '../../functions/shared/petphotos.js';

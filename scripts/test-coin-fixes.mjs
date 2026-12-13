@@ -38,7 +38,7 @@ const NOW = Date.UTC(2026, 11, 10, 17);
   eq(after.recent[1], other, 'held under an old name: other lines stay');
   eq(casino.holdMoved(old, 'other').recent, old.recent, 'held under an old name: another game’s line stays held');
   // The new name's doc gets the result as a plain line (nothing held there).
-  const now = casino.bankAfter({ name: ME, net: 0, recent: [] }, ME, 100, { game: 'chess', icon: '🏁', label: 'Chess: beat Ira (won 50)', shown: 50, settles: 'g1' }, {}, NOW);
+  const now = casino.bankAfter({ name: ME, net: 0, recent: [] }, ME, 100, { game: 'chess', icon: '🏁', label: 'Chess: beat Priya (won 50)', shown: 50, settles: 'g1' }, {}, NOW);
   eq([now.net, now.recent[0].amount], [100, 50], 'the result pays under the name now');
 }
 
@@ -61,15 +61,15 @@ const NOW = Date.UTC(2026, 11, 10, 17);
 
 // Pets in battle.
 {
-  const card = (status, a, born, b = 'Ira Kumar', bornB = 9) => ({ name: 'battle', status, game: { a, b, pa: { born }, pb: { born: bornB } } });
+  const card = (status, a, born, b = 'Priya Mehta', bornB = 9) => ({ name: 'battle', status, game: { a, b, pa: { born }, pb: { born: bornB } } });
   eq(petBusy([card('playing', ME, 123)], { me: ME, born: 123 }), true, 'a pet in a battle going on is busy');
   eq(petBusy([card('open', ME, 123)], { me: ME, born: 123 }), true, 'a pet in a challenge not accepted yet is busy');
   eq(petBusy([card('done', ME, 123)], { me: ME, born: 123 }), false, 'a battle that ended frees it');
   eq(petBusy([card('playing', ME, 456)], { me: ME, born: 123 }), false, 'another pet of theirs is free');
-  eq(petBusy([card('playing', 'Ira Kumar', 7, ME, 123)], { me: ME, born: 123 }), true, 'on the accepting side too');
+  eq(petBusy([card('playing', 'Priya Mehta', 7, ME, 123)], { me: ME, born: 123 }), true, 'on the accepting side too');
   eq(petBusy([card('playing', OLD, 123)], { me: ME, born: 123, rename }), true, 'a battle started under an old name counts');
   eq(petBusy([{ name: 'duel', status: 'playing', game: { a: ME } }], { me: ME, born: 123 }), false, 'other games don’t count');
-  eq(petBusy([card('playing', ME, 123)], { me: 'Ira Kumar', born: 123 }), false, 'someone else’s pet with the same birth time is theirs');
+  eq(petBusy([card('playing', ME, 123)], { me: 'Priya Mehta', born: 123 }), false, 'someone else’s pet with the same birth time is theirs');
 }
 
 // Ad prizes.
@@ -110,14 +110,14 @@ const NOW = Date.UTC(2026, 11, 10, 17);
   eq(buyCheck('perk:snack', ctx([{ person: ME, status: 'cleared', at: NOW - 1 }])).error, undefined, 'one cleared by a coin reset doesn’t');
   eq(buyCheck('perk:snack', ctx([{ person: ME, status: 'declined', at: NOW - 1 }])).error, undefined, 'a declined one doesn’t (as before)');
   const stocked = { ...perk, limit: null, stock: 1 };
-  eq(buyCheck('perk:snack', { ...ctx([{ person: 'Ira Kumar', status: 'cleared', at: 1 }]), perk: stocked }).error, undefined, 'a cleared one is back in stock');
+  eq(buyCheck('perk:snack', { ...ctx([{ person: 'Priya Mehta', status: 'cleared', at: 1 }]), perk: stocked }).error, undefined, 'a cleared one is back in stock');
 }
 
 // A tournament sign-up under an old name.
 {
   const t = { status: 'signup', signupEnds: NOW + 60000, entrants: [OLD], pot: 20, fee: 20, n: 0 };
   eq(tourney.join(t, ME, { balance: 100, now: NOW, rename }).error, 'You’re already signed up.', 'signed up under an old name: not again');
-  eq(!!tourney.join(t, 'Ira Kumar', { balance: 100, now: NOW, rename }).t, true, 'someone else can');
+  eq(!!tourney.join(t, 'Priya Mehta', { balance: 100, now: NOW, rename }).t, true, 'someone else can');
   eq(tourney.join(t, ME, { balance: 100, now: NOW }).error, undefined, 'without names now (an old caller): as before');
 }
 

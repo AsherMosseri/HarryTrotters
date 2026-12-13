@@ -523,7 +523,7 @@ function plan(level, mode, budget = 3000) {
   ok(S.cleanScore({ game: 'jam', level: 11, value: 300 }).value === 300, 'Scores: Pet Jam as before');
 }
 {
-  const me = 'Ira Kumar';
+  const me = 'Priya Mehta';
   // An old doc (before 3.5): its bests are Normal.
   const oldDoc = { person: me, hop: { best: 20, at: 1 }, rally: { 1: { ms: 9000, at: 1 }, 2: { ms: 12000, at: 1 } } };
   const m0 = S.mergeBests(oldDoc);

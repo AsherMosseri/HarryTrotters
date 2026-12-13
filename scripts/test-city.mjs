@@ -196,7 +196,7 @@ ok(lineClear({ x: 100, y: 515 }, { x: 1300, y: 515 }), 'the main street is clear
   let spread = new Set();
   for (let i = 0; i < 40; i++) spread.add(JSON.stringify(homeFor(`p${i}:${i}`)));
   ok(spread.size > 30, `pets spread out (${spread.size} spots for 40)`);
-  const t = homeFor('Cooper:5', TODAY_AREA);
+  const t = homeFor('Leonard:5', TODAY_AREA);
   ok(t.x >= TODAY_AREA.x - 10 && t.x <= TODAY_AREA.x + TODAY_AREA.w + 10 && t.y >= TODAY_AREA.y - 10 && t.y <= TODAY_AREA.y + TODAY_AREA.h + 10, 'on the Today card, pets stand in the strip it shows');
   const w = newWanderer('Jordan:9');
   let moved = 0;

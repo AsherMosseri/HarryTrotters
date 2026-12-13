@@ -24,7 +24,7 @@ const first = (n) => String(n || '').split(' ')[0];
 // With commas (1,234 🪙): requests always show the exact amount.
 export const coinText = (n) => `${coinsText(n)} 🪙`;
 
-// What the card and notifications say: "asks Cooper for 25 🪙: for pizza".
+// What the card and notifications say: "asks Leonard for 25 🪙: for pizza".
 export const askLine = (p) => `asks ${first(p.to)} for ${coinText(p.amount)}${p.reason ? `: ${p.reason}` : ''}`;
 
 // A reason as it's saved: one line, trimmed, at most REASON_MAX characters.
@@ -34,13 +34,13 @@ export const cleanReason = (s) =>
     .trim()
     .slice(0, REASON_MAX);
 
-// "@Cooper Mlezcko 25 for pizza" -> { them, known, amount, reason }. The
+// "@Leonard Brandt 25 for pizza" -> { them, known, amount, reason }. The
 // first whole word that looks like a number is the amount; the words before it
 // name the person and the words after it are the reason. amount is a number
 // when the word is a whole amount ("25", "2k", "1,000"; amount.js), NaN when
 // it looks like one but isn't ("2.5", "-3", "1.2345k"), null when there's
 // none. ambiguous: names that fit a first
-// name or the start of one ("@Ira" when there are two Iras).
+// name or the start of one ("@Priya" when there are two Iras).
 export function parseAsk(text, roster = []) {
   const words = String(text || '')
     .trim()
@@ -71,7 +71,7 @@ export function parseAsk(text, roster = []) {
 // Returns { error, body? } or { pub }: what the card and the request doc hold.
 // rules: the coin rules of the person asking (the coins come to them).
 export function startAsk({ me, to, amount, reason = '', roster = [], active = false, rules = RULES_V4, now = Date.now() }) {
-  const usage = 'Try: /request @Cooper 25 for pizza';
+  const usage = 'Try: /request @Leonard 25 for pizza';
   if (!to) return { error: 'Ask who?', body: usage };
   if (String(to).toLowerCase() === BOT.toLowerCase()) return { error: 'Trotbot doesn’t carry coins.', body: 'Ask a teammate.' };
   if (to === me) return { error: 'That’s you.', body: 'Your coins are already yours.' };

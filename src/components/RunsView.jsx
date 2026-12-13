@@ -352,7 +352,7 @@ function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
   );
 }
 
-// A run's drive team in the table: "D Seb · O Jackson · C Asher". Older runs
+// A run's drive team in the table: "D Dan · O Owen · C Asher". Older runs
 // that only listed drivers show those.
 function DriveTeam({ run }) {
   const roles = rolesOf(run);

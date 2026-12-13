@@ -28,7 +28,7 @@ const D = 24 * H;
 // Noon in New York on a fixed day (EST, UTC-5): 2026-11-06T17:00Z.
 const NOW = Date.parse('2026-11-06T17:00:00Z');
 const shift = (person, start, hours = 2) => ({ person, start, end: hours == null ? null : start + hours * H });
-const A = 'Ira Kumar';
+const A = 'Priya Mehta';
 
 eq(INACTIVE_DAYS, 21, 'three weeks');
 
@@ -67,7 +67,7 @@ eq(activityOf(A, { shifts: [shift(A, NOW - 30 * D)], override: { mode: 'active',
 eq(activityOf(A, { override: { mode: 'active' }, now: NOW }).inactive, false, 'kept active: never came, still active');
 eq(activityOf(A, { shifts: [shift(A, NOW - 30 * D)], override: { mode: 'bogus' }, now: NOW }).why, 'auto', 'an unknown mode is ignored');
 eq(activityOf('Asher Mosseri', { override: { mode: 'inactive', at: NOW }, now: NOW }).inactive, false, 'team management are never inactive');
-eq(activityOf('Sebastian Tolbert', { now: NOW }).inactive, false, 'team management: never, even with no shifts');
+eq(activityOf('Daniel Reyes', { now: NOW, managers: ['Asher Mosseri', 'Daniel Reyes'] }).inactive, false, 'team management: never, even with no shifts');
 
 // ---------- the team's day (New York), not the phone's ----------
 // Last shift ended 11:30 PM New York on Oct 16 (03:30Z Oct 17). Inactive from
@@ -89,11 +89,11 @@ eq(activityOf(A, { shifts: beforeDst, now: Date.parse('2026-11-06T04:59:00Z') })
 eq(activityOf(A, { shifts: beforeDst, now: Date.parse('2026-11-06T05:00:00Z') }).inactive, true, 'midnight New York Nov 6: 21 days');
 
 // ---------- overrides by name ----------
-const overrides = { 'ira-kumar': off, 'old-name': { name: 'Old Name', mode: 'active', at: 1 } };
+const overrides = { 'priya-mehta': off, 'old-name': { name: 'Old Name', mode: 'active', at: 1 } };
 eq(overrideOf(A, overrides)?.mode, 'inactive', 'found by person id');
 eq(overrideOf('New Name', overrides, (n) => (n === 'Old Name' ? 'New Name' : n))?.mode, 'active', 'found through a rename');
 eq(overrideOf(A, null), null, 'no overrides');
-eq(overrideOf(A, { 'ira-kumar': { mode: 'nope' } }), null, 'a broken entry is ignored');
+eq(overrideOf(A, { 'priya-mehta': { mode: 'nope' } }), null, 'a broken entry is ignored');
 eq(overrideEntry(A, 'inactive', 'Asher Mosseri', 5), { name: A, mode: 'inactive', at: 5, by: 'Asher Mosseri' }, 'the entry saved');
 eq(overrideEntry(A, '', 'Asher Mosseri'), null, 'clear: nothing saved');
 
@@ -104,25 +104,25 @@ const joined = joinedByName(
     { name: A, joinedAt: NOW - 30 * D },
     { name: 'Old Name', joinedAt: NOW - 2 * D },
   ],
-  [{ name: 'Shrey Kumar', addedAt: NOW - D }, { name: 'Gone', addedAt: NOW, removed: true }],
+  [{ name: 'Arjun Mehta', addedAt: NOW - D }, { name: 'Gone', addedAt: NOW, removed: true }],
   (n) => (n === 'Old Name' ? 'New Name' : n),
 );
 eq(joined.get(A), NOW - 30 * D, 'the earliest device');
 eq(joined.get('New Name'), NOW - 2 * D, 'under the current name');
-eq(joined.get('Shrey Kumar'), NOW - D, 'added on the Roster');
+eq(joined.get('Arjun Mehta'), NOW - D, 'added on the Roster');
 eq(joined.has('Gone'), false, 'removed people don’t count');
 
 // ---------- the whole team ----------
-const team = teamActivity(['Asher Mosseri', A, 'Shrey Kumar', 'New Name', 'Cooper Mlezcko'], {
-  shifts: [shift('Old Name', NOW - 40 * D), shift('Cooper Mlezcko', NOW - D), shift(A, NOW - 25 * D)],
-  people: [{ name: 'Shrey Kumar', joinedAt: NOW - 4 * D }],
-  overrides: { 'cooper-mlezcko': { name: 'Cooper Mlezcko', mode: 'inactive', at: NOW - 2 * D } },
+const team = teamActivity(['Asher Mosseri', A, 'Arjun Mehta', 'New Name', 'Leonard Brandt'], {
+  shifts: [shift('Old Name', NOW - 40 * D), shift('Leonard Brandt', NOW - D), shift(A, NOW - 25 * D)],
+  people: [{ name: 'Arjun Mehta', joinedAt: NOW - 4 * D }],
+  overrides: { 'leonard-brandt': { name: 'Leonard Brandt', mode: 'inactive', at: NOW - 2 * D } },
   rename: (n) => (n === 'Old Name' ? 'New Name' : n),
   now: NOW,
 });
-eq([...inactiveSet(team)].sort(), [A, 'New Name'], 'the team: Ira (25 days) and New Name (renamed, 40 days)');
-eq(team.get('Cooper Mlezcko').inactive, false, 'Cooper clocked in after being marked');
-eq(team.get('Shrey Kumar').inactive, false, 'Shrey joined 4 days ago');
+eq([...inactiveSet(team)].sort(), [A, 'New Name'].sort(), 'the team: Priya (25 days) and New Name (renamed, 40 days)');
+eq(team.get('Leonard Brandt').inactive, false, 'Leonard clocked in after being marked');
+eq(team.get('Arjun Mehta').inactive, false, 'Arjun joined 4 days ago');
 eq(team.get('New Name').lastAt, NOW - 40 * D + 2 * H, 'old-name shifts count for the new name');
 
 // ---------- words ----------

@@ -352,7 +352,8 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
   const [editing, setEditing] = useState(null);
   const today = todayISO();
 
-  // Starting roles, keyed by each person's current name.
+  // The code's starting org chart and grades, keyed by current names: only for
+  // someone with no roles doc, until the seed has run.
   const defaults = useMemo(() => Object.fromEntries(Object.entries(ORG_DEFAULTS).map(([k, v]) => [rename(k), v])), [rename]);
   const grades = useMemo(() => Object.fromEntries(Object.entries(GRADE_DEFAULTS).map(([k, v]) => [rename(k), v])), [rename]);
 

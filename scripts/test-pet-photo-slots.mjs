@@ -15,17 +15,17 @@ const check = (c, m) => {
 };
 
 check(cleanBorn('12') === 12 && cleanBorn(0) === 0 && cleanBorn(-3) === 0 && cleanBorn(1.5) === 0 && cleanBorn('x') === 0 && cleanBorn(2 ** 60) === 0, 'cleanBorn takes only a safe whole number above 0');
-check(petSlot('ira', 0) === 'ira' && petSlot('ira', 5) === 'ira--5', 'petSlot: the first pet is the person id, others id--born');
-check(slotFor('ira') === 'ira', 'no pet given: the first pet’s slot (as before)');
-check(slotFor('ira', { born: 5, lead: true }) === 'ira', 'the first pet uses the person’s slot');
-check(slotFor('ira', { born: 7, lead: false }) === 'ira--7', 'another pet gets its own slot');
-check(slotFor('ira', { born: 7, lead: true, ownExists: true }) === 'ira--7', 'a pet that already has its own slot keeps it after becoming first');
+check(petSlot('priya', 0) === 'priya' && petSlot('priya', 5) === 'priya--5', 'petSlot: the first pet is the person id, others id--born');
+check(slotFor('priya') === 'priya', 'no pet given: the first pet’s slot (as before)');
+check(slotFor('priya', { born: 5, lead: true }) === 'priya', 'the first pet uses the person’s slot');
+check(slotFor('priya', { born: 7, lead: false }) === 'priya--7', 'another pet gets its own slot');
+check(slotFor('priya', { born: 7, lead: true, ownExists: true }) === 'priya--7', 'a pet that already has its own slot keeps it after becoming first');
 check(/^[\w-]{1,80}$/.test(slotFor('asher-mosseri', { born: Date.now(), lead: false })), 'slot ids pass the server’s id check for photoDecide');
 
 const file = { url: 'u', path: 'petphotos/a/b.png', w: 100, h: 100 };
-const sub = submitCheck({ caption: 'Mochi' }, { me: 'Ira', off: false, mine: null, file, day: '2026-12-11', now: 1, pet: 7 });
+const sub = submitCheck({ caption: 'Mochi' }, { me: 'Priya', off: false, mine: null, file, day: '2026-12-11', now: 1, pet: 7 });
 check(sub.request?.pet === 7, 'a pet’s photo request says which pet');
-const lead = submitCheck({}, { me: 'Ira', off: false, mine: null, file, day: '2026-12-11', now: 1 });
+const lead = submitCheck({}, { me: 'Priya', off: false, mine: null, file, day: '2026-12-11', now: 1 });
 check(lead.request && !('pet' in lead.request), 'the first pet’s request has no pet field (as before)');
 const appr = decideCheck({ decision: 'approve' }, { request: sub.request, live: null, me: 'Asher', now: 2 });
 check(appr.live?.pet === 7, 'approving keeps which pet it is for');
@@ -35,13 +35,13 @@ const down = decideCheck({ decision: 'remove', note: 'blurry' }, { request: appr
 check(down.live === null && down.request.pet === 7, 'taking it down keeps the pet on the record');
 const dec = decideCheck({ decision: 'decline' }, { request: sub.request, live: null, me: 'Asher', now: 3 });
 check(dec.request.pet === 7 && dec.request.status === 'declined', 'declining keeps the pet');
-const rem = removeCheck({ request: appr.request, live: appr.live, me: 'Ira' });
+const rem = removeCheck({ request: appr.request, live: appr.live, me: 'Priya' });
 check(rem.request.pet === 7 && rem.request.status === 'removed', 'removing your own keeps the pet on the record');
 // The daily limit is per slot (each pet's doc counts its own tries).
 let mine = null;
-for (let i = 0; i < 3; i++) mine = submitCheck({}, { me: 'Ira', off: false, mine, file, day: 'd', now: i, pet: 7 }).request;
-check(!!submitCheck({}, { me: 'Ira', off: false, mine, file, day: 'd', now: 9, pet: 7 }).note, 'three photos a day for one pet');
-check(!submitCheck({}, { me: 'Ira', off: false, mine: null, file, day: 'd', now: 9, pet: 8 }).note, 'another pet still has its own three');
+for (let i = 0; i < 3; i++) mine = submitCheck({}, { me: 'Priya', off: false, mine, file, day: 'd', now: i, pet: 7 }).request;
+check(!!submitCheck({}, { me: 'Priya', off: false, mine, file, day: 'd', now: 9, pet: 7 }).note, 'three photos a day for one pet');
+check(!submitCheck({}, { me: 'Priya', off: false, mine: null, file, day: 'd', now: 9, pet: 8 }).note, 'another pet still has its own three');
 
 
 // The second pet on screen is the second pet to the server too (Kasha: "I

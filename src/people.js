@@ -1,5 +1,7 @@
-// Each person's org-chart info (title, subteams, responsibilities): what team
-// management saved on the Team tab, else the defaults in config.js.
+// Each person's org-chart info (title, subteams, responsibilities, grade):
+// their roles doc (saved on the Team tab; the seed copied the old built-in
+// org chart and grades there), else the code's starting lists (only until
+// the seed has run; never in the demo, which has its own roles docs).
 import { DEFAULT_GRADE, GRADE_DEFAULTS, ORG_DEFAULTS, SUBTEAM_COLORS } from './config.js';
 import { personId } from './data/diff.js';
 import { pollTally } from '../functions/shared/polls.js';

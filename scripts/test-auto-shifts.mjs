@@ -62,20 +62,20 @@ eq(yesText('lunch', 11), 'Yes starts your shift at 12:50', 'what Yes means (high
 eq(yesText('after', 11), 'Yes starts your shift at 3:35', 'what Yes means (after school)');
 
 // ---------- who gets one ----------
-const grades = { 'Cooper Mlezcko': 8, 'Jackson Lucks': 10, 'Asher Mosseri': 11 };
+const grades = { 'Leonard Brandt': 8, 'Owen Parker': 10, 'Asher Mosseri': 11 };
 const gradeOf = (n) => grades[n] ?? null;
 const checkin = (answers, extra = {}) => ({ id: 'c1', date: day, slots: ['lunch', 'after'], answers, ...extra });
 const yesBoth = { lunch: true, after: true };
-const base = { day, gradeOf, checkins: [checkin({ 'Cooper Mlezcko': yesBoth, 'Jackson Lucks': yesBoth, 'Sophia Bermudez': { lunch: false, after: false } })] };
+const base = { day, gradeOf, checkins: [checkin({ 'Leonard Brandt': yesBoth, 'Owen Parker': yesBoth, 'Grace Molina': { lunch: false, after: false } })] };
 
 eq(planAutoShifts({ ...base, now: ny('11:49') }).length, 0, 'nothing before any start');
 let p = planAutoShifts({ ...base, now: ny('11:50') });
-eq(p.map((x) => [x.person, x.slot, x.window]), [['Cooper Mlezcko', 'lunch', 'ms']], 'at 11:50: only the middle schooler');
+eq(p.map((x) => [x.person, x.slot, x.window]), [['Leonard Brandt', 'lunch', 'ms']], 'at 11:50: only the middle schooler');
 eq(p[0].start, ny('11:50'), 'starts at the time’s start');
-eq(p[0].id, autoShiftId(day, 'lunch', 'Cooper Mlezcko'), 'the same id for the same person, day and time');
-eq(p[0].id, 'auto-2026-12-14-lunch-cooper-mlezcko', 'id spelled out');
+eq(p[0].id, autoShiftId(day, 'lunch', 'Leonard Brandt'), 'the same id for the same person, day and time');
+eq(p[0].id, 'auto-2026-12-14-lunch-leonard-brandt', 'id spelled out');
 p = planAutoShifts({ ...base, now: ny('12:52') });
-eq(p.map((x) => x.person), ['Jackson Lucks'], 'at 12:52: middle school lunch is over, high school lunch is on');
+eq(p.map((x) => x.person), ['Owen Parker'], 'at 12:52: middle school lunch is over, high school lunch is on');
 p = planAutoShifts({ ...base, now: ny('12:20') });
 eq(p[0].start, ny('11:50'), 'made late (the sweep ran late), still starts at 11:50, not when it ran');
 eq(planAutoShifts({ ...base, now: ny('12:35') }).length, 0, 'at the end (12:35): too late for middle school lunch, before high school');
@@ -93,32 +93,32 @@ eq(planAutoShifts({ ...base, now: ny('12:00'), made: new Set([first[0].id]) }).l
 
 // ---------- skips ----------
 const only = (answers, extra, now = ny('12:00')) => planAutoShifts({ day, gradeOf, now, checkins: [checkin(answers, extra)] });
-eq(only({ 'Cooper Mlezcko': { lunch: false, after: true } }).length, 0, 'No for lunch: no lunch shift');
-eq(only({ 'Cooper Mlezcko': { after: true } }).length, 0, 'no answer for lunch: none');
-eq(only({ 'Cooper Mlezcko': { lunch: 'yes' } }).length, 0, 'only a real true counts');
-eq(only({ 'Cooper Mlezcko': yesBoth }, { off: { lunch: 'Teacher meeting' } }).length, 0, 'lunch marked not available: none');
-eq(only({ 'Cooper Mlezcko': yesBoth }, { off: { lunch: '' } }).length, 0, 'not available with no reason: none');
-eq(only({ 'Cooper Mlezcko': yesBoth }, { slots: ['after'] }).length, 0, 'lunch not asked on this check-in: none');
-eq(only({ 'Cooper Mlezcko': yesBoth }, { date: '2026-12-13' }).length, 0, 'yesterday’s check-in: none');
+eq(only({ 'Leonard Brandt': { lunch: false, after: true } }).length, 0, 'No for lunch: no lunch shift');
+eq(only({ 'Leonard Brandt': { after: true } }).length, 0, 'no answer for lunch: none');
+eq(only({ 'Leonard Brandt': { lunch: 'yes' } }).length, 0, 'only a real true counts');
+eq(only({ 'Leonard Brandt': yesBoth }, { off: { lunch: 'Teacher meeting' } }).length, 0, 'lunch marked not available: none');
+eq(only({ 'Leonard Brandt': yesBoth }, { off: { lunch: '' } }).length, 0, 'not available with no reason: none');
+eq(only({ 'Leonard Brandt': yesBoth }, { slots: ['after'] }).length, 0, 'lunch not asked on this check-in: none');
+eq(only({ 'Leonard Brandt': yesBoth }, { date: '2026-12-13' }).length, 0, 'yesterday’s check-in: none');
 eq(planAutoShifts({ day, gradeOf, now: ny('12:00'), checkins: [] }).length, 0, 'no check-in that day: none');
 // Clocked in by hand already.
-const byHand = [{ id: 'h1', person: 'Cooper Mlezcko', start: ny('11:30'), end: null }];
+const byHand = [{ id: 'h1', person: 'Leonard Brandt', start: ny('11:30'), end: null }];
 eq(planAutoShifts({ ...base, now: ny('12:00'), shifts: byHand }).length, 0, 'clocked in by hand (running): none');
-const earlier = [{ id: 'h2', person: 'Cooper Mlezcko', start: ny('11:45'), end: ny('11:55') }];
+const earlier = [{ id: 'h2', person: 'Leonard Brandt', start: ny('11:45'), end: ny('11:55') }];
 eq(planAutoShifts({ ...base, now: ny('12:00'), shifts: earlier }).length, 0, 'a shift overlapping the time: none');
-const morning = [{ id: 'h3', person: 'Cooper Mlezcko', start: ny('07:00'), end: ny('08:00') }];
+const morning = [{ id: 'h3', person: 'Leonard Brandt', start: ny('07:00'), end: ny('08:00') }];
 eq(planAutoShifts({ ...base, now: ny('12:00'), shifts: morning }).length, 1, 'a morning shift that ended: still gets the lunch one');
-const someoneElse = [{ id: 'h4', person: 'Jackson Lucks', start: ny('11:00'), end: null }];
+const someoneElse = [{ id: 'h4', person: 'Owen Parker', start: ny('11:00'), end: null }];
 eq(planAutoShifts({ ...base, now: ny('12:00'), shifts: someoneElse }).length, 1, 'someone else on shift doesn’t matter');
 
 // Renames: an answer under an old name is the person's.
-const rename = (n) => (n === 'Coop M' ? 'Cooper Mlezcko' : n);
-eq(answersOf({ answers: { 'Coop M': { lunch: true } } }, rename).get('Cooper Mlezcko'), { lunch: true }, 'old name maps to the current one');
-eq(answersOf({ answers: { 'Coop M': { lunch: true }, 'Cooper Mlezcko': { lunch: false } } }, rename).get('Cooper Mlezcko'), { lunch: false }, 'the answer under the current name wins');
-eq(planAutoShifts({ day, gradeOf, rename, now: ny('12:00'), checkins: [checkin({ 'Coop M': yesBoth, 'Cooper Mlezcko': { lunch: false } })] }).length, 0, '…and a No under the current name means no shift');
+const rename = (n) => (n === 'Leo M' ? 'Leonard Brandt' : n);
+eq(answersOf({ answers: { 'Leo M': { lunch: true } } }, rename).get('Leonard Brandt'), { lunch: true }, 'old name maps to the current one');
+eq(answersOf({ answers: { 'Leo M': { lunch: true }, 'Leonard Brandt': { lunch: false } } }, rename).get('Leonard Brandt'), { lunch: false }, 'the answer under the current name wins');
+eq(planAutoShifts({ day, gradeOf, rename, now: ny('12:00'), checkins: [checkin({ 'Leo M': yesBoth, 'Leonard Brandt': { lunch: false } })] }).length, 0, '…and a No under the current name means no shift');
 // Two check-ins the same day: still one shift.
 eq(
-  planAutoShifts({ day, gradeOf, now: ny('12:00'), checkins: [checkin({ 'Cooper Mlezcko': yesBoth }), { ...checkin({ 'Cooper Mlezcko': yesBoth }), id: 'c2' }] }).length,
+  planAutoShifts({ day, gradeOf, now: ny('12:00'), checkins: [checkin({ 'Leonard Brandt': yesBoth }), { ...checkin({ 'Leonard Brandt': yesBoth }), id: 'c2' }] }).length,
   1,
   'two check-ins that day: one shift',
 );
@@ -129,7 +129,7 @@ eq([doc.start, doc.end, doc.plannedEnd, doc.latestEnd, doc.auto, doc.window], [n
 eq(doc.latestEnd - doc.plannedEnd, STAY_LATER_MIN * MIN, 'latest end is 20 minutes past the time’s end');
 
 // ---------- ending ----------
-const running = { id: 'a1', person: 'Cooper Mlezcko', start: ny('11:50'), end: null, auto: 'lunch', plannedEnd: ny('12:35'), latestEnd: ny('12:55') };
+const running = { id: 'a1', person: 'Leonard Brandt', start: ny('11:50'), end: null, auto: 'lunch', plannedEnd: ny('12:35'), latestEnd: ny('12:55') };
 eq(autoEnds([running], ny('12:34')), [], 'not before the planned end');
 eq(autoEnds([running], ny('12:35')), [{ id: 'a1', end: ny('12:35') }], 'at the planned end');
 eq(autoEnds([running], ny('12:40')), [{ id: 'a1', end: ny('12:35') }], 'a late sweep still ends it at the planned end');

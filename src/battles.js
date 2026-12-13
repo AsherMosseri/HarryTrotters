@@ -10,7 +10,7 @@ export function onAskBattle(fn) {
   return () => listeners.delete(fn);
 }
 
-// The words for the play function: "/battle @Ira Harrison 50" plus which two
+// The words for the play function: "/battle @Priya Harrison 50" plus which two
 // pets (born: when each came to its owner), so the server battles exactly them.
 export function battleArgs({ owner, born, mine, bet }) {
   const amount = String(bet ?? '').trim();

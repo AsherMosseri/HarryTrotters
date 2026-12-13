@@ -39,21 +39,21 @@ ok(make({ prize: 'a'.repeat(500) }).prize.length === T.LIMITS.prize, 'prize text
 
 // ---- signing up ----
 let t = t0;
-let r = T.join(t, 'Cooper', { balance: 50, now });
-ok(!r.error, 'Cooper signs up');
-eq(r.money, [{ name: 'Cooper', delta: -10, entry: null }], 'the fee is taken');
+let r = T.join(t, 'Leonard', { balance: 50, now });
+ok(!r.error, 'Leonard signs up');
+eq(r.money, [{ name: 'Leonard', delta: -10, entry: null }], 'the fee is taken');
 t = r.t;
 eq(t.pot, 10, 'the pot has it');
-ok(T.join(t, 'Cooper', { balance: 50, now }).error, 'no signing up twice');
+ok(T.join(t, 'Leonard', { balance: 50, now }).error, 'no signing up twice');
 ok(T.join(t, 'Trotbot', { balance: 50, now }).error, 'Trotbot never plays');
 ok(T.join(t, 'Maya', { balance: 5, now }).error, 'not enough coins for the fee');
 ok(T.join(t, 'Maya', { balance: 50, now: now + 3 * H }).error, 'not after sign-up closes');
-r = T.leave(t, 'Cooper');
-eq(r.money.map((x) => [x.name, x.delta, x.entry.shown]), [['Cooper', 10, 0]], 'leaving gives the fee back');
+r = T.leave(t, 'Leonard');
+eq(r.money.map((x) => [x.name, x.delta, x.entry.shown]), [['Leonard', 10, 0]], 'leaving gives the fee back');
 eq([r.t.pot, r.t.entrants.length], [0, 0], 'and takes them off');
-ok(T.leave(r.t, 'Cooper').error, 'can’t leave twice');
+ok(T.leave(r.t, 'Leonard').error, 'can’t leave twice');
 const free = make({ fee: 0 });
-eq(T.join(free, 'Cooper', { balance: 0, now }).money, [], 'no fee: no coins move');
+eq(T.join(free, 'Leonard', { balance: 0, now }).money, [], 'no fee: no coins move');
 
 // ---- the bracket ----
 eq([T.bracketSize(2), T.bracketSize(3), T.bracketSize(5), T.bracketSize(8), T.bracketSize(9)], [2, 4, 8, 8, 16], 'bracket sizes');

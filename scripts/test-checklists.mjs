@@ -47,10 +47,10 @@ eq(C.planMove(L2, 'nope', '', 0), {}, 'moving a missing item does nothing');
 eq(C.groupsOf(apply(L2, C.planMove(L2, 'd', '', 99))).map((g) => g.items.map((i) => i.id).join('')), ['zd', 'c', 'ba'], 'an index past the end clamps');
 
 // ---------- across lists ----------
-const src = list([it('a', 0, { done: true, doneBy: 'Mia Chen', doneAt: 5, who: 'Ira Kumar', assignedAt: 9, note: 'n', photo: { path: 'p' } }), it('b', 1)]);
+const src = list([it('a', 0, { done: true, doneBy: 'Mia Chen', doneAt: 5, who: 'Priya Mehta', assignedAt: 9, note: 'n', photo: { path: 'p' } }), it('b', 1)]);
 const dst = { id: 'D', title: 'Other', items: { x: it('x', 0), y: it('y', 1, { section: 's' }) }, sections: { s: { id: 's', title: 'S', order: 0 } } };
 const cm = C.planCrossMove(dst, src.items.a, 's', 0);
-eq([cm.item.done, cm.item.doneBy, cm.item.who, cm.item.assignedAt, cm.item.note, cm.item.photo?.path, cm.item.section], [true, 'Mia Chen', 'Ira Kumar', 9, 'n', 'p', 's'], 'a moved item keeps its tick, person, note and photo, and takes the target section');
+eq([cm.item.done, cm.item.doneBy, cm.item.who, cm.item.assignedAt, cm.item.note, cm.item.photo?.path, cm.item.section], [true, 'Mia Chen', 'Priya Mehta', 9, 'n', 'p', 's'], 'a moved item keeps its tick, person, note and photo, and takes the target section');
 const D2 = apply(dst, { ...cm.fields, 'items.a': cm.item });
 eq(C.groupsOf(D2).map((g) => g.items.map((i) => i.id).join('')), ['x', 'ay'], 'it lands where it was dropped');
 eq(Object.keys(cm.fields).some((k) => k.startsWith('items.a.')), false, 'the moved item is written whole, not as field paths');
@@ -88,10 +88,10 @@ eq([dup.autoReset, dup.lastReset, dup.order], ['daily', undefined, undefined], '
 eq(Object.values(dup.items).find((i) => i.text === 'A').note, 'keep me', 'notes are kept');
 
 // ---------- runs ----------
-const R = list([it('a', 0, { done: true, doneBy: 'Mia Chen', doneAt: 100, section: 'e' }), it('b', 1), it('c', 2, { done: true, doneBy: 'Ira Kumar', doneAt: 200 })], { e: { id: 'e', title: 'Electrical', order: 0 } });
+const R = list([it('a', 0, { done: true, doneBy: 'Mia Chen', doneAt: 100, section: 'e' }), it('b', 1), it('c', 2, { done: true, doneBy: 'Priya Mehta', doneAt: 200 })], { e: { id: 'e', title: 'Electrical', order: 0 } });
 const run = C.runRecord(R, { by: 'Asher Mosseri', at: 999 });
 eq([run.total, run.done, run.reason, run.by, run.at], [3, 2, 'manual', 'Asher Mosseri', 999], 'a run counts done of total');
-eq(run.items.map((i) => [i.text, i.section, i.done, i.by, i.at]), [['B', '', false, '', 0], ['C', '', true, 'Ira Kumar', 200], ['A', 'Electrical', true, 'Mia Chen', 100]], 'who ticked each item when, in the order shown');
+eq(run.items.map((i) => [i.text, i.section, i.done, i.by, i.at]), [['B', '', false, '', 0], ['C', '', true, 'Priya Mehta', 200], ['A', 'Electrical', true, 'Mia Chen', 100]], 'who ticked each item when, in the order shown');
 const unf = C.uncheckFields(Object.values(R.items));
 eq(Object.keys(unf).length, 8, 'uncheck writes only the ticked items');
 eq(C.shownItems(apply(R, unf)).filter((i) => i.done).length, 0, 'and unticks them');
@@ -135,9 +135,9 @@ eq(C.dayRunId('2026-11-05'), 'day-2026-11-05', 'day run id');
 // ---------- assignments ----------
 const before = { items: { a: it('a', 0, { who: 'Mia Chen', assignedAt: 5 }), b: it('b', 1) } };
 eq(C.newAssignees(before, before), [], 'no change, no one new');
-eq(C.newAssignees(before, { items: { ...before.items, b: { ...before.items.b, who: 'Ira Kumar', assignedBy: 'Mia Chen', assignedAt: 9 } } }).map((x) => [x.who, x.by]), [['Ira Kumar', 'Mia Chen']], 'a new person on an item');
+eq(C.newAssignees(before, { items: { ...before.items, b: { ...before.items.b, who: 'Priya Mehta', assignedBy: 'Mia Chen', assignedAt: 9 } } }).map((x) => [x.who, x.by]), [['Priya Mehta', 'Mia Chen']], 'a new person on an item');
 eq(C.newAssignees({ items: {} }, { items: { a: before.items.a } }).length, 1, 'an item arriving with a person counts here (the server dedupes by item and time)');
-eq(C.newAssignees(before, { items: { a: { ...before.items.a, who: 'Ira Kumar', assignedAt: 6 } } }).map((x) => x.who), ['Ira Kumar'], 'a different person');
+eq(C.newAssignees(before, { items: { a: { ...before.items.a, who: 'Priya Mehta', assignedAt: 6 } } }).map((x) => x.who), ['Priya Mehta'], 'a different person');
 
 // ---------- applyFields ----------
 eq(C.applyFields({ a: { b: 1 } }, { 'a.c': 2, 'x.y': 3 }, ['a.b', 'no.such']), { a: { c: 2 }, x: { y: 3 } }, 'field paths set and remove like Firestore');
