@@ -8,6 +8,9 @@
 //   lablogs  a lab log written
 //   market   something bought in the Market
 //   scouting a scouting entry
+//   tasksMade      a task made (createdBy, createdAt)
+//   tasksDone      a task finished (completedAt; its first person, or whoever finished it)
+//   milestonesMade a milestone made (createdBy, createdAt)
 // An event is { name, feature, day } (a team day, 'YYYY-MM-DD') or with `at`
 // (ms) instead of day. Only the team's people count (bots and old names left
 // out). Counts only: what anyone wrote is never read into the summary.
@@ -24,6 +27,9 @@ export const USAGE_FEATURES = [
   ['lablogs', 'Lab logs'],
   ['market', 'Market'],
   ['scouting', 'Scouting'],
+  ['tasksMade', 'Tasks made'],
+  ['tasksDone', 'Tasks finished'],
+  ['milestonesMade', 'Milestones made'],
 ];
 export const USAGE_WEEKS = 10;
 // The cache on the server is good for this long.

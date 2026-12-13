@@ -99,6 +99,7 @@ import { v4Functions } from './v4.js';
 import { renameFunctions } from './renames.js';
 import { jackpotFunctions } from './jackpot.js';
 import { ftcFunctions } from './ftc.js';
+import { donePostFunctions } from './doneposts.js';
 import * as jackpot from './shared/jackpot.js';
 import { SOON, V4_GAMES } from './shared/v4.js';
 
@@ -308,6 +309,9 @@ export const onChatMessage = onDocumentCreated('channels/{channelId}/messages/{m
     if (!to || to === sender || (members && !members.has(to)) || skip.has(to)) continue;
     const wants = level(to, channelId, announce ? 'all' : 'mentions');
     if (wants === 'none') continue;
+    // A post that came with 4.0 (Trotbot's Done today, a milestone shout-out)
+    // is hidden from people without it, so they aren't told about it either.
+    if (m.four === true && !(await v4For(to))) continue;
     if (announce) notes.push({ to, type: 'announcement', title: `Announcement from ${first(sender)}`, body, open, by: sender });
     else if (mentioned.has(to))
       notes.push({ to, type: 'mention', title: `${first(sender)} mentioned ${how} in #${channel}`, body, open, by: sender });
@@ -3452,3 +3456,7 @@ export const api = apiFunction({
   labLocation,
   ftcTools,
 });
+
+// Finished work, out loud (4.0's easier Tasks): Trotbot's "Done today" line in
+// #general each evening, and a shout-out when a milestone is finished.
+export const { doneToday, onMilestoneDone } = donePostFunctions({ db, renamer, timeZone: TIME_ZONE });

@@ -29,6 +29,7 @@ import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/shared/usage.js';
+import { doneTodayText, milestoneShout, taskUsageEvents } from '../../functions/shared/tasks.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
 import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, adPrizeOff, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
@@ -1080,6 +1081,68 @@ if (!state.compsSeeded) {
     ],
   };
   state.compsSeeded = 1;
+}
+// 4.0's easier Tasks: a few more tasks so Mine shows every group (one
+// overdue, some due this week, one finished this week) for Asher and Cooper,
+// and finished work from yesterday and today for Trotbot's Done today post.
+// League Meet 2 (in 12 days) has no milestone yet, so Milestones suggests one.
+if (!state.easyTasksSeeded && Array.isArray(state.tasks)) {
+  const now = Date.now();
+  const day = 86400000;
+  const iso = (n) => addDay(teamDay(now), n);
+  const t = (title, extra) => ({
+    id: uid(),
+    ...newTaskDefaults({ title, ...extra }),
+    createdAt: now - 4 * day,
+    createdBy: extra.createdBy || 'Sebastian Tolbert',
+    updatedAt: extra.completedAt || now - day,
+    updatedBy: extra.updatedBy || extra.createdBy || 'Sebastian Tolbert',
+    completedAt: extra.completedAt || null,
+  });
+  const added = [
+    t('Charge and label all the batteries', { status: 'todo', assignees: ['Asher Mosseri'], subteam: 'Electrical', priority: 'medium', dueDate: iso(2) }),
+    t('Review the portfolio drafts', { status: 'in_progress', assignees: ['Asher Mosseri'], subteam: 'Team Management', priority: 'high', dueDate: iso(5) }),
+    t('Print the robot inspection checklist', { status: 'done', assignees: ['Asher Mosseri'], subteam: 'Team Management', completedAt: now - 2 * 3600000, createdBy: 'Asher Mosseri' }),
+    t('Fix the intake jam on the left side', { status: 'todo', assignees: ['Cooper Mlezcko'], subteam: 'Mechanical', priority: 'high', dueDate: iso(-2), createdBy: 'Asher Mosseri' }),
+    t('Sand the new side plates', { status: 'done', assignees: ['Cooper Mlezcko'], subteam: 'Mechanical', completedAt: now - day - 3600000, createdBy: 'Asher Mosseri' }),
+    t('Tighten the drivetrain chains', { status: 'done', assignees: ['Jackson Lucks'], subteam: 'Assembly', completedAt: now - 3 * 3600000, createdBy: 'Asher Mosseri' }),
+    t('Pack spare servos for the pit', { status: 'todo', assignees: ['Ira Kumar'], subteam: 'Assembly', dueDate: iso(9), createdBy: 'Asher Mosseri' }),
+  ];
+  state.tasks = [...state.tasks, ...added];
+  state.activity = { ...(state.activity || {}) };
+  for (const task of added) state.activity[task.id] = [{ id: uid(), type: 'created', by: task.createdBy, at: task.createdAt }];
+  state.easyTasksSeeded = 1;
+}
+// Trotbot's Done today line in #general (functions/doneposts.js): one post a
+// team day, after 8:45 PM, only if something was finished; yesterday's comes
+// in when the demo opens. Same words and same id as the server's.
+const DONE_AT = (20 * 60 + 45) * 60000;
+function demoDonePosts(now = Date.now()) {
+  const general = (state.chat || {}).general;
+  if (!Array.isArray(general)) return false;
+  let changed = false;
+  for (const back of [1, 0]) {
+    const day = addDay(teamDay(now), -back);
+    const at = teamMidnight(day) + DONE_AT;
+    if (at > now || general.some((m) => m.id === `doneday-${day}`)) continue;
+    const text = doneTodayText(state.tasks || [], day, { everyone: demoNames() });
+    if (!text) continue;
+    state.chat = { ...state.chat, general: [...state.chat.general, { id: `doneday-${day}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at, four: true, cmd: { name: 'doneday', day }, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }].sort((a, b) => a.at - b.at) };
+    changed = true;
+  }
+  return changed;
+}
+// A milestone marked done: its shout-out, once (functions/doneposts.js).
+function demoMilestoneShout(m, now = Date.now()) {
+  const general = (state.chat || {}).general || [];
+  if (general.some((x) => x.id === `msdone-${m.id}`)) return;
+  const text = milestoneShout(m, { everyone: demoNames(), tasks: state.tasks || [] });
+  state.chat = { ...state.chat, general: [...general, { id: `msdone-${m.id}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, four: true, cmd: { name: 'msdone', milestone: m.id }, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }] };
+}
+let doneTimer = null;
+function demoDoneTick() {
+  if (!doneTimer && typeof setInterval === 'function') doneTimer = setInterval(demoDoneTick, 60000);
+  if (demoDonePosts()) commit();
 }
 const demoFtcEvents = () => [
   { code: 'DEMOLM2', name: 'League Meet 2', start: demoCompDay(12), city: 'Queens, NY' },
@@ -2336,6 +2399,8 @@ export const demoStore = {
   },
 
   subscribeTasks(cb) {
+    // Trotbot's Done today posts (like the server's evening run).
+    setTimeout(demoDoneTick, 0);
     return listen(() => cb(state.tasks.map((t) => ({ ...t }))));
   },
 
@@ -2437,7 +2502,10 @@ export const demoStore = {
     return ms.id;
   },
   async updateMilestone(id, patch, actor) {
+    const was = (state.milestones || []).find((m) => m.id === id);
     state.milestones = state.milestones.map((m) => (m.id === id ? { ...m, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : m));
+    // The server's shout-out when a milestone is finished (once per milestone).
+    if (patch.done === true && was && !was.done) demoMilestoneShout(state.milestones.find((m) => m.id === id));
     commit();
   },
   async deleteMilestone(id, taskIds) {
@@ -3587,6 +3655,7 @@ export const demoStore = {
     for (const x of state.labLogs || []) events.push({ name: x.person, feature: 'lablogs', day: x.day });
     for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
     for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
+    events.push(...taskUsageEvents(state.tasks || [], state.milestones || []));
     // Barely used games: game cards and draws in #arcade, open rounds, all-time plays (like the server).
     const plays = ((state.chat || {}).arcade || []).map(playOf).filter(Boolean);
     for (const p of Object.values(state.jackpot || {})) if (!p.drawn && jackpotLib.peopleIn(p)) plays.push({ game: 'jackpot', at: p.lastAt || now, n: jackpotLib.peopleIn(p) });
