@@ -50,7 +50,7 @@ import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 // gameScore, functions/petgames.js) for the team boards. The boards are just
 // for fun: no coins.
 // 3.12: every finished game is sent as it ends, with a run id, and the
-// server pays your first pet a little XP for it (more on harder
+// server pays the pet you played with a little XP for it (more on harder
 // difficulties and for a new best, up to a daily cap; shared/petxp.js).
 // The "+N XP" shows at the top (src/petXp.js).
 
@@ -211,9 +211,10 @@ export default function PetGames({ actor, start = {}, onClose }) {
     record(game, level, value, mode, extra);
     if (actor.preview) return;
     sending.current.add(`${game}:${mode}:${level}:${value}`);
-    const lead = list[0]?.pet.name;
+    // The XP goes to the pet you're playing with.
+    const lead = entry?.pet.name;
     market
-      .run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra, run: newRunId() })
+      .run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra, run: newRunId(), ...(entry && { born: entry.pet.adoptedAt }) })
       .then((r) => showXpFrom(r, lead))
       .catch(() => {});
   };
@@ -428,7 +429,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
           <div className="pg-who-text">
             <b>Playing with {pet.name}</b>
             <span className="muted small">
-              Just for fun: no coins. Each finished game gives {list[0].pet.name} a little XP (up to {GAME_XP_DAY} a day), more on harder levels and for a new best.
+              Just for fun: no coins. Each finished game gives {pet.name} a little XP (up to {GAME_XP_DAY} a day), more on harder levels and for a new best.
             </span>
           </div>
           {list.length > 1 && (

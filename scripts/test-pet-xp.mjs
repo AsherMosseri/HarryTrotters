@@ -158,6 +158,13 @@ eq([X.cleanRun('a1b2c3d4e5'), X.cleanRun('short'), X.cleanRun('has space in it')
   eq(X.withXp(d3, 5, 9), d3, 'a pet that isn’t there: no change');
   eq(X.withXp(d3, 0, 0), d3, '0 XP: no change');
   eq(P.petsIn(d3).map((p) => p.name), ['Mochi', 'Rex', 'Ember'], 'order kept');
+  // A finished game pays the pet played with (sent as born), not always the first.
+  const list = P.petsIn(doc);
+  eq(X.playingPet(list, c.adoptedAt), 2, 'game XP: the pet played with (third)');
+  eq(X.playingPet(list, String(b.adoptedAt)), 1, 'game XP: born sent as text');
+  eq(X.playingPet(list, undefined), 0, 'game XP: no born (older app) pays the first pet');
+  eq(X.playingPet(list, 12345), 0, 'game XP: a pet that’s gone pays the first pet');
+  eq(P.petsIn(X.withXp(doc, X.playingPet(list, c.adoptedAt), 4)).map((p) => p.xpEarned || 0), [0, 0, 4], 'game XP lands on the third pet');
   // The other moves keep it.
   const r = P.petEdit('rename', { born: c.adoptedAt, name: 'Blaze' }, { me: 'Sophia Bermudez', doc: d3, shifts, now: NOW });
   eq(P.petsIn(r.doc)[2].xpEarned, 8, 'a rename keeps its XP');

@@ -6,15 +6,15 @@
 // The games run on the phone, so this only keeps scores sane
 // (shared/petgames.js: whole numbers in range, possible times, levels in
 // order) and writes a new best. Nothing here pays coins.
-// 3.12: a finished game sent with its run id (run) also pays the person's
-// first pet some XP (shared/petxp.js), in the same transaction: a little for
+// 3.12: a finished game sent with its run id (run) also pays the pet played
+// with (born, its adoptedAt; the first pet when it's missing) some XP (shared/petxp.js), in the same transaction: a little for
 // any game, more on harder difficulties and for a new best, up to the day's
 // cap, and a run id seen before pays nothing. A best sent without a run id
 // (the app catching up after playing offline) pays no XP.
 
 import { cleanScore, scoreAfter } from './shared/petgames.js';
 import { petsIn } from './shared/pets.js';
-import { cleanRun, gameXp, withXp, xpPay } from './shared/petxp.js';
+import { cleanRun, gameXp, playingPet, withXp, xpPay } from './shared/petxp.js';
 
 export function petGames({ db, personId }) {
   // A person's doc in a collection, under any name they've gone by.
@@ -41,11 +41,13 @@ export function petGames({ db, personId }) {
       const r = scoreAfter(mine.data, score, { me, now });
       if (r.note) return r;
       if (r.better) tx.set(mine.ref, r.doc);
-      const lead = pets?.data ? petsIn(pets.data)[0] : null;
+      const list = pets?.data ? petsIn(pets.data) : [];
+      const at = playingPet(list, input?.born);
+      const lead = list[at] || null;
       if (!lead) return { ok: true, better: r.better, xp: 0 };
       const pay = xpPay(ledger.data, 'games', gameXp(score, r.better), { now, run: runId });
       if (pay.ledger) tx.set(ledger.ref, { ...pay.ledger, person: me, at: now });
-      if (pay.xp > 0) tx.set(pets.ref, withXp({ ...pets.data, person: me }, 0, pay.xp));
+      if (pay.xp > 0) tx.set(pets.ref, withXp({ ...pets.data, person: me }, at, pay.xp));
       return { ok: true, better: r.better, xp: pay.xp, xpPet: lead.name || '', ...(pay.capped && { xpCapped: true }), ...(pay.dup && { dup: true }) };
     });
   };

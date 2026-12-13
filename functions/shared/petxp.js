@@ -90,6 +90,14 @@ export function xpPay(doc, source, want, { now = Date.now(), run = '' } = {}) {
 
 // A pets doc with `xp` more earned XP on one pet (by its place in petsIn,
 // the first by default), or the same doc when there's nothing to add.
+// Which pet a finished game pays: the one played with (sent as born, its
+// adoptedAt), else the first pet (an older app, or that pet is gone).
+export function playingPet(list, born) {
+  if (born === undefined || born === null || born === '') return 0;
+  const i = (list || []).findIndex((p) => p.adoptedAt === Number(born));
+  return i < 0 ? 0 : i;
+}
+
 export function withXp(doc, i = 0, xp = 0) {
   const list = petsIn(doc);
   if (!list[i] || !(xp > 0)) return doc;
