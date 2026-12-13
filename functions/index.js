@@ -149,10 +149,12 @@ async function renamer() {
 }
 
 // Team management (shared/roster.js): the owner and settings/managers' names
-// (the code's list until that doc exists). Read again after 30 seconds.
+// (the code's list until that doc exists). Read again after 30 seconds;
+// fresh: read it now (sign-in, where a stale list would hand out or keep
+// team management's powers after the owner changed it).
 let managersCache = { at: 0, list: null };
-async function teamManagers() {
-  if (managersCache.list && Date.now() - managersCache.at < 30000) return managersCache.list;
+async function teamManagers(fresh = false) {
+  if (!fresh && managersCache.list && Date.now() - managersCache.at < 30000) return managersCache.list;
   const snap = await db.doc('settings/managers').get();
   managersCache = { at: Date.now(), list: managersFrom(snap.exists ? snap.data() : null) };
   return managersCache.list;
@@ -1114,7 +1116,7 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   let name = '';
   // Who's on the team (onTeam), read with the names below. roster: the
   // code's starting list, only for names with no roles doc yet (before the seed).
-  const team = { rename, roles: [], people: [], roster: ROSTER, managers: await teamManagers() };
+  const team = { rename, roles: [], people: [], roster: ROSTER, managers: await teamManagers(true) };
   // A typed name (or a setup ticket's) as the person it is, under their current name.
   let resolve = (n) => rename(cleanName(n));
   if (typed) {

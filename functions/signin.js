@@ -73,26 +73,26 @@ export function signInFunctions({ db, renamer, managers, roster = [], readRules 
     const now = Date.now();
     const deviceRef = db.doc(`codeTries/${uid}`);
     const teamRef = gateRef('tries');
-    const [device, team] = await Promise.all([deviceRef.get(), teamRef.get()]);
-    const wait = waitLeft({ device: device.data(), team: team.data() }, now);
-    if (wait > 0) return { error: waitText(wait) };
     const right = await codeIsRight(given);
     if (right === null) return { error: 'Signing in on a new device isn’t ready yet. Try again in a few minutes, or ask team management.' };
-    if (!right) {
-      const next = await db.runTransaction(async (tx) => {
-        const [d, t] = await tx.getAll(deviceRef, teamRef);
+    // The limits, the count and the result in one transaction, so many tries
+    // sent at once can't get past the limits (each one sees the ones before).
+    const out = await db.runTransaction(async (tx) => {
+      const [d, t] = await tx.getAll(deviceRef, teamRef);
+      const wait = waitLeft({ device: d.data(), team: t.data() }, now);
+      if (wait > 0) return { wait };
+      if (!right) {
         const after = afterWrong({ device: d.data(), team: t.data() }, now);
         tx.set(deviceRef, after.device);
         tx.set(teamRef, after.team);
-        return after;
-      });
-      const locked = waitLeft(next, now);
-      return { error: locked > 0 ? waitText(locked) : 'That team code isn’t right. Check with a teammate.' };
-    }
-    const batch = db.batch();
-    if (device.exists) batch.delete(deviceRef);
-    batch.set(db.doc(`codeOk/${uid}`), { at: now });
-    await batch.commit();
+        return { wait: waitLeft(after, now), wrong: true };
+      }
+      if (d.exists) tx.delete(deviceRef);
+      tx.set(db.doc(`codeOk/${uid}`), { at: now });
+      return { ok: true };
+    });
+    if (out.wait > 0) return { error: waitText(out.wait) };
+    if (!out.ok) return { error: 'That team code isn’t right. Check with a teammate.' };
     const [rename, bosses, people, roles] = await Promise.all([renamer(), managers(), db.collection('people').get(), db.collection('roles').get()]);
     const names = signInList({
       people: people.docs.map((d) => ({ name: d.get('name') })),

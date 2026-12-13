@@ -15,12 +15,17 @@
 // still in the code it also checks the fallback before the seed has run.
 // The people it adds are made up; the code's own names are only used by
 // position and never printed.
+// After step C, OLD_SEED=<a checkout of the commit that ends push 1 (at
+// least scripts/seed-roster.mjs and functions/shared)> also checks the move
+// itself: Firestore as push 1's seed leaves it, read by this code (the
+// code's people by position, never printed).
 // Run (functions, firestore and auth emulators; the rules file's team code is
 // emu-code-7, functions/.secret.local needs dummy FTC_API_USER and FTC_API_KEY):
 //   npx firebase-tools emulators:exec --only functions,firestore,auth --project demo-roster "FN_HOST=127.0.0.1:5001 node scripts/emu-roster.mjs"
 import { execFileSync } from 'node:child_process';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, getFirestore, setDoc } from 'firebase/firestore';
@@ -133,8 +138,49 @@ if (!STEP_C) {
   // The fallback cache (30 s) in the functions: wait it out.
   await sleep(31000);
 } else {
+  if (process.env.OLD_SEED) await afterPush1(process.env.OLD_SEED);
   const out = seed();
   ok(/Roster: nothing in the code, left as it is/.test(out), 'after step C the seed leaves Firestore as it is', out);
+}
+
+// Firestore as push 1's seed left it (someone removed before it ran), then
+// this code with no lists: everyone keeps who they are. Nothing printed but
+// counts and pass/fail.
+async function afterPush1(dir) {
+  const old = await import(pathToFileURL(`${dir}/functions/shared/team.js`).href);
+  ok(Array.isArray(old.ROSTER) && old.ROSTER.length > 3, 'OLD_SEED has the code’s lists');
+  const hide = (s) => old.ROSTER.reduce((x, n) => x.split(n).join('…').split(n.split(' ')[1]).join('…'), String(s));
+  const someone = old.ROSTER.find((n) => !old.isManagerName(n) && !(n in old.RENAMED) && !Object.values(old.RENAMED).includes(n));
+  const otherManager = old.MANAGER_NAMES.find((n) => n !== OWNER);
+  const gone = old.ROSTER.filter((n) => !old.isManagerName(n) && n !== someone && !Object.values(old.RENAMED).includes(n)).pop();
+  await adb.doc(`roles/${nameKey(gone)}`).set({ name: gone, removed: true });
+  const out = execFileSync(process.execPath, [`${dir}/scripts/seed-roster.mjs`], {
+    env: { ...process.env, RULES_FILE: process.env.RULES_FILE || 'firestore.rules' },
+    encoding: 'utf8',
+  });
+  const noNames = !old.ROSTER.filter((n) => n !== OWNER).some((n) => out.includes(n) || out.includes(n.split(' ')[1]));
+  ok(noNames && /Roster seeded:/.test(out), 'push 1’s seed ran (counts only)', hide(out));
+  const current = (n) => old.RENAMED[n] || n;
+  const r = await (await device()).names(CODE);
+  const want = old.ROSTER.filter((n) => n !== gone).map(current);
+  ok(Array.isArray(r.names) && want.every((n) => r.names.includes(n)) && !r.names.includes(gone), `step C: the sign-in names are the ${want.length} seeded people (nobody removed)`, `${r.names?.length} names`);
+  const m = await setUp(someone);
+  ok(m.r.ok === true && m.r.member.pending !== true && m.r.member.admin === false && m.r.member.name === someone, 'step C: a seeded member signs up as a member, same name', hide(JSON.stringify(m.r)));
+  const b = await setUp(otherManager);
+  ok(b.r.ok === true && b.r.member.admin === true && b.r.member.name === otherManager, 'step C: the other manager is still team management (settings/managers)', hide(JSON.stringify(b.r)));
+  const [oldSpelling, newName] = Object.entries(old.RENAMED)[0] || [];
+  if (oldSpelling) {
+    const rn = await setUp(oldSpelling.toLowerCase());
+    ok(rn.r.ok === true && rn.r.member.name === newName && rn.r.member.pending !== true, 'step C: an old spelling is the renamed person (settings/names)', hide(JSON.stringify(rn.r)));
+  }
+  const rm = await setUp(gone);
+  ok(rm.r.ok === true && rm.r.member.pending === true, 'step C: someone removed before the seed still waits to be let back in', hide(JSON.stringify(rm.r)));
+  const graded = await Promise.all(Object.entries(old.GRADE_DEFAULTS).map(async ([n, g]) => (await adb.doc(`roles/${nameKey(current(n))}`).get()).get('grade') === g));
+  ok(graded.length > 0 && graded.every(Boolean), 'step C: grades are in the roles docs');
+  const org = await adb.doc(`roles/${nameKey(someone)}`).get();
+  ok(JSON.stringify(org.get('subteams') || []) === JSON.stringify(old.ORG_DEFAULTS[someone]?.subteams || []), 'step C: the org chart is in the roles docs');
+  // Take these accounts out again so the made-up team below starts the same way.
+  for (const d of [m.d, b.d]) await adb.doc(`members/${d.uid}`).delete();
 }
 
 // ---------- a made-up team in Firestore (the same both ways) ----------
@@ -163,6 +209,11 @@ ok(/Too many tries/.test(r.error || '') && !r.names, 'even the right code waits'
 ok((await adb.doc(`codeTries/${w.uid}`).get()).get('lockedUntil') > Date.now(), 'the count is on the server');
 r = await (await device()).names('');
 ok(r.error === 'Enter the team code.', 'no code typed');
+// Many wrong codes sent at once from one device: no more than the limit get checked.
+const burst = await device();
+const all = await Promise.all(Array.from({ length: 12 }, (_, i) => burst.call('signInNames', { code: `burst-${i}` })));
+const checked = all.filter((x) => /isn’t right/.test(x.error || '')).length;
+ok(checked <= DEVICE_TRIES - 1 && all.every((x) => !x.names), `12 wrong codes at once: only ${checked} checked before the wait (limit ${DEVICE_TRIES})`, JSON.stringify(all));
 
 // ---------- the right code: names only ----------
 const g = await device();
@@ -232,13 +283,19 @@ r = await o.d.call('setManager', { name: 'kim oda', on: true });
 ok(r.ok === true && r.devices === 2, 'the owner makes Kim team management (both her devices)', JSON.stringify(r));
 ok((await listNow()).includes('Kim Oda') && (await listNow()).includes('Rosa Vega'), 'settings/managers: Kim added, Rosa kept');
 ok((await adminOf(mb.d)) === true && (await adminOf(mb2)) === true, 'Kim’s devices are team management now');
+const mb3 = await device();
+r = await mb3.account({ action: 'signIn', name: 'Kim Oda', password: 'secret-pass' });
+ok(r.ok === true && r.member.admin === true, 'a new device right after: team management at once (no stale list)', JSON.stringify(r));
 ok(await mb.d.write('settings/team', { emuNote: 2 }), 'Kim can now write team settings');
 ok((await adb.doc(`members/${mb.d.uid}`).get()).get('name') === 'Kim Oda' && (await adb.doc(`people/${mb.d.uid}`).get()).get('name') === 'Kim Oda', 'Kim’s name is the same');
 r = await (await device()).account({ action: 'status', name: 'Kim Oda' });
 ok(r.hasPassword === true, 'her password is still under her name');
 r = await o.d.call('setManager', { name: 'Kim Oda', on: false });
 ok(r.ok === true && !(await listNow()).includes('Kim Oda') && (await listNow()).includes('Rosa Vega'), 'the owner turns it off again: Kim out, Rosa kept', JSON.stringify(r));
-ok((await adminOf(mb.d)) === false && (await adminOf(mb2)) === false, 'Kim’s devices lose the powers');
+ok((await adminOf(mb.d)) === false && (await adminOf(mb2)) === false && (await adminOf(mb3)) === false, 'Kim’s devices lose the powers');
+const mb4 = await device();
+r = await mb4.account({ action: 'signIn', name: 'Kim Oda', password: 'secret-pass' });
+ok(r.ok === true && r.member.admin === false, 'a new device right after: not team management (no stale list)', JSON.stringify(r));
 ok(!(await mb.d.write('settings/team', { emuNote: 3 })), 'Kim can’t write team settings any more');
 r = await mg.d.call('setManager', { name: 'Kim Oda', on: true });
 ok(r.refused === 'functions/permission-denied', 'a manager can’t change who’s team management', JSON.stringify(r));
