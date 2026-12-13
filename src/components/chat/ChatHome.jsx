@@ -14,7 +14,7 @@ import { SUBTEAM_COLORS } from '../../config.js';
 import { sentByMe } from '../../people.js';
 import { useDraftKeys } from '../../drafts.js';
 import { Sheet } from '../PhoneChrome.jsx';
-import { chatList, foldedNew, previewOf, senderOf } from '../../../functions/shared/chatList.js';
+import { chatList, foldedNew, prefOf, previewOf, senderOf } from '../../../functions/shared/chatList.js';
 import { usePress } from './gestures.js';
 import { SearchPanel } from './Panels.jsx';
 import ChatDialogs from './ChatDialogs.jsx';
@@ -142,6 +142,7 @@ export default function ChatHome({
   chanWaiting = 0,
   onChannelSettings, // team management: (channel) → its settings
   isManager,
+  onToast, // ({ text, action }) → the app's toast at the bottom, for Undo
 }) {
   const drafts = useDraftKeys();
   const [openQuiet, setOpenQuiet] = useState(false);
@@ -160,6 +161,19 @@ export default function ChatHome({
   const level = menu ? levelOf(menu.conv).value : '';
   const auto = menu && !menu.pref && list.quiet.some((r) => r.key === menu.key);
   const closeMenu = () => setMenu(null);
+  // Every change from the hold menu can be undone from the toast.
+  const undoable = (text, undo) => onToast?.({ text, action: { label: 'Undo', run: undo } });
+  const changeLevel = (conv, to) => {
+    const was = levelOf(conv).value;
+    setLevel(conv, to);
+    undoable(to === 'none' ? `Muted ${nameOf(conv)}` : `Unmuted ${nameOf(conv)}`, () => setLevel(conv, was));
+  };
+  const changePref = (conv, to) => {
+    const was = prefOf(prefs, conv.key);
+    setPref(conv.key, to);
+    const text = { fold: `Folded ${nameOf(conv)} into Quiet channels`, hide: `Hid ${nameOf(conv)}`, keep: `Keeping ${nameOf(conv)} in the list` }[to] || `${nameOf(conv)} is back in the list`;
+    undoable(text, () => setPref(conv.key, was));
+  };
 
   return (
     <section className="c4-home" aria-label="Chats">
@@ -241,7 +255,7 @@ export default function ChatHome({
                 type="button"
                 className="more-row"
                 onClick={() => {
-                  setLevel(menu.conv, level === 'none' ? defaultLevel(menu.conv) : 'none');
+                  changeLevel(menu.conv, level === 'none' ? defaultLevel(menu.conv) : 'none');
                   closeMenu();
                 }}
               >
@@ -255,7 +269,7 @@ export default function ChatHome({
                 type="button"
                 className="more-row"
                 onClick={() => {
-                  setPref(menu.key, auto ? 'keep' : '');
+                  changePref(menu.conv, auto ? 'keep' : '');
                   closeMenu();
                 }}
               >
@@ -270,7 +284,7 @@ export default function ChatHome({
                   type="button"
                   className="more-row"
                   onClick={() => {
-                    setPref(menu.key, 'fold');
+                    changePref(menu.conv, 'fold');
                     closeMenu();
                   }}
                 >
@@ -285,7 +299,7 @@ export default function ChatHome({
                 type="button"
                 className="more-row"
                 onClick={() => {
-                  setPref(menu.key, menu.pref === 'hide' ? '' : 'hide');
+                  changePref(menu.conv, menu.pref === 'hide' ? '' : 'hide');
                   closeMenu();
                 }}
               >

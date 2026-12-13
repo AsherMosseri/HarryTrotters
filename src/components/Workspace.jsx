@@ -3932,6 +3932,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
+                    onToast={setToast}
                     api={api}
                     roster={roster}
                     teamEmoji={teamEmoji}
@@ -3957,6 +3958,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
+                    onToast={setToast}
                     arcadeTop={
                       controls.v4 && controls.isOn('coins') ? (
                         <ArcadeWeekStrip

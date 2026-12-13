@@ -123,6 +123,7 @@ function dmLine(conv, me, people) {
 
 export default function ChatView({
   convs,
+  onToast, // ({ text, action }) → the app’s toast (Undo for list changes)
   current,
   setCurrent,
   messages,
@@ -855,6 +856,7 @@ export default function ChatView({
           chanWaiting={chanWaiting}
           onChannelSettings={isManager ? (c) => setDialog({ type: 'channel', channel: c }) : null}
           isManager={isManager}
+          onToast={onToast}
         />
       )}
       {!embedded && !noList && !v4 && (
