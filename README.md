@@ -14,7 +14,7 @@ A live, shared task board for the team — replaces the old Google Sheet task lo
 - **Nitro-style extras**: animated GIF profile pictures, banners, pronouns, about me, display-name fonts and gradient colors, avatar decorations, profile effects (including custom ones made from any emoji, GIPHY GIF, or picture), profile theme colors, super reactions, team stickers, any file up to 25 MB in chat (videos and audio play inline), and per-device app color themes. Options live in `src/nitro.js`.
 - **Notifications**: the 🔔 lists announcements, @mentions, tasks someone gave you, and a 7:30 AM (New York time) due-tomorrow reminder. Each device can turn on phone notifications (on iPhone/iPad, from the Home Screen app only). Sent by the Cloud Functions in `functions/`.
 - **Shifts** tab: ⏱ in the top bar starts a shift in one tap and shows a running timer (tap it to add notes/subteam/tasks, move the start earlier, or end it). The tab shows who's at the lab, the planned schedule (team management plans shifts, once or weekly; people answer I'm in / Can't), season and weekly hours with a goal (`settings/team.shiftGoal`), the log, and CSV export. The `shiftChecks` Cloud Function runs every 15 minutes: a 4-hour "Still at the lab?" reminder, a reminder an hour before planned shifts, and ending shifts left running past midnight (New York time) at the person's last activity.
-- **Lab check-in** (Shifts tab): team management asks who's going to the lab (lunch and/or after school) for a day. Everyone is notified (`onCheckin` Cloud Function), and on that day the app shows the question when it opens until it's answered. Lunch answers are split into middle school and high school lunch by grade (`grade` on the Team tab; defaults in `GRADE_DEFAULTS` in `src/config.js`).
+- **Lab check-in** (Shifts tab): team management asks who's going to the lab (lunch and/or after school) for a day. Everyone is notified (`onCheckin` Cloud Function), and on that day the app shows the question when it opens until it's answered. Lunch answers are split into middle school and high school lunch by grade (`grade` on the Team tab).
 - **Parts chat**: the Parts tab shows the #parts channel beside the list.
 - **Custom themes** (per device): the theme menu's 🎨 Custom… opens a studio (`src/components/ThemeStudio.jsx`) for any accent and background colors, moving colors, a picture/GIF/emoji-pattern background, and floating effects; 🪞 My profile builds the same from the profile's colors, banner, and effect. Stored in localStorage `custom-theme`; pictures go to Storage under `effects/`.
 - **Phone layout** (≤ 760px wide): a slim top bar, a bottom tab bar (`src/components/PhoneChrome.jsx`) with More and Me sheets, a one-status-at-a-time board, a Filters sheet, and a floating ＋.
@@ -86,6 +86,9 @@ typed in instead. To set it up:
 
 - `src/config.js` — Firebase config, statuses, subteams, priorities. The roster and team
   management are in Firestore (`roles`, `settings/managers`; only the server writes the latter).
+  The owner turns team management on or off for someone in their Roster dialog
+  (`setManager`, `functions/managers.js`); statuses (inactive / keep active) go through
+  `activeMode`, and only the owner can mark a manager inactive.
 - `firestore.rules` — database security rules, including the team code. The file in this
   repo has a `CHANGE-ME` placeholder; the real code only lives in Firebase console →
   Firestore Database → Rules. To change the code, edit it there and Publish. Devices that

@@ -68,6 +68,17 @@ eq(activityOf(A, { override: { mode: 'active' }, now: NOW }).inactive, false, 'k
 eq(activityOf(A, { shifts: [shift(A, NOW - 30 * D)], override: { mode: 'bogus' }, now: NOW }).why, 'auto', 'an unknown mode is ignored');
 eq(activityOf('Asher Mosseri', { override: { mode: 'inactive', at: NOW }, now: NOW }).inactive, false, 'team management are never inactive');
 eq(activityOf('Daniel Reyes', { now: NOW, managers: ['Asher Mosseri', 'Daniel Reyes'] }).inactive, false, 'team management: never, even with no shifts');
+// The owner can mark a manager inactive by hand (functions/managers.js); the
+// 3-week rule and "keep active" still don't apply to managers.
+const bosses = ['Asher Mosseri', 'Daniel Reyes'];
+const offD = { name: 'Daniel Reyes', mode: 'inactive', at: NOW - 2 * D, by: 'Asher Mosseri' };
+eq(activityOf('Daniel Reyes', { shifts: [shift('Daniel Reyes', NOW - 3 * D)], override: offD, now: NOW, managers: bosses }).why, 'manual', 'a manager marked inactive by the owner: inactive');
+eq(activityOf('Daniel Reyes', { shifts: [shift('Daniel Reyes', NOW - D)], override: offD, now: NOW, managers: bosses }).inactive, false, 'the manager clocked in since: active again');
+eq(activityOf('Daniel Reyes', { shifts: [shift('Daniel Reyes', NOW - 40 * D)], override: { mode: 'active', at: NOW }, now: NOW, managers: bosses }), { inactive: false, why: '', kept: false, lastAt: NOW - 40 * D + 2 * H, override: 'active' }, 'keep active on a manager: ignored (they are never inactive on their own)');
+eq(activityOf('Daniel Reyes', { shifts: [shift('Daniel Reyes', NOW - 40 * D)], now: NOW, managers: bosses }).inactive, false, 'a manager after 40 days with no override: still active');
+eq(activityOf('Asher Mosseri', { override: { mode: 'inactive', at: NOW + D }, now: NOW, managers: bosses }).inactive, false, 'the owner: an inactive mark never counts');
+const withD = teamActivity(['Asher Mosseri', 'Daniel Reyes', A], { shifts: [shift(A, NOW - D)], overrides: { 'daniel-reyes': offD }, now: NOW, managers: bosses });
+eq([...inactiveSet(withD)], ['Daniel Reyes'], 'the team: the marked manager is the only inactive one');
 
 // ---------- the team's day (New York), not the phone's ----------
 // Last shift ended 11:30 PM New York on Oct 16 (03:30Z Oct 17). Inactive from

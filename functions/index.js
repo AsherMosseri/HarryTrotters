@@ -50,6 +50,7 @@ import { newSeed, secureRandom } from './shared/rng.js';
 import { OWNER, PASSWORD_MIN, RENAMED, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import { managersFrom } from './shared/roster.js';
 import { signInFunctions } from './signin.js';
+import { managerFunctions } from './managers.js';
 import {
   TEAM_NUMBER,
   alreadyAlerted,
@@ -924,6 +925,17 @@ export const onRename = onDocumentWritten('settings/names', async (event) => {
 // Renaming someone on the Roster (functions/renames.js): team management
 // only, never onto a manager's name or anyone else's; onRename above follows.
 export const { renamePerson } = renameFunctions({ db, renamer, personId, builtins: RENAMED, managers: teamManagers });
+
+// The owner makes someone team management or not, and statuses on the Roster
+// (functions/managers.js). ROSTER: the code's starting list, until the seed.
+export const { setManager, activeMode } = managerFunctions({
+  db,
+  renamer,
+  personId,
+  managers: teamManagers,
+  forget: () => (managersCache = { at: 0, list: null }),
+  roster: ROSTER,
+});
 
 // ---------- accounts: everyone signs in with their own password ----------
 // accounts/{personId}: { name, salt, hash, setAt, lastSignIn, fails, lockedUntil }
@@ -3448,6 +3460,8 @@ export const { scoutFeed, scoutPartners } = scoutFeedFunctions({ db, renamer });
 export const api = apiFunction({
   account,
   signInNames,
+  setManager,
+  activeMode,
   play,
   funGame,
   submitTournamentScore,

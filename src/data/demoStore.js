@@ -55,7 +55,9 @@ import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
-import { OWNER, SUBTEAMS, cleanName, nameKey, renameCheck, sameName } from '../../functions/shared/team.js';
+import { OWNER, SUBTEAMS, cleanName, isManagerName, nameKey, renameCheck, sameName } from '../../functions/shared/team.js';
+import { managerChange, modeRefusal } from '../../functions/shared/roster.js';
+import { overrideEntry } from '../../functions/shared/activity.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
 import { demoLife } from './demoLife.js';
@@ -2686,8 +2688,16 @@ export const demoStore = {
   },
   // Team management besides the owner (settings/managers).
   subscribeManagers(cb) {
-    cb({ names: [...DEMO_MANAGERS] });
-    return () => {};
+    return listen(() => cb({ names: [...(state.managers || DEMO_MANAGERS)] }));
+  },
+  // Like functions/managers.js setManager: the owner only, never himself.
+  async setManager(name, on, actor) {
+    if (!(actor?.admin && actor.name === OWNER)) return { error: 'Only the owner can change who’s team management.' };
+    const r = managerChange({ list: state.managers || DEMO_MANAGERS, name, on });
+    if (r.error) return { error: r.error };
+    state.managers = r.names;
+    commit();
+    return { ok: true, managers: r.names };
   },
   // Like the server's renamePerson (functions/renames.js): the same checks
   // (shared/team.js renameCheck), then tasks, milestones, DMs and the role follow.
@@ -2698,7 +2708,7 @@ export const demoStore = {
       for (let i = 0; i < 10 && renames[x] && renames[x] !== x; i++) x = renames[x];
       return x;
     };
-    const r = renameCheck({ from: oldName, to: newName, names: demoNames().map(rename), renames, rename, managers: [OWNER, ...DEMO_MANAGERS] });
+    const r = renameCheck({ from: oldName, to: newName, names: demoNames().map(rename), renames, rename, managers: [OWNER, ...(state.managers || DEMO_MANAGERS)] });
     if (r.error) return { error: r.error };
     const swap = (list) => (list || []).map((n) => (n === r.from ? r.to : n));
     state.dms = (state.dms || []).map((d) => (d.people?.includes(r.from) ? { ...d, people: swap(d.people) } : d));
@@ -2723,7 +2733,13 @@ export const demoStore = {
     commit();
   },
   // Like the real store: settings/team.inactive, one entry per person.
-  async setActiveMode(id, entry) {
+  // Like functions/managers.js activeMode: a manager's status is the owner's.
+  async setActiveMode(name, mode, actor) {
+    const managers = [OWNER, ...(state.managers || DEMO_MANAGERS)];
+    const why = modeRefusal({ admin: !!actor?.admin, owner: actor?.name === OWNER && !!actor?.admin, targetManager: isManagerName(name, managers), targetOwner: name === OWNER, mode });
+    if (why) return { error: why };
+    const id = personId(name);
+    const entry = overrideEntry(name, mode, actor.name);
     const inactive = { ...(state.settings?.inactive || {}) };
     if (entry) inactive[id] = entry;
     else delete inactive[id];

@@ -114,3 +114,27 @@ export function seedPlan({ code = {}, roles = [], names = null, managersDoc = nu
     },
   };
 }
+
+// The owner turns team management on or off for someone (setManager).
+// list: settings/managers' names now (the owner is never in it). Gives
+// { names } (the new list) or { error }. The owner is always team management.
+export function managerChange({ list = [], name, on }) {
+  const who = cleanName(name);
+  if (!nameKey(who)) return { error: 'Who?' };
+  if (sameName(who, OWNER)) return { error: 'The owner is always team management.' };
+  const rest = list.filter((n) => typeof n === 'string' && nameKey(n) && !sameName(n, who) && !sameName(n, OWNER)).map(cleanName);
+  return { names: on ? [...rest, who] : rest };
+}
+
+// May this person set someone's status on the Roster (activeMode)? Team
+// management sets anyone's; a manager's only the owner, and only Automatic
+// ('') or Inactive (the 3-week rule never applies to managers); the owner's
+// own never changes. '' when allowed, else why not.
+export function modeRefusal({ admin, owner, targetManager, targetOwner, mode }) {
+  if (!admin) return 'Only team management can do that.';
+  if (!['inactive', 'active', ''].includes(mode)) return 'Unknown status.';
+  if (targetOwner) return 'The owner’s status doesn’t change.';
+  if (targetManager && !owner) return 'Only the owner can change team management’s status.';
+  if (targetManager && mode === 'active') return 'Team management are never inactive on their own.';
+  return '';
+}

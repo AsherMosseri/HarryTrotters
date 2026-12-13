@@ -12,6 +12,9 @@ export const API_FNS = [
   // Sign-in and accounts
   'account',
   'signInNames',
+  // Team management on the Roster (functions/managers.js)
+  'setManager',
+  'activeMode',
   // Casino, games, arcade tournaments
   'play',
   'funGame',

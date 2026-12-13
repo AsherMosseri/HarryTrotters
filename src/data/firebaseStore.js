@@ -712,9 +712,15 @@ export const firebaseStore = {
     return setDoc(settingsDoc, { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
   },
   // Team management marks someone inactive or keeps them active (Roster);
-  // entry null clears it, back to the 3-week rule (functions/shared/activity.js).
-  setActiveMode(id, entry, actor) {
-    return setDoc(settingsDoc, { inactive: { [id]: entry || deleteField() }, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
+  // mode '' clears it, back to the 3-week rule (functions/shared/activity.js).
+  // Through the server (functions/managers.js activeMode): a manager's status
+  // is the owner's to set. { ok } or { error }.
+  async setActiveMode(name, mode) {
+    return (await callable('activeMode')({ name, mode })).data;
+  },
+  // The owner makes someone team management or not (functions/managers.js).
+  async setManager(name, on) {
+    return (await callable('setManager')({ name, on })).data;
   },
   // The whole ads setup at once (mergeFields, so turned-off overrides go away).
   saveAdSettings(ads, actor) {

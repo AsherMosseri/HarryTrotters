@@ -15,6 +15,8 @@
 export const SERVER_CALLS = [
   'account',
   'signInNames',
+  'setManager',
+  'setActiveMode',
   'renamePerson',
   'petEvent',
   'market',

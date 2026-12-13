@@ -312,6 +312,8 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .roster-inactive-btns { display: flex; align-items: center; gap: 12px; }
 .status-modes { margin-top: 2px; }
 .status-note { margin: 6px 0 0; }
+.pd-manager { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 4px 0 2px; }
+.pd-manager p { margin: 2px 0 0; }
 .pp-inactive { margin: 2px 0 0; }
 
 /* Checklists: plain lists under a title rule. */

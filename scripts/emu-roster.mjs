@@ -8,6 +8,9 @@
 //   - the rules: a setup ticket needs the right code AND signInNames first
 //   - the account function for the owner, a manager, a member, a new name
 //     (pending, then let in), a renamed person and a removed one
+//   - team management on/off (setManager, the owner only) and status
+//     (activeMode: a manager's only the owner sets; settings/team.inactive
+//     is the server's)
 // Works before and after step C (the code's lists deleted): with the lists
 // still in the code it also checks the fallback before the seed has run.
 // The people it adds are made up; the code's own names are only used by
@@ -62,6 +65,12 @@ async function device() {
     uid: user.uid,
     account: (data) => call('account', data),
     names: (code) => call('signInNames', { code }),
+    call: (name, data) => call(name, data).catch((e) => ({ refused: e.code })),
+    write: (path, data) =>
+      setDoc(doc(db, ...path.split('/')), data, { merge: true }).then(
+        () => true,
+        () => false,
+      ),
     ticket: (name, code) =>
       setDoc(doc(db, 'setupTickets', user.uid), { name, code, at: Date.now() }).then(
         () => true,
@@ -214,6 +223,66 @@ ok(rm.r.ok === true && rm.r.member.pending === true && rm.r.member.admin === fal
 // A manager can't be someone else's way in.
 const fake = await setUp('Rosa  Vega.');
 ok(!!fake.r.error, 'a manager’s name with a password already: no second password', JSON.stringify(fake.r));
+
+// ---------- team management on/off (functions/managers.js setManager) ----------
+const listNow = async () => (await adb.doc('settings/managers').get()).get('names') || [];
+const adminOf = async (d) => (await adb.doc(`members/${d.uid}`).get()).get('admin');
+ok(!(await mb.d.write('settings/team', { emuNote: 1 })), 'a member can’t write team settings');
+r = await o.d.call('setManager', { name: 'kim oda', on: true });
+ok(r.ok === true && r.devices === 2, 'the owner makes Kim team management (both her devices)', JSON.stringify(r));
+ok((await listNow()).includes('Kim Oda') && (await listNow()).includes('Rosa Vega'), 'settings/managers: Kim added, Rosa kept');
+ok((await adminOf(mb.d)) === true && (await adminOf(mb2)) === true, 'Kim’s devices are team management now');
+ok(await mb.d.write('settings/team', { emuNote: 2 }), 'Kim can now write team settings');
+ok((await adb.doc(`members/${mb.d.uid}`).get()).get('name') === 'Kim Oda' && (await adb.doc(`people/${mb.d.uid}`).get()).get('name') === 'Kim Oda', 'Kim’s name is the same');
+r = await (await device()).account({ action: 'status', name: 'Kim Oda' });
+ok(r.hasPassword === true, 'her password is still under her name');
+r = await o.d.call('setManager', { name: 'Kim Oda', on: false });
+ok(r.ok === true && !(await listNow()).includes('Kim Oda') && (await listNow()).includes('Rosa Vega'), 'the owner turns it off again: Kim out, Rosa kept', JSON.stringify(r));
+ok((await adminOf(mb.d)) === false && (await adminOf(mb2)) === false, 'Kim’s devices lose the powers');
+ok(!(await mb.d.write('settings/team', { emuNote: 3 })), 'Kim can’t write team settings any more');
+r = await mg.d.call('setManager', { name: 'Kim Oda', on: true });
+ok(r.refused === 'functions/permission-denied', 'a manager can’t change who’s team management', JSON.stringify(r));
+r = await mb.d.call('setManager', { name: 'Kim Oda', on: true });
+ok(r.refused === 'functions/permission-denied', 'a member can’t either', JSON.stringify(r));
+ok(!(await listNow()).includes('Kim Oda'), 'and nothing changed');
+r = await o.d.call('setManager', { name: OWNER, on: false });
+ok(r.error === 'The owner is always team management.' && (await adminOf(o.d)) === true, 'removing the owner: refused', JSON.stringify(r));
+r = await o.d.call('setManager', { name: 'Lee Park', on: true });
+ok(!!r.error && !(await listNow()).includes('Lee Park'), 'someone removed can’t be made team management', JSON.stringify(r));
+ok(!(await mg.d.write('settings/managers', { names: ['Rosa Vega', 'Kim Oda'] })), 'a manager can’t write the list directly');
+
+// ---------- status (functions/managers.js activeMode) ----------
+const inactiveOf = async (id) => (await adb.doc('settings/team').get()).get('inactive')?.[id];
+r = await mg.d.call('activeMode', { name: 'Kim Oda', mode: 'inactive' });
+ok(r.ok === true && (await inactiveOf('kim-oda'))?.mode === 'inactive', 'a manager marks a member inactive', JSON.stringify(r));
+r = await mg.d.call('activeMode', { name: 'Kim Oda', mode: '' });
+ok(r.ok === true && !(await inactiveOf('kim-oda')), 'and back to Automatic', JSON.stringify(r));
+r = await mb.d.call('activeMode', { name: 'Zed Moon', mode: 'inactive' });
+ok(r.refused === 'functions/permission-denied' && !(await inactiveOf('zed-moon')), 'a member can’t set anyone’s status', JSON.stringify(r));
+await o.d.call('setManager', { name: 'Kim Oda', on: true });
+r = await mg.d.call('activeMode', { name: 'Kim Oda', mode: 'inactive' });
+ok(r.error === 'Only the owner can change team management’s status.' && !(await inactiveOf('kim-oda')), 'a manager can’t set another manager’s', JSON.stringify(r));
+r = await mg.d.call('activeMode', { name: OWNER, mode: 'inactive' });
+ok(!!r.error, 'nor the owner’s', JSON.stringify(r));
+r = await o.d.call('activeMode', { name: 'rosa vega', mode: 'inactive' });
+ok(r.ok === true && (await inactiveOf('rosa-vega'))?.mode === 'inactive', 'the owner marks a manager inactive', JSON.stringify(r));
+ok((await adminOf(mg.d)) === true && (await mg.d.write('settings/team', { emuNote: 4 })), 'a manager marked inactive keeps the powers');
+r = await mg.d.account({ action: 'approve', name: 'Nobody Here' });
+ok(!r?.refused, 'and still reaches team management’s server tools', JSON.stringify(r));
+r = await o.d.call('activeMode', { name: 'Rosa Vega', mode: 'active' });
+ok(!!r.error && (await inactiveOf('rosa-vega'))?.mode === 'inactive', 'keep active on a manager: refused', JSON.stringify(r));
+r = await o.d.call('activeMode', { name: 'Rosa Vega', mode: '' });
+ok(r.ok === true && !(await inactiveOf('rosa-vega')), 'the owner sets the manager back to Automatic', JSON.stringify(r));
+r = await o.d.call('activeMode', { name: OWNER, mode: 'inactive' });
+ok(!!r.error && !(await inactiveOf(OWNER.toLowerCase().replace(/[^a-z0-9]+/g, '-'))), 'the owner’s own status never changes', JSON.stringify(r));
+// The rules: settings/team.inactive is the server's, the rest is team management's.
+ok(!(await mg.d.write('settings/team', { inactive: { 'kim-oda': { name: 'Kim Oda', mode: 'inactive', at: 1 } } })), 'a manager can’t write the status list directly');
+ok(await mg.d.write('settings/team', { emuNote: 5 }), 'other team settings still save');
+await adb.doc('settings/team').delete();
+ok(!(await mg.d.write('settings/team', { inactive: { 'kim-oda': { mode: 'inactive' } } })), 'not even by creating the doc');
+ok(await mg.d.write('settings/team', { emuNote: 6 }), 'creating it without the list is fine');
+await o.d.call('setManager', { name: 'Kim Oda', on: false });
+
 // After step C, the code's other manager is no longer team management by the code.
 if (STEP_C) ok(team.MANAGER_NAMES.length === 1 && team.MANAGER_NAMES[0] === OWNER, 'after step C the code names only the owner');
 

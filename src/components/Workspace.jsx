@@ -158,7 +158,7 @@ import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } 
 import CompetitionsDialog from './Competitions.jsx';
 import { hasLabel, newBattery, putOnRobot, statusPatch } from '../batteries.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
-import { inactiveSet, overrideEntry, teamActivity } from '../../functions/shared/activity.js';
+import { inactiveSet, teamActivity } from '../../functions/shared/activity.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
@@ -1631,7 +1631,25 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .catch(fail),
       saveRole: (data) => store.saveRole(personId(data.name), data, actor).catch(fail),
       // Roster: 'inactive', 'active' (keep active), or '' (back to the 3-week rule).
-      setActiveMode: (name, mode) => store.setActiveMode(personId(name), overrideEntry(name, mode, actor.name), actor).catch(fail),
+      setActiveMode: async (name, mode) => {
+        try {
+          const r = await store.setActiveMode(name, mode, actor);
+          if (r?.error) throw new Error(r.error);
+        } catch (e) {
+          fail(e);
+        }
+      },
+      // The owner: team management on or off for someone (functions/managers.js).
+      setManager: async (name, on) => {
+        try {
+          const r = await store.setManager(name, on, actor);
+          if (r?.error) throw new Error(r.error);
+          return true;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      },
       // Team management: let a new name in, or turn it away (the account function).
       answerJoin: async (name, approve) => {
         try {
@@ -4148,6 +4166,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     tasks={tasks}
                     api={api}
                     isManager={actor.admin}
+                    isOwner={ownerHere}
                     managers={managers}
                     rename={rename}
                     onPerson={openPerson}

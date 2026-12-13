@@ -65,7 +65,7 @@ export function demoPetDeath({ get, commit, uid }) {
   // Who's inactive right now (shared/activity.js, as the app and server ask).
   function asleepNames(names, rename, now) {
     const s = S();
-    return inactiveSet(teamActivity(names, { shifts: s.shifts || [], people: s.people || [], roles: s.roles || [], overrides: s.settings?.inactive || null, rename, now, managers: [OWNER, ...DEMO_MANAGERS] }));
+    return inactiveSet(teamActivity(names, { shifts: s.shifts || [], people: s.people || [], roles: s.roles || [], overrides: s.settings?.inactive || null, rename, now, managers: [OWNER, ...(s.managers || DEMO_MANAGERS)] }));
   }
 
   // The server's petCare, on the demo's pets. Returns whether anything changed.

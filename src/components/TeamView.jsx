@@ -22,6 +22,7 @@ import { relTime, useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
+import { OWNER } from '../../functions/shared/team.js';
 
 // Team Management sits under the team name with the subteams below it;
 // Secretary is a support role that hangs off to the side of Team Management.
@@ -31,20 +32,25 @@ const EMPTY_ROLE = { title: '', subteams: [], responsibilities: [] };
 
 // Inactive members (functions/shared/activity.js): team management can keep
 // someone active or mark them inactive; Automatic follows the 3-week rule.
+// Team management never go inactive on their own; only the owner can mark
+// one inactive by hand (functions/managers.js activeMode).
 const MODES = [
   ['', 'Automatic'],
   ['active', 'Keep active'],
   ['inactive', 'Inactive'],
 ];
+const MANAGER_MODES = MODES.filter(([id]) => id !== 'active');
 // The mode a person is in now: a manual "inactive" they've clocked in since
 // no longer counts, so it shows as Automatic.
 const modeOf = (act) => (act?.override === 'active' ? 'active' : act?.why === 'manual' ? 'inactive' : '');
 // "Last at the lab 26 days ago", plus why when that alone doesn't say it.
 const whyText = (act) => [lastLabText(act.lastAt), act.why === 'manual' && 'Marked inactive'].filter(Boolean).join(' · ');
 
-function StatusField({ act, mode, setMode }) {
+function StatusField({ act, mode, setMode, manager }) {
   const note =
-    mode === 'active'
+    manager && mode !== 'inactive'
+      ? 'Team management stay active even with no lab time.'
+      : mode === 'active'
       ? 'Stays active even with no lab time.'
       : mode === 'inactive'
         ? 'Off the leaderboards, and lab check-ins and required polls don’t ask them. Nothing is deleted. Clocking in makes them active again.'
@@ -53,7 +59,7 @@ function StatusField({ act, mode, setMode }) {
     <>
       <span className="field-label">Status</span>
       <div className="segmented status-modes" role="radiogroup" aria-label="Status">
-        {MODES.map(([id, label]) => (
+        {(manager ? MANAGER_MODES : MODES).map(([id, label]) => (
           <button
             type="button"
             key={id || 'auto'}
@@ -74,9 +80,10 @@ function StatusField({ act, mode, setMode }) {
 }
 
 // person.isNew = adding someone to the team (asks for their name).
-// Managers' names are the team management list (functions/shared/team.js),
-// so they can't be renamed here.
-function PersonDialog({ person, taken, managers, act, onClose, onSave, onRemove, onPerson }) {
+// Managers' names are the team management list (settings/managers), so they
+// can't be renamed here. The owner can switch team management on or off
+// (functions/managers.js); their name and everything keyed by it stay.
+function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, onRemove, onPerson }) {
   useEscape(onClose);
   const [name, setName] = useState(person.name || '');
   const canRename = !person.isNew && !isManagerName(person.name, managers);
@@ -89,8 +96,11 @@ function PersonDialog({ person, taken, managers, act, onClose, onSave, onRemove,
   const [resp, setResp] = useState((person.responsibilities || []).join('\n'));
   const [grade, setGrade] = useState(person.grade || DEFAULT_GRADE);
   const toggle = (s) => setSubteams(subteams.includes(s) ? subteams.filter((x) => x !== s) : [...subteams, s]);
-  // Team management themselves are never inactive, so no status for them.
+  // Only the owner sees a manager's status (act is null otherwise).
   const [mode, setMode] = useState(modeOf(act));
+  const wasManager = !person.isNew && isManagerName(person.name, managers);
+  const [manager, setManager] = useState(wasManager);
+  const canSwitch = isOwner && !person.isNew && !sameName(person.name, OWNER);
 
   return (
     <Overlay>
@@ -114,6 +124,7 @@ function PersonDialog({ person, taken, managers, act, onClose, onSave, onRemove,
                   .filter(Boolean),
               },
               act && mode !== modeOf(act) ? mode : null,
+              canSwitch && manager !== wasManager ? manager : null,
             );
           }}
         >
@@ -200,7 +211,22 @@ function PersonDialog({ person, taken, managers, act, onClose, onSave, onRemove,
             onChange={(e) => setResp(e.target.value)}
             placeholder={'Builds and maintains the intake\nKeeps the parts inventory'}
           />
-          {act && <StatusField act={act} mode={mode} setMode={setMode} />}
+          {canSwitch && (
+            <div className="pd-manager">
+              <div>
+                <span className="field-label">Team management</span>
+                <p className="muted small">
+                  {manager ? 'They can approve new people, edit the team, and change team settings.' : 'Turn it on to let them approve new people, edit the team, and change team settings.'}{' '}
+                  Their name, coins and everything else stay the same.
+                </p>
+              </div>
+              <label className="switch" title="Team management">
+                <input type="checkbox" checked={manager} onChange={(e) => setManager(e.target.checked)} aria-label="Team management" />
+                <span />
+              </label>
+            </div>
+          )}
+          {act && <StatusField act={act} mode={mode} setMode={setMode} manager={wasManager} />}
           <div className="row gap end">
             {onRemove && (
               <button type="button" className="link-btn danger" onClick={onRemove}>
@@ -348,7 +374,7 @@ function InactiveSection({ people, activity, onEdit, onPerson, onKeep }) {
   );
 }
 
-export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, managers, rename, onPerson }) {
+export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, isOwner, managers, rename, onPerson }) {
   const [editing, setEditing] = useState(null);
   const today = todayISO();
 
@@ -393,8 +419,10 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
     );
   };
   const unassigned = people.filter((p) => !p.subteams.length);
-  // Team management: inactive people fold away at the bottom.
-  const actOf = (n) => (isManager && !isManagerName(n, managers) ? activity.get(n) : null);
+  // Team management: inactive people fold away at the bottom. A manager's
+  // status is the owner's to change, so only the owner sees it.
+  const canStatus = (n) => !isManagerName(n, managers) || (isOwner && !sameName(n, OWNER));
+  const actOf = (n) => (isManager && canStatus(n) ? activity.get(n) : null);
   const inactivePeople = isManager
     ? people.filter((p) => actOf(p.name)?.inactive).sort((a, b) => (actOf(b.name).lastAt || 0) - (actOf(a.name).lastAt || 0))
     : [];
@@ -496,7 +524,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
           activity={activity}
           onEdit={setEditing}
           onPerson={onPerson}
-          onKeep={(name) => api.setActiveMode(name, 'active')}
+          onKeep={(name) => api.setActiveMode(name, isManagerName(name, managers) ? '' : 'active')}
         />
       )}
 
@@ -505,6 +533,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
           person={editing}
           taken={roster}
           managers={managers}
+          isOwner={isOwner}
           act={editing.isNew ? null : actOf(editing.name)}
           onClose={() => setEditing(null)}
           onPerson={(n) => {
@@ -536,7 +565,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
                   });
                 }
           }
-          onSave={async (form, mode) => {
+          onSave={async (form, mode, manager) => {
             const p = editing;
             setEditing(null);
             // When they were added (activity.js gives new people 3 weeks to come).
@@ -546,6 +575,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
             // A rename the server refused (its note shows): nothing else changes.
             else if (!(await api.renamePerson(p.name, data.name, data))) return;
             if (mode !== null) await api.setActiveMode(data.name, mode);
+            if (manager !== null) await api.setManager(data.name, manager);
           }}
         />
       )}

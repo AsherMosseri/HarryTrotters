@@ -6,7 +6,7 @@
 // Run: node scripts/test-roster.mjs
 import { checks } from './assert.mjs';
 import { OWNER, isManagerName, nameKey, onTeam, renameCheck } from '../functions/shared/team.js';
-import { managersFrom, seedPlan, signInList } from '../functions/shared/roster.js';
+import { managerChange, managersFrom, modeRefusal, seedPlan, signInList } from '../functions/shared/roster.js';
 import { activityOf } from '../functions/shared/activity.js';
 import { DEVICE_LOCK_MS, DEVICE_TRIES, TEAM_LOCK_MS, TEAM_TRIES, TEAM_WINDOW_MS, afterWrong, cleanCode, codeFromRules, waitLeft, waitText } from '../functions/shared/signin.js';
 
@@ -149,5 +149,27 @@ for (let i = 0; i < TEAM_TRIES * 2; i++) spread = afterWrong({ team: spread }, T
 eq(waitLeft({ team: spread }, T0 + TEAM_TRIES * 2 * (TEAM_WINDOW_MS / (TEAM_TRIES / 2))), 0, 'spread out over hours: the count starts over each hour');
 eq(waitText(61000), 'Too many tries. Try again in 2 min.', 'says how long');
 eq(waitLeft({ device: { lockedUntil: 'x' }, team: { lockedUntil: null } }, T0), 0, 'junk in the docs is no lock');
+
+// ---------- team management on/off (functions/managers.js setManager) ----------
+eq(managerChange({ list: ['Rosa Vega'], name: 'Kim Oda', on: true }), { names: ['Rosa Vega', 'Kim Oda'] }, 'on: added');
+eq(managerChange({ list: ['Rosa Vega', 'Kim Oda'], name: 'kim  oda', on: false }), { names: ['Rosa Vega'] }, 'off: removed, any spelling');
+eq(managerChange({ list: ['Rosa Vega'], name: 'Rosa Vega', on: true }), { names: ['Rosa Vega'] }, 'on twice: still once');
+eq(managerChange({ list: ['Rosa Vega'], name: 'Kim Oda', on: false }), { names: ['Rosa Vega'] }, 'off for someone who isn’t: nothing changes');
+eq(managerChange({ list: ['Rosa Vega'], name: OWNER, on: false }), { error: 'The owner is always team management.' }, 'the owner can’t be removed');
+eq(managerChange({ list: [OWNER, 'Rosa Vega'], name: 'Kim Oda', on: true }).names, ['Rosa Vega', 'Kim Oda'], 'the owner is never stored in the list');
+eq(managerChange({ list: [], name: '  ', on: true }).error, 'Who?', 'no name');
+
+// ---------- whose status may be set (functions/managers.js activeMode) ----------
+const ask = (o) => modeRefusal({ admin: true, owner: false, targetManager: false, targetOwner: false, mode: 'inactive', ...o });
+eq(ask({}), '', 'a manager marks a member inactive');
+eq(ask({ mode: 'active' }), '', 'a manager keeps a member active');
+eq(ask({ admin: false }), 'Only team management can do that.', 'a member can’t set anyone’s');
+eq(ask({ admin: false, mode: '' }), 'Only team management can do that.', 'a member can’t even clear one');
+eq(ask({ targetManager: true }), 'Only the owner can change team management’s status.', 'a manager can’t set another manager’s');
+eq(ask({ owner: true, targetManager: true }), '', 'the owner marks a manager inactive');
+eq(ask({ owner: true, targetManager: true, mode: '' }), '', 'the owner sets a manager back to Automatic');
+eq(ask({ owner: true, targetManager: true, mode: 'active' }), 'Team management are never inactive on their own.', 'keep active makes no sense for a manager');
+eq(ask({ owner: true, targetManager: true, targetOwner: true }), 'The owner’s status doesn’t change.', 'the owner’s own status never changes');
+eq(ask({ mode: 'gone' }), 'Unknown status.', 'an unknown status');
 
 done();

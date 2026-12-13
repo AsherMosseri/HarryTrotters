@@ -87,7 +87,7 @@ service cloud.firestore {
       allow write: if isManager();
     }
     // settings/names (renames): only the renamePerson function writes it (it refuses manager
-    // names and names already taken). settings/managers: the server's.
+    // names and names already taken). settings/managers, settings/team.inactive: the server's.
     match /settings/{id} {
       function validShutdown(d) {
         return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
@@ -98,7 +98,8 @@ service cloud.firestore {
       allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
       // (the Parts Empire board, through the empireBoard function) and settings/names are written by the server only.
-      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers']);
+      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers'])
+        && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)));
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])

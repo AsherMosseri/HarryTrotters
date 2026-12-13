@@ -13,7 +13,10 @@
 // 'active' ("keep active") beats the automatic rule until it's cleared.
 // 'inactive' holds until they're at the lab again: any shift time after `at`
 // clears it (no write needed, so the server and every phone see it the same
-// moment). Team management themselves are never inactive.
+// moment). Team management are never inactive by the 3-week rule; only the
+// owner can mark one inactive by hand (functions/managers.js activeMode), and
+// they keep team management's powers while inactive.
+// The server writes settings/team.inactive (activeMode), never the app.
 //
 // Nothing here touches coins, sign-in, or history: being inactive only takes
 // someone off the leaderboards and team-wide "who" lists, and stops the
@@ -21,7 +24,7 @@
 
 import { teamDay } from './coins.js';
 import { addDay } from './streaks.js';
-import { MANAGER_NAMES, isManagerName, nameKey, sameName } from './team.js';
+import { MANAGER_NAMES, OWNER, isManagerName, nameKey, sameName } from './team.js';
 
 export const INACTIVE_DAYS = 21;
 export const MODES = ['inactive', 'active'];
@@ -61,8 +64,12 @@ const longAgo = (day, today) => addDay(day, INACTIVE_DAYS) <= today;
 export function activityOf(name, { shifts = [], joinedAt = 0, override = null, now = Date.now(), managers = MANAGER_NAMES } = {}) {
   const lastAt = lastLabAt(name, shifts, now);
   const base = { inactive: false, why: '', kept: false, lastAt, override: override?.mode || '' };
-  if (isManagerName(name, managers)) return base;
-  if (override?.mode === 'active') return { ...base, kept: true };
+  // Team management: never inactive on their own (no 3-week rule), but the
+  // owner can mark one inactive by hand (activeMode); clocking in clears it.
+  // The owner himself, never.
+  if (sameName(name, OWNER)) return base;
+  const manager = isManagerName(name, managers);
+  if (!manager && override?.mode === 'active') return { ...base, kept: true };
   if (override?.mode === 'inactive') {
     const at = Number(override.at) || 0;
     // Any lab time after the mark: a shift started since (even one moved to
@@ -70,6 +77,7 @@ export function activityOf(name, { shifts = [], joinedAt = 0, override = null, n
     const back = shifts.some((s) => s?.person === name && Number.isFinite(s.start) && (s.start >= at || (s.end ?? now) > at));
     if (!back) return { ...base, inactive: true, why: 'manual' };
   }
+  if (manager) return base;
   const today = teamDay(now);
   if (lastAt) return longAgo(teamDay(lastAt), today) ? { ...base, inactive: true, why: 'auto' } : base;
   // Never at the lab: new people get 3 weeks to come.
