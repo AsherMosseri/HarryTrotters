@@ -3,16 +3,13 @@
 // holds no questions itself: makeBanks() takes the fixed banks as data.
 //
 // Where the data comes from (functions/bankStore.js): the server reads it
-// from Firestore (quizBanks, which no app can read), seeded on each functions
-// deploy by scripts/seed-quiz-banks.mjs from banks/data.js. Until step 2 the
-// in-code copy (banks/data.js) is the fallback.
+// from Firestore (quizBanks, which no app can read). The banks are no longer
+// in the code; scripts/seed-quiz-banks.mjs seeds a private copy (BANKS_FILE).
 //
 // Files here: index.js (this engine), pack.js (the Firestore format), util.js
 // and gear.js (gear questions are worked out from public motor specs, so
-// they stay in the code), validate.js (checks a set of banks) and data.js,
-// the one file that imports the answer files (arcade, code*, parts*,
-// part-photos, rules*, spot, strategy, wiring). Step 2 deletes those and
-// empties data.js (see its header).
+// they stay in the code), validate.js (checks a set of banks) and data.js
+// (empty: the answer files were removed from the code; see its header).
 import { GEAR_SPACE, gearQuestion, gearSeedOf } from './gear.js';
 import { hash, shuffle } from './util.js';
 
