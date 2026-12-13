@@ -1,7 +1,9 @@
 // Product photos for Name that part, by part number. Files are in public/parts
-// under random names so the file name never gives the part away; this map only
-// lives on the server. Images are the vendors' main product photos (goBILDA and
-// REV Robotics websites), trimmed and resized to 480px WebP.
+// under random names so the file name never gives the part away. The app never
+// gets this map, but the repo is public: the server reads the photo questions
+// from Firestore (quizBanks), and step 2 deletes this file (banks/data.js).
+// Images are the vendors' main product photos (goBILDA and REV Robotics
+// websites), trimmed and resized to 480px WebP.
 export const PHOTOS = {
   '1101-0001-0008': 'parts/ltzhx83pli.webp',
   '1101-0003-0024': 'parts/mf0tmz3w80.webp',

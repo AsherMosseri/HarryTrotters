@@ -1,6 +1,9 @@
 // The educational games (plan section G): the server picks each person's
-// next question, grades answers and pays coins. The question banks
-// (functions/banks) never leave the server; the app only gets publicView().
+// next question, grades answers and pays coins. The app only gets
+// publicView() of a question, never its answer. The banks themselves come
+// from banks() (functions/bankStore.js): Firestore's quizBanks, which no app
+// can read, with the copy in the code as the fallback until step 2 (the repo
+// is public, so the code copy's answers are too; see banks/data.js).
 //
 // Firestore:
 //   quizState/{personId}   progress, the open question per game, what's been
@@ -9,10 +12,11 @@
 //   quizReports/{id}       "something's wrong with this question" (team management).
 //   dailyAnswers/{day}_{personId}  your daily answer and its reveal (you read it).
 //   quizMeta/daily         which question went out each day (server only).
+//   quizBanks/*            the question banks (server only, bankStore.js).
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
-import { BANKS, BANK_NAMES, asChoice, checkAnswer, dailyQuestion, getQuestion, nextQuestion, publicView } from './banks/index.js';
+import { BANK_NAMES, publicView } from './banks/index.js';
 import { awardCoins } from './award.js';
 import { AWARD_CAPS, teamDay } from './shared/coins.js';
 import { isSchoolDay } from './shared/school.js';
@@ -43,7 +47,8 @@ const REPORTS_PER_DAY = 20;
 
 const bad = (msg) => new HttpsError('invalid-argument', msg);
 
-export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_York' }) {
+// banks: bankStore()'s banks(), resolving to the question engine (makeBanks).
+export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZone = 'America/New_York' }) {
   // Who's calling: their current name and the doc id for it.
   async function who(req) {
     const uid = req.auth?.uid;
@@ -101,12 +106,12 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
     return snap.docs.filter((d) => names.has(d.get('person'))).reduce((t, d) => t + (d.get('amount') || 0), 0);
   }
 
-  function progressOf(state) {
+  function progressOf(state, B) {
     const stats = state.stats || {};
     const games = {};
     for (const g of [...GAMES, 'auto']) {
       const b = (stats.byBank || {})[g] || {};
-      const total = BANKS[g]?.length ?? null;
+      const total = B.BANKS[g]?.length ?? null;
       const seen = (state.banks?.[g]?.seen || []).length;
       games[g] = { answered: b.answered || 0, correct: b.correct || 0, seen: g === 'gear' ? state.banks?.gear?.n || 0 : seen, total, round: state.banks?.[g]?.round || 1 };
     }
@@ -149,13 +154,18 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
 
   // ---------- quizNext({ bank, skip }) ----------
   const quizNext = onCall({ maxInstances: 5, invoker: 'public' }, async (req) => {
-    // The app wakes this up before you need it (it sleeps when idle).
-    if (req.data?.warm === true) return { warm: true };
+    // The app wakes this up before you need it (it sleeps when idle), and
+    // the banks get loaded into memory then too.
+    if (req.data?.warm === true) {
+      await loadBanks().catch(() => null);
+      return { warm: true };
+    }
     const w = await who(req);
     const bank = String(req.data?.bank || '');
     if (!GAMES.includes(bank)) throw bad('Which game?');
     const skip = req.data?.skip === true;
     const now = Date.now();
+    const B = await loadBanks();
     const team = TEAM_GAMES.includes(bank) ? await teamData(bank, w, now) : null;
     return db.runTransaction(async (tx) => {
       const state = await loadState(tx, w);
@@ -167,10 +177,10 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
       // An open question comes back until it's answered (or skipped), so
       // reloading or switching games doesn't hand out a fresh one.
       if (open && !skip) {
-        const q = team ? secrets?.[bank]?.question : publicView(getQuestion(open.id));
+        const q = team ? secrets?.[bank]?.question : publicView(B.getQuestion(open.id));
         if (q && q.id === open.id) {
           tx.set(stateRef(w.pid), state);
-          return { question: q, progress: progressOf(state) };
+          return { question: q, progress: progressOf(state, B) };
         }
       }
       if (open && skip) {
@@ -195,42 +205,47 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
               bank === 'who'
                 ? 'You’ve seen every recent lab log and finished task. New ones show up as the team logs.'
                 : 'Not enough robot versions and milestones with dates yet (it needs at least 3, a day apart).',
-            progress: progressOf(state),
+            progress: progressOf(state, B),
           };
         }
         banks[bank] = { ...(banks[bank] || {}), seen: [...seen, bank === 'who' ? made.id : made.key].slice(-400) };
         tx.set(secretRef(w.pid), { ...secrets, [bank]: { ...made, at: now } });
         question = made.question;
       } else {
-        const next = nextQuestion(bank, banks[bank] || {}, w.pid);
+        const next = B.nextQuestion(bank, banks[bank] || {}, w.pid);
         banks[bank] = next.state;
         question = publicView(next.question);
       }
       pending[bank] = { id: question.id, at: now };
       Object.assign(state, { banks, pending, updatedAt: now });
       tx.set(stateRef(w.pid), state);
-      return { question, progress: progressOf(state) };
+      return { question, progress: progressOf(state, B) };
     });
   });
 
   // Grades a choice question that came out of asChoice (the daily question).
-  function gradeDaily(q, answer) {
-    const base = getQuestion(q.id);
-    const shown = asChoice(base);
-    const reveal = checkAnswer(q.id, -1) || {};
+  function gradeDaily(B, q, answer) {
+    const base = B.getQuestion(q.id);
+    const shown = B.asChoice(base);
+    const reveal = B.checkAnswer(q.id, -1) || {};
     delete reveal.correct;
     return { correct: Number.isInteger(answer) && answer === shown.answer, ...reveal, answer: shown.answer, choices: shown.choices };
   }
 
   // ---------- quizAnswer({ id, answer }) ----------
   const quizAnswer = onCall({ maxInstances: 5, invoker: 'public' }, async (req) => {
-    // The app wakes this up before you need it (it sleeps when idle).
-    if (req.data?.warm === true) return { warm: true };
+    // The app wakes this up before you need it (it sleeps when idle), and
+    // the banks get loaded into memory then too.
+    if (req.data?.warm === true) {
+      await loadBanks().catch(() => null);
+      return { warm: true };
+    }
     const w = await who(req);
     const id = String(req.data?.id || '').slice(0, 300);
     const answer = req.data?.answer;
     if (!id) throw bad('Which question?');
     const now = Date.now();
+    const B = await loadBanks();
     const graded = await db.runTransaction(async (tx) => {
       const state = await loadState(tx, w);
       const pending = { ...(state.pending || {}) };
@@ -260,7 +275,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
           };
         }
       } else {
-        const q = getQuestion(id);
+        const q = B.getQuestion(id);
         if (!q) throw bad('That question is gone.');
         difficulty = q.difficulty || 1;
         const okType =
@@ -268,7 +283,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
             ? Number.isInteger(answer) && answer >= 0 && answer < q.lines.length
             : (Number.isInteger(answer) && answer >= 0 && answer < (q.choices || []).length) || (q.ports && typeof answer === 'string' && answer.length < 12);
         if (!okType) throw bad('That answer doesn’t fit this question.');
-        result = checkAnswer(id, answer);
+        result = B.checkAnswer(id, answer);
       }
       const stats = { ...(state.stats || {}) };
       const byBank = { ...(stats.byBank || {}) };
@@ -284,7 +299,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
       delete pending[bank];
       Object.assign(state, { stats, pending, name: w.me, updatedAt: now, lastAnswerAt: now });
       tx.set(stateRef(w.pid), state);
-      return { bank, difficulty, result, progress: progressOf(state) };
+      return { bank, difficulty, result, progress: progressOf(state, B) };
     });
     // Coins: the first right answer to a question, by difficulty, under the
     // daily cap. awardCoins makes the key one-time; paidBefore also checks
@@ -305,9 +320,10 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
   const quizProgress = onCall({ maxInstances: 5, invoker: 'public' }, async (req) => {
     const w = await who(req);
     const now = Date.now();
+    const B = await loadBanks();
     const state = await db.runTransaction((tx) => loadState(tx, w));
-    const totals = Object.fromEntries(QUIZ_BANKS.map((b) => [b, BANKS[b]?.length || null]));
-    return { progress: progressOf(state), totals, today: { paid: await paidToday('quiz', w, now), cap: AWARD_CAPS.quiz } };
+    const totals = Object.fromEntries(QUIZ_BANKS.map((b) => [b, B.BANKS[b]?.length || null]));
+    return { progress: progressOf(state, B), totals, today: { paid: await paidToday('quiz', w, now), cap: AWARD_CAPS.quiz } };
   });
 
   // ---------- autoRun({ path }) ----------
@@ -318,6 +334,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
     const now = Date.now();
     const run = simulate(req.data?.path);
     if (run.error) throw bad(run.error);
+    const B = await loadBanks();
     const before = await db.runTransaction(async (tx) => {
       const state = await loadState(tx, w);
       limit(state, 'auto', now);
@@ -330,7 +347,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
       stats.byBank = byBank;
       Object.assign(state, { stats, name: w.me, auto: { best: Math.max(prev, run.score), runs: (state.auto?.runs || 0) + 1, at: now }, updatedAt: now });
       tx.set(stateRef(w.pid), state);
-      return { prev, progress: progressOf(state) };
+      return { prev, progress: progressOf(state, B) };
     });
     let coins = 0;
     if (!(await coinsOff())) {
@@ -360,7 +377,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
     const mine = await db.collection('quizReports').where('by', '==', w.me).where('day', '==', day).get();
     if (mine.size >= REPORTS_PER_DAY) throw new HttpsError('resource-exhausted', 'That’s a lot of reports for one day. Thanks! Try again tomorrow.');
     let doc;
-    const q = getQuestion(id);
+    const q = (await loadBanks()).getQuestion(id);
     if (q) {
       const view = q;
       doc = {
@@ -393,11 +410,12 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
   async function postDaily(now = Date.now(), force = false) {
     const day = teamDay(now);
     if (!isSchoolDay(day) && !force) return { skipped: 'no school' };
+    const B = await loadBanks();
     return db.runTransaction(async (tx) => {
       const meta = (await tx.get(metaRef)).data() || {};
       const days = meta.days || {};
       if (days[day]) return { skipped: 'already posted', day };
-      const q = dailyQuestion(day, meta.history || []);
+      const q = B.dailyQuestion(day, meta.history || []);
       const prev =
         Object.keys(days)
           .filter((d) => d < day)
@@ -432,8 +450,12 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
 
   // ---------- dailyAnswer({ day, answer }) ----------
   const dailyAnswer = onCall({ maxInstances: 5, invoker: 'public' }, async (req) => {
-    // The app wakes this up before you need it (it sleeps when idle).
-    if (req.data?.warm === true) return { warm: true };
+    // The app wakes this up before you need it (it sleeps when idle), and
+    // the banks get loaded into memory then too.
+    if (req.data?.warm === true) {
+      await loadBanks().catch(() => null);
+      return { warm: true };
+    }
     const w = await who(req);
     const now = Date.now();
     const day = String(req.data?.day || '');
@@ -441,6 +463,7 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw bad('Which day?');
     if (day !== teamDay(now)) throw new HttpsError('failed-precondition', 'That question is closed. A new one comes out each school day.');
     if (!Number.isInteger(answer) || answer < 0 || answer > 5) throw bad('Pick an answer.');
+    const B = await loadBanks();
     const result = await db.runTransaction(async (tx) => {
       const meta = (await tx.get(metaRef)).data() || {};
       const qid = meta.days?.[day];
@@ -450,8 +473,9 @@ export function learnFunctions({ db, renamer, personId, timeZone = 'America/New_
       if (mine.some((s) => s.exists)) throw new HttpsError('already-exists', 'You already answered today’s question.');
       const msg = await tx.get(dailyMsgRef(day));
       const state = await loadState(tx, w);
-      const q = getQuestion(qid);
-      const graded = gradeDaily(q, answer);
+      const q = B.getQuestion(qid);
+      if (!q) throw new HttpsError('failed-precondition', 'Today’s question isn’t in the bank any more.');
+      const graded = gradeDaily(B, q, answer);
       const cmd = msg.get('cmd') || {};
       const firstCorrect = [...(cmd.firstCorrect || [])];
       let rank = 0;

@@ -42,7 +42,8 @@ import * as empire from './shared/empire.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from './shared/commandRules.js';
 import { awardCoins, prepareAward, setAwardAliases, setEarnBalance } from './award.js';
 import { earnFunctions } from './earn.js';
-import * as arcadeBank from './banks/arcade.js';
+import { bankStore } from './bankStore.js';
+import { CODE_BANKS } from './banks/data.js';
 import * as fun from './shared/funGames.js';
 import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
@@ -117,6 +118,10 @@ initializeApp();
 const db = getFirestore();
 
 const TIME_ZONE = 'America/New_York';
+// The question banks (Learn, the daily question, /trivia, /hangman): from
+// Firestore's quizBanks, with the code's copy as the fallback until step 2
+// (functions/banks/data.js). One cache per instance.
+const quizBanks = bankStore(db, { fallback: CODE_BANKS, log: (msg, info) => logger.info(msg, info) });
 // Same as RENAMED in src/config.js (old spellings mapped to the right name).
 const RENAMED = { 'Matthew Kuhle': 'Matthew Kuehl' };
 
@@ -2145,6 +2150,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       return note(...casino.SHIFT_NOTE);
   }
   const roster = isArcade ? (await db.collection('people').get()).docs.map((d) => data.rename(d.get('name') || '')).filter(Boolean) : [];
+  // The /trivia questions and /hangman words (bankStore.js), loaded before the transaction.
+  const arcadeContent = isArcade ? (await quizBanks()).arcade : null;
   const msgRef = db.collection(`channels/${conv}/messages`).doc();
   const text = `/${game}${words.length ? ` ${words.join(' ')}` : ''}`.slice(0, 200);
   const post = (tx, cmd, mentions = []) =>
@@ -2227,7 +2234,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     }
 
     if (isArcade) {
-      const content = { trivia: arcadeBank.TRIVIA, words: arcadeBank.WORDS };
+      const content = { trivia: arcadeContent.trivia, words: arcadeContent.words };
       // Parts Empire: the board's names now (team management's, or the default); the game keeps them.
       if (game === 'empire') content.empire = (await tx.get(db.doc('settings/partsEmpire'))).data() || null;
       const more =
@@ -3375,6 +3382,7 @@ export const { quizNext, quizAnswer, quizProgress, quizReport, autoRun, dailyAns
   db,
   renamer,
   personId,
+  banks: quizBanks,
   timeZone: TIME_ZONE,
 });
 

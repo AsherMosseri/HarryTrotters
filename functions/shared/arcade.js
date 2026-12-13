@@ -296,8 +296,8 @@ const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 // ---------- content ----------
 
 // Trivia questions and hangman words come in with start()'s `content`: the
-// server's are in functions/banks/arcade.js (never in the app), demo mode's
-// in src/data/demoStore.js.
+// server's come from Firestore's quizBanks (functions/bankStore.js; never in
+// the app), demo mode's from src/data/demoStore.js.
 
 export const SENTENCES = [
   'The robot fits in the sizing box if everyone breathes in at the same time.',

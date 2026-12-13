@@ -2143,7 +2143,7 @@ const payDemoAwards = (awards, msgId, now) => {
   return cut;
 };
 // Demo mode's own few /trivia questions and /hangman words. The real ones
-// stay on the server (functions/banks/arcade.js), out of the app.
+// stay on the server (Firestore's quizBanks, functions/bankStore.js), out of the app.
 const DEMO_ARCADE = {
   trivia: [
     ['How long is the autonomous period of an FTC match?', '30 seconds', '15 seconds', '45 seconds', '1 minute'],

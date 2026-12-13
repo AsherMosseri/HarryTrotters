@@ -1,7 +1,7 @@
 // DEMO SAMPLES ONLY. Demo mode (?demo) can't call the server, so it plays
 // the learning games from this small set of sample questions, written just
 // for the demo and NOT taken from the real question banks (those stay on the
-// server, functions/banks, so their answers never ship in the app). The
+// server, in Firestore's quizBanks, so their answers never ship in the app). The
 // real games draw from hundreds of checked questions instead.
 
 const mc = (bank, id, difficulty, prompt, choices, answer, explain, extra = {}) => ({

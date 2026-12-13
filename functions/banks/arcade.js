@@ -1,7 +1,8 @@
 // The #arcade's /trivia questions and /hangman words (functions/shared/arcade.js
-// plays them). Server only: they used to live in arcade.js, which the app
+// plays them). Never in the app: they used to live in arcade.js, which the app
 // bundles for demo mode, so anyone could read the answers out of the app.
-// Demo mode has its own few (DEMO_ARCADE in src/data/demoStore.js).
+// The server reads them from Firestore (quizBanks); step 2 deletes this file
+// (banks/data.js). Demo mode has its own few (DEMO_ARCADE in src/data/demoStore.js).
 
 // [question, right answer, wrong, wrong, wrong]
 export const TRIVIA = [

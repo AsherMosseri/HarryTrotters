@@ -484,6 +484,12 @@ service cloud.firestore {
     match /quizMeta/{id} {
       allow read, write: if false;
     }
+    // The question banks with their answers (functions/bankStore.js). Only
+    // the server reads them and only the deploy writes them: no app, not
+    // even team management's.
+    match /quizBanks/{id} {
+      allow read, write: if false;
+    }
     // "Something's wrong with this question": team management reads them
     // (with the answer) and marks them handled.
     match /quizReports/{id} {

@@ -1,7 +1,18 @@
-// Checks every question bank: run `node functions/banks/validate.js`.
-// Exits non-zero on any problem and prints counts per bank.
-import { existsSync } from 'fs';
-import { BANKS, ALL, PARTS, gearQuestion, publicView, nextQuestion, dailyQuestion, dayIndex, SEASON } from './index.js';
+// Checks every question bank: run `node functions/banks/validate.js` for the
+// banks in the code (data.js), or `node functions/banks/validate.js file.json`
+// for a private copy (the format seed-quiz-banks.mjs --export writes).
+// Exits non-zero on any problem and prints counts per bank, never questions.
+import { existsSync, readFileSync } from 'fs';
+import { gearQuestion, makeBanks, publicView, dayIndex, SEASON } from './index.js';
+import { checkPayload } from './pack.js';
+
+const file = process.argv[2];
+const source = file ? JSON.parse(readFileSync(file, 'utf8')) : (await import('./data.js')).CODE_BANKS;
+if (!source) {
+  console.log('No banks in the code (data.js is empty since step 2). Pass a private copy: node functions/banks/validate.js file.json');
+  process.exit(1);
+}
+const { BANKS, ALL, nextQuestion, dailyQuestion } = makeBanks(source.banks);
 
 const problems = [];
 const bad = (id, msg) => problems.push(`${id}: ${msg}`);
@@ -53,11 +64,14 @@ for (const [name, list] of Object.entries(BANKS)) {
 }
 
 // Part photos: the file exists, and its name doesn't give the part away.
-for (const p of PARTS) {
-  if (!p.photo) continue;
-  if (!/^parts\/[a-z0-9]{10}\.webp$/.test(p.photo)) bad(p.id, `photo name "${p.photo}"`);
-  if (!existsSync(new URL(`../../public/${p.photo}`, import.meta.url))) bad(p.id, `photo ${p.photo} missing`);
+for (const q of BANKS.parts) {
+  if (!q.image) continue;
+  if (!/^parts\/[a-z0-9]{10}\.webp$/.test(q.image)) bad(q.id, `photo name "${q.image}"`);
+  if (!existsSync(new URL(`../../public/${q.image}`, import.meta.url))) bad(q.id, `photo ${q.image} missing`);
 }
+
+// The shape checks the seed and the server run too (arcade included).
+for (const p of checkPayload({ banks: BANKS, arcade: source.arcade })) bad('format', p);
 
 // Gear questions: a few thousand seeds, all well formed and stable.
 let gearSeen = new Set();
