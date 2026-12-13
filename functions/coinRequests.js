@@ -64,7 +64,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
-import { SUBTEAMS, cleanName, memberOk, nameKey, onTeam } from './shared/team.js';
+import { SUBTEAMS, cleanName, isOwner, memberOk, nameKey, onTeam } from './shared/team.js';
 import { GROUP_MAX, groupLabel, resolveTargets } from './shared/groups.js';
 import { groupTeam } from './groups.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff } from './shared/commandRules.js';
@@ -97,17 +97,18 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
     const member = await db.doc(`members/${uid}`).get();
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const data = await coinData();
-    return { uid, me: data.rename(member.get('name')), data, admin: member.get('admin') === true };
+    return { uid, me: data.rename(member.get('name')), data, admin: member.get('admin') === true, owner: isOwner(member.data(), data.rename) };
   }
 
   // The switches /give has: Controls > Jackson coins (everyone but the owner)
   // and /give on the Commands page; asking also needs /request on and both
   // allowed in this channel. Read fresh each time.
-  async function switchedOff(me, { conv = '', creating = false } = {}) {
+  // ownerHere: the caller is the owner (shared/team.js isOwner).
+  async function switchedOff(ownerHere, { conv = '', creating = false } = {}) {
     const [controlsDoc, teamDoc] = await Promise.all([db.doc('settings/controls').get(), db.doc('settings/team').get()]);
     const controls = controlsDoc.data() || {};
     const cfg = teamDoc.get('commands');
-    if (me !== owner) {
+    if (!ownerHere) {
       if ((controls.off || []).includes('coins')) return note('🪙 Jackson coins are off right now.');
       if (creating && (controls.channelsOff || []).includes(conv)) return note('Not here.', 'This channel is off right now.');
     }
@@ -145,7 +146,7 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
     if (conv !== ARCADE) return { note: { ...ARCADE_NOTE } };
     const place = messagesOf(conv);
     if (!place) return note('Not here.', 'Ask in a channel or a DM.');
-    const off = await switchedOff(me, { conv, creating: true });
+    const off = await switchedOff(who.owner, { conv, creating: true });
     if (off) return off;
     const rename = data.rename;
     const to = rename(String(body.to || '').slice(0, 80));
@@ -212,13 +213,13 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
   }
 
   // A request to a group: one request per person, under one card.
-  async function createGroup({ uid, me, data, admin }, body) {
+  async function createGroup({ uid, me, data, admin, owner: ownerHere }, body) {
     const conv = body.conv;
     if (conv !== ARCADE) return { note: { ...ARCADE_NOTE } };
     const place = messagesOf(conv);
     if (!place) return note('Not here.', 'Ask in a channel.');
     if (place.dm) return note('Groups work in channels.', 'In a DM, ask people one by one.');
-    const off = await switchedOff(me, { conv, creating: true });
+    const off = await switchedOff(ownerHere, { conv, creating: true });
     if (off) return off;
     const key = String(body.key || '');
     if (!/^[\w-]{8,40}$/.test(key)) throw new HttpsError('invalid-argument', 'Missing key.');
@@ -489,7 +490,7 @@ export function coinRequestFunctions({ db, coinData, freshCoins, bankRef, notify
     // (sending coins is off until the loan is paid). Declining, cancelling
     // and expiring move nothing, so they always work.
     if (action === 'pay') {
-      const off = await switchedOff(who.me);
+      const off = await switchedOff(who.owner);
       if (off) return off;
       const lock = await loanLock(who.me);
       if (lock) return note(lock.title, lock.body);

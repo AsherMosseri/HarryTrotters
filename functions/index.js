@@ -45,7 +45,7 @@ import * as arcadeBank from './banks/arcade.js';
 import * as fun from './shared/funGames.js';
 import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
-import { MANAGER_NAMES, PASSWORD_MIN, ROSTER, SUBTEAMS, cleanName, isManagerName, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { MANAGER_NAMES, OWNER, PASSWORD_MIN, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import {
   TEAM_NUMBER,
   alreadyAlerted,
@@ -94,6 +94,7 @@ import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 import { v4Functions } from './v4.js';
+import { renameFunctions } from './renames.js';
 import { jackpotFunctions } from './jackpot.js';
 import { ftcFunctions } from './ftc.js';
 import * as jackpot from './shared/jackpot.js';
@@ -138,13 +139,14 @@ async function renamer() {
   return rename;
 }
 
-// Same as REQUESTS_TO in src/config.js: who feature requests go to.
-const REQUESTS_TO = 'Asher Mosseri';
+// Same as REQUESTS_TO in src/config.js: who feature requests go to (the
+// owner; shared/team.js isOwner is the one check of who he is).
+const REQUESTS_TO = OWNER;
 
 // 4.0 (functions/v4.js): on for the owner, and for everyone once he launches
 // it (settings/controls.v4Live). v4For gates everything from 3.13–3.15;
 // rulesFor(name) is the coin rules every check of that person's coins uses.
-const v4 = v4Functions({ db, owner: REQUESTS_TO });
+const v4 = v4Functions({ db, owner: REQUESTS_TO, renamer });
 const { v4For, rulesFor } = v4;
 // Each of these people's coin rules: { name: rules }.
 async function rulesBy(names) {
@@ -600,8 +602,14 @@ export const shiftChecks = onSchedule({ schedule: 'every 15 minutes', timeZone: 
     if (shift.start < midnight) {
       if (!lastActive) {
         lastActive = new Map();
-        for (const p of (await db.collection('presence').get()).docs) {
-          const name = rename(p.get('name') || '');
+        // Whose device it is comes from its members doc (presence docs are the
+        // device's own writing, name included).
+        const seen = (await db.collection('presence').get()).docs;
+        const devices = seen.length ? await db.getAll(...seen.map((p) => db.doc(`members/${p.id}`))) : [];
+        const nameOf = new Map(devices.filter((m) => m.exists).map((m) => [m.id, m.get('name') || '']));
+        for (const p of seen) {
+          const name = rename(nameOf.get(p.id) || '');
+          if (!name) continue;
           lastActive.set(name, Math.max(lastActive.get(name) || 0, p.get('at') || 0, p.get('typingAt') || 0));
         }
       }
@@ -878,9 +886,22 @@ export const onRename = onDocumentWritten('settings/names', async (event) => {
       await db.doc(`resetRequests/${newId}`).set({ ...ask.data(), name: to });
       await ask.ref.delete();
     }
+    // Private notes and how far they've read each chat (the rules read both
+    // under the name now): merged into the new name's, then the old one goes.
+    for (const col of ['notes', 'chatReads']) {
+      const [old, cur] = await Promise.all([db.doc(`${col}/${oldId}`).get(), db.doc(`${col}/${newId}`).get()]);
+      if (!old.exists) continue;
+      const key = col === 'notes' ? 'notes' : 'reads';
+      await db.doc(`${col}/${newId}`).set({ ...old.data(), ...(cur.data() || {}), owner: to, [key]: { ...(old.get(key) || {}), ...(cur.get(key) || {}) } });
+      await old.ref.delete();
+    }
     logger.info('moved to new name', from, '→', to, items.size, 'notifications');
   }
 });
+
+// Renaming someone on the Roster (functions/renames.js): team management
+// only, never onto a manager's name or anyone else's; onRename above follows.
+export const { renamePerson } = renameFunctions({ db, renamer, personId, builtins: RENAMED });
 
 // ---------- accounts: everyone signs in with their own password ----------
 // accounts/{personId}: { name, salt, hash, setAt, lastSignIn, fails, lockedUntil }
@@ -894,6 +915,10 @@ const accountRef = (name) => db.doc(`accounts/${personId(name)}`);
 const hashOf = (password, salt) => scryptSync(String(password), salt, 64).toString('hex');
 const LOCK_AFTER = 6;
 const LOCK_MS = 10 * 60000;
+// Wrong passwords lock the device that typed them, not the name: an outsider
+// (anyone can sign in anonymously, and names are public) can only lock
+// themselves out. signInTries/{uid} (server only: no rule) counts them.
+const triesRef = (uid) => db.doc(`signInTries/${uid}`);
 const requestRef = (name) => db.doc(`joinRequests/${personId(name)}`);
 
 // Devices still waiting under this name.
@@ -1154,18 +1179,23 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   if (action === 'signIn') {
     if (!name) return fail('Pick your name.');
     const ref = accountRef(name);
-    const acc = await ref.get();
+    const [acc, tries] = await Promise.all([ref.get(), triesRef(uid).get()]);
     if (!acc.get('hash')) return fail('That name has no password yet. Create one.');
-    if ((acc.get('lockedUntil') || 0) > now)
-      return fail(`Too many tries. Try again in ${Math.ceil((acc.get('lockedUntil') - now) / 60000)} min, or ask Asher to reset it.`);
+    // This device's wrong tries (any name): locked for 10 minutes after 6.
+    if ((tries.get('lockedUntil') || 0) > now)
+      return fail(`Too many tries. Try again in ${Math.ceil((tries.get('lockedUntil') - now) / 60000)} min, or ask Asher to reset it.`);
     const given = Buffer.from(hashOf(password, acc.get('salt')), 'hex');
     const right = Buffer.from(acc.get('hash'), 'hex');
     if (given.length !== right.length || !timingSafeEqual(given, right)) {
-      const fails = (acc.get('fails') || 0) + 1;
-      await ref.update({ fails: fails >= LOCK_AFTER ? 0 : fails, lockedUntil: fails >= LOCK_AFTER ? now + LOCK_MS : 0 });
-      return fail(fails >= LOCK_AFTER ? 'Too many tries. Try again in 10 min.' : 'That password isn’t right.');
+      const fails = (tries.get('fails') || 0) + 1;
+      const lock = fails >= LOCK_AFTER;
+      await triesRef(uid).set({ fails: lock ? 0 : fails, lockedUntil: lock ? now + LOCK_MS : 0, name, at: now });
+      // The name's own count (Asher's account list shows it): never locks it.
+      await ref.update({ fails: FieldValue.increment(1), lastFailAt: now });
+      return fail(lock ? 'Too many tries. Try again in 10 min.' : 'That password isn’t right.');
     }
     await ref.update({ fails: 0, lockedUntil: 0, lastSignIn: now });
+    if (tries.exists) await triesRef(uid).delete();
     return { ok: true, member: await signDeviceIn(uid, name, team, before) };
   }
 
@@ -1255,7 +1285,7 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   // be asked) can be reset straight away; then they make a new password the
   // next time they sign in.
   if (action === 'list' || action === 'reset' || action === 'cancelReset') {
-    if (!signedIn || me !== REQUESTS_TO) throw new HttpsError('permission-denied', 'Only Asher can do that.');
+    if (!signedIn || !isOwner(memberSnap.data(), rename)) throw new HttpsError('permission-denied', 'Only Asher can do that.');
     const [all, devices, asks] = await Promise.all([
       db.collection('accounts').get(),
       db.collection('members').where('via', '==', 'password').get(),
@@ -1269,7 +1299,9 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
           hasPassword: !!d.get('hash'),
           setAt: d.get('setAt') || 0,
           lastSignIn: d.get('lastSignIn') || 0,
+          // Wrong passwords lock only the device that typed them now (signInTries).
           locked: (d.get('lockedUntil') || 0) > now,
+          fails: Number(d.get('fails')) || 0,
           devices: devicesOf(d.get('name')),
           asked: asks.docs.some((a) => a.id === d.id),
           answer: d.get('resetAnswer') || null,
@@ -1289,6 +1321,10 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
       return { ok: true, asked: true };
     }
     if (devicesOf(name) > 0) return fail(`${first(name)} is signed in somewhere, so they have to confirm it.`);
+    // Cleared straight away, a name's password could be made by anyone with
+    // the team code, and a manager's name signs in as team management: never
+    // for those (they change it on a signed-in device, or it's fixed in Firebase).
+    if (isManagerName(name)) return fail(`Team management’s passwords can’t be cleared here. ${first(name)} changes it on a device that’s signed in.`);
     await accountRef(name).set({ name, salt: '', hash: '', fails: 0, lockedUntil: 0, resetAt: now }, { merge: true });
     return { ok: true };
   }
@@ -1928,6 +1964,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
   const data = await coinData();
   const me = data.rename(member.get('name'));
+  // Asher (shared/team.js isOwner): Controls switches don't apply to him.
+  const owner = isOwner(member.data(), data.rename);
   const { action, game, conv = '', args = [], msgId, move, replyTo = null } = req.data || {};
   // A warm-up when a live game starts: this instance is up and its caches
   // are filled, so the next tap doesn't wait for them. Nothing else happens.
@@ -1962,13 +2000,13 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   }
 
   // Tournaments (3.15): make one, sign up, leave, start now, call off, or a look.
-  if (action === 'tourney') return tourneyAction({ me, member, body: req.data || {}, data, now });
+  if (action === 'tourney') return tourneyAction({ me, member, owner, body: req.data || {}, data, now });
 
   // A gift to a teammate, or a prize from an ad game or the prize wheel. The
   // bank doc is read and touched so two at once (or one during a bet) take
   // turns, and the second one sees the first.
   if (action === 'gift' || action === 'prize') {
-    if (me !== REQUESTS_TO) {
+    if (!owner) {
       const controls = (await db.doc('settings/controls').get()).data() || {};
       if ((controls.off || []).includes('coins')) return note('🪙 Jackson coins are off right now.');
     }
@@ -2003,7 +2041,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     // Accepting a challenge puts coins in: not while coins are off (Controls).
     // Accepting or joining any game: not on shift when Casino and games during shifts is off.
     // Pet battles switched off (Controls): no accepting (one already going can finish).
-    if ((String(move) === 'accept' || String(move) === 'join') && me !== REQUESTS_TO) {
+    if ((String(move) === 'accept' || String(move) === 'join') && !owner) {
       const name = joining?.name;
       if (name === 'challenge' || name === 'battle' || casino.shiftLocked(name)) {
         const controls = (await db.doc('settings/controls').get()).data() || {};
@@ -2054,7 +2092,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
   // A pet battle works with coins off (just for fun, no bet: battles.start
   // says so), unless battles themselves are off.
   let coinsOff = false;
-  if (me !== REQUESTS_TO) {
+  if (!owner) {
     const controls = (await db.doc('settings/controls').get()).data() || {};
     if ((controls.channelsOff || []).includes(conv)) return note('Not here.', 'This channel is off right now.');
     coinsOff = (controls.off || []).includes('coins');
@@ -2320,7 +2358,7 @@ async function caller(req) {
   const member = await db.doc(`members/${uid}`).get();
   if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
   const rename = await renamer();
-  return { uid, me: rename(member.get('name')), rename };
+  return { uid, me: rename(member.get('name')), rename, owner: isOwner(member.data(), rename) };
 }
 
 // Tournament boards are made from the tournament's seed and this, so nobody
@@ -2370,7 +2408,7 @@ async function closeSession(ref, patch) {
 }
 
 export const funGame = onCall({ maxInstances: 5, invoker: 'public' }, async (req) => {
-  const { uid, me, rename } = await caller(req);
+  const { uid, me, rename, owner } = await caller(req);
   const body = req.data || {};
   const now = Date.now();
 
@@ -2381,7 +2419,7 @@ export const funGame = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     if (isOff(game, (await db.doc('settings/team').get()).get('commands')))
       return note(`/${game} is turned off`, 'It’s off for now. Type / to see what’s on.');
     // Controls: Casino and games during shifts off (Asher is exempt).
-    if (me !== REQUESTS_TO && ((await db.doc('settings/controls').get()).get('off') || []).includes('casinoOnShift')) {
+    if (!owner && ((await db.doc('settings/controls').get()).get('off') || []).includes('casinoOnShift')) {
       const open = await db.collection('shifts').where('end', '==', null).get();
       if (open.docs.some((d) => rename(d.get('person') || '') === me)) return note(...casino.SHIFT_NOTE);
     }
@@ -2511,7 +2549,7 @@ export const funGame = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     const bot = s.mode === 'bot' ? fun.botResult(s) : null;
     const won = bot ? fun.beatBot(s.game, r, bot) : false;
     const controls = (await db.doc('settings/controls').get()).data() || {};
-    const coinsOff = me !== REQUESTS_TO && (controls.off || []).includes('coins');
+    const coinsOff = !owner && (controls.off || []).includes('coins');
     const coins = problem || coinsOff ? 0 : fun.coinsFor(s, r, won);
     if (!(await closeSession(ref, { finishedAt: now, result: r, bot, won, coins, problem }))) return note('That game is already in.');
     const label = `${fun.GAME_LABEL[s.game]}: ${bot ? (won ? 'beat Trotbot' : 'lost to Trotbot') : fun.resultLine(s.game, s.mode, r)}`;
@@ -2531,7 +2569,7 @@ export const funGame = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     if (!s || s.person !== me || !s.done || s.problem) return note('That game can’t be shared.');
     if (s.shared) return note('Already posted.');
     if (s.mode === 'race' || s.mode === 'tournament') return note('That one’s already on its card.');
-    if (me !== REQUESTS_TO) {
+    if (!owner) {
       const controls = (await db.doc('settings/controls').get()).data() || {};
       if ((controls.channelsOff || []).includes(body.conv)) return note('Not here.', 'This channel is off right now.');
     }
@@ -2692,12 +2730,12 @@ const tourneySecret = (t) => ({ tourney: true, fee: t.fee, entrants: t.entrants,
 const tourneyCard = (t) => ({ game: 'tourney', id: t.id, conv: ARCADE });
 const renamed = (money, data) => money.map((x) => ({ ...x, name: data.rename(x.name) }));
 
-async function tourneyAction({ me, member, body, data, now }) {
+async function tourneyAction({ me, member, owner, body, data, now }) {
   const op = String(body.op || '');
   const admin = member.get('admin') === true;
   const controls = (await db.doc('settings/controls').get()).data() || {};
-  const coinsOff = me !== REQUESTS_TO && (controls.off || []).includes('coins');
-  if ((controls.channelsOff || []).includes(ARCADE) && me !== REQUESTS_TO) return note('Not here.', '#arcade is off right now.');
+  const coinsOff = !owner && (controls.off || []).includes('coins');
+  if ((controls.channelsOff || []).includes(ARCADE) && !owner) return note('Not here.', '#arcade is off right now.');
   // Tournaments came with 4.0: nobody else starts one or signs up.
   if ((op === 'create' || op === 'join') && !(await v4For(me))) return note(SOON);
   if (op === 'create') {

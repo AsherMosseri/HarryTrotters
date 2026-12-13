@@ -34,7 +34,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldPath } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import * as d from './shared/disputes.js';
-import { memberOk, nameKey } from './shared/team.js';
+import { isOwner as ownerCheck, memberOk, nameKey } from './shared/team.js';
 import { RULES_V4, ceilingNote, overCeiling, sumCoins, teamDay } from './shared/coins.js';
 import { coinsText } from './shared/coinText.js';
 
@@ -56,7 +56,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
     const member = await db.doc(`members/${uid}`).get();
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const data = await coinData();
-    return { uid, me: data.rename(member.get('name')), admin: member.get('admin') === true, data };
+    return { uid, me: data.rename(member.get('name')), admin: member.get('admin') === true, member: member.data(), data };
   }
   const ownerFirst = first(owner);
 
@@ -157,7 +157,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
     return { problem: note(c.error, c.body), rules };
   }
 
-  const isOwner = ({ me, admin, data }) => admin && me === data.rename(owner);
+  const isOwner = ({ member, data }) => ownerCheck(member, data.rename);
 
   // Handled reports: the owner's "X reported a … result" notifications go
   // away. Matched by report id (from 3.1.6 on), or for older ones by who sent
@@ -254,9 +254,9 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
   }
 
   const disputeDecide = onCall(OPEN, async (req) => {
-    const who = await caller(req);
-    const { me, data } = who;
-    if (!isOwner(who)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
+    const ctx = await caller(req);
+    const { me, data } = ctx;
+    if (!isOwner(ctx)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
     const { id, decision, note: text } = req.data || {};
     if (!validId(id)) return note('Which report?');
     if (decision !== 'refund' && decision !== 'dismiss') return note('Refund or dismiss?');
@@ -287,9 +287,9 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
   // so a report that can't be refunded is skipped and stays waiting. Each
   // person gets one notification for all of theirs.
   const disputeRefundAll = onCall({ ...OPEN, timeoutSeconds: 300 }, async (req) => {
-    const who = await caller(req);
-    const { me, data } = who;
-    if (!isOwner(who)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
+    const ctx = await caller(req);
+    const { me, data } = ctx;
+    if (!isOwner(ctx)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
     const { person, note: text } = req.data || {};
     const resolution = resolutionOf(text);
     const only = typeof person === 'string' && person.trim() ? data.rename(person.trim()) : '';
@@ -420,8 +420,9 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
   }
 
   const ownerRefund = onCall(OPEN, async (req) => {
-    const { me, admin, data } = await caller(req);
-    if (!admin || me !== data.rename(owner)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
+    const ctx = await caller(req);
+    const { me, data } = ctx;
+    if (!isOwner(ctx)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
     const { conv, msgId, person, mode } = req.data || {};
     if (!validConv(conv) || !validId(msgId)) return note('Which game?');
     if (mode === 'undogift') return undoGift({ conv, msgId, me, data });

@@ -41,7 +41,7 @@ import { petPhotos } from './petphotos.js';
 import { petGames } from './petgames.js';
 import { PHOTO_ACTIONS } from './shared/petphotos.js';
 import { DEATH_ACTIONS } from './shared/petdeath.js';
-import { memberOk } from './shared/team.js';
+import { isOwner, memberOk } from './shared/team.js';
 import { coinsText } from './shared/coinText.js';
 import { RULES_V4 } from './shared/coins.js';
 
@@ -60,7 +60,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const data = await coinData();
     const me = data.rename(member.get('name'));
-    return { uid, me, admin: member.get('admin') === true, data, aliases: data.rename.aliases(me).slice(0, 30) };
+    return { uid, me, admin: member.get('admin') === true, owner: isOwner(member.data(), data.rename), data, aliases: data.rename.aliases(me).slice(0, 30) };
   }
   // The balance after a sale, sent back with the answer so the app can check
   // its own number against it (null if it couldn't be worked out).
@@ -73,8 +73,9 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     }
   }
   // Coins switched off in Controls: nobody but Asher buys anything.
-  async function coinsOff(me) {
-    if (me === owner) return false;
+  // ownerHere: the caller is the owner (shared/team.js isOwner).
+  async function coinsOff(ownerHere) {
+    if (ownerHere) return false;
     const controls = (await db.doc('settings/controls').get()).data() || {};
     return (controls.off || []).includes('coins');
   }
@@ -152,7 +153,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     if (req.data?.action === 'extraSwitch') return extraSwitch(ctx, req.data);
     if (req.data?.action === 'candyGot') return candyGot(ctx, req.data);
     const { me, data, aliases } = ctx;
-    if (await coinsOff(me)) return note('🪙 Jackson coins are off right now.');
+    if (await coinsOff(ctx.owner)) return note('🪙 Jackson coins are off right now.');
     const lock = await locked(me);
     if (lock) return lock;
     const item = String(req.data?.item || '').slice(0, 80);
@@ -237,8 +238,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
   });
 
   const joinTournament = onCall(OPEN, async (req) => {
-    const { me, data, aliases } = await caller(req);
-    if (await coinsOff(me)) return note('🪙 Jackson coins are off right now.');
+    const { me, data, aliases, owner: ownerHere } = await caller(req);
+    if (await coinsOff(ownerHere)) return note('🪙 Jackson coins are off right now.');
     const lock = await locked(me);
     if (lock) return lock;
     const id = String(req.data?.id || '');

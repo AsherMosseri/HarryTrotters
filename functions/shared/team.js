@@ -57,6 +57,48 @@ export function onTeam(name, { rename = (n) => n, roles = [], people = [] } = {}
 // approvals have no pending field, so they count as let in.
 export const memberOk = (m) => !!m && m.via === 'password' && m.pending !== true;
 
+// The owner (Asher): REQUESTS_TO in src/config.js. One check everywhere on
+// the server: a device of team management (members admin) whose name, with
+// renames, is the owner's name now. Firestore's isOwner is the same rule.
+// Nobody can be renamed onto a manager's name, and managers' names are never
+// renamed (renameCheck below), so the name alone stays his.
+export const OWNER = 'Asher Mosseri';
+// m: the members doc's data; rename: the renamer (settings/names).
+export const isOwner = (m, rename = (n) => n) => !!m && m.admin === true && !!m.name && rename(m.name) === rename(OWNER);
+// A name (already under renames) that is the owner's: for exemptions that
+// only know the person's name (Controls switches, 4.0).
+export const isOwnerName = (name, rename = (n) => n) => !!name && (name === OWNER || name === rename(OWNER));
+
+// Renames on the Roster (the renamePerson function; demo mode runs it too).
+// Team management renames a teammate. Refused: a manager (their names are
+// fixed), a new name that is a manager's (Asher's included), or the name of
+// anyone else on the team, now or before a rename (that would merge two
+// people's coins and sign-ins). The person's own old names are fine.
+// names: everyone's current names on the team; renames: settings/names.
+// Gives back { error } or { from, to, renames } (the whole new map).
+export function renameCheck({ from, to, names = [], renames = {}, rename = (n) => n }) {
+  const old = cleanName(from);
+  const name = cleanName(to).slice(0, 60);
+  if (!old || !names.includes(old)) return { error: 'Who?' };
+  if (rename(old) !== old) return { error: `${old} has a newer name now.` };
+  if (!nameKey(name)) return { error: 'Type a name.' };
+  if (isManagerName(old)) return { error: 'Team management’s names can’t be changed.' };
+  if (isManagerName(name) || sameName(name, OWNER)) return { error: 'That name belongs to team management.' };
+  if (name === old) return { error: 'That’s already their name.' };
+  // Everyone else's names, now and before (every key and value in renames that isn't this person).
+  const mine = (n) => sameName(rename(n), old);
+  const others = [...names, ...Object.keys(renames), ...Object.values(renames)].filter((n) => n && !mine(n));
+  const taken = others.find((n) => sameName(n, name));
+  if (taken) return { error: `${rename(taken)} already has that name.` };
+  // Earlier names for this person point at the new one too; a name that
+  // points at itself is dropped.
+  const next = {};
+  for (const [k, v] of Object.entries(renames)) next[k] = v === old ? name : v;
+  next[old] = name;
+  for (const [k, v] of Object.entries(next)) if (k === v) delete next[k];
+  return { from: old, to: name, renames: next };
+}
+
 // Grade levels (src/config.js re-exports these): anyone not saved on the
 // Team tab is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
 // which the lab check-in shows separately and auto shifts follow

@@ -5,10 +5,12 @@
 // it, the rules from before for everyone else (shared/coins.js coinRules).
 
 import { coinRules } from './shared/coins.js';
+import { isOwnerName } from './shared/team.js';
 
 export const V4_CACHE_MS = 20000;
 
-export function v4Functions({ db, owner, clock = { now: () => Date.now() } }) {
+// renamer: the server's (the owner's name now, if he's been renamed).
+export function v4Functions({ db, owner, renamer = null, clock = { now: () => Date.now() } }) {
   let cache = { at: -Infinity, live: false, liveAt: 0 };
   async function state() {
     const now = clock.now();
@@ -19,7 +21,9 @@ export function v4Functions({ db, owner, clock = { now: () => Date.now() } }) {
   }
   async function v4For(name) {
     if (name && name === owner) return true;
-    return (await state()).live;
+    const s = await state();
+    if (s.live) return true;
+    return !!name && !!renamer && isOwnerName(name, await renamer());
   }
   return {
     state,

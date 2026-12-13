@@ -17,7 +17,7 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import { memberOk } from './shared/team.js';
+import { isOwner, memberOk } from './shared/team.js';
 import { OPEN as LOAN_OPEN, seasonClosePatch } from './shared/loans.js';
 import { RESET_WORD, bankAtReset, bankAtUndo, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
 import { SEASON_START } from './shared/coins.js';
@@ -35,7 +35,7 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const data = await coinData();
     const me = data.rename(member.get('name'));
-    if (!(member.get('admin') === true && me === data.rename(owner))) throw new HttpsError('permission-denied', 'Only the owner can do that.');
+    if (!isOwner(member.data(), data.rename)) throw new HttpsError('permission-denied', 'Only the owner can do that.');
     return { me, data };
   }
 

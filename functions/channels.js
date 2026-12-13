@@ -17,7 +17,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
-import { ROSTER, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { ROSTER, isOwner, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import { teamDay } from './shared/coins.js';
 import {
   checkRequest,
@@ -43,7 +43,7 @@ export function channelFunctions({ db, renamer, notify, owner }) {
     const rename = await renamer();
     const me = rename(member.get('name'));
     // Asher's Controls: switched off means nobody but him uses it.
-    if (me !== owner) {
+    if (!isOwner(member.data(), rename)) {
       const controls = (await db.doc('settings/controls').get()).data() || {};
       if ((controls.off || []).includes('channelRequests')) throw new HttpsError('failed-precondition', 'Channel requests are switched off right now.');
     }

@@ -24,7 +24,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { BUDDY, buddyAction, lockId, roleOf, triesState } from './shared/buddy.js';
-import { cleanName, memberOk } from './shared/team.js';
+import { cleanName, isOwner as ownerCheck, memberOk } from './shared/team.js';
 
 const OPEN_FN = { maxInstances: 5, invoker: 'public' };
 const hashOf = (password, salt) => scryptSync(String(password), salt, 64).toString('hex');
@@ -64,7 +64,7 @@ export function buddyFunctions({ db, coinData, notify, owner }) {
     const rename = data.rename;
     const me = rename(member.get('name'));
     const boss = rename(owner);
-    const isOwner = member.get('admin') === true && me === boss;
+    const isOwner = ownerCheck(member.data(), rename);
     const body = req.data && typeof req.data === 'object' ? req.data : {};
     const action = String(body.action || '');
     const password = typeof body.password === 'string' ? body.password.slice(0, BUDDY.max + 1) : '';

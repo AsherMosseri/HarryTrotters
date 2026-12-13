@@ -26,7 +26,7 @@ import { ARCADE } from './shared/commandRules.js';
 import { MOVE_KINDS, skipReason } from './shared/moveArcade.js';
 
 const LIMIT = 150;
-import { memberOk } from './shared/team.js';
+import { isOwner, memberOk } from './shared/team.js';
 
 export function moveArcadeFunctions({ db, owner, renamer }) {
   const note = (title, body = '') => ({ note: { title, body } });
@@ -37,7 +37,7 @@ export function moveArcadeFunctions({ db, owner, renamer }) {
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const rename = await renamer();
     const me = rename(member.get('name') || '');
-    if (member.get('admin') !== true || me !== rename(owner)) throw new HttpsError('permission-denied', `Only ${owner.split(' ')[0]} can do that.`);
+    if (!isOwner(member.data(), rename)) throw new HttpsError('permission-denied', `Only ${owner.split(' ')[0]} can do that.`);
     return me;
   }
 

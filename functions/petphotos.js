@@ -119,7 +119,8 @@ export function petPhotos({ db, notify, personId, managers, owner }) {
     if (action === 'submitPhoto') {
       const path = String(input.path || '');
       if (!pathOk(path, uid)) return note('That photo didn’t upload. Try again.');
-      if ((await off()) && me !== owner) return note('Photos are off right now.');
+      // The owner (ctx.owner: shared/team.js isOwner) can still send one.
+      if ((await off()) && !ctx.owner) return note('Photos are off right now.');
       const slot = await slotOf(aliases, input);
       if (slot.note) {
         await drop([path]);

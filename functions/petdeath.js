@@ -226,7 +226,7 @@ export function petDeathFunctions({ db, notify, personId, renamer, coinData, ina
     }
 
     if (action === 'deathAnswer') {
-      if (!admin || me !== owner) return note('Only Asher can answer these.');
+      if (!ctx.owner) return note('Only Asher can answer these.');
       const id = String(input.id || '');
       if (!/^[\w-]{1,80}$/.test(id)) return note('Whose ask?');
       let told = null;

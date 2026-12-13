@@ -7,7 +7,7 @@
 // permission-denied.
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
-import { memberOk } from './shared/team.js';
+import { isOwner, memberOk } from './shared/team.js';
 import { teamMidnight } from './shared/coins.js';
 import { BARELY, USAGE_TTL, buildUsage, gameTotals, gameUsage, playOf, usageFrom } from './shared/usage.js';
 import { peopleIn } from './shared/jackpot.js';
@@ -23,7 +23,7 @@ export function usageFunctions({ db, coinData, owner }) {
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
     const data = await coinData();
     const me = data.rename(member.get('name'));
-    if (!(member.get('admin') === true && me === data.rename(owner))) throw new HttpsError('permission-denied', 'Only the owner can see this.');
+    if (!isOwner(member.data(), data.rename)) throw new HttpsError('permission-denied', 'Only the owner can see this.');
     return { me, data };
   }
 

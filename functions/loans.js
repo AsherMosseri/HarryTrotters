@@ -32,7 +32,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import * as L from './shared/loans.js';
-import { cleanName, memberOk } from './shared/team.js';
+import { cleanName, isOwner, memberOk } from './shared/team.js';
 import { RULES_V4, ceilingNote, overCeiling, teamDay } from './shared/coins.js';
 import { coinsText } from './shared/coinText.js';
 
@@ -57,7 +57,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
     const data = await coinData();
     const me = data.rename(member.get('name'));
     const boss = data.rename(owner);
-    return { me, data, boss, isOwner: member.get('admin') === true && me === boss };
+    return { me, data, boss, isOwner: isOwner(member.data(), data.rename) };
   }
   const cfgNow = async (tx) => L.loanSettings((tx ? await tx.get(settingsRef) : await settingsRef.get()).data());
   // Coins switched off in Controls (everyone but the owner).

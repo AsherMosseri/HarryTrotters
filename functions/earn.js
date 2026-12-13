@@ -26,7 +26,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import { randomBytes } from 'node:crypto';
 import { RULES_V4, earnBalance, scaleId, scaledPay, teamDay, nextMidnight, teamMidnight } from './shared/coins.js';
-import { memberOk, nameKey } from './shared/team.js';
+import { isOwnerName, memberOk, nameKey } from './shared/team.js';
 import { secureRandom } from './shared/rng.js';
 import { prepareAward } from './award.js';
 import { FIND } from './shared/hiddenCoins.js';
@@ -40,7 +40,7 @@ export const earnClock = { now: () => Date.now() };
 export function earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner, clock = earnClock, goals = null, rulesFor = async () => RULES_V4 }) {
   const note = (title, body = '') => ({ note: { title, body } });
   async function switchedOff(name, which = []) {
-    if (name === owner) return false;
+    if (name === owner || isOwnerName(name, await renamer())) return false;
     const off = ((await db.doc('settings/controls').get()).data() || {}).off || [];
     return ['coins', ...which].some((x) => off.includes(x));
   }
