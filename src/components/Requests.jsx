@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { REQUESTS_TO } from '../config.js';
-import { firstName, relTime } from '../util.js';
+import { firstName, isTouch, relTime } from '../util.js';
 import { Avatar, CloseIcon, DisplayName, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 
@@ -208,7 +208,8 @@ export function RequestsDialog({ requests, actor, api, focusId, onMakeTask, onCl
             What should the app do next? Ideas go to {firstName(REQUESTS_TO)}, and you’ll get a notification when yours is planned or added.
             Tap 👍 on ideas you want too.
           </p>
-          <RequestBox onSend={api.addRequest} autoFocus={!focused} />
+          {/* On a phone the keyboard waits for a tap, so the list isn't covered on open. */}
+          <RequestBox onSend={api.addRequest} autoFocus={!focused && !isTouch} />
           <div className="segmented request-tabs" role="tablist">
             {TABS.map(([id, label, has]) => (
               <button
