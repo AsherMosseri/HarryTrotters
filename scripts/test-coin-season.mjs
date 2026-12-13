@@ -81,14 +81,16 @@ eq(C.seasonBank(C.seasonBank(bank, season), season), C.seasonBank(bank, season),
 const all = C.coinInput({ tasks, shifts, ledger, bank: [{ ...S.bankAtUndo(bank, 2), id: 'mia-chen' }], rename, cfg: cfgOf(null), names: [ME], now: NOW });
 eq(C.wallet(ME, all).balance >= 1e100, true, 'no season (undone): the old balance is back');
 
-// Bets held across the reset: the stake stays in the new season and its result settles there.
+// Bets held across the reset: the game ends with no payout (endAtReset), the
+// stake goes back to the season that ended, and the new season starts clean.
 let held = bankAfter({ name: ME, net: 500, recent: [] }, ME, -50, holdEntry('🃏', 'Blackjack', 50, 'm1'), {}, RESET - 1000);
 held = S.bankAtReset(held, 2);
-eq(held.net, -50, 'a held bet stays in the new season');
-eq(held.pastNet['2'] + held.net, 450, 'and the rest is moved aside (nothing lost)');
-eq(C.bankItems(ME, { [ME]: held }, season).reduce((t, x) => t + x.amount, 0), -50, 'while the game runs: −50 held');
-held = bankAfter(held, ME, 100, { game: 'blackjack', icon: '🃏', label: 'Blackjack: won 50', shown: 50, settles: 'm1' }, {}, T1);
-eq(C.bankItems(ME, { [ME]: held }, season).reduce((t, x) => t + x.amount, 0), 50, 'the win settles in the new season: +50');
+eq(held.net, 0, 'a held bet doesn’t follow into the new season');
+eq(held.pastNet['2'], 500, 'it goes back to the season that ended (nothing lost)');
+eq(held.recent.some((x) => x.hold), false, 'its held line is closed');
+eq(held.recent[0].label, 'Blackjack: ended by the coin reset, 50 back last season', 'and says so');
+eq(C.bankItems(ME, { [ME]: held }, season).reduce((t, x) => t + x.amount, 0), 0, 'the new season has nothing from it');
+eq(S.bankAtUndo(held, 2).net, 500, 'undo puts it all back');
 
 // Undo puts everything back exactly as it was before.
 const back = S.bankAtUndo(S.bankAtReset({ name: ME, net: 1234, recent: [] }, 3), 3);
@@ -135,6 +137,31 @@ eq(snap.stats.mostPlayed.played, 40, 'most games');
   eq(S.bankAtUndo(later, 4).week, { mon: '2026-12-07', net: 5e90 + 40, played: 11 }, 'undo: the week comes back, added to games since');
   eq(S.bankAtUndo(r, 4).week, wk.week, 'undo with no games since: the week as it was');
   eq(S.bankAtUndo(later, 4).pastWeek, {}, 'undo: nothing left aside');
+}
+
+// Everything going on at the reset ends with no payout (endAtReset): a live
+// game's old-season bet can't pay out in the new season.
+{
+  const live = { name: 'duel', status: 'playing', game: { a: ME, b: 'Ira Kumar', bet: 40, status: 'playing' } };
+  eq(S.endAtReset(live, 4), { 'cmd.status': 'done', 'cmd.game.status': 'done', 'cmd.game.how': 'cancelled', 'cmd.game.winner': '', 'cmd.game.season': 4 }, 'reset: a live arcade game is cancelled, no winner');
+  eq(S.endAtReset({ ...live, status: 'done' }, 4), null, 'reset: a game already over is left alone');
+  eq(S.endAtReset({ name: 'mines', status: 'playing', bet: 50, game: {} }, 4), { 'cmd.status': 'done', 'cmd.payout': 50, 'cmd.net': 0, 'cmd.season': 4 }, 'reset: a live Mines game shows its bet back');
+  const tn = { name: 'tourney', status: 'playing', game: { status: 'playing', pot: 300, fee: 50 } };
+  eq(S.endAtReset(tn, 4), { 'cmd.status': 'cancelled', 'cmd.game.status': 'cancelled', 'cmd.game.how': 'season', 'cmd.game.pot': 0, 'cmd.game.season': 4, pinned: false }, 'reset: an open tournament is called off, pot gone');
+  eq(S.endAtReset({ ...tn, game: { status: 'done', paid: true } }, 4), null, 'reset: a paid tournament is left alone');
+  eq(S.endAtReset(null, 4), null, 'reset: no card, nothing');
+  // The Friday lottery's pot was bought with old coins: it starts over (same draw time).
+  const lot = { pot: 900, tickets: { [ME]: 9 }, drawAt: NOW + H, round: 7, last: { winner: 'Ira Kumar' }, open: { conv: 'c', id: 'm' } };
+  eq(S.lotteryAtReset(lot, 4), { pot: 0, tickets: {}, drawAt: NOW + H, round: 7, last: { winner: 'Ira Kumar' }, open: null, resetSeason: 4 }, 'reset: the lottery pot and tickets start over');
+  eq(S.lotteryAtReset(null, 4), null, 'reset: no lottery, nothing');
+  // A held bet and the game it's for, together: the bet is back in the old
+  // season, the game can't pay, so the new season has exactly the start.
+  const held = { ...holdEntry('💣', 'Mines', 60, 'g1'), at: T0, amount: -60 };
+  const after = S.bankAtReset({ name: ME, net: 180, recent: [held] }, 4);
+  eq(after.net, 0, 'reset with a held bet: new season starts clean');
+  eq(after.pastNet['4'], 240, 'reset with a held bet: the bet is back in the old season');
+  eq(after.recent.some((x) => x.hold), false, 'reset with a held bet: nothing held any more');
+  eq(after.recent[0].label, 'Mines: ended by the coin reset, 60 back last season', 'reset with a held bet: the line says so');
 }
 
 // The app's season line in the history and the demo's settings read the same season.

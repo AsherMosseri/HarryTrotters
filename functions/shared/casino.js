@@ -395,6 +395,17 @@ export const minutesText = (ms) => {
 export const DAILY_COINS = { base: 5, perDay: 1, max: 15 };
 export const dailyAmount = (streak) => Math.min(DAILY_COINS.base + DAILY_COINS.perDay * Math.max(0, streak - 1), DAILY_COINS.max);
 
+// A bank doc with the /daily day and the /work, /beg and /rob cooldowns of
+// the person's old names' bank docs too (the latest of each), so a rename
+// doesn't start them over. olds: those docs' data.
+export function withOldCooldowns(bank, olds = []) {
+  const all = [bank, ...olds].filter(Boolean);
+  const cooldowns = {};
+  for (const b of all) for (const [k, v] of Object.entries(b.cooldowns || {})) cooldowns[k] = Math.max(cooldowns[k] || 0, Number(v) || 0);
+  const daily = all.map((b) => b.daily).filter((d) => d?.day).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : (b.streak || 0) - (a.streak || 0)))[0];
+  return { ...bank, ...(Object.keys(cooldowns).length && { cooldowns }), ...(daily && { daily }) };
+}
+
 export function daily(bank, day, yesterday) {
   if (bank.daily?.day === day) return { error: `You already got today’s coins. Come back tomorrow (streak: ${bank.daily.streak} 🔥).` };
   const streak = bank.daily?.day === yesterday ? (bank.daily.streak || 0) + 1 : 1;
@@ -500,6 +511,14 @@ export function bankAfter(bank, name, delta, entry, extra = {}, now = Date.now()
 
 // A live game's bet, taken when it starts (the line that explains it).
 export const holdEntry = (icon, label, bet, id) => ({ icon, label: `Bet held: ${label} ${bet} (playing)`, hold: id });
+// A bet held under an old name, for a game settled after a rename: the
+// result went to the bank doc of the name now, so here the line just closes
+// (no coins move).
+export function holdMoved(bank, id) {
+  const closed = (x) => String(x.label || '').replace(/^Bet held: (.+) (\d+) \(playing\)$/, '$1: bet $2, settled under the new name');
+  const recent = (bank.recent || []).map((x) => (x.hold === id ? { at: x.at, amount: x.amount, icon: x.icon, label: closed(x) } : x));
+  return { ...bank, recent };
+}
 // A game whose card was deleted before it ended: its bet stays lost, and the
 // held line says so (no coins move).
 export function closeHold(bank, id) {

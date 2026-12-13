@@ -961,19 +961,42 @@ export function groupGiftEntries(from, { people = [], amount, note, batch, group
   return { entries, total };
 }
 
-export function prizeEntry(name, { what, amount, label }, { ledger, gameCap, now = Date.now(), rng = secureRandom }) {
+// The daily limit on ad game prizes, from the Ads screen's choice (0, 5, 10
+// or 20): never more than 20, whatever the settings doc says.
+export const GAME_CAP_MAX = 20;
+export const gameCapOf = (cap) => (cap == null ? 10 : Math.max(0, Math.min(GAME_CAP_MAX, Math.floor(Number(cap)) || 0)));
+// Ad prizes only while those ads are on for that person (ads: the Ads
+// screen's settings, settings/team.ads). Team management can preview ads, so
+// they aren't held to the list. Gives a note's [title, body], or null.
+export function adPrizeOff(ads, what, name, { admin = false, rename = (n) => n } = {}) {
+  const a = ads || {};
+  const off = ['No prizes right now.', 'Ads are off.'];
+  if (a.paused) return off;
+  if (what === 'game' && a.games?.on === false) return off;
+  if (what === 'wheel' && a.wheel?.on === false) return off;
+  const has = (list) => (Array.isArray(list) ? list : []).some((n) => rename(String(n)) === name);
+  const chosen = a.everyone ? !has(a.except) : has(a.people);
+  return chosen || admin ? null : off;
+}
+
+// balance, rules: with the person's coin rules, a prize pays up to their
+// ceiling at most (left out: no check, as before).
+export function prizeEntry(name, { what, amount, label }, { ledger, gameCap, now = Date.now(), rng = secureRandom, balance, rules }) {
+  const room = rules && typeof balance === 'number' ? Math.floor(ceilingRoom(balance, rules)) : Infinity;
   if (what === 'wheel') {
     if (prizesToday(name, ledger, 'wheel', now).length) return { error: 'You already spun the wheel today.' };
     // seg: the slice it landed on, for the app to turn the wheel to.
     const seg = spinWheel(rng);
-    const { coins: n, hour } = WHEEL[seg];
+    const { coins: won, hour } = WHEEL[seg];
     if (hour) return { type: 'prize', person: name, what, amount: 0, label: 'Prize wheel: 1 hour with no ads', until: now + 3600000, seg, at: now };
+    const n = Math.min(won, room);
     return { type: 'prize', person: name, what, amount: n, label: n ? `Prize wheel: +${n}` : 'Prize wheel: nothing', seg, at: now };
   }
   if (what === 'game') {
-    const left = Math.max(0, gameCap - prizesToday(name, ledger, 'game', now).reduce((t, x) => t + x.amount, 0));
-    const n = Math.min(left, GAME_PRIZE_MAX, Math.max(0, Math.floor(Number(amount)) || 0));
-    if (!n) return { error: left ? 'No prize this time.' : 'That’s all the game prizes for today.' };
+    const left = Math.max(0, gameCapOf(gameCap) - prizesToday(name, ledger, 'game', now).reduce((t, x) => t + x.amount, 0));
+    const want = Math.min(left, GAME_PRIZE_MAX, Math.max(0, Math.floor(Number(amount)) || 0));
+    const n = Math.min(want, room);
+    if (!n) return { error: want && !room ? 'You’re at the most anyone can hold.' : left ? 'No prize this time.' : 'That’s all the game prizes for today.' };
     return { type: 'prize', person: name, what, amount: n, label: text(label, 80) || 'Ad game prize', at: now };
   }
   return { error: 'Unknown prize.' };

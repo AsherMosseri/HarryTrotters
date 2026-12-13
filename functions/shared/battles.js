@@ -391,6 +391,26 @@ export const hasBet = (words = []) => {
   return v != null && v > 0;
 };
 
+// Is this pet (its adoptedAt) in a battle still going (open or playing)?
+// A pet that leaves its owner mid-battle ends it with bets back, so it can't
+// be released or given away until the battle is over (the server and demo
+// mode check this). cards: the live games' cmds; me: the owner's name now.
+export function petBusy(cards, { me, born, rename = (n) => n }) {
+  const b = Number(born);
+  if (!b) return false;
+  return (cards || []).some(
+    (c) =>
+      c?.name === GAME &&
+      c.status &&
+      c.status !== 'done' &&
+      [
+        ['a', 'pa'],
+        ['b', 'pb'],
+      ].some(([k, side]) => c.game?.[k] && rename(c.game[k]) === me && Number(c.game?.[side]?.born) === b),
+  );
+}
+export const BUSY_NOTE = ['That pet is in a battle.', 'Finish the battle first (or cancel it if nobody has accepted).'];
+
 // ---------- starting ----------
 
 const USAGE = 'Try: /battle @name, or /battle @name 20 for a bet.';

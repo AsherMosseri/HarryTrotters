@@ -199,10 +199,20 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
   // The server's balance after a buy, for the app to check its own against.
   const onBalanceRef = useRef(onBalance);
   onBalanceRef.current = onBalance;
+  // A buy's key: the same when the same buy is sent again (a double tap, or a
+  // retry after it didn't go through), so the server charges it once.
+  const buyKey = useRef({ sig: '', key: '' });
   const run = useCallback(
-    async (fn, data) => {
+    async (fn, data0) => {
+      let data = data0;
+      if (fn === 'buy' && data0?.item && !data0.action) {
+        const sig = JSON.stringify(data0);
+        if (buyKey.current.sig !== sig) buyKey.current = { sig, key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` };
+        data = { ...data0, key: buyKey.current.key };
+      }
       try {
         const r = await store.market(fn, data, actor, { balanceOf: (n) => balanceRef.current(n), coinsOff: !coinsOn });
+        if (data !== data0 && r?.ok) buyKey.current = { sig: '', key: '' };
         onBalanceRef.current?.(r?.balance);
         return r;
       } catch (e) {

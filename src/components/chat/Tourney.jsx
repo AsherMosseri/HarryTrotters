@@ -194,7 +194,8 @@ export function TourneyCard({ m, me, Name, onTourney, manager }) {
         </>
       )}
       {t.status === 'cancelled' && (
-        <div className="tn-status muted">{t.how === 'few' ? 'Not enough people signed up, so it’s off.' : 'Called off.'}{t.fee ? ' Entry fees went back.' : ''}</div>
+        <div className="tn-status muted">{t.how === 'few' ? 'Not enough people signed up, so it’s off.' : t.how === 'season' ? 'Called off by the coin reset.' : 'Called off.'}
+          {t.fee && t.how !== 'season' ? ' Entry fees went back.' : ''}</div>
       )}
       {note && <div className="casino-error small">{note}</div>}
       {bracket && <BracketView t={t} me={me} Name={Name} onClose={() => setBracket(false)} />}

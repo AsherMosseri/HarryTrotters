@@ -82,11 +82,12 @@ const bump = (t) => ({ ...t, n: (t.n || 0) + 1 });
 const feeBack = (t, name, why) => ({ name, delta: t.fee, entry: { icon: ICON, label: `Tournament ${t.name}: ${why}`, shown: 0 } });
 
 // Signing up (the fee goes into the pot): { error } or { t, money }.
-export function join(t, me, { balance = 0, now }) {
+// rename: names now (someone who signed up and was renamed is still in).
+export function join(t, me, { balance = 0, now, rename = (n) => n }) {
   if (t.status !== 'signup') return { error: 'Sign-up is closed.' };
   if (now >= t.signupEnds) return { error: 'Sign-up is closed.' };
   if (!me || me === BOT) return { error: 'Trotbot doesn’t play in tournaments.' };
-  if (t.entrants.includes(me)) return { error: 'You’re already signed up.' };
+  if (t.entrants.some((n) => n === me || rename(n) === me)) return { error: 'You’re already signed up.' };
   if (t.entrants.length >= LIMITS.maxEntrants) return { error: 'It’s full.' };
   if (t.fee > balance) return { error: `It costs ${t.fee} coins to enter. You have ${balance}.` };
   const next = bump({ ...t, entrants: [...t.entrants, me], pot: t.pot + t.fee });

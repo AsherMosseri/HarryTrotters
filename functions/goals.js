@@ -22,7 +22,9 @@ export function goalFunctions({ db, owner, clock = { now: () => Date.now() }, v4
   }
 
   // One goals doc: apply the change, pay what it reached.
-  async function update(tx, ref, base, change, goals, span, name, now) {
+  // sofar: { base } of goal coins prepared earlier in this transaction (the
+  // day's goals before the week's), so two reached together stay under the cap.
+  async function update(tx, ref, base, change, goals, span, name, now, sofar = { base: 0 }) {
     const snap = await tx.get(ref);
     const doc = snap.exists ? snap.data() : {};
     const patch = change(doc);
@@ -30,8 +32,11 @@ export function goalFunctions({ db, owner, clock = { now: () => Date.now() }, v4
     const next = { ...doc, ...patch };
     const reached = G.newlyReached(goals, next);
     const awards = [];
-    for (const g of reached)
-      awards.push({ g, a: await prepareAward(tx, db, { person: name, amount: g.coins, source: 'goal', label: `Goal: ${g.text}`, key: G.goalKey(nameKey(name), span, g.id) }, now) });
+    for (const g of reached) {
+      const a = await prepareAward(tx, db, { person: name, amount: g.coins, source: 'goal', label: `Goal: ${g.text}`, key: G.goalKey(nameKey(name), span, g.id), pending: sofar.base }, now);
+      sofar.base += a.base || 0;
+      awards.push({ g, a });
+    }
     return {
       pays: awards.map(({ g, a }) => ({ id: g.id, paid: a.pay })),
       write: (t) => {
@@ -46,8 +51,9 @@ export function goalFunctions({ db, owner, clock = { now: () => Date.now() }, v4
     const dayRef = db.doc(`goals/${G.dayDocId(key, span.day)}`);
     const weekRef = db.doc(`goals/${G.weekDocId(key, span.mon)}`);
     return db.runTransaction(async (tx) => {
-      const d = await update(tx, dayRef, { day: span.day }, change, G.dailyGoals(key, span.day), span.day, name, now);
-      const w = await update(tx, weekRef, { mon: span.mon }, change, G.WEEKLY_GOALS, `w${span.mon}`, name, now);
+      const sofar = { base: 0 };
+      const d = await update(tx, dayRef, { day: span.day }, change, G.dailyGoals(key, span.day), span.day, name, now, sofar);
+      const w = await update(tx, weekRef, { mon: span.mon }, change, G.WEEKLY_GOALS, `w${span.mon}`, name, now, sofar);
       d.write(tx);
       w.write(tx);
       return [...d.pays, ...w.pays];

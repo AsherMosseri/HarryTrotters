@@ -33,7 +33,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import * as L from './shared/loans.js';
 import { cleanName, isOwner, memberOk } from './shared/team.js';
-import { RULES_V4, ceilingNote, overCeiling, teamDay } from './shared/coins.js';
+import { RULES_V4, ceilingNote, ceilingRoom, overCeiling, teamDay } from './shared/coins.js';
 import { coinsText } from './shared/coinText.js';
 
 const OPEN_FN = { maxInstances: 5, invoker: 'public' };
@@ -322,6 +322,14 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
       const r = L.manageCheck(loan, { role, action, weeks, balance, note: text, now });
       if (r.error) return note(r.error);
       let patch = r.patch;
+      // What's given back can't put the borrower over their ceiling.
+      if (r.give > 0) {
+        const borrowerRules = await rulesFor(borrower);
+        if (overCeiling(await balanceOf(borrower, data), r.give, borrowerRules)) {
+          const c = ceilingNote(borrower, 'Nobody can hold more than that. Nothing was given back.', borrowerRules);
+          return note(c.error, c.body);
+        }
+      }
       if (r.give > 0) {
         // Giving back what the due date took past zero comes out of a person
         // lender's own coins (the bank just makes it).
@@ -424,8 +432,14 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
         const myBank = await tx.get(bankRef(borrower));
         const balance = await balanceOf(borrower, data, myBank.data() || {});
         const c = L.collectOf(loan, { balance, now });
-        if (c.take > 0)
-          tx.set(coinsRef(L.entryId(id, 'collect', loan.moves || 0)), L.loanEntry({ ...loan, borrower, lender }, 'collect', c.take, now));
+        // A teammate lender takes in only up to their ceiling; the rest goes to the bank.
+        const lenderBank = lender && c.take > 0 ? await tx.get(bankRef(lender)) : null;
+        const room = lenderBank ? Math.floor(ceilingRoom(await balanceOf(lender, data, lenderBank.data() || {}), await rulesFor(lender))) : Infinity;
+        const toLender = Math.max(0, Math.min(c.take, room));
+        if (toLender > 0)
+          tx.set(coinsRef(L.entryId(id, 'collect', loan.moves || 0)), L.loanEntry({ ...loan, borrower, lender }, 'collect', toLender, now));
+        if (c.take > toLender)
+          tx.set(coinsRef(`${L.entryId(id, 'collect', loan.moves || 0)}-bank`), L.loanEntry({ ...loan, borrower, lender: '', bank: true }, 'collect', c.take - toLender, now));
         tx.update(loanRef(id), { ...withMove(loan, c.patch), history: L.withLine(loan.history, c.history), updatedAt: now });
         touch(tx, borrower, myBank, now);
         const owe = c.take - Math.max(0, balance);
@@ -441,7 +455,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
             to: lender,
             type: 'loan',
             title: `${first(borrower)}’s loan was due`,
-            body: `${coinsText(c.take)} coins came back to you.`,
+            body: `${coinsText(toLender)} coins came back to you.${toLender < c.take ? ' The rest went to the bank: you’re at the most anyone can hold.' : ''}`,
             open: `loans:${id}`,
           });
         return;

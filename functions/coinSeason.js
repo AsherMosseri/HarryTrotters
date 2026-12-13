@@ -6,7 +6,11 @@
 //   1. everyone's balance now is saved as the hall of fame of the season that
 //      ends (coinSeasons/{n}, readable by the team);
 //   2. in one transaction: every bank doc's net is moved aside (pastNet) and
-//      settings/coinSeason starts the new season at `now` with 100 each;
+//      settings/coinSeason starts the new season at `now` with 100 each.
+//      Nothing bought or bet with old-season coins pays in the new one: every
+//      game going on (gameSecrets) ends with no payout (held bets go back to
+//      the old season), the Friday lottery and the daily jackpot start over
+//      empty, and open market tournaments close with no prizes or refunds;
 //   3. then, if ticked: every open loan is closed (no coins move: the old
 //      debts were in numbers that meant nothing), and bought chat extras and
 //      perks are taken down (candy owed is real candy: never touched).
@@ -19,7 +23,8 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { isOwner, memberOk } from './shared/team.js';
 import { OPEN as LOAN_OPEN, seasonClosePatch } from './shared/loans.js';
-import { RESET_WORD, bankAtReset, bankAtUndo, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
+import { RESET_WORD, bankAtReset, bankAtUndo, endAtReset, lotteryAtReset, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
+import { emptyPot } from './shared/jackpot.js';
 import { SEASON_START } from './shared/coins.js';
 
 const OPEN = { maxInstances: 5, invoker: 'public' };
@@ -66,17 +71,54 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     const snap = seasonSnapshot(rows, { n: ending, from: cur?.from || null, to: now, by: me });
     const banksQ = db.collection('bank');
     const out = await db.runTransaction(async (tx) => {
-      // Reads first: the season (nobody else reset in between) and every bank doc.
+      // Reads first: the season (nobody else reset in between), every bank
+      // doc, and everything still going on that holds old-season coins.
       const again = (await tx.get(seasonRef)).data() || null;
       if ((again?.n || 0) !== (cur?.n || 0)) return note('Someone just changed the season.', 'Open it again and look first.');
-      const banks = await tx.get(banksQ);
+      const [banks, secrets, lottery, pots, tours] = await Promise.all([
+        tx.get(banksQ),
+        tx.get(db.collection('gameSecrets')),
+        tx.get(db.doc('lottery/current')),
+        tx.get(db.collection('jackpot').where('drawAt', '>=', now - 2 * 86400000)),
+        tx.get(db.collection('tournaments').where('status', '==', 'open')),
+      ]);
+      const cardRef = (d) => (d.get('where')?.conv ? db.doc(`channels/${d.get('where').conv}/messages/${d.id}`) : null);
+      const gameCards = secrets.docs.map(cardRef);
+      const livePots = pots.docs.filter((d) => !d.get('drawn'));
+      const potCards = livePots.map((d) => (d.get('open')?.conv && d.get('open')?.id ? db.doc(`channels/${d.get('open').conv}/messages/${d.get('open').id}`) : null));
+      const toRead = [...gameCards, ...potCards].filter(Boolean);
+      const read = toRead.length ? await tx.getAll(...toRead) : [];
+      const card = new Map(read.map((c) => [c.ref.path, c]));
+      // One transaction holds at most 500 writes.
+      if (banks.size + 2 * secrets.size + 2 * livePots.length + tours.size + 4 > 480)
+        return note('Too much is going on to reset right now.', 'Try again when fewer games are being played.');
       for (const d of banks.docs) {
         const next = bankAtReset(d.data(), doc.n);
         if (next) tx.set(d.ref, next);
       }
+      // Games going on: over, no payout (their held bets went back to the old season above).
+      let games = 0;
+      secrets.docs.forEach((d, i) => {
+        const c = gameCards[i] && card.get(gameCards[i].path);
+        const patch = c?.exists ? endAtReset(c.get('cmd'), doc.n) : null;
+        if (patch) {
+          tx.update(c.ref, patch);
+          games += 1;
+        }
+        tx.delete(d.ref);
+      });
+      if (lottery.exists) tx.set(lottery.ref, lotteryAtReset(lottery.data(), doc.n));
+      // The daily jackpot not drawn yet: an empty pot, the old card closed.
+      livePots.forEach((d, i) => {
+        tx.set(d.ref, { ...emptyPot(d.id), drawAt: d.get('drawAt'), resetSeason: doc.n });
+        const c = potCards[i] && card.get(potCards[i].path);
+        if (c?.exists) tx.update(c.ref, { 'cmd.closed': true, 'cmd.winner': null, 'cmd.season': doc.n });
+      });
+      // Market tournaments: closed, no prizes and no entries back.
+      for (const t of tours.docs) tx.update(t.ref, { status: 'done', cancelled: true, cancelledBy: 'season', winners: [], paid: [], paidAt: now, season: doc.n });
       tx.set(db.doc(`coinSeasons/${ending}`), { ...snap, undone: false });
       tx.set(seasonRef, doc);
-      return { ok: true, n: doc.n, ended: ending, banks: banks.size };
+      return { ok: true, n: doc.n, ended: ending, banks: banks.size, games, tournaments: tours.size };
     });
     clearCache();
     if (!out.ok) return out;

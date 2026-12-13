@@ -175,6 +175,15 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
       const perkRef = kind === 'perk' ? db.doc(`perks/${id}`) : null;
       const perkSnap = perkRef ? await tx.get(perkRef) : null;
       const bought = kind === 'pet' ? null : await tx.get(db.collection('purchases').where('item', '==', item));
+      // A key from the app makes the buy safe to send twice (a double tap, a
+      // retry after a lost answer): the spend's id comes from it, so a second
+      // try finds it and charges nothing. (An app from before sends none.)
+      const key = /^[\w-]{8,40}$/.test(String(req.data?.key || '')) ? String(req.data.key) : '';
+      const spendRef = key ? db.doc(`coins/buy-${personId(me)}-${key}`) : db.collection('coins').doc();
+      if (key) {
+        const before = await tx.get(spendRef);
+        if (before.exists) return { ok: true, repeat: true, price: before.get('amount') || 0, purchase: null, pet: null };
+      }
       const { balance } = await freshCoins(me, myBank, data);
       const now = Date.now();
       const r = market.buyCheck(item, {
@@ -191,7 +200,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         v4,
       });
       if (r.error) return note(r.error, r.body);
-      tx.set(db.collection('coins').doc(), market.spendEntry(me, item, r.price, r.label, now));
+      tx.set(spendRef, market.spendEntry(me, item, r.price, r.label, now));
       // Candy: one fewer left, in the same write as the sale.
       if (r.stockLeft != null) tx.update(perkRef, { stock: r.stockLeft });
       tx.set(bankRef(me), { ...myBank, name: me, touched: now });
@@ -216,7 +225,9 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     // A perk: tell team management (after the sale, outside the transaction).
     if (result.ok && result.purchase?.kind === 'perk') {
       const p = result.purchase;
-      const to = (await managers(data.rename)).filter((n) => n !== me);
+      // Candy came with 4.0: managers without it aren't told (it'd show them a shop they don't have).
+      const all = (await managers(data.rename)).filter((n) => n !== me);
+      const to = p.candy ? (await Promise.all(all.map(async (n) => ((await v4For(n)) ? n : null)))).filter(Boolean) : all;
       await notify(
         to.map((n) => ({
           to: n,
@@ -372,6 +383,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
 
     if (action === 'decide') {
       const ref = db.doc(`purchases/${id}`);
+      const pre = (await ref.get()).data();
+      const buyerRules = pre?.person ? await rulesFor(data.rename(pre.person)) : RULES_V4;
       const r = await db.runTransaction(async (tx) => {
         const snap = await tx.get(ref);
         const p = snap.data();
@@ -380,11 +393,18 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         // Candy cancelled: one goes back in stock (if it has a count).
         const perkRef = d.restock ? db.doc(`perks/${String(p.item).slice(5)}`) : null;
         const perk = perkRef ? await tx.get(perkRef) : null;
+        // A refund pays up to the buyer's ceiling at most (their bank doc read
+        // here, so a bet of theirs at the same moment takes turns with this).
+        const buyer = d.refund ? data.rename(p.person) : '';
+        const buyerBank = buyer ? await tx.get(bankRef(buyer)) : null;
+        const back = buyer
+          ? market.capPays([{ name: buyer, amount: p.price }], { [buyer]: (await freshCoins(buyer, buyerBank.data() || {}, data)).balance }, () => buyerRules)[0]?.amount || 0
+          : 0;
         const now = Date.now();
         tx.update(ref, { status: d.status, decidedBy: me, decidedAt: now, ...(d.status === 'handed' && { handedBy: me, handedAt: now }) });
-        if (d.refund) tx.set(db.collection('coins').doc(), market.refundEntry(p.person, p.price, p.name, p.item, now));
+        if (back > 0) tx.set(db.collection('coins').doc(), market.refundEntry(p.person, back, p.name, p.item, now));
         if (perk?.exists && perk.get('stock') != null) tx.update(perkRef, { stock: Math.min(1000, perk.get('stock') + 1) });
-        return { ok: true, p, status: d.status };
+        return { ok: true, p, status: d.status, back };
       });
       if (r.ok && r.status === 'cancelled') {
         await notify([
@@ -393,7 +413,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
             type: 'market',
             icon: '↩️',
             title: `Your “${r.p.name}” was cancelled`,
-            body: `Your ${coinsText(r.p.price)} coins are back.`,
+            body: r.back < r.p.price ? `${coinsText(r.back)} of your ${coinsText(r.p.price)} coins are back (you’re at the most anyone can hold).` : `Your ${coinsText(r.p.price)} coins are back.`,
             open: 'view:market',
             by: me,
           },

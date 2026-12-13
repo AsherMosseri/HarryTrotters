@@ -135,8 +135,9 @@ export function candyGotCheck(purchase, { aliases = [], now = Date.now() } = {})
   return { patch: { status: 'handed', handedBy: purchase.person, handedAt: now, got: true } };
 }
 
-// The purchases that still count against stock and limits (not declined).
-const counts = (x) => x.status !== 'declined';
+// The purchases that still count against stock and limits: not declined,
+// not cancelled (candy refunded) and not cleared by a coin reset.
+const counts = (x) => !['declined', 'cancelled', 'cleared'].includes(x.status);
 // The Monday this week started, team time.
 export const weekFrom = (now) => teamMidnight(weekStart(teamDay(now)));
 

@@ -5,7 +5,7 @@
 // Michael asking Sebastian; Sebastian lending to Jackson; Ira overdue
 // (locked); Sophia's paid off.
 import * as L from '../../functions/shared/loans.js';
-import { ceilingNote, coinRules, overCeiling, teamDay } from '../../functions/shared/coins.js';
+import { ceilingNote, ceilingRoom, coinRules, overCeiling, teamDay } from '../../functions/shared/coins.js';
 import { REQUESTS_TO } from '../config.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 
@@ -171,6 +171,10 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
     const r = L.manageCheck(loan, { role, action: req.action, weeks: req.weeks, balance: balanceOf(loan.borrower), note: req.note, now });
     if (r.error) return note(r.error);
     let patch = r.patch;
+    if (r.give > 0 && overCeiling(balanceOf(loan.borrower), r.give, rulesFor(loan.borrower))) {
+      const c = ceilingNote(loan.borrower, 'Nobody can hold more than that. Nothing was given back.', rulesFor(loan.borrower));
+      return note(c.error, c.body);
+    }
     if (r.give > 0) {
       if (!loan.bank && balanceOf(loan.lender) < r.give)
         return note(`That gives ${coinsText(r.give)} back to ${first(loan.borrower)}. You only have ${coinsText(Math.max(0, balanceOf(loan.lender)))}.`);
@@ -238,7 +242,14 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       } else if (loan.status === 'active' && now >= loan.dueAt) {
         const balance = balanceOf(loan.borrower);
         const c = L.collectOf(loan, { balance, now });
-        if (c.take > 0) pay(loan, 'collect', c.take, now);
+        // A teammate lender takes in only up to their ceiling; the rest goes to the bank (like the server).
+        const room = loan.bank ? Infinity : Math.floor(ceilingRoom(balanceOf(loan.lender), rulesFor(loan.lender)));
+        const toLender = Math.max(0, Math.min(c.take, room));
+        if (toLender > 0) pay(loan, 'collect', toLender, now);
+        if (c.take > toLender) {
+          const id = `${L.entryId(loan.id, 'collect', loan.moves || 0)}-bank`;
+          if (!(S().coins || []).some((x) => x.id === id)) S().coins = [...(S().coins || []), { id, ...L.loanEntry({ ...loan, lender: '', bank: true }, 'collect', c.take - toLender, now) }];
+        }
         save({ ...loan, ...c.patch, moves: (loan.moves || 0) + 1, history: L.withLine(loan.history, c.history), updatedAt: now });
         tell(
           loan.borrower,

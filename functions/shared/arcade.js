@@ -482,11 +482,17 @@ function startRace(game, p, now, rng) {
   Object.assign(p, { seed, startAt, endsAt: startAt + raceLimit(game, p.level), results: {} });
 }
 
+// The draw's time is secret (a phone that knew it could shoot on the dot):
+// the card only says the window (drawFrom..drawBy), and the first peek after
+// the secret time shows DRAW (p.drawAt: when it was shown). Trotbot's
+// reflexes count from then.
+export const DRAW_FROM = 2500;
+export const DRAW_BY = 6000;
 function startDuel(p, secret, now, rng) {
   p.status = 'playing';
-  p.drawAt = now + rint(rng, 2500, 6000);
-  // Trotbot's reflexes: it shoots this long after DRAW (unless you're faster).
-  if (p.b === BOT) secret.botAt = p.drawAt + rint(rng, 350, 750);
+  p.drawFrom = now + DRAW_FROM;
+  p.drawBy = now + DRAW_BY;
+  secret.drawAt = now + rint(rng, DRAW_FROM, DRAW_BY);
 }
 
 // ---------- moves ----------
@@ -547,12 +553,27 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
     }
     if (game === 'duel') {
       const other = me === p.a ? p.b : p.a;
+      // Not shown yet: the first look after the secret time shows DRAW. A
+      // shot before it's shown is too early (nobody could have seen it).
+      let shown = false;
+      if (!p.drawAt) {
+        if (!(s.drawAt && now >= s.drawAt)) {
+          if (m === 'peek') return nothing;
+          if (!player || m !== 'shoot') return { error: 'Only the two of them can shoot.' };
+          return end(other, 'early');
+        }
+        p.drawAt = now;
+        shown = true;
+        // Trotbot's reflexes: it shoots this long after DRAW (unless you're faster).
+        if (p.b === BOT) s.botAt = now + rint(rng, 350, 750);
+        if (m === 'shoot' && player) return end(other, 'early');
+      }
       if (p.b === BOT && now >= s.botAt && (m === 'peek' || m === 'shoot')) {
         // Trotbot already shot.
         p.ms = s.botAt - p.drawAt;
         return end(BOT, 'shot');
       }
-      if (m === 'peek') return p.b !== BOT && now >= p.drawAt + TIMES.duelIdle ? end('', 'nobody') : nothing;
+      if (m === 'peek') return p.b !== BOT && now >= p.drawAt + TIMES.duelIdle ? end('', 'nobody') : shown ? out() : nothing;
       if (!player || m !== 'shoot') return { error: 'Only the two of them can shoot.' };
       if (now < p.drawAt) return end(other, 'early');
       p.ms = now - p.drawAt;

@@ -15,6 +15,13 @@ export const setEarnBalance = (fn) => {
   balanceFor = fn;
 };
 
+// Every name the person has gone by (their name now first), so the daily
+// cap counts what was paid under an old name too. Set once by functions/index.js.
+let aliasesOf = null;
+export const setAwardAliases = (fn) => {
+  aliasesOf = fn;
+};
+
 // Returns how many coins were actually paid (0 if capped, repeated or invalid).
 export async function awardCoins(db, args, now = Date.now()) {
   if (!payable(args)) return 0;
@@ -31,7 +38,9 @@ const payable = ({ person, amount, source }) => !!person && Math.floor(Number(am
 // also updates the bank doc): reads first, as transactions need, and gives
 // back how much it pays and write(tx), to call once the caller's own reads
 // are done.
-export async function prepareAward(tx, db, { person, amount, source, label = '', key = '' }, now = Date.now()) {
+// pending: base coins of this source already prepared in the same
+// transaction (its own query can't see them yet: goals reached together).
+export async function prepareAward(tx, db, { person, amount, source, label = '', key = '', pending = 0 }, now = Date.now()) {
   const none = { pay: 0, write: () => {} };
   if (!payable({ person, amount, source })) return none;
   const want = Math.floor(Number(amount));
@@ -39,12 +48,13 @@ export async function prepareAward(tx, db, { person, amount, source, label = '',
   const day = teamDay(now);
   const keyRef = key ? db.doc(`awardKeys/${String(key).replace(/\//g, '_').slice(0, 300)}`) : null;
   if (keyRef && (await tx.get(keyRef)).exists) return none;
+  const names = aliasesOf ? [...new Set([person, ...((await aliasesOf(person).catch(() => null)) || [])])].slice(0, 30) : [person];
   const today = await tx.get(
-    db.collection('coins').where('type', '==', 'award').where('person', '==', person).where('source', '==', source).where('day', '==', day),
+    db.collection('coins').where('type', '==', 'award').where('person', 'in', names).where('source', '==', source).where('day', '==', day),
   );
   // The daily cap counts normal coins (base), so a big balance pays more for
   // the same earnings (before 4.0), not more earnings.
-  const sofar = today.docs.reduce((t, d) => t + (d.data().base ?? d.data().amount ?? 0), 0);
+  const sofar = today.docs.reduce((t, d) => t + (d.data().base ?? d.data().amount ?? 0), 0) + (Number(pending) || 0);
   let base = Math.min(want, Math.max(0, cap - sofar));
   if (!base) return none;
   let pay = base;

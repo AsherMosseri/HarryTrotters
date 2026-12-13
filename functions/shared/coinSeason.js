@@ -37,9 +37,11 @@ export function previousSeason(cur) {
   return p && cleanSeason(p) ? { ...p } : { n: 0, undoneAt: 0 };
 }
 
-// A bank doc at the reset that starts season n: its net is moved aside
-// (pastNet[n]) except bets still held for games going on, which stay (the
-// game's result settles them in the new season). Done once per season.
+// A bank doc at the reset that starts season n: its whole net is moved
+// aside (pastNet[n]), and every bet still held for a game going on goes back
+// to the season that ends (the reset ends those games with no payout, so
+// nothing from the old season lands in the new one: endAtReset). The held
+// lines say so. Done once per season.
 export function bankAtReset(bank, n) {
   const key = String(n);
   if (bank?.pastNet && Object.prototype.hasOwnProperty.call(bank.pastNet, key)) return null;
@@ -48,12 +50,48 @@ export function bankAtReset(bank, n) {
   // all week); what it had is kept for undo.
   return {
     ...bank,
-    net: held,
+    net: 0,
+    recent: (bank?.recent || []).map(heldBack),
     pastNet: { ...(bank?.pastNet || {}), [key]: (bank?.net || 0) - held },
     week: null,
     pastWeek: { ...(bank?.pastWeek || {}), [key]: bank?.week || null },
   };
 }
+// A "Bet held: Mines 50 (playing)" line, closed by the reset.
+function heldBack(x) {
+  if (!x?.hold) return x;
+  const { hold: _h, ...rest } = x;
+  return { ...rest, label: String(x.label || '').replace(/^Bet held: (.+) (\d+) \(playing\)$/, '$1: ended by the coin reset, $2 back last season') };
+}
+
+// A live game's card at the reset (gameSecrets: everything going on): it
+// ends with no payout, so a bet from the old season can't pay in the new one.
+// cmd: the card's cmd. Gives back the card's update, or null (already over).
+// Casino games show their bet back (it went back to the old season); arcade
+// games and pet battles read "Cancelled"; a tournament is called off.
+export function endAtReset(cmd, n) {
+  if (!cmd || !cmd.name) return null;
+  if (cmd.name === 'tourney') {
+    const g = cmd.game || {};
+    // Over and paid (or called off) already: nothing to do.
+    if (g.status === 'cancelled' || (g.status === 'done' && g.paid)) return null;
+    return { 'cmd.status': 'cancelled', 'cmd.game.status': 'cancelled', 'cmd.game.how': 'season', 'cmd.game.pot': 0, 'cmd.game.season': n, pinned: false };
+  }
+  if (cmd.status === 'done') return null;
+  // A casino game going on: its bet back.
+  if (LIVE_CASINO.includes(cmd.name)) return { 'cmd.status': 'done', 'cmd.payout': Number(cmd.bet) || 0, 'cmd.net': 0, 'cmd.season': n };
+  return { 'cmd.status': 'done', 'cmd.game.status': 'done', 'cmd.game.how': 'cancelled', 'cmd.game.winner': '', 'cmd.game.season': n };
+}
+const LIVE_CASINO = ['blackjack', 'crash', 'mines', 'highlow'];
+
+// The Friday lottery at the reset: the tickets were bought with old-season
+// coins, so the round starts over empty (same draw time); a new card is
+// posted with the next ticket.
+export function lotteryAtReset(lot, n) {
+  if (!lot) return null;
+  return { pot: 0, tickets: {}, drawAt: lot.drawAt || null, round: lot.round || 1, last: lot.last || null, open: null, resetSeason: n };
+}
+
 // Undo of season n: what was moved aside comes back.
 export function bankAtUndo(bank, n) {
   const key = String(n);

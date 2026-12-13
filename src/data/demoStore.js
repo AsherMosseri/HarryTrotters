@@ -30,7 +30,7 @@ import * as seasons from '../../functions/shared/coinSeason.js';
 import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/shared/usage.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, adPrizeOff, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { SOON, V4_GAMES } from '../../functions/shared/v4.js';
 import * as jackpotLib from '../../functions/shared/jackpot.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
@@ -2717,7 +2717,9 @@ export const demoStore = {
         const d = market.decideCheck(p, data.status);
         if (d.error) return note(d.error);
         Object.assign(p, { status: d.status, decidedBy: me, decidedAt: now }, d.status === 'handed' ? { handedBy: me, handedAt: now } : {});
-        if (d.refund) state.coins = [...(state.coins || []), { id: `c${uid()}`, ...market.refundEntry(p.person, p.price, p.name, p.item, now) }];
+        // Up to the buyer's ceiling at most (like the server).
+        const back = d.refund ? market.capPays([{ name: p.person, amount: p.price }], demoBalanceOf ? { [p.person]: demoBalanceOf(p.person) } : {}, demoRules)[0]?.amount || 0 : 0;
+        if (back > 0) state.coins = [...(state.coins || []), { id: `c${uid()}`, ...market.refundEntry(p.person, back, p.name, p.item, now) }];
         if (d.restock) state.perks = state.perks.map((x) => (`perk:${x.id}` === p.item && x.stock != null ? { ...x, stock: Math.min(1000, x.stock + 1) } : x));
         return done({ ok: true, status: d.status });
       }
@@ -2815,6 +2817,10 @@ export const demoStore = {
       const first = (n) => (n || '').split(' ')[0];
       const gifts = state.petGifts || (state.petGifts = []);
       const action = data.action;
+      // A pet in a battle going on can't leave its owner (like the server).
+      const liveCards = Object.values(state.chat || {}).flatMap((list) => list.map((m) => m.cmd).filter(Boolean));
+      const busy = (owner, born) => battleRules.petBusy(liveCards, { me: owner, born: born ?? petsIn(docOfName(owner))[0]?.adoptedAt });
+      if ((action === 'release' || action === 'offer') && busy(me, data.born)) return note(...battleRules.BUSY_NOTE);
       if (['adopt', 'rename', 'inChat', 'photoAsPet', 'release', 'style', 'hatch'].includes(action)) {
         // Event gear counts only for whoever earned it (petUnlocks, like the server).
         const earned = earnedIds((state.petUnlocks || []).find((u) => u.person === me));
@@ -2854,6 +2860,7 @@ export const demoStore = {
           return done({ ok: true });
         }
         if (!gift || gift.to !== me) return note('That offer is gone.');
+        if (busy(gift.from, gift.pet?.adoptedAt)) return note(`${first(gift.from)}’s pet is in a battle.`, 'Try again when it’s over.');
         const r = giftAccept(gift, { me, doc: docOfName(me), giverDoc: docOfName(gift.from), giver: gift.from, shifts: state.shifts || [], now });
         if (r.status && r.status !== 'accepted') Object.assign(gift, { status: r.status, decidedAt: now });
         if (r.note) return done(r);
@@ -3182,6 +3189,8 @@ export const demoStore = {
     // A group gift (/give @Programming 10): the same rules as the server's
     // giveMany, against the demo team. A second send with the same key is
     // already done.
+    // /give switched off in Commands: the Coins screen's Send is too (like the server).
+    if (action === 'gift' && me !== REQUESTS_TO && isOff('give', state.settings?.commands)) return note('/give is turned off', 'Sending coins is off for now.');
     if (action === 'gift' && req.group) {
       const g = req.group;
       const groups = (g.groups || []).filter((x) => SUBTEAMS.includes(x));
@@ -3205,11 +3214,18 @@ export const demoStore = {
       return { ok: true, people, amount: made.entries[0].amount, total: made.total, group: label, batch };
     }
     // Gifts and ad prizes, checked the way the server checks them.
+    if (action === 'prize') {
+      const off = adPrizeOff(state.settings?.ads, req.what, me, { admin: actor.admin === true });
+      if (off) return note(...off);
+    }
     if (action === 'gift' || action === 'prize') {
+      // Sent before with this key (a retry): done already, like the server.
+      if (action === 'gift' && req.key && (state.coins || []).some((x) => x.type === 'gift' && x.key === `${personId(me)}-${req.key}`))
+        return { ok: true, repeat: true, batch: `${personId(me)}-${req.key}` };
       const entry =
         action === 'gift'
           ? giftEntry(me, req, { roster, balance: balanceOf(me), toBalance: roster.includes(req.to) && req.to !== me ? balanceOf(req.to) : undefined, toRules: demoRules(req.to), now })
-          : prizeEntry(me, req, { ledger: state.coins || [], gameCap: state.settings?.ads?.games?.cap ?? 10, now });
+          : prizeEntry(me, req, { ledger: state.coins || [], gameCap: state.settings?.ads?.games?.cap ?? 10, now, balance: balanceOf(me), rules: demoRules(me) });
       if (entry.error) return note(entry.error, entry.body);
       // A /give with a key: the card keeps it, for the owner's Undo (key, not
       // batch: batch makes a group line in the giver's history).
@@ -3289,8 +3305,8 @@ export const demoStore = {
       if (move !== 'peek' && m.by !== me) return note('That’s not your game.');
       if (c.status !== 'playing') return { ok: true };
       if (move === 'double' && balanceOf(m.by) < c.bet) return note('Not enough coins to double.');
-      if (move === 'double' && demoRules(m.by).betLimit && 2 * c.bet > demoCfg().bets.max)
-        return note(`The most you can bet is ${coinsText(demoCfg().bets.max)}.`, 'Doubling would put this bet over it.');
+      const bigDouble = move === 'double' ? betTooBig(2 * c.bet, balanceOf(m.by) + c.bet, demoCfg(), demoRules(m.by)) : null;
+      if (bigDouble) return note(bigDouble[0], 'Doubling would put this bet over it.');
       const r = casino.moveGame(c.name, { ...c.game, status: c.status }, secret, String(move), c.bet, now);
       if (r.error) return note(r.error);
       if (move === 'peek' && !r.done) return { ok: true, serverNow: now };
@@ -3607,6 +3623,34 @@ export const demoStore = {
       const next = seasons.bankAtReset(b, doc.n);
       if (next) state.bank[name] = next;
     }
+    // Like the server: games going on end with no payout, the lottery and the
+    // jackpot start over empty, open market tournaments close with nothing paid.
+    const setPath = (o, path, v) => {
+      const keys = path.split('.');
+      let x = o;
+      for (const k of keys.slice(0, -1)) x = x[k] = { ...(x[k] || {}) };
+      x[keys[keys.length - 1]] = v;
+    };
+    const patchMsg = (id, patch) => {
+      for (const [conv, list] of Object.entries(state.chat || {}))
+        if (list.some((m) => m.id === id)) {
+          state.chat = { ...state.chat, [conv]: list.map((m) => (m.id === id ? Object.entries(patch).reduce((acc, [k, v]) => (setPath(acc, k, v), acc), { ...m }) : m)) };
+          return;
+        }
+    };
+    const findMsg = (id) => Object.values(state.chat || {}).flat().find((m) => m.id === id);
+    for (const id of Object.keys(state.gameSecrets || {})) {
+      const patch = seasons.endAtReset(findMsg(id)?.cmd, doc.n);
+      if (patch) patchMsg(id, patch);
+    }
+    state.gameSecrets = {};
+    if (state.lottery) state.lottery = seasons.lotteryAtReset(state.lottery, doc.n);
+    for (const [day, p] of Object.entries(state.jackpot || {}))
+      if (!p.drawn) {
+        if (p.open?.id) patchMsg(p.open.id, { 'cmd.closed': true, 'cmd.winner': null });
+        state.jackpot = { ...state.jackpot, [day]: { ...jackpotLib.emptyPot(day), drawAt: p.drawAt } };
+      }
+    state.tournaments = (state.tournaments || []).map((t) => (t.status === 'open' ? { ...t, status: 'done', cancelled: true, cancelledBy: 'season', winners: [], paid: [], paidAt: now } : t));
     state.coinSeason = doc;
     let loansClosed = 0;
     if (opts.cancelLoans)

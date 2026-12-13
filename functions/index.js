@@ -30,6 +30,7 @@ import {
   groupGiftEntries,
   oldBankIds,
   prizeEntry,
+  adPrizeOff,
   teamDay,
 } from './shared/coins.js';
 import { GROUP_MAX, groupLabel, groupsIn, resolveTargets } from './shared/groups.js';
@@ -39,7 +40,7 @@ import * as arcade from './shared/arcade.js';
 import * as tourney from './shared/tournament.js';
 import * as empire from './shared/empire.js';
 import { ARCADE, ARCADE_NOTE, blocked, isOff, serverGroup } from './shared/commandRules.js';
-import { awardCoins, prepareAward, setEarnBalance } from './award.js';
+import { awardCoins, prepareAward, setAwardAliases, setEarnBalance } from './award.js';
 import { earnFunctions } from './earn.js';
 import * as arcadeBank from './banks/arcade.js';
 import * as fun from './shared/funGames.js';
@@ -1485,6 +1486,10 @@ export const { buy, joinTournament, marketManage, pet, payTournaments } = market
 const goals = goalFunctions({ db, owner: REQUESTS_TO, v4For });
 const earn = earnFunctions({ db, coinData, freshCoins, bankRef, renamer, owner: REQUESTS_TO, goals, rulesFor });
 setEarnBalance(earn.balanceFor);
+setAwardAliases(async (person) => {
+  const rename = await renamer();
+  return rename.aliases(rename(person));
+});
 export const { onTaskEarn, onShiftEarn, hiddenCoin } = earn;
 
 // The coin reset and its undo (functions/coinSeason.js): the owner only.
@@ -1589,9 +1594,14 @@ async function workContext(me, data) {
 // before 4.0: rulesFor) is cut so they end there (arcade.capMoney, from their balance read fresh); the rest
 // of the pot isn't paid. Returns { name: net paid } for the wins it cut, for
 // the card (pub.capped).
-async function payOut(tx, money, banks, now, card, data) {
+async function payOut(tx, money0, banks, now, card, data) {
+  // Money for an old name (renamed mid-game, or a ticket bought before) goes
+  // to the person's bank doc now, checked against their balance now.
+  const money = money0.map((x) => ({ ...x, name: data.rename(x.name) }));
   const names = [...new Set(money.map((x) => x.name))];
   for (const n of names) if (!banks[n]) banks[n] = (await tx.get(bankRef(n))).data() || {};
+  // A bet held under an old name's bank doc is closed there (read now: reads come first).
+  const olds = card.id ? await oldBanksIn(tx, names, data) : [];
   const winners = [...new Set(money.filter((x) => x.delta > 0 && x.entry?.shown > 0).map((x) => x.name))];
   const balances = Object.fromEntries(await Promise.all(winners.map(async (n) => [n, (await freshCoins(n, banks[n], data)).balance])));
   // Each winner's own ceiling (their coin rules: a googol before 4.0).
@@ -1600,7 +1610,18 @@ async function payOut(tx, money, banks, now, card, data) {
   for (const x of paid)
     banks[x.name] = casino.bankAfter(banks[x.name], x.name, x.delta, arcade.moneyLine(x, card.game, card.id, card.conv), x.extra || {}, now);
   for (const n of names) tx.set(bankRef(n), banks[n]);
+  closeOldHolds(tx, olds, card.id);
   return capped;
+}
+// Bank docs under these people's old names that exist, read in the
+// transaction (before any write).
+async function oldBanksIn(tx, names, data) {
+  const ids = [...new Set(names.filter(Boolean).flatMap((n) => oldBankIds(n, data.rename.aliases(n).slice(0, 30))))];
+  return ids.length ? (await tx.getAll(...ids.map((id) => db.doc(`bank/${id}`)))).filter((d) => d.exists) : [];
+}
+// A bet held under an old name whose game was settled under the name now.
+function closeOldHolds(tx, olds, id) {
+  for (const d of olds) if ((d.get('recent') || []).some((x) => x.hold === id)) tx.set(d.ref, casino.holdMoved(d.data(), id));
 }
 // The card keeps the wins the ceiling cut (pub.capped: { name: net paid }).
 const withCapped = (pub, capped) => (Object.keys(capped).length ? { ...pub, capped: { ...(pub.capped || {}), ...capped } } : pub);
@@ -1648,21 +1669,24 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
         // the players' "Bet held" lines say so.
         const players = (secret.get('where')?.players || []).map((n) => data.rename(n));
         const banks = await Promise.all(players.map((n) => tx.get(bankRef(n))));
+        const olds = await oldBanksIn(tx, players, data);
         tx.delete(secretRef);
-        banks.forEach((b, k) => {
-          if ((b.get('recent') || []).some((x) => x.hold === msgId)) tx.set(bankRef(players[k]), casino.closeHold(b.data(), msgId));
+        [...banks, ...olds].forEach((b) => {
+          if (b.exists && (b.get('recent') || []).some((x) => x.hold === msgId)) tx.set(b.ref, casino.closeHold(b.data(), msgId));
         });
       }
       return note('That game is gone.');
     }
     // Multiplayer: the game decides who may move (arcade.js).
     if (arcade.MULTI.includes(c.name)) {
+      // A game started before someone was renamed still has their old name
+      // on it (a player, a heist's crew, an Empire invite): they play as that.
+      const onCard = [c.game?.a, c.game?.b, ...(Array.isArray(c.game?.crew) ? c.game.crew : []), ...(Array.isArray(c.game?.invited) ? c.game.invited : [])];
+      const as = me && !onCard.includes(me) ? onCard.find((n) => n && data.rename(String(n)) === me) || me : me;
       // Battleship: your own ships, for your screen only.
-      if (move === 'mine') return { ok: true, mine: arcade.myFleet(c.name, secret.data(), me) };
+      if (move === 'mine') return { ok: true, mine: arcade.myFleet(c.name, secret.data(), as) };
       if (!arcade.isLive(c.status)) return { ok: true };
       const myBank = house ? null : (await tx.get(bankRef(me))).data() || {};
-      // A challenge or battle made before someone was renamed still has their old name on it.
-      const as = (c.name === 'challenge' || c.name === 'battle') && me ? [c.game?.a, c.game?.b].find((n) => data.rename(n || '') === me) || me : me;
       // A pet battle: are both pets still with their owners, and their
       // records (read now: a transaction reads everything before it writes).
       const fight = c.name === 'battle' ? await battleReads(tx, c.game, data) : null;
@@ -1687,12 +1711,14 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       });
       if (r.error) return note(r.error);
       if (!r.write) return { ok: true, serverNow: now };
+      // Money for an old name is the person's now.
+      const money = r.money.map((x) => ({ ...x, name: data.rename(x.name) }));
       // Accepting or joining puts in a bet: the same limit as starting one.
       if (!house) {
-        const big = betTooBig(stakeOf(r.money, me), await balanceOf(me, myBank, data), data.cfg, await rulesFor(me));
+        const big = betTooBig(stakeOf(money, me), await balanceOf(me, myBank, data), data.cfg, await rulesFor(me));
         if (big) return note(...big);
       }
-      const capped = await payOut(tx, r.money, house ? {} : { [me]: myBank }, now, { game: c.name, id: msgId, conv }, data);
+      const capped = await payOut(tx, money, house ? {} : { [me]: myBank }, now, { game: c.name, id: msgId, conv }, data);
       if (fight) writeBattleRecords(tx, fight, { ...r.pub }, now);
       const { status, ...game } = withCapped(r.pub, capped);
       if (arcade.isLive(status)) tx.set(secretRef, secretWith(r.secret, conv, now, playersOf(r.pub)));
@@ -1701,20 +1727,26 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       // The card as written goes back too, so the player sees the move even
       // if their copy of the chat is behind. still: no coins of theirs moved
       // (withBalance skips its reads).
-      const mineMoved = r.money.some((x) => x.name === me) || (r.awards || []).some((x) => x.person === me);
+      const mineMoved = money.some((x) => x.name === me) || (r.awards || []).some((x) => data.rename(x.person || '') === me);
       return { ok: true, serverNow: now, awards: r.awards || [], card: { game, status }, ...(!mineMoved && { still: true }) };
     }
     const player = data.rename(msg.get('by'));
     if (!house && move !== 'peek' && player !== me) return note('That’s not your game.');
     if (c.status !== 'playing') return { ok: true };
     const bank = (await tx.get(bankRef(player))).data() || {};
+    // The bet may be held under an old name (renamed mid-game): closed there at the end.
+    const olds = await oldBanksIn(tx, [player], data);
     // Doubling down puts in the bet again, so it has to be there.
     if (move === 'double' && (await balanceOf(player, bank, data)) < c.bet) return note('Not enough coins to double.');
     // Doubling makes it one bet of twice the size: never past the most a bet
     // can be (with the 4.0 rules; before them, only the balance limits it).
     const playerRules = await rulesFor(player);
-    if (move === 'double' && playerRules.betLimit && 2 * c.bet > data.cfg.bets.max)
-      return note(`The most you can bet is ${coinsText(data.cfg.bets.max)}.`, 'Doubling would put this bet over it.');
+    // (The same limit as any bet, against what they had before this game:
+    // now plus the bet held.)
+    if (move === 'double') {
+      const big = betTooBig(2 * c.bet, (await balanceOf(player, bank, data)) + c.bet, data.cfg, playerRules);
+      if (big) return note(big[0], 'Doubling would put this bet over it.');
+    }
     const r = casino.moveGame(c.name, { ...c.game, status: c.status }, secret.data(), move, c.bet, now);
     if (r.error) return note(r.error);
     // Still flying: nothing to write.
@@ -1741,6 +1773,7 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       };
       const loud = await bigWin(tx, { who: player, game: c.name, bet, net, bank, now, id: msgId });
       tx.set(bankRef(player), casino.bankAfter(bank, player, payout - (r.extraBet || 0), entry, loud, now));
+      closeOldHolds(tx, olds, msgId);
       Object.assign(update, { 'cmd.payout': payout, 'cmd.net': net, ...(capped && { 'cmd.capped': true }) });
       tx.delete(secretRef);
     } else tx.set(secretRef, secretWith(r.secret, conv, now, [player]));
@@ -2009,8 +2042,16 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     if (!owner) {
       const controls = (await db.doc('settings/controls').get()).data() || {};
       if ((controls.off || []).includes('coins')) return note('🪙 Jackson coins are off right now.');
+      // /give switched off in Commands: the Coins screen's Send is too.
+      if (action === 'gift' && isOff('give', (await db.doc('settings/team').get()).get('commands')))
+        return note('/give is turned off', 'Sending coins is off for now.');
     }
     const body = req.data || {};
+    // Ad prizes only while those ads are on for them.
+    if (action === 'prize') {
+      const off = adPrizeOff((await db.doc('settings/team').get()).get('ads'), body.what, me, { admin: member.get('admin') === true, rename: data.rename });
+      if (off) return note(...off);
+    }
     if (action === 'gift' && (body.group || body.key)) return giveMany(me, body, data, now);
     const roster =
       action === 'gift' ? (await db.collection('people').get()).docs.map((d) => data.rename(d.get('name') || '')).filter(Boolean) : [];
@@ -2024,7 +2065,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const entry =
         action === 'gift'
           ? giftEntry(me, { ...body, to }, { roster, balance: mine.balance, toBalance, toRules, now })
-          : prizeEntry(me, body, { ledger: mine.ledger, gameCap: data.gameCap, now });
+          : prizeEntry(me, body, { ledger: mine.ledger, gameCap: data.gameCap, now, balance: mine.balance, rules: await rulesFor(me) });
       if (entry.error) return note(entry.error, entry.body);
       tx.set(db.collection('coins').doc(), entry);
       tx.set(bankRef(me), { ...myBank, name: me, touched: now });
@@ -2251,7 +2292,8 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       return { ok: true, serverNow: now };
     }
 
-    // Economy
+    // Economy. The cooldowns and /daily count the old names' bank docs too.
+    const cool = ['rob', 'daily', 'work', 'beg'].includes(game) ? casino.withOldCooldowns(myBank, (await oldBanksIn(tx, [me], data)).map((d) => d.data())) : myBank;
     if (game === 'rob') {
       const target = words.join(' ').replace(/^@/, '');
       const people = (await db.collection('people').get()).docs.map((d) => data.rename(d.get('name') || '')).filter(Boolean);
@@ -2263,7 +2305,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const theirBank = (await tx.get(bankRef(them))).data() || {};
       const theirBalance = await balanceOf(them, theirBank, data);
       // Near the ceiling, whoever gets the coins takes in only up to it (capRob).
-      const r = casino.capRob(casino.rob(myBank, balance, theirBalance, now), balance, theirBalance, myRules, await rulesFor(them));
+      const r = casino.capRob(casino.rob(cool, balance, theirBalance, now), balance, theirBalance, myRules, await rulesFor(them));
       if (r.error) return note(r.error);
       tx.set(
         bankRef(me),
@@ -2300,10 +2342,10 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
     }
     const r =
       game === 'daily'
-        ? casino.daily(myBank, nyDay(now), nyDay(now - 86400000))
+        ? casino.daily(cool, nyDay(now), nyDay(now - 86400000))
         : game === 'work'
-          ? casino.work(myBank, now, secureRandom, await workContext(me, data))
-          : casino.beg(myBank, now);
+          ? casino.work(cool, now, secureRandom, await workContext(me, data))
+          : casino.beg(cool, now);
     if (r.error) return note(r.error);
     // /work grows with the balance (3.2, EARN_SCALE.work: its lowest in the
     // last day), only with the rules from before 4.0 (myRules.scale).
@@ -2802,7 +2844,7 @@ async function tourneyAction({ me, member, owner, body, data, now }) {
         const big = betTooBig(t.fee, balance, data.cfg, await rulesFor(me));
         if (big) return note(...big);
       }
-      r = tourney.join(t, me, { balance, now });
+      r = tourney.join(t, me, { balance, now, rename: data.rename });
     } else if (op === 'leave') r = tourney.leave(t, t.entrants.find((n) => data.rename(n) === me) || me);
     else r = tourney.cancel(t);
     if (r.error) return note(r.error);

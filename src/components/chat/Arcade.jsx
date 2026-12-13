@@ -390,17 +390,25 @@ function ConnectFour({ g, me, act, Name, now, view, onOpen }) {
 
 function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
-  // DRAW! shows the instant it happens (not on the card's next tick).
+  // DRAW! shows the instant it happens (not on the card's next tick). Its
+  // time is secret now: from drawFrom the players' phones keep asking, and
+  // the first ask after it puts drawAt on the card. (A card from before
+  // that has drawAt from the start.)
   const [, redraw] = useState(0);
   useEffect(() => {
-    if (g.status !== 'playing' || serverNow() >= g.drawAt) return;
+    if (g.status !== 'playing' || !g.drawAt || serverNow() >= g.drawAt) return;
     const t = setTimeout(() => redraw((n) => n + 1), g.drawAt - serverNow());
     return () => clearTimeout(t);
   }, [g.status, g.drawAt]);
-  const drawn = g.status === 'playing' && Math.max(now, serverNow()) >= g.drawAt;
+  const drawn = g.status === 'playing' && !!g.drawAt && Math.max(now, serverNow()) >= g.drawAt;
+  useEffect(() => {
+    if (g.status !== 'playing' || g.drawAt || !g.drawFrom || !player) return;
+    const t = setInterval(() => serverNow() >= g.drawFrom && act('peek', true), 200);
+    return () => clearInterval(t);
+  }, [g.status, g.drawAt, g.drawFrom]); // eslint-disable-line react-hooks/exhaustive-deps
   // Against Trotbot, keep asking once it's DRAW (it shoots on its own time).
   useEffect(() => {
-    if (g.status !== 'playing' || g.b !== BOT || !player) return;
+    if (g.status !== 'playing' || g.b !== BOT || !player || !g.drawAt) return;
     const t = setInterval(() => serverNow() >= g.drawAt && act('peek', true), 400);
     return () => clearInterval(t);
   }, [g.status, g.drawAt]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -778,7 +786,7 @@ export function ArcadeBody({ m, me, Name, onMove, conv, view = false, onRun }) {
         : c.name === 'typerace' || c.name === 'trivia' || RACES.includes(c.name)
         ? g.endsAt
         : c.name === 'duel' && g.b !== BOT
-          ? (g.drawAt || 0) + TIMES.duelIdle
+          ? (g.drawAt || g.drawBy || 0) + TIMES.duelIdle
           : c.name === 'rps'
             ? (g.lastAt || 0) + TIMES.turn
             : c.name === 'chess' || BOARD_GAMES.includes(c.name) || c.name === 'empire'

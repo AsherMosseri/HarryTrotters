@@ -13,7 +13,8 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { cleanName } from './shared/team.js';
-import { giftAccept, giftEnd, giftOffer, petEdit } from './shared/pets.js';
+import { giftAccept, giftEnd, giftOffer, petEdit, petsIn } from './shared/pets.js';
+import { BUSY_NOTE, petBusy } from './shared/battles.js';
 import { earnedIds } from './shared/events.js';
 import { adoptWait, adoptWaitNote } from './shared/petdeath.js';
 
@@ -42,6 +43,20 @@ export function petFamily({ db, notify, personId, v4For = async () => true }) {
     }
     return [];
   }
+  // Is this person's pet (born: its adoptedAt) in a battle going on? Read in
+  // the transaction, before any write: their live games and those cards.
+  async function inBattle(tx, aliases, owner, born, rename) {
+    if (!Number(born)) return false;
+    const live = await tx.get(db.collection('gameSecrets').where('where.players', 'array-contains-any', aliases.slice(0, 10)));
+    const refs = live.docs.filter((d) => d.get('where')?.conv).map((d) => db.doc(`channels/${d.get('where').conv}/messages/${d.id}`));
+    const cards = refs.length ? await tx.getAll(...refs) : [];
+    return petBusy(
+      cards.map((c) => c.get('cmd')),
+      { me: owner, born, rename },
+    );
+  }
+  // The pet a move is about: input.born, or the first one.
+  const bornOf = (doc, born) => (born === undefined || born === null ? petsIn(doc)[0]?.adoptedAt : Number(born));
   const giftRef = (id) => db.doc(`petGifts/${id}`);
   const badId = (id) => !/^[\w-]{1,40}$/.test(String(id || ''));
 
@@ -55,6 +70,7 @@ export function petFamily({ db, notify, personId, v4For = async () => true }) {
       return db.runTransaction(async (tx) => {
         const mine = await docOf(tx, aliases);
         const earned = action === 'style' ? await earnedGear(tx, aliases) : [];
+        if (action === 'release' && (await inBattle(tx, aliases, me, bornOf(mine.data, input.born), data.rename))) return note(...BUSY_NOTE);
         // A pet that died holds back a new one for a while (3 respects or 3 days).
         if (action === 'adopt') {
           const gone = await tx.get(db.collection('petMemorials').where('person', 'in', aliases));
@@ -81,6 +97,7 @@ export function petFamily({ db, notify, personId, v4For = async () => true }) {
         const found = to ? await tx.get(db.collection('members').where('name', 'in', data.rename.aliases(to).slice(0, 30))) : { docs: [] };
         const toOk = found.docs.some((d) => d.get('via') === 'password' && d.get('pending') !== true);
         const mineGifts = await tx.get(db.collection('petGifts').where('from', 'in', aliases));
+        if (await inBattle(tx, aliases, me, bornOf(mine.data, input.born), data.rename)) return note(...BUSY_NOTE);
         const r = giftOffer(input, {
           me,
           doc: mine.data,
@@ -127,7 +144,10 @@ export function petFamily({ db, notify, personId, v4For = async () => true }) {
         if (!gift || data.rename(gift.to) !== me) return note('That offer is gone.');
         const giver = data.rename(gift.from);
         const mine = await docOf(tx, aliases);
-        const theirs = await docOf(tx, data.rename.aliases(giver).slice(0, 30));
+        const giverNames = data.rename.aliases(giver).slice(0, 30);
+        const theirs = await docOf(tx, giverNames);
+        // Offered before a battle started: not while it's going.
+        if (await inBattle(tx, giverNames, giver, gift.pet?.adoptedAt, data.rename)) return note(`${first(giver)}’s pet is in a battle.`, 'Try again when it’s over.');
         const r = giftAccept(gift, { me, doc: mine.data, giverDoc: theirs.data, giver, shifts: data.shifts, now });
         if (r.status && r.status !== 'accepted') tx.update(gSnap.ref, { status: r.status, decidedAt: now });
         if (r.note) return r;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ceilingNote, earnBalance, leaderboard, overCeiling, overMax, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
 import { useControls } from '../controls.js';
 import { mondayOf } from '../milestones.js';
@@ -75,6 +75,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(null);
   const [sending, setSending] = useState(false);
+  const giftKey = useRef({ sig: '', key: '' });
   const [sendError, setSendError] = useState('');
   // The team's Monday (New York), the same week everywhere.
   const monday = teamMidnight(mondayOf(teamDay(Date.now())));
@@ -278,8 +279,13 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                       onClick={async () => {
                         setSending(true);
                         setSendError('');
-                        const r = await onGift({ to, amount: n, note: note.trim() });
+                        // The same key when the same gift is sent again (a retry after
+                        // it didn't go through), so the server sends it once.
+                        const sig = `${to}|${n}|${note.trim()}`;
+                        if (giftKey.current.sig !== sig) giftKey.current = { sig, key: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}` };
+                        const r = await onGift({ to, amount: n, note: note.trim(), key: giftKey.current.key });
                         setSending(false);
+                        if (r?.ok) giftKey.current = { sig: '', key: '' };
                         if (r?.ok) setSent({ to, amount: n });
                         else setSendError(r?.note ? [r.note.title, r.note.body].filter(Boolean).join(' ') : 'That didn’t go through.');
                       }}
