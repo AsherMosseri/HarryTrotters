@@ -638,10 +638,10 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
         rows: [
           [
             'Team hours',
-            `${hr(s.hours.week)} this week · ${versusLastWeek(R.round(hr(s.hours.week) - hr(s.hours.last), 1))} · ${hr(s.hours.season)} this season`,
+            `${hr(s.hours.week)} this week · ${versusLastWeek(R.round(hr(s.hours.week) - hr(s.hours.soFar), 1))} · ${hr(s.hours.season)} this season`,
           ],
-          ['Tasks finished', `${s.tasks.week} this week · ${versusLastWeek(s.tasks.week - s.tasks.last)} · ${s.tasks.season} this season`],
-          ['Practice runs', `${s.runs.week} this week · ${versusLastWeek(s.runs.week - s.runs.last)} · ${s.runs.season} this season`],
+          ['Tasks finished', `${s.tasks.week} this week · ${versusLastWeek(s.tasks.week - s.tasks.soFar)} · ${s.tasks.season} this season`],
+          ['Practice runs', `${s.runs.week} this week · ${versusLastWeek(s.runs.week - s.runs.soFar)} · ${s.runs.season} this season`],
         ],
       });
     }

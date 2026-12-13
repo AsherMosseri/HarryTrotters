@@ -786,14 +786,15 @@ function inPeriod(s, period) {
 }
 
 // The team's season: hours, tasks finished, practice runs, each with this
-// week against last week (shared/stats.js).
+// week against the same time last week (shared/stats.js).
 const round1 = (x) => Math.round(x * 10) / 10;
 export function SeasonStrip({ stats }) {
-  const hourDiff = round1(hoursOf(stats.hours.week) - hoursOf(stats.hours.last));
+  // This week so far against last week up to the same weekday and time.
+  const hourDiff = round1(hoursOf(stats.hours.week) - hoursOf(stats.hours.soFar));
   const items = [
     ['Team hours', hoursOf(stats.hours.season).toFixed(1), hoursOf(stats.hours.week).toFixed(1), hourDiff],
-    ['Tasks finished', stats.tasks.season, stats.tasks.week, stats.tasks.week - stats.tasks.last],
-    ['Practice runs logged', stats.runs.season, stats.runs.week, stats.runs.week - stats.runs.last],
+    ['Tasks finished', stats.tasks.season, stats.tasks.week, stats.tasks.week - stats.tasks.soFar],
+    ['Practice runs logged', stats.runs.season, stats.runs.week, stats.runs.week - stats.runs.soFar],
   ];
   return (
     <section className="season-strip" aria-labelledby="season-strip-h">

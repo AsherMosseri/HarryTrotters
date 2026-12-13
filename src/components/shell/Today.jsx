@@ -450,7 +450,8 @@ function UsualToday({
   // happens here (a shift ends, a task gets done, a run is logged).
   const bingoSig = `${shifts.filter((s) => s.person === actor.name && s.end).length}-${all.filter((t) => t.status === 'done').length}-${runs.length}`;
   const lastHours = Math.round(hoursOf(stats.hours.last) * 10) / 10;
-  const hourDiff = Math.round((weekHours - lastHours) * 10) / 10;
+  // Held against last week up to the same weekday and time, not all of it.
+  const hourDiff = Math.round((weekHours - hoursOf(stats.hours.soFar)) * 10) / 10;
   const quietWeek = weekHours === 0 && !stats.tasks.week && !stats.runs.week;
   // The robot in the band shows the team robot's mood (Team robot card).
   const mood = mascotState({ shifts, tasks: all, logs: lab?.logs || [], roster }).mood;
@@ -511,14 +512,14 @@ function UsualToday({
             </button>
           )}
           {on.includes('shifts') && !quietWeek && (
-            <button className="pit-stats" onClick={() => onPage('shifts')} title="Team this week, against last week">
+            <button className="pit-stats" onClick={() => onPage('shifts')} title="Team this week, against the same time last week">
               <span className="ps-item">
                 <span className="ps-label">Team this week</span>
                 <span className="ps-val">
-                  {weekHours ? <b className="mono">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
+                  {weekHours ? <b className="mono nowrap">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
                   {hourDiff !== 0 && (
                     <span className={hourDiff > 0 ? 'ss-up' : 'ss-down'}>
-                      <span className="mono">{Math.abs(hourDiff)}</span> h {hourDiff > 0 ? 'more' : 'less'} than last week
+                      <span className="mono">{Math.abs(hourDiff)}&nbsp;h</span> {hourDiff > 0 ? 'more' : 'less'} than same time last week
                     </span>
                   )}
                 </span>

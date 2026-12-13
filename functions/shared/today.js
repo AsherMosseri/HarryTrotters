@@ -115,13 +115,16 @@ export function labFact(names = [], me = false) {
   if (me) return n === 1 ? `You and ${names[0]}` : n === 2 ? `You, ${names[0]} and ${names[1]}` : `You and ${n} others`;
   return n === 1 ? names[0] : n === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${n - 2} more`;
 }
-// Team this week: hours this week and last (numbers of hours).
-// "38.9 h (last week 9.7 h)" / "No hours yet (last week 9.7 h)".
+// Team this week: hours this week, and last week's up to the same weekday and
+// time (numbers of hours; shared/stats.js seasonStats soFar). A number and its
+// "h" never split across lines (no-break spaces).
+// "38.9 h · same time last week 9.7 h" / "No hours yet · same time last week 9.7 h".
+const NB = '\u00a0';
 export function weekFact({ hours = 0, last = 0 } = {}) {
   const h = Math.round(hours * 10) / 10;
   const l = Math.round(last * 10) / 10;
-  const was = l > 0 ? ` (last week ${l} h)` : '';
-  return h > 0 ? `${h.toFixed(1)} h${was}` : `No hours yet${was}`;
+  const was = l > 0 ? ` · same time last week ${l.toFixed(1)}${NB}h` : '';
+  return h > 0 ? `${h.toFixed(1)}${NB}h${was}` : `No hours yet${was}`;
 }
 // Unread: waiting = [{ kind: 'dm'|'channel', name, short, count }], newest first.
 // "2 in #cad, 1 from Leonard" / "9 in 4 chats".
@@ -169,7 +172,24 @@ export function readyLeft(r, on = []) {
   if (r.interview && !r.interview.practiced) n++;
   return n;
 }
-export const readyFact = (left) => (left > 0 ? `${left} left` : 'Ready');
+// What's left before the event, in the same units as the countdown band
+// ("8 tasks left before it"): "8 tasks, 2 parts, 1 checklist left". Up to
+// three kinds; the rest are "and N more". Just a count when there's no
+// readiness to name (a number), "Ready" when nothing is left.
+export function readyFact(r, on = []) {
+  if (typeof r === 'number' || r == null) return r > 0 ? `${r} left` : 'Ready';
+  const has = (id) => on.includes(id);
+  const bits = [];
+  if (has('tasks') && r.due?.n > 0) bits.push(plural(r.due.n, 'task'));
+  if (has('tasks') && r.blocked?.length > 0) bits.push(`${r.blocked.length} blocked`);
+  if (has('parts') && r.parts?.n > 0) bits.push(plural(r.parts.n, 'part'));
+  if (has('checklists') && r.listsLeft?.length > 0) bits.push(plural(r.listsLeft.length, 'checklist'));
+  if (has('runs') && r.practice && !r.practice.met) bits.push('the practice score');
+  if (r.interview && !r.interview.practiced) bits.push('interview practice');
+  if (!bits.length) return 'Ready';
+  const shown = bits.slice(0, 3).join(', ');
+  return bits.length > 3 ? `${shown} and ${bits.length - 3} more left` : `${shown} left`;
+}
 // "For you to approve (N)": each line counts what it holds (n, default 1).
 export const approveCount = (lines = []) => (lines || []).reduce((s, l) => s + (!l ? 0 : l.n == null ? 1 : Math.max(0, Math.floor(Number(l.n) || 0))), 0);
 // Done this week: "4 finished" (the team's).

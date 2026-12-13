@@ -279,9 +279,9 @@ export default function TodayV4({
       )}
       {/* Only when someone else is there (your own shift is in the top bar). */}
       {on.includes('shifts') && others.length > 0 && <TodayRow label="At the lab" fact={F.labFact(others, !!myShift)} tone="good" onClick={() => onPage('shifts')} />}
-      {on.includes('shifts') && <TodayRow label="Team this week" fact={F.weekFact({ hours: hoursOf(stats.hours.week), last: hoursOf(stats.hours.last) })} onClick={() => onPage('shifts')} />}
+      {on.includes('shifts') && <TodayRow label="Team this week" fact={F.weekFact({ hours: hoursOf(stats.hours.week), last: hoursOf(stats.hours.soFar) })} onClick={() => onPage('shifts')} />}
       {ready.show && tasks != null && (readyLeft > 0 ? (
-        <FoldRow label="Before the event" fact={F.readyFact(readyLeft)} tone={ready.due.overdue || ready.blocked.length ? 'bad' : 'warn'}>
+        <FoldRow label="Before the event" fact={F.readyFact(ready, on)} tone={ready.due.overdue || ready.blocked.length ? 'bad' : 'warn'}>
           <Readiness r={ready} on={on} eventDate={competition.start} isManager={admin} api={api} onShowTasks={onShowTasks} onShowParts={onShowParts} onPage={onPage} onOpenTask={onOpenTask} />
         </FoldRow>
       ) : (

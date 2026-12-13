@@ -111,10 +111,13 @@ eq(T.labFact(['Leonard'], true), 'You and Leonard', 'you and one');
 eq(T.labFact(['Leonard', 'Owen'], true), 'You, Leonard and Owen', 'you and two');
 eq(T.labFact(['Leonard', 'Owen', 'Priya'], true), 'You and 3 others', 'you and many');
 
-eq(T.weekFact({ hours: 38.94, last: 9.72 }), '38.9 h (last week 9.7 h)', 'team this week, with last week');
-eq(T.weekFact({ hours: 5, last: 0 }), '5.0 h', 'nothing last week');
-eq(T.weekFact({ hours: 0, last: 9.5 }), 'No hours yet (last week 9.5 h)', 'none yet');
+const nb = (t) => t.replace(/\u00a0/g, ' ');
+eq(nb(T.weekFact({ hours: 38.94, last: 9.72 })), '38.9 h · same time last week 9.7 h', 'team this week, against the same time last week');
+eq(nb(T.weekFact({ hours: 5, last: 0 })), '5.0 h', 'nothing last week');
+eq(nb(T.weekFact({ hours: 0, last: 9.5 })), 'No hours yet · same time last week 9.5 h', 'none yet');
 eq(T.weekFact({}), 'No hours yet', 'nothing at all');
+eq(nb(T.weekFact({ hours: 3, last: 4 })), '3.0 h · same time last week 4.0 h', 'whole hours keep their one decimal');
+ok(!/\d h/.test(T.weekFact({ hours: 38.94, last: 9.72 })) && /9\.7\u00a0h$/.test(T.weekFact({ hours: 38.94, last: 9.72 })), 'a number and its h never split across lines');
 
 eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'dm', short: 'Leonard Brandt', count: 1 }]), '2 in #cad, 1 from Leonard', 'unread in two chats');
 eq(T.unreadFact([{ kind: 'channel', name: 'cad', count: 2 }, { kind: 'channel', name: 'general', count: 1 }, { kind: 'dm', short: 'Priya', count: 4 }]), '7 in 3 chats', 'three chats: a total');
@@ -146,7 +149,16 @@ eq(T.readyLeft(rd, ['tasks']), 2, 'only what this person can see');
 eq(T.readyLeft({ ...rd, interview: { practiced: false } }, []), 1, 'the interview counts when the page is there');
 eq(T.readyLeft({ due: { n: 0 }, blocked: [], parts: { n: 0 }, listsLeft: [], practice: { met: true }, interview: null }, ON), 0, 'nothing left');
 eq(T.readyLeft(null, ON), 0, 'no readiness');
-eq([T.readyFact(4), T.readyFact(0)], ['4 left', 'Ready'], 'before the event fact');
+eq([T.readyFact(4), T.readyFact(0)], ['4 left', 'Ready'], 'before the event fact (a plain count)');
+eq(T.readyFact(rd, ON), '8 tasks, 1 blocked, 2 parts and 2 more left', 'before the event names its units: the same 8 tasks as the countdown');
+eq(T.readyFact(rd, ['tasks']), '8 tasks, 1 blocked left', 'only what this person can see');
+eq(T.readyFact({ due: { n: 1 }, blocked: [], parts: { n: 1 }, listsLeft: [{}], practice: null, interview: null }, ON), '1 task, 1 part, 1 checklist left', 'one of each');
+eq(T.readyFact({ due: { n: 0 }, blocked: [], parts: { n: 0 }, listsLeft: [], practice: { met: false }, interview: { practiced: false } }, ON), 'the practice score, interview practice left', 'no counts: just what is left');
+eq(T.readyFact({ due: { n: 0 }, blocked: [], parts: { n: 0 }, listsLeft: [], practice: { met: true }, interview: null }, ON), 'Ready', 'nothing left: ready');
+{
+  const c = T.countdown({ left: 12, name: 'League Meet 2', dates: 'Fri, Dec 25', tasksLeft: rd.due.n });
+  ok(c.sub.includes('8 tasks left') && T.readyFact(rd, ON).startsWith('8 tasks'), 'the countdown and Before the event count tasks the same way');
+}
 
 eq(T.approveCount([{ n: 1 }, { n: 2 }, {}, null, { n: 0 }]), 4, 'approvals: each line counts what it holds (a line with no number is 1)');
 eq(T.approveCount([{ n: 2.6 }, { n: -3 }, { n: 'x' }]), 2, 'approvals: odd numbers are made sane');
