@@ -12,12 +12,20 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 
 const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
-const files = ['styles.css', 'shell.css'].map((f) => [f, fs.readFileSync(path.join(src, f), 'utf8')]);
 let fails = 0;
 const fail = (msg) => {
   fails++;
   console.log('FAIL', msg);
 };
+// Both files must be there: if one moved, say so instead of checking nothing.
+const files = ['styles.css', 'shell.css'].map((f) => {
+  const file = path.join(src, f);
+  if (!fs.existsSync(file)) {
+    fail(`src/${f} is missing (moved or renamed?): update this test`);
+    return [f, ''];
+  }
+  return [f, fs.readFileSync(file, 'utf8')];
+});
 
 // All @keyframes: name -> [{ file, body }]
 const frames = new Map();
@@ -64,6 +72,10 @@ for (const cls of ['.deco::before', '.deco::after', '.deco-ring', '.deco-orbit',
   if (!covered("not([data-motion='on'])")) fail(`${cls} is not covered by Reduce Motion`);
 }
 
+// A file with no keyframes, or none of the decoration family, means the
+// animations moved somewhere this test doesn't look.
+for (const [f] of files) if (![...frames.values()].some((defs) => defs.some((d) => d.file === f))) fail(`src/${f} has no @keyframes: did they move?`);
+if (!checked) fail('no decoration keyframes found: did they move?');
 console.log(`${frames.size} keyframes, ${checked} in the decoration family checked`);
 console.log(fails ? `FAILED: ${fails}` : 'PASSED');
 process.exit(fails ? 1 : 0);

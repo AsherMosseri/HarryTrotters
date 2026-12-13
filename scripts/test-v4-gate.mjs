@@ -1,9 +1,14 @@
 // The 4.0 gate: 3.13–3.15 and the new coin rules are on only for the owner
 // until he launches 4.0 (settings/controls.v4Live). Both coin rule sets
 // (shared/coins.js coinRules), who has 4.0 (shared/v4.js, functions/v4.js),
-// the version log filter (src/versionGate.js, with a gated 4.0.0 entry in a
-// copy of the log, never in src/changelog.js), and the 3.13 refusals that
-// live in the shared rules (overfeeding, the pig, candy).
+// the version log filter (src/versionGate.js: a made-up log here, then the
+// real src/changelog.js, whose 4.0.0 entry is gated until launch), and the
+// 3.13 refusals that live in the shared rules (overfeeding, the pig, candy).
+// At the 4.0 launch (the gate comes off 4.0.0 in src/changelog.js) the last
+// checks, "the real log: 4.0.0 is gated" and the public release after it,
+// fail on purpose: update them then, along with test-tour's 4.0 checks.
+// The public release check names the newest public version, so it moves with
+// each release until then.
 // Run: node scripts/test-v4-gate.mjs
 import * as C from '../functions/shared/coins.js';
 import { capRob } from '../functions/shared/casino.js';

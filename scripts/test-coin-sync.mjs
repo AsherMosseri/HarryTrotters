@@ -1,13 +1,15 @@
 // Unit test for src/coinSync.js (the app checking its balance against the
 // server's), with a tiny stand-in for React's hooks and fake timers.
 // Run: node scripts/test-coin-sync.mjs
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), 'coinsync-'));
+// The temp copy goes away however the test ends.
+process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
 // The hooks: refs and state kept in one place, timers on a manual clock.
 writeFileSync(
   join(dir, 'react.mjs'),

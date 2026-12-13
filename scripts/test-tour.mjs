@@ -3,7 +3,8 @@
 // order, moving through them when some are skipped, the step dots, which
 // version's tour to offer after an update (with versionGate.js seen
 // tracking), where the card goes, and that the 4.0 tour in src/changelog.js
-// is well formed. Run: node scripts/test-tour.mjs
+// is well formed. At the 4.0 launch, check the 4.0 section still fits (with
+// test-v4-gate's real-log checks). Run: node scripts/test-tour.mjs
 import * as T from '../src/tour/steps.js';
 import { CHANGELOG } from '../src/changelog.js';
 import { newSince, visibleLog } from '../src/versionGate.js';

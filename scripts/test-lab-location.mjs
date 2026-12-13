@@ -112,7 +112,7 @@ eq(parseCoords('91, 10'), null, 'latitude out of range');
 eq(parseCoords('10, 181'), null, 'longitude out of range');
 eq(parseCoords('12.3° E, 45.6° N'), null, 'letters on the wrong number');
 eq(parseCoords('-12.3° S, 45.6° W'), null, 'minus and S together is unclear');
-eq(parseCoords('Boca Raton'), null, 'a place name');
+eq(parseCoords('Maple Hollow'), null, 'a place name');
 eq(parseCoords('12.3'), null, 'one number');
 eq(parseCoords(''), null, 'empty');
 eq(validPoint({ lat: 0, lng: 0 }), true, '0, 0 is a point');
