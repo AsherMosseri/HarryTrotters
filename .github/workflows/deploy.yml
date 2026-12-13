@@ -60,7 +60,9 @@ jobs:
       - run: npm test
       # Every question bank well formed (prints counts only).
       - run: node functions/banks/validate.js
-      - run: node --check functions/index.js
+      # Load the whole server (every file it imports), not just index.js's syntax:
+      # a mistake in any functions file stops the deploy here, not at Firebase.
+      - run: node -e "import('./functions/index.js').then(() => console.log('Functions load.'))"
 
   changes:
     runs-on: ubuntu-latest

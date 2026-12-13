@@ -72,11 +72,11 @@ export function usageFunctions({ db, coinData, owner }) {
     for (const d of scouting.docs) add(d.get('createdBy'), 'scouting', d.get('createdAt')?.toMillis?.() ?? 0);
     // Tasks made and finished, milestones made (shared/tasks.js taskUsageEvents),
     // from who made them and when (no new tracking). Only these fields are read.
-    const since = new Date(fromMs);
+    const madeSince = new Date(fromMs);
     const [made, finished, stones] = await Promise.all([
-      db.collection('tasks').where('createdAt', '>=', since).select('createdBy', 'createdAt', 'deletedAt').get(),
-      db.collection('tasks').where('completedAt', '>=', since).select('status', 'completedAt', 'assignees', 'updatedBy', 'deletedAt').get(),
-      db.collection('milestones').where('createdAt', '>=', since).select('createdBy', 'createdAt').get(),
+      db.collection('tasks').where('createdAt', '>=', madeSince).select('createdBy', 'createdAt', 'deletedAt').get(),
+      db.collection('tasks').where('completedAt', '>=', madeSince).select('status', 'completedAt', 'assignees', 'updatedBy', 'deletedAt').get(),
+      db.collection('milestones').where('createdAt', '>=', madeSince).select('createdBy', 'createdAt').get(),
     ]);
     const rows = (q) => q.docs.map((d) => d.data());
     for (const e of [
