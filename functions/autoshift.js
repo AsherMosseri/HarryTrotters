@@ -30,7 +30,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { autoEnds, autoEndNote, autoShiftDoc, autoLabel, autoWord, endReminderNote, endReminders, planAutoShifts, busyIn } from './shared/autoshift.js';
 import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from './shared/labspot.js';
-import { DEFAULT_GRADE, GRADE_DEFAULTS, memberOk } from './shared/team.js';
+import { DEFAULT_GRADE, memberOk } from './shared/team.js';
 import { teamDay, teamMidnight } from './shared/coins.js';
 
 const MIN = 60000;
@@ -66,12 +66,10 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
     return log.exists && Math.max(Number(log.get('updatedAt')) || 0, Number(log.get('at')) || 0) >= s.start;
   }
 
-  async function gradesOf(rename) {
+  async function gradesOf() {
     const roles = await db.collection('roles').get();
     const saved = new Map(roles.docs.map((d) => [d.id, d.get('grade')]));
-    // GRADE_DEFAULTS: the code's grades, until the seed has put them in roles.
-    const defaults = Object.fromEntries(Object.entries(GRADE_DEFAULTS).map(([k, v]) => [rename(k), v]));
-    return (name) => saved.get(personId(name)) || defaults[name] || DEFAULT_GRADE;
+    return (name) => saved.get(personId(name)) || DEFAULT_GRADE;
   }
 
   // One sweep (exported for the emulator tests through autoShiftSweep.run).
@@ -144,7 +142,7 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
         const since = teamMidnight(day) - 12 * HOUR;
         const recent = await db.collection('shifts').where('start', '>=', since).get();
         const shifts = [...open, ...recent.docs.map((d) => ({ id: d.id, ...d.data() }))].map((s) => ({ ...s, person: rename(s.person || '') }));
-        const gradeOf = await gradesOf(rename);
+        const gradeOf = await gradesOf();
         const plans = planAutoShifts({
           day,
           now,

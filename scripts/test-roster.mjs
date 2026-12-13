@@ -38,8 +38,8 @@ ok(onTeam('Rosa Vega', team), 'a manager from settings/managers is on the team')
 ok(onTeam('kim oda', team) && onTeam('Ana Ruiz', team), 'roles and people count');
 ok(!onTeam('Lee Park', team), 'removed stays removed even with a people doc');
 ok(!onTeam('Zed Moon', team), 'a new name is not on the team');
-ok(onTeam('Zed Moon', { ...team, roster: ['Zed Moon'] }), 'the code’s roster counts while it is passed (before the seed)');
-ok(!onTeam('Lee Park', { ...team, roster: ['Lee Park'] }), 'the code’s roster never brings back someone removed');
+ok(!onTeam('Zed Moon', { ...team, roster: ['Zed Moon'] }), 'no list in the code counts any more (step C)');
+ok(!onTeam('Lee Park', { ...team, roster: ['Lee Park'] }), 'and nothing brings back someone removed');
 
 // renameCheck and the inactive rule follow the list too.
 ok(!!renameCheck({ from: 'Rosa Vega', to: 'Rosa V', names: ['Rosa Vega'], managers: bosses }).error, 'a manager from Firestore can’t be renamed');
@@ -59,7 +59,7 @@ const list = signInList({
 });
 eq(list, [OWNER, 'Ana Ruiz', 'Kim Oda', 'Mo Li', 'Rosa Vega'].sort((a, b) => a.localeCompare(b)), 'current names, A to Z, no repeats, no Trotbot, nobody removed');
 ok(list.every((n) => typeof n === 'string'), 'names only');
-eq(signInList({ roster: ['Zed Moon'], managers: [OWNER] }), [OWNER, 'Zed Moon'].sort((a, b) => a.localeCompare(b)), 'the code’s roster while it is passed');
+eq(signInList({ roster: ['Zed Moon'], managers: [OWNER] }), [OWNER], 'no list in the code: only Firestore’s names (step C)');
 
 // ---------- seedPlan ----------
 const code = {

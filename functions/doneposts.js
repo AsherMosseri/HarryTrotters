@@ -20,7 +20,6 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
 import { teamDay, teamMidnight } from './shared/coins.js';
-import { ROSTER } from './shared/team.js';
 import { doneTodayText, milestoneShout } from './shared/tasks.js';
 
 export const DONE_CHANNEL = 'general';
@@ -41,13 +40,12 @@ const post = (text, now, extra = {}) => ({
 
 export function donePostFunctions({ db, renamer, timeZone, clock = { now: () => Date.now() } }) {
   // Everyone's current names (to spot two people with the same first name).
-  // People docs and the Roster (roles), plus ROSTER, the code's starting
-  // list, until the seed has put it in roles.
+  // People docs and the Roster (roles).
   async function everyone(rename) {
     const [peopleSnap, rolesSnap] = await Promise.all([db.collection('people').get(), db.collection('roles').get()]);
     const people = peopleSnap.docs.map((d) => rename(d.get('name') || '')).filter(Boolean);
     const roles = rolesSnap.docs.filter((d) => d.get('removed') !== true).map((d) => rename(d.get('name') || '')).filter(Boolean);
-    return [...new Set([...ROSTER.map(rename), ...people, ...roles])];
+    return [...new Set([...people, ...roles])];
   }
 
   async function postDoneToday(now = clock.now()) {

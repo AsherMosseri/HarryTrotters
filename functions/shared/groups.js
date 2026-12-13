@@ -11,7 +11,7 @@
 //
 // No React or Firebase in here.
 
-import { ORG_DEFAULTS, SUBTEAMS, nameKey } from './team.js';
+import { SUBTEAMS, nameKey } from './team.js';
 
 export const EVERYONE = 'everyone';
 export const BOT = 'Trotbot';
@@ -107,16 +107,15 @@ export function namesShort(names = [], max = 4) {
 }
 
 // The team from the database: people docs (everyone let in), roles docs
-// (the Roster and the org chart: removed people, saved subteams) and the
-// starting org chart. Pending people have no people doc; removed people are
+// (the Roster and the org chart: removed people, saved subteams). Pending people have no people doc; removed people are
 // left out even if their people doc hasn't been cleaned up yet.
 // people: [{ name }], roles: [{ id, name, removed, subteams }].
-export function teamFrom({ people = [], roles = [], rename = (n) => n, defaults = ORG_DEFAULTS }) {
+export function teamFrom({ people = [], roles = [], rename = (n) => n, defaults = {} }) {
   const removed = new Set(roles.filter((r) => r?.removed).map((r) => rename(r.name || '')));
   const roster = [...new Set(people.map((p) => rename(p?.name || '')).filter(Boolean))].filter((n) => !removed.has(n) && n !== BOT);
   const saved = new Map(roles.filter((r) => r?.id).map((r) => [r.id, r]));
   const start = new Map(Object.entries(defaults).map(([k, v]) => [rename(k), v]));
-  // Same as buildPeopleInfo (src/people.js): what the Team tab saved, else the starting chart.
+  // Same as buildPeopleInfo (src/people.js): what the Team tab saved (defaults: tests only).
   const subteamsOf = (n) => (saved.get(nameKey(n)) || start.get(n) || {}).subteams || [];
   return { roster, subteamsOf };
 }

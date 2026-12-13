@@ -15,17 +15,16 @@ export const TEAM_NICKNAME = 'Harry Trotters';
 // Team management (the server decides who; the app reads settings/managers
 // through functions/shared/roster.js managersFrom). Unlocks editing the org
 // chart, adding and removing people, deleting milestones, and changing the
-// competition date. The roster lives in Firestore (roles, people); ROSTER and
-// RENAMED are the code's starting lists, only until the seed has run.
-export { MANAGER_NAMES, isManagerName, PASSWORD_MIN, cleanName, knownName, sameName, ROSTER, RENAMED } from '../functions/shared/team.js';
-import { RENAMED } from '../functions/shared/team.js';
+// competition date. The roster lives in Firestore (roles, people), never in
+// the code.
+export { isManagerName, PASSWORD_MIN, cleanName, knownName, sameName } from '../functions/shared/team.js';
 // Renames (old spellings, and renames made on the Team tab) are stored in the
 // database (settings/names, seeded with the old built-in ones).
 
 // Builds a function that maps any old name to the person's current name,
 // following chains (A renamed to B, later B renamed to C).
 export function makeRenamer(renames = {}) {
-  const all = { ...RENAMED, ...renames };
+  const all = { ...renames };
   return (name) => {
     let n = name;
     for (let i = 0; i < 10 && all[n] && all[n] !== n; i++) n = all[n];
@@ -34,10 +33,10 @@ export function makeRenamer(renames = {}) {
 }
 
 // Grade levels. Team management changes them on the Team tab; anyone not
-// listed here (or saved there) is DEFAULT_GRADE. 8th grade and below eat
+// saved there is DEFAULT_GRADE. 8th grade and below eat
 // middle school lunch, which the lab check-in shows separately.
 export const GRADES = [6, 7, 8, 9, 10, 11, 12];
-export { DEFAULT_GRADE, GRADE_DEFAULTS } from '../functions/shared/team.js';
+export { DEFAULT_GRADE } from '../functions/shared/team.js';
 export const gradeLabel = (g) => `${g}th grade`;
 export const lunchOf = (g) => (g <= 8 ? 'Middle school lunch' : 'High school lunch');
 
@@ -105,10 +104,6 @@ export const VAPID_KEY = '';
 
 // The season's competitions are on settings/team.competitions, edited on the
 // Competitions screen (functions/shared/competitions.js).
-
-// Starting org chart (functions/shared/team.js, so the server can tell who's
-// in a subteam too). Anything edited on the Team tab overrides these.
-export { ORG_DEFAULTS } from '../functions/shared/team.js';
 
 export const PRIORITIES = [
   { id: 'urgent', label: 'Urgent', rank: 0 },

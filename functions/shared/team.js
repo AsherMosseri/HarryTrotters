@@ -1,8 +1,9 @@
 // Team management: these people are managers (they sign in with their own
 // password; the server marks them as managers). The list lives in Firestore:
-// the owner (OWNER below) and settings/managers' names (shared/roster.js
-// managersFrom). This copy is only the fallback until that doc exists.
-export const MANAGER_NAMES = ['Asher Mosseri', 'Sebastian Tolbert'];
+// the owner (OWNER) and settings/managers' names (shared/roster.js
+// managersFrom, set by the owner on the Roster). The code only knows the owner.
+export const OWNER = 'Asher Mosseri';
+export const MANAGER_NAMES = [OWNER];
 // managers: the current list (shared/roster.js managersFrom).
 export const isManagerName = (name, managers = MANAGER_NAMES) =>
   managers.some((n) => n.toLowerCase() === String(name || '').trim().toLowerCase());
@@ -26,38 +27,18 @@ export const sameName = (a, b) => !!nameKey(a) && nameKey(a) === nameKey(b);
 // The spelling already on the team for this name, or the cleaned-up name.
 export const knownName = (name, names) => names.find((n) => sameName(n, name)) || cleanName(name);
 
-// The starting roster. The roster lives in Firestore now (roles/{personId},
-// seeded from this list by scripts/seed-roster.mjs); this copy only counts
-// for someone with no roles doc, until the seed has run.
-export const ROSTER = [
-  'Asher Mosseri',
-  'Sebastian Tolbert',
-  'Jackson Lucks',
-  'Cooper Mlezcko',
-  'Michael Meidan',
-  'Matthew Kuehl',
-  'Katarina Jurasic',
-  'Sophia Bermudez',
-  'Shrey Kumar',
-  'Ira Kumar',
-];
-// Old spellings mapped to the right name. Renames live in settings/names
-// (seeded with these); the app and the server merge this copy until then.
-export const RENAMED = { 'Matthew Kuhle': 'Matthew Kuehl' };
-
 // Is this name already someone on the team? Team management (managers),
-// people on the Roster (roles), anyone who has signed in before (people) and
-// roster (the code's starting list, only until the seed has run), all under
-// current names (rename follows renames, so an old name counts too), minus
+// people on the Roster (roles) and anyone who has signed in before (people),
+// all under current names (rename follows renames, so an old name counts too), minus
 // people team management removed. A name that isn't waits for team
 // management before it can do anything.
-export function onTeam(name, { rename = (n) => n, roles = [], people = [], roster = [], managers = MANAGER_NAMES } = {}) {
+export function onTeam(name, { rename = (n) => n, roles = [], people = [], managers = MANAGER_NAMES } = {}) {
   const me = rename(cleanName(name));
   if (!nameKey(me)) return false;
   if (isManagerName(me, managers)) return true;
   const is = (n) => !!n && sameName(rename(n), me);
   if (roles.some((r) => r?.removed && is(r.name))) return false;
-  return [...roster, ...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)].some(is);
+  return [...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)].some(is);
 }
 
 // A device that can use the app: signed in with a password, and (for a name
@@ -69,8 +50,7 @@ export const memberOk = (m) => !!m && m.via === 'password' && m.pending !== true
 // the server: a device of team management (members admin) whose name, with
 // renames, is the owner's name now. Firestore's isOwner is the same rule.
 // Nobody can be renamed onto a manager's name, and managers' names are never
-// renamed (renameCheck below), so the name alone stays his.
-export const OWNER = 'Asher Mosseri';
+// renamed (renameCheck below), so the name alone stays his. OWNER is at the top.
 // m: the members doc's data; rename: the renamer (settings/names).
 export const isOwner = (m, rename = (n) => n) => !!m && m.admin === true && !!m.name && rename(m.name) === rename(OWNER);
 // A name (already under renames) that is the owner's: for exemptions that
@@ -109,41 +89,11 @@ export function renameCheck({ from, to, names = [], renames = {}, rename = (n) =
 }
 
 // Grade levels: each person's roles doc has their grade (saved on the Team
-// tab; the seed copied GRADE_DEFAULTS there); anyone without one is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
+// tab); anyone without one is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
 // which the lab check-in shows separately and auto shifts follow
 // (shared/autoshift.js).
 export const DEFAULT_GRADE = 9;
-export const GRADE_DEFAULTS = { 'Matthew Kuehl': 8, 'Cooper Mlezcko': 8 };
 
 // The subteams: @Subteam in chat, and groups in commands (shared/groups.js).
 export const SUBTEAMS = ['Team Management', 'CAD', 'Mechanical', 'Assembly', 'Electrical', 'Programming'];
-
-// Starting org chart: the fallback for someone with no roles doc, until the
-// seed (scripts/seed-roster.mjs) has copied it into roles/{personId}. Anything
-// edited on the Team tab is saved there too; the server reads both to tell
-// who's in a subteam (shared/groups.js).
-export const ORG_DEFAULTS = {
-  'Asher Mosseri': {
-    title: '',
-    subteams: ['Team Management', 'Programming', 'Secretary'],
-    responsibilities: ['Programming', 'Secretary', 'Team management'],
-  },
-  'Sebastian Tolbert': {
-    title: '',
-    subteams: ['Team Management', 'Assembly'],
-    responsibilities: ['Team management', 'Logistics', 'Assembly'],
-  },
-  'Katarina Jurasic': { title: '', subteams: ['Programming'], responsibilities: ['Programming'] },
-  'Sophia Bermudez': {
-    title: '',
-    subteams: ['Mechanical', 'Assembly', 'Electrical'],
-    responsibilities: ['Fabrication', 'Assembly', 'Logistics', 'Electrical'],
-  },
-  'Shrey Kumar': { title: '', subteams: ['CAD'], responsibilities: ['Design (CAD)'] },
-  'Jackson Lucks': { title: '', subteams: ['Assembly', 'Electrical'], responsibilities: ['Assembly', 'Electrical'] },
-  'Matthew Kuehl': { title: '', subteams: ['CAD'], responsibilities: ['Design (CAD)'] },
-  'Cooper Mlezcko': { title: '', subteams: ['Assembly'], responsibilities: ['Assembly'] },
-  'Ira Kumar': { title: '', subteams: ['Assembly'], responsibilities: ['Assembly'] },
-  'Michael Meidan': { title: '', subteams: ['Programming', 'CAD'], responsibilities: ['Programming', 'Design (CAD)'] },
-};
 

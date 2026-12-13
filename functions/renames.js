@@ -8,7 +8,7 @@
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
-import { MANAGER_NAMES, ROSTER, cleanName, memberOk, renameCheck } from './shared/team.js';
+import { MANAGER_NAMES, cleanName, memberOk, renameCheck } from './shared/team.js';
 
 const OPEN = { maxInstances: 2, invoker: 'public' };
 // A Roster entry's own fields (the dialog's), never who or when.
@@ -19,15 +19,14 @@ const roleOf = (role) => {
 };
 
 // managers: async () => team management now (index.js teamManagers).
-export function renameFunctions({ db, renamer, personId, builtins = {}, managers = async () => MANAGER_NAMES }) {
+export function renameFunctions({ db, renamer, personId, managers = async () => MANAGER_NAMES }) {
   const namesRef = db.doc('settings/names');
 
-  // Everyone's current names. ROSTER: the code's starting list (until the seed).
+  // Everyone's current names.
   async function teamNames(rename, bosses) {
     const [people, roles, accounts] = await Promise.all([db.collection('people').get(), db.collection('roles').get(), db.collection('accounts').get()]);
     const all = [
       ...bosses,
-      ...ROSTER,
       ...people.docs.map((d) => d.get('name')),
       ...roles.docs.map((d) => d.get('name')),
       ...accounts.docs.map((d) => d.get('name')),
@@ -69,7 +68,7 @@ export function renameFunctions({ db, renamer, personId, builtins = {}, managers
     const fromRef = db.doc(`roles/${personId(cleanName(req.data?.from)) || 'nobody'}`);
     const out = await db.runTransaction(async (tx) => {
       const [snap, oldRole] = await Promise.all([tx.get(namesRef), tx.get(fromRef)]);
-      const renames = { ...builtins, ...(snap.get('renames') || {}) };
+      const renames = { ...(snap.get('renames') || {}) };
       // The renames as they are in this transaction (someone may have just renamed).
       const all = { ...renames };
       const rename = (n) => {

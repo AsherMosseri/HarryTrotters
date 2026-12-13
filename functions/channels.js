@@ -17,7 +17,7 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions';
-import { ROSTER, isOwner, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { isOwner, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import { teamDay } from './shared/coins.js';
 import {
   checkRequest,
@@ -54,11 +54,10 @@ export function channelFunctions({ db, renamer, notify, owner }) {
     const [roles, people] = await Promise.all([db.collection('roles').get(), db.collection('people').get()]);
     const rs = roles.docs.map((d) => d.data());
     const ps = people.docs.map((d) => d.data());
-    // ROSTER: the code's starting list, until the seed has put it in roles.
-    const names = new Set(ROSTER.map(rename));
+    const names = new Set();
     for (const r of rs) if (r.name && !r.removed) names.add(rename(r.name));
     for (const p of ps) if (p.name) names.add(rename(p.name));
-    return [...names].filter((n) => onTeam(n, { rename, roles: rs, people: ps, roster: ROSTER }));
+    return [...names].filter((n) => onTeam(n, { rename, roles: rs, people: ps }));
   }
   async function managerNames(rename) {
     const snap = await db.collection('members').where('admin', '==', true).get();

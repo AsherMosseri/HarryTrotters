@@ -158,7 +158,7 @@ const loose = (s) =>
 
 // Everyone a mention could mean: [{ name, keys: [full, first, display, old
 // names…] }]. people: current real names; renames: old name → newer name
-// (settings/names, RENAMED); displays: Map(name → display name).
+// (settings/names); displays: Map(name → display name).
 function directory(people = [], renames = {}, displays = new Map()) {
   const rename = (n) => {
     let x = n;

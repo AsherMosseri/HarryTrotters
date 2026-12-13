@@ -4,13 +4,13 @@
 //   settings/managers    { names } team management besides the owner (OWNER in
 //                        shared/team.js); only the server writes it
 //   settings/names       { renames } old name → new name
-// scripts/seed-roster.mjs copies the code's starting lists there once
-// (seedPlan below); until it has, the server and the app fall back to them.
+// scripts/seed-roster.mjs copied the code's starting lists there once
+// (seedPlan below); the code no longer has them, so it now writes nothing.
 // Pure functions, shared by the server, the seed and the tests.
 import { MANAGER_NAMES, OWNER, cleanName, nameKey, onTeam, sameName } from './team.js';
 
 // Team management: the owner, then settings/managers' names. doc: that doc's
-// data (null when it doesn't exist yet: then the code's list).
+// data (null when it doesn't exist: then only the owner).
 export function managersFrom(doc, fallback = MANAGER_NAMES) {
   const saved = Array.isArray(doc?.names) ? doc.names.filter((n) => typeof n === 'string' && nameKey(n)).map(cleanName) : null;
   const list = [OWNER, ...(saved ?? fallback)];
@@ -19,11 +19,10 @@ export function managersFrom(doc, fallback = MANAGER_NAMES) {
 
 // The names the sign-in screen shows once the team code is right
 // (signInNames): everyone on the team now, under current names, A to Z.
-// Nothing else about them. roster: the code's starting list (only until the
-// seed has run).
-export function signInList({ people = [], roles = [], rename = (n) => n, managers = MANAGER_NAMES, roster = [] } = {}) {
-  const team = { rename, roles, people, roster, managers };
-  const all = [...managers, ...roster, ...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)]
+// Nothing else about them.
+export function signInList({ people = [], roles = [], rename = (n) => n, managers = MANAGER_NAMES } = {}) {
+  const team = { rename, roles, people, managers };
+  const all = [...managers, ...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)]
     .filter((n) => typeof n === 'string' && nameKey(n))
     .map((n) => rename(cleanName(n)));
   const names = [];

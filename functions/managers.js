@@ -19,8 +19,8 @@ import { overrideEntry } from './shared/activity.js';
 const OPEN = { maxInstances: 2, invoker: 'public' };
 
 // managers: async () => team management now; forget: drops that cache after a
-// change; roster: the code's starting list (only until the seed has run).
-export function managerFunctions({ db, renamer, personId, managers, forget = () => {}, roster = [] }) {
+// change.
+export function managerFunctions({ db, renamer, personId, managers, forget = () => {} }) {
   async function caller(req) {
     const uid = req.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -39,9 +39,9 @@ export function managerFunctions({ db, renamer, personId, managers, forget = () 
     if (sameName(typed, OWNER) || sameName(typed, rename(OWNER))) return { error: 'The owner is always team management.' };
     const [people, roles] = await Promise.all([db.collection('people').get(), db.collection('roles').get()]);
     const bosses = await managers();
-    const team = { rename, people: people.docs.map((d) => d.data()), roles: roles.docs.map((d) => d.data()), roster, managers: bosses };
+    const team = { rename, people: people.docs.map((d) => d.data()), roles: roles.docs.map((d) => d.data()), managers: bosses };
     // The team's own spelling (they may have typed it in lowercase).
-    const spellings = [...bosses, ...roster, ...team.roles.filter((r) => !r?.removed).map((r) => r?.name), ...team.people.map((p) => p?.name)]
+    const spellings = [...bosses, ...team.roles.filter((r) => !r?.removed).map((r) => r?.name), ...team.people.map((p) => p?.name)]
       .filter((n) => typeof n === 'string')
       .map((n) => rename(n));
     const name = knownName(typed, spellings);
@@ -50,7 +50,7 @@ export function managerFunctions({ db, renamer, personId, managers, forget = () 
     const ref = db.doc('settings/managers');
     const names = await db.runTransaction(async (tx) => {
       const snap = await tx.get(ref);
-      // Before the seed there's no doc yet: start from the list in use.
+      // No doc yet: start from the list in use (only the owner).
       const list = Array.isArray(snap.get('names')) ? snap.get('names') : managersFrom(null).filter((n) => !sameName(n, OWNER));
       const r = managerChange({ list: list.map((n) => rename(n)), name, on });
       if (r.error) return r;

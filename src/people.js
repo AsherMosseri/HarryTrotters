@@ -1,24 +1,21 @@
 // Each person's org-chart info (title, subteams, responsibilities, grade):
 // their roles doc (saved on the Team tab; the seed copied the old built-in
-// org chart and grades there), else the code's starting lists (only until
-// the seed has run; never in the demo, which has its own roles docs).
-import { DEFAULT_GRADE, GRADE_DEFAULTS, ORG_DEFAULTS, SUBTEAM_COLORS } from './config.js';
+// org chart and grades there).
+import { DEFAULT_GRADE, SUBTEAM_COLORS } from './config.js';
 import { personId } from './data/diff.js';
 import { pollTally } from '../functions/shared/polls.js';
 
 export function buildPeopleInfo(roster, roles, rename) {
   const saved = Object.fromEntries(roles.map((r) => [r.id, r]));
-  const defaults = Object.fromEntries(Object.entries(ORG_DEFAULTS).map(([k, v]) => [rename(k), v]));
-  const grades = Object.fromEntries(Object.entries(GRADE_DEFAULTS).map(([k, v]) => [rename(k), v]));
   const out = new Map();
   for (const name of roster) {
-    const role = saved[personId(name)] || defaults[name] || {};
+    const role = saved[personId(name)] || {};
     const subteams = role.subteams || [];
     out.set(name, {
       title: role.title || '',
       subteams,
       responsibilities: role.responsibilities || [],
-      grade: role.grade || grades[name] || DEFAULT_GRADE,
+      grade: role.grade || DEFAULT_GRADE,
       // Name color in chat, like a Discord role color: their first subteam.
       color: SUBTEAM_COLORS[subteams[0]] || '',
     });

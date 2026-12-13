@@ -47,7 +47,7 @@ import { CODE_BANKS } from './banks/data.js';
 import * as fun from './shared/funGames.js';
 import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
-import { OWNER, PASSWORD_MIN, RENAMED, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { OWNER, PASSWORD_MIN, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
 import { managersFrom } from './shared/roster.js';
 import { signInFunctions } from './signin.js';
 import { managerFunctions } from './managers.js';
@@ -137,7 +137,7 @@ const personId = (name) =>
 
 async function renamer() {
   const snap = await db.doc('settings/names').get();
-  const all = { ...RENAMED, ...(snap.get('renames') || {}) };
+  const all = { ...(snap.get('renames') || {}) };
   const rename = (name) => {
     let n = name;
     for (let i = 0; i < 10 && all[n] && all[n] !== n; i++) n = all[n];
@@ -149,7 +149,7 @@ async function renamer() {
 }
 
 // Team management (shared/roster.js): the owner and settings/managers' names
-// (the code's list until that doc exists). Read again after 30 seconds;
+// (only the owner if that doc doesn't exist). Read again after 30 seconds;
 // fresh: read it now (sign-in, where a stale list would hand out or keep
 // team management's powers after the owner changed it).
 let managersCache = { at: 0, list: null };
@@ -926,17 +926,16 @@ export const onRename = onDocumentWritten('settings/names', async (event) => {
 
 // Renaming someone on the Roster (functions/renames.js): team management
 // only, never onto a manager's name or anyone else's; onRename above follows.
-export const { renamePerson } = renameFunctions({ db, renamer, personId, builtins: RENAMED, managers: teamManagers });
+export const { renamePerson } = renameFunctions({ db, renamer, personId, managers: teamManagers });
 
 // The owner makes someone team management or not, and statuses on the Roster
-// (functions/managers.js). ROSTER: the code's starting list, until the seed.
+// (functions/managers.js).
 export const { setManager, activeMode } = managerFunctions({
   db,
   renamer,
   personId,
   managers: teamManagers,
   forget: () => (managersCache = { at: 0, list: null }),
-  roster: ROSTER,
 });
 
 // ---------- accounts: everyone signs in with their own password ----------
@@ -1114,9 +1113,8 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   // capitals, spaces, dots) is that person, never a second copy.
   const typed = cleanName(req.data?.name).slice(0, 60);
   let name = '';
-  // Who's on the team (onTeam), read with the names below. roster: the
-  // code's starting list, only for names with no roles doc yet (before the seed).
-  const team = { rename, roles: [], people: [], roster: ROSTER, managers: await teamManagers(true) };
+  // Who's on the team (onTeam), read with the names below.
+  const team = { rename, roles: [], people: [], managers: await teamManagers(true) };
   // A typed name (or a setup ticket's) as the person it is, under their current name.
   let resolve = (n) => rename(cleanName(n));
   if (typed) {
@@ -1128,15 +1126,13 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     team.people = people.docs.map((d) => d.data());
     team.roles = roles.docs.map((d) => d.data());
     // The spellings the team already uses come first (a device that joined as
-    // "emma novak" keeps the name its data is saved under); the
-    // built-in roster only counts for someone who never signed in. Old names
-    // count too, in any capitals ("sam ortiz" is Sammy Ortiz after a rename).
+    // "emma novak" keeps the name its data is saved under). Old names count
+    // too, in any capitals ("sam ortiz" is Sammy Ortiz after a rename).
     const names = [
       ...team.managers,
       ...accounts.docs.map((d) => d.get('name')),
       ...people.docs.map((d) => d.get('name')),
       ...roles.docs.map((d) => d.get('name')),
-      ...team.roster,
     ]
       .filter(Boolean)
       .map(rename);
@@ -1370,8 +1366,8 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
 });
 
 // Signing in on a new device (functions/signin.js): the team code, then the
-// team's names to pick from. ROSTER: the code's starting list, until the seed.
-export const { signInNames } = signInFunctions({ db, renamer, managers: teamManagers, roster: ROSTER });
+// team's names to pick from.
+export const { signInNames } = signInFunctions({ db, renamer, managers: teamManagers });
 
 // ---------- Jackson coins casino and economy (slash commands) ----------
 // The house: every roll, card, and coin change for /slots, /blackjack,

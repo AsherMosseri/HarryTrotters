@@ -1,9 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
-  RENAMED,
   ROBOT_TAB_PEOPLE,
-  ROSTER,
   STATUSES,
   SUBTEAMS,
   PRIORITIES,
@@ -1171,11 +1169,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
 
   // The Roster (roles docs: everyone on the team, seeded from the old built-in
   // list) + anyone who joined under their own name, minus people the manager removed.
-  // ROSTER: the code's starting list, only until the seed has run (never in
-  // the demo, which has its own made-up team).
   const roster = useMemo(() => {
     const removed = new Set(roles.filter((r) => r.removed).map((r) => rename(r.name)));
-    const names = new Set(isDemo ? [] : ROSTER.map(rename));
+    const names = new Set();
     for (const r of roles) if (r.name && !r.removed) names.add(rename(r.name));
     for (const p of people) if (p.name) names.add(rename(p.name));
     return [...names].filter((n) => !removed.has(n) || n === actor.name);
@@ -2139,7 +2135,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   tasksRef.current = tasks;
   const circle = useCircle(api.update, tasksRef);
   const mySubteam = peopleInfo.get(actor.name)?.subteams?.[0] || '';
-  const allRenames = useMemo(() => ({ ...RENAMED, ...renames }), [renames]);
+  const allRenames = renames;
   const taskKit = useMemo(
     () => ({
       me: actor.name,
@@ -2755,7 +2751,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [ledgerAll, setLedgerAll] = useState(false);
   // Every name you've had (old entries keep the name they were saved with).
   const myNames = useMemo(
-    () => [actor.name, ...Object.keys({ ...RENAMED, ...renames }).filter((k) => k !== actor.name && rename(k) === actor.name)].join('\n'),
+    () => [actor.name, ...Object.keys(renames).filter((k) => k !== actor.name && rename(k) === actor.name)].join('\n'),
     [actor.name, renames, rename],
   );
   useEffect(() => {

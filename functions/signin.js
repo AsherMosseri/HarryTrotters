@@ -36,9 +36,8 @@ async function publishedCode() {
 }
 
 // db: Firestore (admin); renamer: () => rename; managers: async () => team
-// management now; roster: the code's starting list (only until the seed has
-// run). readRules: the published code (tests pass their own).
-export function signInFunctions({ db, renamer, managers, roster = [], readRules = publishedCode }) {
+// management now. readRules: the published code (tests pass their own).
+export function signInFunctions({ db, renamer, managers, readRules = publishedCode }) {
   const gateRef = (id) => db.doc(`signInGate/${id}`);
   let live = { at: 0, code: null };
 
@@ -99,7 +98,6 @@ export function signInFunctions({ db, renamer, managers, roster = [], readRules 
       roles: roles.docs.map((d) => ({ name: d.get('name'), removed: d.get('removed') === true })),
       rename,
       managers: bosses,
-      roster,
     });
     return { names };
   });

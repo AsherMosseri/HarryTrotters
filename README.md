@@ -53,7 +53,7 @@ waits for it, so it never calls functions that aren't live yet. If it fails on a
 limit, **Re-run failed jobs**: the site ships once the server is up. It copies the real
 team and manager codes from the live rules first, so they never need to be on GitHub, and
 copies the quiz banks into Firestore (`scripts/seed-quiz-banks.mjs`, only when they changed)
-and the roster (`scripts/seed-roster.mjs`: never overwrites anything, prints only counts).
+and the roster (`scripts/seed-roster.mjs`: never overwrites anything, prints only counts; the code no longer has a roster, so it now leaves Firestore as it is).
 It needs a one-time setup in Google Cloud Shell (no keys or secrets are created):
 
 ```bash

@@ -1,14 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   DEFAULT_GRADE,
-  GRADE_DEFAULTS,
   GRADES,
   gradeLabel,
   isManagerName,
   cleanName,
   knownName,
   sameName,
-  ORG_DEFAULTS,
   ORG_GROUPS,
   SUBTEAM_COLORS,
   TEAM_NAME,
@@ -378,28 +376,23 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
   const [editing, setEditing] = useState(null);
   const today = todayISO();
 
-  // The code's starting org chart and grades, keyed by current names: only for
-  // someone with no roles doc, until the seed has run.
-  const defaults = useMemo(() => Object.fromEntries(Object.entries(ORG_DEFAULTS).map(([k, v]) => [rename(k), v])), [rename]);
-  const grades = useMemo(() => Object.fromEntries(Object.entries(GRADE_DEFAULTS).map(([k, v]) => [rename(k), v])), [rename]);
-
   const people = useMemo(() => {
     const saved = Object.fromEntries(roles.map((r) => [r.id, r]));
     return roster.map((name) => {
-      const role = saved[personId(name)] || defaults[name] || EMPTY_ROLE;
+      const role = saved[personId(name)] || EMPTY_ROLE;
       const mine = tasks.filter((t) => t.status !== 'done' && (t.assignees || []).includes(name));
       return {
         name,
         ...(role.addedAt && { addedAt: role.addedAt }),
         title: role.title || '',
-        grade: role.grade || grades[name] || DEFAULT_GRADE,
+        grade: role.grade || DEFAULT_GRADE,
         subteams: role.subteams || [],
         responsibilities: role.responsibilities || [],
         open: mine.length,
         overdue: mine.filter((t) => t.dueDate && t.dueDate < today).length,
       };
     });
-  }, [roster, roles, tasks, today, defaults, grades]);
+  }, [roster, roles, tasks, today]);
 
   const inTeam = (s) => people.filter((p) => p.subteams.includes(s));
   const onEdit = isManager ? setEditing : null;
