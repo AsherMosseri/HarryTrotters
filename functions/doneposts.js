@@ -57,7 +57,7 @@ export function donePostFunctions({ db, renamer, timeZone, clock = { now: () => 
     if (!text) return { ok: true, none: true, day };
     return db.runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return { ok: true, already: true, day };
-      tx.set(ref, post(text, now, { cmd: { name: 'doneday', day } }));
+      tx.set(ref, post(text, now, { kind: 'doneday', day }));
       return { ok: true, posted: true, day, text };
     });
   }
@@ -69,7 +69,7 @@ export function donePostFunctions({ db, renamer, timeZone, clock = { now: () => 
     const text = milestoneShout({ id, ...m }, { everyone: await everyone(rename), rename, tasks: linked });
     return db.runTransaction(async (tx) => {
       if ((await tx.get(ref)).exists) return { ok: true, already: true };
-      tx.set(ref, post(text, now, { cmd: { name: 'msdone', milestone: id } }));
+      tx.set(ref, post(text, now, { kind: 'msdone', milestone: id }));
       return { ok: true, posted: true, text };
     });
   }

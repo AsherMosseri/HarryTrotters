@@ -1125,9 +1125,10 @@ function demoDonePosts(now = Date.now()) {
     const day = addDay(teamDay(now), -back);
     const at = teamMidnight(day) + DONE_AT;
     if (at > now || general.some((m) => m.id === `doneday-${day}`)) continue;
-    const text = doneTodayText(state.tasks || [], day, { everyone: demoNames() });
+    // Only what was finished by post time, like the real 8:45 PM run.
+    const text = doneTodayText((state.tasks || []).filter((t) => !t.completedAt || t.completedAt <= at), day, { everyone: demoNames() });
     if (!text) continue;
-    state.chat = { ...state.chat, general: [...state.chat.general, { id: `doneday-${day}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at, four: true, cmd: { name: 'doneday', day }, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }].sort((a, b) => a.at - b.at) };
+    state.chat = { ...state.chat, general: [...state.chat.general, { id: `doneday-${day}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at, four: true, kind: 'doneday', day, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }].sort((a, b) => a.at - b.at) };
     changed = true;
   }
   return changed;
@@ -1137,7 +1138,7 @@ function demoMilestoneShout(m, now = Date.now()) {
   const general = (state.chat || {}).general || [];
   if (general.some((x) => x.id === `msdone-${m.id}`)) return;
   const text = milestoneShout(m, { everyone: demoNames(), tasks: state.tasks || [] });
-  state.chat = { ...state.chat, general: [...general, { id: `msdone-${m.id}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, four: true, cmd: { name: 'msdone', milestone: m.id }, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }] };
+  state.chat = { ...state.chat, general: [...general, { id: `msdone-${m.id}`, text, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, four: true, kind: 'msdone', milestone: m.id, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null }] };
 }
 let doneTimer = null;
 function demoDoneTick() {
