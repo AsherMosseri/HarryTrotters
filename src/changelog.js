@@ -25,6 +25,8 @@ export const CHANGELOG = [
       'Make a task right from a stuck lab log line, a scouting note, a wish (“Order it”) or a chat message.',
       'Milestones suggest “Before <event>” for the next competition, with the steps as tasks, and the start date is optional. Team management gets a Monday plan card for the week.',
       'See finished work: “Done this week” on Today, plus Trotbot’s evening “Done today” post and milestone shout-outs in #general.',
+      'Today at a glance: a countdown to the next competition, up to 3 things that need you (each one tap, including a Reply when someone mentions or messages you), and everything else one line each.',
+      'The what’s-new card has pictures: tap one to jump straight to it in the tour.',
       'Judging practice: practice the judges’ interview on a timer, see who answers each question, and rate each answer from 1 to 5.',
       'Outreach log: log demos, visits and workshops with everyone’s hours, see the season totals, and export it for the portfolio.',
       'Match timer: a full-screen practice match clock with sounds, from the Match log and the pit screen. When time’s up, log the run.',
