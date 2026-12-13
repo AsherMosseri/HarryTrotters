@@ -1,60 +1,290 @@
-name: Deploy to GitHub Pages
+name: Deploy
 
+# One workflow for the whole app, so things always go out in the right order:
+#
+#   test ────┬──> server (functions, rules, quiz banks; only when needed) ──> build site ──> publish site
+#   changes ─┘
+#
+# - test: `npm test` and the other checks. Nothing deploys unless they pass.
+# - changes: does the server need deploying? Yes when its files differ from
+#   the commit it was last deployed from (scripts/deploy-check.mjs), so a
+#   failed or skipped server deploy is still owed by the next push.
+# - server: what firebase.yml used to do, plus seeding the quiz banks. One at
+#   a time; it checks again when its turn comes, so a server that a newer run
+#   already deployed isn't deployed twice or rolled back.
+# - build and publish: wait for the server when it deploys, so the site never
+#   goes live calling functions that aren't there yet. A push that changes
+#   only the site skips the server and ships as before.
+#
+# When the server deploy fails on a Google limit ("Quota Exceeded", "Failed
+# to set invoker / upsert schedule"): Re-run failed jobs. GitHub re-runs the
+# server job and the jobs after it, so the site ships once the server is up.
+# (Re-run the newest failed run: an older one sees that main has moved on and
+# ships nothing, so it can't roll the site back.)
+# If the server deploy is broken and the site needs a fix now: Run workflow
+# with "Ship the site only". To deploy the server again with no change (say
+# after setting the FTC API key): Run workflow with "Deploy the server".
 on:
   push:
     branches: [main]
   # Also started by redesign.yml, always on main.
   workflow_dispatch:
+    inputs:
+      server:
+        description: Deploy the server (functions and rules) even if nothing changed
+        type: boolean
+        default: false
+      client_only:
+        description: Ship the site only, without the server (when the server deploy is broken)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-# A deploy that has started always finishes; GitHub skips older queued ones
-# and runs the newest next. (Cancelling in progress meant quick pushes in a
-# row could cancel every deploy and leave the site on an old version.)
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Full history: the build id is the commit that last changed the version log (vite.config.js).
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
       - run: npm ci
-      # The team's app, from main. (A redesign push starts this run on main too.)
-      - run: npm run build
-      # Asher's test copy of the redesign at …/next/ (src/next.js), built from
-      # the redesign branch when there is one. Pushes to it start this run (redesign.yml).
-      - name: Build the redesign test copy
+      - run: npm ci --prefix functions
+      - run: npm test
+      # Every question bank well formed (prints counts only).
+      - run: node functions/banks/validate.js
+      - run: node --check functions/index.js
+
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      server: ${{ steps.check.outputs.server }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_SERVER: ${{ inputs.server }}
+          CLIENT_ONLY: ${{ inputs.client_only }}
+        run: node scripts/deploy-check.mjs server
+
+  # Publishes the functions, firestore.rules and storage.rules, and seeds the
+  # quiz banks. One-time setup: scripts/setup-firebase-deploy.sh (see README).
+  server:
+    needs: [test, changes]
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # One server deploy at a time; a newer one waiting replaces an older one waiting.
+    concurrency:
+      group: firebase
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Checked again now that it's this run's turn: a run that finished while
+      # this one waited may have deployed these same server files already.
+      - id: again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_SERVER: ${{ inputs.server }}
+        run: node scripts/deploy-check.mjs server
+      - if: steps.again.outputs.server == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: auth
+        if: steps.again.outputs.server == 'true'
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/779656354333/locations/global/workloadIdentityPools/github/providers/harrytrotters
+          service_account: github-deploy@ftc-32313-tasks.iam.gserviceaccount.com
+          token_format: access_token
+      - name: Keep the live team codes
+        if: steps.again.outputs.server == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node scripts/keep-live-codes.mjs
+      - name: Find the database location
+        if: steps.again.outputs.server == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
-          if git ls-remote --exit-code --heads origin redesign > /dev/null; then
-            git fetch --no-tags origin redesign
-            git worktree add ../next FETCH_HEAD
-            cd ../next
-            npm ci
-            GITHUB_SHA=$(git rev-parse HEAD) VITE_NEXT=1 npm run build
-            cp -r dist "$GITHUB_WORKSPACE/dist/next"
+          curl -sf -H "Authorization: Bearer $TOKEN" "https://firestore.googleapis.com/v1/projects/ftc-32313-tasks/databases/(default)" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s).locationId;console.log(l);require("fs").writeFileSync("functions/location.json",JSON.stringify({firestore:l}))})'
+      # Scheduled functions need permission to set who may run them. Granted
+      # here once (the setup script gives this account IAM admin for this).
+      - name: Make sure the deploy account can set function permissions
+        if: steps.again.outputs.server == 'true'
+        run: |
+          SA=github-deploy@ftc-32313-tasks.iam.gserviceaccount.com
+          added=
+          for role in roles/run.admin roles/cloudfunctions.admin roles/secretmanager.admin; do
+            if ! gcloud projects get-iam-policy ftc-32313-tasks --flatten='bindings[].members' \
+                --filter="bindings.role=$role AND bindings.members=serviceAccount:$SA" --format='value(bindings.role)' | grep -q .; then
+              gcloud projects add-iam-policy-binding ftc-32313-tasks --member="serviceAccount:$SA" --role="$role" --condition=None --quiet >/dev/null
+              added=1
+            fi
+          done
+          # New permissions take a minute to apply.
+          if [ -n "$added" ]; then sleep 90; fi
+      # The FTC Events API key for the match schedule (the ftcEvents function
+      # reads it with defineSecret, and a deploy fails if those secrets don't
+      # exist). When both GitHub secrets FTC_API_USER and FTC_API_KEY are set,
+      # they're copied into Firebase's Secret Manager (a new version only when
+      # the value changed, so versions don't pile up). Until then each secret
+      # holds "unset", the deploy still works, and the site says the API isn't
+      # set up. Values are never printed.
+      - name: FTC Events API key
+        if: steps.again.outputs.server == 'true'
+        env:
+          FTC_API_USER: ${{ secrets.FTC_API_USER }}
+          FTC_API_KEY: ${{ secrets.FTC_API_KEY }}
+        run: |
+          P=ftc-32313-tasks
+          gcloud services enable secretmanager.googleapis.com --project "$P" --quiet
+          both=
+          if [ -n "$FTC_API_USER" ] && [ -n "$FTC_API_KEY" ]; then both=1; fi
+          for name in FTC_API_USER FTC_API_KEY; do
+            want=unset
+            if [ -n "$both" ]; then want="${!name}"; fi
+            if ! gcloud secrets describe "$name" --project "$P" >/dev/null 2>&1; then
+              printf '%s' "$want" | gcloud secrets create "$name" --project "$P" --replication-policy=automatic --data-file=- --quiet >/dev/null
+            elif [ -n "$both" ] && [ "$(gcloud secrets versions access latest --secret="$name" --project "$P")" != "$want" ]; then
+              printf '%s' "$want" | gcloud secrets versions add "$name" --project "$P" --data-file=- --quiet >/dev/null
+            fi
+          done
+      # The question banks into Firestore (quizBanks), before the functions
+      # that read them. Writes only when they changed; prints only counts and
+      # the content hash, never a question or an answer.
+      - name: Seed the quiz banks
+        if: steps.again.outputs.server == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROJECT: ftc-32313-tasks
+        run: node scripts/seed-quiz-banks.mjs
+      - if: steps.again.outputs.server == 'true'
+        run: npm ci --prefix functions
+      # The functions first, then the rules. The rules only let in devices
+      # signed in with a password, and only the account function signs them
+      # in: if the rules went live first (one deploy publishes them before the
+      # functions), nobody could get in for the minutes the functions take,
+      # and a failed functions deploy would leave everyone locked out.
+      - if: steps.again.outputs.server == 'true'
+        run: npx -y firebase-tools@15.34.0 deploy --only functions --project ftc-32313-tasks --non-interactive --force
+      - if: steps.again.outputs.server == 'true'
+        run: npx -y firebase-tools@15.34.0 deploy --only firestore:rules,storage --project ftc-32313-tasks --non-interactive --force
+      - name: Check the morning reminder and the queue alert are scheduled
+        if: steps.again.outputs.server == 'true'
+        run: |
+          REGION=$(node -e 'const l=require("./functions/location.json").firestore;console.log({nam5:"us-central1",nam7:"us-central1",eur3:"europe-west1"}[l]||l)')
+          for job in dueTomorrow queueAlert; do
+            gcloud scheduler jobs describe "firebase-schedule-$job-$REGION" --location="$REGION" --format='value(schedule,timeZone,state)'
+          done
+      # Records that the server is live as of this commit (deploy-check.mjs
+      # reads the newest record). Only reached when everything above passed.
+      - name: Record this server deploy
+        if: steps.again.outputs.server == 'true'
+        run: echo "$GITHUB_SHA" > server-deployed.txt
+      - if: steps.again.outputs.server == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: server-deployed
+          path: server-deployed.txt
+          retention-days: 90
+          overwrite: true
+
+  build:
+    needs: [test, changes, server]
+    # After the server when it deployed; right away when it wasn't needed.
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.changes.result == 'success' && (needs.server.result == 'success' || needs.server.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      ship: ${{ steps.newest.outputs.ship }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history: the build id is the commit that last changed the version log (vite.config.js).
+          fetch-depth: 0
+      # On a re-run: ship only if this is still the newest commit on main.
+      - id: newest
+        run: node scripts/deploy-check.mjs newest
+      - if: steps.newest.outputs.ship == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.newest.outputs.ship == 'true'
+        run: npm ci
+      # The team's app, from main. (A redesign push starts this run on main too.)
+      - if: steps.newest.outputs.ship == 'true'
+        run: npm run build
+      # Asher's test copy of the redesign at …/next/ (src/next.js), built from
+      # the redesign branch when it differs from main (pushes to it start this
+      # run: redesign.yml). It can never stop the team's app from shipping.
+      # When redesign is the same commit as main there's nothing to try out,
+      # so it isn't built a second time and …/next/ opens the team's app.
+      - name: Build the redesign test copy
+        if: steps.newest.outputs.ship == 'true'
+        continue-on-error: true
+        run: |
+          if ! git ls-remote --exit-code --heads origin redesign > /dev/null; then
+            echo "No redesign branch."
+            exit 0
           fi
-      - uses: actions/upload-pages-artifact@v3
+          git fetch --no-tags origin redesign
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "redesign is the same commit as main: …/next/ opens the team's app."
+            mkdir -p dist/next
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Harry Trotters</title><meta http-equiv="refresh" content="0; url=../"><a href="../">Open the team app</a>' > dist/next/index.html
+            exit 0
+          fi
+          git worktree add ../next FETCH_HEAD
+          cd ../next
+          npm ci
+          GITHUB_SHA=$(git rev-parse HEAD) VITE_NEXT=1 npm run build
+          cp -r dist "$GITHUB_WORKSPACE/dist/next"
+      - if: steps.newest.outputs.ship == 'true'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ship == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # A deploy that has started always finishes; GitHub skips older queued ones
+    # and runs the newest next. (Cancelling in progress meant quick pushes in a
+    # row could cancel every deploy and leave the site on an old version.)
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

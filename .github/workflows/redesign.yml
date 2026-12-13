@@ -1,18 +1,28 @@
 name: Deploy the redesign test copy
 
 # The site is published from main (deploy.yml), which also builds the
-# redesign branch into …/next/. A push to redesign just starts that deploy.
+# redesign branch into …/next/. A push to redesign starts that deploy, unless
+# redesign is the same commit as main: then main's own deploy covers it, and
+# a second run would only build the same thing again.
 on:
   push:
     branches: [redesign]
 
 permissions:
   actions: write
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          main=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$main" = "$GITHUB_SHA" ]; then
+            echo "redesign is the same commit as main: main's deploy covers it."
+            exit 0
+          fi
+          gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"

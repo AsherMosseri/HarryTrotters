@@ -38,15 +38,21 @@ On iPhone and iPad the board only runs from the Home Screen (Share → Add to Ho
 
 Each build publishes `version.json`; open pages check it every minute and block with an "Update now" prompt when a newer version is live.
 
-Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+Pushing to `main` runs `.github/workflows/deploy.yml`: `npm test` first (every
+`scripts/test-*.mjs` except the three browser tests; nothing deploys unless it passes), then
+the server when its files changed (below), then the site on GitHub Pages. Run the tests
+yourself with `npm test`.
 
 **Version log:** every user-visible change gets an entry at the top of `src/changelog.js` (version number, date, title, and a line per feature or fix). The build publishes it in `version.json`, so open pages show "Version X is ready" with its highlights, devices see a "What's new" card once after updating, and the full log is in Help (?).
 
 ### Rules and notifications deploy
 
-`.github/workflows/firebase.yml` publishes `firestore.rules`, `storage.rules`, and the
-notification functions (`functions/`) whenever they change on `main`. It copies the real
-team and manager codes from the live rules first, so they never need to be on GitHub.
+The same workflow's server job publishes `firestore.rules`, `storage.rules`, and the
+functions (`functions/`) whenever they changed since the last server deploy, and the site
+waits for it, so it never calls functions that aren't live yet. If it fails on a Google
+limit, **Re-run failed jobs**: the site ships once the server is up. It copies the real
+team and manager codes from the live rules first, so they never need to be on GitHub, and
+copies the quiz banks into Firestore (`scripts/seed-quiz-banks.mjs`, only when they changed).
 It needs a one-time setup in Google Cloud Shell (no keys or secrets are created):
 
 ```bash
@@ -69,7 +75,7 @@ typed in instead. To set it up:
 2. On GitHub: the repo → **Settings** → **Secrets and variables** → **Actions** →
    **New repository secret**. Add `FTC_API_USER` (the username) and `FTC_API_KEY`
    (the authorization key). Add both; one alone is ignored.
-3. **Actions** → **Deploy rules and notifications** → **Run workflow** (on `main`). The
+3. **Actions** → **Deploy** → **Run workflow** (on `main`, with **Deploy the server** checked). The
    workflow copies the two secrets into Firebase's Secret Manager (as Firebase secrets of
    the same names) before it deploys the functions. Until both exist it stores `unset`
    placeholders, so deploys keep working without a key. To change the key later, update the
