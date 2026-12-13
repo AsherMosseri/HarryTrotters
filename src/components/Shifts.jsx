@@ -137,6 +137,8 @@ export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, 
         title="Your shift"
       >
         <span className="shift-live" aria-hidden="true" />
+        {/* 4.0 under 400px wide: an icon and the time (the label hides). */}
+        <Icon name="shifts" size={15} className="shift-pill-icon" />
         <span className="shift-pill-label">On shift</span>
         {timer(now - shift.start)}
       </button>

@@ -5,6 +5,7 @@ import { Avatar, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { andList, doneBy, dueChoices, mineGroups, parseQuickAdd, planLines, shortNames, teamGroups, undoDone } from '../../functions/shared/tasks.js';
 import { shortDate } from '../milestones.js';
+import { CaughtUp } from './shell/CaughtUp.jsx';
 
 // 4.0's easier Tasks (functions/shared/tasks.js has the logic): one task row
 // everywhere (a circle that finishes the task in one tap, with Undo; swipe
@@ -206,7 +207,8 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false, group = '
 // The quick-add line. Typing shows what it will add as chips (title, who,
 // when); tapping a chip fixes it. Add saves it; More details opens the full
 // form with all of it filled in. compact: Today's smaller version.
-export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Leonard fri”', tour = false }) {
+// bar: 4.0 Tasks' bar stuck above the bottom nav, with More options (the full form) always there.
+export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Leonard fri”', tour = false, bar = false }) {
   const kit = useTaskKit();
   const people = usePeople();
   const [text, setText] = useState('');
@@ -268,7 +270,7 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
       })()
     : 'No date';
   return (
-    <form className={`qa${compact ? ' qa-compact' : ''}`} onSubmit={add} data-tour={tour ? 'quick-add' : undefined}>
+    <form className={`qa${compact ? ' qa-compact' : ''}${bar ? ' qa-bar' : ''}`} onSubmit={add} data-tour={tour ? 'quick-add' : undefined}>
       <div className="qa-line">
         <input
           ref={input}
@@ -287,6 +289,17 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
         <button className="btn primary qa-add" disabled={!ready}>
           {busy ? 'Adding…' : 'Add'}
         </button>
+        {bar && (
+          <button
+            type="button"
+            className="icon-btn qa-more-btn"
+            aria-label="More options"
+            title="More options"
+            onClick={() => kit.more(text.trim() ? { ...data, title: parsed.title || text.trim() } : {})}
+          >
+            <Icon name="sliders" size={20} />
+          </button>
+        )}
       </div>
       {text.trim() ? (
         <div className="qa-will" aria-live="polite">
@@ -307,7 +320,7 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
             <Icon name="clock" size={14} /> {when}
           </button>
           <button type="button" className="link-btn qa-more" onClick={() => kit.more({ ...data, title: parsed.title || text.trim() })}>
-            More details
+            {bar ? 'More options' : 'More details'}
           </button>
         </div>
       ) : saved ? (
@@ -385,18 +398,28 @@ function withRecent(tasks, recent) {
 
 // Mine: your open tasks in one list, grouped Overdue / This week / Later,
 // soonest due first, and Done this week folded up.
-export function MineList({ tasks, onOpen, filter = (t) => t }) {
+export function MineList({ tasks, onOpen, filter = (t) => t, onTeam }) {
   const kit = useTaskKit();
   const [showDone, setShowDone] = useState(false);
   const all = withRecent(tasks || [], kit.recent);
   const g = mineGroups(all.filter(filter), kit.me, kit.today, kit.weekStart);
   const done = mineGroups(tasks || [], kit.me, kit.today, kit.weekStart).doneWeek.filter((t) => !kit.recent.has(t.id));
   const empty = !g.overdue.length && !g.week.length && !g.later.length;
+  const g0 = empty ? mineGroups(all, kit.me, kit.today, kit.weekStart) : g;
+  const none = !g0.overdue.length && !g0.week.length && !g0.later.length;
   const firstGroup = g.overdue.length ? 'overdue' : g.week.length ? 'week' : 'later';
   return (
     <div className="tk-mine">
-      <QuickAdd tour />
-      {empty && <p className="tk-empty">Nothing on your plate. Add one above, or look at Team for something to pick up.</p>}
+      {/* Quick add is the bar at the bottom of the page (Workspace.jsx). Nothing open: the pet card (audit T9). */}
+      {empty && !none && <p className="tk-empty">No tasks match.</p>}
+      {none && (
+        <CaughtUp
+          me={kit.me}
+          className="tk-caught"
+          text="Nothing on your plate. Add one at the bottom, or pick one up from Team."
+          next={onTeam ? { label: 'See Team tasks', onClick: onTeam } : null}
+        />
+      )}
       <Group label="Overdue" tone="bad" tasks={g.overdue} onOpen={onOpen} tourFirst={firstGroup === 'overdue'} />
       <Group label="This week" tasks={g.week} onOpen={onOpen} tourFirst={firstGroup === 'week'} />
       <Group label="Later" tasks={g.later} onOpen={onOpen} tourFirst={firstGroup === 'later'} />
@@ -429,12 +452,14 @@ export function MineList({ tasks, onOpen, filter = (t) => t }) {
 }
 
 // Team: everyone's open tasks, by person, with overdue ones flagged.
-export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson }) {
+export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson, onMine }) {
   const kit = useTaskKit();
   const people = usePeople();
   const rename = people?.rename || ((n) => n);
   const groups = teamGroups(withRecent(tasks || [], kit.recent).filter(filter), kit.today, rename);
-  if (!groups.length) return <p className="tk-empty">No open tasks. Nice.</p>;
+  if (!groups.length && teamGroups(withRecent(tasks || [], kit.recent), kit.today, rename).length) return <p className="tk-empty">No tasks match.</p>;
+  if (!groups.length)
+    return <CaughtUp me={kit.me} className="tk-caught" title="No open tasks" text="The whole team is caught up. Nice." next={onMine ? { label: 'Your tasks', onClick: onMine } : null} />;
   return (
     <div className="tk-team">
       {groups.map((g) => (

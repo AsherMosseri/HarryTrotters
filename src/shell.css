@@ -7093,3 +7093,54 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .fb-areas-head { display: flex; align-items: baseline; gap: 8px; }
 .fb-new-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; }
 @media (max-width: 400px) { .fb-types .plain-seg { font-size: 13.5px; padding-inline: 6px; } }
+
+/* ==========================================================================
+   Tasks header (4.0): two rows, then the list. Title row (no +), one tab row
+   with words (Mine · Team · Board · Milestones) and a search icon at its end
+   that opens the search field with Filter in it; quick add is a bar stuck
+   above the bottom nav. Only the 4.0 Tasks page uses these classes.
+   ========================================================================== */
+.tk-seg-row { gap: 8px; }
+.tk-seg { flex: 1 1 auto; min-width: 0; max-width: 560px; }
+.tk-seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; white-space: nowrap; position: relative; }
+.tk-seg .tk-ms-dot { top: 7px; right: 5px; }
+.tk-search-btn { position: relative; flex: none; width: 44px; height: 44px; border-radius: 12px; }
+.tk-search-btn.on { background: var(--surface-2); }
+.tk-search-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.tk-search { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 16px 4px; }
+.shell .tk-search { padding: 6px 28px 4px; }
+.tk-search-field { flex: 1 1 260px; min-width: 0; max-width: 560px; display: flex; align-items: center; gap: 6px; padding: 3px 3px 3px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); }
+.tk-search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.tk-search-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; padding: 8px 0; }
+.tk-filter-in { flex: none; min-height: 38px; gap: 5px; white-space: nowrap; }
+@media (max-width: 760px) {
+  .tk-search { position: sticky; top: 56px; z-index: 5; background: var(--top); }
+}
+/* Quick add: a bar stuck to the bottom of the page, over the list, above the bottom nav. */
+.tk-qa-bar { position: sticky; bottom: 0; z-index: 4; margin-inline: -16px; margin-bottom: -24px; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--page-end, var(--bg)) 14px); }
+.phone-shell .tk-qa-bar { padding-bottom: 8px; }
+/* A short list: the bar still sits at the bottom of the screen. */
+.content:has(> .tk-qa-bar) { display: flex; flex-direction: column; }
+.content > .tk-qa-bar { margin-top: auto; padding-top: 16px; }
+.shell:not(.phone-shell) .tk-qa-bar { margin-inline: -28px; margin-bottom: -32px; padding-inline: 28px; padding-bottom: 14px; }
+.tk-qa-bar .qa { margin: 0; max-width: 760px; }
+.tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
+.qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
+/* The header's shift pill under 400px wide (4.0): an icon and the time. */
+.shift-pill-icon { display: none; }
+@media (max-width: 399px) {
+  .v4-head .shift-pill { padding: 5px 9px; gap: 4px; font-size: 13.5px; }
+  .v4-head .shift-pill .shift-live { display: none; }
+  .v4-head .shift-pill .shift-pill-icon { display: inline-block; color: var(--st-done); }
+}
+
+/* "All caught up" (shell/CaughtUp.jsx): your pet and one next thing to do. */
+.caught-up { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius, 14px); border: 1px solid var(--border); background: color-mix(in srgb, var(--st-done) 7%, var(--surface)); }
+.cu-face { flex: none; width: 64px; height: 64px; display: grid; place-items: center; }
+.cu-check { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--st-done) 22%, var(--surface)); color: var(--st-done); }
+.cu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cu-text b { font-size: 17px; }
+.cu-text small { font-size: 14px; color: var(--muted); line-height: 1.35; }
+.cu-next { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0; font-weight: 650; }
+.cu-fact { color: var(--muted); font-weight: 500; }
+.tk-caught { margin-top: 10px; }

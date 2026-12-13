@@ -26,10 +26,11 @@ import TableView from './TableView.jsx';
 import BoardView from './BoardView.jsx';
 import TaskPanel from './TaskPanel.jsx';
 import NewTaskDialog from './NewTaskDialog.jsx';
-import { MineList, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
+import { MineList, QuickAdd, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
 import { mondayOf as weekMonday, planDue, suggestMilestone } from '../../functions/shared/tasks.js';
 import { v4Message } from '../../functions/shared/v4.js';
 import { feedbackFields, feedbackWords } from '../../functions/shared/feedback.js';
+import { coinPillOn, tasksTabs } from '../v4ui.js';
 import { countsAsUnread } from '../../functions/shared/chatList.js';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
@@ -815,6 +816,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [editTabs, setEditTabs] = useState(false);
   const [meMenu, setMeMenu] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // 4.0 Tasks: the search icon at the end of the tab row opens the search field (with Filter in it).
+  const [taskSearch, setTaskSearch] = useState(false);
   const view = views.some(([id]) => id === savedView) ? savedView : views[0][0];
   const taskView = view === 'board' || view === 'table';
   useEffect(() => {
@@ -3374,6 +3377,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank ? (
       <CoinPill balance={myWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
     ) : null;
+  // 4.0's header rule (title, shift timer, bell, avatar): the coin pill only on
+  // Today and Market (and in the You sheet). Before 4.0, on every page.
+  const headCoins = coinPillOn({ four, view }) ? coinPill : null;
   const frame = (inner) =>
     phone ? (
       <div className="shell phone-shell">
@@ -3424,7 +3430,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const tasksBoth = views.some(([id]) => id === 'board') && views.some(([id]) => id === 'table');
   // Phones: Table is a layout of the Tasks tab (switched in the toolbar), not a tab of its own.
   const phoneTabs = tasksBoth ? views.filter(([id]) => id !== 'table') : views;
-  const phoneTab = tasksBoth && view === 'table' ? 'board' : view;
+  // 4.0: Milestones is a tab of Tasks, so the Tasks tab stays lit there.
+  const phoneTab = tasksBoth && view === 'table' ? 'board' : four && view === 'milestones' && phoneTabs.some(([id]) => id === 'board' || id === 'table') ? phoneTabs.find(([id]) => id === 'board' || id === 'table')[0] : view;
   const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
     <div className={`seg${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
@@ -3448,28 +3455,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {!small && label}
         </button>
       ))}
-    </div>
-  );
-  // 4.0: Mine / Team / Board on Tasks, and Milestones a tap away.
-  const tasksSeg = (
-    <div className="tk-seg-row">
-      <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
-        {[
-          ['mine', 'Mine'],
-          ['team', 'Team'],
-          ['board', 'Board'],
-        ].map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tasksTab === id} className={tasksTab === id ? 'on' : ''} onClick={() => setTasksTab(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {sidebarOn.includes('milestones') && (
-        <button className="btn tk-ms-link" onClick={() => setView('milestones')} aria-label="Milestones">
-          <Icon name="milestones" size={16} /> <span className="tk-ms-label">Milestones</span>
-          {msSuggestion && <span className="tk-ms-dot" aria-label="(a suggestion)" />}
-        </button>
-      )}
     </div>
   );
   const setLF = (patch) => setListFilters({ q: '', subteam: '', priority: '', person: '', ...listFilters, ...patch });
@@ -3513,27 +3498,88 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       )}
     </>
   );
-  const listToolbar = (
-    <div className={`toolbar tk-toolbar${phone ? ' phone' : ''}`}>
-      <input className="search" type="search" placeholder={phone ? 'Search' : 'Search tasks…'} value={listFilters.q || ''} onChange={(e) => setLF({ q: e.target.value })} />
-      <div className="filters">
+  // 4.0: one tab row with words, Mine · Team · Board · Milestones, and a
+  // search icon at its end that opens the search field (Filter is inside it).
+  const tasksSeg = (
+    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}`}>
+      <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
+        {tasksTabs({ milestones: sidebarOn.includes('milestones') }).map(([id, label]) => {
+          const on = id === 'milestones' ? view === 'milestones' : view !== 'milestones' && tasksTab === id;
+          return (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={on}
+              className={`${on ? 'on' : ''}${id === 'milestones' ? ' tk-ms-tab' : ''}`}
+              onClick={() => (id === 'milestones' ? setView('milestones') : (setTasksTab(id), view === 'milestones' && openPage('tasks', id)))}
+            >
+              {label}
+              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" aria-label="(a suggestion)" />}
+            </button>
+          );
+        })}
+      </div>
+      {view !== 'milestones' && (
+        <button
+          className={`icon-btn tk-search-btn${taskSearch ? ' on' : ''}`}
+          onClick={() => setTaskSearch(!taskSearch)}
+          aria-label={taskSearch ? 'Close search' : 'Search and filter'}
+          aria-expanded={taskSearch}
+        >
+          <Icon name={taskSearch ? 'cross' : 'search'} size={20} />
+          {!taskSearch && (tasksTab === 'board' ? filters.q || filterCount : listFilters.q || listFilterCount) ? <span className="tk-search-dot" aria-hidden="true" /> : null}
+        </button>
+      )}
+    </div>
+  );
+  // 4.0: the search field the tab row's search icon opens, with Filter inside it
+  // (Mine and Team: their own search and filters; Board: the board's, and on a
+  // phone the Board / Table switch).
+  const boardTab = tasksTab === 'board';
+  const fourSearch = taskSearch && (
+    <div className={`tk-search${phone ? ' phone' : ''}`}>
+      <div className="tk-search-field">
+        <Icon name="search" size={18} />
+        <input
+          className="tk-search-input"
+          type="search"
+          // The person tapped search to type: the keyboard comes up.
+          autoFocus
+          placeholder="Search tasks"
+          aria-label="Search tasks"
+          value={(boardTab ? filters.q : listFilters.q) || ''}
+          onChange={(e) => (boardTab ? setF({ q: e.target.value }) : setLF({ q: e.target.value }))}
+        />
         {phone ? (
-          <button className={`chip${listFilterCount ? ' on' : ''}`} onClick={() => setPhoneSheet('listFilters')}>
-            <Icon name="filter" size={16} /> {listFilterCount ? `Filter: ${listFilterCount} on` : 'Filter'}
+          <button
+            className={`chip tk-filter-in${(boardTab ? filterCount : listFilterCount) ? ' on' : ''}`}
+            onClick={() => setPhoneSheet(boardTab ? 'filters' : 'listFilters')}
+          >
+            <Icon name="filter" size={16} /> {(boardTab ? filterCount : listFilterCount) ? `Filter · ${boardTab ? filterCount : listFilterCount}` : 'Filter'}
           </button>
         ) : (
           <span className="filters-wrap">
-            <button className={`chip${listFilterCount || filtersOpen ? ' on' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
-              <Icon name="filter" size={16} /> {listFilterCount ? `Filter: ${listFilterCount} on` : 'Filter'}
+            <button
+              className={`chip tk-filter-in${(boardTab ? filterCount : listFilterCount) || filtersOpen ? ' on' : ''}`}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+              aria-expanded={filtersOpen}
+            >
+              <Icon name="filter" size={16} /> {(boardTab ? filterCount : listFilterCount) ? `Filter · ${boardTab ? filterCount : listFilterCount}` : 'Filter'}
             </button>
             {filtersOpen && (
               <Popover wrap=".filters-wrap" className="filters-pop" onClose={() => setFiltersOpen(false)}>
-                {listFilterControls}
+                {boardTab ? filterControls : listFilterControls}
               </Popover>
             )}
           </span>
         )}
       </div>
+      {boardTab && phone && tasksBoth && layoutSeg(true)}
+      {boardTab && trash.length > 0 && (
+        <button className="chip trash-chip pill-nowrap" onClick={() => setShowTrash(true)}>
+          Recently deleted ({trash.length})
+        </button>
+      )}
     </div>
   );
   const pageTitle = taskView ? 'Tasks' : view === 'team' ? 'Roster' : views.find(([id]) => id === view)?.[1];
@@ -3550,7 +3596,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         )}
         <span className="spacer" />
         {taskView && tasksBoth && (!four || tasksTab === 'board') && layoutSeg(false)}
-        {taskView && (
+        {taskView && !four && (
           <button className="btn primary" onClick={() => setNewTask({ status: 'todo' })}>
             <Icon name="plus" size={16} /> New task
           </button>
@@ -3683,7 +3729,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {frame(
             <>
               {phone && !chatConvFull ? (
-                <header className="topbar phone-top">
+                <header className={`topbar phone-top${four ? ' v4-head' : ''}`}>
                   <h1 className="phone-title" onClick={() => controls.isOn('catParty') && view === 'today' && setCat(true)}>
                     {taskView
                       ? 'Tasks'
@@ -3694,12 +3740,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           : views.find(([id]) => id === view)?.[1] || 'Today'}
                   </h1>
                   <span className="spacer" />
-                  {taskView && (
+                  {/* 4.0: no + here (quick add at the bottom has More options). */}
+                  {taskView && !four && (
                     <button className="icon-btn" onClick={() => setNewTask({ status: 'todo' })} aria-label="New task" title="New task">
                       <Icon name="plus" size={22} />
                     </button>
                   )}
-                  {coinPill}
+                  {headCoins}
                   {shiftButton}
                   {inboxButton}
                   <button className="avatar-btn me-btn" onClick={() => setPhoneSheet('me')} aria-label="You: profile, theme, ideas, help">
@@ -3730,7 +3777,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               {/* Only this area scrolls; the header stays put above it. */}
               <div className="app-scroll" ref={scrollRef}>
                 {/* iPad and computer: the coin pill rides at the top right of the page (a zero-height sticky slot, so no page moves). */}
-                {!phone && coinPill && <div className="coin-slot">{coinPill}</div>}
+                {!phone && headCoins && <div className="coin-slot">{headCoins}</div>}
                 {pageHead}
                 {taskView && announcement && hiddenAnnouncement !== announcement.at && (
                   <div className="announce-banner" role="status">
@@ -3768,9 +3815,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   </div>
                 )}
 
-                {taskView && four && tasksSeg}
-                {taskView && four && tasksTab !== 'board' && listToolbar}
-                {taskView && (!four || tasksTab === 'board') && (
+                {(taskView || (view === 'milestones' && sidebarOn.includes('tasks'))) && four && tasksSeg}
+                {taskView && four && fourSearch}
+                {taskView && !four && (
                   <div className={`toolbar${phone ? ' phone' : ''}`}>
                     <input
                       className="search"
@@ -4303,9 +4350,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 ) : (
                   <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
                     {four && tasksTab === 'mine' ? (
-                      <MineList tasks={tasks} onOpen={setOpenId} filter={listFilter} />
+                      <MineList tasks={tasks} onOpen={setOpenId} filter={listFilter} onTeam={() => setTasksTab('team')} />
                     ) : four && tasksTab === 'team' ? (
-                      <TeamList tasks={tasks} onOpen={setOpenId} filter={listFilter} onPerson={openPerson} />
+                      <TeamList tasks={tasks} onOpen={setOpenId} filter={listFilter} onPerson={openPerson} onMine={() => setTasksTab('mine')} />
                     ) : view === 'table' ? (
                       <TableView tasks={filtered} api={api} onOpen={setOpenId} total={tasks.length} />
                     ) : (
@@ -4317,6 +4364,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         onOpen={setOpenId}
                         onAdd={(status) => setNewTask({ status })}
                       />
+                    )}
+                    {/* 4.0: quick add, stuck above the bottom nav (the keyboard waits for a tap). */}
+                    {four && (
+                      <div className="tk-qa-bar">
+                        <QuickAdd tour bar />
+                      </div>
                     )}
                   </main>
                 )}
