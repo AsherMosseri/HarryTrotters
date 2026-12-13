@@ -9,6 +9,8 @@ import { blocked } from '../functions/shared/commandRules.js';
 import { commandCfgFor, makeControls } from '../src/controls.js';
 import { CHANGELOG } from '../src/changelog.js';
 import { newSince, seenFor, topVersion } from '../src/versionGate.js';
+import { feedbackFields, feedbackWords, newRequestTitle, requestNews } from '../functions/shared/feedback.js';
+import { coinPillOn } from '../src/v4ui.js';
 
 let pass = 0;
 let fail = 0;
@@ -63,6 +65,40 @@ eq(newSince(CHANGELOG, seenFor('3.15.0', top), false), [], 'nothing new when the
   eq(/\bControls\b/.test(text), false, 'Help: no mention of Controls');
   eq(/\bonly\)/.test(text), false, 'Help: no "(Asher only)" tips');
   eq(/Shutdown|Usage page|Barely used|Launch 4\.0/.test(text), false, 'Help: no other owner pages');
+}
+
+// UI batch 2 stays behind 4.0: without it, the words, the coin pill and the
+// screens are the 3.12 ones.
+eq(feedbackWords(false), { ...feedbackWords(false), title: 'Feature requests', menu: 'Request a feature', open: 'Open in Feature requests', sent: 'Your idea' }, 'Feedback without 4.0: still Feature requests');
+eq(feedbackWords(false).sentBy('Mia'), 'Mia requested a feature', 'the owner’s note without 4.0: as before');
+eq(
+  ['planned', 'working', 'done', 'declined'].map((x) => requestNews(x, false)),
+  ['Your idea is planned', 'Your idea is being worked on', 'Your idea was added', 'Your idea is on hold for now'],
+  'status notes without 4.0: as before',
+);
+eq(newRequestTitle('Mia', { type: 'bug' }, false), 'Mia requested a feature', 'a new request without 4.0: no Bug wording');
+eq(feedbackWords(true).title, 'Feedback', 'with 4.0: Feedback');
+eq(feedbackFields({ type: 'idea', tags: [] }).shot, undefined, 'an idea never keeps a screenshot');
+for (const view of ['today', 'tasks', 'shifts', 'chat', 'market', 'you'])
+  eq(coinPillOn({ four: false, view }), true, `coin pill without 4.0 on ${view}: shows as before`);
+eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true, view })), [true, false, false, true], 'with 4.0: only on Today and Market (and You)');
+{
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const req = src('components/Requests.jsx');
+  eq(/export function RequestsDialog\(props\) \{\s*const four = useV4\(\);\s*return four \? <FeedbackDialog/.test(req), true, 'Requests: Feedback only with 4.0, the old dialog otherwise');
+  const shifts = src('components/Shifts.jsx');
+  eq(/if \(four\)\s*return \(\s*<ShiftsFour/.test(shifts), true, 'Shifts: the new layout only with 4.0');
+  eq(/const four = useV4\(\);/.test(shifts.slice(shifts.indexOf('export default function ShiftsView'))), true, 'Shifts: four comes from the 4.0 gate');
+  const today = src('components/shell/Today.jsx');
+  eq(/if \(four\)[\s\S]{0,80}<TodayV4/.test(today), true, 'Today: the tiles (TodayV4) only with 4.0');
+  const ws = src('components/Workspace.jsx');
+  eq(/four && \(\s*<div className="tk-qa-bar">/.test(ws), true, 'Tasks: the quick add bar only with 4.0');
+  eq(/const headCoins = coinPillOn\(\{ four, view \}\)/.test(ws), true, 'the header coin pill goes through coinPillOn');
+  eq(/\{four \? feedbackWords\(four\)|feedbackWords\(four\)\.menu/.test(ws), true, 'the Me menu says Feedback only with 4.0');
+  const ci = src('components/Checkin.jsx');
+  eq((shifts.match(/<CheckinCard[\s\S]*?\/>/g) || []).filter((m) => /\bcompact\b/.test(m)).length, 1, 'the compact check-in line is only in the 4.0 Shifts');
+  eq(/compact = false/.test(ci), true, 'the check-in card is full size by default');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

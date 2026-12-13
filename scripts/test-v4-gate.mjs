@@ -251,5 +251,22 @@ eq(buyCheck('pet:meal', { me: 'Mia Chen', balance: 100, pet: full, now, v4: fals
   eq(nw.note?.title, 'That’s more than 1,000,000.', '/give 2m with 4.0 is too much');
 }
 
+// ---------- UI batch 2 (Feedback, Tasks header, Today tiles, Shifts) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const idx = read('functions/index.js');
+  eq(/newRequestTitle\(first\(by\), after, await v4For\(to\)\)/.test(idx), true, 'server: the owner’s new-request note follows the owner’s 4.0');
+  eq(/requestNews\(after\.status, await v4For\(by\)\)/.test(idx), true, 'server: status notes follow the sender’s 4.0');
+  const rules = read('firestore.rules');
+  eq(/get\('type', 'idea'\) in \['bug', 'idea', 'change'\]/.test(rules), true, 'rules: an old app’s request (no type) still saves');
+  eq(/get\('tags', \[\]\) is list && request\.resource\.data\.get\('tags', \[\]\)\.size\(\) <= 3/.test(rules), true, 'rules: tags optional, 3 at most');
+  eq(rules.length < 79000, true, `rules stay under the size they had room for (${rules.length} characters)`);
+  const v4 = CHANGELOG.find((v) => v.version === '4.0.0');
+  const ids = (v4?.tour || []).map((t) => t.id);
+  eq(['tasks-mine', 'quick-add', 'auto-shifts'].every((id) => ids.includes(id)), true, 'the moved Tasks and Shifts pieces are toured only in 4.0.0');
+  eq(CHANGELOG.filter((v) => v.version !== '4.0.0').some((v) => /\bFeedback\b/.test(JSON.stringify(v))), false, 'no public release mentions Feedback');
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
