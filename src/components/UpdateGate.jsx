@@ -146,11 +146,8 @@ export default function UpdateGate({ children }) {
           <div className="update-gate" role="alertdialog" aria-labelledby="update-title">
             <div className="gate-card update-quiet">
               <p className="gate-eyebrow">Update</p>
-              <h1 id="update-title">Laying the groundwork for 3.0</h1>
-              <p className="muted">
-                Behind the scenes, we’ve been refining, polishing, and fine-tuning every corner of the app to pave the way for something
-                bigger. Refresh to bring yours up to speed.
-              </p>
+              <h1 id="update-title">A new version is ready</h1>
+              <p className="muted">Refresh to get it.</p>
               <button className="btn primary big-btn" onClick={() => loadNewVersion(newVersion)}>
                 Refresh
               </button>

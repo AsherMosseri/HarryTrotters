@@ -75,7 +75,7 @@ function PushRow({ status, busy, onEnable, onDisable }) {
         <div className="push-row">
           <span>
             Notifications are blocked for this site.{' '}
-            {isIOS() ? 'Turn them on in Settings → Notifications → FTC 32313.' : 'Allow them in your browser’s site settings.'}
+            {isIOS() ? 'Turn them on in Settings → Notifications → 32313 Tasks.' : 'Allow them in your browser’s site settings.'}
           </span>
         </div>
       );

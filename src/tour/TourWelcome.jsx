@@ -40,7 +40,7 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
             <span className="whats-new-badge">v{v}</span>
             <h2 id="tw-title">{v} is here</h2>
             <p id="tw-text">
-              A quick look at what’s new, right where it is. {stops} stops, about a minute.
+              A quick look at what’s new, right where it is. {stops} {stops === 1 ? 'stop' : 'stops'}, about a minute.
             </p>
             <button type="button" className="btn primary tour-start" ref={start} onClick={onStart}>
               Start tour
