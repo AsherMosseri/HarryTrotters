@@ -81,6 +81,11 @@ export default function Composer({
   const [text, setText] = useState(() => getDraft(conv));
   const [taskIds, setTaskIds] = useState([]);
   const [photo, setPhoto] = useState(null); // { file, preview }
+  // The preview is a blob URL: let it go when the photo changes, is sent or removed.
+  useEffect(() => {
+    const url = photo?.preview;
+    return url ? () => URL.revokeObjectURL(url) : undefined;
+  }, [photo?.preview]);
   const [suggest, setSuggest] = useState(null); // { kind: '@' | '#' | ':', query, start, end }
   const [active, setActive] = useState(0);
   const [sending, setSending] = useState(false);

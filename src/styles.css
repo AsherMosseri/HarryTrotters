@@ -2439,6 +2439,10 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
   .check-items label { padding: 8px 0; }
   .check-items input[type='checkbox'], .done-toggle input, .calm-toggle input, .studio-check input { width: 22px; height: 22px; flex: none; }
   .vote-btn { min-height: 36px; padding: 6px 12px; }
+  /* Small icon buttons (Cancel reply, Remove photo, picker closes) look the
+     same but take a 40px tap: the hit area reaches past the drawn button. */
+  :where(.icon-btn.small) { position: relative; }
+  .icon-btn.small::after { content: ''; position: absolute; inset: -6px; }
 }
 
 /* ---------- pretend ads (Ads.jsx) ---------- */
