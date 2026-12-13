@@ -45,19 +45,16 @@ for (const [name, step] of [
   eq(F.apply(six, '3').over, { winner: 0, how: 'line' }, 'six in a row wins too');
   const wrap = st(place(empty, [N - 3, N - 2, N - 1, N], 'x'));
   eq(F.apply(wrap, String(N + 1)).over, null, 'a line doesn’t wrap round the edge');
-  // Full board, no five: a draw. A pattern with no five anywhere.
-  const pat = [...empty].map((_, i) => {
-    const r = Math.floor(i / N);
-    const c = i % N;
-    return (Math.floor(c / 2) + Math.floor(r / 2) * 1 + r) % 2 ? 'x' : 'o';
-  });
-  pat[224] = '.';
-  const b = pat.join('');
-  const hasFive = [...b].some((_, i) => F.lineAt(b, i));
-  if (!hasFive) {
-    const r = F.apply(st(b, b.split('x').length > b.split('o').length ? 1 : 0), '224');
-    ok(r.over && (r.over.how === 'full' || r.over.how === 'line'), 'the last point ends it (a full board is a draw)');
-  } else ok(true, 'pattern check skipped');
+  // Full board, no five: a draw. Stripes two wide that shift one point per
+  // row (x where floor((row + 2*col + 1) / 2) is odd): checked below to have
+  // no five in any direction, with one more Black stone than White.
+  const full = [...empty].map((_, i) => (Math.floor((Math.floor(i / N) + 2 * (i % N) + 1) / 2) % 2 ? 'x' : 'o')).join('');
+  eq([...full].filter((c) => c === 'x').length, 113, 'the draw board: 113 Black, 112 White');
+  eq([...full].filter((_, i) => F.lineAt(full, i)).length, 0, 'the draw board has no five anywhere');
+  eq(full[224], 'x', 'the draw board: the last point is Black’s');
+  const b = `${full.slice(0, 224)}.`;
+  const r = F.apply(st(b, 0), '224');
+  eq(r.over, { winner: null, how: 'full' }, 'filling the last point with no five is a draw');
 }
 {
   // Trotbot wins when it can, and blocks four.

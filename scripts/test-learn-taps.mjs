@@ -21,10 +21,26 @@
 //             opened Report, threw an auto run away)
 //   dropped - an intended tap (C, D) did nothing
 //   double  - one control went through twice (two questions skipped)
-// Needs Playwright (see the paths below). Exit code 1 on any wrong or double tap.
+// Needs Playwright (installed here, or globally: see playwright() below).
+// Exit code 1 on any wrong or double tap, a page error, a harness error (the
+// test itself couldn't play a game, say Learn's buttons changed), a missing
+// daily card, no taps at all, or more dropped taps than MAX_DROPPED per 100
+// (default 5).
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { chromium } = require(require.resolve('playwright', { paths: ['/opt/node-tools/node_modules', '/usr/local/lib/node_modules'] }));
+
+function playwright() {
+  for (const paths of [null, ['/opt/node-tools/node_modules'], ['/usr/local/lib/node_modules']]) {
+    try {
+      return require(paths ? require.resolve('playwright', { paths }) : 'playwright');
+    } catch {
+      /* next */
+    }
+  }
+  throw new Error('Playwright is needed (npm i -g playwright, or /opt/node-tools)');
+}
+const { chromium } = playwright();
+const MAX_DROPPED = Number(process.env.MAX_DROPPED ?? 5);
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 // The version this build says it is, so the "What's new" card doesn't cover the page.
@@ -134,6 +150,7 @@ const center = (r) => [r[0] + r[2] / 2, r[1] + r[3] / 2];
 const b = await chromium.launch();
 let pageErrors = 0;
 let harnessErrors = 0;
+let missingDaily = 0;
 for (const c of CONFIGS)
   for (const lat of LATS) {
     const tag = `${c.name}/${lat}ms`;
@@ -495,6 +512,7 @@ for (const c of CONFIGS)
       await dp.locator('.lq-daily-tile').tap();
       const card = await dp.waitForSelector('.lq-daily .lq-choice', { timeout: 6000 }).catch(() => null);
       if (!card) {
+        missingDaily++;
         console.log(tag, 'daily card not found');
         await dctx.close();
         continue;
@@ -536,5 +554,15 @@ for (const [k, v] of Object.entries(tally).sort()) {
   bad += v.wrong + v.double;
 }
 const T = Object.values(tally).reduce((t, v) => ({ taps: t.taps + v.taps, wrong: t.wrong + v.wrong, dropped: t.dropped + v.dropped, double: t.double + v.double }), { taps: 0, wrong: 0, dropped: 0, double: 0 });
-console.log(`ALL n=${T.taps} wrong/100 ${((100 * T.wrong) / T.taps).toFixed(1)} dropped/100 ${((100 * T.dropped) / T.taps).toFixed(1)} double/100 ${((100 * T.double) / T.taps).toFixed(1)}  page errors ${pageErrors}  harness errors ${harnessErrors}`);
-process.exit(bad || pageErrors ? 1 : 0);
+const droppedPer100 = T.taps ? (100 * T.dropped) / T.taps : 0;
+console.log(`ALL n=${T.taps} wrong/100 ${((100 * T.wrong) / T.taps).toFixed(1)} dropped/100 ${droppedPer100.toFixed(1)} double/100 ${((100 * T.double) / T.taps).toFixed(1)}  page errors ${pageErrors}  harness errors ${harnessErrors}  daily cards missing ${missingDaily}`);
+const why = [
+  bad && `${bad} wrong or double tap(s)`,
+  pageErrors && `${pageErrors} page error(s)`,
+  harnessErrors && `${harnessErrors} harness error(s): the test couldn't play a game`,
+  missingDaily && `the daily card was missing ${missingDaily} time(s)`,
+  !T.taps && 'no taps were made',
+  droppedPer100 > MAX_DROPPED && `${droppedPer100.toFixed(1)} dropped taps per 100 (more than ${MAX_DROPPED})`,
+].filter(Boolean);
+console.log(why.length ? `FAILED: ${why.join('; ')}` : 'PASSED');
+process.exit(why.length ? 1 : 0);

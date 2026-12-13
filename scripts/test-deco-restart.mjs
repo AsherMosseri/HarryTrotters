@@ -11,10 +11,22 @@
 // decoration; nothing may be held still (paused). A second check opens a busy
 // channel: at most 8 decorations move at once, the corner picture always does,
 // and coming back to the app nudges the animations and they carry on.
-// Needs Playwright (see the paths below). Exit code 1 on failure.
+// Needs Playwright (installed here, or globally: see playwright() below).
+// Exit code 1 on failure.
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
-const { chromium } = require(require.resolve('playwright', { paths: ['/opt/node-tools/node_modules', '/usr/local/lib/node_modules'] }));
+
+function playwright() {
+  for (const paths of [null, ['/opt/node-tools/node_modules'], ['/usr/local/lib/node_modules']]) {
+    try {
+      return require(paths ? require.resolve('playwright', { paths }) : 'playwright');
+    } catch {
+      /* next */
+    }
+  }
+  throw new Error('Playwright is needed (npm i -g playwright, or /opt/node-tools)');
+}
+const { chromium } = playwright();
 
 const BASE = process.argv[2] || 'http://localhost:4173';
 const QUICK = process.argv.includes('--quick');

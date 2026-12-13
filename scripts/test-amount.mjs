@@ -7,14 +7,10 @@ import { parseBet } from '../functions/shared/casino.js';
 import { parseAsk } from '../functions/shared/coinRequests.js';
 import { GIFT_MAX, giftEntry } from '../functions/shared/coins.js';
 
-let failures = 0;
-let passes = 0;
-const eq = (got, want, msg) => {
-  const ok = Object.is(got, want) || JSON.stringify(got) === JSON.stringify(want);
-  if (ok) passes++;
-  else failures++;
-  console.log(ok ? 'PASS' : 'FAIL', msg, ok ? '' : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
-};
+import { checks } from './assert.mjs';
+
+// Strict: a NaN or Infinity where null is wanted fails (JSON.stringify used to call them equal).
+const { eq, done } = checks();
 
 // The examples.
 eq(parseAmount('2k'), 2000, '2k');
@@ -226,5 +222,4 @@ eq(g(0).error, 'Send at least 1 coin.', 'gift 0 refused');
     eq(looksLikeAmount(w), false, `${w} on its own is a word`);
 }
 
-console.log(failures ? `${failures} FAILED, ${passes} passed` : `ALL PASSED (${passes})`);
-process.exit(failures ? 1 : 0);
+done();
