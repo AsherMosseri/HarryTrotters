@@ -40,11 +40,30 @@ function playwright() {
   throw new Error('Playwright is needed (npm i -g playwright, or /opt/node-tools)');
 }
 const { chromium } = playwright();
+
+// The demo opens a "log your lab time" pop-up (and 4.0's catch-up list):
+// close it the way tour-browser.mjs does, so it doesn't cover Learn.
+async function closePopups(page) {
+  for (let i = 0; i < 40; i++) {
+    const ll = page.locator('.ll-backdrop');
+    if (!(await ll.count())) {
+      await page.waitForTimeout(500);
+      if (!(await ll.count())) return;
+    }
+    const same = ll.locator('.ql-catch-actions button', { hasText: /^Same as / }).first();
+    const btn = (await same.count()) ? same : ll.locator('button', { hasText: /^(Done|Close|Done, back to the app)$/ }).last();
+    if (await btn.count()) await btn.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(600);
+  }
+}
 const MAX_DROPPED = Number(process.env.MAX_DROPPED ?? 5);
 
 const BASE = process.argv[2] || 'http://localhost:4173';
-// The version this build says it is, so the "What's new" card doesn't cover the page.
-const RELEASE = (await (await fetch(`${BASE}/version.json`)).json()).release;
+// The newest version this build knows (gated ones too: the demo is the
+// owner, who has 4.0), so the "What's new" card and tour don't cover the page.
+const VERSION_FILE = await (await fetch(`${BASE}/version.json`)).json();
+const newer = (a, b) => (a.split('.').map(Number).reduce((d, n, i) => d || n - (Number(b.split('.')[i]) || 0), 0) > 0 ? a : b);
+const RELEASE = [VERSION_FILE.release, ...(VERSION_FILE.gated || []).map((v) => v.version)].filter(Boolean).reduce(newer);
 const ONLY = process.argv[3] || '';
 const LATS = (process.argv[4] || '0,600').split(',').map(Number);
 const ROUNDS = Number(process.argv[5] || 4);
@@ -171,6 +190,7 @@ for (const c of CONFIGS)
     });
     await p.goto(`${BASE}/?demo`);
     await p.waitForSelector('.app');
+    await closePopups(p);
     await p.evaluate(() => document.querySelector('.demo-banner')?.remove());
     const tap = (x, y) => p.touchscreen.tap(x, y);
     const tapEl = async (loc) => {
@@ -501,6 +521,7 @@ for (const c of CONFIGS)
       });
       await dp.goto(`${BASE}/?demo`);
       await dp.waitForSelector('.app');
+      await closePopups(dp);
       await dp.evaluate(() => document.querySelector('.demo-banner')?.remove());
       // Learn's daily tile opens #general at the card.
       if (c.name === 'phone') {
