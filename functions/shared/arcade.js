@@ -382,9 +382,12 @@ export function start(
     if (them === BOT && RACES.includes(game)) return { error: `Race Trotbot from the game screen: type /${game} and pick Trotbot.` };
     const bet = betWord ? parseBet(betWord, balance) : 0;
     if (bet == null || bet < 0) return { error: 'That’s not a bet.' };
-    // Chess against Trotbot is just for fun: no coins either way.
+    // Games against Trotbot are just for fun: no coins either way. Only rock
+    // paper scissors (Trotbot's pick is made at the start, pure chance) takes a
+    // bet; a game of skill or timing against Trotbot could be won every time.
     if (game === 'chess' && them === BOT && bet > 0) return { error: 'Chess with Trotbot is just for fun: no bet. Try: /chess @Trotbot hard' };
     if (BOARDS[game] && them === BOT && bet > 0) return { error: `${LABEL[game]} with Trotbot is just for fun: no bet. Try: /${game} @Trotbot hard` };
+    if (them === BOT && bet > 0 && game !== 'rps') return { error: `${LABEL[game] || 'This game'} with Trotbot is just for fun: no bet. Try: /${game} @Trotbot` };
     if (bet > balance) return { error: `You only have ${coinsText(balance)} coins.` };
     const bot = them === BOT;
     const p = { a: me, b: them, bet, at: now, expiresAt: now + TIMES.challenge, status: bot ? 'playing' : 'open', lastAt: now };

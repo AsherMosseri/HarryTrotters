@@ -1624,6 +1624,15 @@ async function runMove({ conv, msgId, me, move, data, now, house = false, verifi
       // A pet battle: are both pets still with their owners, and their
       // records (read now: a transaction reads everything before it writes).
       const fight = c.name === 'battle' ? await battleReads(tx, c.game, data) : null;
+      // Accepting or joining an open game puts its bet in: check the limit on
+      // the bet itself, before anything is rolled. (Checked only on the result,
+      // a refused loss could be tapped again until it came out a win.)
+      const bet = Number(c.game?.bet) || 0;
+      const inAlready = as === c.game?.a || (Array.isArray(c.game?.crew) && c.game.crew.includes(as));
+      if (!house && bet > 0 && c.status === 'open' && !inAlready && !['peek', 'cancel', 'decline'].includes(move)) {
+        const big = betTooBig(bet, await balanceOf(me, myBank, data), data.cfg, await rulesFor(me));
+        if (big) return note(...big);
+      }
       const r = arcade.move(c.name, {
         pub: { ...c.game, status: c.status },
         secret: secret.data(),
