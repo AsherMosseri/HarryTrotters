@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Overlay } from './common.jsx';
-import { isTouch } from '../util.js';
+import { isTouch, useEscape } from '../util.js';
 
 // The app's own yes/no, OK, and type-a-word pop-ups, in place of the
 // browser's alert(), confirm() and prompt() (which look like iOS system
@@ -70,14 +70,11 @@ function AskDialog({ item }) {
     };
   }, [kind]);
 
-  // Escape cancels and Enter is OK; Tab stays inside. Handled here (and not
-  // passed on) so the panel underneath doesn't close too.
+  // Escape cancels (the app's Escape stack: this is the top layer, so the
+  // panel or photo underneath stays). Enter is OK; Tab stays inside.
+  useEscape(cancel);
   const onKeyDown = (e) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      cancel();
-    } else if (e.key === 'Enter' && !e.isComposing && !(e.target instanceof HTMLButtonElement)) {
+    if (e.key === 'Enter' && !e.isComposing && !(e.target instanceof HTMLButtonElement)) {
       e.preventDefault();
       e.stopPropagation();
       accept();

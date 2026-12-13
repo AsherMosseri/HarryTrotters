@@ -9,6 +9,7 @@ import { CoinNum } from './CoinNum.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import ServerButton from './ServerButton.jsx';
+import { useEscape } from '../util.js';
 
 // The candy shop: real candy Asher keeps at the lab. Buying is a call to the
 // server (functions/market.js buy), which checks the balance and the stock
@@ -211,6 +212,7 @@ export function YourCandy({ actor, onToast }) {
 function CandyEditor({ item, onClose, onToast }) {
   const market = useMarket();
   const isNew = !item.id;
+  useEscape(onClose);
   const [f, setF] = useState({
     name: item.name || '',
     emoji: item.emoji || '🍬',

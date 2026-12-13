@@ -4,20 +4,12 @@ import { AutoTextarea, Avatar, AvatarStack, CloseIcon, Overlay, PlusIcon, usePeo
 import { MAX_CHOICES, MAX_PEOPLE, MAX_PICK, optionLimit, personOptionId, pickRule, privacyOf, votesFit } from '../../../functions/shared/polls.js';
 import { nameKey } from '../../../functions/shared/team.js';
 import { GROUPS, emojiList, firstEmoji, loadEmoji, recentEmoji, searchEmoji, rememberEmoji } from './emoji.js';
-import { isTouch } from '../../util.js';
+import { isTouch, useEscape } from '../../util.js';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 
 // The emoji groups' tabs, as line icons (in GROUPS order).
 const GROUP_ICONS = ['smile', 'person', 'leaf', 'food', 'car', 'ball', 'bulb', 'heart', 'flag'];
-
-function useEscape(onClose) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-}
 
 // Every emoji, searchable, plus the team's own (:name:). onPick gets the emoji
 // character, or ':name:' for a team emoji.

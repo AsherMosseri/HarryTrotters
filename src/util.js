@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createEscapeStack } from './escapeStack.js';
 
 export function initials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -117,20 +118,19 @@ export const isTouch = typeof matchMedia === 'function' && matchMedia('(hover: n
 
 // Close a pop-up with the Escape key (when `on`).
 // Escape closes only the newest open layer (a dialog over a panel closes the
-// dialog, not both).
-const escapeStack = [];
-if (typeof window !== 'undefined')
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && escapeStack.length) escapeStack.at(-1).current();
-  });
+// dialog, not both): see escapeStack.js. onClose may return false to let an
+// Escape go by. Returns isTop(), for other keys (the photo viewer's arrows
+// shouldn't flip photos behind a dialog).
+const escapeStack = createEscapeStack();
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => escapeStack.handle(e));
 export function useEscape(onClose, on = true) {
   const ref = useRef(onClose);
   ref.current = onClose;
   useEffect(() => {
     if (!on) return;
-    escapeStack.push(ref);
-    return () => escapeStack.splice(escapeStack.lastIndexOf(ref), 1);
+    return escapeStack.push(ref);
   }, [on]);
+  return useCallback(() => escapeStack.isTop(ref), []);
 }
 
 export function useMedia(query) {

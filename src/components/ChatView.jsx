@@ -10,6 +10,7 @@ import { CommandNote } from './chat/Commands.jsx';
 import { mentionPattern } from './chat/format.jsx';
 import { EmojiManager, StickerManager } from './chat/Pickers.jsx';
 import { useDraftKeys } from '../drafts.js';
+import { useEscape } from '../util.js';
 import { ChannelDialog, ChannelIcon, MembersPanel, NewDmDialog, NotifyMenu, PinnedBar, PinsPanel, SearchPanel, slugChannel } from './chat/Panels.jsx';
 import { Icon } from './shell/icons.jsx';
 import { BotReplies, ChatAd, chatAdSpots, useAds } from './Ads.jsx';
@@ -1271,6 +1272,9 @@ export default function ChatView({
 function DeleteMessages({ msgs, canErase, onClose, onDelete }) {
   const [erase, setErase] = useState(canErase);
   const [busy, setBusy] = useState(false);
+  useEscape(() => {
+    if (!busy) onClose();
+  });
   const n = msgs.length;
   return (
     <Overlay>

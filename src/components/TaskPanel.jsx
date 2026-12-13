@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SUBTEAMS, PRIORITIES, STATUSES, statusById, priorityById } from '../config.js';
-import { fullTime, relTime } from '../util.js';
+import { fullTime, relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, DraftInput, Overlay, StatusSelect } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { PartStatusSelect } from './PartsView.jsx';
@@ -246,11 +246,8 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
   const set = (patch) => api.update(task, patch);
 
   useEffect(() => api.subscribeActivity(task.id, setActivity), [api, task.id]);
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !e.target.closest?.('input,textarea,select') && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  // Escape closes the panel (the app's Escape stack), but not while you're typing in it.
+  useEscape((e) => (e.target.closest?.('input,textarea,select') ? false : (onClose(), true)));
 
   const toggleAssignee = (name) => {
     const cur = task.assignees || [];

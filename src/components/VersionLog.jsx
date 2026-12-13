@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CHANGELOG } from '../changelog.js';
 import { getHas4, visibleLog } from '../versionGate.js';
 import { CloseIcon, Overlay } from './common.jsx';
+import { useEscape } from '../util.js';
 import { RequestBox } from './Requests.jsx';
 
 // Every change in a version: its sections' lists when it has them (3.0 does), else its items.
@@ -30,14 +31,6 @@ function Items({ v }) {
 }
 
 const fmtDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-
-function useEscape(onClose) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-}
 
 // A version with a tour (and somewhere to run it): the tour first, its list
 // folded under Details.

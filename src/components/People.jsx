@@ -20,6 +20,7 @@ import { DEFAULT_BORDER, borderProps } from '../borders.js';
 import BorderEditor from './BorderEditor.jsx';
 import { EmojiPicker, GifPicker } from './chat/Pickers.jsx';
 import { activeStatus } from '../people.js';
+import { useEscape } from '../util.js';
 import { profileView, useControls } from '../controls.js';
 import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, usePeople } from './common.jsx';
 import { DAILY_CHANGES, DISPLAY_MAX, shownName } from '../../functions/shared/displayNames.js';
@@ -61,14 +62,6 @@ function untilFor(choice) {
     return d.getTime();
   }
   return 0;
-}
-
-function useEscape(onClose) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 }
 
 // Drifting particles over the profile card.

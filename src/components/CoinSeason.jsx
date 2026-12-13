@@ -4,6 +4,7 @@ import { teamWeek, weeklyBoard } from '../coins.js';
 import { Avatar, Overlay, PlainName } from './common.jsx';
 import { CoinNum } from './CoinNum.jsx';
 import { useControls } from '../controls.js';
+import { useEscape } from '../util.js';
 
 const dayText = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const first = (n) => String(n || '').split(' ')[0];
@@ -196,6 +197,7 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
 export function NewSeasonCard({ season, cfg, onClose }) {
   const b = cfg?.bets || { pct: 50, max: 1000 };
   const { rules } = useControls();
+  useEscape(onClose);
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>

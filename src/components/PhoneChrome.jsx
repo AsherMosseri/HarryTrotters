@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CloseIcon, Overlay } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
+import { useEscape } from '../util.js';
 
 // Phone layout pieces: the bottom tab bar, and sheets that slide up from the bottom.
 export const PHONE_MAIN_COUNT = 4;
@@ -34,11 +35,7 @@ export function Sheet({ title, onClose, children, className = '' }) {
   const close = useRef(onClose);
   close.current = onClose;
   const dragged = useRef(false);
-  useEffect(() => {
-    const esc = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
+  useEscape(onClose);
   // Swipe down to close, like an iPhone sheet: drag the grip or the title
   // row, or pull down anywhere while the sheet is scrolled to the top.
   useEffect(() => {
