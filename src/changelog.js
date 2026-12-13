@@ -18,6 +18,8 @@ export const CHANGELOG = [
       'Auto shifts: a Yes on the lab check-in starts your shift when lunch or after school starts, and ends it when that time is over. End early, or stay up to 20 minutes later.',
       'A weekly casino board in #arcade, and shout-outs for big casino wins.',
       'Daily jackpot in #arcade: buy a few tickets a day with /jackpot or the strip at the top. At 6 PM one ticket wins the whole pot.',
+      'Faster lab log: one screen after each shift, filled in from your shift. “Same as last time” saves it in one tap, and missed logs are one short list.',
+      'One-tap lab check-in: your usual answer is one button on Today, and on Android and computers you can answer right from the notification.',
       'Judging practice: practice the judges’ interview on a timer, see who answers each question, and rate each answer from 1 to 5.',
       'Outreach log: log demos, visits and workshops with everyone’s hours, see the season totals, and export it for the portfolio.',
       'Match timer: a full-screen practice match clock with sounds, from the Match log and the pit screen. When time’s up, log the run.',
