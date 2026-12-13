@@ -1,33 +1,27 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { CHANGELOG } from './src/changelog.js';
 import { publicLog } from './src/versionGate.js';
 
-// Each build has two ids, baked into the app and published in version.json
-// (with the version log), so open pages can tell what's been deployed:
+// Each build has ids baked into the app and published in version.json (with
+// the version log), so open pages can tell what's been deployed:
 // - CODE_ID changes with every build. Open pages load it quietly the next
 //   time the app is in the background (UpdateGate), with no update screen.
-// - BUILD_ID is the release: on GitHub, the last commit that changed the
-//   version log or src/updateNow.js. Open pages show the update screen only
-//   when it changes, so a change in neither ships without one. A bump of
-//   updateNow.js alone is a plain update: just an Update button.
+// - LOG_ID is a hash of the version log everyone can see (publicLog: no gated
+//   entry), and NOW_ID a hash of src/updateNow.js. Open pages show the update
+//   screen only when LOG_ID changes; NOW_ID alone is a plain update (just an
+//   Update button). Editing the gated 4.0 entry changes neither, so it's a
+//   quiet code update for everyone.
+// - BUILD_ID is both together on GitHub (the release), else CODE_ID.
 const CODE_ID = (process.env.GITHUB_SHA || '').slice(0, 12) || Date.now().toString(36);
-function lastCommit(...paths) {
-  try {
-    return execSync(`git log -1 --format=%H -- ${paths.join(' ')}`, { stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString()
-      .trim()
-      .slice(0, 12);
-  } catch {
-    return '';
-  }
-}
-const RELEASE_COMMIT = process.env.GITHUB_SHA ? lastCommit('src/changelog.js', 'src/updateNow.js') : '';
-const BUILD_ID = RELEASE_COMMIT || CODE_ID;
-const PLAIN = !!RELEASE_COMMIT && RELEASE_COMMIT !== lastCommit('src/changelog.js');
+const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 8);
+const PUBLIC = publicLog(CHANGELOG);
+const LOG_ID = hash(JSON.stringify({ release: PUBLIC.release, changelog: PUBLIC.changelog }));
+const NOW_ID = hash(readFileSync('src/updateNow.js', 'utf8'));
+const BUILD_ID = process.env.GITHUB_SHA ? `r${LOG_ID}${NOW_ID}` : CODE_ID;
 
 const versionFile = {
   name: 'version-file',
@@ -35,12 +29,14 @@ const versionFile = {
     this.emitFile({
       type: 'asset',
       fileName: 'version.json',
-      // A plain update leaves out the version and its log, so even older
-      // pages show no version number or what's new. Entries with a gate
+      // Entries with a gate
       // (gate: 'v4', the 4.0 entry before it launches) aren't in release or
       // changelog, only in `gated`, which the app shows to people who have
       // 4.0 (src/versionGate.js).
-      source: JSON.stringify(PLAIN ? { version: BUILD_ID, code: CODE_ID, plain: true } : { version: BUILD_ID, code: CODE_ID, ...publicLog(CHANGELOG) }),
+      // plain: true is for pages from before LOG_ID (they only had the
+      // version to compare): they get just an Update button. Newer pages
+      // ignore it and compare log and now themselves.
+      source: JSON.stringify({ version: BUILD_ID, code: CODE_ID, log: LOG_ID, now: NOW_ID, plain: true, ...PUBLIC }),
     });
   },
 };
@@ -99,6 +95,6 @@ const offlineCopy = {
 export default defineConfig({
   plugins: [react(), versionFile, nextLook, offlineCopy],
   base: './',
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID), __LOG_ID__: JSON.stringify(LOG_ID), __NOW_ID__: JSON.stringify(NOW_ID) },
   build: { chunkSizeWarningLimit: 900 },
 });

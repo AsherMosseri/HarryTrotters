@@ -25,6 +25,11 @@ async function fetchLive() {
   }
 }
 
+// The same release as this page: the same version log everyone can see and
+// the same updateNow (vite.config.js LOG_ID / NOW_ID). An edit to the gated
+// 4.0 entry changes neither, so it's only newer code: loaded quietly.
+const sameRelease = (data) => !!data?.log && data.log === __LOG_ID__ && data.now === __NOW_ID__;
+
 // Screens that keep the version and its log private (the shutdown screen):
 // while one is up, a new version only offers a plain Refresh.
 let quietScreens = 0;
@@ -51,7 +56,7 @@ export async function checkForUpdate() {
   if (!live?.version) return { status: 'offline' };
   // The newest version this person can see (a 4.0 entry only once it's on for them).
   const release = topVersion(visibleLog(mergeLog(live.changelog, live.gated), getHas4())) || live.release;
-  if (live.version === __BUILD_ID__) return { status: 'latest', release };
+  if (live.version === __BUILD_ID__ || sameRelease(live)) return { status: 'latest', release };
   window.dispatchEvent(new CustomEvent('update-found', { detail: live }));
   return { status: 'new', release };
 }
@@ -86,7 +91,7 @@ export default function UpdateGate({ children }) {
     let quiet = null;
     const show = (data) => {
       if (stopped || !data?.version) return;
-      if (data.version === __BUILD_ID__) {
+      if (data.version === __BUILD_ID__ || sameRelease(data)) {
         if (data.code && data.code !== __CODE_ID__) {
           quiet = data.code;
           checkWorkerNow();
@@ -96,7 +101,9 @@ export default function UpdateGate({ children }) {
       }
       checkWorkerNow();
       setNewVersion(data.version);
-      setPlain(!!data.plain);
+      // Same version log, newer updateNow: just an Update button. (data.plain
+      // is for pages from before log ids.)
+      setPlain(data.log ? data.log === __LOG_ID__ : !!data.plain);
       if (Array.isArray(data.changelog)) setInfo({ release: data.release, changelog: data.changelog, gated: data.gated });
     };
     // Offline or the local dev server: try again later.
