@@ -148,7 +148,7 @@ export function Invite({ g, me, act, game, now, mv: given }) {
       <span className="muted small">
         {me === g.b ? 'Pick to accept' : `Waiting for ${g.b.split(' ')[0]} to accept`} · {clock(left)} left
       </span>
-      {me === g.a && <LinkAct mv={mv} move="cancel" label="Cancel" busy="Cancelling…" />}
+      {me === g.a && <LinkAct mv={mv} move="cancel" label="Cancel" busy="Canceling…" />}
       {me === g.b && <LinkAct mv={mv} move="decline" label="Decline" busy="Declining…" />}
     </div>
   );
@@ -180,7 +180,7 @@ export function Result({ g, Name }) {
   ) : null;
   const text = {
     declined: `${g.b.split(' ')[0]} declined.`,
-    cancelled: 'Cancelled.',
+    cancelled: 'Canceled.',
     expired: 'Nobody accepted in time.',
     nobody: 'Nobody shot. Bets back.',
     nopick: 'Nobody picked in time. Bets back.',

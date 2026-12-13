@@ -62,7 +62,7 @@ const order = { kind: 'perk', candy: true, item: 'perk:candy-candy-box', name: '
 eq(M.decideCheck(order, 'handed'), { status: 'handed', refund: false, restock: false }, 'handed over');
 eq(M.decideCheck(order, 'cancelled'), { status: 'cancelled', refund: true, restock: true }, 'cancelled: coins back, one back in stock');
 eq(M.decideCheck({ ...order, status: 'handed' }, 'cancelled').error, 'It’s already handed over.', 'no refund after it was handed over');
-eq(M.decideCheck({ ...order, status: 'cancelled' }, 'cancelled').error, 'It’s already cancelled, refunded.', 'no double refund');
+eq(M.decideCheck({ ...order, status: 'cancelled' }, 'cancelled').error, 'It’s already canceled, refunded.', 'no double refund');
 eq(M.decideCheck(order, 'approved').error, 'Unknown choice.', 'candy has no approve step');
 eq(M.decideCheck({ ...order, candy: undefined, status: 'pending' }, 'approved').status, 'approved', 'perks still work');
 
@@ -70,7 +70,7 @@ eq(M.decideCheck({ ...order, candy: undefined, status: 'pending' }, 'approved').
 eq(M.candyGotCheck(order, { aliases: ['Maya Cohen'], now: NOW }).patch, { status: 'handed', handedBy: 'Maya Cohen', handedAt: NOW, got: true }, 'buyer: I got it');
 eq(M.candyGotCheck(order, { aliases: ['Sam Lee'] }).error, 'That’s someone else’s candy.', 'only the buyer');
 eq(M.candyGotCheck({ ...order, status: 'handed' }, { aliases: ['Maya Cohen'] }).same, true, 'twice: nothing changes');
-eq(M.candyGotCheck({ ...order, status: 'cancelled' }, { aliases: ['Maya Cohen'] }).error, 'That order was cancelled.', 'a cancelled order stays cancelled');
+eq(M.candyGotCheck({ ...order, status: 'cancelled' }, { aliases: ['Maya Cohen'] }).error, 'That order was canceled.', 'a cancelled order stays cancelled');
 
 eq(M.candyStatus('waiting', 'Asher'), 'Waiting for Asher', 'status text');
 eq(M.candyStatus('handed'), 'Handed over', 'status text');

@@ -59,7 +59,7 @@ export function CoinSeasonAdmin({ season, seasons = [], call }) {
               className="btn"
               disabled={!!busy}
               onClick={() => {
-                if (window.confirm(`Undo the reset? Season ${n - 1}’s balances come back. Loans and extras it cancelled stay cancelled.`)) run({ action: 'undo' });
+                if (window.confirm(`Undo the reset? Season ${n - 1}’s balances come back. Loans and extras it canceled stay canceled.`)) run({ action: 'undo' });
               }}
             >
               {busy === 'undo' ? 'Undoing…' : 'Undo last reset'}
@@ -79,7 +79,7 @@ export function CoinSeasonAdmin({ season, seasons = [], call }) {
           <label className="cs-check">
             <input type="checkbox" checked={clearExtras} onChange={(e) => setClearExtras(e.target.checked)} /> Clear bought chat extras, shout-outs and perks
           </label>
-          <p className="muted small">You can undo it later, but cancelled loans and extras stay cancelled.</p>
+          <p className="muted small">You can undo it later, but canceled loans and extras stay canceled.</p>
           <p className="muted small">This resets everyone’s coins, even before 4.0 launches.</p>
           <label className="field-label" htmlFor="cs-word">
             Type {RESET_WORD} to confirm

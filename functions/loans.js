@@ -218,7 +218,7 @@ export function loanFunctions({ db, coinData, freshCoins, bankRef, notify, owner
       deny: `${who} said no to your loan`,
       decline: `${who} said no to your counter`,
       counter: `${who} countered your loan`,
-      cancel: `${who} cancelled their loan request`,
+      cancel: `${who} canceled their loan request`,
     }[res.act];
     await tell([
       {

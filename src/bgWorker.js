@@ -34,7 +34,7 @@ async function bytesOf(file, cache, onBytes) {
   try {
     res = await fetch(file.url, { signal: aborter.signal, mode: 'cors', credentials: 'omit' });
   } catch (e) {
-    if (e?.name === 'AbortError') throw fail('cancelled', 'Cancelled.');
+    if (e?.name === 'AbortError') throw fail('cancelled', 'Canceled.');
     throw fail(navigator.onLine === false ? 'offline' : 'blocked', 'Couldn’t reach the download.');
   }
   if (!res.ok) throw fail('blocked', `The download answered ${res.status}.`);
@@ -52,7 +52,7 @@ async function bytesOf(file, cache, onBytes) {
     }
   } catch (e) {
     if (e?.code) throw e;
-    if (e?.name === 'AbortError') throw fail('cancelled', 'Cancelled.');
+    if (e?.name === 'AbortError') throw fail('cancelled', 'Canceled.');
     throw fail(navigator.onLine === false ? 'offline' : 'blocked', 'The download was cut off.');
   }
   if (at !== file.size) throw fail('integrity', 'The download was a different size than expected.');

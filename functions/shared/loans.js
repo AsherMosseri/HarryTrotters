@@ -496,7 +496,7 @@ export function lineText(line, loan) {
     case 'decline':
       return `${who} said no to the counter`;
     case 'cancel':
-      return `${who} cancelled the request`;
+      return `${who} canceled the request`;
     case 'expire':
       return 'Nobody answered in a week, so it closed';
     case 'repay':

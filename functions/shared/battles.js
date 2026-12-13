@@ -646,7 +646,7 @@ export function endLine(p) {
   const back = p.bet ? (p.startedAt ? ' Bets back.' : ' Bet back.') : '';
   const text = {
     declined: `${first(p.b)} said no.`,
-    cancelled: 'Cancelled.',
+    cancelled: 'Canceled.',
     expired: 'Nobody accepted in time.',
     gone: 'One of the pets isn’t here anymore, so the battle is off.',
   }[p.how];

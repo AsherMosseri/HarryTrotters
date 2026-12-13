@@ -110,7 +110,7 @@ export function demoLoans({ get, commit, uid, rulesFor = () => coinRules(true) }
       deny: `${who} said no to your loan`,
       decline: `${who} said no to your counter`,
       counter: `${who} countered your loan`,
-      cancel: `${who} cancelled their loan request`,
+      cancel: `${who} canceled their loan request`,
     }[r.history.act];
     tell(to, title, r.history.act === 'counter' ? L.termsText(next.terms) : r.history.note || '', loan.id);
     commit();

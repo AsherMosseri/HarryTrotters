@@ -106,7 +106,7 @@ export function demoPetDeath({ get, commit, uid }) {
         post(funeralPost(m), m.msgId);
         for (const g of giftsFor(s.petGifts || [], p, (x) => giftOpen(x, now) && rename(x.from) === person)) {
           Object.assign(g, { status: 'cancelled', decidedAt: now, why: 'died' });
-          tell(rename(g.to), `${m.name} can’t come to you after all`, `${m.name} crossed the rainbow bridge, so ${first(person)}’s offer was cancelled.`, '🌈');
+          tell(rename(g.to), `${m.name} can’t come to you after all`, `${m.name} crossed the rainbow bridge, so ${first(person)}’s offer was canceled.`, '🌈');
         }
         const d = deathNote(m);
         tell(person, d.title, d.body, '🌈');

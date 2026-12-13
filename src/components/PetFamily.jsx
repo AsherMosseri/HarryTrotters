@@ -507,7 +507,7 @@ function Offer({ gift, mine, onToast }) {
       </div>
       <div className="mk-row-btns">
         {mine ? (
-          <button className="btn small" disabled={busy} onClick={() => run('cancelOffer', () => onToast('Offer cancelled.'))}>
+          <button className="btn small" disabled={busy} onClick={() => run('cancelOffer', () => onToast('Offer canceled.'))}>
             Cancel
           </button>
         ) : (

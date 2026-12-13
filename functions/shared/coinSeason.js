@@ -68,7 +68,7 @@ function heldBack(x) {
 // ends with no payout, so a bet from the old season can't pay in the new one.
 // cmd: the card's cmd. Gives back the card's update, or null (already over).
 // Casino games show their bet back (it went back to the old season); arcade
-// games and pet battles read "Cancelled"; a tournament is called off.
+// games and pet battles read "Canceled"; a tournament is called off.
 export function endAtReset(cmd, n) {
   if (!cmd || !cmd.name) return null;
   if (cmd.name === 'tourney') {

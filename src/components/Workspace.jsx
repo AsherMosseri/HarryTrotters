@@ -441,7 +441,7 @@ function AppearanceDialog({ themeMenuProps, onClose }) {
               ))}
             </div>
           </div>
-          {/* The four kinds, each with its own switch (greyed out while Animations is off). */}
+          {/* The four kinds, each with its own switch (grayed out while Animations is off). */}
           <div className={`anim-areas${allOff ? ' all-off' : ''}`}>
             {ANIM_AREAS.map(([id, label, note]) => (
               <label key={id} className="anim-area">
@@ -2446,7 +2446,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           const { at: _at, ...kept } = was;
           await api.answerCheckin(c.id, { ...kept, [s.auto]: false });
         }
-        setToast({ text: 'Shift cancelled. Your check-in answer is now No.' });
+        setToast({ text: 'Shift canceled. Your check-in answer is now No.' });
       }}
       labCheck={labCheck}
       onOpenTab={() => {

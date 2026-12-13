@@ -161,7 +161,7 @@ export function Overlay({ children }) {
 
 // A person's name as everyone sees it. With a display name (3.12,
 // shared/displayNames.js) it's the display name in their name style, and
-// their real name right after it, smaller and grey: "Display (Real Name)".
+// their real name right after it, smaller and gray: "Display (Real Name)".
 // The real name is never left out. Plain text (titles, labels, aria) uses
 // nameLabel / people.labelOf instead.
 export function DisplayName({ name: saved, className = '', as: Tag = 'span', real = true, ...rest }) {
@@ -183,14 +183,14 @@ export function DisplayName({ name: saved, className = '', as: Tag = 'span', rea
     </span>
   );
 }
-// The real name beside a display name: smaller and grey, in brackets.
+// The real name beside a display name: smaller and gray, in brackets.
 export function RealName({ name }) {
   return <span className="real-name">({name})</span>;
 }
 // A name with its display name, as plain text: "Display (Real Name)", or the name.
 export const nameLabel = (people, name) => (people?.labelOf ? people.labelOf(name) : people?.rename ? people.rename(name || '') : name || '');
 // A name for a list row: the display name (or the name) and, when there's a
-// display name, the real one beside it in grey. No name style.
+// display name, the real one beside it in gray. No name style.
 export function PlainName({ name: saved }) {
   const people = usePeople();
   const name = people?.rename ? people.rename(saved || '') : saved || '';

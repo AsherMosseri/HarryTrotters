@@ -85,7 +85,7 @@ function BoardScore({ g, game, me }) {
 
 function BoardResult({ g, game, Name }) {
   if (g.status !== 'done') return null;
-  const plain = { declined: `${first(g.b)} declined.`, cancelled: 'Cancelled.', expired: 'Nobody accepted in time.' }[g.how];
+  const plain = { declined: `${first(g.b)} declined.`, cancelled: 'Canceled.', expired: 'Nobody accepted in time.' }[g.how];
   if (plain) return <div className="muted small arc-result">{plain}</div>;
   if (!g.winner)
     return (

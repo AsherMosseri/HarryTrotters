@@ -625,7 +625,7 @@ function Finished({ t, actor, onToast }) {
         <b>{t.title}</b>
         <span className="muted tiny">
           {t.cancelled
-            ? 'Cancelled, entries refunded'
+            ? 'Canceled, entries refunded'
             : t.winners.length
               ? `${t.winners.join(' and ')} won ${f.n(t.pot)} coins`
               : 'Nobody played; entries refunded'}
@@ -807,7 +807,7 @@ function Tournament({ t, actor, balance, onToast, onPlay }) {
           onDone={(del) => {
             setCancelling(false);
             const refunded = Object.keys(t.players || {}).length ? ' Entries refunded.' : '';
-            onToast(`${t.title} is cancelled${del ? ' and deleted' : ''}.${refunded}`);
+            onToast(`${t.title} is canceled${del ? ' and deleted' : ''}.${refunded}`);
           }}
           onToast={onToast}
         />
@@ -818,7 +818,7 @@ function Tournament({ t, actor, balance, onToast, onPlay }) {
 
 // Cancelling a tournament (team management): everyone who joined gets their
 // entry back either way; it can stay at the bottom of the list (Finished,
-// "Cancelled, entries refunded") or be deleted so it doesn't show (3.2.7).
+// "Canceled, entries refunded") or be deleted so it doesn't show (3.2.7).
 function CancelTournament({ t, onClose, onDone, onToast }) {
   const market = useMarket();
   const [busy, setBusy] = useState('');
@@ -844,11 +844,11 @@ function CancelTournament({ t, onClose, onDone, onToast }) {
             {players
               ? withExact(`${players === 1 ? 'The one player gets' : `All ${players} players get`} their ${coinStyled(t.entry)} coins back, either way.`, t.entry)
               : 'Nobody has joined yet, so there’s nothing to refund.'}{' '}
-            Keep it in the list as cancelled, or delete it so it’s gone from the list.
+            Keep it in the list as canceled, or delete it so it’s gone from the list.
           </p>
           <div className="mk-cancel-actions">
             <button className="btn danger solid" disabled={!!busy} onClick={() => go(false)}>
-              {busy === 'keep' ? 'Cancelling…' : 'Cancel, keep it in the list'}
+              {busy === 'keep' ? 'Canceling…' : 'Cancel, keep it in the list'}
             </button>
             <button className="btn danger" disabled={!!busy} onClick={() => go(true)}>
               {busy === 'delete' ? 'Deleting…' : 'Cancel and delete it'}

@@ -102,7 +102,7 @@ export function petDeathFunctions({ db, notify, personId, renamer, coinData, ina
             type: 'market',
             icon: '🌈',
             title: `${m.name} can’t come to you after all`,
-            body: `${m.name} crossed the rainbow bridge, so ${first(person)}’s offer was cancelled.`,
+            body: `${m.name} crossed the rainbow bridge, so ${first(person)}’s offer was canceled.`,
             open: 'view:market',
             quiet: true,
           });

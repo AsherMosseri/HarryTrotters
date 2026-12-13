@@ -68,7 +68,7 @@ export function createCutter() {
   // Waits for the worker's next answer of one of these types.
   const wait = (types, onProgress) =>
     new Promise((resolve, reject) => {
-      stop = () => reject(fail('cancelled', 'Cancelled.'));
+      stop = () => reject(fail('cancelled', 'Canceled.'));
       pending = (m) => {
         if (m.type === 'progress') return onProgress?.(m.done, m.total);
         if (m.type === 'error') {

@@ -41,7 +41,7 @@ function answersByPerson(checkin, rename, roster) {
 }
 
 // Yes / No for each time of day that's asked; onDone gets { lunch: true,
-// after: false }. A time team management marked not available shows greyed
+// after: false }. A time team management marked not available shows grayed
 // with the reason, and isn't asked; an answer already given for it is kept.
 // hint(slot): what Yes means for you ("Yes starts your shift at 11:50").
 function AnswerForm({ checkin, initial, submitLabel, onDone, hint }) {

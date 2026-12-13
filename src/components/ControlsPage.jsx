@@ -680,7 +680,7 @@ function FourSection({ live, launch, onSave }) {
           <label className="cs-check">
             <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} /> Start a new coin season at the same time (everyone starts at 100)
           </label>
-          {reset && <p className="muted small">Open loans are cancelled with the reset. Bought chat extras, shout-outs and perks stay.</p>}
+          {reset && <p className="muted small">Open loans are canceled with the reset. Bought chat extras, shout-outs and perks stay.</p>}
           <div className="row gap wrap">
             <button className="btn primary" disabled={busy} onClick={go}>
               {busy ? 'Launching…' : 'Launch 4.0'}

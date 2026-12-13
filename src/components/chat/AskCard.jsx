@@ -99,7 +99,7 @@ function Coins({ c, me, onAsk }) {
   const done = {
     paid: <>✅ {me === a.to ? 'You' : first(a.to)} paid {coinText(a.amount)}{c.paidAt ? ` at ${at(c.paidAt)}` : ''}</>,
     declined: <>{me === a.to ? 'You' : first(a.to)} declined.</>,
-    cancelled: <>{me === a.from ? 'You' : first(a.from)} cancelled it.</>,
+    cancelled: <>{me === a.from ? 'You' : first(a.from)} canceled it.</>,
     expired: <>Nobody paid in 24 hours. It closed.</>,
   }[c.status];
   return (
@@ -174,7 +174,7 @@ const ROW = {
   paid: { icon: '✓', word: 'paid' },
   declined: { icon: '✕', word: 'declined' },
   open: { icon: '', word: 'waiting' },
-  cancelled: { icon: '', word: 'cancelled' },
+  cancelled: { icon: '', word: 'canceled' },
   expired: { icon: '', word: 'ran out of time' },
 };
 const ORDER = ['paid', 'open', 'declined', 'cancelled', 'expired'];
@@ -218,7 +218,7 @@ function GroupCoins({ c, me, onAsk }) {
   const timeLeft = open && a.expiresAt ? left(a.expiresAt - now) : '';
   const shown = all ? rows : rows.slice(0, CHIPS);
   const tally = [declined && `${declined} declined`, waiting && (open ? `${waiting} waiting` : `${waiting} not answered`)].filter(Boolean);
-  const closedBy = !open && count('cancelled') ? `${me === a.from ? 'You' : first(a.from)} cancelled the rest.` : !open && count('expired') ? 'The rest ran out of time.' : '';
+  const closedBy = !open && count('cancelled') ? `${me === a.from ? 'You' : first(a.from)} canceled the rest.` : !open && count('expired') ? 'The rest ran out of time.' : '';
   return (
     <div className={`ask-card ask-coins ask-group s-${open ? 'open' : 'closed'}`}>
       <div className="ask-coins-line">
@@ -288,7 +288,7 @@ function GroupCoins({ c, me, onAsk }) {
           ) : mine.status === 'expired' ? (
             'Yours ran out of time.'
           ) : (
-            `${first(a.from)} cancelled yours.`
+            `${first(a.from)} canceled yours.`
           )}
         </div>
       )}

@@ -53,7 +53,7 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
     )
       return;
     const r = await run('marketManage', { action: 'decide', id: p.id, status });
-    if (r?.ok) onToast(status === 'handed' ? 'Marked as handed over.' : 'Cancelled. The coins are back.');
+    if (r?.ok) onToast(status === 'handed' ? 'Marked as handed over.' : 'Canceled. The coins are back.');
   };
   const toggle = async (p) => {
     const clean = cleanPerk({ ...p, candy: true, active: p.active === false });

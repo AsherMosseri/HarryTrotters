@@ -125,13 +125,13 @@ export function candyShelf(perks = []) {
   return [...saved, ...seeds].sort((a, b) => a.price - b.price || a.name.localeCompare(b.name));
 }
 export const candyStatus = (s, owner = 'Asher') =>
-  ({ waiting: `Waiting for ${owner}`, handed: 'Handed over', cancelled: 'Cancelled, refunded' })[s] || s;
+  ({ waiting: `Waiting for ${owner}`, handed: 'Handed over', cancelled: 'Canceled, refunded' })[s] || s;
 // The buyer saying they got it: { patch } (or same: true), or { error }.
 export function candyGotCheck(purchase, { aliases = [], now = Date.now() } = {}) {
   if (!purchase?.candy) return { error: 'That order is gone.' };
   if (!aliases.includes(purchase.person)) return { error: 'That’s someone else’s candy.' };
   if (purchase.status === 'handed') return { same: true };
-  if (purchase.status !== 'waiting') return { error: 'That order was cancelled.' };
+  if (purchase.status !== 'waiting') return { error: 'That order was canceled.' };
   return { patch: { status: 'handed', handedBy: purchase.person, handedAt: now, got: true } };
 }
 

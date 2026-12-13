@@ -507,7 +507,7 @@ function statusOf(loan, role, now) {
       repaid: { cls: 'done', text: 'Paid off' },
       denied: { cls: 'closed', text: 'Said no' },
       declined: { cls: 'closed', text: 'Said no to the counter' },
-      cancelled: { cls: 'closed', text: 'Cancelled' },
+      cancelled: { cls: 'closed', text: 'Canceled' },
       expired: { cls: 'closed', text: 'No answer' },
       forgiven: { cls: 'done', text: 'Forgiven' },
     }[loan.status] || { cls: 'closed', text: loan.status }
@@ -708,7 +708,7 @@ function LoanCard({ loan, loans, focus, onToast }) {
           <span className="muted small grow">
             {loan.bank ? `${first(REQUESTS_TO)} will answer for the bank.` : `${first(loan.lender)} will answer.`}
           </span>
-          <button className="btn" disabled={busy} onClick={() => run('loanRespond', { action: 'cancel' }, 'Request cancelled.')}>
+          <button className="btn" disabled={busy} onClick={() => run('loanRespond', { action: 'cancel' }, 'Request canceled.')}>
             Cancel request
           </button>
         </div>
