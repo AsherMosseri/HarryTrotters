@@ -385,7 +385,7 @@ export function MineList({ tasks, onOpen, filter = (t) => t }) {
   const empty = !g.overdue.length && !g.week.length && !g.later.length;
   const firstGroup = g.overdue.length ? 'overdue' : g.week.length ? 'week' : 'later';
   return (
-    <div className="tk-mine" data-tour="tasks-mine">
+    <div className="tk-mine">
       <QuickAdd tour />
       {empty && <p className="tk-empty">Nothing on your plate. Add one above, or look at Team for something to pick up.</p>}
       <Group label="Overdue" tone="bad" tasks={g.overdue} onOpen={onOpen} tourFirst={firstGroup === 'overdue'} />

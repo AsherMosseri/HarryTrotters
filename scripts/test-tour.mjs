@@ -177,14 +177,14 @@ for (const s of four.tour) eq(!!s.icon && !!s.tile && s.tile.length <= 14, true,
 eq(new Set(four.tour.map((s) => s.id)).size, four.tour.length, '4.0 step ids are all different');
 eq(
   ids(four.tour),
-  ['coins', 'goals', 'today', 'lab-log', 'checkin-today', 'auto-shifts', 'pets', 'candy', 'casino-week', 'jackpot', 'board-games', 'tournaments', 'empire', 'judging', 'outreach', 'match-timer'],
-  '4.0 steps in order, grouped by screen (Today, Shifts, Market, #arcade, the FTC tools)',
+  ['coins', 'goals', 'today', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'pets', 'candy', 'casino-week', 'jackpot', 'board-games', 'tournaments', 'empire', 'judging', 'outreach', 'match-timer'],
+  '4.0 steps in order, grouped by screen (Today, Tasks, Shifts, Market, #arcade, the FTC tools)',
 );
 eq(T.tourSteps(four.tour, { four: false, gate: four.gate }).length, 0, 'the 4.0 tour never shows without 4.0');
 eq(T.tourSteps(four.tour, { four: true, gate: four.gate }).length, four.tour.length, 'with 4.0 and everything on: every step');
 eq(
   ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['coins']) })),
-  ['today', 'lab-log', 'checkin-today', 'auto-shifts', 'board-games', 'tournaments', 'empire', 'judging', 'outreach', 'match-timer'],
+  ['today', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'board-games', 'tournaments', 'empire', 'judging', 'outreach', 'match-timer'],
   'coins off: the coin steps go',
 );
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['jackpot']) })).includes('jackpot'), false, 'jackpot off: no jackpot step');
@@ -193,6 +193,7 @@ eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['checkin
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !/^(chat|games)/.test(v) })).some((id) => ['board-games', 'tournaments', 'empire', 'casino-week', 'jackpot'].includes(id)), false, 'no chat: no #arcade steps');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !['judging', 'outreach'].includes(v) })).some((id) => ['judging', 'outreach'].includes(id)), false, 'Judging and Outreach tabs off: no steps for them');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => v !== 'runs' })).includes('match-timer'), false, 'no Match log: no match timer step');
+eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !v.startsWith('tasks') })).some((id) => ['tasks-mine', 'quick-add', 'task-circle'].includes(id)), false, 'Tasks off: no Tasks steps');
 // Every target is on a real element somewhere in the app.
 const files = [];
 const walk = (d) => readdirSync(d).forEach((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.jsx?$/.test(f) && files.push(join(d, f))));

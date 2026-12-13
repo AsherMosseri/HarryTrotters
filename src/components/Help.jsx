@@ -37,6 +37,11 @@ const SECTIONS = [
   [
     'Tasks',
     [
+      'Mine, Team and Board: Tasks opens on Mine, your open tasks in one list (Overdue, This week, Later, soonest due first; Done this week is folded at the bottom). Team shows everyone’s, by person, with overdue ones flagged. Board is the board as it was. Search and one Filter button (it says when it’s on) are at the top.',
+      'Quick add: type a task in one line on Mine or on Today’s Your tasks, like “Fix intake jam @Cooper fri”, and tap Add. It shows what it will add (the task, who, the day); tap any of them to fix it. No @name means it’s yours, no day means no due date, and the subteam comes from the person. Days you can type: today, tomorrow, mon to sun, next fri, next week, in 3 days, 12/18, Dec 18. More details opens the full form, filled in.',
+      'One tap done: tap the circle on a task to finish it (on a phone you can also swipe it right). Undo shows for a few seconds. It’s the same as moving it to Done.',
+      'Make a task where it comes up: “Make this a task?” under a Stuck line in the lab log (or “Something else” when you look for a task that isn’t there), Make this a task under a scouting note, Order it on a wish, and Task, first in a chat message’s menu.',
+      'Finished work: Today shows what the team got done this week, with names, and Trotbot posts a short Done today line in #general each evening when something was finished (and a shout-out when a milestone is done).',
       'Tap a card to open it: change who, priority, subteam, due date, and milestone.',
       'Add checklist steps, photos, links, and comments.',
       'Everything you change is saved right away and shown in the task’s Activity.',
@@ -48,6 +53,8 @@ const SECTIONS = [
     [
       'The big steps to get the robot ready, on a timeline to the next competition. Flags mark competition days.',
       'Pick a milestone in a task’s details, and the milestone’s bar fills in as those tasks get done.',
+      'Milestones are a tap away from Tasks. The start date is optional (it starts today). Team management: when a competition is coming up with no milestone for it, Milestones suggests one, like Before League Meet 2, ending the day before, with steps to tick that become its tasks. Add it, then Add milestone.',
+      'Monday plan (team management): on Monday a card on Today asks what the plan is this week. Each line becomes a task, with the quick-add rules (@name, a day). It stays until Wednesday, or until you plan or tap Not this week.',
       'Status: Not started, On track, At risk (tasks behind schedule), Late (past its end date), Done.',
       'Competitions (next to the countdown at the top here, or tap the countdown on Today): every competition this season, with the dates, place and days to go. Past ones are folded at the bottom.',
     ],
@@ -440,6 +447,13 @@ const V4_LINES = [
   /^Match timer:/,
   /^Judging interview/,
   /^Outreach log/,
+  /^Mine, Team and Board:/,
+  /^Quick add:/,
+  /^One tap done:/,
+  /^Make a task where it comes up:/,
+  /^Finished work:/,
+  /^Milestones are a tap away from Tasks/,
+  /^Monday plan \(team management\)/,
 ];
 const BEFORE_V4 = [
   [/^Extra round pets, only on your screen/, 'Extra round pets, only on your screen: when one of your pets is full, the Food shop (and Pet items) has Extra helping, which is free. Each one makes your pet rounder on your screen, with no limit, until it fills the whole screen; feeding a full pet anyway does it too. Nobody else sees it (they see your pet the usual way), and it doesn’t change food, fun, level or coins. It’s kept on this device only, goes back down by itself over a few days, and Slim down puts it back to normal right away (in the town, on your pet’s card and in the Food shop). A huge pet never gets in the way: taps go through it, and the big view closes with any tap.'],

@@ -30,6 +30,7 @@ import TaskPanel from './TaskPanel.jsx';
 import NewTaskDialog from './NewTaskDialog.jsx';
 import { MineList, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
 import { mondayOf as weekMonday, planDue, suggestMilestone } from '../../functions/shared/tasks.js';
+import { v4Message } from '../../functions/shared/v4.js';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
 import PartsView from './PartsView.jsx';
@@ -1458,7 +1459,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const myRoles = peopleInfo.get(actor.name)?.subteams || [];
     for (const c of [...convs.channels, ...convs.dms]) {
       const since = chatRead?.[c.key] ?? Date.now();
-      const fresh = (chat[c.key] || []).filter((m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved);
+      // A post that came with 4.0 is hidden without it (Message.jsx messageShows), so it isn't unread either.
+      const fresh = (chat[c.key] || []).filter((m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved && (four || !v4Message(m, actor.name)));
       // Announcements and DMs always count as important (red), like a mention.
       const important =
         c.announce || c.kind === 'dm'
@@ -1469,7 +1471,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       out[c.key] = { count: fresh.length, mentions: important, muted };
     }
     return out;
-  }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename]);
+  }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four]);
   // Muted conversations don't count toward the Chat tab badge (mentions still do).
   const unreadTotal = Object.values(unread).reduce((s, u) => s + (u.muted ? u.mentions : u.count), 0);
   // Newest unread announcement from someone else, shown as a banner on the board.
@@ -3066,7 +3068,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     } catch {
       /* storage unavailable */
     }
-    tourBack.current = { view, chat: chatChannel, shelf, from, top: scrollRef.current?.scrollTop || 0 };
+    tourBack.current = { view, chat: chatChannel, shelf, from, top: scrollRef.current?.scrollTop || 0, tasksTab };
     setShowHelp(false);
     setShowLog(false);
     setPhoneSheet(null);
@@ -3084,6 +3086,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     setMarketShelf(back.shelf);
     setChatChannel(back.chat);
     setView(back.view);
+    if (back.tasksTab) setTasksTab(back.tasksTab);
     // …and where it was scrolled to (the tour scrolled the page, and every
     // page shares the one scroll box), once that page is drawn again.
     requestAnimationFrame(() =>
@@ -3216,7 +3219,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // 4.0: Mine / Team / Board on Tasks, and Milestones a tap away.
   const tasksSeg = (
     <div className="tk-seg-row">
-      <div className="seg tk-seg" role="tablist" aria-label="Tasks view">
+      <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
         {[
           ['mine', 'Mine'],
           ['team', 'Team'],
