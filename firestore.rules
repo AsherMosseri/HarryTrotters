@@ -86,6 +86,7 @@ service cloud.firestore {
       allow write: if isManager();
     }
     // settings/names (renames) is readable before joining so the join screen shows current names.
+    // Only the renamePerson function writes it (it refuses manager names and names already taken).
     match /settings/{id} {
       function validShutdown(d) {
         return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
@@ -94,9 +95,9 @@ service cloud.firestore {
           && d.get('people', []) is list && d.get('people', []).size() <= 100;
       }
       allow read: if isMember() || (id == 'names' && signedIn());
-      // settings/coinSeason (the coin reset), settings/usage and settings/partsEmpire
-      // (the Parts Empire board, through the empireBoard function) are written by the server only.
-      allow write: if isManager() && id != 'shutdown' && id != 'controls' && id != 'loans' && id != 'wishlist' && id != 'coinSeason' && id != 'usage' && id != 'partsEmpire';
+      // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
+      // (the Parts Empire board, through the empireBoard function) and settings/names are written by the server only.
+      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names']);
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
@@ -121,8 +122,10 @@ service cloud.firestore {
     function featureOff(id) { return !isOwner() && id in controlsList('off'); }
     function channelOff(id) { return !isOwner() && id in controlsList('channelsOff'); }
     function labLogOff() { return !isOwner() && exists(controlsPath()) && get(controlsPath()).data.get('labLog', 'required') == 'off'; }
-    // Asher: the manager who joined as Asher Mosseri (that needs his manager code).
-    function isOwner() { return isManager() && myName().lower() == 'asher mosseri'; }
+    // Asher (the owner): team management, and Asher Mosseri now (renames count),
+    // the same as the server's isOwner (functions/shared/team.js). Nobody can be
+    // renamed onto a manager's name (the renamePerson function).
+    function isOwner() { return isManager() && isMe('Asher Mosseri'); }
     // people: who it's shut down for (names); empty means everyone but Asher.
     function shutdownFor(sd) { return sd.get('on', false) == true && (sd.get('people', []).size() == 0 || inPeople(sd.get('people', []))); }
     // The shutdown chats: each teammate's back-and-forth with Asher
@@ -187,7 +190,7 @@ service cloud.firestore {
         // Any finite amount (3.1.4: balances past 9 quadrillion are rounded doubles;
         // x * 0 == 0 is false for NaN and Infinity).
         // reverses: the history line it undoes (the owner's Reverse in Coins), which can be a big casino line.
-        return d.keys().hasOnly(['type', 'to', 'amount', 'note', 'by', 'at', 'reverses']) && requestsOwner() && d.to is string
+        return d.keys().hasOnly(['type', 'to', 'amount', 'note', 'by', 'at', 'reverses']) && isOwner() && d.to is string
           && (d.amount is int || (d.amount is float && d.amount * 0 == 0)) && d.amount != 0 && shortStr(d.get('note', ''), 140)
           && shortStr(d.get('reverses', ''), 200);
       }
@@ -197,7 +200,7 @@ service cloud.firestore {
         (request.resource.data.type == 'spend' && validSpend(request.resource.data))
         || (request.resource.data.type == 'grant' && validGrant(request.resource.data)));
       allow update: if false;
-      allow delete: if requestsOwner();
+      allow delete: if isOwner();
     }
 
     // The market (functions/market.js). Perks are added, changed and removed
@@ -236,7 +239,7 @@ service cloud.firestore {
     // Offers to give a pet to a teammate: the two people (and team
     // management) read them; the server writes them (functions/petfamily.js).
     match /petGifts/{id} {
-      allow read: if isMember() && (isManager() || resource.data.from == myName() || resource.data.to == myName());
+      allow read: if isMember() && (isManager() || isMe(resource.data.from) || isMe(resource.data.to));
       allow write: if false;
     }
     match /tournaments/{id} {
@@ -311,7 +314,7 @@ service cloud.firestore {
       }
       allow read: if isMember();
       allow create: if isMember() && id == myId() && request.resource.data.keys().hasOnly(['name', 'views', 'taps'])
-        && request.resource.data.name == myName() && request.resource.data.get('views', 0) is int && request.resource.data.get('taps', 0) is int
+        && isMe(request.resource.data.name) && request.resource.data.get('views', 0) is int && request.resource.data.get('taps', 0) is int
         && request.resource.data.get('views', 0) <= 2000 && request.resource.data.get('taps', 0) <= 100;
       allow update: if isMember() && id == myId() && request.resource.data.keys().hasOnly(['name', 'views', 'taps'])
         && request.resource.data.name == resource.data.name && grows(request.resource.data, 'views', 2000) && grows(request.resource.data, 'taps', 100);
@@ -338,11 +341,11 @@ service cloud.firestore {
       allow read: if isMember();
       allow create: if isMember() && validSubmission(request.resource.data) && isMe(request.resource.data.by)
         && request.resource.data.status == 'pending';
-      allow update: if (requestsOwner() && validSubmission(request.resource.data)
+      allow update: if (isOwner() && validSubmission(request.resource.data)
           && request.resource.data.status in ['pending', 'approved', 'rejected', 'ended'])
         || (isMember() && isMe(resource.data.by) && resource.data.status == 'pending' && validSubmission(request.resource.data)
           && request.resource.data.by == resource.data.by && request.resource.data.status in ['pending', 'withdrawn']);
-      allow delete: if requestsOwner() || (isMember() && isMe(resource.data.by) && resource.data.status != 'approved');
+      allow delete: if isOwner() || (isMember() && isMe(resource.data.by) && resource.data.status != 'approved');
     }
 
     // The casino and economy: everyone's winnings and losses, and the Friday
@@ -690,18 +693,23 @@ service cloud.firestore {
         && request.resource.data.url is string && request.resource.data.url.matches('https?://.+');
       allow delete: if isManager() || (isMember() && resource.data.byUid == request.auth.uid);
     }
-    // Private notes about teammates: only the person who wrote them can read
-    // or change them (notes/{their id}).
-    function myId() { return myName().lower().replace('[^a-z0-9]+', '-').replace('^-|-$', ''); }
+    // My id (personId in src/data/diff.js) under my name now: after a rename,
+    // the new name's (onRename moves notes, chat reads and notifications there).
+    function myId() {
+      let n = renamedMe() != '' ? renamedMe() : myName();
+      return n.lower().replace('[^a-z0-9]+', '-').replace('^-|-$', '');
+    }
     // How far you've read each conversation (so every device agrees). Only yours.
     match /chatReads/{id} {
       allow read: if isMember() && id == myId();
-      allow create, update: if isMember() && id == myId() && request.resource.data.owner == myName()
+      allow create, update: if isMember() && id == myId() && isMe(request.resource.data.owner)
         && request.resource.data.reads is map && request.resource.data.reads.size() <= 400;
     }
+    // Private notes about teammates: only the person who wrote them can read
+    // or change them (notes/{their id}).
     match /notes/{id} {
       allow read: if isMember() && id == myId();
-      allow create, update: if isMember() && id == myId() && request.resource.data.owner == myName()
+      allow create, update: if isMember() && id == myId() && isMe(request.resource.data.owner)
         && request.resource.data.notes is map;
       allow delete: if isMember() && id == myId();
     }
@@ -722,11 +730,13 @@ service cloud.firestore {
     function isMe(name) { return name == myName() || (name == renamedMe() && name != ''); }
     function inPeople(people) { return myName() in people || (renamedMe() != '' && renamedMe() in people); }
 
-    // A new message: posted as yourself, sane size, and only team management
-    // can @everyone.
+    // A new message: posted as yourself (never as Trotbot: bot cards come from
+    // the server), sane size, no link preview of its own (the server fetches
+    // those), and only team management can @everyone.
     function validMessage() {
       let m = request.resource.data;
-      return m.byUid == request.auth.uid
+      return m.byUid == request.auth.uid && isMe(m.get('by', '')) && m.get('bot', false) == false
+        && (m.get('preview', null) == null || m.preview == false)
         && m.text is string && m.text.size() <= 4000
         && (m.get('everyone', false) == false || isManager())
         && !serverCommand(m)
@@ -848,9 +858,14 @@ service cloud.firestore {
     // read every DM but can't post in other people's DMs.
     match /dms/{dmId} {
       allow read: if isMember() && (isManager() || inPeople(resource.data.people));
+      // A 1-on-1 DM's id is its two people's ids (a--b, src/data/firebaseStore.js
+      // openDm): exactly those two, one of them you, and no name of its own.
       allow create: if isMember() && !featureOff('dms') && request.resource.data.people is list
         && request.resource.data.people.size() >= 2 && request.resource.data.people.size() <= 12
-        && inPeople(request.resource.data.people);
+        && inPeople(request.resource.data.people)
+        && (!dmId.matches('.*--.*') || (request.resource.data.people.size() == 2 && request.resource.data.get('name', '') == ''
+          && dmId == request.resource.data.people[0].lower().replace('[^a-z0-9]+', '-').replace('^-|-$', '') + '--'
+            + request.resource.data.people[1].lower().replace('[^a-z0-9]+', '-').replace('^-|-$', '')));
       allow update: if isMember() && (isManager() || (inPeople(resource.data.people)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt', 'lastBy', 'lastText', 'name'])));
       allow delete: if isManager();
@@ -866,8 +881,8 @@ service cloud.firestore {
       }
     }
 
-    // Profiles: picture, status, and notification settings. Your own (by the
-    // name you joined with), or anyone's for team management.
+    // Profiles (below): picture, status, and notification settings. Your own,
+    // or anyone's for team management.
     // Display names (3.12, functions/names.js): everyone reads them; only the
     // server writes them (checked, rate-limited; team management can clear one).
     match /displayNames/{id} {
@@ -875,11 +890,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Your own is profiles/{your id} (myId), so nobody can claim a new teammate's first.
     match /profiles/{id} {
       allow read: if isMember();
-      allow create: if isMember() && (isManager() || isMe(request.resource.data.name));
+      allow create: if isMember() && (isManager() || (id == myId() && isMe(request.resource.data.name)));
       allow update: if isMember() && (isManager()
-        || (isMe(request.resource.data.name) && request.resource.data.name == resource.data.name));
+        || (id == myId() && isMe(request.resource.data.name) && request.resource.data.name == resource.data.name));
       allow delete: if isManager();
     }
 
@@ -920,7 +936,7 @@ service cloud.firestore {
     // team management sets the status and replies. Authors can delete theirs.
     match /requests/{id} {
       function onlyMyVote(field) {
-        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myName()]);
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([myName(), renamedMe()]);
       }
       allow read: if isMember();
       allow create: if isMember() && !featureOff('requests') && request.resource.data.byUid == request.auth.uid
@@ -929,14 +945,13 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 2000
         && request.resource.data.status == 'new';
       // Everyone else: only their own 👍 / 👎.
-      allow update: if requestsOwner() || (isMember()
+      allow update: if isOwner() || (isMember()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'downvotes'])
         && onlyMyVote('votes') && onlyMyVote('downvotes'));
-      allow delete: if requestsOwner() || (isMember() && resource.data.byUid == request.auth.uid);
+      allow delete: if isOwner() || (isMember() && resource.data.byUid == request.auth.uid);
     }
-    // Who feature requests go to (REQUESTS_TO in src/config.js): only they set
-    // the status and reply. Joining under this name takes their manager code.
-    function requestsOwner() { return isManager() && isMe('Asher Mosseri'); }
+    // Who feature requests go to (REQUESTS_TO in src/config.js) is the owner
+    // (isOwner): only he sets the status and replies.
 
     // Shifts (clock in/out). You clock yourself in (now, or up to 12 hours
     // earlier) and out; team management can add, fix, or remove anyone's.
@@ -982,7 +997,7 @@ service cloud.firestore {
         return resource.data.end != null
           && n.diff(resource.data).affectedKeys().hasOnly(['start', 'end', 'note', 'subteam', 'taskIds', 'updatedBy', 'editCount', 'editedAt', 'editedBy'])
           && n.start is int && n.end is int && n.start >= resource.data.start && n.end <= resource.data.end && n.end > n.start
-          && n.editCount == resource.data.get('editCount', 0) + 1 && n.editedBy == myName() && n.editedAt is int
+          && n.editCount == resource.data.get('editCount', 0) + 1 && isMe(n.editedBy) && n.editedAt is int
           && existsAfter(shiftEditPath(id + '_' + string(n.editCount)));
       }
       allow read: if isMember();
@@ -1022,7 +1037,7 @@ service cloud.firestore {
       function validEdit(d) {
         return d.keys().hasOnly(['shiftId', 'person', 'kind', 'by', 'byUid', 'at', 'before', 'after', 'requestId'])
           && d.shiftId is string && d.person is string && d.kind in ['shorten', 'delete', 'edit', 'add', 'approve']
-          && d.by == myName() && d.byUid == request.auth.uid && d.at is int;
+          && isMe(d.by) && d.byUid == request.auth.uid && d.at is int;
       }
       function ownEdit(d) {
         let old = get(shiftPath(d.shiftId)).data;
@@ -1056,11 +1071,11 @@ service cloud.firestore {
       }
       allow read: if isMember();
       allow create: if isMember() && validRequest(request.resource.data) && request.resource.data.status == 'pending'
-        && wasMe(request.resource.data.person) && request.resource.data.by == myName() && request.resource.data.byUid == request.auth.uid
+        && wasMe(request.resource.data.person) && isMe(request.resource.data.by) && request.resource.data.byUid == request.auth.uid
         && (request.resource.data.kind == 'add' || longerMine(request.resource.data));
       allow update: if isManager() && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'decidedBy', 'decidedAt'])
-        && request.resource.data.status in ['approved', 'declined'] && request.resource.data.decidedBy == myName();
+        && request.resource.data.status in ['approved', 'declined'] && isMe(request.resource.data.decidedBy);
       allow delete: if isManager() || (isMember() && wasMe(resource.data.person));
     }
     // The schedule: team management plans shifts; anyone answers for themselves.
@@ -1233,23 +1248,27 @@ service cloud.firestore {
         && request.resource.data.get('taken', []) is list && request.resource.data.get('taken', []).size() <= 200;
     }
 
-    // Notifications (the bell). Only the Cloud Functions create them; anyone on
-    // the team can mark them read or clear them.
+    // Notifications (the bell). Only the Cloud Functions create them; you read,
+    // mark read and clear only your own (inbox/{your id}).
     match /inbox/{person}/items/{id} {
-      allow read, delete: if isMember();
-      allow update: if isMember() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow read, delete: if isMember() && person == myId();
+      allow update: if isMember() && person == myId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
     // Devices that turned on phone notifications. Only the Cloud Functions read
-    // them, and they send to the name in the device's members doc.
+    // them, and they send to the name in the device's members doc. A token
+    // stays with its device (unless that device has left the team).
     match /pushTokens/{token} {
-      allow create, update: if isMember() && request.resource.data.uid == request.auth.uid;
+      allow create, update: if isMember() && request.resource.data.uid == request.auth.uid
+        && (resource == null || resource.data.uid == request.auth.uid || !exists(/databases/$(database)/documents/members/$(resource.data.uid)));
       allow delete: if isMember() && resource.data.uid == request.auth.uid;
     }
 
     // Deleting moves a task to Recently deleted (an update); only managers delete for good.
     // A done task pays coins to its assignees unless they created it
     // (functions/shared/coins.js), so the creator is whoever saves it first
-    // and never changes, and its times come from the server's clock.
+    // and never changes, and its times come from the server's clock. Who's
+    // on it: the creator and team management change that; anyone else only
+    // adds or takes off themselves (nobody puts a friend on a task to be paid).
     function serverTime(d, k) { return d.get(k, null) == null || d.get(k, null) == request.time; }
     function stampedIfChanged(k) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([k]) || serverTime(request.resource.data, k);
@@ -1262,7 +1281,11 @@ service cloud.firestore {
       allow update: if isMember()
         && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
-        && stampedIfChanged('completedAt') && stampedIfChanged('updatedAt');
+        && stampedIfChanged('completedAt') && stampedIfChanged('updatedAt')
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['assignees']) || isManager() || isMe(resource.data.get('createdBy', ''))
+          || request.resource.data.get('assignees', []).toSet().difference(resource.data.get('assignees', []).toSet())
+            .union(resource.data.get('assignees', []).toSet().difference(request.resource.data.get('assignees', []).toSet()))
+            .hasOnly([myName(), renamedMe()]));
       allow delete: if isManager();
 
       // Comments + change history: anyone on the team can add; nobody can rewrite history.
