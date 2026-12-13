@@ -100,6 +100,9 @@ export function QuickLogDialog({
   uploadPhoto,
   uploadVoice,
   deleteVoice,
+  // 4.0's easier Tasks: make a task from a Stuck line or from something you
+  // worked on that isn't on the board yet. (data) → the new task's id, or null.
+  onMakeTask = null,
 }) {
   const people = usePeople();
   const nameOf = (n) => firstName(people?.rename ? people.rename(n) : n);
@@ -131,6 +134,9 @@ export function QuickLogDialog({
   const [picking, setPicking] = useState(false);
   const [someone, setSomeone] = useState(false);
   const [q, setQ] = useState('');
+  // Stuck lines already made into tasks (by the blocking text), and a task being made.
+  const [madeFrom, setMadeFrom] = useState([]);
+  const [making, setMaking] = useState('');
   const [counts, setCounts] = useState({});
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
@@ -383,6 +389,31 @@ export function QuickLogDialog({
                         aria-label={`What’s blocking “${p.title}”?`}
                       />
                     )}
+                    {p.outcome === 'stuck' && onMakeTask && mine && (p.blocker || '').trim().length > 2 && (
+                      madeFrom.includes(p.blocker.trim()) ? (
+                        <p className="ql-made" role="status">
+                          <Icon name="check" size={14} /> Made it a task
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          className="link-btn ql-make"
+                          disabled={making === `stuck-${i}`}
+                          onClick={async () => {
+                            const text = p.blocker.trim();
+                            setMaking(`stuck-${i}`);
+                            const id = await onMakeTask({
+                              title: text.slice(0, 120),
+                              description: `What’s blocking “${p.title}” (from ${firstName(person)}’s lab log, ${shortDay(day)}).`,
+                            });
+                            setMaking('');
+                            if (id) setMadeFrom((m) => [...m, text]);
+                          }}
+                        >
+                          <Icon name="plus" size={14} /> {making === `stuck-${i}` ? 'Making it…' : 'Make this a task?'}
+                        </button>
+                      )
+                    )}
                   </div>
                 ))}
                 {suggested
@@ -413,6 +444,24 @@ export function QuickLogDialog({
                       </button>
                     ))}
                     {!pickable.length && <p className="muted small">No open task matches that.</p>}
+                    {onMakeTask && mine && q.trim().length > 2 && (
+                      <button
+                        type="button"
+                        className="ql-pick-row ql-else"
+                        disabled={making === 'else'}
+                        onClick={async () => {
+                          const title = q.trim().slice(0, 120);
+                          setMaking('else');
+                          const sub = subteams?.[0] || '';
+                          const id = await onMakeTask({ title, status: 'in_progress', subteam: sub, description: `Added from ${firstName(person)}’s lab log, ${shortDay(day)}.` });
+                          setMaking('');
+                          if (id) addTask({ id, title, subteam: sub, status: 'in_progress', assignees: [person] });
+                        }}
+                      >
+                        <Icon name="plus" size={15} />
+                        <span className="ql-task-title">{making === 'else' ? 'Making it…' : `Something else: make “${q.trim().slice(0, 60)}” a task`}</span>
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <button type="button" className="ll-more ql-another" onClick={() => setPicking(true)}>

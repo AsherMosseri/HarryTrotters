@@ -16,6 +16,8 @@ import { Avatar, AvatarStack, CloseIcon, DraftInput, Overlay, PlusIcon, StatusDo
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { compDates, daysUntil, lastDay } from '../competitions.js';
+import { useV4 } from '../controls.js';
+import { TaskRow as KitRow, useTaskKit } from './TaskList.jsx';
 
 const colorOf = (subteam) => SUBTEAM_COLORS[subteam] || 'var(--accent)';
 
@@ -146,9 +148,12 @@ function Timeline({ items, competitions = [], next, onOpen }) {
 export function MilestoneDialog({ roster, onClose, onCreate }) {
   useEscape(onClose);
   const today = todayISO();
+  // 4.0: the start date is optional (it starts today unless you change it).
+  const four = useV4();
+  const [pickStart, setPickStart] = useState(!four);
   const [form, setForm] = useState({ title: '', subteam: '', owners: [], start: today, end: addDays(today, 6), notes: '' });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
-  const badDates = form.end < form.start;
+  const badDates = !!form.start && form.end < form.start;
 
   return (
     <Overlay>
@@ -158,7 +163,7 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
           onClick={(e) => e.stopPropagation()}
           onSubmit={(e) => {
             e.preventDefault();
-            if (form.title.trim() && !badDates) onCreate({ ...form, title: form.title.trim() });
+            if (form.title.trim() && !badDates) onCreate({ ...form, start: form.start || today, title: form.title.trim() });
           }}
         >
           <div className="panel-head">
@@ -187,17 +192,31 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
             </select>
             <span className="field-label">Owners</span>
             <OwnerPicker roster={roster} value={form.owners} onChange={(owners) => set({ owners })} />
-            <label className="field-label" htmlFor="m-start">
-              Starts
-            </label>
-            <input
-              id="m-start"
-              className="input"
-              type="date"
-              value={form.start}
-              onChange={(e) => set({ start: e.target.value })}
-              required
-            />
+            {pickStart ? (
+              <>
+                <label className="field-label" htmlFor="m-start">
+                  {four ? 'Starts (optional)' : 'Starts'}
+                </label>
+                <input
+                  id="m-start"
+                  className="input"
+                  type="date"
+                  value={form.start}
+                  onChange={(e) => set({ start: e.target.value })}
+                  required={!four}
+                />
+              </>
+            ) : (
+              <>
+                <span className="field-label">Starts</span>
+                <span className="ms-start-today">
+                  Today{' '}
+                  <button type="button" className="link-btn" onClick={() => setPickStart(true)}>
+                    Change
+                  </button>
+                </span>
+              </>
+            )}
             <label className="field-label" htmlFor="m-end">
               Ends
             </label>
@@ -227,6 +246,8 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
 
 function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onAddTask }) {
   useEscape(onClose);
+  const kit = useTaskKit();
+  const four = useV4();
   const { m, progress, state } = item;
   const set = (patch) => api.updateMilestone(m, patch);
   const statusRank = Object.fromEntries(STATUSES.map((s, i) => [s.id, i]));
@@ -344,8 +365,17 @@ function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onA
                 <PlusIcon /> Add task
               </button>
             </div>
+            {four && kit && tasks.some((t) => t.status !== 'done' || kit.recent.has(t.id)) && (
+              <ul className="tk-list ms-kit">
+                {tasks
+                  .filter((t) => t.status !== 'done' || kit.recent.has(t.id))
+                  .map((t) => (
+                    <KitRow key={t.id} task={t} onOpen={onOpenTask} showWho />
+                  ))}
+              </ul>
+            )}
             <ul className="ms-tasks">
-              {tasks.map((t) => (
+              {(four && kit ? tasks.filter((t) => t.status === 'done' && !kit.recent.has(t.id)) : tasks).map((t) => (
                 <li key={t.id}>
                   <button onClick={() => onOpenTask(t.id)} className={t.status === 'done' ? 'is-done' : ''}>
                     <StatusDot status={t.status} />
@@ -366,7 +396,10 @@ function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onA
 
 // competitions: the season's list; next: the next one (or null) by the
 // team's day, compDay. The header counts down to it and opens Competitions.
-export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask }) {
+// suggestion (4.0, team management): a milestone suggested from the next
+// competition (shared/tasks.js suggestMilestone); onSuggest(steps) adds it
+// with the ticked steps as its tasks, onSkip sets it aside on this device.
+export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask, suggestion = null, onSuggest, onSkip }) {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(false);
   const today = todayISO();
@@ -416,6 +449,8 @@ export default function MilestonesView({ milestones, competitions = [], next = n
           <PlusIcon /> New milestone
         </button>
       </div>
+
+      {suggestion && <SuggestCard key={suggestion.comp.id} s={suggestion} onAdd={onSuggest} onSkip={onSkip} />}
 
       {items.length > 0 && (
         <div className="status-strip flush">
@@ -471,5 +506,71 @@ export default function MilestonesView({ milestones, competitions = [], next = n
         />
       )}
     </main>
+  );
+}
+
+// "Before League Meet 2": tap Add it, check the steps (all ticked), tap Add
+// milestone. Two taps for team management.
+function SuggestCard({ s, onAdd, onSkip }) {
+  const [open, setOpen] = useState(false);
+  const [steps, setSteps] = useState(s.steps);
+  const [busy, setBusy] = useState(false);
+  const toggle = (x) => setSteps(steps.includes(x) ? steps.filter((y) => y !== x) : [...steps, x]);
+  return (
+    <section className="ms-suggest" aria-label="Suggested milestone" data-tour="ms-suggest">
+      <div className="ms-suggest-top">
+        <span className="ms-suggest-icon" aria-hidden="true">
+          <Icon name="milestones" size={20} />
+        </span>
+        <div className="grow">
+          <p className="ms-suggest-kicker">Suggested for {s.comp.name}</p>
+          <h2 className="ms-suggest-title">{s.title}</h2>
+          <p className="muted small">
+            Today to {shortDate(s.end)}, the day before · {s.steps.length} steps
+          </p>
+        </div>
+      </div>
+      {open ? (
+        <>
+          <ul className="ms-suggest-steps">
+            {s.steps.map((x) => (
+              <li key={x}>
+                <label>
+                  <input type="checkbox" checked={steps.includes(x)} onChange={() => toggle(x)} /> {x}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <div className="row gap">
+            <button
+              className="btn primary"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  await onAdd(steps);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? 'Adding…' : steps.length ? `Add milestone and ${steps.length} ${steps.length === 1 ? 'task' : 'tasks'}` : 'Add milestone'}
+            </button>
+            <button className="btn ghost" onClick={() => setOpen(false)}>
+              Back
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="row gap">
+          <button className="btn primary" onClick={() => setOpen(true)}>
+            <PlusIcon /> Add it
+          </button>
+          <button className="link-btn" onClick={onSkip}>
+            Not now
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

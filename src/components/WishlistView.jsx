@@ -108,7 +108,7 @@ function StatusPicker({ wish, shown, onSet }) {
   );
 }
 
-function WishCard({ wish, cats, partsById, actor, showCat, flash, api, onEdit, onVoters, onPhoto, onOpenPart }) {
+function WishCard({ wish, cats, partsById, actor, showCat, flash, api, onEdit, onVoters, onPhoto, onOpenPart, orderTask = null, onOrder = null, onOpenTask }) {
   const cat = categoryOf(cats, wish.category);
   const shown = shownStatus(wish, partsById);
   const prio = prioById[wish.priority] || prioById.want;
@@ -119,6 +119,7 @@ function WishCard({ wish, cats, partsById, actor, showCat, flash, api, onEdit, o
   const editable = canEditWish(wish, actor);
   const part = wish.partId ? partsById[wish.partId] : null;
   const total = wishTotal(wish);
+  const [ordering, setOrdering] = useState(false);
   return (
     <li id={`wish-${wish.id}`} className={`wish-card${CLOSED.includes(shown) ? ' is-closed' : ''}${flash ? ' flash' : ''}`}>
       {wish.photo?.thumbUrl && (
@@ -164,6 +165,30 @@ function WishCard({ wish, cats, partsById, actor, showCat, flash, api, onEdit, o
             {own ? 'You' : first(wish.by)} · {relTime(wish.createdAt)}
           </span>
           <span className="spacer" />
+          {/* 4.0: "Order it" makes a task to order it (once; then it opens that task). */}
+          {orderTask ? (
+            <button className="link-btn small" onClick={() => onOpenTask?.(orderTask.id)}>
+              {orderTask.status === 'done' ? 'Ordered' : 'Order task'} <Icon name="external" size={12} />
+            </button>
+          ) : (
+            onOrder &&
+            !CLOSED.includes(shown) && (
+              <button
+                className="btn small-btn wish-order"
+                disabled={ordering}
+                onClick={async () => {
+                  setOrdering(true);
+                  try {
+                    await onOrder(wish);
+                  } finally {
+                    setOrdering(false);
+                  }
+                }}
+              >
+                <Icon name="tasks" size={14} /> Order it
+              </button>
+            )
+          )}
           {part ? (
             <button className="link-btn small" onClick={() => onOpenPart(part)}>
               In Parts <Icon name="external" size={12} />
@@ -562,8 +587,11 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
 const NO_FILTERS = { cats: [], status: '', priority: '', subteam: '', mine: false, q: '', showClosed: false };
 
 // focus: { id, at } from a notification: show that wish (filters cleared) and flash it.
-export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart }) {
+// tasks, onOrder, onOpenTask (4.0): "Order it" on a wish makes a task to order
+// it (the task remembers the wish: wishId), then the button opens that task.
+export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart, tasks = [], onOrder = null, onOpenTask }) {
   const cats = useMemo(() => categoryList(savedCats), [savedCats]);
+  const orderTasks = useMemo(() => new Map(onOrder ? tasks.filter((t) => t.wishId && !t.deletedAt).map((t) => [t.wishId, t]) : []), [tasks, onOrder]);
   const partsById = useMemo(() => Object.fromEntries(parts.map((p) => [p.id, p])), [parts]);
   const [f, setF] = useState(NO_FILTERS);
   const set = (patch) => setF((x) => ({ ...x, ...patch }));
@@ -622,6 +650,9 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
       onVoters={setVoters}
       onPhoto={setPhoto}
       onOpenPart={onOpenPart}
+      orderTask={orderTasks.get(w.id) || null}
+      onOrder={onOrder}
+      onOpenTask={onOpenTask}
     />
   );
 

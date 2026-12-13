@@ -7,7 +7,7 @@ import { borderProps } from '../../borders.js';
 import { isJumbo, renderRich } from './format.jsx';
 import { EmojiPicker, PollDialog, QUICK_MAX } from './Pickers.jsx';
 import { CUSTOM_RE } from './emoji.js';
-import { isCoinCommand, useControls } from '../../controls.js';
+import { isCoinCommand, useControls, useV4 } from '../../controls.js';
 import { myPicks, pollTally, sentByMe } from '../../people.js';
 import { hidesResults, hidesVoters, optionLabel, pickBounds, pickRule, pollHeadline, usesVoteButton, writeCounts } from '../../../functions/shared/polls.js';
 import { nameKey } from '../../../functions/shared/team.js';
@@ -665,6 +665,7 @@ export default function Message({
   const actionsRef = useRef(null);
   const quick = quickOf(usePeople()?.profileOf(actor.name));
   const feat = useControls().isOn;
+  const four = useV4();
   const market = useMarket();
   const mine = sentByMe(m, actor);
   // The author's message border (Edit profile → Style → Borders).
@@ -949,6 +950,12 @@ export default function Message({
       </div>
       {!m.deleted && !picking && (
         <div className="msg-actions" ref={actionsRef} onClick={(e) => e.stopPropagation()}>
+          {/* 4.0: a bigger Task action, first in the menu (easier Tasks). */}
+          {four && feat('makeTask') && (
+            <button className="act-task-big" onClick={() => onMakeTask(m)} title="Make a task from this message" aria-label="Make a task">
+              <Icon name="tasks" size={18} /> <span>Task</span>
+            </button>
+          )}
           {feat('reactions') && (
             <>
               {quick.map((e) => (
@@ -985,7 +992,7 @@ export default function Message({
               <Icon name="pin" size={18} /> <span className="act-label">{m.pinned ? 'Unpin' : 'Pin'}</span>
             </button>
           )}
-          {feat('makeTask') && (
+          {!four && feat('makeTask') && (
             <button onClick={() => onMakeTask(m)} title="Make a task from this message" aria-label="Make a task">
               <Icon name="tasks" size={18} /> <span className="act-label">Task</span>
             </button>

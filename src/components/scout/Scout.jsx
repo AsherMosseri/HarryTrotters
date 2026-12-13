@@ -43,7 +43,8 @@ function useScout(api) {
   return { teams, entries, picks };
 }
 
-export default function ScoutView({ actor, settings, matches, api, rename }) {
+// onMakeTask (4.0): make a task from a scouting note ((data) → id or null).
+export default function ScoutView({ actor, settings, matches, api, rename, onMakeTask = null }) {
   const isManager = !!actor.admin;
   const event = settings.compEvent?.code || '';
   const { teams: allTeams, entries: allEntries, picks } = useScout(api);
@@ -127,6 +128,7 @@ export default function ScoutView({ actor, settings, matches, api, rename }) {
             onBack={() => setDetail(0)}
             onScout={() => startScout(open.number)}
             picks={picks}
+            onMakeTask={onMakeTask}
           />
         ) : (
           <Teams
@@ -427,7 +429,8 @@ const ratingLine = (r) =>
     </span>
   ));
 
-function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, matches, event, onBack, onScout, picks }) {
+function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, matches, event, onBack, onScout, picks, onMakeTask }) {
+  const [made, setMade] = useState([]);
   const [notes, setNotes] = useState(team.notes || '');
   const [editing, setEditing] = useState(null);
   useEffect(() => setNotes(team.notes || ''), [team.notes]);
@@ -603,6 +606,26 @@ function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, mat
                   </div>
                 )}
                 {e.note && <p className="sc-entry-note">{e.note}</p>}
+                {e.note && onMakeTask && (
+                  made.includes(e.id) ? (
+                    <p className="sc-made" role="status">
+                      <Icon name="check" size={14} /> Made it a task
+                    </p>
+                  ) : (
+                    <button
+                      className="link-btn sc-make"
+                      onClick={async () => {
+                        const id = await onMakeTask({
+                          title: `Team ${team.number}: ${e.note}`.slice(0, 120),
+                          description: `From a scouting note on team ${team.number}${team.name ? ` (${team.name})` : ''}${e.match ? `, ${e.match}` : ''}: ${e.note}`,
+                        });
+                        if (id) setMade((m) => [...m, e.id]);
+                      }}
+                    >
+                      <Icon name="plus" size={14} /> Make this a task
+                    </button>
+                  )
+                )}
               </li>
             ),
           )}

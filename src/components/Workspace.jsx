@@ -2071,9 +2071,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // wish, 4.0): yours unless it says, your subteam, To Do; a toast says so
   // and opens it.
   const makeTaskFrom = useCallback(
-    async (data) => {
+    async (data, { toast = true } = {}) => {
       const id = await api.create({ status: 'todo', priority: 'medium', assignees: [actor.name], subteam: mySubteam, ...data }, { quiet: true });
-      if (id) setToast({ text: `Task added: ${data.title}`, action: { label: 'Open', run: () => setOpenId(id) } });
+      if (id && toast) setToast({ text: `Task added: ${data.title}`, action: { label: 'Open', run: () => setOpenId(id) } });
       return id || null;
     },
     [api, actor.name, mySubteam],
@@ -3691,6 +3691,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     api={api}
                     onOpenTask={setOpenId}
                     onAddTask={(m) => setNewTask({ status: 'todo', milestoneId: m.id, subteam: m.subteam || '' })}
+                    suggestion={msSuggestion}
+                    onSkip={() => msSuggestion && setMsSkip([...(Array.isArray(msSkip) ? msSkip : []), msSuggestion.comp.id].slice(-20))}
+                    onSuggest={async (steps) => {
+                      const sg = msSuggestion;
+                      if (!sg) return;
+                      const id = await api.createMilestone({ title: sg.title, subteam: '', owners: [], start: sg.start, end: sg.end, notes: '', compId: sg.comp.id });
+                      if (!id) return;
+                      for (const title of steps) await api.create({ title, status: 'todo', priority: 'medium', assignees: [], subteam: '', dueDate: sg.end, milestoneId: id }, { quiet: true });
+                      setToast({ text: `Added “${sg.title}”${steps.length ? ` with ${steps.length} ${steps.length === 1 ? 'task' : 'tasks'}` : ''}.` });
+                    }}
                   />
                 ) : view === 'parts' ? (
                   <div className={`parts-layout${partsConv && partsChatOpen ? '' : ' no-chat'}`}>
@@ -3765,6 +3775,19 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     api={api}
                     focus={wishFocus}
                     onOpenPart={(p) => showParts('', p.name)}
+                    tasks={tasks || []}
+                    onOrder={
+                      four
+                        ? (w) =>
+                            makeTaskFrom({
+                              title: `Order ${w.name}`.slice(0, 120),
+                              subteam: w.subteam || mySubteam,
+                              wishId: w.id,
+                              description: [w.qty > 1 ? `${w.qty} of them` : '', w.price != null ? `$${w.price} each` : '', w.url || '', w.why ? `Why: ${w.why}` : ''].filter(Boolean).join('\n'),
+                            })
+                        : null
+                    }
+                    onOpenTask={setOpenId}
                   />
                 ) : view === 'checklists' ? (
                   <ChecklistsView
@@ -3936,7 +3959,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                       </main>
                     }
                   >
-                    <ScoutView actor={actor} settings={settings} matches={matches} api={api} rename={rename} />
+                    <ScoutView actor={actor} settings={settings} matches={matches} api={api} rename={rename} onMakeTask={four ? makeTaskFrom : null} />
                   </Suspense>
                 ) : view === 'judging' ? (
                   <Suspense
@@ -4260,6 +4283,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                             : null
                         }
                         onQuick={st.mode === 'end' && st.shift ? () => endQuickVisit(st.shift) : null}
+                        onMakeTask={four && st.person === actor.name ? (data) => makeTaskFrom(data, { toast: false }) : null}
                         uploadPhoto={async (f) => store.uploadLabPhoto(await preparePhoto(f))}
                         uploadVoice={(blob, ms) => store.uploadLabVoice(blob, ms, actor)}
                         deleteVoice={(v) => store.deleteLabVoice?.(v)}

@@ -6834,3 +6834,27 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .wp-lines li span { color: var(--muted); }
 .wp-lines li.wp-bad span { color: color-mix(in srgb, var(--st-progress) 60%, var(--text)); }
 .wp-actions { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+/* Milestones (4.0): the suggestion from the next competition, the optional start, circles */
+.ms-suggest { margin: 4px 0 14px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); border-radius: 14px; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); display: flex; flex-direction: column; gap: 10px; }
+.ms-suggest-top { display: flex; gap: 12px; align-items: flex-start; }
+.ms-suggest-icon { flex: none; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.ms-suggest-kicker { margin: 0; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.ms-suggest-title { margin: 2px 0; font-size: 19px; }
+.ms-suggest-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-suggest-steps label { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15.5px; }
+.ms-suggest-steps input { width: 20px; height: 20px; }
+.ms-start-today { display: flex; align-items: center; gap: 8px; min-height: 38px; }
+.ms-kit { margin: 6px 0 10px; }
+.ql-make { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 0 2px; font-size: 14px; min-height: 32px; }
+.ql-made { display: inline-flex; align-items: center; gap: 4px; margin: 6px 0 0 2px; font-size: 14px; color: color-mix(in srgb, var(--st-done) 70%, var(--text)); font-weight: 600; }
+.ql-else .ql-task-title { color: var(--accent); font-weight: 600; white-space: normal; }
+/* Chat (4.0): the Task action is first and big (easier Tasks). */
+.msg-actions > button.act-task-big {
+  display: inline-flex; align-items: center; gap: 6px; height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px;
+}
+.msg-actions > button.act-task-big:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.msg-actions:has(.act-task-big) { align-items: center; }
+.wish-order { display: inline-flex; align-items: center; gap: 4px; }
+.sc-make { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 14px; min-height: 32px; }
+.sc-made { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0; font-size: 14px; color: color-mix(in srgb, var(--st-done) 70%, var(--text)); font-weight: 600; }
