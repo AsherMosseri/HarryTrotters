@@ -189,6 +189,16 @@ service firebase.storage {
         && request.resource.size < 5 * 1024 * 1024;
     }
 
+    // Robot photos from pit scouting (Scout 2.0, 4.0; shrunk JPEGs, a folder
+    // per photo). Removing the photo from the pit scout removes them.
+    match /scout/{folder}/{file} {
+      allow get: if isMember();
+      allow delete: if mayDelete();
+      allow create: if isMember() && uploader()
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 5 * 1024 * 1024;
+    }
+
     match /tasks/{taskId}/{file} {
       allow read: if isMember();
       allow delete: if mayDelete();

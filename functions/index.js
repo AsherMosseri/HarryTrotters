@@ -100,6 +100,7 @@ import { renameFunctions } from './renames.js';
 import { jackpotFunctions } from './jackpot.js';
 import { ftcFunctions } from './ftc.js';
 import { donePostFunctions } from './doneposts.js';
+import { scoutFeedFunctions } from './scoutFeed.js';
 import * as jackpot from './shared/jackpot.js';
 import { SOON, V4_GAMES } from './shared/v4.js';
 
@@ -3417,6 +3418,11 @@ export const { autoShiftSweep, labLocation } = autoShiftFunctions({ db, notify, 
 
 // Judge interview practice and the outreach log (functions/ftc.js): came with 4.0, no coins.
 export const { ftcTools } = ftcFunctions({ db, renamer, v4For });
+
+// The partner API (4.0): another scouting site sends the entries its owner
+// shares (scoutFeed, with a key), and the owner makes and revokes those keys
+// (scoutPartners). docs/scout-api.md is what the other owner reads.
+export const { scoutFeed, scoutPartners } = scoutFeedFunctions({ db, renamer });
 
 // The one always-warm callable (functions/api.js): the app sends { fn, data }
 // for the names in functions/shared/api.js and it runs the same handler as

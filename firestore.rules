@@ -1256,6 +1256,30 @@ service cloud.firestore {
         && request.resource.data.get('dont', []) is list && request.resource.data.get('dont', []).size() <= 200
         && request.resource.data.get('taken', []) is list && request.resource.data.get('taken', []).size() <= 200;
     }
+    // Scout 2.0 (4.0). scoutData/{id}: a match's details (same id as its
+    // scoutEntries doc) or a pit scout. Written as yourself; you or team
+    // management change it.
+    match /scoutData/{id} {
+      function okData(d) {
+        return d.keys().hasOnly(['kind', 'team', 'event', 'd', 'by', 'byUid', 'at', 'updatedAt'])
+          && d.kind in ['match', 'pit'] && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
+      }
+      allow read: if isMember();
+      allow create: if isMember() && okData(request.resource.data) && request.resource.data.byUid == request.auth.uid && isMe(request.resource.data.by);
+      allow update: if isMember() && okData(request.resource.data) && (resource.data.byUid == request.auth.uid || isManager())
+        && request.resource.data.byUid == resource.data.byUid && request.resource.data.by == resource.data.by;
+      allow delete: if isMember() && (resource.data.byUid == request.auth.uid || isManager());
+    }
+    // Entries a partner scouting site sent (the scoutFeed function writes
+    // them): the owner, and everyone once 4.0 is live.
+    match /scoutImports/{id} {
+      allow read: if isOwner() || (isMember() && get(/databases/$(database)/documents/settings/controls).data.get('v4Live', false) == true);
+      allow write: if false;
+    }
+    // Partner keys (hashes only) and their limits: the server only.
+    match /scoutKeys/{id} {
+      allow read, write: if false;
+    }
 
     // Notifications (the bell). Only the Cloud Functions create them; you read,
     // mark read and clear only your own (inbox/{your id}).
