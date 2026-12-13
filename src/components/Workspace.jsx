@@ -28,6 +28,8 @@ import TableView from './TableView.jsx';
 import BoardView from './BoardView.jsx';
 import TaskPanel from './TaskPanel.jsx';
 import NewTaskDialog from './NewTaskDialog.jsx';
+import { MineList, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
+import { mondayOf as weekMonday, planDue, suggestMilestone } from '../../functions/shared/tasks.js';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
 import PartsView from './PartsView.jsx';
@@ -144,7 +146,7 @@ import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
-import { teamDay, teamWeek } from '../../functions/shared/coins.js';
+import { teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
 import { GoalsCard } from './Goals.jsx';
 import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
@@ -569,9 +571,10 @@ const EMPTY_PINS = [];
 const EMPTY_FILTERS = { q: '', person: '', subteam: '', priority: '', statuses: [], hideDone: false, dueBefore: '' };
 
 // What components deep in the app read: people (profiles, who's online) and the lab log.
-function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petReq, children }) {
+function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petReq, taskKit, children }) {
   return (
     <ControlsContext.Provider value={controls}>
+      <TaskKitContext.Provider value={taskKit}>
       <PeopleContext.Provider value={people}>
         <LabLogContext.Provider value={lab}>
           <LotteryContext.Provider value={lottery}>
@@ -585,6 +588,7 @@ function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petR
           </LotteryContext.Provider>
         </LabLogContext.Provider>
       </PeopleContext.Provider>
+      </TaskKitContext.Provider>
     </ControlsContext.Provider>
   );
 }
@@ -709,6 +713,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   }, []);
   // Tasks is one page with two layouts (board or table).
   const [tasksMode, setTasksMode] = useLocalStorage('tasks-mode', 'board');
+  // 4.0: Tasks opens on Mine (your tasks in one list), with Team and Board
+  // (today's board, as it was) beside it. Phones always open on Mine.
+  const [tasksTabSaved, setTasksTab] = useLocalStorage('tasks-tab', 'mine');
+  const tasksTab = ['mine', 'team', 'board'].includes(tasksTabSaved) ? tasksTabSaved : 'mine';
+  // Mine and Team's own search and Filter (Board keeps its filters).
+  const [listFilters, setListFilters] = useLocalStorage('task-list-filters', { q: '', subteam: '', priority: '', person: '' });
   // The #parts chat beside the Parts list can be hidden (remembered on this device).
   const [partsChatOpen, setPartsChatOpen] = useLocalStorage('parts-chat-open', true);
   // Parts opened from Today's "Before the event" card start on this filter
@@ -1501,7 +1511,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
 
   // Lets api.create see the current filters without rebuilding api on every change.
   const filterState = useRef();
-  filterState.current = { filters, view, taskView };
+  filterState.current = { filters, view, taskView, tasksTab: four ? tasksTab : 'board' };
   const typingSent = useRef(0);
 
   // Store calls wrapped with the signed-in person and error reporting.
@@ -1512,7 +1522,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const coinSync = useRef(null);
   const api = useMemo(
     () => ({
-      create: async (data) => {
+      // quiet: the caller says it was added (4.0's quick add, Make a task).
+      create: async (data, { quiet: hush = false } = {}) => {
         let id;
         try {
           id = await store.createTask(data, actor);
@@ -1520,8 +1531,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           return fail(e);
         }
         // A new task that the current filters hide looks like it never saved.
-        const { filters: f, view: v, taskView: onTasks } = filterState.current;
-        if (onTasks && !matchesFilters(newTaskDefaults(data), f, actor.name, v)) {
+        const { filters: f, view: v, taskView: onTasks, tasksTab: tab } = filterState.current;
+        if (!hush && onTasks && tab === 'board' && !matchesFilters(newTaskDefaults(data), f, actor.name, v)) {
           setToast({
             text: 'Task added, but your filters are hiding it.',
             action: { label: 'Clear filters', run: () => setFilters(EMPTY_FILTERS) },
@@ -1533,7 +1544,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         touchTask.current(task.id);
         // Finishing a task: a little burst where you tapped (Celebrations).
         if (patch.status === 'done' && task.status !== 'done') celebrate();
-        return store.updateTask(task.id, patch, actor, task).catch(fail);
+        // true once saved, false (after the toast) if it wasn't (the circle puts its row back).
+        return ok(store.updateTask(task.id, patch, actor, task));
       },
       // One change to a task's checklist or links, on the newest copy (shared/taskLists.js).
       updateList: (task, field, op) => {
@@ -2029,6 +2041,58 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const filtered = useMemo(
     () => (tasks || []).filter((t) => matchesFilters(t, filters, actor.name, view)),
     [tasks, filters, actor.name, view],
+  );
+
+  // 4.0's easier Tasks (TaskList.jsx): the circle (one tap = Done, with
+  // Undo), quick add, and what Mine, Team, Today and milestones share.
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+  const circle = useCircle(api.update, tasksRef);
+  const mySubteam = peopleInfo.get(actor.name)?.subteams?.[0] || '';
+  const allRenames = useMemo(() => ({ ...RENAMED, ...renames }), [renames]);
+  const taskKit = useMemo(
+    () => ({
+      me: actor.name,
+      today,
+      weekStart: teamMidnight(weekMonday(compDay)),
+      renames: allRenames,
+      recent: circle.recent,
+      finish: circle.finish,
+      undo: circle.undo,
+      canSwipe: phone,
+      // Quick add: { title, assignees, dueDate, subteam } → saved as To Do.
+      add: (data) => api.create({ status: 'todo', priority: 'medium', ...data }, { quiet: true }).then((id) => !!id),
+      more: (data) => setNewTask({ status: 'todo', ...data }),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [actor.name, today, compDay, allRenames, circle.recent, phone, api],
+  );
+  // Make a task from where the work came up (the lab log, a scouting note, a
+  // wish, 4.0): yours unless it says, your subteam, To Do; a toast says so
+  // and opens it.
+  const makeTaskFrom = useCallback(
+    async (data) => {
+      const id = await api.create({ status: 'todo', priority: 'medium', assignees: [actor.name], subteam: mySubteam, ...data }, { quiet: true });
+      if (id) setToast({ text: `Task added: ${data.title}`, action: { label: 'Open', run: () => setOpenId(id) } });
+      return id || null;
+    },
+    [api, actor.name, mySubteam],
+  );
+  const listFilter = useMemo(() => {
+    const qq = (listFilters.q || '').trim().toLowerCase();
+    return (t) =>
+      (!qq || `${t.title} ${t.description} ${t.subteam} ${(t.assignees || []).join(' ')}`.toLowerCase().includes(qq)) &&
+      (!listFilters.subteam || t.subteam === listFilters.subteam) &&
+      (!listFilters.priority || t.priority === listFilters.priority) &&
+      (!listFilters.person || tasksTab !== 'team' || (listFilters.person === '__none' ? !(t.assignees || []).length : (t.assignees || []).includes(listFilters.person)));
+  }, [listFilters, tasksTab]);
+  // Team management's Monday plan card on Today (Monday to Wednesday, until planned or set aside).
+  const [planHandled, setPlanHandled] = useLocalStorage('week-plan-handled', '');
+  // Team management: a milestone suggested from the next competition (Milestones, and a nudge on Tasks).
+  const [msSkip, setMsSkip] = useLocalStorage('ms-suggest-skip', []);
+  const msSuggestion = useMemo(
+    () => (four && actor.admin ? suggestMilestone({ competitions, milestones, today: compDay, skip: Array.isArray(msSkip) ? msSkip : [] }) : null),
+    [four, actor.admin, competitions, milestones, compDay, msSkip],
   );
 
   // The table's status buttons: counts under every filter except the
@@ -2929,9 +2993,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // iPads and computers: the sidebar, with the page beside it (phones keep
   // the header and bottom tab bar).
   const sidebarOn = [...new Set(views.map(([id]) => (id === 'board' || id === 'table' ? 'tasks' : id)))];
+  const weekPlanOn = four && sidebarOn.includes('tasks') && planDue(compDay, { manager: !!actor.admin, handled: planHandled });
   const page = taskView ? 'tasks' : view;
-  const openPage = (id) => {
+  const openPage = (id, sub = '') => {
     if (id !== 'tasks') return setView(id);
+    // 4.0 phones: Tasks opens on Mine (the tour can ask for a view).
+    if (four && (sub || phone)) setTasksTab(['mine', 'team', 'board'].includes(sub) ? sub : 'mine');
     const on = views.map(([v]) => v);
     setView(on.includes(tasksMode) ? tasksMode : on.includes('board') ? 'board' : 'table');
   };
@@ -2982,7 +3049,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       if (page === 'games') openGames();
     } else {
       if (page === 'market' && sub) setMarketShelf(sub);
-      openPage(page);
+      openPage(page, page === 'tasks' ? sub : '');
     }
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
@@ -3121,7 +3188,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Phones: Table is a layout of the Tasks tab (switched in the toolbar), not a tab of its own.
   const phoneTabs = tasksBoth ? views.filter(([id]) => id !== 'table') : views;
   const phoneTab = tasksBoth && view === 'table' ? 'board' : view;
-  const openPhoneTab = (id) => (tasksBoth && id === 'board' ? openPage('tasks') : setView(id));
+  const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
     <div className={`seg${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
       {[
@@ -3146,6 +3213,92 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       ))}
     </div>
   );
+  // 4.0: Mine / Team / Board on Tasks, and Milestones a tap away.
+  const tasksSeg = (
+    <div className="tk-seg-row">
+      <div className="seg tk-seg" role="tablist" aria-label="Tasks view">
+        {[
+          ['mine', 'Mine'],
+          ['team', 'Team'],
+          ['board', 'Board'],
+        ].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tasksTab === id} className={tasksTab === id ? 'on' : ''} onClick={() => setTasksTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {sidebarOn.includes('milestones') && (
+        <button className="btn tk-ms-link" onClick={() => setView('milestones')} aria-label="Milestones">
+          <Icon name="milestones" size={16} /> <span className="tk-ms-label">Milestones</span>
+          {msSuggestion && <span className="tk-ms-dot" aria-label="(a suggestion)" />}
+        </button>
+      )}
+    </div>
+  );
+  const setLF = (patch) => setListFilters({ q: '', subteam: '', priority: '', person: '', ...listFilters, ...patch });
+  const listFilterCount = [listFilters.subteam, listFilters.priority, tasksTab === 'team' && listFilters.person].filter(Boolean).length;
+  const listFilterControls = (
+    <>
+      {tasksTab === 'team' && (
+        <select className="filter" value={listFilters.person || ''} onChange={(e) => setLF({ person: e.target.value })} aria-label="Person">
+          <option value="">Everyone</option>
+          <option value="__none">No one yet</option>
+          {roster.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      )}
+      <select className="filter" value={listFilters.subteam || ''} onChange={(e) => setLF({ subteam: e.target.value })} aria-label="Subteam">
+        <option value="">All subteams</option>
+        {SUBTEAMS.map((x) => (
+          <option key={x}>{x}</option>
+        ))}
+      </select>
+      <select className="filter" value={listFilters.priority || ''} onChange={(e) => setLF({ priority: e.target.value })} aria-label="Priority">
+        <option value="">Any priority</option>
+        {PRIORITIES.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.label}
+          </option>
+        ))}
+      </select>
+      {listFilterCount > 0 && (
+        <button className="link-btn" onClick={() => setLF({ subteam: '', priority: '', person: '' })}>
+          Clear
+        </button>
+      )}
+      {trash.length > 0 && (
+        <button className="chip trash-chip" onClick={() => setShowTrash(true)}>
+          Recently deleted ({trash.length})
+        </button>
+      )}
+    </>
+  );
+  const listToolbar = (
+    <div className={`toolbar tk-toolbar${phone ? ' phone' : ''}`}>
+      <input className="search" type="search" placeholder={phone ? 'Search' : 'Search tasks…'} value={listFilters.q || ''} onChange={(e) => setLF({ q: e.target.value })} />
+      <div className="filters">
+        {phone ? (
+          <button className={`chip${listFilterCount ? ' on' : ''}`} onClick={() => setPhoneSheet('listFilters')}>
+            <Icon name="filter" size={16} /> {listFilterCount ? `Filter: ${listFilterCount} on` : 'Filter'}
+          </button>
+        ) : (
+          <span className="filters-wrap">
+            <button className={`chip${listFilterCount || filtersOpen ? ' on' : ''}`} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
+              <Icon name="filter" size={16} /> {listFilterCount ? `Filter: ${listFilterCount} on` : 'Filter'}
+            </button>
+            {filtersOpen && (
+              <Popover wrap=".filters-wrap" className="filters-pop" onClose={() => setFiltersOpen(false)}>
+                {listFilterControls}
+              </Popover>
+            )}
+          </span>
+        )}
+      </div>
+    </div>
+  );
   const pageTitle = taskView ? 'Tasks' : view === 'team' ? 'Roster' : views.find(([id]) => id === view)?.[1];
   // Pages with their own title (.ms-header) keep it; it's styled as the page title.
   const pageHead =
@@ -3159,7 +3312,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           </p>
         )}
         <span className="spacer" />
-        {taskView && tasksBoth && layoutSeg(false)}
+        {taskView && tasksBoth && (!four || tasksTab === 'board') && layoutSeg(false)}
         {taskView && (
           <button className="btn primary" onClick={() => setNewTask({ status: 'todo' })}>
             <Icon name="plus" size={16} /> New task
@@ -3271,7 +3424,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     </div>
   );
   return (
-    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq}>
+    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq} taskKit={taskKit}>
       <AdsProvider value={ads.value}>
         <XpPop />
         <div
@@ -3363,7 +3516,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   </div>
                 )}
 
-                {taskView && (
+                {taskView && four && tasksSeg}
+                {taskView && four && tasksTab !== 'board' && listToolbar}
+                {taskView && (!four || tasksTab === 'board') && (
                   <div className={`toolbar${phone ? ' phone' : ''}`}>
                     <input
                       className="search"
@@ -3407,7 +3562,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                   </div>
                 )}
 
-                {view === 'table' && (
+                {view === 'table' && (!four || tasksTab === 'board') && (
                   <div className="status-strip">
                     {STATUSES.map((s) => {
                       const on = filters.statuses.includes(s.id);
@@ -3490,6 +3645,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     needs={
                       four ? (
                         <>
+                          {weekPlanOn && (
+                            <WeekPlanCard
+                              onDone={(n) => {
+                                setPlanHandled(weekMonday(compDay));
+                                if (n) setToast({ text: `${n} ${n === 1 ? 'task' : 'tasks'} added for this week.`, action: { label: 'Tasks', run: () => openPage('tasks', 'team') } });
+                              }}
+                            />
+                          )}
                           {todayCheckin && (checkinCard || answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename))) && (
                             <CheckinTodayCard
                               key={todayCheckin.id}
@@ -3822,8 +3985,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onPerson={openPerson}
                   />
                 ) : (
-                  <main className="content">
-                    {view === 'table' ? (
+                  <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
+                    {four && tasksTab === 'mine' ? (
+                      <MineList tasks={tasks} onOpen={setOpenId} filter={listFilter} />
+                    ) : four && tasksTab === 'team' ? (
+                      <TeamList tasks={tasks} onOpen={setOpenId} filter={listFilter} onPerson={openPerson} />
+                    ) : view === 'table' ? (
                       <TableView tasks={filtered} api={api} onOpen={setOpenId} total={tasks.length} />
                     ) : (
                       <BoardView
@@ -3863,6 +4030,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     roster={roster}
                     milestones={milestones}
                     me={actor.name}
+                    four={four}
+                    mySubteam={mySubteam}
+                    today={today}
                     onClose={() => {
                       setNewTask(null);
                       goBack('newtask');
@@ -4576,6 +4746,14 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               />
               {phoneSheet === 'more' && (
                 <MoreSheet views={phoneTabs} view={phoneTab} setView={openPhoneTab} badges={{ chat: unreadTotal }} onClose={closeSheet} />
+              )}
+              {phoneSheet === 'listFilters' && (
+                <Sheet title="Filter" onClose={closeSheet}>
+                  <div className="sheet-filters">{listFilterControls}</div>
+                  <button className="btn primary big-btn" onClick={closeSheet}>
+                    Show tasks
+                  </button>
+                </Sheet>
               )}
               {phoneSheet === 'filters' && (
                 <Sheet title="Filters" onClose={closeSheet}>

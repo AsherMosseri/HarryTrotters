@@ -2,14 +2,19 @@ import { useState } from 'react';
 import { STATUSES, SUBTEAMS, PRIORITIES } from '../config.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { useEscape } from '../util.js';
+import { dueChoices } from '../../functions/shared/tasks.js';
+import { todayISO } from '../milestones.js';
 
-export default function NewTaskDialog({ initial, roster, milestones = [], me, onClose, onCreate }) {
+// four (4.0): better defaults. You and your subteam are filled in (unless the
+// task came with its own), you're first in the people list, and due chips
+// (Today, Tomorrow, Fri, Next week) save a trip to the date wheel.
+export default function NewTaskDialog({ initial, roster, milestones = [], me, four = false, mySubteam = '', today = todayISO(), onClose, onCreate }) {
   useEscape(onClose);
   const [form, setForm] = useState({
     title: initial.title || '',
     status: initial.status || 'todo',
-    assignees: initial.assignees || [],
-    subteam: initial.subteam || '',
+    assignees: initial.assignees || (four && me ? [me] : []),
+    subteam: initial.subteam || (four ? mySubteam : ''),
     milestoneId: initial.milestoneId || '',
     priority: initial.priority || 'medium',
     dueDate: initial.dueDate || '',
@@ -45,7 +50,7 @@ export default function NewTaskDialog({ initial, roster, milestones = [], me, on
           <div className="fields">
             <span className="field-label">Who</span>
             <div className="assignee-picker">
-              {roster.map((n) => (
+              {(four && roster.includes(me) ? [me, ...roster.filter((n) => n !== me)] : roster).map((n) => (
                 <button type="button" key={n} className={`person${form.assignees.includes(n) ? ' on' : ''}`} onClick={() => toggle(n)}>
                   <Avatar name={n} size={20} /> {n === me ? 'Me' : n.split(' ')[0]}
                 </button>
@@ -90,7 +95,20 @@ export default function NewTaskDialog({ initial, roster, milestones = [], me, on
             <label className="field-label" htmlFor="n-due">
               Due
             </label>
-            <input id="n-due" className="input" type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+            {four ? (
+              <div className="nt-due">
+                <div className="nt-due-chips" role="group" aria-label="Due">
+                  {dueChoices(today).map((c) => (
+                    <button type="button" key={c.id} className={`chip${form.dueDate === c.day ? ' on' : ''}`} onClick={() => set({ dueDate: form.dueDate === c.day ? '' : c.day })}>
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+                <input id="n-due" className="input" type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} aria-label="Due (pick a day)" />
+              </div>
+            ) : (
+              <input id="n-due" className="input" type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+            )}
 
             <label className="field-label" htmlFor="n-ms">
               Milestone

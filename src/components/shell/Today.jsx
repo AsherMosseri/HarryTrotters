@@ -27,6 +27,7 @@ import PinnedChecklists from '../PinnedChecklists.jsx';
 import { readiness } from '../../readiness.js';
 import { mascotState } from '../../../functions/shared/pets.js';
 import { LabCheckLine } from '../LabCheck.jsx';
+import { DoneThisWeek, QuickAdd, TaskRow as KitRow, useTaskKit } from '../TaskList.jsx';
 
 // The first page, like a pit board: the countdown and the robot up top with a
 // few plain lines on what needs you, then your tasks, what's due, who's at the
@@ -221,6 +222,8 @@ function UsualToday({
 }) {
   const lab = useContext(LabLogContext);
   const market = useMarket();
+  // 4.0's easier Tasks (TaskList.jsx): quick add and the circle on Your tasks.
+  const kit = useTaskKit();
   const all = tasks || [];
   // The calmer Today came with 4.0 (controls.js useV4). Without it, Today is
   // laid out as before: the park up top during a team event, Next up in the
@@ -247,6 +250,13 @@ function UsualToday({
     .filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name))
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9));
   const overdue = mine.filter((t) => t.dueDate && t.dueDate < today).length;
+  // With the circle: a task just finished keeps its place (with Undo) for a few seconds.
+  const mineShown = kit?.recent?.size
+    ? all
+        .map((t) => kit.recent.get(t.id) || t)
+        .filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name))
+        .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9))
+    : mine;
   const soon = all
     .filter((t) => t.status !== 'done' && t.dueDate && daysBetween(today, t.dueDate) >= 0 && daysBetween(today, t.dueDate) <= 7 && !(t.assignees || []).includes(actor.name))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -566,7 +576,14 @@ function UsualToday({
                   <Icon name="plus" size={16} /> New task
                 </button>
               </div>
-              {mine.length ? (
+              {calm && kit && <QuickAdd compact placeholder="Add a task: “Order bolts @Cooper fri”" />}
+              {calm && kit && mineShown.length ? (
+                <ul className="tk-list">
+                  {mineShown.slice(0, 8).map((t) => (
+                    <KitRow key={t.id} task={t} onOpen={onOpenTask} />
+                  ))}
+                </ul>
+              ) : mine.length ? (
                 <ul className="t-list">
                   {mine.slice(0, 8).map((t) => (
                     <TaskRow key={t.id} task={t} onOpen={onOpenTask} />
@@ -587,6 +604,7 @@ function UsualToday({
               )}
             </section>
           )}
+          {calm && kit && on.includes('tasks') && <DoneThisWeek tasks={all} onOpen={onOpenTask} />}
           {goals}
           {calm ? (
             <>
