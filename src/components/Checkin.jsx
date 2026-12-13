@@ -8,6 +8,8 @@ import { checkPicks, optionLabel, pickBounds, writeCounts } from '../../function
 import { teamDay } from '../../functions/shared/coins.js';
 import { answeredAll, cleanOff, cleanSkips, offOf, offText, openSlots, upcomingDays, withOff, OFF_REASON_MAX } from '../../functions/shared/checkin.js';
 import { confirmDialog } from './Dialogs.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
+import { Icon } from './shell/icons.jsx';
 import { AUTO_WINDOWS, WINDOW_IDS, cleanTimes, shortClock, windowOf, yesText } from '../../functions/shared/autoshift.js';
 
 export const SLOTS = [
@@ -239,8 +241,11 @@ function Names({ names }) {
 // available shows that (and the reason) instead of who's going; answers
 // given for it are kept but don't count while it's off. Team management can
 // mark a time not available here, or turn it back on (onOff).
-export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTimes, auto = true, me, isManager, rename, onAnswer, onDelete, onOff }) {
+// compact (4.0's Shifts): one line, "Today · Lunch 7 · After 4 [I'm in ▾]".
+// Tapping the line opens who's going; delete and times off are in its ⋯.
+export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTimes, auto = true, me, isManager, rename, onAnswer, onDelete, onOff, compact = false }) {
   const [changing, setChanging] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const [editingOff, setEditingOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const answers = answersByPerson(checkin, rename, roster);
@@ -264,36 +269,8 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
       <OffLine label="" reason={off[s]} busy={busy} onBack={isManager && onOff ? () => setOff(s, null) : null} />
     </div>
   );
-  return (
-    <section className="chart-card checkin-results" data-tour="checkin">
-      <div className="shift-sec-head">
-        <h2>
-          {checkin.question || 'Lab check-in'}
-          {/* "Who's going to the lab today?" already says when. */}
-          {!(dayLabel(checkin.date) === 'Today' && /\btoday\b/i.test(checkin.question || '')) && (
-            <span className="muted small"> · {dayLabel(checkin.date)}</span>
-          )}
-        </h2>
-        <span className="spacer" />
-        {mine && open.length > 0 && !changing && (
-          <button className="btn small-btn" onClick={() => setChanging(true)}>
-            Change my answer
-          </button>
-        )}
-        {isManager && (
-          <button
-            className="icon-btn small"
-            title="Delete this check-in"
-            aria-label="Delete check-in"
-            onClick={async () =>
-              (await confirmDialog({ title: 'Delete this check-in?', body: 'Its answers go with it.', okLabel: 'Delete', danger: true })) &&
-              onDelete()
-            }
-          >
-            <CloseIcon />
-          </button>
-        )}
-      </div>
+  const form = (
+    <>
       {open.length > 0 && (changing || (!done(me) && checkin.date !== todayISO())) && (
         <AnswerForm
           key={open.join()}
@@ -320,6 +297,9 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
           . End it early or stay a bit later from the shift button.
         </p>
       )}
+    </>
+  );
+  const grid = (
       <div className="checkin-grid">
         {(checkin.slots || []).includes('lunch') &&
           ('lunch' in off ? (
@@ -358,6 +338,9 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
           </>
         )}
       </div>
+  );
+  const offEditor = (
+    <>
       {isManager &&
         onOff &&
         open.length > 0 &&
@@ -376,6 +359,78 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
             Mark a time not available
           </button>
         ))}
+    </>
+  );
+  const remove = async () =>
+    (await confirmDialog({ title: 'Delete this check-in?', body: 'Its answers go with it.', okLabel: 'Delete', danger: true })) && onDelete();
+  if (compact) {
+    const count = (slot) => (slot in off ? 'off' : yes(slot).length);
+    const parts = (checkin.slots || []).map((x) => `${x === 'after' ? 'After' : 'Lunch'} ${count(x)}`);
+    const myWord = !mine ? 'Answer' : open.some((x) => mine[x] === true) ? 'I’m in' : done(me) ? 'Not going' : 'Answer';
+    return (
+      <section className="s4-ci" data-tour="checkin" aria-label={checkin.question || 'Lab check-in'}>
+        <div className="s4-ci-line">
+          <button type="button" className="s4-ci-main" aria-expanded={roomOpen} onClick={() => setRoomOpen(!roomOpen)}>
+            <b>{dayLabel(checkin.date)}</b>
+            {parts.map((t) => (
+              <span key={t} className="s4-ci-part">
+                {'\u00a0· '}
+                {t}
+              </span>
+            ))}
+            <Icon name={roomOpen ? 'chevronUp' : 'chevronDown'} size={15} />
+          </button>
+          {open.length > 0 && (
+            <button type="button" className={`chip s4-ci-me${myWord === 'I’m in' ? ' on' : ''}`} aria-expanded={changing} onClick={() => setChanging(!changing)}>
+              {myWord} <Icon name="chevronDown" size={13} />
+            </button>
+          )}
+          {isManager && (
+            <RowMenu
+              label="Check-in options"
+              items={[
+                onOff && open.length > 0 && { label: 'Mark a time not available', icon: 'ban', run: () => setEditingOff(true) },
+                { label: 'Delete check-in', icon: 'trash', danger: true, run: remove },
+              ]}
+            />
+          )}
+        </div>
+        {form}
+        {roomOpen && grid}
+        {isManager && onOff && open.length > 0 && editingOff && offEditor}
+      </section>
+    );
+  }
+  return (
+    <section className="chart-card checkin-results" data-tour="checkin">
+      <div className="shift-sec-head">
+        <h2>
+          {checkin.question || 'Lab check-in'}
+          {/* "Who's going to the lab today?" already says when. */}
+          {!(dayLabel(checkin.date) === 'Today' && /\btoday\b/i.test(checkin.question || '')) && (
+            <span className="muted small"> · {dayLabel(checkin.date)}</span>
+          )}
+        </h2>
+        <span className="spacer" />
+        {mine && open.length > 0 && !changing && (
+          <button className="btn small-btn" onClick={() => setChanging(true)}>
+            Change my answer
+          </button>
+        )}
+        {isManager && (
+          <button
+            className="icon-btn small"
+            title="Delete this check-in"
+            aria-label="Delete check-in"
+            onClick={remove}
+          >
+            <CloseIcon />
+          </button>
+        )}
+      </div>
+      {form}
+      {grid}
+      {offEditor}
     </section>
   );
 }

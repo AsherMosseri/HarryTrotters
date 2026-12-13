@@ -7211,3 +7211,93 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tt-meter > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--st-done)); }
 .t4-caught { padding: 16px; }
 @media (max-width: 374px) { .t4-tile { padding: 10px 11px; } .tt-num { font-size: 21px; } }
+
+/* ==========================================================================
+   Shifts (4.0, Shifts.jsx ShiftsFour): Manage in the header (team
+   management), your shift card, the check-in line, three tiles, the team
+   line, at the lab now, up next, then Hours | Log. Wide: two panes.
+   ========================================================================== */
+.row-menu { position: relative; display: inline-flex; flex: none; }
+.row-menu-btn.icon-btn { width: 40px; height: 40px; min-width: 40px; }
+.row-menu-btn.has-text { display: inline-flex; align-items: center; gap: 6px; }
+.row-menu-pop {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 45; min-width: 220px; padding: 6px;
+  display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg);
+}
+.row-menu-pop button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; white-space: nowrap; cursor: pointer; }
+.row-menu-pop button:hover { background: var(--surface-2); }
+.row-menu-pop button.danger { color: var(--danger-text, var(--danger)); }
+
+.s4 { container-type: inline-size; }
+.s4-panes { display: flex; flex-direction: column; gap: 0; }
+.s4-left, .s4-right { min-width: 0; }
+@container (min-width: 720px) {
+  .s4-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
+  .s4-right { position: sticky; top: 12px; }
+}
+.s4-sec { margin: 0 0 22px; }
+.s4-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.s4-sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+/* Your shift */
+.s4-card { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.s4-card.on { background: color-mix(in srgb, var(--st-done) 8%, var(--surface)); border-color: color-mix(in srgb, var(--st-done) 35%, var(--border)); }
+.s4-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.s4-card-title { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s4-time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.s4-end { flex: none; min-height: 44px; min-width: 76px; }
+.s4-card-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.s4-started { display: inline-flex; align-items: center; gap: 2px; }
+.s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
+.s4-lab.ok { color: color-mix(in srgb, var(--st-done) 75%, var(--text)); font-weight: 600; }
+.s4-lab.bad { color: var(--danger-text, var(--danger)); display: inline-flex; align-items: center; gap: 4px; }
+.s4-lab.ask { padding: 0; }
+.s4-earlier { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.s4-card.idle { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.s4-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.s4-earlier-btn { align-self: center; min-height: 40px; }
+.s4-earlier-q { margin: 8px 0 0; }
+
+/* The check-in line */
+.s4-checkins { padding: 4px 0 2px; border-top: 1px solid var(--hairline, var(--border)); border-bottom: 1px solid var(--hairline, var(--border)); }
+.s4-ci + .s4-ci { border-top: 1px solid var(--hairline, var(--border)); }
+.s4-ci-line { display: flex; align-items: center; gap: 8px; min-height: 50px; }
+.s4-ci-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.s4-ci-main svg { flex: none; margin-left: 6px; color: var(--muted); }
+.s4-ci-part { color: var(--muted); white-space: nowrap; }
+.s4-ci-me { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; white-space: nowrap; }
+.s4-ci .checkin-grid { padding: 4px 0 12px; }
+.s4-ci .checkin-auto-note { margin: 0 0 10px; }
+.s4-checkins .checkin-schedule { padding: 8px 0 10px; }
+
+/* Tiles: this week, streak, rank (always 3 across) */
+.s4-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 10px; }
+.s4-tile { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.s4-tile span { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s4-tile b { font-family: var(--mono); font-size: 22px; line-height: 1.15; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.s4-tile b small { font-family: inherit; font-size: 13px; color: var(--muted); font-weight: 600; }
+.s4-tile em { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s4-team { margin: 0 0 20px; font-size: 14.5px; }
+.s4-team b { font-family: var(--mono); }
+
+/* At the lab now, Up next */
+.s4-now, .s4-plans { list-style: none; margin: 0; padding: 0; }
+.s4-now li, .s4-plans li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--hairline, var(--border)); }
+.s4-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.s4-plan-what { min-width: 0; display: flex; flex-direction: column; padding: 6px 0; }
+.s4-plan-what b { white-space: nowrap; }
+.s4-plan-what .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s4-plans li.live b { color: var(--st-done); }
+.s4-rsvp { flex: none; }
+.s4-rsvp button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
+
+/* Hours | Log */
+.s4 .s4-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 0 12px; }
+.s4 .s4-seg button { min-height: 40px; font-weight: 650; }
+.s4-pane .shift-log { margin-top: 6px; }
+.s4-exports { display: flex; gap: 14px; margin-top: 12px; }
+.s4-goal { display: flex; align-items: center; gap: 8px; margin: 10px 0 14px; }
+.s4-goal .input { width: 100px; }
+.s4 .shift-notes-toggle { margin-top: 18px; }
+.phone-shell .s4-head { margin-top: 0; margin-bottom: 10px; }
+.phone-shell .s4-head h1 { display: none; }

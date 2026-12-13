@@ -14,8 +14,9 @@ import { streaksOf } from '../../functions/shared/streaks.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { useFlip } from '../motion.js';
 import { autoLabel, slotEndOf, stayLaterChoices } from '../../functions/shared/autoshift.js';
-import { locBadge } from '../../functions/shared/labspot.js';
+import { CHECKS_PER_SHIFT, locBadge } from '../../functions/shared/labspot.js';
 import { LabCheckLine, LabSpotDialog } from './LabCheck.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
 import { useV4 } from '../controls.js';
 
 const MIN = 60000;
@@ -1021,6 +1022,616 @@ async function applyOff(api, checkins, changes) {
 }
 const shortDay = (d) => parseDay(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
+// The hours board (Season or This week), the old Shifts and 4.0's Hours pane.
+function HoursBoard({ totals, barMax, me }) {
+  return (
+    <ol className="shift-board">
+      {totals.map(([name, ms], i) => (
+        <li key={name} className={name === me ? 'me' : ''}>
+          <span className="rank">{ms ? i + 1 : '–'}</span>
+          <Avatar name={name} size={24} />
+          <span className="shift-name">
+            <PlainName name={name} />
+          </span>
+          <span className="shift-bar">
+            <span style={{ width: `${Math.min(100, (ms / barMax) * 100)}%`, minWidth: ms ? 4 : 0 }} />
+          </span>
+          <b className="shift-hours">{hoursText(ms)}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// The log with its filters (period, person, subteam). onEdit(shift) opens it.
+function ShiftLogList({ log, period, setPeriod, who, setWho, sub, setSub, moreLog, setMoreLog, roster, isManager, me, now, rename, badgeOf, pendingFor, tasksById, onOpenTask, onEdit }) {
+  return (
+    <>
+      <div className="parts-filters">
+        {PERIODS.map(([id, label]) => (
+          <button key={id} className={`chip${period === id ? ' on' : ''}`} onClick={() => setPeriod(id)}>
+            {label}
+          </button>
+        ))}
+        <select className="input small-select" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
+          <option value="">Everyone</option>
+          {roster.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+        <select className="input small-select" value={sub} onChange={(e) => setSub(e.target.value)} aria-label="Subteam">
+          <option value="">All subteams</option>
+          {SUBTEAMS.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </div>
+      {log.length ? (
+        <ul className="shift-log">
+          {log.slice(0, moreLog).map((s, _i, shown) => {
+            const anyEdit = isManager || shown.some((x) => x.person === me && x.end);
+            const canEdit = isManager || (s.person === me && s.end);
+            return (
+              <li key={s.id}>
+                <Avatar name={s.person} size={26} />
+                <div className="grow">
+                  <div className="shift-log-top">
+                    <b>{s.person}</b>
+                    <span className="muted small">
+                      {dayLabel(toISO(new Date(s.start)))} · {clock(s.start)}–{s.end ? clock(s.end) : 'now'}
+                    </span>
+                    {s.subteam && <span className="tag">{s.subteam}</span>}
+                    {!s.end && <span className="shift-badge live">on shift</span>}
+                    {s.autoEnded && (
+                      <span className="shift-badge" title="Ended automatically after midnight">
+                        auto-ended
+                      </span>
+                    )}
+                    {s.auto && (
+                      <span className="shift-badge" title="Started from the lab check-in">
+                        {s.auto === 'after' ? 'after school' : 'lunch'}
+                      </span>
+                    )}
+                    {isManager && badgeOf(s) && <span className="shift-badge loc">{badgeOf(s)}</span>}
+                    {pendingFor.has(s.id) && <span className="shift-badge wait">waiting for approval</span>}
+                    {s.editedAt && (
+                      <span className="muted tiny shift-edited">
+                        edited by {firstName(rename(s.editedBy || ''))}{' '}
+                        {toISO(new Date(s.editedAt)) === toISO(new Date(now))
+                          ? `at ${clock(s.editedAt)}`
+                          : `· ${dayLabel(toISO(new Date(s.editedAt)))}`}
+                      </span>
+                    )}
+                  </div>
+                  {s.note && <p className="shift-note">{s.note}</p>}
+                  {(s.taskIds || []).some((id) => tasksById.has(id)) && (
+                    <div className="shift-task-links">
+                      {s.taskIds
+                        .filter((id) => tasksById.has(id))
+                        .map((id) => (
+                          <button key={id} className="link-btn small" onClick={() => onOpenTask(id)}>
+                            {tasksById.get(id).title}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </div>
+                <b className="shift-hours">{hoursText(lengthOf(s, now))}</b>
+                {/* Rows you can't edit keep the Edit spot empty, so the hours line up. */}
+                {canEdit ? (
+                  <button className="link-btn small shift-edit" onClick={() => onEdit(s)}>
+                    Edit
+                  </button>
+                ) : (
+                  anyEdit && <span className="shift-edit" aria-hidden="true" />
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="muted small">No shifts here yet.</p>
+      )}
+      {log.length > moreLog && (
+        <button className="link-btn small" onClick={() => setMoreLog(moreLog + 40)}>
+          Show more
+        </button>
+      )}
+    </>
+  );
+}
+
+// ---------- 4.0's Shifts (report "Shifts teardown → Proposed layout") ----------
+// Top to bottom: the header (team management's ⋯ Manage), your shift card,
+// the check-in line, three tiles, the team line, who's at the lab, what's up
+// next, and Hours | Log. On a wide screen, Hours | Log is the right pane.
+
+// "1h 12m" (or "12m").
+const hm = (ms) => {
+  const m = Math.floor(Math.max(0, ms) / MIN);
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+};
+
+// Deleting a planned shift (and maybe its later repeats).
+async function askDeletePlan(p, plans, api) {
+  if (!(await confirmDialog({ title: 'Delete this planned shift?', okLabel: 'Delete', danger: true }))) return;
+  const later = p.repeatId ? plans.filter((x) => x.repeatId === p.repeatId && x.date > p.date).map((x) => x.id) : [];
+  const alsoLater =
+    later.length > 0 &&
+    (await confirmDialog({
+      title: `Also delete the ${later.length} later ${later.length === 1 ? 'repeat' : 'repeats'}?`,
+      okLabel: 'Delete them too',
+      cancelLabel: 'Just this one',
+      danger: true,
+    }));
+  api.deleteShiftPlans([p.id, ...(alsoLater ? later : [])]);
+}
+
+// Team management: the season goal, in hours (0 for none).
+function GoalDialog({ goal, onSave, onClose }) {
+  const [value, setValue] = useState(goal ? String(goal) : '');
+  return (
+    <Dialog title="Season goal" onClose={onClose}>
+      <p className="muted small">Hours each person aims for this season. It sets the bars on the season board.</p>
+      <label className="shift-goal s4-goal">
+        <input type="number" min="0" max="1000" className="input" value={value} placeholder="—" onChange={(e) => setValue(e.target.value)} />
+        hours
+      </label>
+      <div className="row gap">
+        <span className="spacer" />
+        <button className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn primary" onClick={() => onSave(Math.max(0, Math.min(1000, Number(value) || 0)))}>
+          Save
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+// "At the lab ✓" (or checking, or Check in) inside the shift card.
+function LabBit({ check, checking, onCheck }) {
+  if (check === undefined) return null;
+  if (checking) return <span className="s4-lab busy">Checking…</span>;
+  if (check?.result === 'here') return <span className="s4-lab ok">At the lab ✓</span>;
+  if (check?.result)
+    return (
+      <span className="s4-lab bad">
+        Not at the lab?
+        {(check.tries || 0) < CHECKS_PER_SHIFT && (
+          <button type="button" className="link-btn small" onClick={onCheck}>
+            Try again
+          </button>
+        )}
+      </span>
+    );
+  return (
+    <button type="button" className="link-btn small s4-lab ask" onClick={onCheck}>
+      Check in at the lab
+    </button>
+  );
+}
+
+// "−15 min · −30 min · −1 h · Started at [time]": moving your start earlier
+// (a running shift), or starting one that began earlier.
+function EarlierPicks({ base, now, onPick, label = 'Started at' }) {
+  const [at, setAt] = useState('');
+  return (
+    <div className="shift-earlier s4-earlier">
+      {[15, 30, 60].map((m) => (
+        <button key={m} type="button" className="chip" onClick={() => onPick(base - m * MIN)}>
+          −{m < 60 ? `${m} min` : '1 h'}
+        </button>
+      ))}
+      <label className="shift-time-field">
+        <span className="muted small">{label}</span>
+        <input
+          type="time"
+          className="input shift-time"
+          value={at || hhmmOf(base)}
+          onChange={(e) => {
+            setAt(e.target.value);
+            if (e.target.value) onPick(startFromTime(e.target.value, now));
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+// Your shift: on shift (End, where you are, when it started ✎), an auto
+// shift, or Start shift with "Started earlier" inside.
+function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
+  const [editing, setEditing] = useState(false);
+  const [earlier, setEarlier] = useState(false);
+  if (!mine)
+    return (
+      <section className="s4-card idle" aria-label="Your shift">
+        <button type="button" className="btn primary big-btn s4-start" data-tour="shift-btn" onClick={() => onStart()}>
+          <Icon name="shifts" size={18} /> Start shift
+        </button>
+        {earlier ? (
+          <>
+            <p className="muted small s4-earlier-q">When did you start?</p>
+            <EarlierPicks
+              base={now}
+              now={now}
+              onPick={(at) => {
+                setEarlier(false);
+                onStart({}, Math.min(at, now));
+              }}
+            />
+          </>
+        ) : (
+          <button type="button" className="link-btn small s4-earlier-btn" onClick={() => setEarlier(true)}>
+            Started earlier?
+          </button>
+        )}
+      </section>
+    );
+  const lab = labCheck ? <LabBit {...labCheck} /> : null;
+  return (
+    <section className={`s4-card on${mine.auto ? ' auto' : ''}`} aria-label="Your shift">
+      <div className="s4-card-top">
+        <span className="shift-live" aria-hidden="true" />
+        <b className="s4-card-title">
+          {mine.auto ? (
+            <>Auto shift · started {clock(mine.start)}</>
+          ) : (
+            <>
+              On shift · <span className="s4-time">{hm(now - mine.start)}</span>
+            </>
+          )}
+        </b>
+        <button type="button" className="btn primary s4-end" data-tour="shift-btn" onClick={onEnd}>
+          End
+        </button>
+      </div>
+      <div className="s4-card-sub">
+        {lab}
+        {lab && <span aria-hidden="true"> · </span>}
+        {mine.auto ? (
+          <span>
+            {hm(now - mine.start)} so far · ends {clock(mine.plannedEnd)}
+          </span>
+        ) : (
+          <span className="s4-started">
+            Started {clock(mine.start)}
+            <button type="button" className="icon-btn s4-edit" aria-label="Change when you started" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              <Icon name="edit" size={15} />
+            </button>
+          </span>
+        )}
+      </div>
+      {editing && !mine.auto && (
+        <EarlierPicks
+          base={mine.start}
+          now={now}
+          onPick={(at) => {
+            if (at < now) onMoveStart(at);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function ShiftsFour(props) {
+  const {
+    all,
+    running,
+    mine,
+    now,
+    me,
+    isManager,
+    api,
+    rename,
+    roster,
+    inactive,
+    gradeOf,
+    autoTimes,
+    checkins,
+    checkinSchedule,
+    labCheck,
+    onStartMine,
+    onOpenMine,
+    onEndMine,
+    upcoming,
+    plans,
+    totals,
+    barMax,
+    hoursPeriod,
+    setHoursPeriod,
+    goal,
+    myWeek,
+    seasonTotals,
+    streak,
+    stats,
+    requests,
+    savedById,
+    edits,
+    shiftNotes,
+    badgeOf,
+    setDialog,
+    downloadAll,
+    children,
+  } = props;
+  const [pane, setPane] = useState('hours');
+  const [allPlans, setAllPlans] = useState(false);
+  const rank = seasonTotals.findIndex(([n]) => n === me);
+  const teamWeek = hoursOf(stats.hours.week);
+  const teamLast = hoursOf(stats.hours.soFar);
+  const plansShown = allPlans ? upcoming : upcoming.slice(0, 3);
+  const exportsMenu = [
+    { label: 'Notebook export', icon: 'doc', run: () => setDialog('notebook') },
+    { label: 'Export CSV', icon: 'table', run: downloadAll },
+  ];
+  const endOther = async (s) =>
+    (await confirmDialog({
+      title: `End ${s.person.split(' ')[0]}’s shift now?`,
+      body: 'They won’t get to fill in their lab log first.',
+      okLabel: 'End shift',
+    })) && api.updateShift(s.id, { end: Date.now() });
+
+  const left = (
+    <>
+      <MyShiftCard
+        mine={mine}
+        now={now}
+        labCheck={labCheck && mine ? labCheck : null}
+        onStart={onStartMine}
+        onEnd={onEndMine || onOpenMine}
+        onMoveStart={(start) => api.updateShift(mine.id, { start })}
+      />
+
+      {(checkins.length > 0 || (isManager && checkinSchedule?.on)) && (
+        <section className="s4-sec s4-checkins" aria-label="Lab check-in">
+          {checkins.map((c) => (
+            <CheckinCard
+              key={c.id}
+              compact
+              checkin={c}
+              roster={roster}
+              inactive={inactive}
+              gradeOf={gradeOf}
+              autoTimes={autoTimes}
+              me={me}
+              isManager={isManager}
+              rename={rename}
+              onAnswer={(a) => api.answerCheckin(c.id, a)}
+              onDelete={() => api.deleteCheckin(c.id)}
+              onOff={(slot, reason) => api.setCheckinOff(c.id, slot, reason)}
+            />
+          ))}
+          {isManager && checkinSchedule?.on && (
+            <ScheduleLine schedule={checkinSchedule} checkins={checkins} isManager={isManager} api={api} onEdit={() => setDialog('checkin')} />
+          )}
+        </section>
+      )}
+
+      <div className="s4-tiles" role="list">
+        <div className="s4-tile" role="listitem">
+          <span>This week</span>
+          <b>
+            {hoursOf(myWeek).toFixed(1)}
+            <small> h</small>
+          </b>
+        </div>
+        <div className="s4-tile" role="listitem" title="School days in a row with a shift (days without school don’t break it), and weeks in a row">
+          <span>Streak</span>
+          <b>
+            {streak.daily}
+            <small> {streak.daily === 1 ? 'day' : 'days'}</small>
+          </b>
+          <em>
+            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'}
+          </em>
+        </div>
+        <div className="s4-tile" role="listitem">
+          <span>Season rank</span>
+          <b>{rank >= 0 ? `#${rank + 1}` : '–'}</b>
+          <em>{rank >= 0 ? `of ${seasonTotals.length}` : 'no hours yet'}</em>
+        </div>
+      </div>
+
+      <p className="s4-team">
+        Team <b>{teamWeek.toFixed(1)} h</b>
+        <span className="muted"> · same time last week {teamLast.toFixed(1)} h</span>
+      </p>
+
+      <ShiftRequests requests={requests} shiftsById={savedById} isManager={isManager} me={me} rename={rename} api={api} />
+
+      <section className="s4-sec" aria-labelledby="s4-now-head">
+        <div className="s4-sec-head">
+          <h2 id="s4-now-head">At the lab now ({running.length})</h2>
+          <span className="spacer" />
+          {isManager && (
+            <button className="btn small-btn" onClick={() => setDialog('clockin')}>
+              Clock in…
+            </button>
+          )}
+        </div>
+        {running.length ? (
+          <ul className="s4-now">
+            {running.map((s) => (
+              <li key={s.id}>
+                <Avatar name={s.person} size={26} />
+                <span className="grow s4-name">
+                  <PlainName name={s.person} />
+                  {s.person === me && <span className="muted"> (you)</span>}
+                </span>
+                {isManager && badgeOf(s) && <span className="shift-badge loc">{badgeOf(s)}</span>}
+                {isManager && s.person !== me && (
+                  <RowMenu
+                    label={`Options for ${s.person.split(' ')[0]}’s shift`}
+                    items={[
+                      { label: 'End shift', icon: 'pause', run: () => endOther(s) },
+                      { label: 'Edit shift', icon: 'edit', run: () => setDialog({ shift: s }) },
+                    ]}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">Nobody’s at the lab.</p>
+        )}
+      </section>
+
+      <section className="s4-sec" aria-labelledby="s4-next-head">
+        <div className="s4-sec-head">
+          <h2 id="s4-next-head">Up next</h2>
+          <span className="spacer" />
+          {isManager && (
+            <button className="btn small-btn" onClick={() => setDialog('plan')}>
+              <PlusIcon /> Plan
+            </button>
+          )}
+        </div>
+        {plansShown.length ? (
+          <ul className="s4-plans">
+            {plansShown.map((p) => {
+              const answers = answersByName(p.people, rename);
+              const answer = answers.get(me) || '';
+              const going = [...answers].filter(([, v]) => v === 'in').length;
+              const oldKeys = Object.keys(p.people || {}).filter((k) => k !== me && rename(k) === me);
+              const rsvp = (a) => api.rsvpShiftPlan(p.id, a, oldKeys);
+              const live = now >= planMs(p.date, p.start) - 15 * MIN && now < planMs(p.date, p.end);
+              const when = dayLabel(p.date);
+              return (
+                <li key={p.id} className={live ? 'live' : ''}>
+                  <span className="grow s4-plan-what">
+                    <b>
+                      {/^(Today|Tomorrow|Yesterday)$/.test(when) ? when : parseDay(p.date).toLocaleDateString(undefined, { weekday: 'short' })} {clock(planMs(p.date, p.start))}
+                    </b>
+                    <span className="muted small">
+                      {p.title || 'Shift'}
+                      {p.subteam ? ` · ${p.subteam}` : ''} · {going} going
+                    </span>
+                  </span>
+                  {live && !mine ? (
+                    <button className="btn primary small-btn" onClick={() => onStartMine({ planId: p.id, subteam: p.subteam })}>
+                      Clock in now
+                    </button>
+                  ) : (
+                    <span className="segmented s4-rsvp">
+                      <button className={`plain-seg${answer === 'in' ? ' on' : ''}`} aria-pressed={answer === 'in'} onClick={() => rsvp(answer === 'in' ? null : 'in')}>
+                        I’m in
+                      </button>
+                      <button className={`plain-seg${answer === 'out' ? ' on' : ''}`} aria-pressed={answer === 'out'} onClick={() => rsvp(answer === 'out' ? null : 'out')}>
+                        Can’t
+                      </button>
+                    </span>
+                  )}
+                  {isManager && <RowMenu label="Planned shift options" items={[{ label: 'Delete planned shift', icon: 'trash', danger: true, run: () => askDeletePlan(p, plans, api) }]} />}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="muted small">{isManager ? 'Nothing planned. Tap Plan.' : 'Nothing planned yet.'}</p>
+        )}
+        {upcoming.length > 3 && (
+          <button className="link-btn small" onClick={() => setAllPlans(!allPlans)}>
+            {allPlans ? 'Show less' : `Show all ${upcoming.length}`}
+          </button>
+        )}
+      </section>
+
+    </>
+  );
+
+  const right = (
+    <section className="s4-pane" aria-label={pane === 'hours' ? 'Hours' : 'Log'}>
+      <div className="segmented s4-seg" role="tablist">
+        {[
+          ['hours', 'Hours'],
+          ['log', 'Log'],
+        ].map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={pane === id} className={`plain-seg${pane === id ? ' on' : ''}`} onClick={() => setPane(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {pane === 'hours' ? (
+        <>
+          <div className="s4-sec-head">
+            <div className="segmented">
+              {[
+                ['all', 'Season'],
+                ['week', 'This week'],
+              ].map(([id, label]) => (
+                <button key={id} className={`plain-seg${hoursPeriod === id ? ' on' : ''}`} onClick={() => setHoursPeriod(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="spacer" />
+            {goal > 0 && <span className="muted small">Season goal: {goal} h</span>}
+          </div>
+          <HoursBoard totals={totals} barMax={barMax} me={me} />
+        </>
+      ) : (
+        <>
+          <div className="s4-sec-head">
+            <span className="spacer" />
+            <button className="btn small-btn" onClick={() => setDialog({ shift: {} })}>
+              <PlusIcon /> Add a missed shift
+            </button>
+          </div>
+          <ShiftLogList {...props} onEdit={(shift) => setDialog({ shift })} />
+          {isManager && <ShiftChanges edits={edits} rename={rename} />}
+          {/* Exports are in Manage for team management; everyone else keeps them here. */}
+          {!isManager && (
+            <div className="s4-exports">
+              {exportsMenu.map((it) => (
+                <button key={it.label} className="link-btn small" onClick={it.run}>
+                  {it.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+
+  return (
+    <main className="content shifts s4">
+      <div className="ms-header s4-head">
+        <h1>Shifts</h1>
+        <span className="spacer" />
+        {isManager && (
+          <RowMenu
+            text="Manage"
+            label="Manage shifts"
+            className="s4-manage"
+            items={[
+              { label: 'Lab check-in', icon: 'check', run: () => setDialog('checkin') },
+              { label: 'Lab location', icon: 'pin', run: () => setDialog('labspot') },
+              { label: goal ? `Season goal · ${goal} h` : 'Season goal', icon: 'target', run: () => setDialog('goal') },
+              ...exportsMenu,
+            ]}
+          />
+        )}
+      </div>
+      <div className="s4-panes">
+        <div className="s4-left">{left}</div>
+        <div className="s4-right">{right}</div>
+      </div>
+      <label className="shift-notes-toggle">
+        <input type="checkbox" checked={shiftNotes} onChange={(e) => api.saveProfile(me, { notify: { shifts: e.target.checked ? 'all' : 'none' } })} />
+        <span>
+          Shift notifications
+          <span className="muted small block">When a shift of yours starts, a few minutes before it ends, and to check in at the lab.</span>
+        </span>
+      </label>
+      {children}
+    </main>
+  );
+}
+
 const NO_ONE = new Set();
 
 export default function ShiftsView({
@@ -1034,6 +1645,8 @@ export default function ShiftsView({
   rename,
   onStartMine,
   onOpenMine,
+  // 4.0: End on the Shifts card (the lab log first, like the header pill's End).
+  onEndMine = null,
   onOpenTask,
   checkins = [],
   // Inactive members (functions/shared/activity.js): off the hours board and
@@ -1085,6 +1698,11 @@ export default function ShiftsView({
     if (!m.has(me)) m.set(me, 0);
     return [...m].filter(([n]) => n === me || !inactive.has(n)).sort((a, b) => b[1] - a[1]);
   }, [all, hoursPeriod, now, me, inactive]);
+  // The season's board, for 4.0's rank tile (whatever the Hours pane shows).
+  const seasonTotals = useMemo(
+    () => [...msByPerson(all, now, (s) => inPeriod(s, 'all'))].filter(([n, ms]) => ms > 0 && (n === me || !inactive.has(n))).sort((a, b) => b[1] - a[1]),
+    [all, now, me, inactive],
+  );
   const goalMs = (Number(goal) || 0) * HOUR;
   const barMax = hoursPeriod === 'all' && goalMs ? goalMs : Math.max(...totals.map(([, v]) => v), HOUR);
   const myAll = msOf(me, all, now);
@@ -1150,6 +1768,101 @@ export default function ShiftsView({
     if (await api.removeShift(saved)) setDialog(null);
   };
 
+  const dialogs = (
+    <>
+      {dialog === 'labspot' && four && <LabSpotDialog locCheck={locCheck} call={api.labLocation} onClose={() => setDialog(null)} />}
+
+      {dialog === 'clockin' && (
+        <ClockInDialog
+          roster={roster}
+          onShift={onShift}
+          onClose={() => setDialog(null)}
+          onDone={async (people) => {
+            await api.startShifts(people, Date.now());
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === 'notebook' && (
+        <NotebookExport
+          api={api}
+          actor={actor}
+          roster={roster}
+          shifts={all}
+          tasks={tasks || []}
+          milestones={milestones}
+          rename={rename}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'checkin' && (
+        <CheckinDialog
+          schedule={checkinSchedule}
+          autoTimes={autoTimes}
+          onClose={() => setDialog(null)}
+          onTimes={four ? (times) => api.saveSettings({ autoShiftTimes: times }) : null}
+          onDone={async (data) => {
+            await api.addCheckin(data);
+            setDialog(null);
+          }}
+          onSchedule={async (sched) => {
+            await api.saveSettings({ checkinSchedule: { ...sched, by: actor.name } });
+            // Times off changed in the dialog reach a check-in already asked that day.
+            await applyOff(api, checkins, offChanges(checkinSchedule?.on ? checkinSchedule.off : {}, sched.off));
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === 'plan' && (
+        <PlanDialog
+          onClose={() => setDialog(null)}
+          onDone={async (list) => {
+            await api.addShiftPlans(list);
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog?.shift && (
+        <ShiftDialog
+          shift={dialog.shift}
+          roster={roster}
+          tasks={tasks || []}
+          isManager={isManager}
+          me={me}
+          rename={rename}
+          pending={!isManager && pendingFor.get(dialog.shift.id)}
+          history={isManager && dialog.shift.id ? editsFor(dialog.shift.id) : []}
+          onClose={() => setDialog(null)}
+          onSave={(patch, how) => save(dialog.shift, patch, how)}
+          onDelete={() => remove(dialog.shift)}
+          onTakeBack={async () => {
+            if (await api.cancelShiftRequest(pendingFor.get(dialog.shift.id).id)) setDialog(null);
+          }}
+        />
+      )}
+      {dialog === 'goal' && (
+        <GoalDialog
+          goal={goal}
+          onClose={() => setDialog(null)}
+          onSave={async (n) => {
+            if (n !== (Number(goal) || 0)) await api.saveSettings({ shiftGoal: n });
+            setDialog(null);
+          }}
+        />
+      )}
+    </>
+  );
+  if (four)
+    return (
+      <ShiftsFour
+        {...{ all, running, mine, now, me, isManager, actor, api, rename, roster, inactive, gradeOf, autoTimes, checkins, checkinSchedule }}
+        {...{ labCheck, onStartMine, onOpenMine, onEndMine, upcoming, plans, totals, barMax, hoursPeriod, setHoursPeriod, goal, myWeek, myAll }}
+        {...{ seasonTotals, streak, stats, requests, savedById, edits, shiftNotes, badgeOf, tasksById, setDialog, onOpenTask, pendingFor }}
+        {...{ log, period, setPeriod, who, setWho, sub, setSub, moreLog, setMoreLog, downloadAll: () => downloadCsv([...all].sort((x, y) => x.start - y.start), tasksById) }}
+      >
+        {dialogs}
+      </ShiftsFour>
+    );
   return (
     <main className="content shifts">
       <div className="ms-header">
@@ -1447,21 +2160,7 @@ export default function ShiftsView({
             Export CSV
           </button>
         </div>
-        <ol className="shift-board">
-          {totals.map(([name, ms], i) => (
-            <li key={name} className={name === me ? 'me' : ''}>
-              <span className="rank">{ms ? i + 1 : '–'}</span>
-              <Avatar name={name} size={24} />
-              <span className="shift-name">
-                <PlainName name={name} />
-              </span>
-              <span className="shift-bar">
-                <span style={{ width: `${Math.min(100, (ms / barMax) * 100)}%`, minWidth: ms ? 4 : 0 }} />
-              </span>
-              <b className="shift-hours">{hoursText(ms)}</b>
-            </li>
-          ))}
-        </ol>
+        <HoursBoard totals={totals} barMax={barMax} me={me} />
       </section>
 
       <section className="chart-card">
@@ -1472,96 +2171,7 @@ export default function ShiftsView({
             <PlusIcon /> Add a missed shift
           </button>
         </div>
-        <div className="parts-filters">
-          {PERIODS.map(([id, label]) => (
-            <button key={id} className={`chip${period === id ? ' on' : ''}`} onClick={() => setPeriod(id)}>
-              {label}
-            </button>
-          ))}
-          <select className="input small-select" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Person">
-            <option value="">Everyone</option>
-            {roster.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-          <select className="input small-select" value={sub} onChange={(e) => setSub(e.target.value)} aria-label="Subteam">
-            <option value="">All subteams</option>
-            {SUBTEAMS.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </div>
-        {log.length ? (
-          <ul className="shift-log">
-            {log.slice(0, moreLog).map((s, _i, shown) => {
-              const anyEdit = isManager || shown.some((x) => x.person === me && x.end);
-              const canEdit = isManager || (s.person === me && s.end);
-              return (
-                <li key={s.id}>
-                  <Avatar name={s.person} size={26} />
-                  <div className="grow">
-                    <div className="shift-log-top">
-                      <b>{s.person}</b>
-                      <span className="muted small">
-                        {dayLabel(toISO(new Date(s.start)))} · {clock(s.start)}–{s.end ? clock(s.end) : 'now'}
-                      </span>
-                      {s.subteam && <span className="tag">{s.subteam}</span>}
-                      {!s.end && <span className="shift-badge live">on shift</span>}
-                      {s.autoEnded && (
-                        <span className="shift-badge" title="Ended automatically after midnight">
-                          auto-ended
-                        </span>
-                      )}
-                      {s.auto && (
-                        <span className="shift-badge" title="Started from the lab check-in">
-                          {s.auto === 'after' ? 'after school' : 'lunch'}
-                        </span>
-                      )}
-                      {isManager && badgeOf(s) && <span className="shift-badge loc">{badgeOf(s)}</span>}
-                      {pendingFor.has(s.id) && <span className="shift-badge wait">waiting for approval</span>}
-                      {s.editedAt && (
-                        <span className="muted tiny shift-edited">
-                          edited by {firstName(rename(s.editedBy || ''))}{' '}
-                          {toISO(new Date(s.editedAt)) === toISO(new Date(now))
-                            ? `at ${clock(s.editedAt)}`
-                            : `· ${dayLabel(toISO(new Date(s.editedAt)))}`}
-                        </span>
-                      )}
-                    </div>
-                    {s.note && <p className="shift-note">{s.note}</p>}
-                    {(s.taskIds || []).some((id) => tasksById.has(id)) && (
-                      <div className="shift-task-links">
-                        {s.taskIds
-                          .filter((id) => tasksById.has(id))
-                          .map((id) => (
-                            <button key={id} className="link-btn small" onClick={() => onOpenTask(id)}>
-                              {tasksById.get(id).title}
-                            </button>
-                          ))}
-                      </div>
-                    )}
-                  </div>
-                  <b className="shift-hours">{hoursText(lengthOf(s, now))}</b>
-                  {/* Rows you can't edit keep the Edit spot empty, so the hours line up. */}
-                  {canEdit ? (
-                    <button className="link-btn small shift-edit" onClick={() => setDialog({ shift: s })}>
-                      Edit
-                    </button>
-                  ) : (
-                    anyEdit && <span className="shift-edit" aria-hidden="true" />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="muted small">No shifts here yet.</p>
-        )}
-        {log.length > moreLog && (
-          <button className="link-btn small" onClick={() => setMoreLog(moreLog + 40)}>
-            Show more
-          </button>
-        )}
+        <ShiftLogList {...{ log, period, setPeriod, who, setWho, sub, setSub, moreLog, setMoreLog, roster, isManager, me, now, rename, badgeOf, pendingFor, tasksById, onOpenTask }} onEdit={(shift) => setDialog({ shift })} />
       </section>
 
       {isManager && <ShiftChanges edits={edits} rename={rename} />}
@@ -1579,76 +2189,7 @@ export default function ShiftsView({
           </span>
         </label>
       )}
-      {dialog === 'labspot' && four && <LabSpotDialog locCheck={locCheck} call={api.labLocation} onClose={() => setDialog(null)} />}
-
-      {dialog === 'clockin' && (
-        <ClockInDialog
-          roster={roster}
-          onShift={onShift}
-          onClose={() => setDialog(null)}
-          onDone={async (people) => {
-            await api.startShifts(people, Date.now());
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog === 'notebook' && (
-        <NotebookExport
-          api={api}
-          actor={actor}
-          roster={roster}
-          shifts={all}
-          tasks={tasks || []}
-          milestones={milestones}
-          rename={rename}
-          onClose={() => setDialog(null)}
-        />
-      )}
-      {dialog === 'checkin' && (
-        <CheckinDialog
-          schedule={checkinSchedule}
-          autoTimes={autoTimes}
-          onClose={() => setDialog(null)}
-          onTimes={four ? (times) => api.saveSettings({ autoShiftTimes: times }) : null}
-          onDone={async (data) => {
-            await api.addCheckin(data);
-            setDialog(null);
-          }}
-          onSchedule={async (sched) => {
-            await api.saveSettings({ checkinSchedule: { ...sched, by: actor.name } });
-            // Times off changed in the dialog reach a check-in already asked that day.
-            await applyOff(api, checkins, offChanges(checkinSchedule?.on ? checkinSchedule.off : {}, sched.off));
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog === 'plan' && (
-        <PlanDialog
-          onClose={() => setDialog(null)}
-          onDone={async (list) => {
-            await api.addShiftPlans(list);
-            setDialog(null);
-          }}
-        />
-      )}
-      {dialog?.shift && (
-        <ShiftDialog
-          shift={dialog.shift}
-          roster={roster}
-          tasks={tasks || []}
-          isManager={isManager}
-          me={me}
-          rename={rename}
-          pending={!isManager && pendingFor.get(dialog.shift.id)}
-          history={isManager && dialog.shift.id ? editsFor(dialog.shift.id) : []}
-          onClose={() => setDialog(null)}
-          onSave={(patch, how) => save(dialog.shift, patch, how)}
-          onDelete={() => remove(dialog.shift)}
-          onTakeBack={async () => {
-            if (await api.cancelShiftRequest(pendingFor.get(dialog.shift.id).id)) setDialog(null);
-          }}
-        />
-      )}
+      {dialogs}
     </main>
   );
 }

@@ -1,0 +1,57 @@
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from './icons.jsx';
+
+// 4.0: a "⋯" button with a small menu of actions (Shifts' Manage menu, and
+// End, Edit or Delete tucked into a row). A tap outside or Escape closes it.
+// items: [{ label, icon?, run, danger? }] (falsy entries are skipped).
+export function RowMenu({ items, label = 'More', text = '', className = '' }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const list = (items || []).filter(Boolean);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => !box.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  if (!list.length) return null;
+  return (
+    <span className={`row-menu ${className}`} ref={box}>
+      <button
+        type="button"
+        className={text ? 'btn row-menu-btn has-text' : 'icon-btn row-menu-btn'}
+        aria-label={text ? undefined : label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="more" size={18} />
+        {text ? <span>{text}</span> : null}
+      </button>
+      {open && (
+        <span className="row-menu-pop" role="menu" aria-label={text || label}>
+          {list.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              className={it.danger ? 'danger' : ''}
+              onClick={() => {
+                setOpen(false);
+                it.run();
+              }}
+            >
+              {it.icon ? <Icon name={it.icon} size={17} /> : null}
+              <span>{it.label}</span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}

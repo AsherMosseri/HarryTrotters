@@ -2533,9 +2533,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   };
 
   const startMyShift = useCallback(
-    async (extra = {}) => {
+    // at: when it started (4.0's "Started earlier?" on Shifts), else now.
+    async (extra = {}, at = Date.now()) => {
       if (liveMyShift.current) return setShiftPanel(true);
-      await api.startShifts([actor.name], Date.now(), extra);
+      await api.startShifts([actor.name], at, extra);
       setToast({
         text: 'Shift started',
         action: { label: 'Undo', run: () => liveMyShift.current && api.deleteShift(liveMyShift.current.id) },
@@ -4234,6 +4235,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     rename={rename}
                     onStartMine={startMyShift}
                     onOpenMine={() => setShiftPanel(true)}
+                    // 4.0's End on the shift card: the lab log first (it ends the shift when saved), like the header pill.
+                    onEndMine={
+                      !myShift
+                        ? null
+                        : controls.labLog === 'off'
+                          ? () => api.updateShift(myShift.id, { end: Date.now() })
+                          : () => setLabLog({ mode: 'end', day: dayOf(myShift.start), person: actor.name, shift: myShift })
+                    }
                     onOpenTask={setOpenId}
                     checkins={upcomingCheckins}
                     inactive={inactive}
