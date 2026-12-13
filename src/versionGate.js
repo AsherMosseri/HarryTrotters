@@ -35,6 +35,10 @@ export function newSince(log = [], seen, four = false) {
   if (!seen) return list.slice(0, 1);
   return list.filter((v) => cmpVersion(v.version, seen) > 0);
 }
+// What was seen, but never past the newest version this person can see
+// (top): someone who saw 3.13 to 3.15 while they were public, before the 4.0
+// gate, still gets What's new for the next public release.
+export const seenFor = (seen, top) => (seen && top && cmpVersion(seen, top) > 0 ? top : seen);
 // Is `top` newer than what was seen (so "seen" should move up to it)?
 export const isNewer = (top, seen) => !seen || cmpVersion(top, seen) > 0;
 

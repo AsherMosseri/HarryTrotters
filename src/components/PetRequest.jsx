@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
-import { SPECIES } from '../../functions/shared/pets.js';
+import { SPECIES, speciesFor as adoptable } from '../../functions/shared/pets.js';
+import { useV4 } from '../controls.js';
 import { firstName } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
 
@@ -26,13 +27,14 @@ export const animalKey = (s) =>
 const animalOf = (r) => (String(r.text || '').startsWith(PET_PREFIX) ? String(r.text).slice(PET_PREFIX.length).split('\n')[0] : null);
 
 // Is this animal already a species here? "monkey" is the Proboscis monkey.
-export function speciesFor(animal) {
+// list: the species this person can adopt (the 4.0 ones only with 4.0).
+export function speciesFor(animal, list = SPECIES) {
   const k = animalKey(animal);
   if (!k) return null;
   const words = k.split(' ');
   return (
-    SPECIES.find((s) => animalKey(s.id) === k || animalKey(s.name) === k || (s.also || []).some((w) => animalKey(w) === k)) ||
-    SPECIES.find((s) => {
+    list.find((s) => animalKey(s.id) === k || animalKey(s.name) === k || (s.also || []).some((w) => animalKey(w) === k)) ||
+    list.find((s) => {
       const sw = animalKey(s.name).split(' ');
       return words.every((w) => sw.includes(w));
     }) ||
@@ -69,7 +71,8 @@ export function RequestPetDialog({ ctx, onClose, initial = '' }) {
   const [done, setDone] = useState('');
   const [error, setError] = useState('');
   const name = animal.trim();
-  const species = speciesFor(name);
+  const four = useV4();
+  const species = speciesFor(name, adoptable(four));
   const dup = askedFor(ctx.requests, name);
   const voted = !!dup && !!dup.votes?.[ctx.me];
   const send = async () => {

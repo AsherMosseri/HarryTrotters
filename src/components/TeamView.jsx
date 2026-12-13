@@ -541,7 +541,8 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
             const data = { ...form, addedAt: p.isNew ? Date.now() : p.addedAt };
             if (!data.addedAt) delete data.addedAt;
             if (p.isNew || data.name === p.name) await api.saveRole(data);
-            else await api.renamePerson(p.name, data.name, data);
+            // A rename the server refused (its note shows): nothing else changes.
+            else if (!(await api.renamePerson(p.name, data.name, data))) return;
             if (mode !== null) await api.setActiveMode(data.name, mode);
           }}
         />

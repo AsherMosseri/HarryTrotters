@@ -14,6 +14,7 @@
 // scripts/test-offline.mjs checks these lists against firebaseStore.js.
 export const SERVER_CALLS = [
   'account',
+  'renamePerson',
   'petEvent',
   'market',
   'claimBingo',

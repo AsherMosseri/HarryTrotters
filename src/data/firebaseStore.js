@@ -297,6 +297,10 @@ async function deleteMessageFiles(msg) {
   if (msg.gif?.path) await deleteObject(fileRef(storage, msg.gif.path)).catch(() => {});
 }
 
+// Who uploaded a file (this device's sign-in): kept on the file, so the
+// uploader can delete it later (storage.rules; team management can always).
+const uploadedBy = () => ({ customMetadata: { uid: auth.currentUser?.uid || '' } });
+
 // Uploads a full-size and thumbnail JPEG under folder/; returns where they live.
 async function uploadPhoto(folder, { full, thumb }) {
   const id = itemId();
@@ -307,7 +311,7 @@ async function uploadPhoto(folder, { full, thumb }) {
       [`${base}-thumb.jpg`, thumb],
     ].map(async ([path, blob]) => {
       const r = fileRef(storage, path);
-      await uploadBytes(r, blob, { contentType: 'image/jpeg' });
+      await uploadBytes(r, blob, { contentType: 'image/jpeg', ...uploadedBy() });
       return getDownloadURL(r);
     }),
   );
@@ -318,7 +322,9 @@ async function deletePhotoFiles(photo) {
   await Promise.all(
     [`${photo.path}.jpg`, `${photo.path}-thumb.jpg`].map((p) =>
       deleteObject(fileRef(storage, p)).catch((e) => {
-        if (e.code !== 'storage/object-not-found') throw e;
+        // Not there, or someone else's upload (only its uploader and team
+        // management delete it): the post or task goes anyway.
+        if (e.code !== 'storage/object-not-found' && e.code !== 'storage/unauthorized') throw e;
       }),
     ),
   );
@@ -635,32 +641,15 @@ export const firebaseStore = {
     return setDoc(doc(rolesCol, id), { ...data, updatedAt: serverTimestamp(), updatedBy: actor.name });
   },
 
-  mergeRenames(map) {
-    return setDoc(namesDoc, { renames: map }, { merge: true });
-  },
-
   subscribeNames(cb, onError) {
     return onSnapshot(namesDoc, (snap) => cb((snap.exists() && snap.data().renames) || {}), onError);
   },
 
-  // One batch: record the rename, fix assignees and milestone owners, and move
-  // the person's org-chart entry to the new name.
-  async renamePerson(oldName, newName, { renames, tasks, milestones, role, dms = [] }, actor) {
-    const swap = (list) => list.map((n) => (n === oldName ? newName : n));
-    const batch = writeBatch(db);
-    for (const d of dms) batch.update(doc(dmsCol, d.id), { people: swap(d.people) });
-    batch.set(namesDoc, { renames, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
-    for (const t of tasks) batch.update(doc(tasksCol, t.id), { assignees: swap(t.assignees) });
-    for (const m of milestones) batch.update(doc(milestonesCol, m.id), { owners: swap(m.owners) });
-    batch.delete(doc(rolesCol, personId(oldName)));
-    batch.set(doc(rolesCol, personId(newName)), {
-      ...role,
-      name: newName,
-      removed: false,
-      updatedAt: serverTimestamp(),
-      updatedBy: actor.name,
-    });
-    await batch.commit();
+  // Renames go through the server (functions/renames.js): it checks the new
+  // name (not a manager's, Asher's or anyone else's), records it, and moves
+  // the person's tasks, milestones, DMs and org-chart entry. { ok } or { error }.
+  async renamePerson(oldName, newName, role) {
+    return (await callable('renamePerson')({ from: oldName, to: newName, role })).data;
   },
 
   subscribeSettings(cb, onError) {
@@ -1473,7 +1462,7 @@ export const firebaseStore = {
   async uploadChatGif(conv, file) {
     const path = `${convFolder(conv)}/${itemId()}.gif`;
     const r = fileRef(storage, path);
-    await uploadBytes(r, file, { contentType: 'image/gif' });
+    await uploadBytes(r, file, { contentType: 'image/gif', ...uploadedBy() });
     return { path, url: await getDownloadURL(r) };
   },
 
@@ -1531,7 +1520,7 @@ export const firebaseStore = {
     const safe = file.name.replace(/[^\w.\- ]+/g, '_').slice(-80) || 'file';
     const path = `files/${conv.replace(':', '-')}/${itemId()}-${safe}`;
     const r = fileRef(storage, path);
-    const task = uploadBytesResumable(r, file, { contentType: file.type || 'application/octet-stream' });
+    const task = uploadBytesResumable(r, file, { contentType: file.type || 'application/octet-stream', ...uploadedBy() });
     await new Promise((resolve, reject) =>
       task.on('state_changed', (s) => onProgress?.(s.bytesTransferred / s.totalBytes), reject, resolve),
     );

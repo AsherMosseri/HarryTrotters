@@ -2945,6 +2945,8 @@ async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
     if (t.status === 'done')
       tx.set(db.collection(`channels/${ARCADE}/messages`).doc(), {
         text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`,
+        // Tournaments came with 4.0: the app hides this without it.
+        four: true,
         by: 'Trotbot',
         byUid: 'trotbot',
         bot: true,

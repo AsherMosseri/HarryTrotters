@@ -305,7 +305,7 @@ export default function ChatView({
   const taskById = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t])), [tasks]);
   const emojiMap = useMemo(() => new Map(teamEmoji.map((e) => [e.name, e.url])), [teamEmoji]);
   // Messages with nothing left to show once Controls switch things off.
-  const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat, four)), [all, feat, four]);
+  const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat, four, actor.name)), [all, feat, four, actor.name]);
   const myRoles = people?.infoOf(actor.name)?.subteams || [];
   const ctx = useMemo(
     () => ({

@@ -13,7 +13,7 @@ import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklist
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import * as CL from '../../functions/shared/checklists.js';
-import { REQUESTS_TO } from '../config.js';
+import { RENAMED, REQUESTS_TO } from '../config.js';
 import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
@@ -50,7 +50,7 @@ import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
 import { JAM_GEN, jamMax } from '../../functions/shared/petjam.js';
 import { BEAT_GEN, beatMax } from '../../functions/shared/beatGames.js';
-import { ROSTER, SUBTEAMS, cleanName, nameKey, sameName } from '../../functions/shared/team.js';
+import { ROSTER, SUBTEAMS, cleanName, nameKey, renameCheck, sameName } from '../../functions/shared/team.js';
 import * as chan from '../../functions/shared/channels.js';
 import { checkPicks, myPicks, personOptionId, usesVoteButton } from '../../functions/shared/polls.js';
 import { demoLife } from './demoLife.js';
@@ -2004,7 +2004,7 @@ function tourneyTick(id, now, ctx) {
   const over = t.status === 'done' || t.status === 'cancelled';
   putCard(id, { cmd: { ...c, game: t, status: t.status }, ...(over && { pinned: false }) });
   if (t.status === 'done')
-    addArcade({ id: uid(), text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [t.winner, t.second].filter(Boolean), taskIds: [], replyTo: null, reactions: {} });
+    addArcade({ id: uid(), text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`, four: true, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [t.winner, t.second].filter(Boolean), taskIds: [], replyTo: null, reactions: {} });
   for (const [cid, game] of made) driveMatch(cid, game, ctx);
   if (t.status === 'signup') tickAt(id, t.signupEnds, ctx);
 }
@@ -2445,26 +2445,33 @@ export const demoStore = {
     commit();
   },
 
-  async mergeRenames(map) {
-    state.renames = { ...(state.renames || {}), ...map };
-    commit();
-  },
   subscribeNames(cb) {
     return listen(() => cb({ ...(state.renames || {}) }));
   },
-  async renamePerson(oldName, newName, { renames, tasks, milestones, role }, actor) {
-    const swap = (list) => list.map((n) => (n === oldName ? newName : n));
-    state.dms = (state.dms || []).map((d) => ({ ...d, people: swap(d.people) }));
-    const taskIds = new Set(tasks.map((t) => t.id));
-    const msIds = new Set(milestones.map((m) => m.id));
-    state.renames = { ...(state.renames || {}), ...renames };
-    state.tasks = state.tasks.map((t) => (taskIds.has(t.id) ? { ...t, assignees: swap(t.assignees) } : t));
-    state.milestones = state.milestones.map((m) => (msIds.has(m.id) ? { ...m, owners: swap(m.owners) } : m));
+  // Like the server's renamePerson (functions/renames.js): the same checks
+  // (shared/team.js renameCheck), then tasks, milestones, DMs and the role follow.
+  async renamePerson(oldName, newName, role, actor) {
+    const renames = { ...RENAMED, ...(state.renames || {}) };
+    const rename = (n) => {
+      let x = n;
+      for (let i = 0; i < 10 && renames[x] && renames[x] !== x; i++) x = renames[x];
+      return x;
+    };
+    const r = renameCheck({ from: oldName, to: newName, names: demoNames().map(rename), renames, rename });
+    if (r.error) return { error: r.error };
+    const swap = (list) => (list || []).map((n) => (n === r.from ? r.to : n));
+    state.dms = (state.dms || []).map((d) => (d.people?.includes(r.from) ? { ...d, people: swap(d.people) } : d));
+    state.renames = r.renames;
+    state.tasks = state.tasks.map((t) => (t.assignees?.includes(r.from) ? { ...t, assignees: swap(t.assignees) } : t));
+    state.milestones = state.milestones.map((m) => (m.owners?.includes(r.from) ? { ...m, owners: swap(m.owners) } : m));
+    const { name: _n, removed: _r, updatedAt: _u, updatedBy: _b, ...rest } = role || {};
+    const old = (state.roles || []).find((x) => x.id === personId(r.from)) || {};
     state.roles = [
-      ...(state.roles || []).filter((r) => r.id !== personId(oldName) && r.id !== personId(newName)),
-      { id: personId(newName), ...role, name: newName, removed: false, updatedBy: actor.name },
+      ...(state.roles || []).filter((x) => x.id !== personId(r.from) && x.id !== personId(r.to)),
+      { ...old, ...rest, id: personId(r.to), name: r.to, removed: false, updatedBy: actor.name },
     ];
     commit();
+    return { ok: true, from: r.from, to: r.to };
   },
 
   subscribeSettings(cb) {

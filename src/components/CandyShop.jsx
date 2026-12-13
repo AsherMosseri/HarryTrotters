@@ -34,7 +34,6 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
   const [editing, setEditing] = useState(null);
   const items = candyShelf(market.perks).filter((p) => isOwner || p.active !== false);
   const owed = candyOwed(market.purchases);
-  const mine = market.purchases.filter((p) => p.candy && p.person === actor.name).sort((a, b) => b.at - a.at).slice(0, 20);
   const run = async (fn, data) => {
     const r = await market.run(fn, data);
     if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
@@ -162,35 +161,50 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
           <p className="muted">No candy for sale right now.</p>
         )}
       </section>
-      {mine.length > 0 && (
-        <section className="mk-sec">
-          <div className="sec-head">
-            <h2>Your candy</h2>
-          </div>
-          <ul className="mk-list">
-            {mine.map((p) => (
-              <li key={p.id} className="mk-row">
-                <span className="grow">
-                  <b>
-                    {p.emoji} {p.name}
-                  </b>
-                  <span className="muted tiny">
-                    <CoinNum n={p.price} className="mono" /> coins · {dayClock(p.at)}
-                  </span>
-                </span>
-                {chip(p.status)}
-                {p.status === 'waiting' && (
-                  <button className="btn small" onClick={() => run('buy', { action: 'candyGot', id: p.id })}>
-                    I got it
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <YourCandy actor={actor} onToast={onToast} />
       {editing && <CandyEditor item={editing} onClose={() => setEditing(null)} onToast={onToast} />}
     </>
+  );
+}
+
+// Your own candy orders, and I got it on one still waiting. Also on the Perks
+// shelf for someone without 4.0 (the Candy shelf came with it): orders from
+// before it was held back stay theirs to see.
+export function YourCandy({ actor, onToast }) {
+  const market = useMarket();
+  const mine = market.purchases.filter((p) => p.candy && p.person === actor.name).sort((a, b) => b.at - a.at).slice(0, 20);
+  const run = async (fn, data) => {
+    const r = await market.run(fn, data);
+    if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+    return r;
+  };
+  if (!mine.length) return null;
+  return (
+    <section className="mk-sec">
+      <div className="sec-head">
+        <h2>Your candy</h2>
+      </div>
+      <ul className="mk-list">
+        {mine.map((p) => (
+          <li key={p.id} className="mk-row">
+            <span className="grow">
+              <b>
+                {p.emoji} {p.name}
+              </b>
+              <span className="muted tiny">
+                <CoinNum n={p.price} className="mono" /> coins · {dayClock(p.at)}
+              </span>
+            </span>
+            {chip(p.status)}
+            {p.status === 'waiting' && (
+              <button className="btn small" onClick={() => run('buy', { action: 'candyGot', id: p.id })}>
+                I got it
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

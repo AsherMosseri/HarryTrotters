@@ -141,7 +141,9 @@ export function commandCfgFor(cfg = {}, controls, { loansOn = true } = {}) {
       (c.name === 'jackpot' && !controls.isOn('jackpot')) ||
       (c.name === 'battle' ? !controls.isOn('petBattles') : COIN_GROUPS.includes(c.group) && !controls.isOn('coins')),
   ).map((c) => c.name);
-  const out = extra.length ? { ...cfg, off: [...new Set([...(cfg.off || []), ...extra])] } : cfg;
+  // Still off (hidden from the / menu and /help); soon: why, for blocked().
+  const soon = controls.v4 ? [] : V4_COMMANDS;
+  const out = extra.length ? { ...cfg, off: [...new Set([...(cfg.off || []), ...extra])], ...(soon.length && { soon }) } : cfg;
   if (loansOn || (out.off || []).includes('loan')) return out;
   return { ...out, off: [...(out.off || []), 'loan'], loansOff: true };
 }

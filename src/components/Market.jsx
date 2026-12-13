@@ -23,7 +23,7 @@ import { PetsShelf } from './PetFamily.jsx';
 import { Icon } from './shell/icons.jsx';
 import ServerButton from './ServerButton.jsx';
 import { useNeedsConnection } from '../connection.js';
-import { CandyShelf, candyOwed } from './CandyShop.jsx';
+import { CandyShelf, YourCandy, candyOwed } from './CandyShop.jsx';
 import { useV4 } from '../controls.js';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
@@ -110,6 +110,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
       {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} onArcadeChat={onOpenArcade} />}
       {shelf === 'candy' && <CandyShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'perks' && <PerksShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
+      {shelf === 'perks' && !four && <YourCandy actor={actor} onToast={onToast} />}
       {shelf === 'extras' && <ExtrasShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'games' && <GamesShelf actor={actor} balance={balance} onToast={onToast} onPlay={onPlay} />}
     </main>

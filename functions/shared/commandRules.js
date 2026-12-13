@@ -43,7 +43,10 @@ export const whereFor = (group, cfg) => {
 export const isOff = (name, cfg) => !ALWAYS_ON.includes(name) && (cfg?.off || []).includes(name);
 
 // Why /name can't run in conv (a note for the person), or null if it can.
+// cfg.soon: commands that came with 4.0, for someone without it yet (the
+// app's commandCfgFor): "Coming soon.", the same as the server says.
 export function blocked(name, group, conv, cfg) {
+  if ((cfg?.soon || []).includes(name)) return { title: 'Coming soon.', body: '' };
   if (isOff(name, cfg)) return { title: `/${name} is turned off`, body: 'It’s off for now. Type / to see what’s on.' };
   const coins = arcadeOnly(name, conv) || (COIN_GROUPS.includes(group) && conv !== ARCADE ? { ...ARCADE_NOTE } : null);
   if (coins) return coins;

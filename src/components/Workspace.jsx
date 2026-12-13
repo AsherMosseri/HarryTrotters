@@ -73,7 +73,7 @@ import { endFor } from '../../functions/shared/autoshift.js';
 import { LabCheckLine, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION } from '../changelog.js';
-import { isNewer, newSince, setHas4, visibleLog } from '../versionGate.js';
+import { isNewer, newSince, seenFor, setHas4, visibleLog } from '../versionGate.js';
 import { setDraft } from '../drafts.js';
 import Inbox from './Inbox.jsx';
 import {
@@ -711,10 +711,16 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // 4.0 in the version log (versionGate.js): what's new, the log and the
   // Update now prompt skip it until it's on for you.
   const four = controls.v4 === true;
-  useEffect(() => setHas4(four), [four]);
+  // Off again when this person's workspace goes (signing out on a shared device).
+  useEffect(() => {
+    setHas4(four);
+    return () => setHas4(false);
+  }, [four]);
   const myLog = useMemo(() => visibleLog(CHANGELOG, four), [four]);
   const top = myLog[0]?.version || VERSION;
   const first30 = top.startsWith('3.0') && !seenLog30;
+  // Seen, but never past the newest version this person can see (versionGate.js).
+  const seen = seenFor(seenVersion, top);
   useEffect(() => {
     if (!welcomed && isNewer(top, seenVersion)) setSeenVersion(top);
   }, [welcomed, seenVersion, setSeenVersion, top]);
@@ -723,11 +729,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     : first30
       ? myLog.filter((v) => v.version === '3.0' || v.version === top)
       : (() => {
-          const list = newSince(CHANGELOG, seenVersion, four);
+          const list = newSince(CHANGELOG, seen, four);
           return list.length ? list : null;
         })();
   const seenNew = () => {
-    if (isNewer(top, seenVersion)) setSeenVersion(top);
+    if (isNewer(top, seen)) setSeenVersion(top);
     setSeenLog30(true);
   };
   // Tabs: Asher turns tabs off for everyone else (controls.tabsOff, and the
@@ -1397,14 +1403,6 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     [profiles, actor.name],
   );
 
-  // The rules recognize renamed people through settings/names, so make sure
-  // the renames built into config.js are there too.
-  useEffect(() => {
-    if (!actor.admin || store.mode === 'demo') return;
-    const missing = Object.entries(RENAMED).filter(([from]) => !(from in (renames || {})));
-    if (missing.length) store.mergeRenames(Object.fromEntries(missing)).catch((e) => console.warn('renames', e));
-  }, [actor.admin, renames, store]);
-
   // Unread chat: other people's messages newer than what you've read (on any
   // device). On first use everything already there counts as read.
   useEffect(() => {
@@ -1477,13 +1475,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Lets api.create see the current filters without rebuilding api on every change.
   const filterState = useRef();
   filterState.current = { filters, view, taskView };
-  const tasksRef = useRef(allTasks);
-  tasksRef.current = allTasks;
-  const dmsRef = useRef(dmDocs);
-  dmsRef.current = dmDocs;
   const typingSent = useRef(0);
-  const milestonesRef = useRef(milestones);
-  milestonesRef.current = milestones;
 
   // Store calls wrapped with the signed-in person and error reporting.
   // What slash commands look up (commands.js): filled in further down, once
@@ -1569,23 +1561,17 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           return false;
         }
       },
-      renamePerson: (oldName, newName, role) => {
-        // Point earlier names for this person at the new one too.
-        const updated = Object.fromEntries(Object.entries(renames).map(([from, to]) => [from, to === oldName ? newName : to]));
-        return store
-          .renamePerson(
-            oldName,
-            newName,
-            {
-              renames: { ...updated, [oldName]: newName },
-              tasks: (tasksRef.current || []).filter((t) => t.assignees?.includes(oldName)),
-              milestones: milestonesRef.current.filter((m) => m.owners?.includes(oldName)),
-              role,
-              dms: dmsRef.current.filter((d) => d.people?.includes(oldName)),
-            },
-            actor,
-          )
-          .catch(fail);
+      // Through the server (it refuses a manager's name, Asher's, or anyone
+      // else's); true when it went through.
+      renamePerson: async (oldName, newName, role) => {
+        try {
+          const r = await store.renamePerson(oldName, newName, role, actor);
+          if (r?.error) throw new Error(r.error);
+          return true;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
       },
       saveSettings: (patch) => store.saveSettings(patch, actor).catch(fail),
       saveAdSettings: (cfg) => store.saveAdSettings(JSON.parse(JSON.stringify(cfg)), actor).catch(fail),

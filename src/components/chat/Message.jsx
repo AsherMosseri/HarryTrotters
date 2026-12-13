@@ -11,6 +11,7 @@ import { isCoinCommand, useControls } from '../../controls.js';
 import { myPicks, pollTally, sentByMe } from '../../people.js';
 import { hidesResults, hidesVoters, optionLabel, pickBounds, pickRule, pollHeadline, usesVoteButton, writeCounts } from '../../../functions/shared/polls.js';
 import { nameKey } from '../../../functions/shared/team.js';
+import { v4Message } from '../../../functions/shared/v4.js';
 import { useMarket } from '../../market.js';
 import { glows } from '../../../functions/shared/market.js';
 import { PetBadge } from '../Pet.jsx';
@@ -74,11 +75,15 @@ function FloatingPicker({ anchor, onClose, children }) {
 
 // Whether a message still has something to show with some features switched
 // off (Controls): a GIF-only message disappears when GIFs are off.
-// four: 4.0 is on for the viewer (the daily jackpot's cards and draws came with
-// it, and follow their own switch too).
-export function messageShows(m, feat, four = true) {
+// four: 4.0 is on for the viewer. What came with it (the daily jackpot, the
+// board games and Parts Empire, tournaments, big-win posts) is hidden without
+// it, even when the owner tries them out before the launch. me: the viewer;
+// a jackpot card about them (their own tickets, or their win or refund from
+// before 4.0 was held back) still shows.
+export function messageShows(m, feat, four = true, me = '') {
   if (m.cmd?.name === 'battle') return feat('petBattles');
-  if (m.cmd?.name === 'jackpot' && (!four || !feat('jackpot'))) return false;
+  if (m.cmd?.name === 'jackpot' && !feat('jackpot')) return false;
+  if (!four && v4Message(m, me)) return false;
   if (m.cmd && isCoinCommand(m.cmd.name)) return feat('coins');
   if (m.deleted || m.cmd || (m.text && !m.poll)) return true;
   return !!(
