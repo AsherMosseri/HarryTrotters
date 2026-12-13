@@ -49,6 +49,22 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '3.12.1',
+    date: '2026-12-13',
+    title: 'Fixes and smoother taps',
+    items: [
+      'Match times you type at an event use the event’s time zone, and the pit screen shows times the same way.',
+      'If a chat message or edit doesn’t go through, your text stays in the box.',
+      'Escape closes only the top thing, like a picker inside Edit profile or a question over a photo.',
+      'Several people can tick steps on the same task at once without undoing each other, and each task opens with an empty comment box.',
+      'Pet game results that didn’t send are sent again when you’re back online, XP included.',
+      'Sharing a lab iPad? Your drafts and unread markers are now your own.',
+      'Small buttons like Cancel reply and Remove photo are easier to tap.',
+      'Closing the emoji picker in Edit profile no longer closes the whole editor.',
+      'Clearer words: “clocked in”, “Decline”, “canceled”, and the right app name in the iPhone notification tip.',
+    ],
+  },
+  {
     version: '3.12.0',
     date: '2026-12-12',
     title: 'Pet XP and display names',
@@ -834,7 +850,7 @@ export const CHANGELOG = [
     date: '2026-10-28',
     title: 'Swipe to close',
     items: [
-      'On a phone, the grey bar at the top of the You, More, and Filters sheets works now: swipe it down (or tap it) to close the sheet. When the sheet is scrolled to the top, pulling down anywhere on it closes it too.',
+      'On a phone, the gray bar at the top of the You, More, and Filters sheets works now: swipe it down (or tap it) to close the sheet. When the sheet is scrolled to the top, pulling down anywhere on it closes it too.',
     ],
   },
   {
