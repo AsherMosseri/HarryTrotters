@@ -127,6 +127,10 @@ eq(T.planScroll(20, 80, band), -80, 'above (under a header): scrolls back');
 eq(T.planScroll(600, 1200, band), 500, 'taller than the band: its top at the top');
 eq(T.planScroll(600, 700, band, { back: 0, fwd: 50 }), 50, 'never past the end of the page');
 eq(T.planScroll(20, 80, band, { back: 30, fwd: 0 }), -30, 'never past the top');
+eq(T.planScroll(200, 300, band, undefined, { center: true }), -50, 'centered: its middle at the band’s middle, even when it was already inside');
+eq(T.planScroll(600, 700, band, undefined, { center: true }), 350, 'centered: from below');
+eq(T.planScroll(600, 1200, band, undefined, { center: true }), 500, 'centered, but taller than the band: its top at the top');
+eq(T.planScroll(200, 300, band, { back: 10, fwd: 0 }, { center: true }), -10, 'centered as far as the page can scroll');
 eq(T.spreadScroll(120, [{ back: 0, fwd: 50 }, { back: 0, fwd: 500 }]), [50, 70], 'the inner box first, the rest to the outer one');
 eq(T.spreadScroll(-40, [{ back: 100, fwd: 0 }]), [-40], 'back up');
 // A phone: Today's goals below the fold, a 70 px header, a card docked at the bottom.
@@ -136,6 +140,13 @@ eq(goals.fits, true, 'phone: the goals card fits above the docked card');
 eq(goals.place.dock, 'bottom', 'phone: card at the bottom');
 eq(goals.rect.top >= 138 && goals.rect.top + goals.rect.height <= 664 - 12 - 170 - 12, true, 'phone: below the header with room, above the card');
 eq(goals.scrollY[0] > 0, true, 'phone: by scrolling the page down');
+eq(Math.abs(goals.rect.top + goals.rect.height / 2 - (138 + (664 - 12 - 170 - 12)) / 2) <= 1, true, 'phone: centered between the header and the card');
+// Already on screen but hugging the header: it moves to the middle too.
+const hug = T.planStep({ rect: { top: 132, left: 10, width: 370, height: 60 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { y: [{ back: 500, fwd: 500 }] }, phone: true });
+eq(hug.rect.top > 200 && hug.scrollY[0] < 0, true, 'phone: a target right under the header is brought down to the middle');
+// At the very top of a page (nothing to scroll back): it stays, with air.
+const topOfPage = T.planStep({ rect: { top: 140, left: 10, width: 370, height: 60 }, card: { w: 366, h: 170 }, screen: ph, area: { top: 130, left: 0, right: 390, bottom: 605 }, rooms: { y: [{ back: 0, fwd: 500 }] }, phone: true });
+eq([topOfPage.scrollY[0], topOfPage.fits], [0, true], 'phone: at the top of a page it stays where it is');
 // Under a sticky header (the area starts below it): it's scrolled back out from under.
 const under = T.planStep({ rect: { top: 140, left: 10, width: 200, height: 40 }, card: { w: 340, h: 180 }, screen: { w: 820, h: 1180 }, area: { top: 200, left: 0, right: 820, bottom: 1180 }, rooms: { y: [{ back: 500, fwd: 500 }] } });
 eq(under.rect.top >= 208, true, 'under a sticky bar: moved below it, with air');

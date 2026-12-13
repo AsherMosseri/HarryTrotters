@@ -13,6 +13,12 @@
 //     [--browser webkit]   iPhone 14/15 and iPad on WebKit (PLAYWRIGHT_BROWSERS_PATH
 //                          pointing at a folder with Playwright's webkit in it)
 //     [--video /folder]    also records the whole tour on a phone, once
+//     [--stress]           like a real team's phone: hundreds of shifts, shift
+//                          changes and chat messages (put into the demo's saved
+//                          data here, never into the demo itself), a cold cache,
+//                          and on Chromium the CPU slowed (--cpu, 4× by default)
+//                          and the network at Fast 3G. Every step must be resting
+//                          within 3 s of the tap.
 import { createRequire } from 'module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -28,6 +34,10 @@ const OUT = opt('out', '/tmp/tour-shots');
 const ONLY = opt('only', '');
 const ENGINE = opt('browser', 'chromium');
 const VIDEO = opt('video', '');
+const STRESS = argv.includes('--stress');
+const CPU = Number(opt('cpu', 4));
+const MAX_STEP_MS = 3000;
+const LATE_AT = 'Today’s goals';
 mkdirSync(OUT, { recursive: true });
 
 const IPAD = { viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true };
@@ -46,7 +56,62 @@ const RUNS = (
         { name: 'ipad-dark', device: IPAD, scheme: 'dark' },
         { name: 'phone-reduced', device: devices['iPhone 13'], scheme: 'light', phone: true, reducedMotion: 'reduce' },
       ]
-).filter((r) => !ONLY || ONLY.split(',').includes(r.name));
+)
+  .filter((r) => !STRESS || ['phone-dark', 'ipad-light', 'wk-iphone15-dark', 'wk-ipad-light'].includes(r.name))
+  .filter((r) => !ONLY || ONLY.split(',').includes(r.name));
+
+// A real team's worth of data in the demo's saved state (run in the page).
+function stressData(now) {
+  const KEY = 'ftc32313-demo-v13';
+  const s = JSON.parse(localStorage.getItem(KEY));
+  const names = ['Cooper Mlezcko', 'Jackson Lucks', 'Asher Mosseri', 'Sebastian Tolbert', 'Sophia Bermudez', 'Michael Meidan', 'Katarina Jurasic', 'Shrey Kumar', 'Matthew Kuehl', 'Ira Kumar'];
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const id = () => Math.floor(rnd() * 1e12).toString(36);
+  const H = 3600000;
+  const D = 24 * H;
+  const subs = ['Mechanical', 'Programming', 'Electrical', 'CAD', 'Assembly', ''];
+  const shifts = [];
+  for (let d = 1; d <= 120; d++)
+    for (let i = 0, n = 3 + Math.floor(rnd() * 4); i < n; i++) {
+      const start = Math.round(now - d * D + (12 + rnd() * 5) * H);
+      const end = Math.round(start + (0.5 + rnd() * 3.5) * H);
+      const person = pick(names);
+      shifts.push({ id: id(), person, start, end, note: rnd() < 0.3 ? 'Worked on the intake and tested it' : '', subteam: pick(subs), taskIds: [], createdBy: person, ...(rnd() < 0.3 ? { auto: true, plannedEnd: end } : {}) });
+    }
+  s.shifts = [...(s.shifts || []), ...shifts];
+  s.shiftEdits = shifts.slice(0, 200).map((sh, i) => ({ id: id(), shiftId: sh.id, person: sh.person, kind: pick(['shorten', 'edit', 'extend']), by: pick(names), at: now - i * 3 * H, before: { start: sh.start, end: sh.end + 2400000 }, after: { start: sh.start, end: sh.end } }));
+  const lines = ['Anyone at the lab?', 'gg', 'that was close', 'who wants a rematch', 'I just fed my pet', 'lol', 'The intake works now!', 'Can someone bring the battery charger tomorrow', 'nice', 'I got 1200 on tetris', 'see you at lunch', 'ok'];
+  for (const ch of ['arcade', 'general']) {
+    const list = Array.from({ length: 600 }, (_, i) => ({ id: id(), text: pick(lines), by: pick(names), byUid: 'demo', at: now - (600 - i) * 7 * 60000, mentions: [], taskIds: [], replyTo: null, reactions: rnd() < 0.15 ? { '🔥': { [pick(names)]: pick(names) } } : {}, photo: null }));
+    s.chat = { ...s.chat, [ch]: [...list, ...((s.chat || {})[ch] || [])].sort((a, b) => a.at - b.at) };
+  }
+  s.purchases = [...(s.purchases || []), ...Array.from({ length: 300 }, (_, i) => ({ id: id(), item: 'pet:snack', kind: 'pet', name: 'Snack', price: 4, person: pick(names), at: now - i * 2 * H, status: 'done' }))];
+  s.coins = [...(s.coins || []), ...Array.from({ length: 1500 }, (_, i) => ({ id: id(), type: 'grant', to: pick(names), amount: 1 + Math.floor(rnd() * 20), note: 'Shift', by: 'Asher Mosseri', at: now - i * H }))];
+  const today = new Date(now - new Date(now).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (!(s.checkins || []).some((c) => c.date === today))
+    s.checkins = [...(s.checkins || []), { id: `stress-${today}`, date: today, question: 'Who’s going to the lab today?', slots: ['lunch', 'after'], answers: Object.fromEntries(names.map((n) => [n, { lunch: rnd() < 0.5, after: rnd() < 0.6, at: now - 3 * H }])), by: 'Asher Mosseri', at: now - 5 * H }];
+  localStorage.setItem(KEY, JSON.stringify(s));
+}
+// Loads the demo (with the stress data and the slow phone, when asked).
+async function openDemo(page, context, path) {
+  await page.goto(`${BASE}${path}`);
+  await page.locator('.app').waitFor({ timeout: 60000 });
+  if (!STRESS) return;
+  await sleep(1500);
+  await page.evaluate(stressData, Date.now());
+  if (ENGINE === 'chromium') {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.clearBrowserCache');
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 562.5, downloadThroughput: (1.6 * 1024 * 1024 * 0.9) / 8, uploadThroughput: (750 * 1024 * 0.9) / 8 });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+  }
+  await page.reload();
+  await page.locator('.app').waitFor({ timeout: 120000 });
+  await sleep(3000);
+}
 
 let failures = 0;
 let passes = 0;
@@ -231,13 +296,14 @@ const watchMoves = (context) =>
 async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
   const seen = [];
   const waits = [];
+  const timings = [];
   let clicked = Date.now();
   for (let i = 0; i < 25; i++) {
     if (!(await page.locator('.tour').count())) break;
     const ready = page.locator('.tour[data-step] .tour-card:not(.moving) .tour-title');
     const finish = page.locator('.tour-card.tour-finish .tour-finish-title');
     try {
-      await ready.or(finish).first().waitFor({ timeout: 12000 });
+      await ready.or(finish).first().waitFor({ timeout: STRESS ? 30000 : 12000 });
     } catch {
       if (!(await page.locator('.tour').count())) break;
       check(false, `${run.name} ${tag}: step ${i + 1} got stuck`);
@@ -264,6 +330,14 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
       continue;
     }
     seen.push(title);
+    // Its own clock: from the tap to the spotlight resting (Tour.jsx keeps
+    // each step's times in window.__tourLog).
+    const log = await page.evaluate(() => (window.__tourLog || []).at(-1) || null);
+    const took = log?.marks.at(-1)?.[1];
+    if (log) {
+      timings.push(`${log.id} ${took}`);
+      check(took <= MAX_STEP_MS, `${run.name} ${tag}: "${title}" was resting ${took} ms after the tap (at most ${MAX_STEP_MS})${took > MAX_STEP_MS ? `: ${log.marks.map(([w, t, n]) => `${w} ${t}${n ? ` ${n}` : ''}`).join(', ')}` : ''}`);
+    }
     const file = `${OUT}/${run.name}-${tag}-${String(seen.length).padStart(2, '0')}-${title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`;
     await page.screenshot({ path: file });
     check(!(await sideways(page)), `${run.name} ${tag}: no sideways scroll at "${title}"`);
@@ -298,6 +372,25 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
         (tall ? h.height > 40 : h.top + h.height >= r.bottom - 2 && h.top + h.height <= r.bottom + pad);
       check(fitsAround, `${run.name} ${tag}: the spotlight matches "${title}"${h ? ` (${[h.top, h.left, h.width, h.height].map(Math.round)} vs element ${[r.top, r.left, r.width, r.height].map(Math.round)})` : ` (none: ${f.anc})`}`);
     }
+    // Late data on Today's goals: a block shows up above it, then goes away.
+    // The spotlight follows, and the goals card is put back in full view.
+    if (title === LATE_AT) {
+      for (const add of [true, false]) {
+        await page.evaluate((on) => {
+          if (on) {
+            const d = document.createElement('div');
+            d.id = 'late-block';
+            d.style.cssText = 'height:320px;flex:none;background:repeating-linear-gradient(45deg,#8884 0 10px,transparent 10px 20px)';
+            document.querySelector('[data-tour-on]').parentElement.prepend(d);
+          } else document.getElementById('late-block')?.remove();
+        }, add);
+        await sleep(2000);
+        const g = await stepFacts(page);
+        const ok = g && g.hidden === 0 && !g.covering.length && g.r.top >= g.topBars - 0.5 && g.r.bottom <= Math.min(g.card.top, g.screen.bottom) + 0.5 && g.hole && Math.abs(g.hole.top - (g.r.top - g.pad)) <= 2 + g.pad;
+        check(ok, `${run.name} ${tag}: after late data ${add ? 'pushed it down' : 'went away'}, "${title}" is back in full view with the spotlight on it${g ? ` (element ${Math.round(g.r.top)}-${Math.round(g.r.bottom)}, card at ${Math.round(g.card.top)}, spotlight top ${Math.round(g.hole?.top)})` : ''}`);
+        if (add) await page.screenshot({ path: `${OUT}/${run.name}-${tag}-late-data.png` });
+      }
+    }
     if (stopAt && seen.length === stopAt) return seen;
     if (tryAt && title === tryAt) {
       await page.locator('.tour-tryit').click();
@@ -310,7 +403,8 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
     await page.locator('.tour-next').click();
     clicked = Date.now();
   }
-  console.log(`  ${run.name} ${tag}: ms from tap to the next step showing: ${waits.join(' ')}`);
+  console.log(`  ${run.name} ${tag}: ms from tap to the next step showing (seen from outside): ${waits.join(' ')}`);
+  console.log(`  ${run.name} ${tag}: ms from tap to resting (the tour's own clock): ${timings.join(' · ')}`);
   // The card was never on screen without words, and the spotlight never a sliver.
   const frames = await page.evaluate(() => {
     const f = window.__tourFrames;
@@ -347,8 +441,7 @@ for (const run of RUNS) {
     localStorage.setItem('v246-merged', '1');
     localStorage.setItem('theme', JSON.stringify('system'));
   }, welcome ? '3.12.0' : '4.0.0');
-  await page.goto(`${BASE}/?demo`);
-  await page.locator('.app').waitFor({ timeout: 30000 });
+  await openDemo(page, context, '/?demo');
   await sleep(2500);
   await closePopups(page);
   // The coin season card (demo's season) comes before the sheet.
@@ -430,7 +523,7 @@ for (const run of RUNS) {
   await context.close();
 }
 // A teammate without 4.0 (demo=member): no welcome sheet and no tour in Help.
-{
+if (!STRESS) {
   const context = await browser.newContext({ ...devices['iPhone 13'] });
   const page = await context.newPage();
   const errors = [];
@@ -476,8 +569,7 @@ if (VIDEO) {
     localStorage.setItem('versions-renumbered', '1');
     localStorage.setItem('v246-merged', '1');
   });
-  await page.goto(`${BASE}/?demo`);
-  await page.locator('.app').waitFor({ timeout: 30000 });
+  await openDemo(page, context, '/?demo');
   await sleep(2500);
   await closePopups(page);
   await page.locator('.tour-welcome').waitFor({ timeout: 8000 }).catch(() => {});

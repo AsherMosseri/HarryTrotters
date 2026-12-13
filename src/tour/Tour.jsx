@@ -6,14 +6,20 @@ import './tour.css';
 // The tour itself: dims the screen, cuts a spotlight around each step's real
 // element (data-tour="…"), and puts a small card next to it. It opens each
 // step's screen through nav(view) (Workspace.jsx), waits for the element to
-// show up and the screen to settle, scrolls it clear of every bar, and skips
-// the step quietly if it never shows up.
+// show up and the screen to settle, scrolls it to the middle of the room
+// between the bars and the card, and skips the step quietly if it never
+// shows up. prefetch(view): get the next stops' screens ready early.
 //
 // Motion: one animation moves everything together (the spotlight, the card
 // and the scroll) on the same curve, from requestAnimationFrame. The card
 // moves by transform and the spotlight is one SVG path, so nothing on the
-// page is laid out again while it moves. Reduced motion: it jumps, still to
-// the right place.
+// page is laid out again while it moves. On a new screen (or a long way down
+// the same one) the spotlight shuts, the page is put in place at once under
+// the dim, checked, and the spotlight fades open there: it never shows a
+// spot that isn't the element, even on a phone too busy to draw every frame.
+// All the measuring is done before anything moves. If late data moves the
+// element afterwards, it's put back in view. Reduced motion: it jumps, still
+// to the right place.
 //
 // onRestore(): put back the screen they were on (called as the tour starts to
 // close, under the dim, so nothing jumps). onEnd(reason): 'done' after the
@@ -203,7 +209,7 @@ function measure(el, probe) {
     }
     return a;
   };
-  return { scrollY: sy, scrollX: sx, recalc, bars };
+  return { scrollY: sy, scrollX: sx, recalc };
 }
 const padded = (r) => ({ top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 });
 // The spotlight: the padded element, kept inside what can be seen.
@@ -528,14 +534,15 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
     return p;
   };
   const near = (a, b, tol = 2) => (!a && !b) || (!!a && !!b && ['top', 'left', 'width', 'height'].every((k) => Math.abs(a[k] - b[k]) <= tol));
+  // Every step's timings stay in window.__tourLog (in memory only, for the
+  // browser tests); the panel shows them only with the log switched on.
   const record = (log) => {
-    if (!debug) return;
     try {
       window.__tourLog = [...(window.__tourLog || []), log].slice(-40);
     } catch {
       /* fine */
     }
-    setDebugRows((rows) => [...rows.slice(-17), log]);
+    if (debug) setDebugRows((rows) => [...rows.slice(-7), log]);
   };
 
   // ---------- find, settle, place and show step `at` ----------
@@ -631,7 +638,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
       if (!alive()) return;
       const m = measure(el, probe.current);
       let p = planFor(el, m, size);
-      mark('measured', debug ? `area ${Math.round(m.recalc(true).top)}-${Math.round(m.recalc(true).bottom)} bars ${m.bars.map((b) => (b.el.className || b.el.tagName).toString().split(' ')[0] + ':' + b.edge + (b.stick !== undefined ? '/s' : '')).join(' ')}` : '');
+      mark('measured');
       // A long way down the same page: shut, put it there, open (no blur of
       // a page flying by).
       if (isOpen() && p.scrolls.some((s) => Math.abs(s.to - s.el[s.prop]) > GLIDE_SCREENS * p.scr.h)) {
@@ -898,17 +905,22 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
         <div ref={pulse} className="tour-pulse" aria-hidden="true" style={{ display: 'none' }} />
         {debug && (
           <div className="tour-debug" aria-hidden="true">
-            <b>Tour timing (ms from the tap)</b>
-            {debugRows.map((r, i) => (
-              <div key={i}>
-                {r.n} {r.id} <b>{r.marks.at(-1)?.[1]}</b> ·{' '}
-                {r.marks
-                  .slice(0, -1)
-                  .map(([w, t, note]) => `${w} ${t}${note ? ` (${note})` : ''}`)
-                  .join(' · ')}
-                {r.marks.at(-1)?.[0] === 'missing' ? ' · skipped' : ''}
-              </div>
-            ))}
+            <b>Tour timing, ms from tapping Next</b>
+            {debugRows.slice(-8).map((r, i) => {
+              const at = (w) => r.marks.find((x) => x[0] === w);
+              const found = at('found');
+              const settled = at('settled');
+              const fixes = r.marks.filter((x) => x[0] === 'fixed').length;
+              const end = r.marks.at(-1);
+              return (
+                <div key={i}>
+                  {r.n}. {r.id} <b>{end?.[0] === 'missing' ? `skipped at ${end[1]}` : end?.[1]}</b>
+                  {found ? ` · found ${found[1]} (${found[2]})` : ''}
+                  {settled ? ` · still ${settled[1]}${settled[2] !== 'still' ? ` (${settled[2]})` : ''}` : ''}
+                  {fixes ? ` · fixed ×${fixes}` : ''}
+                </div>
+              );
+            })}
           </div>
         )}
         <div ref={card} className={cardClass} role="dialog" aria-modal="true" aria-label={label} aria-describedby={step && !finished ? 'tour-text' : undefined} aria-busy={loading || undefined} tabIndex={-1}>
