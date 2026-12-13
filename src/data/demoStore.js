@@ -39,7 +39,7 @@ import * as mines from '../../functions/shared/minesweeper.js';
 const MINE_LEVELS = mines.LEVELS;
 import { attemptSeed, newSeed, secureRandom } from '../../functions/shared/rng.js';
 import { asksOn, scheduledCheckinFields } from '../../functions/shared/checkin.js';
-import { autoEnds, autoLabel, autoShiftDoc, autoWord, endReminders, planAutoShifts } from '../../functions/shared/autoshift.js';
+import { autoEnds, autoEndNote, autoLabel, autoShiftDoc, autoWord, endReminderNote, endReminders, planAutoShifts } from '../../functions/shared/autoshift.js';
 import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from '../../functions/shared/labspot.js';
 import { DEFAULT_GRADE, GRADE_DEFAULTS } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
@@ -461,6 +461,13 @@ function seed() {
   ];
   const shifts = demoShifts(now);
   const lab = demoLabLog(shifts, tasks);
+  // 4.0: Asher's lunch shift today just ended and isn't logged yet, so
+  // Today shows the "Log what you did" card.
+  // (Kept on today's date even just after midnight.)
+  const dawn = new Date(now).setHours(0, 1, 0, 0);
+  const begun = Math.max(dawn, now - 100 * 60000);
+  const ended = Math.min(now, Math.max(begun + 45 * 60000, now - 55 * 60000));
+  shifts.push({ id: uid(), person: 'Asher Mosseri', start: begun, end: ended, auto: 'lunch', autoEndedAt: ended, note: '', subteam: 'Programming', taskIds: [], createdBy: 'Asher Mosseri' });
   return {
     tasks,
     activity,
@@ -472,6 +479,7 @@ function seed() {
     runs,
     chat: { ...chat, 'lab-log': lab.posts },
     labLogs: lab.logs,
+    checkins: demoCheckins(now),
     // How often the team taps each lab log chip (labChips/counts for real).
     labChips: { 'coding-test': 6, 'mech-fixed': 4, 'elec-cables': 3, 'gen-helped': 2 },
     robot,
@@ -655,6 +663,32 @@ function demoShifts(now) {
     s('Asher Mosseri', day(8, 15), 4, { subteam: 'Team Management' }),
     s('Michael Meidan', day(8, 15), 3, { subteam: 'CAD', autoEnded: true }),
   ];
+}
+// Lab check-ins on the same weekday for the last three weeks, and one today
+// that everyone but Asher already answered. With 4.0, Asher's usual (lunch)
+// is one button on Today; without it nobody gets a pop-up.
+const DEMO_USUAL = {
+  'Asher Mosseri': { lunch: true, after: false },
+  'Cooper Mlezcko': { lunch: false, after: true },
+  'Jackson Lucks': { lunch: true, after: true },
+  'Sebastian Tolbert': { lunch: true, after: false },
+  'Sophia Bermudez': { lunch: false, after: true },
+  'Michael Meidan': { lunch: false, after: false },
+};
+function demoCheckins(now) {
+  const today = dayOf(now); // the app's "today" is the phone's day
+  const answers = (n, skip = []) =>
+    Object.fromEntries(ROSTER.filter((p) => !skip.includes(p)).map((p, i) => [p, { ...(DEMO_USUAL[p] || { lunch: i % 2 === 0, after: i % 3 === 0 }), at: now - n * 86400000 }]));
+  const ask = (n, skip) => ({
+    id: n ? `demo-checkin-${n}` : 'demo-checkin-today',
+    date: addDay(today, -n),
+    question: 'Who’s going to the lab today?',
+    slots: ['lunch', 'after'],
+    answers: answers(n, skip),
+    by: 'Sebastian Tolbert',
+    at: now - n * 86400000 - 3 * 3600000,
+  });
+  return [ask(21), ask(14), ask(7), ask(0, ['Asher Mosseri'])];
 }
 // Jackson asking for his shift yesterday to be 30 minutes longer, so team
 // management has one to approve.
@@ -1287,6 +1321,24 @@ function seedPetFamily() {
         return { id: uid(), person: 'Asher Mosseri', start: d.getTime(), end: d.getTime() + 8 * hour, note: '', subteam: '', taskIds: [], createdBy: 'Asher Mosseri', at: d.getTime() };
       }),
     ];
+    // Logged, all but the last two, so 4.0's catch-up list has two short
+    // rows with "Same as" (one tap each).
+    const NOTES = ['Worked on the autonomous code and tested it on the field.', 'Planned the week with the leads.', 'Tuned TeleOp controls with the drivers.'];
+    const old = state.shifts.slice(-20).slice(2);
+    state.labLogs = [
+      ...(state.labLogs || []),
+      ...old
+        .map((sh, i) => ({
+          id: `${dayOf(sh.start)}_${personId(sh.person)}`,
+          day: dayOf(sh.start),
+          person: sh.person,
+          uid: 'demo',
+          ...logFields({ areas: ['coding'], picks: [], note: NOTES[i % NOTES.length], chips: [], photos: [], voice: null, workedWith: [] }),
+          shiftIds: [sh.id],
+          at: sh.end,
+        }))
+        .filter((l) => !(state.labLogs || []).some((x) => x.id === l.id)),
+    ];
   }
   state.petsFamilySeeded = 1;
 }
@@ -1708,15 +1760,25 @@ function demoAutoShifts() {
   let changed = false;
   const ends = new Map(autoEnds(state.shifts || [], now).map((e) => [e.id, e.end]));
   const remind = new Set(endReminders(state.shifts || [], now).map((s) => s.id));
+  const labLog = state.controls?.labLog || 'required';
+  // Logged since the shift began (functions/autoshift.js loggedSince).
+  const loggedSince = (s) => {
+    const l = (state.labLogs || []).find((x) => x.id === `${teamDay(s.start)}_${personId(s.person)}`);
+    return !!l && Math.max(l.at || 0, l.updatedAt || 0) >= s.start;
+  };
   if (ends.size || remind.size) {
     changed = true;
     state.shifts = (state.shifts || []).map((s) => {
       if (ends.has(s.id)) {
         life.shiftEnded(s.person);
+        // 4.0: "Lunch shift done · 45 min. Tap to log it."
+        const four = demoV4For(s.person);
+        const note = autoEndNote(s, ends.get(s.id), { four, labLog, logged: four && loggedSince(s) });
+        if (note) tell(s.person, note.title, note.body, note.open);
         return { ...s, end: ends.get(s.id), autoEndedAt: now };
       }
       if (remind.has(s.id)) {
-        tell(s.person, `${autoLabel(s)} ends at ${clockText(s.plannedEnd)}`, s.plannedEnd < s.latestEnd ? 'Staying later? Tap to add a few minutes.' : 'It ends by itself.', 'shift:end');
+        tell(s.person, `${autoLabel(s)} ends at ${clockText(s.plannedEnd)}`, endReminderNote(s, { four: demoV4For(s.person), labLog }).body, 'shift:end');
         return { ...s, endReminded: true };
       }
       return s;

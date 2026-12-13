@@ -1830,6 +1830,113 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
   :root:not([data-motion='on']) .ll-payoff-check, :root:not([data-motion='on']) .ll-payoff-lines li { animation: none; }
 }
 
+/* 4.0's one-screen lab log: tasks with a tap-to-change outcome, chips,
+   one line, extras, and Save always at the bottom. */
+.ql-body { gap: 18px; }
+.ql-same { width: 100%; min-height: 60px; }
+.ql-sec { display: flex; flex-direction: column; }
+.ql-label-note { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.ql-tasks { display: flex; flex-direction: column; gap: 8px; }
+.ql-task {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 8px 8px; border-radius: 12px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left;
+}
+.ql-task-row { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.ql-task-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ql-task-title { font-size: 15.5px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.ql-task-sub { font-size: 12.5px; color: var(--muted); }
+.ql-tick {
+  width: 40px; height: 40px; flex: none; border: 0; padding: 0; border-radius: 50%; display: inline-grid; place-items: center;
+  background: none; color: #fff; position: relative; -webkit-tap-highlight-color: transparent;
+}
+.ql-tick::before { content: ''; position: absolute; inset: 9px; border-radius: 50%; border: 1.6px solid var(--border); }
+.ql-tick.on::before { background: var(--accent); border-color: var(--accent); }
+.ql-tick > .icon { position: relative; z-index: 1; }
+.ql-pill {
+  --o: var(--st-todo); flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px 0 12px;
+  border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--o) 55%, var(--border));
+  background: color-mix(in srgb, var(--o) 12%, var(--surface)); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700;
+  white-space: nowrap; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ql-pill.o-done { --o: var(--st-done); }
+.ql-pill.o-progress { --o: var(--st-todo); }
+.ql-pill.o-stuck { --o: var(--st-blocked); }
+.ql-pill.o-started { --o: var(--st-progress); }
+.ql-pill-more { color: var(--muted); }
+.ql-blocker { margin: 0 0 2px 50px; width: calc(100% - 50px); }
+.ql-suggest { flex-direction: row; align-items: center; gap: 10px; min-height: 52px; border-style: dashed; color: var(--muted); }
+.ql-suggest .ql-tick { width: 40px; height: 24px; }
+.ql-suggest .ql-tick::before { inset: 1px 9px; }
+.ql-suggest .ql-task-title { flex: 1; min-width: 0; color: var(--text); font-weight: 600; }
+.ql-add { flex: none; font-size: 13px; font-weight: 650; color: var(--accent); }
+.ql-picker { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: var(--surface-2); }
+.ql-pick-row {
+  display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 10px; border-radius: 10px; border: 0;
+  background: var(--surface); color: var(--text); font: inherit; text-align: left;
+}
+.ql-pick-row .ql-task-title { flex: 1; min-width: 0; }
+.ql-pick-row .ql-task-sub { flex: none; }
+.ql-another, .ql-more { min-height: 40px; }
+.ql-line { margin-top: -4px; }
+.ql-extras { display: flex; flex-wrap: wrap; gap: 8px; }
+.ql-people { margin-top: -6px; }
+.ql-more-body { display: flex; flex-direction: column; gap: 10px; }
+.ql-voice { grid-template-columns: 1fr; }
+.ql-foot .ql-save, .ql-catch .ql-save { flex: 1; min-height: 52px; }
+
+/* The list of shifts still to log. */
+.ql-catch-row { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.ql-catch-row.logged { background: var(--surface-2); border-color: transparent; }
+.ql-catch-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15.5px; flex-wrap: wrap; }
+.ql-catch-head > :first-child { flex: 1; min-width: 0; }
+.ql-logged { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 650; color: var(--st-done); }
+.ql-catch-sub { margin: 0; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ql-catch-actions { display: flex; gap: 8px; }
+.ql-catch-btn { flex: 1; min-height: 46px; border-radius: 12px; justify-content: center; }
+.ql-catch-actions .ql-catch-btn:first-child:not(:last-child):not(.primary) { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ql-catch-how { margin: 0; }
+
+/* The short note after you save. It fades by itself. */
+.ql-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 70;
+  bottom: calc(76px + env(safe-area-inset-bottom)); width: min(420px, calc(100% - 32px));
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px;
+  background: #1f2230; color: #fff; box-shadow: var(--shadow-lg); transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.ql-toast.out { opacity: 0; transform: translate(-50%, 8px); }
+.ql-toast-check { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--st-done); color: #fff; }
+.ql-toast-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 14px; line-height: 1.35; }
+.ql-toast-text b { font-size: 15px; }
+:root:not([data-motion='off']) .ql-toast:not(.out) { animation: ll-rise 0.3s ease-out; }
+@media (min-width: 900px) { .ql-toast { bottom: max(24px, env(safe-area-inset-bottom)); } }
+
+/* Today's "needs you now" cards: the check-in and the lab log. */
+.needs-now { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.needs-now:empty { display: none; }
+.nn-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm, none);
+}
+.nn-ask { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.nn-kicker { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.nn-title { margin: -6px 0 0; font-size: 20px; font-weight: 760; letter-spacing: -0.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.nn-big { width: 100%; min-height: 56px; border-radius: 14px; font-size: 17px; justify-content: center; white-space: normal; }
+.nn-row { display: flex; gap: 10px; }
+.nn-half { flex: 1; min-height: 48px; border-radius: 12px; justify-content: center; white-space: normal; text-align: center; }
+.nn-tall { min-height: 52px; font-size: 16px; }
+.nn-hint { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+.nn-same-line { overflow-wrap: anywhere; }
+.nn-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nn-save { min-height: 40px; padding: 0 18px; margin-left: auto; }
+.nn-other { display: flex; flex-direction: column; gap: 8px; }
+.nn-done { flex-direction: row; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; }
+.nn-done-icon { width: 36px; height: 36px; flex: none; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--st-done) 16%, var(--surface)); color: var(--st-done); }
+.nn-no .nn-done-icon { background: var(--surface-2); color: var(--muted); }
+.nn-done-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nn-done-main b { font-size: 16px; }
+.nn-done-main small { font-size: 13.5px; color: var(--muted); }
+.nn-change { flex: none; min-height: 40px; }
+
 /* #lab-log's card: areas, tasks with how they went, voice notes. */
 .ll-entry-areas { display: flex; flex-wrap: wrap; gap: 6px; }
 .ll-entry-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; }
