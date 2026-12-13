@@ -7,7 +7,13 @@
 //                  scoutImports/{partner id}__{hash of their id}, so sending
 //                  it again updates it; deleted: true removes it. Works before
 //                  the 4.0 launch, so Asher can test with the other owner.
-//   scoutPartners  callable, owner only: list, make, revoke keys.
+//   scoutPartners  callable, owner only: list, make, revoke keys, and
+//                  share (turn reading on or off for a key, and pick what it
+//                  reads). 'sharing' is for everyone on the team: which
+//                  partners read our match and pit scouting, for the line
+//                  on those screens (names only).
+//   scoutExport    HTTPS, GET: a key with reading on reads our own scouting
+//                  (functions/scoutExport.js). Revoking a key stops both.
 //
 // Keys: htk_ + 32 random bytes, shown to the owner once. Only the SHA-256
 // hash is kept, as the id of scoutKeys/{hash} (the rules let nobody read or
@@ -20,6 +26,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { isOwner, memberOk } from './shared/team.js';
 import { FEED_LIMITS, KEY_PREFIX, bearerKey, cleanPartnerName, importDoc, importDocId, partnerIdOf, rateCheck, validateFeed } from './shared/scoutFeed.js';
+import { readSettings, shareChange, sharingSummary } from './shared/scoutExport.js';
+import { exportHandler } from './scoutExport.js';
 
 const sha256 = (s) => createHash('sha256').update(String(s)).digest('hex');
 export const MAX_KEYS = 10;
@@ -95,9 +103,13 @@ export function feedHandler({ db, clock = { now: () => Date.now() } }) {
 }
 
 // scoutPartners({ action, ... }), the owner only:
-//   list                 → { keys: [{ id, name, hint, createdAt, lastUsedAt, received, revoked }] }
-//   make { name }        → { key, id }: the key, this once
+//   list                 → { keys: [{ id, name, hint, createdAt, lastUsedAt, received, revoked,
+//                            canRead, share, lastReadAt, reads, sent }] }
+//   make { name }        → { key, id }: the key, this once (send only)
 //   revoke { id }        → { ok }
+//   share { id, canRead?, share? } → { ok, key: its row }
+// and for anyone on the team:
+//   sharing              → { match: [partner names], pit: [partner names] }
 export function scoutPartnerActions({ db, clock = { now: () => Date.now() } }) {
   const col = db.collection('scoutKeys');
   const row = (d) => ({
@@ -111,6 +123,10 @@ export function scoutPartnerActions({ db, clock = { now: () => Date.now() } }) {
     received: Number(d.get('received')) || 0,
     revoked: d.get('revoked') === true,
     revokedAt: Number(d.get('revokedAt')) || 0,
+    ...readSettings(d.data()),
+    lastReadAt: Number(d.get('lastReadAt')) || 0,
+    reads: Number(d.get('reads')) || 0,
+    sent: Number(d.get('sent')) || 0,
   });
   return async function run(action, data = {}, me = '') {
     const now = clock.now();
@@ -137,6 +153,20 @@ export function scoutPartnerActions({ db, clock = { now: () => Date.now() } }) {
       if (d.get('revoked') !== true) await d.ref.update({ revoked: true, revokedAt: now, revokedBy: me });
       return { ok: true };
     }
+    if (action === 'share') {
+      const id = String(data.id || '');
+      const snap = await col.get();
+      const d = snap.docs.find((x) => handleOf(x.id) === id);
+      if (!d || d.get('revoked') === true) return { error: 'That key isn’t there any more.' };
+      const next = shareChange(d.data(), { canRead: data.canRead, share: data.share });
+      if (next.error) return next;
+      await d.ref.update({ canRead: next.canRead, share: next.share, shareAt: now, shareBy: me });
+      return { ok: true, key: row(await d.ref.get()) };
+    }
+    if (action === 'sharing') {
+      const snap = await col.where('canRead', '==', true).get();
+      return sharingSummary(snap.docs.map((d) => d.data()));
+    }
     return { error: 'Unknown action.' };
   };
 }
@@ -149,12 +179,16 @@ export function scoutFeedFunctions({ db, renamer, clock }) {
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
     const member = await db.doc(`members/${uid}`).get();
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
+    const body = req.data && typeof req.data === 'object' ? req.data : {};
+    const action = String(body.action || '');
+    // Everyone on the team may see who reads our scouting (names only).
+    if (action === 'sharing') return actions('sharing');
     const rename = await renamer();
     if (!isOwner(member.data(), rename)) throw new HttpsError('permission-denied', 'Only the owner can make partner keys.');
-    const body = req.data && typeof req.data === 'object' ? req.data : {};
-    const out = await actions(String(body.action || ''), body, rename(member.get('name') || ''));
+    const out = await actions(action, body, rename(member.get('name') || ''));
     if (out.error) throw new HttpsError('invalid-argument', out.error);
     return out;
   });
-  return { scoutFeed, scoutPartners };
+  const scoutExport = onRequest({ invoker: 'public', maxInstances: 3, concurrency: 20, memory: '256MiB', timeoutSeconds: 60 }, exportHandler({ db, renamer, clock }));
+  return { scoutFeed, scoutPartners, scoutExport };
 }

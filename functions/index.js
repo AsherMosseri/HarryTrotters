@@ -3449,7 +3449,7 @@ export const { ftcTools } = ftcFunctions({ db, renamer, v4For });
 // The partner API (4.0): another scouting site sends the entries its owner
 // shares (scoutFeed, with a key), and the owner makes and revokes those keys
 // (scoutPartners). docs/scout-api.md is what the other owner reads.
-export const { scoutFeed, scoutPartners } = scoutFeedFunctions({ db, renamer });
+export const { scoutFeed, scoutPartners, scoutExport } = scoutFeedFunctions({ db, renamer });
 
 // The one always-warm callable (functions/api.js): the app sends { fn, data }
 // for the names in functions/shared/api.js and it runs the same handler as

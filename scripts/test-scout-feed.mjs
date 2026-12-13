@@ -176,8 +176,10 @@ for (const k of ['autoLeave', 'autoPark', 'autoPollenHive', 'autoHiveTips', 'aut
   ok(docs.includes(`\`${k}\``), `the docs list ${k}`);
 // The JSON examples in the docs pass our own checks.
 const blocks = [...docs.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => JSON.parse(m[1]));
-eq(blocks.length, 2, 'a match and a pit example');
-for (const b of blocks) eq(F.validateFeed(b, NOW).error, undefined, `the ${b.entries[0].kind} example is valid`);
+eq(blocks.length, 3, 'a match and a pit example to send, and an answer from reading ours');
+for (const b of blocks) eq(F.validateFeed(b, NOW).error, undefined, `the ${b.entries[0].kind} example is valid (what we send passes our own checks too)`);
+ok(docs.includes('## Reading our scouting') && docs.includes('/scoutExport'), 'the docs have the reading section and its address');
+ok(!/never sent/.test(docs), 'the example answer leaves out notes and photo files');
 const repo = readFileSync(new URL('../docs/scout-api.md', import.meta.url), 'utf8');
 eq(repo, docs, 'docs/scout-api.md is the same text as the app’s Copy the docs');
 

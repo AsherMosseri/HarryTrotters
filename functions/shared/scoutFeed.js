@@ -11,6 +11,7 @@
 
 import { MATCH_KEYS, cleanMatch, cleanPit, cleanScoutPath, DRIVES, SCORES_IN, AUTO_CAPS, COUNTERS, CHOICES, YES_NO } from './scout2.js';
 import { matchLabelOf } from './scout.js';
+import { READ_LIMITS, TAG_LINES, exampleAnswer } from './scoutExport.js';
 
 export const KEY_PREFIX = 'htk_';
 export const FEED_LIMITS = { entries: 100, callsPerMinute: 60, entriesPerDay: 5000, bodyBytes: 1000000, extraFields: 40 };
@@ -366,7 +367,7 @@ const counterLines = COUNTERS.map(([k, label, phase, max]) => `| \`${k}\` | whol
 const yesNoLines = YES_NO.filter(([k]) => !['brokeDown', 'lotsOfFouls'].includes(k)).map(([k, label]) => `| \`${k}\` | true / false (or "Yes" / "No") | ${label} |`);
 const choiceLines = CHOICES.map(([k, label, , opts]) => `| \`${k}\` | one of ${opts.map((o) => `"${o}"`).join(', ')} | ${label} |`);
 
-export function feedDocs({ url = feedUrl('YOUR_PROJECT'), key = 'YOUR_KEY' } = {}) {
+export function feedDocs({ url = feedUrl('YOUR_PROJECT'), readUrl = url.replace(/\/scoutFeed$/, '/scoutExport'), key = 'YOUR_KEY' } = {}) {
   const sample = {
     entries: [
       {
@@ -420,7 +421,8 @@ export function feedDocs({ url = feedUrl('YOUR_PROJECT'), key = 'YOUR_KEY' } = {
 Thanks for sharing your scouting with us. Your site sends each entry to one
 web address, and our app shows it next to our own scouting, marked with your
 site's name. We only receive what you send: we never sign in to, call or read
-your site.
+your site. If we turn on reading for your key, your site can also read the
+scouting our own team enters: see "Reading our scouting" at the end.
 
 ## How to send
 
@@ -557,6 +559,145 @@ ${json(sample)}
 
 \`\`\`json
 ${json(pit)}
+\`\`\`
+
+## Reading our scouting
+
+If we turned on reading for your key, your site can also read the scouting
+our own team enters, with the same key. You get only what we chose to share
+for your key: our match scouting and ratings, our pit scouting (photos only if
+we turned them on) and the auto paths we drew. You never get entries from
+other partner sites, our notes, or anything else that stays on our team. Each
+entry has the name of the teammate who scouted it, as our app shows it.
+
+- Address: \`${readUrl}\`
+- Method: \`GET\`, with the header \`Authorization: Bearer ${key}\` (the key
+  you send with). The same care applies: keep it on your server if you can.
+- Limits: ${READ_LIMITS.callsPerMinute} calls a minute and ${READ_LIMITS.callsPerDay.toLocaleString('en-US')} calls a day (UTC) per key, up to
+  ${READ_LIMITS.pageMax} entries a page.
+
+### Filters and paging
+
+| Query | What it does |
+|---|---|
+| \`event\` | the FTC event code, like \`USFLFNM3\` (required) |
+| \`updatedSince\` | only entries added or changed since then: milliseconds since 1970 or an ISO date. Send the \`asOf\` of your last read |
+| \`limit\` | entries a page, 1 to ${READ_LIMITS.pageMax} (default ${READ_LIMITS.pageDefault}; more than ${READ_LIMITS.pageMax} is read as ${READ_LIMITS.pageMax}) |
+| \`cursor\` | the \`next\` of the page before. It keeps that read's \`event\` and \`updatedSince\`, so send only the cursor (and \`limit\`) |
+
+Keep asking with \`next\` until it is \`null\`. Every page of one read has
+the same \`asOf\` (when the read started): send it as \`updatedSince\` next
+time, and you won't miss anything that changed while you were paging.
+\`updatedSince\` goes by when our server got the change, so an entry a
+teammate saved offline still shows up once it reaches us.
+
+### Deletions
+
+The last page (\`next\` is \`null\`) also has \`ids\`: the id of every entry
+your key can read for that event right now, whatever \`updatedSince\` was.
+Remove any of our entries you keep for that event whose id isn't in \`ids\`:
+we deleted it, or we stopped sharing that kind of entry with you. That's the
+only thing you need to do for deletions.
+
+### Answers
+
+- \`200\` \`{ "ok": true, "event", "asOf", "shared", "entries", "next", "ids" }\`
+  (\`ids\` on the last page only; \`shared\` says what we share with your key:
+  \`matches\`, \`pit\`, \`photos\`, \`autos\`, each true or false)
+- \`400\` a filter or the cursor isn't right; the error says which.
+- \`401\` the key is missing, wrong, or turned off.
+- \`403\` the key can send but not read. Ask us to turn on reading.
+- \`405\` not a \`GET\`.
+- \`429\` over a limit; wait \`Retry-After\` seconds.
+
+\`\`\`js
+async function readHarryTrotters(event, updatedSince) {
+  const entries = [];
+  let cursor = '';
+  let page;
+  do {
+    const query = cursor
+      ? \`cursor=\${encodeURIComponent(cursor)}\`
+      : \`event=\${event}\${updatedSince ? \`&updatedSince=\${encodeURIComponent(updatedSince)}\` : ''}\`;
+    const res = await fetch(\`${readUrl}?\${query}\`, {
+      headers: { Authorization: 'Bearer ${key}' },
+    });
+    page = await res.json();
+    if (!page.ok) throw new Error(page.error);
+    entries.push(...page.entries);
+    cursor = page.next;
+  } while (cursor);
+  // Save or update each entry by its id, then remove any of ours for this
+  // event whose id isn't in page.ids. Keep page.asOf for next time.
+  return { entries, ids: page.ids, asOf: page.asOf };
+}
+\`\`\`
+
+### Fields we send
+
+The same names and formats as the fields you send us (above), so the same
+code can read both. Every entry has:
+
+| Key | Type | What it is |
+|---|---|---|
+| \`id\` | text | our id for it, like \`match-a8Kq2LmN0pXr\` (it never changes) |
+| \`kind\` | "match", "pit" or "auto" | what it is |
+| \`team\` | whole number | the team scouted |
+| \`event\` | text | the FTC event code |
+| \`matchNumber\` | text like "Q14" or "P3" | the match (match and auto entries) |
+| \`alliance\` | "Red" or "Blue" | their alliance, if the scout marked it |
+| \`scouterName\` | text | the teammate who scouted it, by the name our app shows now |
+| \`scouterTeam\` | 32313 | our team |
+| \`at\` | ISO date | when it was scouted |
+| \`updatedAt\` | ISO date | when our server last got a change to it |
+
+Match entries (\`kind\` "match", if we share matches) add the match form's
+answers that the scout filled in, by the same keys as your match form above
+(\`autoLeave\`, \`autoPark\`, \`autoPollenHive\`, \`autoHiveTips\`,
+\`autoDidNothing\`, \`teleopPollen\`, \`teleopNectar\`, \`teleopHiveTips\`,
+\`scoringRating\`, \`doesNectar\`, \`defense\`, \`endgamePark\`, \`brokeDown\`,
+\`lotsOfFouls\`), and:
+
+| Key | Type | What it is |
+|---|---|---|
+| \`ratings\` | object with \`auto\`, \`teleop\`, \`endgame\`, \`reliability\`, \`drive\`, whole numbers 1 to 5 | our star ratings (only the rows the scout tapped) |
+| \`ratingScale\` | 5 | our stars go to 5 |
+| \`tags\` | list of ${TAG_LINES} | quick labels the scout tapped |
+
+Pit entries (\`kind\` "pit", if we share pit scouting):
+
+| Key | Type | What it is |
+|---|---|---|
+| \`drivetrain\` | one of ${DRIVES.map((o) => `"${o}"`).join(', ')} | Drive |
+| \`scoresIn\` | list of ${SCORES_IN.map((o) => `"${o}"`).join(', ')} | Scores in |
+| \`autoCapabilities\` | list of ${AUTO_CAPS.map((o) => `"${o}"`).join(', ')} | What its auto does |
+| \`parksAtEnd\` | true / false | Parks at end |
+| \`endgameFlowers\` | true / false | Endgame Flowers |
+| \`photos\` | list of up to 4 https:// links | robot photos, only if we share photos |
+| \`photosExpireAt\` | ISO date | when those links stop working (${READ_LIMITS.photoMinutes} minutes after your call) |
+
+Photo links stop working after an hour. Show them, or save a copy of the
+photo if you want to keep it; ask again for fresh links. A pit entry with
+only notes (or only photos, when we don't share photos) isn't sent.
+
+Auto paths (\`kind\` "auto", if we share auto paths): one per scouted match
+where the scout drew the robot's auto.
+
+| Key | Type | What it is |
+|---|---|---|
+| \`pathMode\` | "Draw Path" | how it was drawn |
+| \`poses\` | list of [x, y], numbers 0 to 1 | the start first, then the path |
+| \`start\` | text | the start spot's name on our field map, like "rear" |
+| \`marks\` | list of { "x", "y", "kind" }, kind "score" or "park" | where it scored or parked |
+
+Points are on the robot's own side, the same way you send them: x from the
+red alliance wall (0) to the blue one (1), y from the rear wall (0) to the
+audience (1), as the field looks from above with red on the left.
+
+### A full answer
+
+\`\`\`json
+${json(exampleAnswer())}
 \`\`\`
 `;
 }
