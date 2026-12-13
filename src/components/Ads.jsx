@@ -200,7 +200,9 @@ export const useAds = () => useContext(AdsContext);
 const SLOT = { banner: 0, board: 7, chat: 13, page: 3, popup: 11, full: 5 };
 
 // Everything the ads need, worked out once in Workspace.
-export function useAdsEngine({ settings, actor, view, shifts, submissions, ledger, coins, viewer, competitionDate, api }) {
+// quiet(): true while the app's pop-up queue has something up, or once it has
+// this session (gateQueue.js): then no ad pops up by itself.
+export function useAdsEngine({ settings, actor, view, shifts, submissions, ledger, coins, viewer, competitionDate, api, quiet = () => false }) {
   const cfg = useMemo(() => adSettings(settings.ads), [settings.ads]);
   const today = todayISO();
   const live = useMemo(() => liveAds(submissions || [], today), [submissions, today]);
@@ -289,7 +291,7 @@ export function useAdsEngine({ settings, actor, view, shifts, submissions, ledge
       firstView.current = false;
       return;
     }
-    if (!on) return;
+    if (!on || quiet()) return;
     switches.current++;
     if (cfg.full.everyTabs && switches.current >= cfg.full.everyTabs && Date.now() - lastFull.current >= cfg.full.minGap * 60000) {
       switches.current = 0;
@@ -305,11 +307,17 @@ export function useAdsEngine({ settings, actor, view, shifts, submissions, ledge
     }
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (on && cfg.full.onOpen && !openedOnce.current) {
+    if (!on || !cfg.full.onOpen || openedOnce.current) return;
+    // A moment after opening, so a pop-up that's still loading (a check-in,
+    // What's new) gets its turn first; none at all if one showed.
+    const t = setTimeout(() => {
+      if (openedOnce.current) return;
       openedOnce.current = true;
+      if (quiet()) return;
       lastFull.current = Date.now();
       launchFull(pick('full'));
-    }
+    }, 2500);
+    return () => clearTimeout(t);
   }, [on, cfg.full.onOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The prize wheel: once a day, a few seconds after ads show up.
@@ -321,6 +329,7 @@ export function useAdsEngine({ settings, actor, view, shifts, submissions, ledge
     // Wait until nothing else is open, so it never interrupts.
     let t;
     const tryShow = () => {
+      if (quiet()) return;
       if (document.querySelector('.panel-backdrop, .ad-full, .ad-video, .sheet-backdrop')) t = setTimeout(tryShow, 5000);
       else {
         wheelShown.current = true;

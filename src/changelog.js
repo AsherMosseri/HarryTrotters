@@ -64,7 +64,7 @@ export const CHANGELOG = [
       { id: 'chat-notify', icon: '🔔', tile: 'Notifications', view: 'chat:general', target: 'chat-tools', title: 'Notifications in one place', text: 'Me → Notifications has every chat’s switch. The … here changes just this chat.' },
       { id: 'casino-week', icon: '🎰', tile: 'Casino board', view: 'chat:arcade', target: 'casino-week', feature: 'coins', title: 'Weekly casino board', text: 'This week’s best casino players, right at the top of #arcade.' },
       { id: 'jackpot', icon: '🎟️', tile: 'Jackpot', view: 'chat:arcade', target: 'jackpot', feature: ['coins', 'jackpot'], title: 'Daily jackpot', text: 'Buy a few tickets a day. At 6 PM one ticket wins the whole pot.' },
-      { id: 'board-games', icon: '♟️', tile: 'Board games', pic: true, view: 'chat:arcade', target: 'board-games', title: 'Board games', text: 'Seven new board games. Play Trotbot or a teammate.', try: 'Tap it to see them all.' },
+      { id: 'board-games', icon: '♟️', tile: 'Board games', pic: true, view: 'chat:arcade', target: 'board-games', title: 'Board games', text: 'Seven new board games. Play Trotbot or a teammate.' },
       { id: 'tournaments', icon: '🏆', tile: 'Tournaments', view: 'games', target: 'tournaments', title: 'Tournaments', text: 'Sign up on the pinned card in #arcade and follow the bracket.' },
       { id: 'empire', icon: '🏭', tile: 'Parts Empire', view: 'games', target: 'game-empire', title: 'Parts Empire', text: 'Buy lab spaces, collect rent and trade. For 2 to 4 players.' },
       { id: 'judging', icon: '🎤', tile: 'Judging', view: 'judging', target: 'judging-practice', title: 'Judging interview practice', text: 'Practice the judges’ questions on a timer, and rate each answer from 1 to 5.' },

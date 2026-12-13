@@ -97,7 +97,7 @@ import ShiftsView, { ShiftButton } from './Shifts.jsx';
 import { CheckinGate, PollGate, answerOf } from './Checkin.jsx';
 import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
 import { endFor } from '../../functions/shared/autoshift.js';
-import { LabCheckLine, readLocation } from './LabCheck.jsx';
+import { LabCheckLine, LocationAsk, locationPermission, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION } from '../changelog.js';
 import { isNewer, newSince, seenFor, setHas4, visibleLog } from '../versionGate.js';
@@ -170,6 +170,7 @@ import { onAskBattle } from '../battles.js';
 import { BattleAsk } from './PetBattle.jsx';
 import { XpPop } from './Pet.jsx';
 import { setUndoSink, undoable } from '../undo.js';
+import { useGateQueue } from '../gateQueue.js';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
 // on). Move this device's "last seen" version along so What's new doesn't
@@ -2347,19 +2348,28 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       setLabChecking(false);
     }
   }, [store, actor, fail]);
+  // The phone's own location prompt never shows by itself when the app opens:
+  // until this app may read the location, a card says what it's for first
+  // ("Check my location" asks the phone; LabCheck.jsx LocationAsk). Already
+  // allowed (or blocked, so nothing would ask): it checks quietly.
+  const [locAsk, setLocAsk] = useState(false);
+  const checkOrAsk = useCallback(async () => {
+    if ((await locationPermission()) === 'prompt') setLocAsk(true);
+    else runLabCheck();
+  }, [runLabCheck]);
   useEffect(() => {
     if (!locOn || !myShiftId || myLoc === undefined) return;
     // Tapped "Tap to check in": check now unless it already found you at the lab.
     if (wantLabCheck.current) {
       wantLabCheck.current = false;
       labAsked.current.add(myShiftId);
-      if (myLoc?.result !== 'here') runLabCheck();
+      if (myLoc?.result !== 'here') checkOrAsk();
       return;
     }
     if (myLoc !== null || labAsked.current.has(myShiftId) || document.visibilityState !== 'visible') return;
     labAsked.current.add(myShiftId);
-    runLabCheck();
-  }, [locOn, myShiftId, myLoc, runLabCheck, labWant]);
+    checkOrAsk();
+  }, [locOn, myShiftId, myLoc, checkOrAsk, labWant]);
   const labCheck = locOn && myShift ? { check: myLoc, checking: labChecking, onCheck: runLabCheck } : null;
   // Team management: every shift's check, for the badges.
   const [shiftLocs, setShiftLocs] = useState(null);
@@ -3102,7 +3112,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (controls.isOn('ads') ? settings : { ...settings, ads: { ...(settings.ads || {}), paused: true } }),
     [settings, controls],
   );
+  // Ads never pop up by themselves while a pop-up from the queue is up, or in a
+  // session where one showed (set below, once the queue is known).
+  const adsQuiet = useRef(() => false);
   const ads = useAdsEngine({
+    quiet: () => adsQuiet.current(),
     settings: adSettings,
     actor,
     view,
@@ -3290,8 +3304,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           run: () => startTour(helpTourOf.version, 'help'),
         }
       : null;
-  // Pop-ups that come first: the welcome sheet waits for them.
-  const gateUp = !!(labLog || owedDay || catchUpMust.length || pendingCheckin || pendingPoll || (showSeasonCard && controls.isOn('coins')));
+  // One pop-up at a time (gateQueue.js has the order). Each keeps its own
+  // conditions; the queue only decides which one is up.
+  const { gate, gated } = useGateQueue({
+    reset: !!resetRequest,
+    opened: !!labLog || (four && catchOpen),
+    welcome: !welcomed,
+    checkin: !!pendingCheckin,
+    poll: !!pendingPoll,
+    lablog: !!owedDay || (four && catchUpMust.length > 0),
+    location: locAsk && locOn && !!myShiftId,
+    season: showSeasonCard && !tour && controls.isOn('coins'),
+    whatsnew: whatsNew?.length > 0 && !showLog && !tour,
+  });
+  adsQuiet.current = gated;
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -4314,7 +4340,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {showTrash && (
                   <TrashDialog trash={trash} days={TRASH_DAYS} isManager={actor.admin} api={api} onClose={() => setShowTrash(false)} />
                 )}
-                {!welcomed && (
+                {gate === 'welcome' && (
                   <WelcomeCard
                     name={actor.name}
                     showRobot={showRobot}
@@ -4344,7 +4370,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     tour={helpTour}
                   />
                 )}
-                {whatsNew?.length > 0 && !showLog && !tour && offerSteps > 0 && !gateUp && (
+                {gate === 'whatsnew' && offerSteps > 0 && (
                   <TourWelcome
                     version={tourOffer}
                     stops={offerSteps}
@@ -4360,7 +4386,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     }}
                   />
                 )}
-                {whatsNew?.length > 0 && !showLog && !tour && !offerSteps && (
+                {gate === 'whatsnew' && !offerSteps && (
                   <WhatsNew
                     versions={whatsNew}
                     onClose={seenNew}
@@ -4457,7 +4483,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onClose={() => setStudio(false)}
                   />
                 )}
-                {!pendingCheckin && pendingPoll && (
+                {gate === 'poll' && (
                   <PollGate
                     msg={pendingPoll}
                     rename={rename}
@@ -4467,7 +4493,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onAnswer={(text) => api.answerPoll('announcements', pendingPoll, text)}
                   />
                 )}
-                {four && !labLog && !pendingCheckin && !pendingPoll && (catchUpMust.length > 0 || catchOpen) && (
+                {(gate === 'lablog' || gate === 'opened') && four && !labLog && (catchUpMust.length > 0 || catchOpen) && (
                   <LabCatchUp
                     owed={catchUpMust.length ? catchUpMust : owedAll}
                     done={caughtUp}
@@ -4482,7 +4508,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onSkip={catchUpMust.length ? skipInPreview?.('lablog:catchup') : null}
                   />
                 )}
-                {(labLog || (owedDay && !pendingCheckin && !pendingPoll)) &&
+                {(labLog ? gate === 'opened' : owedDay && gate === 'lablog') &&
                   (() => {
                     const st = labLog || { mode: 'missing', day: owedDay, person: actor.name };
                     const id = logId(st.day, st.person);
@@ -4536,7 +4562,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   })()}
                 {labPayoff && <LabPayoff lines={labPayoff.lines} ended={labPayoff.ended} onClose={() => setLabPayoff(null)} />}
                 {labToast && <LabToast key={labToast.at} at={labToast.at} lines={labToast.lines} ended={labToast.ended} onDone={() => setLabToast(null)} />}
-                {pendingCheckin && (
+                {gate === 'checkin' && (
                   <CheckinGate
                     checkin={pendingCheckin}
                     initial={answerOf(pendingCheckin, actor.name, rename)}
@@ -4548,9 +4574,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onSkip={skipInPreview?.(`checkin:${pendingCheckin.id}`)}
                   />
                 )}
+                {gate === 'location' && (
+                  <LocationAsk
+                    onCheck={() => {
+                      setLocAsk(false);
+                      runLabCheck();
+                    }}
+                    onLater={() => setLocAsk(false)}
+                  />
+                )}
                 {hiddenCoinsOn && !tour && (
                   <Overlay>
-                    <HiddenCoin ask={askHiddenCoin} demo={store.mode === 'demo'} />
+                    <HiddenCoin ask={askHiddenCoin} demo={store.mode === 'demo'} held={!!gate} />
                   </Overlay>
                 )}
                 {toast && (
@@ -4828,7 +4863,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               finishTitle={`That’s ${shortVersion(tour.version)}!`}
             />
           )}
-          {showSeasonCard && !tour && controls.isOn('coins') && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
+          {gate === 'season' && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}
           {ads.splash && <TakeoverSplash ad={ads.value.takeover} />}
           {ads.couponShown && <CouponDialog coupon={ads.couponShown} onClose={ads.closeCoupon} />}
           {ads.action && (
@@ -4890,7 +4925,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClose={ads.closeRemoving}
             />
           )}
-          {resetRequest && <ResetGate request={resetRequest} account={(data) => store.account(data)} />}
+          {gate === 'reset' && <ResetGate request={resetRequest} account={(data) => store.account(data)} />}
           {passwordOpen && (
             <PasswordDialog
               account={(data) => store.account(data)}

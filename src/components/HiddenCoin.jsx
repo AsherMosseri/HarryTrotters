@@ -69,7 +69,12 @@ function findSpot(self) {
   return null;
 }
 
-export default function HiddenCoin({ ask, demo = false }) {
+// A pop-up is up (a gate from the queue, a dialog or a sheet): no coin until it's gone.
+const MODAL = '.panel-backdrop, .sheet-backdrop, .checkin-gate, .dg-screen, .ad-full, .ad-video, [aria-modal="true"]';
+const modalUp = () => typeof document !== 'undefined' && !!document.querySelector(MODAL);
+
+// held: the app's pop-up queue has something up (gateQueue.js).
+export default function HiddenCoin({ ask, demo = false, held = false }) {
   const [coin, setCoin] = useState(null); // { token, x, y, until }
   const [found, setFound] = useState(null); // { x, y, text }
   const el = useRef(null);
@@ -77,6 +82,9 @@ export default function HiddenCoin({ ask, demo = false }) {
   const active = useRef(Date.now());
   const showing = useRef(false);
   showing.current = !!coin;
+  const heldNow = useRef(held);
+  heldNow.current = held;
+  const waiting = () => heldNow.current || modalUp();
 
   // Someone using the app (not a phone left on the table).
   useEffect(() => {
@@ -99,7 +107,7 @@ export default function HiddenCoin({ ask, demo = false }) {
     const tick = async () => {
       if (stop) return;
       const idle = Date.now() - active.current > 3 * 60000;
-      if (showing.current || busy.current || document.visibilityState !== 'visible' || idle || !visibleArea()) return next(30000);
+      if (showing.current || busy.current || document.visibilityState !== 'visible' || idle || !visibleArea() || waiting()) return next(30000);
       busy.current = true;
       const r = await ask({ action: 'spawn' }).catch(() => null);
       busy.current = false;
@@ -125,7 +133,7 @@ export default function HiddenCoin({ ask, demo = false }) {
     const check = () => {
       if (Date.now() > Math.min(coin.exp - 5000, coin.until || Infinity)) return setCoin(null);
       if (document.visibilityState !== 'visible') return;
-      if (!visibleArea()) return setCoin((c) => (c && !c.hidden ? { ...c, hidden: true } : c));
+      if (!visibleArea() || waiting()) return setCoin((c) => (c && !c.hidden ? { ...c, hidden: true } : c));
       if (!coin.placed) {
         const spot = findSpot(el.current);
         if (spot) setCoin((c) => (c ? { ...c, ...spot, placed: true, hidden: false, until: Date.now() + FIND_SHOW_MS } : c));

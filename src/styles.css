@@ -1782,6 +1782,10 @@ h3.md-h { font-size: 16.5px; }
 .labcheck-line.bad { border-color: color-mix(in srgb, var(--st-progress) 50%, var(--border)); }
 .labcheck-line.busy { color: var(--muted); }
 .labcheck-card .labcheck-line { margin-top: 4px; }
+.dialog.loc-ask { padding: 22px 20px 14px; gap: 10px; align-items: stretch; text-align: center; }
+.loc-ask-icon { align-self: center; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.loc-ask h2 { margin: 0; font-size: 20px; }
+.loc-ask .link-btn { align-self: center; min-height: 44px; }
 .pit-labcheck { margin-top: 10px; max-width: 520px; }
 /* On Today's navy card (navy in both themes): glass like its buttons. */
 .pit-labcheck .labcheck-line { background: rgb(255 255 255 / 8%); color: #fff; border-color: rgb(255 255 255 / 24%); }

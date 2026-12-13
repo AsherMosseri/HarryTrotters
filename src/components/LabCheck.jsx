@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHECKS_PER_SHIFT, distanceText, parseCoords, RADIUS_DEFAULT, RADIUS_MAX, RADIUS_MIN } from '../../functions/shared/labspot.js';
 import { CloseIcon, Overlay } from './common.jsx';
+import { Icon } from './shell/icons.jsx';
 
 // One reading: { lat, lng, acc } or { denied: true } (location blocked), or
 // {} when the phone couldn't tell (timed out, no signal).
@@ -19,6 +20,49 @@ export function readLocation() {
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
     );
   });
+}
+
+// Whether this app may already read the location without the phone asking.
+// 'granted', 'denied' or 'prompt' (or 'prompt' when the browser can't say).
+export async function locationPermission() {
+  try {
+    const p = await navigator.permissions?.query?.({ name: 'geolocation' });
+    if (p?.state) return p.state;
+  } catch {
+    // Not supported here: treat it as not asked yet.
+  }
+  return 'prompt';
+}
+
+// Before the phone's own location prompt ever shows: what it's for, and a
+// button that asks. Shown from the app's pop-up queue (gateQueue.js), never
+// by itself before the phone has been asked once.
+export function LocationAsk({ onCheck, onLater }) {
+  useEffect(() => {
+    const esc = (e) => e.key === 'Escape' && onLater();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onLater]);
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onLater}>
+        <div className="dialog profile-card loc-ask" role="dialog" aria-modal="true" aria-labelledby="loc-ask-title" onClick={(e) => e.stopPropagation()}>
+          <span className="loc-ask-icon" aria-hidden="true">
+            <Icon name="pin" size={26} />
+          </span>
+          <h2 id="loc-ask-title">Are you at the lab?</h2>
+          <p>Your shift checks you’re at the lab so it can count your hours.</p>
+          <p className="muted small">Your phone will ask to share your location. The app keeps only whether you were at the lab and how far away.</p>
+          <button className="btn primary big-btn" onClick={onCheck}>
+            Check my location
+          </button>
+          <button className="link-btn" onClick={onLater}>
+            Not now
+          </button>
+        </div>
+      </div>
+    </Overlay>
+  );
 }
 
 const FAIL_TEXT = {
