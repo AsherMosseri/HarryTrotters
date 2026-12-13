@@ -1,0 +1,176 @@
+// 4.0's one-glance Today: the pure parts (no imports from the app, so node
+// tests run them as they are; scripts/test-today.mjs).
+//
+//   needsNow      which "Needs you now" cards show (at most 3, in a fixed
+//                 order); the rest become one-line rows
+//   needsTask     the overdue or due-today task for its card
+//   newestMention the newest unread mention or DM for its card
+//   countdown     the small band: "12 days to League Meet 2 · 4 tasks left"
+//   *Fact         the one fact each folded row says
+//
+// Days are 'YYYY-MM-DD' strings, compared and counted by the calendar only.
+
+import { bySoonest, daysFrom } from './tasks.js';
+
+// ---------- Needs you now ----------
+// In this order: the lab check-in, the lab log after a shift, an overdue or
+// due-today task, a mention, then team management's cards (approvals, then
+// the Monday plan). Only the first MAX_NEEDS show as cards.
+export const NEED_ORDER = ['checkin', 'lablog', 'task', 'mention', 'approve', 'plan'];
+export const MAX_NEEDS = 3;
+// items: [{ kind, ... }] in any order (unknown kinds and repeats are dropped).
+// → { cards: up to MAX_NEEDS in NEED_ORDER, rest: the others, same order }.
+export function needsNow(items = [], max = MAX_NEEDS) {
+  const seen = new Set();
+  const sorted = (items || [])
+    .filter((it) => it && NEED_ORDER.includes(it.kind) && !seen.has(it.kind) && seen.add(it.kind))
+    .sort((a, b) => NEED_ORDER.indexOf(a.kind) - NEED_ORDER.indexOf(b.kind));
+  const n = Math.max(0, Math.floor(Number(max) || 0));
+  return { cards: sorted.slice(0, n), rest: sorted.slice(n) };
+}
+
+const live = (t) => t && !t.deletedAt;
+// The task for the card: your most overdue open task, else one due today.
+// recent: ids just finished with the circle (their row stays, with Undo);
+// pass the tasks with those already put back as they were. → { task, overdue,
+// dueToday } or null.
+export function needsTask(tasks = [], me, today, recent = new Set()) {
+  const mine = (tasks || []).filter((t) => live(t) && (t.assignees || []).includes(me) && (t.status !== 'done' || recent.has(t.id)) && t.dueDate && t.dueDate <= today).sort(bySoonest);
+  if (!mine.length) return null;
+  return { task: mine[0], overdue: mine.filter((t) => t.dueDate < today).length, dueToday: mine.filter((t) => t.dueDate === today).length };
+}
+
+// The newest unread mention or DM. unread: { key: { count, mentions, muted,
+// mention } } where mention is that chat's newest unread message that's
+// for you (Workspace.jsx); convs: [{ key, kind, name, short, announce }].
+// Announcements are left out (they have their own banner). → { conv, msg } or null.
+export function newestMention(convs = [], unread = {}) {
+  let best = null;
+  for (const c of convs || []) {
+    const u = unread?.[c.key];
+    const m = u?.mention;
+    if (!m || !(u.mentions > 0) || c.announce || m.deleted) continue;
+    if (!best || (m.at || 0) > (best.msg.at || 0)) best = { conv: c, msg: m };
+  }
+  return best;
+}
+
+// ---------- the band ----------
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const partsOf = (day) => day.split('-').map(Number);
+const weekday = (day) => {
+  const [y, m, d] = partsOf(day);
+  return WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+};
+// 'Dec 30'
+export const shortDay = (day) => {
+  const [, m, d] = partsOf(day);
+  return `${MONTH[m - 1]} ${d}`;
+};
+// A due day said plainly from today: 'today', 'tomorrow', 'Mon' (this week),
+// 'Dec 30' (further), 'yesterday', '3 days ago'.
+export function whenWords(day, today) {
+  const n = daysFrom(today, day);
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  if (n < 0) return `${-n} days ago`;
+  if (n <= 6) return weekday(day);
+  return shortDay(day);
+}
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+// The countdown band. left: days to the competition (0 while it's on; -1 or
+// no competition: none). tasksLeft: the team's open tasks due before it.
+// → { num, label, sub } or null.
+export function countdown({ left = -1, name = '', dates = '', on = false, tasksLeft = 0 } = {}) {
+  if (!(left >= 0) || !name) return null;
+  const label = left === 0 ? `${name} is ${on ? 'on' : 'today'}` : `${left === 1 ? 'day' : 'days'} to ${name}`;
+  const sub = [dates, left > 0 && tasksLeft > 0 && `${plural(tasksLeft, 'task')} left before it`].filter(Boolean).join(' · ');
+  return { num: left, label, sub };
+}
+
+// ---------- the rows' facts ----------
+// Your tasks: "3, next due Mon" / "3, 1 overdue" / "3, no due dates" / null (none open).
+export function tasksFact(tasks = [], me, today) {
+  const mine = (tasks || []).filter((t) => live(t) && t.status !== 'done' && (t.assignees || []).includes(me));
+  if (!mine.length) return null;
+  const overdue = mine.filter((t) => t.dueDate && t.dueDate < today).length;
+  if (overdue) return `${mine.length}, ${overdue} overdue`;
+  const next = mine.filter((t) => t.dueDate).sort(bySoonest)[0];
+  if (!next) return `${mine.length}, no due dates`;
+  const w = whenWords(next.dueDate, today);
+  return `${mine.length}, ${w === 'today' ? 'one due today' : `next due ${w}`}`;
+}
+// Goals: "0 of 3 done today" / "All 3 done today".
+export function goalsFact({ done = 0, total = 0 } = {}) {
+  if (!(total > 0)) return null;
+  return done >= total ? `All ${total} done today` : `${done} of ${total} done today`;
+}
+// At the lab: names are first names of the others there; me: you're on a shift.
+export function labFact(names = [], me = false) {
+  const n = names.length;
+  if (!n) return me ? 'Just you' : 'Nobody right now';
+  if (me) return n === 1 ? `You and ${names[0]}` : n === 2 ? `You, ${names[0]} and ${names[1]}` : `You and ${n} others`;
+  return n === 1 ? names[0] : n === 2 ? `${names[0]} and ${names[1]}` : `${names[0]}, ${names[1]} and ${n - 2} more`;
+}
+// Team this week: hours this week and last (numbers of hours).
+// "38.9 h (last week 9.7 h)" / "No hours yet (last week 9.7 h)".
+export function weekFact({ hours = 0, last = 0 } = {}) {
+  const h = Math.round(hours * 10) / 10;
+  const l = Math.round(last * 10) / 10;
+  const was = l > 0 ? ` (last week ${l} h)` : '';
+  return h > 0 ? `${h.toFixed(1)} h${was}` : `No hours yet${was}`;
+}
+// Unread: waiting = [{ kind: 'dm'|'channel', name, short, count }], newest first.
+// "2 in #cad, 1 from Cooper" / "9 in 4 chats".
+export function unreadFact(waiting = []) {
+  const list = (waiting || []).filter((w) => w && w.count > 0);
+  if (!list.length) return null;
+  const total = list.reduce((s, w) => s + w.count, 0);
+  if (list.length > 2) return `${total} in ${list.length} chats`;
+  return list.map((w) => (w.kind === 'dm' ? `${w.count} from ${String(w.short || w.name || '').split(' ')[0]}` : `${w.count} in #${w.name}`)).join(', ');
+}
+// Pet City: a team event (functions/shared/events.js eventView), or how many
+// pets live there.
+export function petCityFact(v, pets = 0) {
+  if (v && v.status === 'live') {
+    if (v.done) return 'Every tier reached';
+    if (v.next) return `${v.toNext} h to ${v.next.label}`;
+    return `${Math.round(v.hours * 10) / 10} h so far`;
+  }
+  if (v && v.status === 'upcoming') return 'A team event is coming up';
+  return pets > 0 ? `${plural(pets, 'pet')} in town` : 'Walk around town';
+}
+// The team robot (functions/shared/pets.js mascotState).
+export function robotFact({ mood = 'ok', energy = 0 } = {}) {
+  const word = mood === 'happy' ? 'Fully charged' : mood === 'ok' ? 'Running fine' : 'Low battery';
+  return `${word}, ${Math.round(energy)}%`;
+}
+// Lab bingo: the week's card (functions/shared/bingo.js), or null while it loads.
+export function bingoFact(card, size = 25) {
+  if (!card) return null;
+  if (card.full) return 'Full card!';
+  const lines = (card.lines || []).filter((l) => l.done).length;
+  return `${card.filled || 0} of ${size} squares${lines ? `, ${plural(lines, 'line')}` : ''}`;
+}
+// Before the event: how many of its lines are still open (src/readiness.js),
+// counting only the ones this person can see (tasks, parts, checklists).
+export function readyLeft(r, on = []) {
+  if (!r) return 0;
+  const has = (id) => on.includes(id);
+  let n = 0;
+  if (has('tasks') && r.due?.n > 0) n++;
+  if (has('tasks') && r.blocked?.length > 0) n++;
+  if (has('parts') && r.parts?.n > 0) n++;
+  if (has('checklists')) n += (r.listsLeft || []).length;
+  if (has('runs') && r.practice && !r.practice.met) n++;
+  if (r.interview && !r.interview.practiced) n++;
+  return n;
+}
+export const readyFact = (left) => (left > 0 ? `${left} left` : 'Ready');
+// "For you to approve (N)": each line counts what it holds (n, default 1).
+export const approveCount = (lines = []) => (lines || []).reduce((s, l) => s + (!l ? 0 : l.n == null ? 1 : Math.max(0, Math.floor(Number(l.n) || 0))), 0);
+// Done this week: "4 finished" (the team's).
+export const doneFact = (n) => (n > 0 ? `${n} finished` : null);
