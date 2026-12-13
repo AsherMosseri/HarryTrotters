@@ -203,7 +203,7 @@ eq(mergeLog(p.changelog, p.gated).map((v) => v.version), log.map((v) => v.versio
 eq(JSON.stringify(p).includes('4.0'), true, 'gated entries are in the file (the app filters them)');
 eq(JSON.stringify({ release: p.release, changelog: p.changelog }).includes('"4.0.0"'), false, 'the public part never says 4.0.0');
 eq(publicLog(real).gated.map((v) => [v.version, v.gate]), [['4.0.0', 'v4']], 'the real log: 4.0.0 is gated');
-eq(publicLog(real).release, '3.12.1', 'so the public release stays 3.12.1 until launch');
+eq(publicLog(real).release, '3.12.2', 'so the public release stays 3.12.2 until launch');
 eq(real.some((v) => /^3\.1[345]\./.test(v.version)), false, 'no 3.13–3.15 entries left (they are 4.0)');
 
 // ---------- 3.13 in the shared rules ----------
