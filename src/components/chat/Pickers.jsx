@@ -27,7 +27,10 @@ export function EmojiPicker({ onPick, onClose, teamEmoji = [], canManage, onMana
   useEffect(() => {
     loadEmoji().then(() => setReady(true));
   }, []);
-  useEffect(() => grid.current?.scrollTo(0, 0), [group, q]);
+  // Braces: newer browsers return a promise from scrollTo, and an effect may only return a cleanup.
+  useEffect(() => {
+    grid.current?.scrollTo(0, 0);
+  }, [group, q]);
 
   const pick = (e) => {
     if (editing) {
