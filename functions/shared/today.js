@@ -194,3 +194,49 @@ export function readyFact(r, on = []) {
 export const approveCount = (lines = []) => (lines || []).reduce((s, l) => s + (!l ? 0 : l.n == null ? 1 : Math.max(0, Math.floor(Number(l.n) || 0))), 0);
 // Done this week: "4 finished" (the team's).
 export const doneFact = (n) => (n > 0 ? `${n} finished` : null);
+
+// ---------- Tiles at a glance (4.0) ----------
+// Under the countdown: a grid of visual tiles, each one tap to its page. A
+// tile hides itself when its feature or tab is off, and the grid closes up
+// (the CSS makes the last tile span the empty cells, so there are no holes).
+// Owner-only things are never tiles (they're rows on top).
+export const TILE_ORDER = ['goals', 'pet', 'hours', 'battery', 'bingo', 'city'];
+// on: { goals, pet, hours, battery, bingo, city } (true: show it). → ids in order.
+export function todayTiles(on = {}) {
+  return TILE_ORDER.filter((id) => !!on?.[id]);
+}
+// The grid's columns for its width (phone 2, iPad 3 or 4), and each tile's
+// span so the last row has no holes: with an odd count on a phone, the last
+// tile spans 2. The app does this in CSS (shell.css .t4-tiles); this says
+// the same thing for the tests.
+export const tileCols = (width) => (width >= 760 ? 4 : width >= 480 ? 3 : 2);
+export function tileSpans(n, cols) {
+  const c = Math.max(1, Math.floor(Number(cols) || 1));
+  const spans = Array.from({ length: n }, () => 1);
+  const r = n % c;
+  if (n && r) spans[n - 1] = c - r + 1;
+  return { cols: c, spans };
+}
+// The rows on top (what needs you): at most max show, the rest behind "+N more".
+export function topRows(entries = [], max = MAX_NEEDS) {
+  const list = (entries || []).filter(Boolean);
+  const n = Math.max(0, Math.floor(Number(max) || 0));
+  return { shown: list.slice(0, n), hidden: list.slice(n) };
+}
+// Team hours tile: two bars, this week and last week up to the same time,
+// as fractions of the bigger one (hours, numbers).
+export function hoursBars({ hours = 0, last = 0 } = {}) {
+  const h = Math.max(0, Number(hours) || 0);
+  const l = Math.max(0, Number(last) || 0);
+  const top = Math.max(h, l);
+  return top > 0 ? { now: h / top, last: l / top } : { now: 0, last: 0 };
+}
+// Robot batteries tile (src/batteries.js docs): charged of the ones not
+// retired. null when there are none (the tile hides).
+export function batteryGauge(list = []) {
+  const live = (list || []).filter((b) => b && b.status !== 'retired');
+  if (!live.length) return null;
+  const charged = live.filter((b) => b.status === 'charged').length;
+  const robot = live.filter((b) => b.status === 'robot').length;
+  return { charged, robot, total: live.length, level: charged / live.length };
+}

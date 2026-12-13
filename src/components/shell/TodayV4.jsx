@@ -1,4 +1,4 @@
-import { Fragment, useContext } from 'react';
+import { Fragment, useContext, useState } from 'react';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
 import CountUp from '../CountUp.jsx';
@@ -18,7 +18,8 @@ import { LabCheckLine } from '../LabCheck.jsx';
 import PinnedChecklists from '../PinnedChecklists.jsx';
 import { DoneThisWeek, QuickAdd, TaskRow, doneThisWeek, useTaskKit } from '../TaskList.jsx';
 import Readiness from './Readiness.jsx';
-import { FoldRow, TodayRow } from './TodayRow.jsx';
+import { FoldRow, Tile, TodayRow } from './TodayRow.jsx';
+import { CaughtUp, PetFace } from './CaughtUp.jsx';
 import * as F from '../../../functions/shared/today.js';
 
 // 4.0's one-glance Today (functions/shared/today.js has the logic): a small
@@ -31,6 +32,8 @@ import * as F from '../../../functions/shared/today.js';
 // without 4.0 get the Today from before (Today.jsx UsualToday).
 
 const first = (name = '') => String(name).split(' ')[0];
+// The pet tile's one word or two: what it needs, else how it feels.
+const moodWord = (st) => (st.needs?.length ? st.needs.slice(0, 2).join(' and ').replace(/^./, (c) => c.toUpperCase()) : st.mood === 'happy' ? 'Happy' : st.mood === 'ok' ? 'Doing OK' : 'Sad');
 
 function TaskCard({ task, overdue, dueToday, today, onOpen }) {
   const late = task.dueDate < today;
@@ -141,8 +144,11 @@ export default function TodayV4({
   interviewRuns = null,
   // { checkin, checkinAnswered, lablog, plan }: the cards Workspace.jsx makes.
   needs = null,
+  batteries = [],
+  onGoals = null,
 }) {
   const lab = useContext(LabLogContext);
+  const [moreOpen, setMoreOpen] = useState(false);
   const market = useMarket();
   const kit = useTaskKit();
   const all = tasks || [];
@@ -219,9 +225,9 @@ export default function TodayV4({
   const approveTitle = admin ? 'For you to approve' : 'For you';
   if (approve.length) items.push({ kind: 'approve', lines: approve });
   if (needs?.plan) items.push({ kind: 'plan', el: needs.plan });
-  const { cards, rest } = F.needsNow(items);
-  const capped = new Set(rest.map((c) => c.kind));
-  const mentionCard = !!mention && !capped.has('mention');
+  // Every card in order; the top shows 3 of them (with the rows below) and "+N more".
+  const { cards } = F.needsNow(items, Infinity);
+  const mentionCard = !!mention;
 
   const card = (c) => {
     if (c.kind === 'task') return <TaskCard key="task" {...c} today={today} onOpen={onOpenTask} />;
@@ -255,48 +261,127 @@ export default function TodayV4({
   const noPhoto = people && !people.photoOf(actor.name);
   const dayLabel = parseDay(today).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
+  // ---------- the rows on top (what needs you), then the tiles ----------
+  const unreadRow = on.includes('chat') && waiting.length > 0 && (
+    <TodayRow key="unread" label="Unread" fact={F.unreadFact(waiting)} tone={waiting.some((w) => w.mentions > 0) ? 'warn' : ''} onClick={() => onOpenConv(waiting[0].key)} />
+  );
+  const tasksRow = on.includes('tasks') && fact && <TodayRow key="tasks" label="Your tasks" fact={fact} onClick={() => onPage('tasks', 'mine')} />;
+  const readyRow = ready.show && tasks != null && readyLeft > 0 && (
+    <FoldRow key="ready" label="Before the event" fact={F.readyFact(ready, on)} tone={ready.due.overdue || ready.blocked.length ? 'bad' : 'warn'}>
+      <Readiness r={ready} on={on} eventDate={competition.start} isManager={admin} api={api} onShowTasks={onShowTasks} onShowParts={onShowParts} onPage={onPage} onOpenTask={onOpenTask} />
+    </FoldRow>
+  );
+  // All caught up: no card and nothing unread. The pet card takes the rows' place.
+  const caughtUp = !cards.length && !unreadRow;
+  const entries = caughtUp ? [] : [...cards.map((c) => ({ card: c })), ...[unreadRow, tasksRow, readyRow].filter(Boolean).map((row) => ({ row }))];
+  const top = F.topRows(entries);
+  const showTop = (list) => (
+    <>
+      {list.filter((e) => e.card).map((e) => card(e.card))}
+      {list.some((e) => e.row) && <ul className="t4-rows t4-top-rows">{list.filter((e) => e.row).map((e) => e.row)}</ul>}
+    </>
+  );
+  // One next thing to do (the Before-the-event row stays in Everything else).
+  const next = fact
+    ? { label: 'Your tasks', fact, onClick: () => onPage('tasks', 'mine') }
+    : on.includes('tasks')
+      ? { label: 'Pick up a task', fact: 'see Team', onClick: () => onPage('tasks', 'team') }
+      : null;
+
+  // The tiles: each hides when its feature or tab is off.
+  const myPet = market?.petOf?.(actor.name) || null;
+  const coinsOn = market?.coinsOn !== false;
+  const gauge = on.includes('runs') ? F.batteryGauge(batteries) : null;
+  const week = { hours: hoursOf(stats.hours.week), last: hoursOf(stats.hours.soFar) };
+  const bars = F.hoursBars(week);
+  const tileIds = F.todayTiles({
+    goals: !!(goals && goalsCount && goalsCount.total > 0),
+    pet: !!openPark && coinsOn,
+    hours: on.includes('shifts'),
+    battery: !!gauge,
+    bingo: !!api,
+    city: !!market,
+  });
+  const ring = goalsCount && goalsCount.total > 0 ? Math.min(1, goalsCount.done / goalsCount.total) : 0;
+  const tileEls = {
+    goals: (
+      <Tile
+        key="goals"
+        label="Goals"
+        tour="goals"
+        className="tt-goals"
+        num={goalsCount ? `${goalsCount.done}/${goalsCount.total}` : null}
+        sub={goalsCount && goalsCount.done >= goalsCount.total ? 'All done today' : 'done today'}
+        ariaLabel={goalsCount ? `Goals: ${F.goalsFact(goalsCount)}. Open your goals` : 'Goals'}
+        onClick={onGoals || undefined}
+      >
+        <svg viewBox="0 0 44 44" width="52" height="52" className="tt-ring">
+          <circle cx="22" cy="22" r="18" className="tt-ring-bg" />
+          {ring > 0 && <circle cx="22" cy="22" r="18" className="tt-ring-fg" style={{ strokeDasharray: `${ring * 113.1} 113.1` }} />}
+        </svg>
+      </Tile>
+    ),
+    pet: myPet ? (
+      <Tile key="pet" label={myPet.pet.name} className={`tt-pet m-${myPet.st.mood}`} sub={moodWord(myPet.st)} ariaLabel={`${myPet.pet.name}: ${moodWord(myPet.st)}. Open pets`} onClick={openPark}>
+        <PetFace name={actor.name} size={58} />
+      </Tile>
+    ) : (
+      <Tile key="pet" label="Your pet" className="tt-pet" sub="Adopt a pet" ariaLabel="Adopt a pet" onClick={openPark}>
+        <Icon name="paw" size={28} />
+      </Tile>
+    ),
+    hours: (
+      <Tile
+        key="hours"
+        label="Team hours"
+        className="tt-hours"
+        num={week.hours > 0 ? (Math.round(week.hours * 10) / 10).toFixed(1) : '0'}
+        unit="h"
+        sub={`${(Math.round(week.last * 10) / 10).toFixed(1)} h by now last week`}
+        ariaLabel={`Team this week: ${F.weekFact(week)}. Open Shifts`}
+        onClick={() => onPage('shifts')}
+      >
+        <span className="tt-bars">
+          <span className="tt-bar now" style={{ width: `${Math.max(bars.now * 100, week.hours > 0 ? 4 : 0)}%` }} />
+          <span className="tt-bar last" style={{ width: `${Math.max(bars.last * 100, week.last > 0 ? 4 : 0)}%` }} />
+        </span>
+      </Tile>
+    ),
+    battery: gauge && (
+      <Tile
+        key="battery"
+        label="Batteries"
+        className="tt-battery"
+        num={`${gauge.charged}/${gauge.total}`}
+        sub={gauge.robot ? 'charged · 1 in robot' : 'charged'}
+        ariaLabel={`Robot batteries: ${gauge.charged} of ${gauge.total} charged. Open the Match log`}
+        onClick={() => onPage('runs')}
+      >
+        <span className={`tt-gauge${gauge.level < 0.34 ? ' low' : ''}`}>
+          <span style={{ width: `${Math.max(gauge.level * 100, gauge.charged ? 6 : 0)}%` }} />
+        </span>
+      </Tile>
+    ),
+    bingo: <BingoCard key="bingo" tile actor={actor} api={api} sig={bingoSig} />,
+    city: <ParkCardToday key="city" tile onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />,
+  };
+
+  // Everything else: one line each.
   const rows = (
     <ul className="t4-rows">
       {needs?.checkin && needs.checkinAnswered && <li className="t4-li t4-checkin">{needs.checkin}</li>}
-      {on.includes('tasks') && <TodayRow label="Your tasks" fact={fact || 'nothing open'} onClick={() => onPage('tasks', 'mine')} />}
-      {goals && goalsCount && (
-        <FoldRow label="Goals" fact={F.goalsFact(goalsCount)} tour="goals">
-          {goals}
-        </FoldRow>
-      )}
-      {on.includes('chat') && waiting.length > 0 && (
-        <TodayRow label="Unread" fact={F.unreadFact(waiting)} tone={waiting.some((w) => w.mentions > 0) ? 'warn' : ''} onClick={() => onOpenConv(waiting[0].key)} />
-      )}
-      {capped.has('approve') && (
-        <FoldRow label={approveTitle} fact={String(F.approveCount(approve))} tone="warn">
-          <ApproveList lines={approve} />
-        </FoldRow>
-      )}
-      {capped.has('plan') && (
-        <FoldRow label="Monday plan" fact="what’s the plan this week?" tone="warn">
-          {needs.plan}
-        </FoldRow>
-      )}
+      {caughtUp && readyRow}
+      {ready.show && tasks != null && readyLeft === 0 && <TodayRow label="Before the event" fact="Ready. Nothing left." tone="good" onClick={() => onPage('tasks', 'mine')} />}
       {/* Only when someone else is there (your own shift is in the top bar). */}
       {on.includes('shifts') && others.length > 0 && <TodayRow label="At the lab" fact={F.labFact(others, !!myShift)} tone="good" onClick={() => onPage('shifts')} />}
-      {on.includes('shifts') && <TodayRow label="Team this week" fact={F.weekFact({ hours: hoursOf(stats.hours.week), last: hoursOf(stats.hours.soFar) })} onClick={() => onPage('shifts')} />}
-      {ready.show && tasks != null && (readyLeft > 0 ? (
-        <FoldRow label="Before the event" fact={F.readyFact(ready, on)} tone={ready.due.overdue || ready.blocked.length ? 'bad' : 'warn'}>
-          <Readiness r={ready} on={on} eventDate={competition.start} isManager={admin} api={api} onShowTasks={onShowTasks} onShowParts={onShowParts} onPage={onPage} onOpenTask={onOpenTask} />
-        </FoldRow>
-      ) : (
-        <TodayRow label="Before the event" fact="Ready. Nothing left." tone="good" onClick={() => onPage('tasks', 'mine')} />
-      ))}
       {on.includes('tasks') && doneList.length > 0 && (
         <FoldRow label="Done this week" fact={F.doneFact(doneList.length)}>
           <DoneThisWeek tasks={all} onOpen={onOpenTask} bare />
         </FoldRow>
       )}
-      <ParkCardToday row onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />
-      <FoldRow label="Robot" fact={F.robotFact(mascot)}>
+      <FoldRow label="Team robot" fact={F.robotFact(mascot)}>
         <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
       </FoldRow>
-      {api && <BingoCard row actor={actor} api={api} sig={bingoSig} />}
       {api && admin && <RecapRow row api={api} />}
       {noPhoto && <TodayRow label="Add your photo" onClick={onEditProfile} />}
     </ul>
@@ -304,6 +389,8 @@ export default function TodayV4({
 
   return (
     <main className="content today t4">
+      {/* Room for the winter header scene (a later batch): an empty band, no height yet. */}
+      <div className="t4-scene" aria-hidden="true" />
       <header className="t4-band" data-tour="today-band">
         {band ? (
           <button
@@ -346,18 +433,35 @@ export default function TodayV4({
 
       <div className="today-grid t4-grid">
         <div className="today-col t4-col">
-          {cards.length > 0 && (
-            <section className="t4-needs" data-tour="today-needs" aria-labelledby="t4-needs-head">
-              <h2 className="t4-head" id="t4-needs-head">
-                Needs you now
-              </h2>
-              {cards.map(card)}
+          <section className="t4-needs" data-tour="today-needs" aria-labelledby={caughtUp ? undefined : 't4-needs-head'} aria-label={caughtUp ? 'All caught up' : undefined}>
+            {caughtUp ? (
+              <CaughtUp me={actor.name} next={next} className="t4-caught" />
+            ) : (
+              <>
+                <h2 className="t4-head" id="t4-needs-head">
+                  Needs you now
+                </h2>
+                {showTop(top.shown)}
+                {top.hidden.length > 0 &&
+                  (moreOpen ? (
+                    showTop(top.hidden)
+                  ) : (
+                    <button type="button" className="t4-more" onClick={() => setMoreOpen(true)} aria-expanded={false}>
+                      +{top.hidden.length} more
+                    </button>
+                  ))}
+              </>
+            )}
+          </section>
+          <ShoutOuts actor={actor} />
+          {tileIds.length > 0 && (
+            <section className="t4-tiles-wrap" aria-label="At a glance">
+              <div className="t4-tiles">{tileIds.map((id) => tileEls[id])}</div>
             </section>
           )}
-          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Leonard fri”" />}
-          <ShoutOuts actor={actor} />
         </div>
         <div className="today-col t4-col side">
+          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Leonard fri”" />}
           <section className="t4-rest" aria-labelledby="t4-rest-head">
             <h2 className="t4-head" id="t4-rest-head">
               Everything else

@@ -3918,6 +3918,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     extraLines={controls.isOn('coins') ? loanLines(loans, openLoans) : []}
                     goals={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
                     goalsCount={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? goalsToday(actor.name, goalDay, goalDocs) : null}
+                    onGoals={() => {
+                      setCoinsTab('wallet');
+                      setCoinsOpen(true);
+                    }}
                     balance={myWallet.balance}
                     api={api}
                     shifts={namedShifts}

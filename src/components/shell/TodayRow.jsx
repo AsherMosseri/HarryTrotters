@@ -36,3 +36,25 @@ export function FoldRow({ startOpen = false, children, ...row }) {
     </TodayRow>
   );
 }
+
+// 4.0's "Tiles at a glance": one visual tile, one tap to its page. A number
+// and its unit never split across lines.
+export function Tile({ label, num = null, unit = '', sub = '', onClick, tour, ariaLabel, className = '', children }) {
+  return (
+    <button type="button" className={`t4-tile ${className}`} onClick={onClick} data-tour={tour} aria-label={ariaLabel}>
+      <span className="tt-label">{label}</span>
+      {children ? (
+        <span className="tt-art" aria-hidden="true">
+          {children}
+        </span>
+      ) : null}
+      {num != null && (
+        <span className="tt-num">
+          {num}
+          {unit ? <small>{` ${unit}`}</small> : null}
+        </span>
+      )}
+      {sub ? <span className="tt-sub">{sub}</span> : null}
+    </button>
+  );
+}

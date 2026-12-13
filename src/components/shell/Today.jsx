@@ -130,6 +130,8 @@ export default function Today({
   // are done ({ done, total }, for the Goals row).
   needs = null,
   goalsCount = null,
+  // 4.0: the Goals tile opens your goals (in Jackson coins).
+  onGoals = null,
 }) {
   const people = usePeople();
   const four = useV4();
@@ -174,7 +176,7 @@ export default function Today({
       <TodayV4
         {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, on, onOpenTask, onOpenConv, onPage, roster, joinRequests, chanWaiting, onChannelRequests }}
         {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-        {...{ labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, goalsCount, interviewRuns, needs, pitButton }}
+        {...{ labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, goalsCount, interviewRuns, needs, pitButton, batteries, onGoals }}
       />
     );
   return (

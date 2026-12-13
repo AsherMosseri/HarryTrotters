@@ -166,4 +166,30 @@ eq(T.approveCount(), 0, 'no approvals');
 eq([T.doneFact(4), T.doneFact(0)], ['4 finished', null], 'done this week');
 ok(T.NEED_ORDER.length === 6, 'six kinds of card');
 
+// Tiles at a glance: order, hiding, columns and the no-holes spans.
+eq(T.todayTiles({ goals: 1, pet: 1, hours: 1, battery: 1, bingo: 1, city: 1 }), T.TILE_ORDER, 'all six tiles, in order');
+eq(T.todayTiles({ city: true, goals: true }), ['goals', 'city'], 'a hidden tile leaves no gap in the order');
+eq(T.todayTiles(), [], 'no tiles when everything is off');
+eq([T.tileCols(343), T.tileCols(390), T.tileCols(560), T.tileCols(820)], [2, 2, 3, 4], 'phone 2 across, iPad 3 or 4');
+eq(T.tileSpans(5, 2).spans, [1, 1, 1, 1, 2], 'odd count on a phone: the last tile spans 2');
+eq(T.tileSpans(6, 2).spans, [1, 1, 1, 1, 1, 1], 'even count: no spans');
+eq(T.tileSpans(4, 3).spans, [1, 1, 1, 3], '4 tiles 3 across: the last fills its row');
+eq(T.tileSpans(5, 3).spans, [1, 1, 1, 1, 2], '5 tiles 3 across');
+eq(T.tileSpans(5, 4).spans, [1, 1, 1, 1, 4], '5 tiles 4 across');
+eq(T.tileSpans(2, 4).spans, [1, 3], '2 tiles 4 across fill the row');
+eq(T.tileSpans(0, 2).spans, [], 'no tiles, no spans');
+for (const cols of [2, 3, 4]) for (let n = 1; n <= 6; n++) {
+  const { spans } = T.tileSpans(n, cols);
+  ok(spans.reduce((a, b) => a + b, 0) % cols === 0, `${n} tiles ${cols} across fill every row`);
+}
+// The rows on top: 3, then "+N more".
+eq(T.topRows([1, 2, 3, 4, 5]), { shown: [1, 2, 3], hidden: [4, 5] }, 'three rows, two behind +2 more');
+eq(T.topRows([1, null, 2]), { shown: [1, 2], hidden: [] }, 'empty rows drop out');
+eq(T.topRows([]), { shown: [], hidden: [] }, 'nothing on top');
+// Team hours bars and the battery gauge.
+eq(T.hoursBars({ hours: 28.5, last: 31 }), { now: 28.5 / 31, last: 1 }, 'bars against the bigger week');
+eq(T.hoursBars({ hours: 0, last: 0 }), { now: 0, last: 0 }, 'no hours: empty bars');
+eq(T.batteryGauge([{ status: 'charged' }, { status: 'robot' }, { status: 'needs' }, { status: 'retired' }]), { charged: 1, robot: 1, total: 3, level: 1 / 3 }, 'retired batteries don’t count');
+eq(T.batteryGauge([{ status: 'retired' }]), null, 'no live batteries: the tile hides');
+
 done();

@@ -13,7 +13,7 @@ import { PetSticker, PhotoPet, photoPetOf, usePetPhoto } from './PetPhoto.jsx';
 import { CityFull, CityScene, PetCity } from './city/PetCity.jsx';
 import { Icon } from './shell/icons.jsx';
 import { BattleButton, BattleRecord } from './PetBattle.jsx';
-import { TodayRow } from './shell/TodayRow.jsx';
+import { Tile, TodayRow } from './shell/TodayRow.jsx';
 import { petCityFact } from '../../functions/shared/today.js';
 import { XpBar } from './Pet.jsx';
 
@@ -230,13 +230,40 @@ export function ParkSection({ actor, balance, onArcadeChat }) {
 // opens the city over the whole screen, right here.
 // row: 4.0's Today, one line ("Pet City · Warm-up reached, 5 h to Halfway")
 // that opens Market, Pets (or walks around town when the Market is off).
-export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = false }) {
+// tile: 4.0 Today's tile (opens the town to walk around).
+export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = false, tile = false }) {
   const market = useMarket();
   const [pick, setPick] = useState(null);
   const [full, setFull] = useState(false);
   if (!market) return null;
   const ev = market.events.find((e) => ['live', 'upcoming'].includes(statusOf(e, market.now))) || market.events[0];
   if (!ev && !market.pets.size) return null;
+  if (tile) {
+    const v = ev ? eventView(ev, { me: market.me, now: market.now, rename: market.rename }) : null;
+    const live = v && v.status === 'live';
+    return (
+      <>
+        <Tile
+          label="Pet City"
+          className="tt-city"
+          num={live ? hours1(v.hours) : market.pets.size}
+          unit={live ? `/ ${v.goal} h` : market.pets.size === 1 ? 'pet' : 'pets'}
+          sub={petCityFact(v, market.pets.size)}
+          onClick={actor ? () => setFull(true) : onOpen}
+        >
+          {live ? (
+            <span className="tt-meter">
+              <span style={{ width: `${Math.min(100, (v.hours / Math.max(1, v.goal)) * 100)}%` }} />
+            </span>
+          ) : (
+            <Icon name="paw" size={26} />
+          )}
+        </Tile>
+        {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
+        {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
+      </>
+    );
+  }
   if (row) {
     const v = ev ? eventView(ev, { me: market.me, now: market.now, rename: market.rename }) : null;
     return (

@@ -7141,6 +7141,73 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .cu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cu-text b { font-size: 17px; }
 .cu-text small { font-size: 14px; color: var(--muted); line-height: 1.35; }
-.cu-next { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0; font-weight: 650; }
+.cu-next { align-self: flex-start; display: block; min-height: 36px; padding: 8px 0; text-align: left; line-height: 1.35; font-weight: 650; }
+.cu-next svg { vertical-align: -2px; margin-left: 2px; }
 .cu-fact { color: var(--muted); font-weight: 500; }
 .tk-caught { margin-top: 10px; }
+
+/* ==========================================================================
+   Today: Tiles at a glance (4.0, TodayV4.jsx). The rows that need you stay on
+   top (at most 3, then "+N more"; the All caught up pet card when nothing
+   does), then a grid of visual tiles: 2 across on a phone, 3 or 4 on an iPad.
+   A hidden tile leaves no hole: the last tile spans what's left of its row.
+   ========================================================================== */
+/* The winter header scene goes here (a later batch). Empty for now. */
+.t4-scene { height: var(--t4-scene-h, 0); }
+.t4-more { align-self: flex-start; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 650; }
+.t4-top-rows { border-top: 1px solid var(--border); }
+.t4-tiles-wrap { container-type: inline-size; }
+.t4-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.t4-tiles > :last-child:nth-child(2n + 1) { grid-column: span 2; }
+@container (min-width: 480px) {
+  .t4-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .t4-tiles > :last-child:nth-child(2n + 1) { grid-column: auto; }
+  .t4-tiles > :last-child:nth-child(3n + 1) { grid-column: span 3; }
+  .t4-tiles > :last-child:nth-child(3n + 2) { grid-column: span 2; }
+}
+@container (min-width: 760px) {
+  .t4-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .t4-tiles > :last-child:is(:nth-child(3n + 1), :nth-child(3n + 2)) { grid-column: auto; }
+  .t4-tiles > :last-child:nth-child(4n + 1) { grid-column: span 4; }
+  .t4-tiles > :last-child:nth-child(4n + 2) { grid-column: span 3; }
+  .t4-tiles > :last-child:nth-child(4n + 3) { grid-column: span 2; }
+}
+.t4-tile {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 132px; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.t4-tile:active { transform: scale(0.98); }
+.tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-art { flex: 1; display: flex; align-items: center; width: 100%; min-height: 40px; color: var(--accent); }
+.tt-num { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tt-num small { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.tt-sub { max-width: 100%; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Goals ring */
+.tt-ring { transform: rotate(-90deg); }
+.tt-ring circle { fill: none; stroke-width: 6; }
+.tt-ring-bg { stroke: var(--surface-2); }
+.tt-ring-fg { stroke: var(--st-done); stroke-linecap: round; transition: stroke-dasharray 0.4s ease; }
+/* Your pet */
+.tt-pet .tt-art { min-height: 60px; }
+.tt-pet.m-sad .tt-sub { color: var(--danger-text, var(--danger)); }
+.tt-pet.m-happy .tt-sub { color: color-mix(in srgb, var(--st-done) 70%, var(--text)); }
+.tt-pet .tt-label { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
+/* Team hours: this week (bright) over the same time last week (dim) */
+.tt-bars { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+.tt-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
+.tt-bar.last { background: color-mix(in srgb, var(--muted) 45%, transparent); }
+/* Robot batteries: a battery that fills */
+.tt-gauge { position: relative; display: block; width: 72px; height: 30px; border: 2.5px solid currentColor; border-radius: 6px; padding: 3px; color: var(--st-done); }
+.tt-gauge::after { content: ''; position: absolute; right: -7px; top: 8px; width: 4px; height: 10px; border-radius: 0 2px 2px 0; background: currentColor; }
+.tt-gauge > span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
+.tt-gauge.low { color: var(--danger); }
+/* Mini bingo board */
+.tt-bingo-grid { display: grid; grid-template-columns: repeat(5, 9px); gap: 2px; }
+.tt-bingo-grid i { width: 9px; height: 9px; border-radius: 2px; background: var(--surface-2); }
+.tt-bingo-grid i.on { background: var(--accent); }
+.tt-bingo-grid i.line { background: var(--st-done); }
+/* Pet City: the team event's meter, or a paw */
+.tt-meter { display: block; width: 100%; height: 10px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
+.tt-meter > span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--st-done)); }
+.t4-caught { padding: 16px; }
+@media (max-width: 374px) { .t4-tile { padding: 10px 11px; } .tt-num { font-size: 21px; } }

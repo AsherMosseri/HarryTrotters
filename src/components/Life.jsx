@@ -9,7 +9,7 @@ import { FULL_COINS, LINE_COINS, SIZE } from '../../functions/shared/bingo.js';
 import { streakShout } from '../../functions/shared/recap.js';
 import { MAX_SCORE, MIN_GUESSERS, WIN_COINS, isLive, matchRoundId, winnerLine } from '../../functions/shared/predict.js';
 import { CoinNum } from './CoinNum.jsx';
-import { TodayRow } from './shell/TodayRow.jsx';
+import { Tile, TodayRow } from './shell/TodayRow.jsx';
 import { bingoFact } from '../../functions/shared/today.js';
 
 // Team life on screen (3.0): the weekly recap card (#general), lab bingo
@@ -278,7 +278,8 @@ const lineCells = (card) => new Set((card?.lines || []).filter((l) => l.done).fl
 // out the squares and pays finished lines (claimBingo); `sig` changes when
 // something that could fill a square happens, so it asks again.
 // row: 4.0's Today, one line ("Bingo · 5 of 25 squares") that opens the full card.
-export function BingoCard({ actor, api, sig, row = false }) {
+// tile: 4.0 Today's tile (a mini board; "Start a card" when it couldn't load).
+export function BingoCard({ actor, api, sig, row = false, tile = false }) {
   const [saved, setSaved] = useLocalStorage('bingo-card', null);
   const card = saved && saved.name === actor.name ? saved.card : null;
   const [open, setOpen] = useState(false);
@@ -298,6 +299,26 @@ export function BingoCard({ actor, api, sig, row = false }) {
   const lit = lineCells(card);
   const lines = (card?.lines || []).filter((l) => l.done).length;
   const coins = coinsOf(card);
+  if (tile)
+    return (
+      <>
+        <Tile
+          label="Bingo"
+          className="tt-bingo"
+          num={card ? `${card.filled}/${SIZE * SIZE}` : null}
+          sub={card ? (card.full ? 'Full card!' : lines ? plural(lines, 'line') : `A line pays ${LINE_COINS}`) : err ? 'Start a card' : 'Getting this week’s card…'}
+          ariaLabel={card ? `Lab bingo: ${card.filled} of ${SIZE * SIZE} squares. Open the card` : 'Lab bingo: start this week’s card'}
+          onClick={() => (card ? setOpen(true) : ask())}
+        >
+          <span className="tt-bingo-grid" style={{ gridTemplateColumns: `repeat(${SIZE}, 9px)` }}>
+            {(card?.squares || Array.from({ length: SIZE * SIZE }, (_, i) => ({ id: i }))).map((s, i) => (
+              <i key={s.id} className={`${s.done ? 'on' : ''}${lit.has(i) ? ' line' : ''}`} />
+            ))}
+          </span>
+        </Tile>
+        {open && card && <BingoDialog card={card} onClose={() => setOpen(false)} onOpen={ask} />}
+      </>
+    );
   if (row)
     return (
       <>
