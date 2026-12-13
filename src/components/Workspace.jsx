@@ -3054,9 +3054,10 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
   const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: controls.isOn, canView: tourCan }) : []);
-  const [tour, setTour] = useState(null); // { version, steps, n }
+  const [tour, setTour] = useState(null); // { version, steps, n, at }
   const tourBack = useRef(null);
-  const startTour = (version, from = '') => {
+  // at: the step to start on (a picture on the welcome sheet).
+  const startTour = (version, from = '', at = 0) => {
     const entry = myLog.find((v) => v.version === version);
     const steps = stepsFor(entry);
     if (!steps.length) return setToast({ text: 'Nothing new to show on this device right now.' });
@@ -3071,7 +3072,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     setShowLog(false);
     setPhoneSheet(null);
     setMeMenu(false);
-    setTour({ version, steps, n: Date.now() });
+    setTour({ version, steps, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
   };
   // The tour puts the screen back while its finish card (or fade) is still
   // up, so the screen they were on is there when the dim lifts; ending it
@@ -4113,9 +4114,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     version={tourOffer}
                     stops={offerSteps}
                     steps={stepsFor(tourOffer)}
-                    onStart={() => {
+                    onStart={(at = 0) => {
                       seenNew();
-                      startTour(tourOffer.version, 'welcome');
+                      startTour(tourOffer.version, 'welcome', at);
                     }}
                     onLater={seenNew}
                     onList={() => {
@@ -4571,6 +4572,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
             <Tour
               key={tour.n}
               steps={tour.steps}
+              startAt={tour.at || 0}
               nav={(v) => tourNav.current(v)}
               prefetch={tourPrefetch}
               onRestore={restoreTour}

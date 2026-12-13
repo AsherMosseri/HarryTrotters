@@ -386,7 +386,10 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
         }, add);
         await sleep(2000);
         const g = await stepFacts(page);
-        const ok = g && g.hidden === 0 && !g.covering.length && g.r.top >= g.topBars - 0.5 && g.r.bottom <= Math.min(g.card.top, g.screen.bottom) + 0.5 && g.hole && Math.abs(g.hole.top - (g.r.top - g.pad)) <= 2 + g.pad;
+        // The card is under it, or (a short target that stayed on screen) it
+        // moved out of the way above it.
+        const clear = g && (g.r.bottom <= Math.min(g.card.top, g.screen.bottom) + 0.5 || (g.card.bottom <= g.r.top + 0.5 && g.r.bottom <= g.screen.bottom + 0.5));
+        const ok = g && g.hidden === 0 && !g.covering.length && g.r.top >= g.topBars - 0.5 && clear && g.hole && Math.abs(g.hole.top - (g.r.top - g.pad)) <= 2 + g.pad;
         check(ok, `${run.name} ${tag}: after late data ${add ? 'pushed it down' : 'went away'}, "${title}" is back in full view with the spotlight on it${g ? ` (element ${Math.round(g.r.top)}-${Math.round(g.r.bottom)}, card at ${Math.round(g.card.top)}, spotlight top ${Math.round(g.hole?.top)})` : ''}`);
         if (add) await page.screenshot({ path: `${OUT}/${run.name}-${tag}-late-data.png` });
       }

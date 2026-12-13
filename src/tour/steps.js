@@ -21,6 +21,10 @@
 //                                (an emoji and a name of 14 characters at most)
 //     gate: 'v4',                optional: only for people with 4.0 (a tour on
 //                                a gated version gets the version's gate too)
+//     pic: true,                 optional: put this stop's small picture on the
+//                                welcome sheet first (TourPreviews.jsx draws
+//                                one for many stops; tapping it starts the
+//                                tour right there)
 //   }
 // A step whose screen isn't open to this person (a tab or channel turned off),
 // or whose target isn't on the screen when it gets there (no data, a feature
@@ -216,12 +220,32 @@ export const overlaps = (a, b, tol = 1) =>
 
 // The welcome sheet's tiles: one per stop (its `icon` and short `tile` name,
 // or its title), at most eight; past that, seven and a "+N more" tile.
+// Each tile has the step's index (tapping it starts the tour there; the
+// "+N more" tile starts at the beginning).
 export const MAX_TILES = 8;
 export function welcomeTiles(steps = []) {
   const all = list(steps)
-    .filter((s) => s && s.id)
-    .map((s) => ({ key: s.id, icon: s.icon || '✨', label: s.tile || s.title }));
+    .map((s, index) => ({ s, index }))
+    .filter(({ s }) => s && s.id)
+    .map(({ s, index }) => ({ key: s.id, icon: s.icon || '✨', label: s.tile || s.title, index }));
   if (all.length <= MAX_TILES) return all;
   const rest = all.length - (MAX_TILES - 1);
-  return [...all.slice(0, MAX_TILES - 1), { key: 'more', icon: `+${rest}`, label: 'more', more: true }];
+  return [...all.slice(0, MAX_TILES - 1), { key: 'more', icon: `+${rest}`, label: 'more', more: true, index: 0 }];
+}
+
+// The picture-first welcome: up to `max` stops that have a picture (has(id)),
+// the ones marked `pic` first, shown in the tour's order. → { tiles: [{ key,
+// label, index }], more: how many other stops the tour has }. Fewer than two
+// pictures: no tiles (the sheet shows the icon tiles instead).
+export const MAX_PICTURES = 4;
+export function pictureTiles(steps = [], has = () => false, max = MAX_PICTURES) {
+  const all = list(steps)
+    .map((s, index) => ({ s, index }))
+    .filter(({ s }) => s && s.id && has(s.id));
+  const picked = [...all.filter(({ s }) => s.pic), ...all.filter(({ s }) => !s.pic)]
+    .slice(0, Math.max(0, max))
+    .sort((a, b) => a.index - b.index)
+    .map(({ s, index }) => ({ key: s.id, label: s.tile || s.title, index }));
+  if (picked.length < 2) return { tiles: [], more: 0 };
+  return { tiles: picked, more: list(steps).filter((s) => s && s.id).length - picked.length };
 }

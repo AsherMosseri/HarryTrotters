@@ -287,9 +287,11 @@ async function settle(el, alive) {
   return 'timeout';
 }
 
-export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = false, label = 'What’s new', finishTitle = 'All done!' }) {
+// startAt: the step to start on (a tile on the welcome sheet starts there);
+// Back still goes to the steps before it.
+export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = false, label = 'What’s new', finishTitle = 'All done!', startAt = 0 }) {
   const count = steps.length;
-  const [at, setAt] = useState(0); // the step being found
+  const [at, setAt] = useState(() => Math.max(0, Math.min(count - 1, Math.floor(Number(startAt) || 0)))); // the step being found
   const [shown, setShown] = useState(-1); // the step whose words are on the card
   const [phase, setPhase] = useState('finding'); // finding · placing · moving · shown · finish · closing
   const [finished, setFinished] = useState(false);
@@ -348,7 +350,9 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
     }
     if (ringPath.current) {
       ringPath.current.setAttribute('d', cut ? roundRect(hole, 1) : '');
-      ringPath.current.style.opacity = cut ? String((1 - e.fill) * Math.min(1, Math.min(hole.width, hole.height) / 20)) : '0';
+      // A spotlight a bar has cut down to a sliver (a short row pushed under
+      // the bottom bar, for a moment) gets no ring: it fades from 24 px to 16.
+      ringPath.current.style.opacity = cut ? String((1 - e.fill) * Math.min(1, Math.max(0, (Math.min(hole.width, hole.height) - 16) / 8))) : '0';
     }
     const px = (v) => `${Math.round(v * 10) / 10}px`;
     if (card.current && cardXY) {

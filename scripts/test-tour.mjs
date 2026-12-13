@@ -168,6 +168,19 @@ eq(tiles.map((t) => [t.icon, t.label]), [['🍬', 'Candy'], ['✨', 'A thing']],
 const many = T.welcomeTiles(Array.from({ length: 14 }, (_, i) => step(`s${i}`)));
 eq([many.length, many.at(-1).icon, many.at(-1).more], [8, '+7', true], 'fourteen stops: seven tiles and +7 more');
 eq(T.welcomeTiles(Array.from({ length: 8 }, (_, i) => step(`s${i}`))).length, 8, 'eight stops: all eight');
+eq([many[2].index, many.at(-1).index], [2, 0], 'a tile starts the tour at its stop; +N more starts at the beginning');
+// The picture-first welcome: stops with a picture, the ones marked pic first, in the tour's order.
+const pstep = (id, pic) => step(id, pic ? { pic: true } : {});
+const ten = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => pstep(id, ['c', 'h', 'j'].includes(id)));
+const drawn = new Set(['a', 'b', 'c', 'e', 'h', 'j']);
+let pt = T.pictureTiles(ten, (id) => drawn.has(id));
+eq([pt.tiles.map((t) => [t.key, t.index]), pt.more], [[['a', 0], ['c', 2], ['h', 7], ['j', 9]], 6], 'four pictures: the pic stops first, filled from the rest, in tour order; 6 more');
+pt = T.pictureTiles(ten, (id) => id === 'h' || id === 'b');
+eq([pt.tiles.map((t) => t.key), pt.more], [['b', 'h'], 8], 'two pictures are enough');
+eq(T.pictureTiles(ten, (id) => id === 'h'), { tiles: [], more: 0 }, 'one picture: none (the icon tiles instead)');
+eq(T.pictureTiles(ten, () => false).tiles, [], 'no pictures');
+eq(T.pictureTiles([null, pstep('a'), pstep('b')], () => true).tiles.map((t) => t.index), [1, 2], 'indexes are the steps’ own, holes and all');
+eq(T.pictureTiles(ten, () => true, 0).tiles, [], 'a max of 0: none');
 
 // ---------- the 4.0 tour ----------
 const four = CHANGELOG.find((v) => v.version === '4.0.0');
@@ -205,6 +218,14 @@ const has = (name) =>
   (name.startsWith('shelf-') && src.includes('data-tour={`shelf-${id}`}')) ||
   (name.startsWith('game-') && src.includes('data-tour={`game-${game}`}'));
 for (const s of four.tour) for (const t of T.targetsOf(s)) eq(has(t), true, `data-tour="${t}" is on a real element`);
+// The welcome sheet's pictures: every stop marked pic has one (TourPreviews.jsx).
+const previews = readFileSync(new URL('../src/tour/TourPreviews.jsx', import.meta.url), 'utf8');
+const drawnIds = new Set([...previews.matchAll(/^ {2}(?:'([a-z-]+)'|([a-z]+)): \(\) =>/gm)].map((m) => m[1] || m[2]));
+const featured = four.tour.filter((s) => s.pic).map((s) => s.id);
+eq(featured, ['today', 'lab-log', 'task-circle', 'board-games'], '4.0 features four stops on the welcome sheet');
+for (const id of featured) eq(drawnIds.has(id), true, `the welcome sheet has a picture for ${id}`);
+eq(T.pictureTiles(four.tour, (id) => drawnIds.has(id)).tiles.map((t) => t.key), featured, 'with everything on, the four featured stops are the pictures');
+eq(T.pictureTiles(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !/^(chat|games)/.test(v) }), (id) => drawnIds.has(id)).tiles.length, 4, 'no chat: another stop with a picture fills in');
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

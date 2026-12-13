@@ -1,13 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { Overlay } from '../components/common.jsx';
-import { shortVersion, welcomeTiles } from './steps.js';
+import { pictureTiles, shortVersion, welcomeTiles } from './steps.js';
+import { TourPreview, hasPreview } from './TourPreviews.jsx';
 import './tour.css';
 
 // After updating to a version with a tour: a small sheet instead of the text
-// "What's new" card, with a tile for each stop first (the step's icon and short
-// name). Start tour runs it; Later and the list both count as seen (the tour
-// stays in the version log and Help). On phones it's a sheet from the bottom,
-// as tall as what's in it; on iPad a card in the middle.
+// "What's new" card, pictures first. Up to four stops get a small picture of
+// the real thing (TourPreviews.jsx; the ones marked `pic` first); tapping a
+// picture starts the tour right at that stop. With fewer pictures than that,
+// a tile per stop (its icon and short name) instead. Start tour runs it from
+// the start; Later and the list both count as seen (the tour stays in the
+// version log and Help). On phones it's a sheet from the bottom, as tall as
+// what's in it; on iPad a card in the middle.
+// onStart(at): at is the step to start on (0: the beginning).
 export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList }) {
   const start = useRef(null);
   useEffect(() => start.current?.focus({ preventScroll: true }), []);
@@ -17,33 +22,68 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
     return () => window.removeEventListener('keydown', onKey);
   }, [onLater]);
   const v = shortVersion(version.version);
-  const tiles = welcomeTiles(steps);
+  const pics = pictureTiles(steps, hasPreview);
+  const tiles = pics.tiles.length ? [] : welcomeTiles(steps);
   return (
     <Overlay>
       <div className="panel-backdrop tour-welcome-backdrop" onClick={onLater}>
-        <div className="tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tw-title" aria-describedby="tw-text" onClick={(e) => e.stopPropagation()}>
-          {tiles.length > 0 && (
-            <div className="tw-hero">
-              <ul className="tw-tiles" aria-label="What’s new">
-                {tiles.map((t, i) => (
-                  <li key={t.key} className={`tw-tile${t.more ? ' more' : ''}`} style={{ '--i': i }}>
-                    <span className="tw-icon" aria-hidden="true">
-                      {t.icon}
-                    </span>
-                    <span className="tw-label">{t.label}</span>
+        <div
+          className={`tour-welcome${pics.tiles.length ? ' with-pics' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tw-title"
+          aria-describedby="tw-text"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {pics.tiles.length > 0 ? (
+            <div className="tw-hero tw-hero-pics">
+              <div className="tw-head">
+                <span className="whats-new-badge">v{v}</span>
+                <h2 id="tw-title">{v} is here</h2>
+              </div>
+              <ul className="tw-pics" aria-label="What’s new">
+                {pics.tiles.map((t, i) => (
+                  <li key={t.key} style={{ '--i': i }}>
+                    <button type="button" className="tw-tile tw-pic-tile" onClick={() => onStart(t.index)} aria-label={`${t.label}: show me`}>
+                      <TourPreview id={t.key} />
+                      <span className="tw-label">{t.label}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
             </div>
+          ) : (
+            tiles.length > 0 && (
+              <div className="tw-hero">
+                <ul className="tw-tiles" aria-label="What’s new">
+                  {tiles.map((t, i) => (
+                    <li key={t.key} style={{ '--i': i }}>
+                      <button type="button" className={`tw-tile${t.more ? ' more' : ''}`} onClick={() => onStart(t.index)} aria-label={t.more ? `${t.icon} more: start the tour` : `${t.label}: show me`}>
+                        <span className="tw-icon" aria-hidden="true">
+                          {t.icon}
+                        </span>
+                        <span className="tw-label">{t.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
           )}
           <div className="tw-body">
-            <span className="whats-new-badge">v{v}</span>
-            <h2 id="tw-title">{v} is here</h2>
+            {!pics.tiles.length && (
+              <>
+                <span className="whats-new-badge">v{v}</span>
+                <h2 id="tw-title">{v} is here</h2>
+              </>
+            )}
             <p id="tw-text">
-              A quick look at what’s new, right where it is. {stops} {stops === 1 ? 'stop' : 'stops'}, about a minute.
+              {pics.tiles.length
+                ? 'Tap a picture to jump right there.'
+                : `A quick look at what’s new, right where it is. ${stops} ${stops === 1 ? 'stop' : 'stops'}, about a minute.`}
             </p>
-            <button type="button" className="btn primary tour-start" ref={start} onClick={onStart}>
-              Start tour
+            <button type="button" className="btn primary tour-start" ref={start} onClick={() => onStart(0)}>
+              {pics.tiles.length ? `Show me all ${stops} (about a minute)` : 'Start tour'}
             </button>
             <div className="tw-more">
               <button type="button" className="link-btn small" onClick={onList}>
