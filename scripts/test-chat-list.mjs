@@ -1,0 +1,148 @@
+// Chat (functions/shared/chatList.js): Trotbot's #lab-log day cards never
+// count as unread (for everyone), the 4.0 conversation list's order and its
+// folded rows (#arcade, #lab-log, Quiet channels, Hidden), the one-line
+// preview, and how messages group into bubbles.
+// Run: node scripts/test-chat-list.mjs
+import { checks } from './assert.mjs';
+import * as C from '../functions/shared/chatList.js';
+
+const { eq, ok, done } = checks();
+const NOW = Date.UTC(2026, 11, 13, 18, 0);
+const MIN = 60000;
+const DAY = 86400000;
+const keys = (rows) => rows.map((r) => r.key);
+
+// ---------- Unread: Trotbot's lab-log day cards (Q2) ----------
+const dayCard = { id: 'labday-2026-12-12', bot: true, by: 'Trotbot', cmd: { name: 'labday', day: '2026-12-12' }, at: NOW };
+eq(C.countsAsUnread(dayCard, 'lab-log'), false, 'a lab-log day card is never unread');
+eq(C.countsAsUnread({ ...dayCard, cmd: null }, 'lab-log'), false, 'nor any other Trotbot post in #lab-log');
+eq(C.countsAsUnread(dayCard, 'general'), false, 'a day card is never unread, wherever it is');
+eq(C.countsAsUnread({ by: 'Cooper Mlezcko', text: 'I fixed the lift', at: NOW }, 'lab-log'), true, 'a person writing in #lab-log still counts');
+eq(C.countsAsUnread({ bot: true, by: 'Trotbot', text: 'Done today', at: NOW }, 'general'), true, 'Trotbot elsewhere still counts (Done today in #general)');
+eq(C.countsAsUnread({ bot: true, cmd: { name: 'slots' } }, 'arcade'), true, 'game cards in #arcade still count');
+eq([C.countsAsUnread(null, 'lab-log'), C.countsAsUnread(undefined), C.countsAsUnread('x', 'general')], [false, false, false], 'nothing, or not a message: not unread');
+// The badge the way the app counts it (Workspace.jsx): 17 day cards and one person.
+const labPosts = [...Array.from({ length: 17 }, (_, i) => ({ ...dayCard, id: `d${i}` })), { by: 'Sophia Bermudez', text: 'left the drill out', at: NOW }];
+eq(labPosts.filter((m) => C.countsAsUnread(m, 'lab-log')).length, 1, '18 posts in #lab-log, 17 of them Trotbot day cards: 1 unread');
+
+// ---------- Preferences ----------
+eq(C.prefOf({ a: 'fold', b: 'hide', c: 'keep', d: 'nope', e: 3 }, 'a'), 'fold', 'fold is a choice');
+eq(['b', 'c', 'd', 'e', 'z'].map((k) => C.prefOf({ b: 'hide', c: 'keep', d: 'nope', e: 3 }, k)), ['hide', 'keep', '', '', ''], 'hide and keep are; anything else is no choice');
+eq([C.prefOf(null, 'a'), C.prefOf('x', 'a'), C.prefOf(undefined, 'a')], ['', '', ''], 'no preferences at all');
+
+// ---------- The list: order ----------
+const ch = (key, order, extra = {}) => ({ key, kind: 'channel', order, ...extra });
+const dm = (key, lastAt) => ({ key, kind: 'dm', lastAt });
+const convs = [
+  ch('announcements', 0),
+  ch('general', 1),
+  ch('parts', 2),
+  ch('cad', 3),
+  ch('programming', 4),
+  ch('electrical', 5),
+  ch('arcade', 6),
+  ch('lab-log', 7),
+  dm('dm:asher--cooper', NOW - 20 * MIN),
+  dm('dm:asher--sophia', NOW - 3 * DAY),
+  dm('dm:asher--old', NOW - 40 * DAY),
+];
+const last = {
+  announcements: { at: NOW - 2 * DAY },
+  general: { at: NOW - 5 * MIN },
+  parts: { at: NOW - 30 * DAY },
+  cad: { at: NOW - 50 * MIN },
+  programming: { at: NOW - 3 * DAY },
+  arcade: { at: NOW - MIN },
+  'lab-log': { at: NOW - 10 * MIN },
+};
+const unread = {
+  general: { count: 3, pings: 1 },
+  cad: { count: 2, pings: 0 },
+  'dm:asher--cooper': { count: 1, pings: 0 },
+  arcade: { count: 12, pings: 0 },
+  'lab-log': { count: 0, pings: 0 },
+};
+let L = C.chatList(convs, { unread, last, now: NOW });
+eq(keys(L.main), ['general', 'dm:asher--cooper', 'cad', 'announcements', 'programming', 'dm:asher--sophia', 'dm:asher--old'], 'mentions first, then unread (newest first), then the most recent');
+eq(L.arcade?.key, 'arcade', '#arcade is its own folded row');
+eq(C.foldedNew(L.arcade), 12, '…saying how many are new');
+eq(L.labLog?.key, 'lab-log', '#lab-log is its own bot row');
+eq(keys(L.quiet), ['parts', 'electrical'], 'channels nobody posted in for a week, or ever, are quiet');
+eq(L.hidden, [], 'nothing hidden');
+eq(L.main[0].pings, 1, 'the row knows it has a mention (the @)');
+ok(!keys(L.main).includes('arcade') && !keys(L.main).includes('lab-log'), '#arcade and #lab-log aren’t in the main list');
+eq(keys(C.chatList(convs, { unread, last, now: NOW, quietDays: 60 }).quiet), ['electrical'], 'a longer quiet time keeps more channels in the list');
+
+// DMs never fold on their own, however old.
+ok(keys(L.main).includes('dm:asher--old'), 'an old DM stays in the list');
+// Ties: the channel order decides.
+L = C.chatList([ch('b', 2), ch('a', 1), ch('c', 3)], { last: { a: { at: NOW }, b: { at: NOW }, c: { at: NOW } }, now: NOW });
+eq(keys(L.main), ['a', 'b', 'c'], 'the same time: channel order');
+// A DM's own lastAt counts as its newest message.
+L = C.chatList([ch('general', 0), dm('dm:x', NOW - MIN)], { last: { general: { at: NOW - 5 * MIN } }, now: NOW });
+eq(keys(L.main), ['dm:x', 'general'], 'a DM’s last time comes from the DM itself');
+
+// ---------- Muted ----------
+L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last, now: NOW });
+eq(L.main.find((r) => r.key === 'cad') && keys(L.main), ['general', 'dm:asher--cooper', 'cad', 'announcements', 'programming', 'dm:asher--sophia', 'dm:asher--old'], 'a muted channel’s unread doesn’t lift it: it’s placed by its time');
+L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last: { ...last, cad: { at: NOW - 4 * DAY } }, now: NOW });
+eq(keys(L.main).slice(0, 4), ['general', 'dm:asher--cooper', 'announcements', 'programming'], '…below newer conversations, unread or not');
+L = C.chatList(convs, { unread: { ...unread, programming: { count: 1, pings: 1, muted: true } }, last, now: NOW });
+eq(keys(L.main).slice(0, 2), ['general', 'programming'], 'a mention in a muted channel still goes to the top');
+L = C.chatList(convs, { unread: { ...unread, parts: { count: 4, pings: 0, muted: true } }, last: { ...last, parts: { at: NOW - 9 * DAY } }, now: NOW });
+ok(keys(L.quiet).includes('parts'), 'a muted quiet channel stays folded');
+eq(C.foldedNew(L.quiet), 0, '…and its messages aren’t counted as new');
+
+// ---------- Your choices: fold, hide, keep ----------
+L = C.chatList(convs, { unread, last, prefs: { cad: 'fold', programming: 'hide', parts: 'keep' }, now: NOW });
+ok(keys(L.quiet).includes('cad') && !keys(L.main).includes('cad'), 'a folded channel goes under Quiet channels, unread or not');
+eq(C.foldedNew(L.quiet), 2, '…and the Quiet row counts its new messages');
+eq(keys(L.hidden), ['programming'], 'a hidden channel goes under Hidden');
+ok(keys(L.main).includes('parts') && !keys(L.quiet).includes('parts'), 'a kept channel stays in the list even when it’s quiet');
+L = C.chatList(convs, { unread, last, prefs: { general: 'hide', 'dm:asher--sophia': 'fold' }, now: NOW });
+eq(L.main[0].key, 'general', 'a mention brings a hidden channel back to the top');
+ok(keys(L.quiet).includes('dm:asher--sophia'), 'you can fold a DM yourself');
+L = C.chatList(convs, { unread, last, prefs: { arcade: 'hide', 'lab-log': 'hide' }, now: NOW });
+eq([L.arcade, L.labLog, keys(L.hidden)], [null, null, ['arcade', 'lab-log']], '#arcade and #lab-log can be hidden too');
+L = C.chatList(convs, { unread: { ...unread, arcade: { count: 5, pings: 1 } }, last, now: NOW });
+eq([L.arcade, keys(L.main).slice(0, 2)], [null, ['arcade', 'general']], 'a mention in #arcade lifts it out of its fold, to the top with the other mention');
+L = C.chatList([dm('arcade', NOW)], { now: NOW });
+eq([L.arcade, keys(L.main)], [null, ['arcade']], 'only the channel is #arcade');
+
+// ---------- Bad input ----------
+eq(C.chatList(), { main: [], arcade: null, labLog: null, quiet: [], hidden: [] }, 'nothing: an empty list');
+L = C.chatList([null, { kind: 'channel' }, ch('general', 0), ch('general', 1), { key: 5 }], { unread: { general: { count: -3, pings: 'x' } }, last: { general: { at: 'soon' } }, now: NOW });
+eq([keys(L.quiet), L.quiet[0]?.count, L.quiet[0]?.pings], [['general'], 0, 0], 'holes, repeats, keyless rows and junk counts are cleaned up');
+L = C.chatList([ch('general', 0)], { unread: { general: { count: 2.9 } }, last: { general: { at: NOW } }, now: NOW });
+eq(L.main[0].count, 2, 'a fractional count rounds down');
+
+// ---------- Preview line ----------
+eq(C.previewOf({ text: '**Bring** the _battery_ charger 🔋' }), 'Bring the battery charger 🔋', 'formatting marks are left out');
+eq(C.previewOf({ text: 'it works ||spoiler: yes||' }), 'it works (spoiler)', 'spoilers stay hidden');
+eq(C.previewOf({ poll: { question: 'What should we practice?' }, text: 'x' }), 'Poll: What should we practice?', 'a poll says Poll:');
+eq(C.previewOf({ deleted: true, text: 'secret' }), 'Message deleted', 'a deleted message doesn’t show its old text');
+eq([C.previewOf({ photo: {} }), C.previewOf({ gif: {} }), C.previewOf({ sticker: {} }), C.previewOf({ files: [{ name: 'a.pdf' }] })], ['Photo', 'GIF', 'Sticker', 'File: a.pdf'], 'what it is, when there’s no text');
+eq(C.previewOf({ cmd: { name: 'slots', line: 'Cooper spun 🍒🍒🍋' } }), 'Cooper spun 🍒🍒🍋', 'a card’s line');
+eq(C.previewOf({ text: 'x'.repeat(200) }, 20).length, 20, 'long text is cut');
+eq([C.previewOf(null), C.previewOf({}), C.previewOf('hi')], ['', '', ''], 'nothing to show');
+eq([C.senderOf({ by: 'Cooper Mlezcko' }), C.senderOf({ by: 'Cooper Mlezcko' }, true), C.senderOf({ bot: true, by: 'Trotbot' }), C.senderOf(null)], ['Cooper', 'You', 'Trotbot', ''], 'who sent it');
+
+// ---------- Bubbles ----------
+const m = (by, minsAgo, extra = {}) => ({ by, at: NOW - minsAgo * MIN, text: 'hi', ...extra });
+const runs = (list, opts) => C.bubbleRuns(list, opts).map((r) => `${r.first ? 'F' : '-'}${r.last ? 'L' : '-'}`);
+eq(runs([m('Sam', 10), m('Sam', 9), m('Sam', 8)]), ['F-', '--', '-L'], 'one person, close together: one group');
+eq(runs([m('Sam', 10), m('Ira', 9), m('Ira', 8), m('Sam', 7)]), ['FL', 'F-', '-L', 'FL'], 'a new sender starts a group');
+eq(runs([m('Sam', 30), m('Sam', 20)]), ['FL', 'FL'], 'more than 5 minutes apart: two groups');
+eq(runs([m('Sam', 30), m('Sam', 20)], { gapMinutes: 15 }), ['F-', '-L'], 'the gap can be set');
+eq(runs([m('Trotbot', 3), m('Trotbot', 2, { bot: true })]), ['FL', 'FL'], 'Trotbot is never grouped with a person of the same name');
+eq(runs([m('Sam', 4), m('Sam', 3, { poll: { question: 'q' } }), m('Sam', 2)]), ['FL', 'FL', 'FL'], 'a poll stands on its own');
+eq(runs([m('Sam', 4), m('Sam', 3, { cmd: { name: 'slots' } }), m('Sam', 2)]), ['FL', 'FL', 'FL'], 'so does a card');
+eq(runs([m('Sam', 4), m('Sam', 3, { cmd: { name: 'me' } })]), ['F-', '-L'], 'a /me line groups like text');
+eq(runs([m('Sam', 4), m('Sam', 3), m('Sam', 2)], { breaks: [2] }), ['F-', '-L', 'FL'], 'the New line starts a group');
+const late = new Date(2026, 11, 12, 23, 58).getTime();
+eq(runs([{ by: 'Sam', at: late }, { by: 'Sam', at: late + 4 * MIN }]), ['FL', 'FL'], 'midnight starts a new group');
+eq(runs([]), [], 'no messages');
+eq(runs([m('Sam', 1)]), ['FL'], 'one message is a whole group');
+eq(C.bubbleRuns(null), [], 'not a list');
+
+done();

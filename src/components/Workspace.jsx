@@ -31,6 +31,7 @@ import NewTaskDialog from './NewTaskDialog.jsx';
 import { MineList, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
 import { mondayOf as weekMonday, planDue, suggestMilestone } from '../../functions/shared/tasks.js';
 import { v4Message } from '../../functions/shared/v4.js';
+import { countsAsUnread } from '../../functions/shared/chatList.js';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
 import PartsView from './PartsView.jsx';
@@ -1460,13 +1461,18 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     for (const c of [...convs.channels, ...convs.dms]) {
       const since = chatRead?.[c.key] ?? Date.now();
       // A post that came with 4.0 is hidden without it (Message.jsx messageShows), so it isn't unread either.
-      const fresh = (chat[c.key] || []).filter((m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved && (four || !v4Message(m, actor.name)));
+      // Trotbot's #lab-log day cards never count (shared/chatList.js countsAsUnread).
+      const fresh = (chat[c.key] || []).filter(
+        (m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved && (four || !v4Message(m, actor.name)) && countsAsUnread(m, c.key),
+      );
+      const pinged = (m) => (m.mentions || []).includes(actor.name) || m.everyone || (m.roles || []).some((r) => myRoles.includes(r));
       // Announcements and DMs always count as important (red), like a mention.
-      const forMe = c.announce || c.kind === 'dm' ? fresh : fresh.filter((m) => (m.mentions || []).includes(actor.name) || m.everyone || (m.roles || []).some((r) => myRoles.includes(r)));
+      const forMe = c.announce || c.kind === 'dm' ? fresh : fresh.filter(pinged);
       const important = forMe.length;
       const muted = levelOf(c).value === 'none';
       // mention: the newest of them (4.0's Today puts it on a card with Reply).
-      out[c.key] = { count: fresh.length, mentions: important, muted, mention: forMe.at(-1) || null };
+      // pings: the ones that really mention you (4.0's chat list shows an @).
+      out[c.key] = { count: fresh.length, mentions: important, muted, mention: forMe.at(-1) || null, pings: fresh.filter(pinged).length };
     }
     return out;
   }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four]);
