@@ -36,6 +36,8 @@ export const CHANGELOG = [
       'Pit scouting starts with robot photos, then five quick questions. “Same as last meet” fills it in with one tap, and Scout lists the teams that still need a pit scout or a photo.',
       'A team’s page starts with about how many points it scores a match and where they come from. Compare two or three teams side by side, and the pick list shows each team’s points too.',
       'Partner scouting: a partner team’s scouting app can send us the scouting its owner chooses to share. It shows with a badge; pick Ours, Partner or All.',
+      'A partner team’s app can also read our scouting, if the owner turns it on: matches and ratings, pit scouting, pit photos or auto paths, picked one by one. Our notes never leave the team.',
+      'When a partner can read our scouting, the match and pit screens say so with a small line, since your name goes with what you scout.',
       'Judging practice: practice the judges’ interview on a timer, see who answers each question, and rate each answer from 1 to 5.',
       'Outreach log: log demos, visits and workshops with everyone’s hours, see the season totals, and export it for the portfolio.',
       'Match timer: a full-screen practice match clock with sounds, from the Match log and the pit screen. When time’s up, log the run.',
