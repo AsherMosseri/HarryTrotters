@@ -7,9 +7,10 @@
 // - the store reads Firestore, caches it, notices a new seed, falls back to
 //   the code when there's no copy, keeps what it has when a read fails, and
 //   says "try again" when there's nothing at all.
+// Uses the code's banks, or made-up ones after step 2 (quiz-fixture.mjs).
 // Never prints a question. Run: node scripts/test-quiz-banks.mjs
 import { checks } from './assert.mjs';
-import { CODE_BANKS } from '../functions/banks/data.js';
+import { FROM_CODE, SOURCE as CODE_BANKS } from './quiz-fixture.mjs';
 import { makeBanks, publicView } from '../functions/banks/index.js';
 import { COLLECTION, META_ID, checkPayload, packBanks, unpackBanks } from '../functions/banks/pack.js';
 import { bankStore } from '../functions/bankStore.js';
@@ -21,17 +22,17 @@ const packed = packBanks(CODE_BANKS);
 eq(packBanks(CODE_BANKS).hash, packed.hash, 'the same banks give the same hash');
 eq(packed.hash.length, 64, 'the hash is SHA-256');
 eq(checkPayload(packed.payload), [], 'the code’s banks pass the shape checks');
-ok(packed.chunks.length >= 2, 'the banks take more than one part', packed.chunks.length);
+ok(!FROM_CODE || packed.chunks.length >= 2, 'the banks take more than one part', packed.chunks.length);
 ok(
   packed.chunks.every((c) => Buffer.byteLength(c.json, 'utf8') < 1000000),
   'every part fits in a Firestore doc',
 );
 eq(unpackBanks(packed.meta, packed.chunks.map((c) => c.json)), JSON.parse(packed.json), 'the parts come back exactly');
-ok(packed.counts.rules > 100 && packed.counts.parts > 100 && packed.counts.trivia > 10 && packed.counts.words > 10, 'counts cover every bank and the arcade');
+ok(Object.values(packed.counts).every((n) => n > 0) && (!FROM_CODE || (packed.counts.rules > 100 && packed.counts.parts > 100)), 'counts cover every bank and the arcade');
 
 // Small parts, and an emoji right on a cut: never split in half.
 const emoji = packBanks({ ...CODE_BANKS, arcade: { ...CODE_BANKS.arcade, words: [...CODE_BANKS.arcade.words, ['ROBOT', '🤖🤖🤖']] } }, { size: 997 });
-ok(emoji.chunks.length > 500, 'tiny parts: many of them');
+ok(emoji.chunks.length > 5, 'tiny parts: many of them');
 ok(
   emoji.chunks.every((c) => !/[\ud800-\udbff]$/.test(c.json) && !/^[\udc00-\udfff]/.test(c.json)),
   'no part starts or ends inside an emoji',
@@ -161,7 +162,7 @@ const log = (msg) => logs.push(msg);
   f.fail(false);
   // A new seed, then a part goes missing: keep the good copy in memory.
   f.seed(packed);
-  f.docs.delete(`${COLLECTION}/${packed.chunks[1].id}`);
+  f.docs.delete(`${COLLECTION}/${packed.chunks.at(-1).id}`);
   clock += 11 * 60000;
   eq((await banks()).hash, changed.hash, 'a part missing: keeps the good copy');
   f.seed(packed);

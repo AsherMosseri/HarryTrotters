@@ -18,7 +18,7 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import { collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, setDoc } from 'firebase/firestore';
 import { checks } from './assert.mjs';
-import { CODE_BANKS } from '../functions/banks/data.js';
+import { FROM_CODE, SOURCE as CODE_BANKS } from './quiz-fixture.mjs';
 import { COLLECTION, META_ID, chunkId, packBanks } from '../functions/banks/pack.js';
 import { bankStore } from '../functions/bankStore.js';
 import { learnFunctions } from '../functions/learn.js';
@@ -31,14 +31,19 @@ const adb = adminDb(adminApp({ projectId: PROJECT }, 'admin'));
 const { eq, ok, done } = checks();
 const tmp = mkdtempSync(join(tmpdir(), 'quizbanks-'));
 process.on('exit', () => rmSync(tmp, { recursive: true, force: true }));
+// After step 2 there are no banks in the code: seed made-up ones from a file.
+const fixture = join(tmp, 'fixture.json');
+writeFileSync(fixture, JSON.stringify(CODE_BANKS));
+const base = FROM_CODE ? {} : { BANKS_FILE: fixture };
+const from = FROM_CODE ? 'the code' : 'a private copy';
 
 // ---------- 2. the seed (first, so the rules have docs to refuse) ----------
 const seed = (args = [], env = {}) =>
-  execFileSync(process.execPath, ['scripts/seed-quiz-banks.mjs', ...args], { env: { ...process.env, PROJECT, ...env }, encoding: 'utf8' }).trim();
+  execFileSync(process.execPath, ['scripts/seed-quiz-banks.mjs', ...args], { env: { ...process.env, PROJECT, ...base, ...env }, encoding: 'utf8' }).trim();
 const code = packBanks(CODE_BANKS);
 const first = seed();
 console.log('seed 1:', first);
-ok(first.startsWith('Quiz banks seeded from the code') && first.includes(code.hash.slice(0, 12)) && first.includes('was none'), 'first run: seeded, with the hash');
+ok(first.startsWith(`Quiz banks seeded from ${from}`) && first.includes(code.hash.slice(0, 12)) && first.includes('was none'), 'first run: seeded, with the hash');
 const second = seed();
 console.log('seed 2:', second);
 ok(second.startsWith('Quiz banks unchanged') && second.includes(code.hash.slice(0, 12)), 'second run: unchanged');
@@ -52,15 +57,17 @@ const sample = [...CODE_BANKS.banks.rules.slice(0, 50), ...CODE_BANKS.banks.part
 ok(!sample.some((t) => first.includes(t) || second.includes(t)), 'the seed prints no question text');
 
 // --export refuses a path inside the repo; outside it, it saves a private copy.
-let refused = '';
-try {
-  seed(['--export', 'banks.json']);
-} catch (e) {
-  refused = String(e.stderr);
-}
-ok(refused.includes('outside this repo'), '--export refuses a file inside the repo');
 const file = join(tmp, 'banks.json');
-ok(seed(['--export', file]).startsWith('Saved'), '--export saves a private copy');
+if (FROM_CODE) {
+  let refused = '';
+  try {
+    seed(['--export', 'banks.json']);
+  } catch (e) {
+    refused = String(e.stderr);
+  }
+  ok(refused.includes('outside this repo'), '--export refuses a file inside the repo');
+  ok(seed(['--export', file]).startsWith('Saved'), '--export saves a private copy');
+} else writeFileSync(file, JSON.stringify(CODE_BANKS));
 
 // ---------- 1. the rules ----------
 async function device(name, member) {
@@ -160,7 +167,7 @@ const progress = await call(learn.quizProgress, {});
 eq(progress.totals.rules, moved.banks.rules.length, 'progress counts the Firestore copy’s questions');
 
 // Back to the code's banks: seeded, then unchanged.
-ok(seed().startsWith('Quiz banks seeded from the code'), 'reseeded from the code');
+ok(seed().startsWith(`Quiz banks seeded from ${from}`), `reseeded from ${from}`);
 ok(seed().startsWith('Quiz banks unchanged'), 'and unchanged after that');
 ok(seed(['--check']).startsWith('Quiz banks unchanged'), '--check: unchanged');
 

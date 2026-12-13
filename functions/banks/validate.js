@@ -9,8 +9,9 @@ import { checkPayload } from './pack.js';
 const file = process.argv[2];
 const source = file ? JSON.parse(readFileSync(file, 'utf8')) : (await import('./data.js')).CODE_BANKS;
 if (!source) {
-  console.log('No banks in the code (data.js is empty since step 2). Pass a private copy: node functions/banks/validate.js file.json');
-  process.exit(1);
+  // Nothing to check here (the deploy runs this too); check a private copy by passing it.
+  console.log('No banks in the code (data.js is empty since step 2), so nothing to check. For a private copy: node functions/banks/validate.js file.json');
+  process.exit(0);
 }
 const { BANKS, ALL, nextQuestion, dailyQuestion } = makeBanks(source.banks);
 

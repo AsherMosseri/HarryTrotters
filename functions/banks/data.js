@@ -10,8 +10,10 @@
 //      code-blocks.js, parts.js, parts-list.js, part-photos.js, rules.js,
 //      rules-event.js, rules-game.js, rules-robot.js, rules-tournament.js,
 //      spot.js, strategy.js, wiring.js (all in functions/banks).
-// The server then reads only Firestore, and the seed leaves Firestore alone
-// (it says so in the deploy log). To change questions after that, edit a
+// Nothing else needs changing: the server then reads only Firestore, the seed
+// leaves Firestore alone (it says so in the deploy log), validate.js has
+// nothing to check, and the quiz-bank tests switch to made-up questions
+// (scripts/quiz-fixture.mjs). To change questions after that, edit a
 // private copy (seed-quiz-banks.mjs --export writes one) and seed it with
 // BANKS_FILE=that-file.
 import { TRIVIA, WORDS } from './arcade.js';
