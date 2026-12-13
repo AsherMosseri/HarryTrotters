@@ -43,9 +43,11 @@ export const seenFor = (seen, top) => (seen && top && cmpVersion(seen, top) > 0 
 export const isNewer = (top, seen) => !seen || cmpVersion(top, seen) > 0;
 
 // version.json's release for everyone: the newest entry without a gate (so
-// the public file doesn't say 4.0 before it launches). Its changelog leaves
-// gated entries out too (versions of the app from before this gate show
-// changelog[0] on their Update screen), and lists them apart in `gated`.
+// its release and changelog don't say 4.0 before it launches; versions of
+// the app from before this gate show changelog[0] on their Update screen).
+// The gated entries are listed apart, whole, in `gated`: the Update screen of
+// people who have 4.0 needs them. So the file does carry the 4.0 notes (as
+// the app's code does, in changelog.js); only what's shown is gated.
 export const publicRelease = (log = []) => topVersion(log, false);
 export const publicLog = (log = []) => ({ release: publicRelease(log), changelog: visibleLog(log, false), gated: log.filter((v) => v.gate) });
 // The whole log back from version.json's two lists, newest first.

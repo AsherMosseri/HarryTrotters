@@ -59,6 +59,17 @@ const demoHas = (n) => new RegExp(`^\\s+(?:async )?${n}\\(`, 'm').test(demoSrc) 
 const missing = [...SERVER_CALLS, ...COIN_WRITES, ...FILE_CALLS].filter((n) => names.includes(n) && !demoHas(n));
 eq(missing, [], 'demo store has every method that needs the server');
 
+// ---------- no store method defined twice ----------
+// In an object literal the second one silently replaces the first (demo's two
+// scaleTick methods once dropped the pre-4.0 pay top-up).
+for (const [file, start] of [['demoStore', 'export const demoStore = {'], ['firebaseStore', 'export const firebaseStore = {']]) {
+  const text = readFileSync(new URL(`../src/data/${file}.js`, import.meta.url), 'utf8');
+  const body = text.slice(text.indexOf(start));
+  const defs = [...body.matchAll(/^ {2}(?:async )?([A-Za-z_$][\w$]*)\([^;]*\)\s*\{\s*$/gm)].map((m) => m[1]);
+  const twice = [...new Set(defs.filter((n, i) => defs.indexOf(n) !== i))];
+  eq(twice, [], `${file}: every method defined once (${defs.length} found)`);
+}
+
 // ---------- what each kind does offline ----------
 eq(offlineKind('play'), 'refuse', 'casino: refused');
 eq(offlineKind('market'), 'refuse', 'buying: refused');

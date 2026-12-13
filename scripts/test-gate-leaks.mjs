@@ -54,5 +54,16 @@ eq(seenFor('4.0.0', '4.0.0'), '4.0.0', 'with 4.0: as it was');
 eq(newSince([{ version: '3.16.0' }, { version: '3.12.0' }], seenFor('3.15.0', '3.16.0')).map((v) => v.version), ['3.16.0'], 'a later public release shows for someone who saw 3.15');
 eq(newSince(CHANGELOG, seenFor('3.15.0', top), false), [], 'nothing new when the newest visible was seen');
 
+// Help never names owner-only tools (Controls, the "(Asher only)" tips), for anyone.
+{
+  const { readFileSync } = await import('node:fs');
+  const help = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8');
+  // Only the text people read: string and template literals.
+  const text = [...help.matchAll(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g)].map((m) => m[0]).join('\n');
+  eq(/\bControls\b/.test(text), false, 'Help: no mention of Controls');
+  eq(/\bonly\)/.test(text), false, 'Help: no "(Asher only)" tips');
+  eq(/Shutdown|Usage page|Barely used|Launch 4\.0/.test(text), false, 'Help: no other owner pages');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

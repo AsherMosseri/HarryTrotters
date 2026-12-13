@@ -947,7 +947,6 @@ export const firebaseStore = {
     return onSnapshot(
       collection(db, 'tournaments'),
       (snap) => cb(snap.docs.map(readDoc)),
-      (snap) => cb(snap.docs.map(readDoc)),
       (e) => console.warn('tournaments', e),
     );
   },

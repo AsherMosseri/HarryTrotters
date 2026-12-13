@@ -3857,38 +3857,36 @@ export const demoStore = {
   useWallets(fn) {
     demoWallet = fn;
   },
-  // What the server's onTaskEarn and onShiftEarn do before 4.0 (functions/earn.js),
-  // run while the app is open: a task's top-up once, a lab day's top-up up to
-  // what the day pays now. name: whose (the demo's signed-in person).
-  scaleTick(name, now = Date.now()) {
-    if (!demoWallet || (state.controls?.off || []).includes('coins')) return;
-    const rules = demoRules(name);
-    if (!rules.scale) return;
-    const w = demoWallet(name);
-    let changed = false;
-    for (const item of w.history) {
-      if (!(item.amount > 0) || (item.kind !== 'task' && item.kind !== 'hours') || item.note) continue;
-      if (item.kind === 'hours' && item.day === teamDay(now) && (state.shifts || []).some((x) => !x.end && x.person === name)) continue;
-      const base = item.base ?? item.amount;
-      const kind = item.kind;
-      const ref = kind === 'task' ? item.id : item.day;
-      const id = scaleId(kind, ref, name);
-      const had = (state.coins || []).find((x) => x.id === id);
-      if (kind === 'task' && (had || item.boost)) continue;
-      const extra = scaledPay(kind, base, earnBalance(w.history.filter((x) => x !== item), now), rules) - base;
-      if (!(extra > 0) || (had && had.amount >= extra)) continue;
-      const entry = { id, type: 'scale', person: name, ref: `${kind}:${ref}`, source: kind, amount: extra, base, label: item.label, at: had?.at || now };
-      state.coins = [...(state.coins || []).filter((x) => x.id !== id), entry];
-      changed = true;
-    }
-    if (changed) commit();
-  },
   // What the server's onTaskEarn and onShiftEarn do (functions/earn.js), run
-  // while the app is open: the daily and weekly goals see finished tasks and
-  // lab time (pay that grew with the balance ended with the coin reset).
+  // while the app is open. name: whose (the demo's signed-in person).
+  // Before 4.0 (rules.scale): a task's top-up once, a lab day's top-up up to
+  // what the day pays now (pay that grows with the balance). Then the daily
+  // and weekly goals see finished tasks and lab time. (One method: two used
+  // to share this name, and the second silently replaced the first.)
   scaleTick(name, now = Date.now()) {
     if ((state.controls?.off || []).includes('coins')) return;
-    if (demoGoalsTick?.(name, now)) commit();
+    let changed = false;
+    const rules = demoRules(name);
+    if (demoWallet && rules.scale) {
+      const w = demoWallet(name);
+      for (const item of w.history) {
+        if (!(item.amount > 0) || (item.kind !== 'task' && item.kind !== 'hours') || item.note) continue;
+        if (item.kind === 'hours' && item.day === teamDay(now) && (state.shifts || []).some((x) => !x.end && x.person === name)) continue;
+        const base = item.base ?? item.amount;
+        const kind = item.kind;
+        const ref = kind === 'task' ? item.id : item.day;
+        const id = scaleId(kind, ref, name);
+        const had = (state.coins || []).find((x) => x.id === id);
+        if (kind === 'task' && (had || item.boost)) continue;
+        const extra = scaledPay(kind, base, earnBalance(w.history.filter((x) => x !== item), now), rules) - base;
+        if (!(extra > 0) || (had && had.amount >= extra)) continue;
+        const entry = { id, type: 'scale', person: name, ref: `${kind}:${ref}`, source: kind, amount: extra, base, label: item.label, at: had?.at || now };
+        state.coins = [...(state.coins || []).filter((x) => x.id !== id), entry];
+        changed = true;
+      }
+    }
+    if (demoGoalsTick?.(name, now)) changed = true;
+    if (changed) commit();
   },
   // Hidden coins (3.2), the way the hiddenCoin function hands them out and
   // pays them (functions/earn.js FIND): a token now and then, at most 5 a
