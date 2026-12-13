@@ -96,7 +96,8 @@ import { LabCheckLine, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION } from '../changelog.js';
 import { isNewer, newSince, seenFor, setHas4, visibleLog } from '../versionGate.js';
-import { setDraft } from '../drafts.js';
+import { draftsFor, restoreDraft, setDraft } from '../drafts.js';
+import { personalKey } from '../personalKeys.js';
 import Inbox from './Inbox.jsx';
 import {
   AdActionDialog,
@@ -648,7 +649,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // How far you've read each conversation ({ [conv key]: ms }): saved with your
   // account so every device agrees, and on this device so it shows at once.
   // Each conversation keeps the furthest point read anywhere.
-  const [localRead, setLocalRead] = useLocalStorage('chat-read', null);
+  // This person's keys on this device (personalKeys.js); Asher's preview of
+  // someone else never takes over his own old keys.
+  const myKey = useCallback((key) => personalKey(key, actor.name, { move: !actor.preview }), [actor.name, actor.preview]);
+  useMemo(() => draftsFor(actor.name, { move: !actor.preview }), [actor.name, actor.preview]);
+  const [localRead, setLocalRead] = useLocalStorage(useMemo(() => myKey('chat-read'), [myKey]), null);
   const [cloudRead, setCloudRead] = useState(undefined); // undefined until it loads
   useEffect(
     () =>
@@ -680,7 +685,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [cat, setCat] = useState(false);
   const [welcomed, setWelcomed] = useLocalStorage('welcome-seen-v1', false);
   // "What's new" shows once per device after an update (not on a brand-new device).
-  const [seenVersion, setSeenVersion] = useLocalStorage('seen-version', null);
+  const [seenVersion, setSeenVersion] = useLocalStorage(useMemo(() => myKey('seen-version'), [myKey]), null);
   // 3.0 is the big one: everyone sees its whole log the first time they're in the new app, even on a brand-new device.
   const [seenLog30, setSeenLog30] = useLocalStorage('seen-log-3.0', false);
   const [showLog, setShowLog] = useState(false);
@@ -1769,7 +1774,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         typingSent.current = 0;
         // A message without a picture shows at once and the box clears at
         // once; the save goes on behind it. If it's refused, it comes back
-        // off the screen and the error shows.
+        // off the screen, the error shows and the text goes back in the box.
         if (!photoFiles && store.newMessageId) {
           const id = store.newMessageId(conv);
           const at = Date.now();
@@ -1777,6 +1782,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           setSentNow((p) => ({ ...p, [conv]: [...(p[conv] || []), msg] }));
           const refused = (e) => {
             setSentNow((p) => ({ ...p, [conv]: (p[conv] || []).filter((m) => m.id !== id) }));
+            // After the Composer has cleared the box (a refusal can come back at once).
+            setTimeout(() => restoreDraft(conv, data?.text), 0);
             fail(e);
           };
           store.sendMessage(conv, data, actor, null, { onError: refused, id, at }).catch(refused);
@@ -1894,7 +1901,12 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       saveNote: (about, text) => store.saveNote(actor.name, about, text).catch(fail),
       voteRequest: (id, vote) => store.voteRequest(id, actor.name, vote).catch(fail),
       deleteRequest: (id) => store.deleteRequest(id).catch(fail),
-      editMessage: (channel, id, patch) => store.editMessage(channel, id, patch).catch(fail),
+      // false: refused, so the Composer keeps the edit in the box.
+      editMessage: (channel, id, patch) =>
+        Promise.resolve(store.editMessage(channel, id, patch)).then(
+          () => true,
+          (e) => (fail(e), false),
+        ),
       uploadChatGif: (channel, file) => store.uploadChatGif(channel, file).catch((e) => (fail(e), null)),
       deleteMessage: (channel, m) => store.deleteMessage(channel, m).catch(fail),
       deleteMessages: (channel, msgs, hard) => store.deleteMessages(channel, msgs, hard).catch(fail),
@@ -2627,7 +2639,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // The one-time "New coin season" card, once per season per device.
   const [seasonSeen, setSeasonSeen] = useState(() => {
     try {
-      return Number(localStorage.getItem('coin-season-seen') || 0);
+      return Number(localStorage.getItem(myKey('coin-season-seen')) || 0);
     } catch {
       return 0;
     }
@@ -2637,7 +2649,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const n = coinCfg.season?.n || 0;
     setSeasonSeen(n);
     try {
-      localStorage.setItem('coin-season-seen', String(n));
+      localStorage.setItem(myKey('coin-season-seen'), String(n));
     } catch {
       /* storage unavailable: shows again next visit */
     }

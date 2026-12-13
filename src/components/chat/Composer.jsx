@@ -4,7 +4,7 @@ import { Icon } from '../shell/icons.jsx';
 import { SUBTEAMS, SUBTEAM_COLORS } from '../../config.js';
 import { useControls } from '../../controls.js';
 import { preparePhoto } from '../../util.js';
-import { getDraft, setDraft } from '../../drafts.js';
+import { getDraft, onDraftRestored, setDraft } from '../../drafts.js';
 import { Avatar, CloseIcon, PlainName, PlusIcon, StatusDot, usePeople } from '../common.jsx';
 import { nameMatches } from '../../../functions/shared/displayNames.js';
 import { prefixLines, wrapSelection } from './format.jsx';
@@ -123,6 +123,14 @@ export default function Composer({
   useEffect(() => {
     if (!editing) setDraft(conv, text);
   }, [conv, text, editing]);
+  // A message refused after the box cleared comes back here (if the box is still empty).
+  useEffect(
+    () =>
+      onDraftRestored((c, t) => {
+        if (c === conv && !editing) setText((now) => (now.trim() ? now : t));
+      }),
+    [conv, editing],
+  );
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -445,7 +453,9 @@ export default function Composer({
     setSending(true);
     try {
       if (editing) {
-        await api.editMessage(conv, editing.id, { text: body, mentions, taskIds: linked, roles, everyone });
+        const saved = await api.editMessage(conv, editing.id, { text: body, mentions, taskIds: linked, roles, everyone });
+        // Refused: the edit stays in the box (the error already showed).
+        if (saved === false) return;
       } else {
         const sent = await api.sendMessage(conv, { text: body, mentions, taskIds: linked, replyTo: replyInfo(), roles, everyone }, photo?.file);
         if (sent === false) return;
