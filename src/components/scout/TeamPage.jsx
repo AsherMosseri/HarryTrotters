@@ -79,7 +79,7 @@ export function LookFields({ d = {} }) {
 const ratingLine = (r) =>
   RATINGS.filter(([id]) => r?.[id]).map(([id, label]) => (
     <span key={id} className="sc-r">
-      <span className="sc-r-l">{label.split(' ')[0].slice(0, 4)}</span>
+      <span className="sc-r-l">{label.split(' ')[0]}</span>
       <b className="mono">{num1(r[id])}</b>
     </span>
   ));

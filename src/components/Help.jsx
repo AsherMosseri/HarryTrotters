@@ -129,8 +129,11 @@ const SECTIONS = [
     'Scout',
     [
       'Scout has every team at the event. Team management pulls the teams and rankings from FTC Events (Pull teams and rankings, then Refresh rankings between matches); anyone can add a team by hand.',
-      'Scout a match: pick the match and the team, tap 1 to 5 for Auto, TeleOp, Endgame, Reliability and Drive / defense, tap any tags that fit and add one line. Save and next clears the form and keeps the match. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own notes in a team’s page.',
-      'A team’s page shows our averages, the tags that come up most, every note with who wrote it, and a team notes box for everyone.',
+      'Scout a match, by phase: pick the robot from the match’s red and blue teams (or type a number), then Auto, TeleOp and Endgame each get one screen of big Yes / No buttons and + counters. Done shows about how many points it scored; Save, next robot keeps the match and the side. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own matches on a team’s page.',
+      'Map the auto: in Auto, tap Map the auto, tap where the robot started, drag from it to draw where it drove (or tap a spot to drive straight there), and tap Scored here or Parked here. A team’s page shows all its autos on one field, with Replay.',
+      'Pit scouting: the Pit tab takes a robot photo (Take photo or Upload), the drivetrain, where it scores, what its auto does, parking and Flowers. Same as last meet copies the last pit scout from another event. Still need scouting on Teams lists the teams here without a pit scout or a photo.',
+      'A team’s page starts with about how many points it scores a match and where they come from, then ratings, every match with who scouted it, its autos, pit scouting, photos and a team notes box for everyone. Compare puts two or three teams side by side, with the best in each row in green.',
+      'Partner scouting: another team’s scouting site can send us the scouting its owner chooses to share. It shows with a badge naming the site, and Ours, Partner and All pick whose scouting counts. Anything the partner marked as not used is folded away.',
       'Pick list: team management drags teams into order (or uses the arrows), marks Don’t pick and Picked by others, and Suggest order sorts by our scores. At the table is the list in big type for alliance selection. Scouting pays no coins.',
     ],
   ],
@@ -450,6 +453,9 @@ const V4_LINES = [
   /^Shifts: a Yes on the lab check-in starts/,
   /^Lab location \(Shifts tab\)/,
   /^Match timer:/,
+  /^Map the auto:/,
+  /^Pit scouting: the Pit tab/,
+  /^Partner scouting:/,
   /^Judging interview/,
   /^Outreach log/,
   /^Mine, Team and Board:/,
@@ -464,6 +470,8 @@ const V4_LINES = [
   /^Notifications page:/,
 ];
 const BEFORE_V4 = [
+  [/^Scout a match, by phase:/, 'Scout a match: pick the match and the team, tap 1 to 5 for Auto, TeleOp, Endgame, Reliability and Drive / defense, tap any tags that fit and add one line. Save and next clears the form and keeps the match. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own notes in a team’s page.'],
+  [/^A team’s page starts with about how many points/, 'A team’s page shows our averages, the tags that come up most, every note with who wrote it, and a team notes box for everyone.'],
   [/^Tap Aa \(＋ → Text formatting\)/, 'Tap Aa for text styles: bold, italic, bold italic, underline, strikethrough, big/medium/small headings, small gray text, quotes, lists, code, and ||spoilers|| (hidden until tapped). You can also type them: **bold**, *italic*, ***bold italic***, __underline__, ~~strike~~, # Big, ## Medium, ### Small, -# small text, > quote.'],
   [/^Pinned messages: press and hold/, 'Pins: tap a message, then Pin, to keep it at the top of the channel. Pinned messages show in a bar under the channel name: tap it to jump to the message (tap again for the next one), or See all. Anyone who can post in the channel can pin and unpin.'],
   [/^Reacting and replying:/, 'Tap (or hover over) a message to react (the burst button gives an animated super reaction), reply, pin it, edit or delete your own, or turn it into a task with +Task. Tapping a message also shows who reacted with what. The pin and search buttons at the top of a channel show its pinned messages and search it.'],
