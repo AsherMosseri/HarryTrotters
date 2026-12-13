@@ -21,6 +21,7 @@ import { PickList } from './Picks.jsx';
 import { AddTeam, PullBar, ScoreBadge, fmt, useScout } from './parts.jsx';
 import { useV4 } from '../../controls.js';
 import Scout2 from './Scout2.jsx';
+import { SharedLine, useSharing } from './SharedLine.jsx';
 
 // Scout (plan item D5): every team at the event, a fast form for scouting a
 // match from the stands, and the pick list for alliance selection. The teams
@@ -146,6 +147,7 @@ function ScoutClassic({ actor, settings, matches, api, rename, onMakeTask = null
           onSave={saveEntry}
           onOpenTeam={(n) => (setDetail(n), setTab('teams'))}
           rename={rename}
+          api={api}
         />
       )}
       {shown === 'picks' && (
@@ -246,12 +248,15 @@ function Teams({ rows, settings, isManager, event, api, onOpen, onAdd }) {
 
 // ---------- Scout a match ----------
 
-function ScoutPage({ teams, matches, event, prefill, myEntries, onSave, onOpenTeam, rename }) {
+function ScoutPage({ teams, matches, event, prefill, myEntries, onSave, onOpenTeam, rename, api }) {
   const now = Date.now();
+  // A partner's site may read what's scouted here (with the scout's name).
+  const sharing = useSharing(api);
   const mine = useMemo(() => [...matches].filter((m) => !m.event || !event || m.event.toUpperCase() === event.toUpperCase()), [matches, event]);
   const recent = [...myEntries].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
   return (
     <section className="sc-sec">
+      <SharedLine names={sharing.match} />
       <EntryForm
         key={prefill?.n || 0}
         teams={teams}

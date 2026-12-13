@@ -13,6 +13,7 @@ import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklist
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.js';
+import { readSettings, shareChange, sharingSummary } from '../../functions/shared/scoutExport.js';
 import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
@@ -1748,7 +1749,9 @@ function seedScout2() {
     imp('ph1', 9794, 'photo', { ...by('Casey T', 28147), photos: [DEMO_ROBOT] }, 120),
     imp('v1', 24601, 'video', { ...by('Riley S'), videoUrl: 'https://videos.example.org/24601-q8.mp4', part: 'Auto', caption: 'Their three-launch auto', match: 'Q8' }, 72),
   ];
-  state.scoutKeys = [{ id: 'demo-key-1', name: 'Stallyn Scout', partnerId: 'stallyn-scout', hint: 'htk_Xq3v', createdAt: now - 3 * 86400000, createdBy: REQUESTS_TO, lastUsedAt: now - 14 * min, received: 11, revoked: false, revokedAt: 0 }];
+  state.scoutKeys = [
+    { id: 'demo-key-1', name: 'Stallyn Scout', partnerId: 'stallyn-scout', hint: 'htk_Xq3v', createdAt: now - 3 * 86400000, createdBy: REQUESTS_TO, lastUsedAt: now - 14 * min, received: 11, revoked: false, revokedAt: 0, canRead: true, share: { matches: true, pit: true, photos: false, autos: true }, lastReadAt: now - 9 * min, reads: 37, sent: 212 },
+  ];
   state.scout2Seeded = 1;
 }
 // Tournaments that ended get paid, the way payTournaments does it.
@@ -5144,10 +5147,23 @@ export const demoStore = {
   async deleteScoutPhoto() {},
   // The owner's partner keys. Like the server: the key is shown once and
   // only a short hint of it is kept.
+  // The same as functions/scoutFeed.js scoutPartnerActions: 'sharing' for
+  // everyone (who reads our scouting, names only), the rest the owner only.
   async scoutPartners(action, data = {}, actor = {}) {
-    if (actor.name !== REQUESTS_TO || !actor.admin) throw Object.assign(new Error('Only the owner can make partner keys.'), { code: 'permission-denied' });
     const keys = state.scoutKeys || [];
-    if (action === 'list') return { keys: [...keys].sort((a, b) => b.createdAt - a.createdAt) };
+    if (action === 'sharing') return sharingSummary(keys);
+    if (actor.name !== REQUESTS_TO || !actor.admin) throw Object.assign(new Error('Only the owner can make partner keys.'), { code: 'permission-denied' });
+    const row = (k) => ({ lastReadAt: 0, reads: 0, sent: 0, ...k, ...readSettings(k) });
+    if (action === 'list') return { keys: keys.map(row).sort((a, b) => b.createdAt - a.createdAt) };
+    if (action === 'share') {
+      const k = keys.find((x) => x.id === data.id && !x.revoked);
+      if (!k) throw new Error('That key isn’t there any more.');
+      const next = shareChange(k, { canRead: data.canRead, share: data.share });
+      if (next.error) throw new Error(next.error);
+      state.scoutKeys = keys.map((x) => (x === k ? { ...x, canRead: next.canRead, share: next.share } : x));
+      commit();
+      return { ok: true, key: row({ ...k, ...next }) };
+    }
     if (action === 'make') {
       const name = cleanPartnerName(data.name);
       if (!name || !partnerIdOf(name)) throw new Error('Name the partner app first.');

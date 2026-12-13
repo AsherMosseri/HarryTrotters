@@ -1,8 +1,10 @@
 // Partner apps (4.0, the owner only): keys for another team's scouting site
-// to send us the entries its owner chooses to share (functions/scoutFeed.js).
+// to send us the entries its owner chooses to share (functions/scoutFeed.js),
+// and, per key, "Can read our scouting" with what it reads (matches and
+// ratings, pit scouting, pit photos, auto paths; functions/scoutExport.js).
 // A new key shows once, with Copy; after that only its first few letters.
 // "Copy the docs" copies the how-to for the other owner (the same text as
-// docs/scout-api.md, with YOUR_KEY in place of the key).
+// docs/scout-api.md, with YOUR_KEY in place of the key), reading included.
 import { useEffect, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { CloseIcon, Overlay } from '../common.jsx';
@@ -10,8 +12,18 @@ import { confirmDialog } from '../Dialogs.jsx';
 import { relTime, useEscape } from '../../util.js';
 import { FUNCTIONS_REGION, firebaseConfig } from '../../config.js';
 import { PARTNER_NAME_MAX, feedDocs, feedUrl } from '../../../functions/shared/scoutFeed.js';
+import { exportUrl } from '../../../functions/shared/scoutExport.js';
 
 export const FEED_URL = feedUrl(firebaseConfig.projectId, FUNCTIONS_REGION);
+export const READ_URL = exportUrl(firebaseConfig.projectId, FUNCTIONS_REGION);
+
+// What a reading key can be given, in plain words.
+const SHARES = [
+  ['matches', 'Matches and ratings', 'Each scouted match’s answers and stars'],
+  ['pit', 'Pit scouting', 'The five pit answers'],
+  ['photos', 'Pit photos', 'Links that stop working after an hour'],
+  ['autos', 'Auto paths', 'The autos we drew on the field'],
+];
 
 async function copy(text) {
   try {
@@ -49,12 +61,21 @@ export function PartnerApps({ api, onClose }) {
     load();
   };
   const revoke = async (k) => {
-    if (!(await confirmDialog({ title: `Turn off the key for ${k.name}?`, body: 'Their site can’t send entries with it any more. Entries already sent stay.', okLabel: 'Revoke', danger: true }))) return;
+    if (!(await confirmDialog({ title: `Turn off the key for ${k.name}?`, body: `Their site can’t send entries with it any more${k.canRead ? ', or read our scouting' : ''}. Entries already sent stay.`, okLabel: 'Revoke', danger: true }))) return;
     const r = await api.scoutPartners('revoke', { id: k.id });
     if (r?.error) setNote(r.error);
     load();
   };
-  const copyDocs = async () => setNote((await copy(feedDocs({ url: FEED_URL }))) ? 'Copied the docs. Paste them in a message to the other site’s owner.' : 'Couldn’t copy here. The same docs are in docs/scout-api.md.');
+  // Reading on or off, or what it reads. Shown at once; the server's answer wins.
+  const setShare = async (k, change) => {
+    if (change.canRead === true && !(await confirmDialog({ title: `Let ${k.name} read our scouting?`, body: 'Their site will see what you tick here, with the name of the teammate who scouted each entry. Our notes never leave. Teammates see a line on the scouting screens saying it’s shared.', okLabel: 'Turn on' }))) return;
+    setKeys((list) => list.map((x) => (x.id === k.id ? { ...x, canRead: change.canRead ?? x.canRead, share: { ...x.share, ...(change.share || {}) } } : x)));
+    setNote('');
+    const r = await api.scoutPartners('share', { id: k.id, ...change });
+    if (r?.error) setNote(r.error);
+    load();
+  };
+  const copyDocs = async () => setNote((await copy(feedDocs({ url: FEED_URL, readUrl: READ_URL }))) ? 'Copied the docs. Paste them in a message to the other site’s owner.' : 'Couldn’t copy here. The same docs are in docs/scout-api.md.');
   const live = (keys || []).filter((k) => !k.revoked);
   const old = (keys || []).filter((k) => k.revoked);
 
@@ -71,7 +92,7 @@ export function PartnerApps({ api, onClose }) {
           </div>
           <p className="muted small">
             Another team’s scouting site can send us the entries its owner chooses to share. Make a key, send it with the docs to that site’s owner, and their entries show up in Scout with
-            their site’s name. We only receive: we never sign in to or read their site.
+            their site’s name. You can also let a key read our scouting. We never sign in to or read their site.
           </p>
           {made ? (
             <div className="s2-key-once" role="status">
@@ -117,19 +138,22 @@ export function PartnerApps({ api, onClose }) {
           ) : (
             <ul className="s2-keys">
               {live.map((k) => (
-                <li key={k.id} className="s2-keyrow">
-                  <div className="grow">
-                    <b>{k.name}</b>
-                    <span className="muted small">
-                      <span className="mono">{k.hint}…</span> · made {relTime(k.createdAt)}
-                    </span>
-                    <span className="muted small">
-                      {k.lastUsedAt ? <>Last used {relTime(k.lastUsedAt)}</> : 'Not used yet'} · <span className="mono">{k.received}</span> {k.received === 1 ? 'entry' : 'entries'} received
-                    </span>
+                <li key={k.id} className="s2-keyrow s2-keyrow-live">
+                  <div className="s2-keyrow-top">
+                    <div className="grow">
+                      <b>{k.name}</b>
+                      <span className="muted small">
+                        <span className="mono">{k.hint}…</span> · made {relTime(k.createdAt)}
+                      </span>
+                      <span className="muted small">
+                        {k.lastUsedAt ? <>Last used {relTime(k.lastUsedAt)}</> : 'Not used yet'} · <span className="mono">{k.received}</span> {k.received === 1 ? 'entry' : 'entries'} received
+                      </span>
+                    </div>
+                    <button className="btn danger-text" onClick={() => revoke(k)}>
+                      Revoke
+                    </button>
                   </div>
-                  <button className="btn danger-text" onClick={() => revoke(k)}>
-                    Revoke
-                  </button>
+                  <ReadSettings k={k} onChange={(change) => setShare(k, change)} />
                 </li>
               ))}
             </ul>
@@ -153,9 +177,57 @@ export function PartnerApps({ api, onClose }) {
           )}
           <p className="muted tiny s2-endpoint">
             Their site sends to <span className="mono">{FEED_URL}</span>
+            {live.some((k) => k.canRead) && (
+              <>
+                {' '}
+                and reads from <span className="mono">{READ_URL}</span>
+              </>
+            )}
           </p>
         </div>
       </div>
     </Overlay>
+  );
+}
+
+// One key's "Can read our scouting": the switch, what it reads, and its last read.
+function ReadSettings({ k, onChange }) {
+  const on = !!k.canRead;
+  const share = k.share || {};
+  return (
+    <div className={`s2-read${on ? ' on' : ''}`}>
+      <label className="s2-read-head">
+        <span className="grow">
+          <b>Can read our scouting</b>
+          <span className="muted small">{on ? 'Their site can read what’s ticked below, with each scout’s name.' : 'Off: their site can only send to us.'}</span>
+        </span>
+        <span className="switch">
+          <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange({ canRead: e.target.checked })} aria-label={`${k.name} can read our scouting`} />
+          <span />
+        </span>
+      </label>
+      {on && (
+        <>
+          <div className="s2-share-checks" role="group" aria-label={`What ${k.name} can read`}>
+            {SHARES.map(([id, label, hint]) => {
+              const disabled = id === 'photos' && !share.pit;
+              return (
+                <label key={id} className={disabled ? 'off' : ''}>
+                  <input type="checkbox" checked={!!share[id] && !disabled} disabled={disabled} onChange={(e) => onChange({ share: { [id]: e.target.checked } })} />
+                  <span>
+                    {label}
+                    <span className="muted small">{disabled ? 'Turn on pit scouting first' : hint}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="muted small s2-read-never">Only our own team’s scouting at each event. Never our notes, or anything other partners sent us.</p>
+          <span className="muted small">
+            {k.lastReadAt ? <>Last read {relTime(k.lastReadAt)}</> : 'Not read yet'} · <span className="mono">{k.reads || 0}</span> {k.reads === 1 ? 'read' : 'reads'} · <span className="mono">{k.sent || 0}</span> {k.sent === 1 ? 'entry' : 'entries'} sent
+          </span>
+        </>
+      )}
+    </div>
   );
 }

@@ -21,6 +21,7 @@ import { AddTeam, PullBar, ScoreBadge, useScout } from './parts.jsx';
 import { MatchScout } from './MatchScout.jsx';
 import { PitScout } from './PitScout.jsx';
 import { PartnerApps } from './PartnerApps.jsx';
+import { SharedLine, useSharing } from './SharedLine.jsx';
 import { Compare, TeamPage } from './TeamPage.jsx';
 import './scout2.css';
 
@@ -64,6 +65,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const [pitFor, setPitFor] = useState(null); // { team, n }
   const [partners, setPartners] = useState(false);
   const [adding, setAdding] = useState(false);
+  const sharing = useSharing(api);
   // The tour, or the pit screen's Scout button, asks for a tab.
   useEffect(() => {
     if (!ask?.tab || !TABS.some(([id]) => id === ask.tab)) return;
@@ -279,11 +281,13 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
         ))}
       {shown === 'match' && (
         <section className="sc-sec">
+          <SharedLine names={sharing.match} />
           <MatchScout key={prefill?.n || 0} teams={rows} schedule={schedule} initial={prefill?.team ? { team: prefill.team, alliance: allianceIn(schedule, prefill.team) } : {}} onSave={saveMatch} />
         </section>
       )}
       {shown === 'pit' && (
         <section className="sc-sec">
+          <SharedLine names={sharing.pit} />
           <PitScout key={pitFor?.n || 0} teams={rows} pits={data.pitsAll} event={event} needed={needed.filter((t) => !t.pit)} prefillTeam={pitFor?.team || 0} api={api} />
         </section>
       )}
@@ -291,7 +295,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
         <PickList rows={rows.filter((r) => !r.virtual)} picks={picks} isManager={isManager} entries={pickEntries} api={api} onOpenTeam={(n) => (go('teams'), setDetail(n))} />
       )}
       {adding && <AddTeam teams={allTeams} event={event} api={api} onClose={() => setAdding(false)} />}
-      {partners && <PartnerApps api={api} onClose={() => setPartners(false)} />}
+      {partners && <PartnerApps api={api} onClose={() => (setPartners(false), sharing.refresh())} />}
     </main>
   );
 }
