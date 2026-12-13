@@ -1713,13 +1713,15 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .ll-else:not(.on) > .ll-tick { color: var(--muted); }
 
 /* Step 1: the areas. */
-.ll-areas { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+/* minmax(0, 1fr): the two columns always fit the sheet (a long label wraps
+   instead of pushing the right column off a 360 px phone). */
+.ll-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ll-area {
   position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 0 14px; border-radius: 14px;
   border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 17px; font-weight: 680; text-align: left;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
 }
-.ll-area > span:nth-child(2) { flex: 1; min-width: 0; }
+.ll-area > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 .ll-area > .icon { color: var(--muted); flex: none; }
 .ll-area.on { border-color: var(--accent); background: var(--accent-soft); }
 .ll-area.on > .icon { color: var(--accent); }
@@ -1844,7 +1846,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 
 /* iPad and wider: more per row. */
 @media (min-width: 700px) {
-  .ll-areas { grid-template-columns: repeat(3, 1fr); }
+  .ll-areas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ll-outcomes { grid-template-columns: repeat(4, 1fr); }
   .ll-outcome { flex-direction: column; gap: 3px; min-height: 64px; font-size: 14px; }
 }
@@ -1860,6 +1862,9 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
   }
   .ll-body { padding: 14px 16px 18px; }
   .ll-titles h2 { font-size: 22px; }
+}
+@media (max-width: 380px) {
+  .ll-area { gap: 8px; padding: 0 10px; font-size: 16px; }
 }
 /* ---------- Shifts 3.0: season stats, shift requests and changes, check-in skips, streaks ---------- */
 /* Team this season: three figures, each with this week against last week. */

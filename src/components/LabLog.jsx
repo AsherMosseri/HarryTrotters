@@ -721,7 +721,7 @@ const VOICE_TYPES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio
 const canRecord = () =>
   typeof window !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== 'undefined';
 
-function VoiceButton({ onRecorded, onError, disabled, busy }) {
+export function VoiceButton({ onRecorded, onError, disabled, busy }) {
   const [since, setSince] = useState(0);
   const [now, setNow] = useState(0);
   const [hint, setHint] = useState('');

@@ -177,6 +177,20 @@ export default function ControlsPage({
                     ))}
                   </div>
                 </section>
+                <section className="cmd-admin-group">
+                  <div className="cmd-admin-head">
+                    <h4>Lab check-in</h4>
+                  </div>
+                  <div className="cmd-admin-row">
+                    <span className="grow">
+                      <b className="ctl-title">Ask with a pop-up</b>
+                      <span className="muted small">
+                        Off: people with a usual answer get a card on Today (one tap). On: everyone answers a pop-up when they open the app. People with no usual yet always get the pop-up.
+                      </span>
+                    </span>
+                    <Switch checked={!!doc.checkinPopup} onChange={(v) => onSave({ checkinPopup: v })} label="Ask with a pop-up" />
+                  </div>
+                </section>
               </>
             )}
             {tab === 'tabs' && (

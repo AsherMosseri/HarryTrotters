@@ -123,6 +123,8 @@ export default function Today({
   // many judge interview practice runs there are (null: not shown).
   onTimer = null,
   interviewRuns = null,
+  // 4.0: what needs you now (NeedsNow.jsx: the check-in and the lab log), on top.
+  needs = null,
 }) {
   const people = usePeople();
   const today = todayISO();
@@ -154,7 +156,7 @@ export default function Today({
     <UsualToday
       {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, chat, on, onOpenTask, onOpenConv, onPage, onNewTask, roster, joinRequests, chanWaiting, onChannelRequests }}
       {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, interviewRuns }}
+      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, interviewRuns, needs }}
       pitButton={
         compOn ? (
           <button className="pit-btn on" onClick={() => setUsualOn('')}>
@@ -215,6 +217,7 @@ function UsualToday({
   balance,
   goals = null,
   interviewRuns = null,
+  needs = null,
 }) {
   const lab = useContext(LabLogContext);
   const market = useMarket();
@@ -445,6 +448,7 @@ function UsualToday({
 
   return (
     <main className="content today">
+      {needs && <div className="needs-now">{needs}</div>}
       <header className="pit" data-tour="today-band">
         <div className="pit-main">
           <p className="pit-date">

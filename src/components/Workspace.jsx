@@ -106,9 +106,12 @@ import MarketView from './Market.jsx';
 import { MarketContext, useMarketData } from '../market.js';
 import { playLine } from '../../functions/shared/market.js';
 import { LabLogContext, LabLogDialog, LabPayoff } from './LabLog.jsx';
+import { LabCatchUp, LabToast, QuickLogDialog, sameLabel } from './QuickLog.jsx';
+import { CheckinTodayCard, LabLogCard } from './NeedsNow.jsx';
+import { usualAnswer, usualFor } from '../../functions/shared/checkin.js';
 import { JackpotContext, JackpotStrip, LotteryContext } from './chat/Casino.jsx';
 import { jackpotDay } from '../../functions/shared/jackpot.js';
-import { addLocalTouch, dayOf, hoursOn, localTouches, logId, logsSince, missingLogDay, payoffLines, touchedOn } from '../labLog.js';
+import { addLocalTouch, dayOf, hoursOn, localTouches, logFields, logId, logsSince, missingLogDay, owedDays, payoffLines, previousLog, sameAsLast, touchedOn } from '../labLog.js';
 import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
@@ -1345,9 +1348,19 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Previewing: required screens you skipped (polls, check-ins, a missing lab log).
   const [previewSkipped, setPreviewSkipped] = useState([]);
   const skipInPreview = actor.preview ? (key) => () => setPreviewSkipped((list) => [...list, key]) : null;
+  // Today's check-in. With 4.0 it's a card on Today with your usual answer as
+  // one button (NeedsNow.jsx); the pop-up stays for people with no usual yet,
+  // or when Asher turns "Ask with a pop-up" on in Controls.
+  const todayCheckin = controls.isOn('checkins') && !meInactive ? checkins.find((c) => c.date === today && openSlots(c).length) || null : null;
+  const myUsual = useMemo(
+    () => (todayCheckin && four ? usualFor(todayCheckin, usualAnswer(actor.name, today, checkins, { rename })) : null),
+    [todayCheckin, four, actor.name, today, checkins, rename],
+  );
+  const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup);
   const pendingCheckin =
     controls.isOn('checkins') &&
     !meInactive &&
+    !checkinCard &&
     checkins.find(
       (c) =>
         c.date === today &&
@@ -2135,8 +2148,24 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [labPayoff, setLabPayoff] = useState(null); // { lines, ended } after you log
   const namedShifts = useMemo(() => shifts.map((s) => (s.person ? { ...s, person: rename(s.person) } : s)), [shifts, rename]);
   // Lab log (Controls): required, optional (ending a shift can skip it), or off.
-  const owedLog = labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : null;
+  // Without 4.0: a missing log is asked with the full form, one day at a time.
+  const owedLog = !four && labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : null;
   const owedDay = owedLog && !previewSkipped.includes(`lablog:${owedLog}`) ? owedLog : null;
+  // 4.0: missed logs are one short list (QuickLog.jsx LabCatchUp), and the
+  // shift that just ended waits on Today's card. Required: days before today
+  // have to be caught up before using the app (one tap each with "Same as");
+  // today's shift only asks on Today (and in a notification) until the day
+  // is over. Optional: everything is just the Today card. Off: nothing.
+  const logDay = dayOf(Date.now());
+  const owedAll = useMemo(
+    () => (four && labLogs && controls.labLog !== 'off' ? owedDays(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : []),
+    [four, labLogs, controls.labLog, actor.name, namedShifts, justLogged, logsFrom],
+  );
+  const catchUpMust = controls.labLog === 'required' && !previewSkipped.includes('lablog:catchup') ? owedAll.filter((o) => o.day < logDay) : [];
+  const cardOwed = controls.labLog === 'required' ? owedAll.filter((o) => o.day >= logDay) : owedAll;
+  const [catchOpen, setCatchOpen] = useState(false);
+  const [caughtUp, setCaughtUp] = useState([]); // rows logged while the list is open
+  const [labToast, setLabToast] = useState(null); // { lines, ended } (4.0's fading "Nice work")
   // The daily question card in #general (learn/DailyCard.jsx).
   const dailyCtx = useMemo(
     () => ({
@@ -2164,14 +2193,15 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   );
   // form: the log's fields (labLog.js logFields); then = what to do to tasks
   // ({ done: ids to move to Done, blocked: [{ id, reason }], chips: chip ids to count }).
-  const saveLabLog = async (form, then = {}) => {
-    const st = labLog || { mode: 'missing', day: owedDay, person: actor.name };
+  // at: which log ({ mode, day, person, shift? }); the open form's by default.
+  const saveLabLog = async (form, then = {}, at = null) => {
+    const st = at || labLog || { mode: 'missing', day: owedDay, person: actor.name };
     const id = logId(st.day, st.person);
     const prev = (labLogs || []).find((l) => l.id === id);
     const shiftIds = [...new Set([...(prev?.shiftIds || []), ...(st.shift?.id ? [st.shift.id] : [])])].slice(-10);
     const saved = { day: st.day, person: st.person, uid: prev?.uid || actor.uid, at: prev?.at || Date.now(), ...form, shiftIds };
     await store.saveLabLog(id, saved, actor);
-    setJustLogged((x) => [...x, { person: st.person, day: st.day }]);
+    setJustLogged((x) => [...x, { ...saved, id, person: st.person, day: st.day }]);
     const byId = new Map((tasks || []).map((t) => [t.id, t]));
     for (const tid of then.done || []) {
       const t = byId.get(tid);
@@ -2190,12 +2220,31 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         taskIds: form.taskIds,
         end: Date.now(),
       });
-    setLabLog(null);
+    if (!at) setLabLog(null);
     if (st.person !== actor.name) return setToast({ text: 'Saved to #lab-log.' });
     const all = [...(labLogs || []).filter((l) => l.id !== id), { ...saved, id }];
     const shiftsNow = ended ? namedShifts.map((x) => (x.id === st.shift.id ? { ...x, end: Date.now() } : x)) : namedShifts;
-    setLabPayoff({ lines: payoffLines(actor.name, saved, all, shiftsNow, tasks || []), ended });
+    const lines = payoffLines(actor.name, saved, all, shiftsNow, tasks || []);
+    // 4.0: a short message that fades by itself; before: the card with Close.
+    if (four) {
+      setCaughtUp((x) => [...x.filter((d) => d.day !== st.day), { day: st.day, shifts: owedAll.find((o) => o.day === st.day)?.shifts || [] }]);
+      setLabToast({ lines, ended, at: Date.now() });
+    } else setLabPayoff({ lines, ended });
   };
+  // "Same as last time" for a day: { label: 'Same as Thu', form }, or null
+  // with no earlier log (labLog.js sameAsLast).
+  const sameFor = (day) => {
+    const prev = previousLog(actor.name, [...(labLogs || []), ...justLogged], day);
+    const form = prev && sameAsLast(prev, { day, person: actor.name, tasks: tasks || [], shifts: namedShifts, subteams: peopleCtx.infoOf(actor.name).subteams });
+    return form ? { label: sameLabel(prev.day), form } : null;
+  };
+  // One tap: saves that day's log as the same as last time.
+  const saveSame = (day, form) =>
+    saveLabLog(
+      logFields({ ...form, photos: [], voice: null }),
+      { done: [], blocked: [], chips: form.chips },
+      { mode: 'missing', day, person: actor.name },
+    );
   // Ending a short shift: "Quick visit, nothing to log".
   const endQuickVisit = async (shift) => {
     await api.updateShift(shift.id, { note: shift.note || '', subteam: shift.subteam || '', taskIds: shift.taskIds || [], end: Date.now() });
@@ -2241,6 +2290,20 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // Where a notification points: 'task:<id>', 'chat:<channel>', or 'view:<tab>'.
   const liveTasks = useRef(tasks);
   liveTasks.current = tasks;
+  // 4.0: 'lablog:<shift id>' opens that shift's log (a running shift's ends it
+  // when saved); 'checkin:<id>' opens Today, where the check-in card is.
+  const liveLab = useRef(null);
+  liveLab.current = { shifts: namedShifts, four, off: controls.labLog === 'off', me: actor.name };
+  const [labFor, setLabFor] = useState('');
+  useEffect(() => {
+    if (!labFor) return;
+    const s = namedShifts.find((x) => x.id === labFor && x.person === actor.name);
+    if (!s) return;
+    setLabFor('');
+    // Already logged since it started: nothing to ask (Today shows it's done).
+    const done = (labLogs || []).find((l) => l.person === actor.name && l.day === dayOf(s.start) && Math.max(l.updatedAt || 0, l.at || 0) >= s.start);
+    if (!done || !s.end) setLabLog(s.end ? { mode: 'push', day: dayOf(s.start), person: actor.name, shift: s } : { mode: 'end', day: dayOf(s.start), person: actor.name, shift: s });
+  }, [labFor, namedShifts, labLogs, actor.name]);
   const liveOwner = useRef(ownsReports);
   liveOwner.current = ownsReports;
   // What happens after you book / order from an ad (adOrders.js): only yours.
@@ -2285,6 +2348,13 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       else if (kind === 'channels') setChanDlg(id === 'requests' ? 'review' : 'request');
       else if (kind === 'adorder') setTrackId(id);
       else if (kind === 'shutdown') setShutdownPage(true);
+      else if (kind === 'checkin') setView('today');
+      else if (kind === 'lablog') {
+        const lab = liveLab.current;
+        setView(lab.four ? 'today' : 'shifts');
+        // Shifts may still be loading when the app opens from the notification.
+        if (lab.four && !lab.off) setLabFor(id);
+      }
       else if (kind === 'shift') {
         // "Still at the lab?": the End panel if the shift is still running.
         // "Tap to check in" (shift:check): the panel, and the location check.
@@ -2941,7 +3011,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
         }
       : null;
   // Pop-ups that come first: the welcome sheet waits for them.
-  const gateUp = !!(labLog || owedDay || pendingCheckin || pendingPoll || (showSeasonCard && controls.isOn('coins')));
+  const gateUp = !!(labLog || owedDay || catchUpMust.length || pendingCheckin || pendingPoll || (showSeasonCard && controls.isOn('coins')));
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -3382,6 +3452,33 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onEditProfile={() => setEditProfileFor(actor.name)}
                     onTimer={four ? () => setTimerOpen(true) : null}
                     interviewRuns={four && sidebarOn.includes('judging') ? judgeRuns.length : null}
+                    needs={
+                      four ? (
+                        <>
+                          {todayCheckin && (checkinCard || answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename))) && (
+                            <CheckinTodayCard
+                              key={todayCheckin.id}
+                              checkin={todayCheckin}
+                              mine={answerOf(todayCheckin, actor.name, rename)}
+                              usual={myUsual}
+                              grade={gradeOf(actor.name)}
+                              autoTimes={settings.autoShiftTimes}
+                              atLab={!!myShift && labCheck?.check?.result === 'here'}
+                              onAnswer={(a) => api.answerCheckin(todayCheckin.id, a)}
+                            />
+                          )}
+                          {cardOwed.length > 0 && !catchUpMust.length && (
+                            <LabLogCard
+                              owed={cardOwed}
+                              sameFor={sameFor}
+                              onLog={(day) => setLabLog({ mode: 'push', day, person: actor.name })}
+                              onSame={saveSame}
+                              onCatchUp={() => setCatchOpen(true)}
+                            />
+                          )}
+                        </>
+                      ) : null
+                    }
                   />
                 ) : view === 'milestones' ? (
                   <MilestonesView
@@ -3897,12 +3994,28 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onAnswer={(text) => api.answerPoll('announcements', pendingPoll, text)}
                   />
                 )}
+                {four && !labLog && !pendingCheckin && !pendingPoll && (catchUpMust.length > 0 || catchOpen) && (
+                  <LabCatchUp
+                    owed={catchUpMust.length ? catchUpMust : owedAll}
+                    done={caughtUp}
+                    blocking={catchUpMust.length > 0}
+                    sameFor={sameFor}
+                    onSame={saveSame}
+                    onEdit={(day) => setLabLog({ mode: 'missing', day, person: actor.name })}
+                    onClose={() => {
+                      setCatchOpen(false);
+                      setCaughtUp([]);
+                    }}
+                    onSkip={catchUpMust.length ? skipInPreview?.('lablog:catchup') : null}
+                  />
+                )}
                 {(labLog || (owedDay && !pendingCheckin && !pendingPoll)) &&
                   (() => {
                     const st = labLog || { mode: 'missing', day: owedDay, person: actor.name };
                     const id = logId(st.day, st.person);
+                    const Form = four ? QuickLogDialog : LabLogDialog;
                     return (
-                      <LabLogDialog
+                      <Form
                         key={`${st.mode}-${id}`}
                         day={st.day}
                         person={st.person}
@@ -3923,7 +4036,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                         subscribeChips={store.subscribeLabChips ? (cb) => store.subscribeLabChips(cb) : undefined}
                         onSave={saveLabLog}
                         // A missing log has to be written (unless Asher is previewing); ending a shift can wait ("Not yet").
-                        onCancel={st.mode === 'missing' ? skipInPreview?.(`lablog:${st.day}`) || null : () => setLabLog(null)}
+                        // 4.0: the catch-up list (or Today's card) is still there, so it can always close.
+                        onCancel={st.mode === 'missing' && !four ? skipInPreview?.(`lablog:${st.day}`) || null : () => setLabLog(null)}
                         // Optional lab log: end the shift without one.
                         onSkip={
                           st.mode === 'end' && st.shift && controls.labLog === 'optional'
@@ -3947,6 +4061,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     );
                   })()}
                 {labPayoff && <LabPayoff lines={labPayoff.lines} ended={labPayoff.ended} onClose={() => setLabPayoff(null)} />}
+                {labToast && <LabToast key={labToast.at} lines={labToast.lines} ended={labToast.ended} onDone={() => setLabToast(null)} />}
                 {pendingCheckin && (
                   <CheckinGate
                     checkin={pendingCheckin}
