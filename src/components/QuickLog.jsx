@@ -116,6 +116,7 @@ export function QuickLogDialog({
     })(),
   );
   const [picks, setPicks] = useState(start.picks);
+  const [pickedForYou, setPickedForYou] = useState(!log && start.picks.length > 0); // the app ticked some
   const [suggested, setSuggested] = useState(start.suggested);
   const removed = useRef(new Set());
   const [areas, setAreas] = useState(log ? start.areas : null); // null: worked out from the tasks
@@ -151,6 +152,7 @@ export function QuickLogDialog({
               .map((id) => byId.get(id))
               .filter((t) => t && !have.has(t.id) && !removed.current.has(t.id))
               .map((t) => ({ id: t.id, title: t.title || 'Untitled task', area: taskArea(t), outcome: t.status === 'done' ? 'done' : 'progress', blocker: '' }));
+            if (add.length) setPickedForYou(true);
             return add.length ? [...list, ...add].slice(0, 12) : list;
           });
           setSuggested((list) => list.filter((id) => !ids.includes(id)));
@@ -347,7 +349,7 @@ export function QuickLogDialog({
 
             <section className="ql-sec" aria-label="Tasks you worked on">
               <h3 className="ll-label">
-                Tasks you worked on{!log && picks.length > 0 && <span className="ql-label-note"> · picked for you</span>}
+                Tasks you worked on{pickedForYou && picks.length > 0 && <span className="ql-label-note"> · picked for you</span>}
               </h3>
               <div className="ql-tasks">
                 {picks.map((p, i) => (
