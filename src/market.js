@@ -216,7 +216,8 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
         onBalanceRef.current?.(r?.balance);
         return r;
       } catch (e) {
-        return { note: noteFor(e, 'That didn’t go through') };
+        // failed: no answer came back (offline, a dropped call), so it can be tried again.
+        return { note: noteFor(e, 'That didn’t go through'), failed: true };
       }
     },
     [store, actor, coinsOn],

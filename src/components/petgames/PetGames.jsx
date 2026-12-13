@@ -132,15 +132,27 @@ export default function PetGames({ actor, start = {}, onClose }) {
 
   // Send a best the server doesn't have yet (also catches up after playing
   // offline). Quietly: the board is for fun, and the game itself never waits.
+  // A send that got no answer (offline, a dropped call) is let go of so it's
+  // tried again; a finished game that didn't go keeps its run id in `retry`,
+  // so its XP still comes when it does (the server pays a run once).
   const sending = useRef(new Set());
-  const send = useCallback(
+  const retry = useRef(new Map());
+  const [online, setOnline] = useState(0);
+  useEffect(() => {
+    const back = () => setOnline((n) => n + 1);
+    window.addEventListener('online', back);
+    return () => window.removeEventListener('online', back);
+  }, []);
+  const sendBest = useCallback(
     async (game, level, value, mode = 'normal', extra = {}) => {
       if (actor.preview) return;
       const id = `${game}:${mode}:${level}:${value}`;
       if (sending.current.has(id)) return;
       sending.current.add(id);
       // Normal goes as before 3.5 (no mode).
-      await market.run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra });
+      const r = await market.run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra });
+      if (r?.failed) sending.current.delete(id);
+      return r;
     },
     [actor.preview, market],
   );
@@ -150,7 +162,30 @@ export default function PetGames({ actor, start = {}, onClose }) {
     if (!docs) return;
     const theirs = mergeBests(mineOnServer);
     const mine = mergeBests(local);
+    // One send that goes wrong never stops the rest.
+    const send = async (...a) => {
+      try {
+        await sendBest(...a);
+      } catch {
+        /* tried again next time */
+      }
+    };
     (async () => {
+      // Finished games that didn't go through, with their run ids (for the XP).
+      for (const [id, { payload, lead }] of [...retry.current]) {
+        if (sending.current.has(id)) continue;
+        sending.current.add(id);
+        try {
+          const r = await market.run('pet', payload);
+          if (r?.failed) sending.current.delete(id);
+          else {
+            retry.current.delete(id);
+            showXpFrom(r, lead);
+          }
+        } catch {
+          sending.current.delete(id);
+        }
+      }
       for (const m of DIFFS) {
         const a = bestsAt(mine, 'hop', m);
         if (a > bestsAt(theirs, 'hop', m)) await send('hop', 0, a, m);
@@ -202,7 +237,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
           if (mine[g][k] && !(theirs[g][k] >= mine[g][k])) await send(g, lv, mine[g][k]);
         }
     })();
-  }, [docs, local, mineOnServer, send]);
+  }, [docs, local, mineOnServer, sendBest, market, online]);
 
   const record = (game, level, value, mode, extra) => setLocal(recordLocal(me, game, level, value, mode, extra));
   // A finished game: kept on this device, and sent at once with its run id
@@ -210,13 +245,21 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const finish = (game, level, value, mode = 'normal', extra = {}) => {
     record(game, level, value, mode, extra);
     if (actor.preview) return;
-    sending.current.add(`${game}:${mode}:${level}:${value}`);
+    const id = `${game}:${mode}:${level}:${value}`;
+    sending.current.add(id);
     // The XP goes to the pet you're playing with.
     const lead = entry?.pet.name;
+    const payload = { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra, run: newRunId(), ...(entry && { born: entry.pet.adoptedAt }) };
+    const failed = () => {
+      // Not sent: the catch-up tries it again (same run id, so the XP comes once).
+      sending.current.delete(id);
+      retry.current.set(id, { payload, lead });
+      setOnline((n) => n + 1);
+    };
     market
-      .run('pet', { action: 'gameScore', game, level, value, ...(mode === 'normal' ? {} : { mode }), ...extra, run: newRunId(), ...(entry && { born: entry.pet.adoptedAt }) })
-      .then((r) => showXpFrom(r, lead))
-      .catch(() => {});
+      .run('pet', payload)
+      .then((r) => (r?.failed ? failed() : showXpFrom(r, lead)))
+      .catch(failed);
   };
 
   if (!entry) {
