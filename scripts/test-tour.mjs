@@ -165,18 +165,19 @@ for (const s of four.tour) eq(!!s.icon && !!s.tile && s.tile.length <= 14, true,
 eq(new Set(four.tour.map((s) => s.id)).size, four.tour.length, '4.0 step ids are all different');
 eq(
   ids(four.tour),
-  ['coins', 'goals', 'candy', 'board-games', 'tournaments', 'empire', 'casino-week', 'jackpot', 'auto-shifts', 'pets', 'today', 'judging', 'outreach', 'match-timer'],
+  ['coins', 'goals', 'candy', 'board-games', 'tournaments', 'empire', 'casino-week', 'jackpot', 'auto-shifts', 'checkin-today', 'lab-log', 'pets', 'today', 'judging', 'outreach', 'match-timer'],
   '4.0 steps in order',
 );
 eq(T.tourSteps(four.tour, { four: false, gate: four.gate }).length, 0, 'the 4.0 tour never shows without 4.0');
 eq(T.tourSteps(four.tour, { four: true, gate: four.gate }).length, four.tour.length, 'with 4.0 and everything on: every step');
 eq(
   ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['coins']) })),
-  ['board-games', 'tournaments', 'empire', 'auto-shifts', 'today', 'judging', 'outreach', 'match-timer'],
+  ['board-games', 'tournaments', 'empire', 'auto-shifts', 'checkin-today', 'lab-log', 'today', 'judging', 'outreach', 'match-timer'],
   'coins off: the coin steps go',
 );
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['jackpot']) })).includes('jackpot'), false, 'jackpot off: no jackpot step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['checkins']) })).includes('auto-shifts'), false, 'check-ins off: no auto shifts step');
+eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['checkins']) })).includes('checkin-today'), false, 'check-ins off: no one-tap check-in step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !/^(chat|games)/.test(v) })).some((id) => ['board-games', 'tournaments', 'empire', 'casino-week', 'jackpot'].includes(id)), false, 'no chat: no #arcade steps');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !['judging', 'outreach'].includes(v) })).some((id) => ['judging', 'outreach'].includes(id)), false, 'Judging and Outreach tabs off: no steps for them');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => v !== 'runs' })).includes('match-timer'), false, 'no Match log: no match timer step');

@@ -1913,6 +1913,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 /* Today's "needs you now" cards: the check-in and the lab log. */
 .needs-now { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
 .needs-now:empty { display: none; }
+/* iPad and computers: the coin pill floats top right; start the cards under it. */
+.app-scroll:has(> .coin-slot) .content.today > .needs-now { margin-top: 48px; }
 .nn-card {
   display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px;
   border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm, none);

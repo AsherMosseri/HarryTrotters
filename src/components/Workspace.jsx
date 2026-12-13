@@ -2198,7 +2198,9 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     const st = at || labLog || { mode: 'missing', day: owedDay, person: actor.name };
     const id = logId(st.day, st.person);
     const prev = (labLogs || []).find((l) => l.id === id);
-    const shiftIds = [...new Set([...(prev?.shiftIds || []), ...(st.shift?.id ? [st.shift.id] : [])])].slice(-10);
+    // 4.0 logs from Today or the catch-up list name that day's shifts too.
+    const dayShifts = st.shift?.id ? [st.shift.id] : four ? (owedAll.find((o) => o.day === st.day)?.shifts || []).map((s) => s.id).filter(Boolean) : [];
+    const shiftIds = [...new Set([...(prev?.shiftIds || []), ...dayShifts])].slice(-10);
     const saved = { day: st.day, person: st.person, uid: prev?.uid || actor.uid, at: prev?.at || Date.now(), ...form, shiftIds };
     await store.saveLabLog(id, saved, actor);
     setJustLogged((x) => [...x, { ...saved, id, person: st.person, day: st.day }]);
@@ -4061,7 +4063,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     );
                   })()}
                 {labPayoff && <LabPayoff lines={labPayoff.lines} ended={labPayoff.ended} onClose={() => setLabPayoff(null)} />}
-                {labToast && <LabToast key={labToast.at} lines={labToast.lines} ended={labToast.ended} onDone={() => setLabToast(null)} />}
+                {labToast && <LabToast key={labToast.at} at={labToast.at} lines={labToast.lines} ended={labToast.ended} onDone={() => setLabToast(null)} />}
                 {pendingCheckin && (
                   <CheckinGate
                     checkin={pendingCheckin}

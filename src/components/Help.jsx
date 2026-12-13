@@ -91,6 +91,7 @@ const SECTIONS = [
       'Edit your own past shifts: delete one, or make it shorter, and it saves right away. Making one longer, or adding a shift you forgot to clock, goes to team management to approve first (it shows “waiting for approval” until then). Every change is written down.',
       'Streaks: school days in a row with a shift (days without school never break it) and weeks in a row. They’re on your profile and the Shifts tab, next to the team’s season numbers.',
       'Lab check-in: when team management asks who’s going to the lab, the app asks you when you open it. Answer Yes or No for lunch and after school; change it later in the Shifts tab.',
+      'Lab check-in on Today: if you usually go to the lab on that day, the check-in is one big button on Today, like “Yes, lunch like usual”, and nothing pops up. No lab today and Other times are right below it, and Change fixes it later. The notification asks the same way, and on Android and computers it has Yes and No buttons.',
       'Lab check-in shifts: a Yes starts a shift for you when that lunch or after school starts (the time shows next to Yes), and it ends by itself when that time is over. On the shift button: End now to leave early, Stay later for 10 or 20 more minutes, or Not going after all in the first 15 minutes (that takes the shift back and changes your answer to No). You get a notification when it starts and a few minutes before it ends.',
       'Lab location check: when team management turns it on, the app checks once that you’re at the lab when a shift starts, while the app is open (it asks to use your location). Only how far you were from the lab is kept, never where you are. It never starts or ends a shift and doesn’t change coins or pet XP; team management just sees “Not at the lab” or “Location off” on that shift. If it couldn’t tell, tap Try again.',
       'Shift notifications (bottom of the Shifts tab): turn them off and the start, ending and check-in reminders only go to your inbox, with no notification on your phone.',
@@ -104,6 +105,7 @@ const SECTIONS = [
       'Ending a shift asks what you did, mostly with taps: your areas (the only required step), the tasks you worked on and how each went. Finished can move a task to Done, and Stuck can mark it Blocked.',
       'Tasks you touched today are already picked. Add a short line (the chips suggest what the team writes most), a photo, a voice note (hold to talk) and who you worked with. Same as last time fills in your last log.',
       'Under 15 minutes at the lab? Tap Quick visit, nothing to log. Each lab day gets one card in #lab-log with everyone’s logs.',
+      'Faster lab log: after a shift, Today shows Log what you did, and the notification when your shift ends opens it too. It’s one screen: the tasks you worked on (tap how it went to switch between Made progress, Finished, Stuck and Just started), what you did, one optional line and who was there. Same as last time saves it in one tap. Missed a few? They’re one short list, with Same as on each.',
     ],
   ],
   [
@@ -421,6 +423,8 @@ const LINE_FEATURES = [
 // changed read as they did before (the coin rules from before 4.0: a
 // googol, pay that grows with your balance, no candy, no overfeeding).
 const V4_LINES = [
+  /^Lab check-in on Today:/,
+  /^Faster lab log:/,
   /^Lab check-in shifts:/,
   /^Lab location check:/,
   /^Shift notifications \(bottom/,

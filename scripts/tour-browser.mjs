@@ -64,7 +64,9 @@ async function closePopups(page) {
       await sleep(500);
       if (!(await ll.count())) return;
     }
-    const btn = ll.locator('button', { hasText: /^(Done|Close)$/ }).last();
+    // 4.0's catch-up list: one tap per missed log ("Same as Thu"), then Done.
+    const same = ll.locator('.ql-catch-actions button', { hasText: /^Same as / }).first();
+    const btn = (await same.count()) ? same : ll.locator('button', { hasText: /^(Done|Close|Done, back to the app)$/ }).last();
     if (await btn.count()) await btn.click({ timeout: 2000 }).catch(() => {});
     await sleep(600);
   }

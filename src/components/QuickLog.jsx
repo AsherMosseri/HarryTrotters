@@ -591,11 +591,12 @@ export function QuickLogDialog({
 
 // "Logged. Nice work.": a short message that fades by itself (4.0). It sits
 // at the bottom and never covers the next thing to do.
-export function LabToast({ lines = [], ended = false, onDone }) {
-  const [out, setOut] = useState(false);
+// at: when it was shown (timers count from then, even if it's drawn again).
+export function LabToast({ lines = [], ended = false, at = Date.now(), onDone }) {
+  const [out, setOut] = useState(() => Date.now() - at >= 3200);
   useEffect(() => {
-    const a = setTimeout(() => setOut(true), 3200);
-    const b = setTimeout(() => onDone?.(), 3600);
+    const a = setTimeout(() => setOut(true), Math.max(0, at + 3200 - Date.now()));
+    const b = setTimeout(() => onDone?.(), Math.max(0, at + 3600 - Date.now()));
     return () => {
       clearTimeout(a);
       clearTimeout(b);
