@@ -1396,6 +1396,12 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
 
       <div className="today-grid pm-grid">
         <div className="today-col">
+          {/* 4.0: scouts get to the match form in one tap, at the top. */}
+          {onScout && (
+            <button className="btn pm-timer pm-scout" onClick={onScout} data-tour="pit-scout">
+              <Icon name="scout" size={18} /> Scout a match
+            </button>
+          )}
           <BatteryStrip batteries={batteries} matches={ours} api={api} isManager={isManager} />
           <QueueCard list={list} next={next} lead={lead} now={now} actor={actor} api={api} onAddList={addList} />
           {/* Your pinned checklists (the queue list is already right above). */}
@@ -1442,11 +1448,6 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             chanceOf={chanceOf}
           />
           <LeaveCard matches={ours} settings={settings} now={now} isManager={isManager} api={api} />
-          {onScout && (
-            <button className="btn primary pm-timer" onClick={onScout} data-tour="pit-scout">
-              <Icon name="scout" size={18} /> Scout a match
-            </button>
-          )}
           {onTimer && (
             <button className="btn pm-timer" onClick={onTimer} data-tour="pit-timer">
               <Icon name="timer" size={18} /> Practice match timer

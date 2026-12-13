@@ -298,7 +298,7 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
   const waits = [];
   const timings = [];
   let clicked = Date.now();
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 40; i++) {
     if (!(await page.locator('.tour').count())) break;
     const ready = page.locator('.tour[data-step] .tour-card:not(.moving) .tour-title');
     const finish = page.locator('.tour-card.tour-finish .tour-finish-title');

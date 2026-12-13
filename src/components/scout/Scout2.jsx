@@ -8,7 +8,7 @@
 // count. A match scouted here is an ordinary scoutEntries doc (so the old
 // screens still show its ratings, tags and note) with its details under the
 // same id in scoutData. Nothing here pays coins.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { useLocalStorage } from '../../util.js';
 import { sameName } from '../../../functions/shared/team.js';
@@ -197,22 +197,32 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     </div>
   );
 
+  // A team, Compare or another tab starts at the top of the page.
+  const firstView = useRef(true);
+  useEffect(() => {
+    if (firstView.current) return void (firstView.current = false);
+    document.querySelector('main.s2')?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }, [shown, detail, !!compare]);
+  // The team list (not a team, Compare or another tab) has the event line and Partner apps.
+  const list = shown === 'teams' && !open && !compare;
   return (
     <main className="content scout s2">
       <header className="sc-head s2-head">
         <div>
           <h1 className="sc-title">Scout</h1>
-          <p className="muted small">
-            {event ? (
-              <>
-                {settings.compEvent?.name || event} · <span className="mono">{rows.length}</span> teams · <span className="mono">{data.looks.length}</span> matches scouted
-              </>
-            ) : (
-              'Scout matches and pits, see every team, and make the pick list.'
-            )}
-          </p>
+          {list && (
+            <p className="muted small">
+              {event ? (
+                <>
+                  {settings.compEvent?.name || event} · <span className="mono">{rows.length}</span> teams · <span className="mono">{data.looks.length}</span> matches scouted
+                </>
+              ) : (
+                'Scout matches and pits, see every team, and make the pick list.'
+              )}
+            </p>
+          )}
         </div>
-        {isOwner && (
+        {isOwner && list && (
           <button className="btn s2-partner-btn" onClick={() => setPartners(true)} data-tour="scout-partners">
             <Icon name="link" size={16} /> Partner apps
           </button>

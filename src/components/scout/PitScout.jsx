@@ -102,16 +102,7 @@ export function PitScout({ teams, pits, event, needed = [], initial = null, pref
           )}
         </>
       )}
-      <Choice label="Drive" options={DRIVES} value={d.drivetrain} onChange={(v) => set('drivetrain', v)} />
-      <Multi label="Scores in" options={SCORES_IN} value={d.scoresIn || []} onChange={(v) => set('scoresIn', v)} />
-      <Multi label="What its auto does" options={AUTO_CAPS} only="None" value={d.autoCapabilities || []} onChange={(v) => set('autoCapabilities', v)} />
-      <YesNo label="Parks at end" value={d.parksAtEnd} onChange={(v) => set('parksAtEnd', v)} />
-      <YesNo label="Endgame Flowers" value={d.endgameFlowers} onChange={(v) => set('endgameFlowers', v)} />
-      <label className="mf-field">
-        <span>Notes</span>
-        <textarea className="input s2-notes" rows={3} value={d.extraNotes || ''} onChange={(e) => set('extraNotes', e.target.value.slice(0, PIT_NOTES_MAX) || undefined)} placeholder="Strengths, problems, what they said" maxLength={PIT_NOTES_MAX} />
-      </label>
-      <div className="s2-row">
+      <div className="s2-row" data-tour="scout-pit-photos">
         <span className="s2-row-l">
           Robot photos <span className="s2-pts">from a corner, one is enough</span>
         </span>
@@ -140,6 +131,15 @@ export function PitScout({ teams, pits, event, needed = [], initial = null, pref
           <input ref={file} type="file" accept="image/*" multiple hidden onChange={(e) => (addPhotos(e.target.files), (e.target.value = ''))} />
         </div>
       </div>
+      <Choice label="Drive" options={DRIVES} value={d.drivetrain} onChange={(v) => set('drivetrain', v)} />
+      <Multi label="Scores in" options={SCORES_IN} value={d.scoresIn || []} onChange={(v) => set('scoresIn', v)} />
+      <Multi label="What its auto does" options={AUTO_CAPS} only="None" value={d.autoCapabilities || []} onChange={(v) => set('autoCapabilities', v)} />
+      <YesNo label="Parks at end" value={d.parksAtEnd} onChange={(v) => set('parksAtEnd', v)} />
+      <YesNo label="Endgame Flowers" value={d.endgameFlowers} onChange={(v) => set('endgameFlowers', v)} />
+      <label className="mf-field">
+        <span>Notes</span>
+        <textarea className="input s2-notes" rows={3} value={d.extraNotes || ''} onChange={(e) => set('extraNotes', e.target.value.slice(0, PIT_NOTES_MAX) || undefined)} placeholder="Strengths, problems, what they said" maxLength={PIT_NOTES_MAX} />
+      </label>
       <div className="s2-foot">
         {editing && (
           <button type="button" className="btn" onClick={onCancel}>

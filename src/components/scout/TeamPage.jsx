@@ -299,7 +299,7 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
             <dd className="mono">{num1(stats.avg.pollen == null ? null : Math.round(stats.avg.pollen * 10) / 10)}</dd>
           </div>
           <div>
-            <dt>Hive tips a match</dt>
+            <dt>Tips a match</dt>
             <dd className="mono">{num1(stats.avg.tips == null ? null : Math.round(stats.avg.tips * 10) / 10)}</dd>
           </div>
           <div>

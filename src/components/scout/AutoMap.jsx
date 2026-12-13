@@ -189,14 +189,6 @@ export function AutoMapEditor({ initial, alliance: startAlliance = 'red', onClos
           <Field plain svgRef={svgRef} onDown={down} onMove={move} onUp={up} label="Draw the robot’s auto on the field">
             {points.length > 1 && <polyline points={ptsAttr(points)} className="s2-path big" />}
             {live.length > 1 && <polyline points={ptsAttr(live)} className="s2-path live" />}
-            {marks.map((m, i) => (
-              <g key={i} transform={`translate(${m.x} ${m.y})`} className={`s2-mark-g ${m.k}`}>
-                <circle r={4.6} className={`s2-mark ${m.k}`} />
-                <text y={1.6} textAnchor="middle">
-                  {m.k === 'park' ? 'P' : '★'}
-                </text>
-              </g>
-            ))}
             {!end &&
               starts.map((s) => (
                 <g key={s.id} className={`lq-f-start s2-start ${alliance}`} onPointerDown={(e) => (e.stopPropagation(), pickStart(s))}>
@@ -212,6 +204,15 @@ export function AutoMapEditor({ initial, alliance: startAlliance = 'red', onClos
                 <path d="M-4 0h8M0 -4v8" />
               </g>
             )}
+            {/* Marks on top of the robot, so "Parked here" shows where it stopped. */}
+            {marks.map((m, i) => (
+              <g key={i} transform={`translate(${m.x} ${m.y})`} className={`s2-mark-g ${m.k}`}>
+                <circle r={4.6} className={`s2-mark ${m.k}`} />
+                <text y={1.6} textAnchor="middle">
+                  {m.k === 'park' ? 'P' : '★'}
+                </text>
+              </g>
+            ))}
           </Field>
         </div>
         <div className="s2-sheet-tools">

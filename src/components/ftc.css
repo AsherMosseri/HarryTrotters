@@ -48,6 +48,8 @@
 
 /* The buttons that open it */
 .pm-timer { width: 100%; justify-content: center; min-height: 48px; margin: 4px 0 16px; }
+/* 4.0: Scout a match, at the top of the pit screen. */
+.pm-timer.pm-scout { margin: 0 0 12px; }
 
 /* ---------- Judging ---------- */
 .jd-tabs { margin: 4px 0 14px; }

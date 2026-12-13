@@ -63,6 +63,12 @@ export const CHANGELOG = [
       { id: 'judging', icon: '🎤', tile: 'Judging', view: 'judging', target: 'judging-practice', title: 'Judging interview practice', text: 'Practice the judges’ questions on a timer, and rate each answer from 1 to 5.' },
       { id: 'outreach', icon: '🤝', tile: 'Outreach', view: 'outreach', target: ['outreach-totals', 'outreach-log'], title: 'Outreach log', text: 'Log demos and visits with everyone’s hours. The season adds up for the portfolio.' },
       { id: 'match-timer', icon: '⏲️', tile: 'Match timer', view: 'runs', target: 'match-timer', title: 'Practice match timer', text: 'A full-screen match clock with sounds. When time’s up, log the run.' },
+      { id: 'scout-match', icon: '🔭', tile: 'Scout by phase', view: 'scout:match', target: 'scout-phases', title: 'Scout a match by phase', text: 'Auto, TeleOp, Endgame: big taps for one thumb. Save goes right to the next robot.' },
+      { id: 'scout-automap', icon: '🗺️', tile: 'Draw the auto', view: 'scout:match', target: 'scout-automap', title: 'Draw the auto', text: 'Trace where the robot drove and scored. Its team page replays every auto.' },
+      { id: 'scout-pit', icon: '📷', tile: 'Pit scouting', view: 'scout:pit', target: 'scout-pit-photos', title: 'Pit scouting with photos', text: 'Snap the robot, then answer five quick questions. Same as last meet is one tap.' },
+      { id: 'scout-needs', icon: '📝', tile: 'Still to scout', view: 'scout:teams', target: 'scout-needs', title: 'Who still needs scouting', text: 'Teams at the event with no pit scouting or photo yet. Tap one to start.' },
+      { id: 'scout-compare', icon: '⚖️', tile: 'Compare teams', view: 'scout:teams', target: 'scout-compare', title: 'Compare teams', text: 'Put two or three teams side by side. The best in each row is green.' },
+      { id: 'scout-partner', icon: '🔗', tile: 'Partner scouts', view: 'scout:teams', target: 'scout-source', title: 'Partner scouting', text: 'Entries a partner app sends show with a badge. Pick Ours, Partner or All.' },
     ],
   },
   {

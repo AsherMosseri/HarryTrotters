@@ -5,7 +5,7 @@
 
 .s2-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .s2-partner-btn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.phone-shell .s2-head .sc-head-text:empty { display: none; }
+.phone-shell .s2-head:not(:has(p, button)) { display: none; }
 .s2-src { width: 100%; }
 .s2-src button { flex: 1; min-height: 40px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -19,7 +19,7 @@
 .s2-opts.n3 { --n: 3; }
 .s2-opts.n4 { --n: 4; }
 .s2-opts.n5 { --n: 5; }
-@media (max-width: 420px) { .s2-opts.n4.multi { --n: 2; } }
+@media (max-width: 420px) { .s2-opts.n4 { --n: 2; } }
 .s2-opt {
   min-height: 52px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
   font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -87,9 +87,10 @@
 .s2-go { min-height: 52px; font-size: 16.5px; justify-content: center; }
 .s2-saved { margin: 0; }
 .s2-phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; position: sticky; top: 0; z-index: 3; background: var(--surface); padding: 4px 0; }
-.s2-phases button { min-height: 44px; padding: 0 4px; font-size: 14.5px; }
+.s2-phases button { min-height: 44px; padding: 0 2px; font-size: 14px; white-space: nowrap; }
 .s2-phases button.past { color: var(--text); }
-.s2-phases button.past::after { content: ' ✓'; color: var(--st-done); }
+.s2-phases button.past::after { content: '✓'; margin-left: 3px; color: var(--st-done); }
+@media (max-width: 360px) { .s2-phases button.past::after { content: none; } }
 .s2-body { display: flex; flex-direction: column; gap: 18px; min-height: 40vh; }
 .s2-phase-help { margin: 0; color: var(--muted); font-size: 14px; }
 .s2-nothing {
@@ -242,9 +243,12 @@
 .s2-compare-name { display: block; font-size: 12px; font-weight: 500; color: var(--muted); max-width: 120px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s2-compare-table td.best { color: color-mix(in srgb, var(--st-done) 70%, var(--text)); font-weight: 750; background: color-mix(in srgb, var(--st-done) 10%, transparent); }
 @media (max-width: 420px) {
-  .s2-compare-table { font-size: 13px; }
-  .s2-compare-table th, .s2-compare-table td { padding: 7px 6px; }
-  .s2-compare-table tbody th { white-space: normal; min-width: 92px; }
+  .s2-compare-table { font-size: 13px; table-layout: fixed; }
+  .s2-compare-table th, .s2-compare-table td { padding: 7px 4px; overflow-wrap: anywhere; }
+  .s2-compare-table th:first-child { width: 30%; padding-left: 8px; }
+  .s2-compare-table tbody th { white-space: normal; font-size: 12.5px; }
+  .s2-compare-table thead .link-btn { font-size: 15px; }
+  .s2-compare-name { max-width: 100%; font-size: 11px; }
 }
 
 /* Partner apps. */
@@ -264,3 +268,5 @@
 .s2-keyrow .btn { min-height: 44px; }
 .s2-keyrow.off { opacity: 0.65; }
 .s2-endpoint { margin: 0; overflow-wrap: anywhere; }
+/* iPad and computer: the coin pill sits top right, so the Partner apps button keeps clear of it. */
+.app-scroll:has(> .coin-slot) .s2-head { padding-right: var(--coin-room, 112px); }

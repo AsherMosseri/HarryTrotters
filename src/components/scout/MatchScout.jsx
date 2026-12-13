@@ -210,7 +210,7 @@ export function MatchScout({ teams, schedule = [], initial = {}, editing = false
         </div>
       )}
 
-      <div className="segmented s2-phases" role="tablist" aria-label="Match phase">
+      <div className="segmented s2-phases" role="tablist" aria-label="Match phase" data-tour="scout-phases">
         {PHASES.map(([id, name], i) => (
           <button key={id} role="tab" aria-selected={phase === id} className={`plain-seg${phase === id ? ' on' : ''}${i < phaseIdx ? ' past' : ''}`} onClick={() => setPhase(id)}>
             {name}
