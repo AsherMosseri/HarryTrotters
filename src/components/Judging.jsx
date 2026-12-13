@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
-import { useEscape, useLocalStorage } from '../util.js';
+import { isTouch, useEscape, useLocalStorage } from '../util.js';
 import { shortDate, todayISO } from '../milestones.js';
 import { playCue, soundContext, useWakeLock } from './MatchTimer.jsx';
 import {
@@ -98,7 +98,7 @@ function QuestionDialog({ question, roster, onSave, onClose }) {
           <label className="field-label" htmlFor="jq-text">
             Question
           </label>
-          <textarea id="jq-text" className="input description" rows={3} maxLength={QUESTION_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="What might a judge ask?" autoFocus required />
+          <textarea id="jq-text" className="input description" rows={3} maxLength={QUESTION_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="What might a judge ask?" autoFocus={!question.id || !isTouch} required />
           <label className="field-label" htmlFor="jq-topic">
             Topic
           </label>

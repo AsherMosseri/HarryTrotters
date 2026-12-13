@@ -6,6 +6,7 @@ import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Hop (3.2): tap anywhere (or Space / Up) and your pet hops up through
 // the gaps in the field towers. The rules are in src/petgames/hop.js; this
@@ -176,7 +177,7 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
           <div className="pg-panel" role="dialog" aria-label="Paused">
             <b className="pg-panel-title">Paused</b>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={() => pause(false)} autoFocus>
+              <button className="btn primary" onClick={() => pause(false)} autoFocus={!isTouch}>
                 Keep going
               </button>
               <button className="btn" onClick={onQuit}>
@@ -193,7 +194,7 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
               {hud.score === 1 ? '1 gap' : `${hud.score} gaps`} · {modeName(mode)} · best <span className="mono">{Math.max(best || 0, hud.score)}</span>
             </span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>

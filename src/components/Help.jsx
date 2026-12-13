@@ -5,7 +5,7 @@ import { getHas4, topVersion, visibleLog } from '../versionGate.js';
 import { CHANGELOG } from '../changelog.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { checkForUpdate } from './UpdateGate.jsx';
-import { useEscape } from '../util.js';
+import { isTouch, useEscape } from '../util.js';
 
 const QUICK_TIPS = [
   ['Start on Today', 'The app opens on Today: your tasks, what’s due this week, who’s at the lab, and unread messages.'],
@@ -373,7 +373,7 @@ export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose
               </button>
             </>
           ) : (
-            <button className="btn primary big-btn" onClick={onClose} autoFocus>
+            <button className="btn primary big-btn" onClick={onClose} autoFocus={!isTouch}>
               Got it
             </button>
           )}

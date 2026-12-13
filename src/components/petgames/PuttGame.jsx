@@ -7,6 +7,7 @@ import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Putt (3.6): mini golf with your pet, top down. Pull back anywhere on
 // the screen to aim (the shot goes the other way), the further the harder,
@@ -307,7 +308,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
             {newBest && best ? <span className="muted small">{scoreName(hud.strokes, hole.par)}</span> : null}
             <div className="pg-panel-btns">
               {n < PUTT_COUNT ? (
-                <button className="btn primary" onClick={next} autoFocus>
+                <button className="btn primary" onClick={next} autoFocus={!isTouch}>
                   Next hole
                 </button>
               ) : (
@@ -329,7 +330,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
               {hud.strokes} {hud.strokes === 1 ? 'stroke' : 'strokes'} on a par {hole.par} · {hud.cleared} sunk · spare strokes {hud.spare}
             </span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={next} autoFocus>
+              <button className="btn primary" onClick={next} autoFocus={!isTouch}>
                 Next hole
               </button>
             </div>
@@ -351,7 +352,7 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
               </span>
             )}
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Try again
               </button>
               <button className="btn" onClick={onQuit}>

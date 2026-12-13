@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { lunchOf } from '../config.js';
 import { addDays, parseDay, todayISO } from '../milestones.js';
-import { firstName } from '../util.js';
+import { firstName, isTouch } from '../util.js';
 import { AutoTextarea, Avatar, CloseIcon, Overlay } from './common.jsx';
 import { nameKey, sameName } from '../../functions/shared/team.js';
 import { checkPicks, optionLabel, pickBounds, writeCounts } from '../../functions/shared/polls.js';
@@ -713,7 +713,7 @@ export function PollGate({ msg, rename, me, onVote, onAnswer, onSkip }) {
               onChange={(e) => setAnswer(e.target.value)}
               placeholder="Your answer"
               maxLength={1000}
-              autoFocus
+              autoFocus={!isTouch}
             />
           )}
           <div className={`pollgate-options${poll.options.length > 7 ? ' scroll' : ''}`} hidden={written}>

@@ -7,6 +7,7 @@ import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Stack (3.6): a part hangs from the lab's gantry and slides back and
 // forth over the tower; tap (or Space) to drop it. What hangs over the edge
@@ -213,7 +214,7 @@ export default function StackGame({ pet, photo, stage, chubby, mode = 'normal', 
               {game.current.best >= 2 ? `, ${game.current.best} in a row` : ''} · {heightName(game.current.tower.length * St.BH)}
             </span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>

@@ -5,7 +5,7 @@ import { activeStatus } from '../../people.js';
 import { Avatar, CloseIcon, DisplayName, Nameplate, Overlay, usePeople } from '../common.jsx';
 import { renderRich } from './format.jsx';
 import { timeOf } from './Message.jsx';
-import { useEscape } from '../../util.js';
+import { isTouch, useEscape } from '../../util.js';
 import { confirmDialog } from '../Dialogs.jsx';
 
 const dateOf = (ms) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -273,7 +273,7 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
           <input
             id="ch-name"
             className="input"
-            autoFocus
+            autoFocus={!channel || !isTouch}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="like build-log or outreach"

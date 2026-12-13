@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AutoTextarea, Avatar, CloseIcon, DisplayName, Overlay, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
-import { useEscape } from '../util.js';
+import { isTouch, useEscape } from '../util.js';
 import { animOn, celebrate } from '../motion.js';
 import {
   AREAS,
@@ -877,7 +877,7 @@ export function LabPayoff({ lines, ended, onClose }) {
               ))}
             </ul>
           )}
-          <button className="btn primary ll-big" onClick={onClose} autoFocus>
+          <button className="btn primary ll-big" onClick={onClose} autoFocus={!isTouch}>
             Close
           </button>
         </div>

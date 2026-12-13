@@ -7,6 +7,7 @@ import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Catch (3.6): your pet runs along the pit floor with a parts bin and
 // catches what falls from the parts shelf, and dodges the wrenches, oil and
@@ -281,7 +282,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
               {game.current.missed ? ` · ${game.current.missed} missed` : ''}
             </span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>

@@ -573,7 +573,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               {inf ? `Infinite · ${clockText(Math.max(0, G.current.t || 0))} so far` : `${song.name} · ${label}`}
             </span>
             <div className="pj-menu-btns">
-              <button className="btn primary" onClick={resume} autoFocus>
+              <button className="btn primary" onClick={resume} autoFocus={!isTouch}>
                 <Icon name="play" size={18} /> Resume
               </button>
               <button className="btn" onClick={restart}>
@@ -628,7 +628,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               </span>
             )}
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={restart} autoFocus>
+              <button className="btn primary" onClick={restart} autoFocus={!isTouch}>
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>
@@ -662,7 +662,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
               <span className="mono">{Math.max(before.current, result.score).toLocaleString()}</span>
             </span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={restart} autoFocus>
+              <button className="btn primary" onClick={restart} autoFocus={!isTouch}>
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>
@@ -679,7 +679,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
             </span>
             <span className="muted small">Practice mode can’t run out, and you can slow the song down.</span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={restart} autoFocus>
+              <button className="btn primary" onClick={restart} autoFocus={!isTouch}>
                 Try again
               </button>
               <button

@@ -44,6 +44,7 @@ import {
 } from '../../../functions/shared/matches.js';
 import { predictMatch, spreadOf, tipsFor, pctOf, withEventOpr } from '../../../functions/shared/forecast.js';
 import { Explain, PartsTable, Record, Tips, WinBar } from '../Forecast.jsx';
+import { isTouch } from '../../util.js';
 
 // Today on competition day: a pit screen for the drive team. The next match
 // (alliance, partners, countdown), the "before queueing" checklist with its
@@ -402,7 +403,7 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
             </button>
             <label className="pm-onfield-num">
               <span className="mono">Q</span>
-              <input className="input mono" inputMode="numeric" value={n} onChange={(e) => (setTyped(null), setN(num(e.target.value)))} placeholder="14" autoFocus aria-label="Match number on the field" />
+              <input className="input mono" inputMode="numeric" value={n} onChange={(e) => (setTyped(null), setN(num(e.target.value)))} placeholder="14" autoFocus={!isTouch} aria-label="Match number on the field" />
             </label>
             <button type="button" className="btn" onClick={() => step(1)} aria-label="One match later">
               +

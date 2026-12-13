@@ -7,6 +7,7 @@ import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Defense (3.11): junk, bugs and rogue parts come along the path to the
 // lab door. Tap a bolted pad to build a tower there (with scrap from the
@@ -422,7 +423,7 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
             </span>
             <div className="pg-panel-btns">
               {n < DEF_COUNT ? (
-                <button className="btn primary" onClick={() => onLevel(n + 1)} autoFocus>
+                <button className="btn primary" onClick={() => onLevel(n + 1)} autoFocus={!isTouch}>
                   Next map
                 </button>
               ) : (
@@ -453,7 +454,7 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
               </span>
             )}
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Try again
               </button>
               <button className="btn" onClick={onQuit}>

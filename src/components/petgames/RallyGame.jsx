@@ -8,6 +8,7 @@ import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { ModeChip } from './ModePicker.jsx';
 import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { isTouch } from '../../util.js';
 
 // Pet Rally (3.2): your pet drives a little car over hills, bumps, bridges
 // and jumps to the flag. Gas and Brake (on screen, or the arrow keys) drive
@@ -269,7 +270,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
           <div className="pg-panel" role="dialog" aria-label="Paused">
             <b className="pg-panel-title">Paused</b>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={() => pause(false)} autoFocus>
+              <button className="btn primary" onClick={() => pause(false)} autoFocus={!isTouch}>
                 Keep going
               </button>
               <button className="btn" onClick={onQuit}>
@@ -288,7 +289,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
             </span>
             <div className="pg-panel-btns">
               {n < RALLY_COUNT ? (
-                <button className="btn primary" onClick={() => onLevel(n + 1)} autoFocus>
+                <button className="btn primary" onClick={() => onLevel(n + 1)} autoFocus={!isTouch}>
                   Next level
                 </button>
               ) : (
@@ -314,7 +315,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
             )}
             <span className="muted pg-panel-body">{failed[1](pet.name, car.current, mode)}</span>
             <div className="pg-panel-btns">
-              <button className="btn primary" onClick={fresh} autoFocus>
+              <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
                 Try again
               </button>
               <button className="btn" onClick={onQuit}>

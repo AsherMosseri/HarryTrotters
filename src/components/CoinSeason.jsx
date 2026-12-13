@@ -5,7 +5,7 @@ import { Avatar, Overlay, PlainName } from './common.jsx';
 import { CoinNum } from './CoinNum.jsx';
 import { coinStyled } from '../coinFormat.js';
 import { useControls } from '../controls.js';
-import { useEscape } from '../util.js';
+import { isTouch, useEscape } from '../util.js';
 
 const dayText = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const first = (n) => String(n || '').split(' ')[0];
@@ -220,7 +220,7 @@ export function NewSeasonCard({ season, cfg, onClose }) {
             {rules.v4 && <li>A new casino board starts every Monday.</li>}
             <li>Last season’s top balances are on the coin leaderboard.</li>
           </ul>
-          <button className="btn primary" onClick={onClose} autoFocus>
+          <button className="btn primary" onClick={onClose} autoFocus={!isTouch}>
             Got it
           </button>
         </div>

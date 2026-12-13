@@ -3,6 +3,7 @@ import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { movingOn } from './kit.js';
 import { wake } from '../../petgames/sfx.js';
+import { isTouch } from '../../util.js';
 
 // Bits the 3.6 pet games (Pet Stack, Pet Catch, Pet Putt) share: the pet
 // itself (its drawing in its gear and shape, or its real photo), the sound
@@ -42,7 +43,7 @@ export function PausePanel({ onResume, onRestart, onQuit, children }) {
       <b className="pg-panel-title">Paused</b>
       {children}
       <div className="pg-panel-btns">
-        <button className="btn primary" onClick={onResume} autoFocus>
+        <button className="btn primary" onClick={onResume} autoFocus={!isTouch}>
           Keep going
         </button>
         {onRestart && (
