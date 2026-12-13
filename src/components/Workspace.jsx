@@ -52,8 +52,30 @@ const LearnView = lazy(() => import('./learn/Learn.jsx'));
 // Scouting loads when the Scout page opens.
 const ScoutView = lazy(() => import('./scout/Scout.jsx'));
 // 4.0's FTC tools: judge interview practice, the outreach log, the match timer.
-const JudgingView = lazy(() => import('./Judging.jsx'));
-const OutreachView = lazy(() => import('./Outreach.jsx'));
+// A page whose code loads when it opens, and a way to fetch that code early.
+// Once it's in, the page draws at once (no Loading… flash): the code goes to
+// React already there, not as a download to wait on.
+function early(load) {
+  let mod = null;
+  let coming = null;
+  const get = () => {
+    if (!coming)
+      coming = load().then(
+        (m) => (mod = m),
+        (err) => {
+          coming = null;
+          throw err;
+        },
+      );
+    return coming;
+  };
+  return [lazy(() => (mod ? { then: (ok) => ok(mod) } : get())), get];
+}
+const [JudgingView, loadJudging] = early(() => import('./Judging.jsx'));
+const [OutreachView, loadOutreach] = early(() => import('./Outreach.jsx'));
+// The What's new tour fetches these before it gets there (Tour.jsx
+// prefetch), so the stop doesn't wait on the download.
+const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach };
 const MatchTimer = lazy(() => import('./MatchTimer.jsx'));
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
@@ -2946,6 +2968,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       openPage(page);
     }
   };
+  const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
   const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: controls.isOn, canView: tourCan }) : []);
   const [tour, setTour] = useState(null); // { version, steps, n }
   const tourBack = useRef(null);
@@ -2959,7 +2982,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     } catch {
       /* storage unavailable */
     }
-    tourBack.current = { view, chat: chatChannel, shelf, from };
+    tourBack.current = { view, chat: chatChannel, shelf, from, top: scrollRef.current?.scrollTop || 0 };
     setShowHelp(false);
     setShowLog(false);
     setPhoneSheet(null);
@@ -2977,6 +3000,13 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     setMarketShelf(back.shelf);
     setChatChannel(back.chat);
     setView(back.view);
+    // …and where it was scrolled to (the tour scrolled the page, and every
+    // page shares the one scroll box), once that page is drawn again.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = back.top || 0;
+      }),
+    );
     if (back.from === 'log') setShowLog(true);
     if (back.from === 'help') setShowHelp(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3630,7 +3660,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 ) : view === 'robot' ? (
                   <Suspense
                     fallback={
-                      <main className="content">
+                      <main className="content" data-loading>
                         <p className="empty">Loading the 3D viewer…</p>
                       </main>
                     }
@@ -3706,7 +3736,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 ) : view === 'learn' ? (
                   <Suspense
                     fallback={
-                      <main className="content">
+                      <main className="content" data-loading>
                         <p className="empty">Loading…</p>
                       </main>
                     }
@@ -3721,7 +3751,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 ) : view === 'scout' ? (
                   <Suspense
                     fallback={
-                      <main className="content">
+                      <main className="content" data-loading>
                         <p className="empty">Loading…</p>
                       </main>
                     }
@@ -3731,7 +3761,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 ) : view === 'judging' ? (
                   <Suspense
                     fallback={
-                      <main className="content">
+                      <main className="content" data-loading>
                         <p className="empty">Loading…</p>
                       </main>
                     }
@@ -3741,7 +3771,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 ) : view === 'outreach' ? (
                   <Suspense
                     fallback={
-                      <main className="content">
+                      <main className="content" data-loading>
                         <p className="empty">Loading…</p>
                       </main>
                     }
@@ -4322,6 +4352,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
               key={tour.n}
               steps={tour.steps}
               nav={(v) => tourNav.current(v)}
+              prefetch={tourPrefetch}
               onRestore={restoreTour}
               onEnd={endTour}
               phone={phone}

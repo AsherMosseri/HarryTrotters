@@ -308,7 +308,7 @@ export function CheckinCard({ checkin, roster, inactive = null, gradeOf, autoTim
         />
       )}
       {auto && !changing && mine && open.some((s) => mine[s] === true) && (
-        <p className="small checkin-auto-note">
+        <p className="small checkin-auto-note" data-tour="checkin-auto">
           {open
             .filter((s) => mine[s] === true)
             .map((s) => {

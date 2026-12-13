@@ -141,13 +141,18 @@ export function cardPlace(rect, card, screen, { phone = false, gap = 12, margin 
   return { top: fitTop(sBottom - margin - card.h), left, width: w, side: 'over' };
 }
 
-// How far to scroll one way (y or x) so a target fits a band: the least
-// movement that puts it inside, or its start at the band's start when it's
-// bigger than the band. room: how far the box can scroll back and forward.
-// Positive: scroll forward (the content moves up or left).
-export function planScroll(start, end, band, room = { back: Infinity, fwd: Infinity }) {
+// How far to scroll one way (y or x) so a target fits a band. Positive:
+// scroll forward (the content moves up or left). room: how far the box can
+// scroll back and forward.
+//   center: true  the target's middle at the band's middle (up and down: it's
+//                 clearly the thing on screen, never hugging a bar or the card)
+//   center: false the least movement that puts it inside (sideways, in a row)
+// A target bigger than the band gets its start at the band's start.
+export function planScroll(start, end, band, room = { back: Infinity, fwd: Infinity }, { center = false } = {}) {
   let want = 0;
-  if (end - start > band.end - band.start || start < band.start) want = start - band.start;
+  if (end - start > band.end - band.start) want = start - band.start;
+  else if (center) want = (start + end) / 2 - (band.start + band.end) / 2;
+  else if (start < band.start) want = start - band.start;
   else if (end > band.end) want = end - band.end;
   return Math.round(Math.max(-(room.back || 0), Math.min(room.fwd || 0, want)));
 }
@@ -164,8 +169,9 @@ export function spreadScroll(want, rooms = []) {
 
 // One step's plan: how far to scroll each box, where the target will be,
 // and where the card goes, so the target sits fully inside `area` (the part
-// of the screen no bar covers, from the engine) with `air` to spare, and the
-// card doesn't cover it. rect: the target with its padding. rooms: { y: [..],
+// of the screen no bar covers, from the engine), centered in the room
+// between the bars and the card when the boxes can scroll that far (at least
+// `air` from every edge), and the card doesn't cover it. rect: the target with its padding. rooms: { y: [..],
 // x: [..] }, innermost box first. Tries the card's spots in order (phone:
 // bottom, then top; otherwise below, above, beside) and takes the first one
 // the target fits next to after scrolling; when none fits (a target taller
@@ -189,7 +195,7 @@ export function planStep({ rect, card, screen, area, rooms = {}, phone = false, 
   }
   const dx = planScroll(rect.left, rect.left + rect.width, { start: area.left + air, end: area.right - air }, total(rx));
   const tries = bands.map((b) => {
-    const dy = planScroll(rect.top, rect.top + rect.height, { start: b.top, end: b.bottom }, total(ry));
+    const dy = planScroll(rect.top, rect.top + rect.height, { start: b.top, end: b.bottom }, total(ry), { center: true });
     const top = rect.top - dy;
     return { dy, fits: top >= b.top - 1 && top + rect.height <= b.bottom + 1 };
   });
