@@ -6,6 +6,7 @@
 // off holds single times not asked on a day (below).
 
 import { isSchoolDay } from './school.js';
+import { sameName } from './team.js';
 
 export const addDays = (day, n) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -116,4 +117,112 @@ export function offChanges(before, after) {
       if (a !== b && (typeof a === 'string' || typeof b === 'string')) out.push({ day, slot, reason: typeof b === 'string' ? b : null });
     }
   return out;
+}
+
+// ---------- your usual answer (4.0) ----------
+// What someone usually answers on this weekday, from their own past answers:
+// the same weekday over the last USUAL_WEEKS weeks, each time (lunch, after
+// school) on its own. A time needs at least USUAL_MIN answers and a clear
+// majority (more Yes than No, or more No than Yes); a tie or too few answers
+// means no usual for that time. Nothing new is stored: it's worked out from
+// the check-ins already there. New people have no usual.
+export const USUAL_WEEKS = 5;
+export const USUAL_MIN = 2;
+
+// Someone's answer on a check-in, through renames and look-alike spellings
+// (an answer saved under the exact name wins).
+export function answerIn(c, name, rename = (n) => n) {
+  let found = null;
+  for (const [k, v] of Object.entries(c?.answers || {})) {
+    if (!v || typeof v !== 'object') continue;
+    const saved = rename(k);
+    if (saved === name) return v;
+    if (!found && sameName(saved, name)) found = v;
+  }
+  return found;
+}
+
+// { lunch: true, after: false }, only the times there's a usual for; null for none.
+export function usualAnswer(name, day, checkins, { rename = (n) => n, weeks = USUAL_WEEKS } = {}) {
+  if (!name || !/^\d{4}-\d\d-\d\d$/.test(day || '')) return null;
+  const wd = weekdayOf(day);
+  const from = addDays(day, -weeks * 7);
+  // Newest first, so a day with two check-ins counts its latest answer once.
+  const past = (checkins || [])
+    .filter((c) => c && typeof c.date === 'string' && c.date < day && c.date >= from && weekdayOf(c.date) === wd)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+  const votes = Object.fromEntries(SLOT_IDS.map((s) => [s, []]));
+  const counted = new Set();
+  for (const c of past) {
+    const a = answerIn(c, name, rename);
+    if (!a) continue;
+    for (const s of openSlots(c)) {
+      if (!(s in votes) || typeof a[s] !== 'boolean' || counted.has(`${c.date}|${s}`)) continue;
+      counted.add(`${c.date}|${s}`);
+      votes[s].push(a[s]);
+    }
+  }
+  const out = {};
+  for (const s of SLOT_IDS) {
+    const yes = votes[s].filter(Boolean).length;
+    const no = votes[s].length - yes;
+    if (votes[s].length >= USUAL_MIN && yes !== no) out[s] = yes > no;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+// The usual as an answer to this check-in (every time it still asks), or null
+// when any of them has no usual.
+export function usualFor(c, usual) {
+  const open = openSlots(c);
+  if (!usual || !open.length || open.some((s) => typeof usual[s] !== 'boolean')) return null;
+  return Object.fromEntries(open.map((s) => [s, usual[s]]));
+}
+// "lunch", "after school", "lunch and after school"; '' when it's all No.
+export function usualWords(answer) {
+  const yes = SLOT_IDS.filter((s) => answer?.[s] === true).map((s) => (s === 'lunch' ? 'lunch' : 'after school'));
+  return yes.join(' and ');
+}
+export const capFirst = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+// The same answer for every time this check-in asks?
+export const sameAnswer = (c, a, b) => openSlots(c).every((s) => typeof a?.[s] === 'boolean' && a?.[s] === b?.[s]);
+
+// One tap's answer: 'yes' (the usual, which has to say Yes to something) or
+// 'no' (No for every time asked). Kept: answers already given for times that
+// are off. Null when it can't be answered that way.
+export function actAnswer(c, usual, act, existing = null) {
+  const open = openSlots(c);
+  if (!open.length) return null;
+  let picked = null;
+  if (act === 'no') picked = Object.fromEntries(open.map((s) => [s, false]));
+  else if (act === 'yes') {
+    const u = usualFor(c, usual);
+    if (u && open.some((s) => u[s] === true)) picked = u;
+  }
+  if (!picked) return null;
+  const { at: _at, ...kept } = existing && typeof existing === 'object' ? existing : {};
+  return { ...kept, ...picked };
+}
+
+// The notification for a new check-in. Without 4.0 it's as before (opens
+// Shifts). With it, it says your usual and opens Today's card; where the
+// phone shows buttons on notifications, Yes (your usual) and No lab today
+// answer right there (through the checkinAct function).
+export function checkinNote({ id, by, question, usual = null, four = false }) {
+  const from = (by || 'Someone').split(' ')[0];
+  const plain = { title: `Lab check-in from ${from}`, body: question || 'Are you going to the lab today?' };
+  if (!four) return { ...plain, open: 'view:shifts', actions: [] };
+  const open = `checkin:${id}`;
+  if (!usual) return { ...plain, open, actions: [] };
+  const words = usualWords(usual);
+  if (!words) return { title: 'Lab today? No lab, like usual?', body: 'Tap to answer in one tap.', open, actions: [{ id: 'no', title: 'No lab today' }] };
+  return {
+    title: `Lab today? ${capFirst(words)}, like usual?`,
+    body: 'Tap to answer in one tap.',
+    open,
+    actions: [
+      { id: 'yes', title: `Yes, ${words}` },
+      { id: 'no', title: 'No lab today' },
+    ],
+  };
 }

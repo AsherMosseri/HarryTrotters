@@ -54,19 +54,27 @@ export function logsSince(now = Date.now()) {
 // count: older logs aren't loaded, so an older day would always look
 // missing, and saving it again could never be seen to land.
 export function missingLogDay(name, shifts, logs, since = '') {
+  return owedDays(name, shifts, logs, since)[0]?.day || null;
+}
+
+// Every day this person still owes a log for, oldest first, with that day's
+// ended shifts: [{ day, shifts, ms }] (the catch-up list). Same rules as
+// missingLogDay.
+export function owedDays(name, shifts, logs, since = '') {
   const have = new Set((logs || []).filter((l) => l.person === name).map((l) => l.day));
-  const owed = (shifts || [])
-    .filter(
-      (s) =>
-        s.person === name &&
-        s.end &&
-        s.end >= LAB_LOG_START &&
-        s.end - s.start >= MIN_SHIFT &&
-        dayOf(s.start) >= since &&
-        !have.has(dayOf(s.start)),
-    )
-    .sort((a, b) => a.start - b.start);
-  return owed.length ? dayOf(owed[0].start) : null;
+  const by = new Map();
+  for (const s of shifts || []) {
+    if (s.person !== name || !s.end || s.end < LAB_LOG_START || s.end - s.start < MIN_SHIFT) continue;
+    const day = dayOf(s.start);
+    if (day < since || have.has(day)) continue;
+    by.set(day, [...(by.get(day) || []), s]);
+  }
+  return [...by]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, list]) => {
+      const sorted = list.sort((a, b) => a.start - b.start);
+      return { day, shifts: sorted, ms: sorted.reduce((t, s) => t + (s.end - s.start), 0) };
+    });
 }
 
 // ---------- areas, outcomes and chips ----------
@@ -201,10 +209,9 @@ export function entryAreas(log, tasks = []) {
   return sortAreas([...new Set(entryTasks(log, tasks).map((x) => x.area))]);
 }
 
-// Hours on each area this month for one person: each day's lab time is
-// split evenly between the areas logged that day.
-export function areaHoursThisMonth(person, logs, shifts, tasks = [], now = Date.now()) {
-  const month = dayOf(now).slice(0, 7);
+// Hours on each area in a month ('2026-11'; this month by default) for one
+// person: each day's lab time is split evenly between the areas logged that day.
+export function areaHoursThisMonth(person, logs, shifts, tasks = [], now = Date.now(), month = dayOf(now).slice(0, 7)) {
   const out = {};
   for (const l of logs || []) {
     if (l.person !== person || !l.day?.startsWith(month)) continue;
@@ -303,23 +310,188 @@ export function logFields({ areas, picks, note, chips, photos, voice, workedWith
   };
 }
 
-// The "nice work" lines after you log: hours on your areas this month, and
-// how many tasks moved forward today.
+// The "nice work" lines after you log: hours on your areas in the log's
+// month ("this month", or "in November" for a log from an earlier month),
+// and how many tasks moved forward that day ("today", or "on Thu, Nov 12").
 export function payoffLines(person, entry, logs, shifts, tasks, now = Date.now()) {
-  const hours = areaHoursThisMonth(person, logs, shifts, tasks, now);
+  const day = entry.day || dayOf(now);
+  const month = day.slice(0, 7);
+  const monthWords =
+    month === dayOf(now).slice(0, 7) ? 'this month' : `in ${new Date(`${day}T12:00`).toLocaleDateString(undefined, { month: 'long' })}`;
+  const when = day === dayOf(now) ? 'today' : `on ${shortDay(day)}`;
+  const hours = areaHoursThisMonth(person, logs, shifts, tasks, now, month);
   const lines = [];
   for (const a of sortAreas(entry.areas || [])
     .filter((x) => hours[x])
     .sort((x, y) => hours[y] - hours[x])
     .slice(0, 2))
-    lines.push({ num: `${hours[a]} h`, text: `on ${areaById[a].label} this month`, icon: areaById[a].icon });
+    lines.push({ num: `${hours[a]} h`, text: `on ${areaById[a].label} ${monthWords}`, icon: areaById[a].icon });
   const forward = (entry.tasks || []).filter((t) => FORWARD.includes(t.outcome)).length;
   const done = (entry.tasks || []).filter((t) => t.outcome === 'done').length;
-  if (forward) lines.push({ num: String(forward), text: `${forward === 1 ? 'task' : 'tasks'} moved forward today`, icon: 'progress' });
+  if (forward) lines.push({ num: String(forward), text: `${forward === 1 ? 'task' : 'tasks'} moved forward ${when}`, icon: 'progress' });
   if (done) lines.push({ num: String(done), text: `${done === 1 ? 'task' : 'tasks'} finished`, icon: 'check' });
-  const day = entry.day || dayOf(now);
   const team = new Set((logs || []).filter((l) => l.day === day).map((l) => l.person));
   team.add(person);
-  if (team.size > 1) lines.push({ num: String(team.size), text: 'people logged today', icon: 'team' });
+  if (team.size > 1) lines.push({ num: String(team.size), text: `people logged ${when}`, icon: 'team' });
   return lines;
+}
+
+// ---------- the one-screen log (4.0) ----------
+// One screen instead of four steps, filled in from what the app knows: the
+// tasks you touched that day and the ones picked on the shift (ticked, each
+// "Made progress" until you tap it), areas worked out from those tasks (the
+// shift's subteam, then your subteams, as fallbacks), the note you typed when
+// the shift started, the chips you used last time first, and the teammates
+// whose shifts overlapped yours. It saves the same fields (logFields), so
+// #lab-log and the notebook export read it as before.
+
+// One tap on a task's pill: Made progress → Finished → Stuck → Just started → …
+export const OUTCOME_CYCLE = ['progress', 'done', 'stuck', 'started'];
+export const nextOutcome = (o) => OUTCOME_CYCLE[(OUTCOME_CYCLE.indexOf(o) + 1) % OUTCOME_CYCLE.length];
+
+// "Lunch shift", "After-school shift", or "Shift" (one you clocked in yourself).
+export const shiftName = (s) => (s?.auto === 'after' ? 'After-school shift' : s?.auto === 'lunch' ? 'Lunch shift' : 'Shift');
+
+// This person's shifts that started on a day, oldest first.
+export const shiftsOn = (day, person, shifts) =>
+  (shifts || []).filter((s) => s.person === person && s.start && dayOf(s.start) === day).sort((a, b) => a.start - b.start);
+
+// Who was at the lab at the same time as any of these shifts (a running
+// shift counts up to now).
+export function overlapped(mine, person, shifts, now = Date.now()) {
+  const spans = (mine || []).filter((s) => s?.start).map((s) => [s.start, s.end ?? now]);
+  return [
+    ...new Set(
+      (shifts || [])
+        .filter((s) => s.person && s.person !== person && s.start && spans.some(([a, b]) => s.start < b && (s.end ?? now) > a))
+        .map((s) => s.person),
+    ),
+  ];
+}
+
+// The areas of a log: from its tasks; with none, the shift's subteam, then
+// the person's subteams, then General.
+export function areasFrom(picks, shiftSubteam, subteams) {
+  const fromTasks = sortAreas([...new Set((picks || []).map((p) => p.area).filter((a) => areaById[a]))]);
+  if (fromTasks.length) return fromTasks;
+  if (shiftSubteam) return [areaOfSubteam(shiftSubteam)];
+  const mine = areasOfSubteams(subteams);
+  return mine.length ? mine : ['general'];
+}
+
+// The form for a new log. touched: task ids touched that day (touchedOn).
+// Returns { picks, suggested, areas, note, workedWith }: picks are ticked
+// ({ id, title, area, outcome, blocker }); suggested are task ids shown
+// below them, not ticked (the ones teammates who were there logged that
+// day, then your other open tasks).
+export function prefillLog({ day, person, shift = null, tasks = [], shifts = [], logs = [], touched = [], subteams = [], now = Date.now() }) {
+  const live = (tasks || []).filter((t) => !t.deletedAt);
+  const byId = new Map(live.map((t) => [t.id, t]));
+  const mine = shift ? [shift] : shiftsOn(day, person, shifts);
+  const ids = [...new Set([...(touched || []), ...mine.flatMap((s) => s.taskIds || [])])].filter((id) => byId.has(id)).slice(0, 12);
+  const picks = ids.map((id) => {
+    const t = byId.get(id);
+    return { id, title: t.title || 'Untitled task', area: taskArea(t), outcome: t.status === 'done' ? 'done' : 'progress', blocker: '' };
+  });
+  const workedWith = overlapped(mine, person, shifts, now);
+  const teamToday = (logs || [])
+    .filter((l) => l.day === day && workedWith.includes(l.person))
+    .flatMap((l) => entryTasks(l, tasks))
+    .map((x) => x.id)
+    .filter(Boolean);
+  const mineOpen = live
+    .filter((t) => (t.assignees || []).includes(person) && t.status !== 'done')
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+    .map((t) => t.id);
+  const suggested = [...new Set([...teamToday, ...mineOpen])]
+    .filter((id) => !ids.includes(id) && byId.get(id) && byId.get(id).status !== 'done')
+    .slice(0, 3);
+  const note = (mine.map((s) => (s.note || '').trim()).filter(Boolean).at(-1) || '').slice(0, 1000);
+  const sub = mine.map((s) => s.subteam).filter(Boolean).at(-1) || '';
+  return { picks, suggested, areas: areasFrom(picks, sub, subteams), note, workedWith };
+}
+
+// A chip's area (areas can be worked out from chips too).
+const CHIP_AREA = Object.fromEntries(Object.entries(CHIPS).flatMap(([a, list]) => list.map(([id]) => [id, a])));
+export const chipArea = (id) => CHIP_AREA[id] || null;
+
+// "What you did" chips: the ones used last time first, then the areas' chips
+// (most-tapped first). [{ id, text }]
+export function chipChoices(areas, prev, counts = {}) {
+  const out = [];
+  const seen = new Set();
+  const add = (id, text) => {
+    if (!id || !text || seen.has(id) || seen.has(text)) return;
+    seen.add(id);
+    seen.add(text);
+    out.push({ id, text });
+  };
+  for (const id of prev?.chips || []) add(id, chipById[id]);
+  for (const c of chipsFor(areas || [], counts)) add(c.id, c.text);
+  return out;
+}
+
+// The note to save: your line, then the chips you picked ("Fixed the
+// intake, modeled a part, fit check"). Chips stay in the note's words, so
+// older readers (and logFields) keep them.
+export function composeNote(line, chipIds) {
+  let note = (line || '').trim();
+  for (const id of chipIds || []) if (chipById[id] && !chipIn(note, chipById[id])) note = toggleChip(note, chipById[id]);
+  return note;
+}
+// A saved log's note back into the line and its chips.
+export function splitNote(note, chipIds) {
+  let line = (note || '').trim();
+  const chips = [];
+  for (const id of chipIds || []) {
+    if (!chipById[id] || !chipIn(line, chipById[id])) continue;
+    chips.push(id);
+    line = toggleChip(line, chipById[id]);
+  }
+  return { line, chips };
+}
+
+// "Same as last time", saved in one tap: the last log's tasks that are still
+// open (as "Made progress"), its chips, and the teammates from it who were
+// there this time too (none if that can't be told). Not its note: that was
+// about another day. Returns the form ({ areas, picks, note, chips,
+// workedWith }), or null with no last log.
+export function sameAsLast(prev, { day, person, shift = null, tasks = [], shifts = [], subteams = [], now = Date.now() } = {}) {
+  if (!prev) return null;
+  const byId = new Map((tasks || []).filter((t) => !t.deletedAt).map((t) => [t.id, t]));
+  const picks = entryTasks(prev, tasks)
+    .filter((x) => x.id && byId.has(x.id) && byId.get(x.id).status !== 'done' && x.outcome !== 'done')
+    .map((x) => ({ id: x.id, title: byId.get(x.id).title || x.title, area: taskArea(byId.get(x.id)), outcome: 'progress', blocker: '' }));
+  const chips = [...new Set((prev.chips || []).filter((id) => chipById[id]))];
+  const mine = shift ? [shift] : shiftsOn(day, person, shifts);
+  const there = mine.length ? overlapped(mine, person, shifts, now) : [];
+  const workedWith = (prev.workedWith || []).filter((n) => there.includes(n));
+  let areas = sortAreas([...new Set([...picks.map((p) => p.area), ...chips.map(chipArea).filter(Boolean)])]);
+  if (!areas.length) areas = entryAreas(prev, tasks);
+  if (!areas.length) areas = areasFrom([], mine.map((s) => s.subteam).filter(Boolean).at(-1), subteams);
+  return { areas, picks, note: composeNote('', chips), chips, workedWith };
+}
+
+// What "Same as last time" will save, in one line: "Tune auto path ·
+// Tuned auto, tested on the robot · with Jackson".
+export function samePreview(form, nameOf = (n) => (n || '').split(' ')[0]) {
+  if (!form) return '';
+  const parts = [];
+  const short = (list) => (list.length > 2 ? `${list.slice(0, 2).join(', ')} +${list.length - 2}` : list.join(', '));
+  const titles = form.picks.map((p) => p.title);
+  if (titles.length) parts.push(short(titles));
+  const chips = form.chips.map((id) => chipById[id]).filter(Boolean);
+  if (chips.length) parts.push(short(chips));
+  if (!parts.length) parts.push(form.areas.map((a) => areaById[a]?.label).filter(Boolean).join(', '));
+  if (form.workedWith.length) parts.push(`with ${form.workedWith.map(nameOf).join(', ')}`);
+  return parts.join(' · ');
+}
+
+// What saving does to tasks: the ones marked Finished move to Done (if they
+// aren't already), the same way a tap on Done does.
+export function taskMoves(picks, tasks) {
+  const byId = new Map((tasks || []).filter((t) => !t.deletedAt).map((t) => [t.id, t]));
+  return {
+    done: [...new Set((picks || []).filter((p) => p.id && p.outcome === 'done' && byId.get(p.id) && byId.get(p.id).status !== 'done').map((p) => p.id))],
+  };
 }

@@ -186,3 +186,38 @@ export function yesText(slot, grade, times) {
   if (!w) return '';
   return `Yes starts your shift at ${shortClock(cleanTimes(times)[w].start)}`;
 }
+
+// ---------- asking for the lab log when an auto shift ends (4.0) ----------
+// Shifts shorter than this need no log (src/labLog.js MIN_SHIFT).
+export const LOG_MIN_MS = 15 * MIN;
+// "45 min", "1 h 45 min", "2 h".
+export function spanWords(ms) {
+  const m = Math.max(0, Math.round(ms / MIN));
+  if (m < 60) return `${m} min`;
+  return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
+}
+// The note when an auto shift ends by itself: "Lunch shift done · 45 min.
+// Tap to log it." It opens the log for that shift (lablog:<shift id>). Only
+// for people with 4.0, when the lab log isn't off, for a shift long enough to
+// log, and not when they already logged it. Null: no note.
+export function autoEndNote(s, end, { four = false, labLog = 'required', logged = false } = {}) {
+  if (!four || labLog === 'off' || logged || !s?.id) return null;
+  if (!Number.isFinite(end) || !Number.isFinite(s.start) || end - s.start < LOG_MIN_MS) return null;
+  return {
+    title: `${autoLabel(s)} done · ${spanWords(end - s.start)}`,
+    body: 'Tap to log it. It’s filled in from your shift.',
+    open: `lablog:${s.id}`,
+    tag: `autoend-${s.id}`,
+  };
+}
+// The "ends at 12:35" reminder's words. With 4.0 (and the lab log on) it
+// offers the log too, and a "Log it now" button where the phone shows them.
+export function endReminderNote(s, { four = false, labLog = 'required' } = {}) {
+  const more = Number.isFinite(s?.latestEnd) && s.plannedEnd < s.latestEnd ? Math.round((s.latestEnd - s.plannedEnd) / MIN) : 0;
+  const log = four && labLog !== 'off';
+  const stay = more ? `Staying later? Tap to add up to ${more} minutes.` : 'It ends by itself.';
+  return {
+    body: log ? `${stay} Or log it now.` : stay,
+    actions: log ? [{ id: 'log', title: 'Log it now', open: `lablog:${s.id}` }] : [],
+  };
+}
