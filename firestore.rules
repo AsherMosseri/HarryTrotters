@@ -842,10 +842,13 @@ service cloud.firestore {
     function canReadIn(id) { return isManager() || canPostIn(id); }
     // Post only as yourself. Authors edit/delete their own messages (delete
     // leaves a placeholder); managers can change or remove any message.
+    // doneday-… and msdone-… are Trotbot's finished-work posts (functions/
+    // doneposts.js), written once under that id; nobody else takes the id.
     match /channels/{channelId}/messages/{msgId} {
       allow read: if isMember() && canReadIn(channelId);
       allow create: if isMember() && validMessage() && (channelId != 'announcements' || isManager()) && !channelOff(channelId) && canPostIn(channelId)
-        && (channelId == 'arcade' || !appCoinCard(request.resource.data));
+        && (channelId == 'arcade' || !appCoinCard(request.resource.data))
+        && !msgId.matches('^(doneday|msdone)-.*');
       allow update: if isMember() && !channelOff(channelId) && changeAllowed()
         && (isManager() || (canPostIn(channelId) && (isAuthor() || sharedChange()) && keepsCmd()))
         && keepsCoinCard() && keepsServerCard();
