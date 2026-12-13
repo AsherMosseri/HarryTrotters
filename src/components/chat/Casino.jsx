@@ -944,7 +944,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
   const left = Math.max(0, cfg.perDay - mine);
   const mv = useMove(() => onBuy(1), `${mine}/${pot?.pot || 0}`);
   const last = jp?.last;
-  const lastText = last?.kind === 'win' ? `${last.winner.split(' ')[0]} won ${(last.won ?? last.pot).toLocaleString('en-US')}` : last?.kind === 'refund' ? 'no winner' : '';
+  const lastText = last?.kind === 'win' ? `${last.winner.split(' ')[0]} won ${coinStyled(last.won ?? last.pot)}` : last?.kind === 'refund' ? 'no winner' : '';
   const today = jp?.day === jp?.today;
   return (
     <div className="jp-strip" role="group" aria-label="Today’s jackpot" data-tour="jackpot">

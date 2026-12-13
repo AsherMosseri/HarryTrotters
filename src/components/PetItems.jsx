@@ -6,6 +6,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { fatScale, fills } from '../petFat.js';
 import { useMarket } from '../market.js';
 import { Coins } from './Coins.jsx';
+import { coinStyled } from '../coinFormat.js';
 import { PetWithGear } from './PetGear.jsx';
 import { PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import ServerButton from './ServerButton.jsx';
@@ -153,7 +154,7 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                   onClick={async () => {
                     const ok = await confirmDialog({
                       title: `Feed ${pet.name} anyway?`,
-                      body: `${pet.name} is already full. It’ll eat it and get chubby for a few days, until it runs back down. It still costs ${it.price} coins.`,
+                      body: `${pet.name} is already full. It’ll eat it and get chubby for a few days, until it runs back down. It still costs ${coinStyled(it.price)} coins.`,
                       okLabel: 'Feed anyway',
                     });
                     if (ok)

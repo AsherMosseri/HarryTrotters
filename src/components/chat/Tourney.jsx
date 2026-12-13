@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 import { serverNow } from '../../serverTime.js';
+import { coinStyled } from '../../coinFormat.js';
 import { GAME_ICONS, GAME_NAMES, LIMITS, SPLITS, TOURNEY_GAMES, matchOf, roundName, rounds, seedOf } from '../../../functions/shared/tournament.js';
 
 // Tournaments (3.15, functions/shared/tournament.js): the pinned card in
@@ -74,7 +75,7 @@ export function TourneyCard({ m, me, Name, onTourney, manager }) {
       <div className="tn-facts small">
         {t.fee > 0 ? (
           <span>
-            Entry {t.fee} coins · Pot <b>{t.pot}</b> ({t.split === 'split' ? '70/30' : 'winner takes it'})
+            Entry {coinStyled(t.fee)} coins · Pot <b>{coinStyled(t.pot)}</b> ({t.split === 'split' ? '70/30' : 'winner takes it'})
           </span>
         ) : (
           <span>Free to enter</span>
@@ -110,11 +111,11 @@ export function TourneyCard({ m, me, Name, onTourney, manager }) {
           <div className="tn-actions">
             {inIt ? (
               <button type="button" className="btn small" disabled={!!busy} onClick={() => go('leave')}>
-                {busy === 'leave' ? 'Leaving…' : t.fee ? `Leave (get ${t.fee} back)` : 'Leave'}
+                {busy === 'leave' ? 'Leaving…' : t.fee ? `Leave (get ${coinStyled(t.fee)} back)` : 'Leave'}
               </button>
             ) : (
               <button type="button" className="btn small primary" disabled={!!busy || now >= t.signupEnds} onClick={() => go('join')}>
-                {busy === 'join' ? 'Signing up…' : t.fee ? `Sign up (${t.fee} coins)` : 'Sign up'}
+                {busy === 'join' ? 'Signing up…' : t.fee ? `Sign up (${coinStyled(t.fee)} coins)` : 'Sign up'}
               </button>
             )}
             {manager && (
@@ -183,7 +184,7 @@ export function TourneyCard({ m, me, Name, onTourney, manager }) {
           </div>
           {t.fee > 0 && t.pot > 0 && (
             <div className="small muted">
-              {t.split === 'split' && t.second ? `The ${t.pot} coin pot went 70/30.` : `${firstName(t.winner)} took the ${t.pot} coin pot.`}
+              {t.split === 'split' && t.second ? `The ${coinStyled(t.pot)} coin pot went 70/30.` : `${firstName(t.winner)} took the ${coinStyled(t.pot)} coin pot.`}
             </div>
           )}
           <div className="tn-actions">

@@ -2,7 +2,7 @@
 // and short (1k, 1.1k, 82.2k, 2.3m, 1.5b), signs, rounding, and the exact
 // hover text. 3.1.5: up to a googol (Qa … Dc, scientific, "1 googol").
 // Run: node scripts/test-coin-format.mjs
-import { DEFAULT_STYLE, coinLabel, coinTitle, exactCoins, exactNote, formatCoins, getCoinStyle, setCoinStyle, signedCoins } from '../src/coinFormat.js';
+import { DEFAULT_STYLE, coinLabel, coinStyled, coinTitle, exactCoins, exactNote, formatCoins, getCoinStyle, setCoinStyle, signedCoins } from '../src/coinFormat.js';
 import { coinsText } from '../functions/shared/coinText.js';
 
 let failures = 0;
@@ -213,6 +213,35 @@ eq(exactNote(1.1e16), 'About 11,000,000,000,000,000 coins.', 'exact note past 2^
 eq(exactNote(1e15), 'Exactly 1,000,000,000,000,000 coins.', 'exact note below 2^53');
 eq(exactNote(3e21), 'About 3e21 coins.', 'exact note under 3Sx: About 3e21');
 eq(exactNote(2.5e40), 'About 2.5e40 coins.', 'exact note under 25Dd: About 2.5e40');
+
+// coinStyled follows the person's Coin numbers setting (cards, tournaments,
+// the coin season card, pet food prices all use it).
+setCoinStyle('commas');
+eq(coinStyled(1234567), '1,234,567', 'coinStyled with commas');
+setCoinStyle('plain');
+eq(coinStyled(1234567), '1234567', 'coinStyled with no commas');
+setCoinStyle('short');
+eq(coinStyled(1234567), '1.2m', 'coinStyled short');
+eq(coinStyled(3e45), '3Qad', 'coinStyled short: a huge pot stays short on a phone');
+setCoinStyle('commas');
+eq(coinStyled(3e45), '3e45', 'coinStyled commas: past 1e21 it is scientific, never 46 digits');
+
+// No coin amount on screen skips the formatter: these places once printed raw
+// numbers or toLocaleString (screens audit #11).
+{
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), 'utf8');
+  const RAW = [
+    ['chat/Tourney.jsx', [/Entry \{t\.fee\}/, /Pot <b>\{t\.pot\}/, /\$\{t\.fee\} back/, /Sign up \(\$\{t\.fee\}/, /\$\{t\.pot\} coin pot/]],
+    ['chat/Empire.jsx', [/Join \(\$\{g\.bet\}/]],
+    ['PetItems.jsx', [/costs \$\{it\.price\}/]],
+    ['CoinSeason.jsx', [/\{season\.start\}/, /\$\{season\.start\}/, /toLocaleString/]],
+    ['games/FunGame.jsx', [/`\$\{n\} coin/]],
+    ['chat/CardActions.jsx', [/toLocaleString/]],
+    ['chat/Casino.jsx', [/won \$\{\(last\.won \?\? last\.pot\)\.toLocaleString/]],
+  ];
+  for (const [file, pats] of RAW) for (const re of pats) eq(re.test(src(file)), false, `${file}: no raw coins (${re.source})`);
+}
 
 console.log(failures ? `${failures} FAILED, ${passes} passed` : `ALL PASSED (${passes})`);
 process.exit(failures ? 1 : 0);

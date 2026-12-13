@@ -5,6 +5,7 @@ import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 import { openGameView } from './liveGames.js';
 import { CoinNum } from '../CoinNum.jsx';
+import { coinStyled } from '../../coinFormat.js';
 
 // Parts Empire (3.15, functions/shared/empire.js): the card in #arcade (the
 // lobby, then who's winning and whose turn it is) and the big board in the
@@ -163,7 +164,7 @@ function Lobby({ g, me, act, Name, now, mv }) {
       <div className="tn-actions">
         {!seated && g.seats.length < 4 && (
           <button type="button" className="btn small primary" disabled={busy} onClick={() => act('join')}>
-            {mv.pending === 'join' ? 'Joining…' : g.bet ? `Join (${g.bet} coins)` : 'Join'}
+            {mv.pending === 'join' ? 'Joining…' : g.bet ? `Join (${coinStyled(g.bet)} coins)` : 'Join'}
           </button>
         )}
         {!seated && (g.invited || []).includes(me) && (

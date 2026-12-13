@@ -12,7 +12,9 @@
 // quadrillion) numbers are approximate, so the note under a confirm says
 // "About …" instead of "Exactly …".
 // Short is for showing only: confirm dialogs (refunds, Send, loans, paying,
-// coin requests) always write the exact number with commas (exactCoins).
+// coin requests) show the number in the person's style with the exact number
+// (commas) on a line under it when Short hides it (withExact), and hovers show
+// the exact number (coinTitle, exactCoins).
 // Negative amounts use the app's minus sign (−, U+2212), never a hyphen.
 // No React here, so scripts/test-coin-format.mjs can run it in Node; the hook
 // and the <CoinNum> component are in components/CoinNum.jsx.

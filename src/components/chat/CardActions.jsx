@@ -5,7 +5,7 @@ import { adjustOf, cardNets, fixEntry, gameLabel } from '../../../functions/shar
 import { usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
-import { coinStyled, exactNote, withExact } from '../../coinFormat.js';
+import { coinStyled, exactCoins, exactNote, withExact } from '../../coinFormat.js';
 import { REPORTS_TO, reportInfo } from '../Disputes.jsx';
 
 // Small actions under a finished game card: dare someone to the same coin
@@ -17,7 +17,8 @@ import { REPORTS_TO, reportInfo } from '../Disputes.jsx';
 
 // Coin flip and dice are the games that can be played head to head.
 const DARES = ['coinflip', 'dice'];
-const commas = (n) => Math.abs(n).toLocaleString('en-US');
+// The exact amount for a hover (always with commas).
+const commas = (n) => exactCoins(Math.abs(n));
 const first = (n) => (n || '').split(' ')[0];
 
 export function CardActions({ m, me, onChallenge, onReport, onFix }) {

@@ -3,6 +3,7 @@ import { Avatar, CloseIcon } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import CountUp from '../CountUp.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
+import { coinStyled } from '../../coinFormat.js';
 import { celebrate } from '../../motion.js';
 import { useEscape } from '../../util.js';
 import * as fun from '../../../functions/shared/funGames.js';
@@ -20,7 +21,7 @@ const LEVEL_KEYS = Object.keys(M.LEVELS);
 // The old speed closest to a level, for a server from before 3.1.1 (it
 // reads only `speed`; a newer one plays and pays `botLevel`).
 const OLD_SPEED = { beginner: 'easy', easy: 'easy', medium: 'medium', hard: 'hard', insane: 'hard' };
-const coinText = (n) => (n > 0 ? `${n} coin${n === 1 ? '' : 's'}` : 'No coins');
+const coinText = (n) => (n > 0 ? `${coinStyled(n)} coin${n === 1 ? '' : 's'}` : 'No coins');
 
 export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   const [game, setGame] = useState(start.game || 'tetris');

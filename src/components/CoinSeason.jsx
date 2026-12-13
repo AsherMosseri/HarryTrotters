@@ -3,6 +3,7 @@ import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { teamWeek, weeklyBoard } from '../coins.js';
 import { Avatar, Overlay, PlainName } from './common.jsx';
 import { CoinNum } from './CoinNum.jsx';
+import { coinStyled } from '../coinFormat.js';
 import { useControls } from '../controls.js';
 import { useEscape } from '../util.js';
 
@@ -47,7 +48,7 @@ export function CoinSeasonAdmin({ season, seasons = [], call }) {
       </div>
       <p className="muted small">
         Season {n}
-        {season?.n >= 2 ? `, since ${dayText(season.from)}. Everyone started at ${season.start}.` : '. No reset yet.'}
+        {season?.n >= 2 ? `, since ${dayText(season.from)}. Everyone started at ${coinStyled(season.start)}.` : '. No reset yet.'}
       </p>
       {!open ? (
         <div className="row gap wrap">
@@ -161,7 +162,7 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
       </div>
       {(prize || coins > 0) && (
         <p className="cs-week-prize small">
-          Prize: {[prize, coins > 0 ? `${coins.toLocaleString('en-US')} coins` : ''].filter(Boolean).join(' + ')}
+          Prize: {[prize, coins > 0 ? `${coinStyled(coins)} coins` : ''].filter(Boolean).join(' + ')}
         </p>
       )}
       {shown.length ? (
@@ -184,7 +185,7 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
       {compact && mineAt >= 3 && (
         <p className="muted tiny">
           You’re #{mineAt + 1} ({rows[mineAt].net >= 0 ? '+' : '−'}
-          {Math.abs(rows[mineAt].net).toLocaleString('en-US')}).
+          {coinStyled(Math.abs(rows[mineAt].net))}).
         </p>
       )}
     </div>
@@ -205,15 +206,15 @@ export function NewSeasonCard({ season, cfg, onClose }) {
           <div className="cs-new-ic" aria-hidden="true">
             🌱
           </div>
-          <h2>New coin season: everyone starts at {season.start}</h2>
+          <h2>New coin season: everyone starts at {coinStyled(season.start)}</h2>
           <p className="muted">
-            Balances went back to {season.start} for everyone. Nothing else changed: your pets, XP and game bests are all still here.
+            Balances went back to {coinStyled(season.start)} for everyone. Nothing else changed: your pets, XP and game bests are all still here.
           </p>
           <ul className="cs-new-list small">
             <li>Most anyone can hold is {rules.maxText} coins.</li>
             {rules.betLimit && (
               <li>
-                Bets are up to {b.pct === 50 ? 'half' : `${b.pct}%`} of your coins, and never more than {b.max.toLocaleString('en-US')}.
+                Bets are up to {b.pct === 50 ? 'half' : `${b.pct}%`} of your coins, and never more than {coinStyled(b.max)}.
               </li>
             )}
             {rules.v4 && <li>A new casino board starts every Monday.</li>}
@@ -235,7 +236,7 @@ export function ArcadeWeekStrip({ bank, cfg, me, onOpen, now = Date.now() }) {
   const mon = teamWeek(now);
   const rows = useMemo(() => weeklyBoard(bank, mon), [bank, mon]);
   const mineAt = rows.findIndex((r) => r.name === me);
-  const sign = (n) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toLocaleString('en-US')}`;
+  const sign = (n) => `${n >= 0 ? '+' : '−'}${coinStyled(Math.abs(n))}`;
   const prize = cfg?.weekly?.prize;
   return (
     <button className="cs-week-strip" onClick={onOpen} aria-label="This week’s casino board" data-tour="casino-week">
