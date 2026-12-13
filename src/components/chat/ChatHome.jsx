@@ -7,7 +7,7 @@
 // it) to mute, fold or hide it, for you only.
 // Phones show it as the Chat page (a conversation opens over it); iPads and
 // computers show it as a column beside the open conversation.
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { Avatar, usePeople } from '../common.jsx';
 import { SUBTEAM_COLORS } from '../../config.js';
@@ -148,15 +148,10 @@ export default function ChatHome({
   const [openHidden, setOpenHidden] = useState(false);
   const [openTeam, setOpenTeam] = useState(false);
   const [menu, setMenu] = useState(null); // a row
-  // On a phone the keyboard only opens from a tap. Focusing this box during
-  // the tap on a row opens it, and the conversation's text box takes it over
-  // once it's on screen (ChatView, Composer autoFocus).
-  const keeper = useRef(null);
   const list = useMemo(() => chatList([...convs.channels, ...convs.dms], { unread, last, prefs }), [convs, unread, last, prefs]);
-  const open = (key, e) => {
+  const open = (key) => {
     const conv = [...convs.channels, ...convs.dms].find((c) => c.key === key);
     const canPost = !conv || (conv.kind === 'dm' ? conv.mine : !(conv.private && !conv.mine) && (!conv.announce || isManager));
-    if (canPost && e?.isTrusted !== false && matchMedia?.('(pointer: coarse)').matches) keeper.current?.focus({ preventScroll: true });
     onOpen(key, { focus: canPost });
   };
   const rowOf = (r) => <Row key={r.key} row={r} actor={actor} current={current === r.key} draft={drafts.has(r.key) && current !== r.key} onOpen={open} onMenu={setMenu} />;
@@ -194,7 +189,6 @@ export default function ChatHome({
           <Icon name="search" size={18} /> <span>Search all chats</span>
         </button>
       )}
-      <input ref={keeper} className="c4-keeper" aria-hidden="true" tabIndex={-1} autoComplete="off" />
       <div className="c4-rows" data-tour="chat-list">
         {list.main.map(rowOf)}
         {list.arcade && (

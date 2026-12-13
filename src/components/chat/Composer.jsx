@@ -98,11 +98,11 @@ export default function Composer({
   const [formatBar, setFormatBar] = useState(false);
   const [emojiReady, setEmojiReady] = useState(!!emojiList());
   const box = useRef(null);
-  // 4.0: ready to type when the conversation opens from the list or a
-  // notification. (On an iPhone the keyboard only opens if the tap that got
-  // here focused a text box: the list does that, ChatHome.jsx.)
+  // 4.0: ready to type when the conversation opens, with a real keyboard
+  // only. On a phone or tablet the keyboard waits for a tap on the box, so
+  // the conversation isn't half covered the moment it opens.
   useEffect(() => {
-    if (autoFocus) box.current?.focus({ preventScroll: true });
+    if (autoFocus && !globalThis.matchMedia?.('(pointer: coarse)').matches) box.current?.focus({ preventScroll: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const fileInput = useRef(null);
