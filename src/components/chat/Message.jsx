@@ -987,7 +987,7 @@ export default function Message({
             {yt ? (
               <YouTube id={yt} />
             ) : (
-              m.preview && feat('linkPreviews') && <LinkPreview p={m.preview} canHide={mine} onHide={() => api.hidePreview(conv, m.id)} />
+              m.preview && feat('linkPreviews') && <LinkPreview p={m.preview} canHide={mine} onHide={() => api.hidePreview(conv, m.id, m.preview)} />
             )}
             {(m.taskIds || []).filter((id) => taskById[id]).length > 0 && (
               <div className="msg-tasks">

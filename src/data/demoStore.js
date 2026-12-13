@@ -2541,8 +2541,8 @@ export const demoStore = {
     // Pet offers carry who they are for; the rest is one shared inbox.
     return listen(() => cb([...(state.inbox || [])].filter((n) => !n.to || n.to === name).sort((a, b) => b.at - a.at)));
   },
-  async markInboxRead(name, ids) {
-    state.inbox = (state.inbox || []).map((n) => (ids.includes(n.id) ? { ...n, read: true } : n));
+  async markInboxRead(name, ids, read = true) {
+    state.inbox = (state.inbox || []).map((n) => (ids.includes(n.id) ? { ...n, read } : n));
     commit();
   },
   async clearInbox(name, ids) {
@@ -5361,8 +5361,8 @@ export const demoStore = {
   subscribePins(conv, cb) {
     return listen(() => cb(((state.chat || {})[conv] || []).filter((m) => m.pinned)));
   },
-  async hidePreview(conv, id) {
-    updateMsg(conv, id, (m) => ({ ...m, preview: false }));
+  async hidePreview(conv, id, preview = false) {
+    updateMsg(conv, id, (m) => ({ ...m, preview }));
   },
 
   subscribeChannels(cb) {
@@ -5532,6 +5532,7 @@ export const demoStore = {
   async removeAvatar(name) {
     await this.saveProfile(name, { photo: null });
   },
+  async deleteProfileFile() {},
 
   // A few teammates look online, and one is "typing" in #general.
   subscribePresence(cb) {

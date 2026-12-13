@@ -85,6 +85,7 @@ const QUIET = new Set([
   'setPresence',
   'saveChatReads',
   'markInboxRead',
+  'deleteProfileFile',
   'bumpLabChips',
   'addLabTouch',
   'setRaceLive',

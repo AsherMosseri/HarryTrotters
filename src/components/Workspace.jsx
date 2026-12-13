@@ -146,6 +146,7 @@ import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
+import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -154,7 +155,7 @@ import { GoalsCard, goalsToday } from './Goals.jsx';
 import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
 import CompetitionsDialog from './Competitions.jsx';
-import { hasLabel, newBattery, putOnRobot, statusPatch } from '../batteries.js';
+import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, statusPatch } from '../batteries.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, teamActivity } from '../../functions/shared/activity.js';
 import { confirmDialog } from './Dialogs.jsx';
@@ -168,6 +169,7 @@ import { checklistApi } from '../checklistApi.js';
 import { onAskBattle } from '../battles.js';
 import { BattleAsk } from './PetBattle.jsx';
 import { XpPop } from './Pet.jsx';
+import { setUndoSink, undoable } from '../undo.js';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
 // on). Move this device's "last seen" version along so What's new doesn't
@@ -679,6 +681,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   }, [localRead, cloudRead]);
   const cloudReadNow = useRef(cloudRead);
   cloudReadNow.current = cloudRead;
+  const chatReadNow = useRef(chatRead);
+  chatReadNow.current = chatRead;
+  // The announcement banner's ✕ hides it at once and marks it read after its Undo.
+  const [hiddenAnnouncement, setHiddenAnnouncement] = useState(null);
   const setChatRead = useCallback(
     (next) => {
       setLocalRead(next);
@@ -1138,6 +1144,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     const t = setTimeout(() => setToast(null), toast.action ? 8000 : 5000);
     return () => clearTimeout(t);
   }, [toast]);
+  // undoable() (undo.js) shows here. A toast that goes away without its Undo
+  // being tapped (timed out, tapped away or replaced) runs its `gone`.
+  useEffect(() => setUndoSink(setToast), []);
+  const lastToast = useRef(null);
+  useEffect(() => {
+    const prev = lastToast.current;
+    lastToast.current = toast;
+    if (prev && prev !== toast && prev.gone && !prev.undone) prev.gone();
+  }, [toast]);
 
   // Show everyone under their current name, even on tasks saved before a rename.
   const allTasks = useMemo(
@@ -1564,6 +1579,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const cmdData = useRef({});
   // The server's balance from each coin answer, checked against ours (coinSync.js).
   const coinSync = useRef(null);
+  // Battery changes with Undo (see setBatteryStatus below).
+  const changeBatteriesUndo = useCallback(
+    (changes, text) => {
+      const list = batteriesRef.current;
+      const before = changes.map(({ id, patch }) => {
+        const was = list.find((b) => b.id === id) || {};
+        return { id, patch: Object.fromEntries(Object.keys(patch).map((k) => [k, was[k] ?? (k === 'history' ? [] : '')])) };
+      });
+      const p = store.changeBatteries(changes).catch(fail);
+      undoable({ text, undo: () => store.changeBatteries(before).catch(fail) });
+      return p;
+    },
+    [store, fail],
+  );
   const api = useMemo(
     () => ({
       // quiet: the caller says it was added (4.0's quick add, Make a task).
@@ -1713,7 +1742,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // Robot wishlist (WishlistView).
       createWish: (fields) => store.createWish(fields, actor).catch(fail),
       updateWish: (w, patch) => store.updateWish(w.id, patch, actor).catch(fail),
-      setWishStatus: (w, status, reason) => store.setWishStatus(w.id, status, reason, actor).catch(fail),
+      setWishStatus: (w, status, reason) => {
+        const from = w.status || 'wished';
+        const p = store.setWishStatus(w.id, status, reason, actor).catch(fail);
+        if (from !== status) {
+          const label = WISH_STATUSES.find((x) => x.id === status)?.label || status;
+          undoable({ text: `${w.name || 'Wish'}: ${label}`, undo: () => store.setWishStatus(w.id, from, w.reason || '', actor).catch(fail) });
+        }
+        return p;
+      },
       voteWish: (w, on) => store.voteWish(w.id, actor.name, on).catch(fail),
       deleteWish: (w) => store.deleteWish(w).catch(fail),
       uploadWishPhoto: async (file) => {
@@ -1882,9 +1919,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // A whole vote at once (pick-N polls, the required-poll screen): true once saved.
       votePicks: (conv, msg, ids, text) => ok(store.votePicks(conv, msg, ids, actor, rename, text === undefined ? undefined : String(text).trim().slice(0, 1000))),
       answerPoll: (conv, msg, text) => store.answerPoll(conv, msg, text.trim().slice(0, 1000), actor).catch(fail),
-      pin: (conv, id, on) => store.pin(conv, id, on, actor).catch(fail),
+      pin: (conv, id, on) =>
+        store.pin(conv, id, on, actor).then(
+          () => undoable({ text: on ? 'Message pinned' : 'Message unpinned', undo: () => store.pin(conv, id, !on, actor).catch(fail) }),
+          fail,
+        ),
       subscribePins: (conv, cb) => store.subscribePins(conv, cb, fail),
-      hidePreview: (conv, id) => store.hidePreview(conv, id).catch(fail),
+      hidePreview: (conv, id, preview) =>
+        store.hidePreview(conv, id).then(
+          () => preview && undoable({ text: 'Link preview hidden', undo: () => store.hidePreview(conv, id, preview).catch(fail) }),
+          fail,
+        ),
       recentMessages: (conv, count) =>
         store.recentMessages(conv, count).catch((e) => {
           console.warn('search', conv, e);
@@ -1899,7 +1944,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       openDm: (names, name) => store.openDm(names, actor, name).catch((e) => (fail(e), null)),
       saveProfile: (name, patch) => store.saveProfile(name, patch).catch(fail),
       uploadAvatar: (name, blob, oldPath) => store.uploadAvatar(name, blob, oldPath).catch(fail),
-      removeAvatar: (name, oldPath) => store.removeAvatar(name, oldPath).catch(fail),
+      // Removing a picture or banner can be undone: the file is only deleted once
+      // the Undo toast goes away (if the app closes first, the file just stays).
+      removeAvatar: async (name, photo) => {
+        await store.removeAvatar(name).catch(fail);
+        undoable({
+          text: 'Picture removed',
+          undo: () => store.saveProfile(name, { photo }).catch(fail),
+          gone: () => photo?.path && store.deleteProfileFile(photo.path),
+        });
+      },
       addEmoji: (name, file) => store.addEmoji(name, file, actor),
       deleteEmoji: (e) => store.deleteEmoji(e).catch(fail),
       addSticker: (name, file) => store.addSticker(name, file, actor),
@@ -1911,7 +1965,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           return null;
         }),
       uploadBanner: (name, blob, oldPath) => store.uploadBanner(name, blob, oldPath),
-      removeBanner: (name, oldPath) => store.removeBanner(name, oldPath).catch(fail),
+      removeBanner: async (name, banner) => {
+        await store.removeBanner(name).catch(fail);
+        undoable({
+          text: 'Banner removed',
+          undo: () => store.saveProfile(name, { banner }).catch(fail),
+          gone: () => banner?.path && store.deleteProfileFile(banner.path),
+        });
+      },
       uploadEffectImage: (name, file, oldPath) => store.uploadEffectImage(name, file, oldPath),
       startShifts: (people, start, extra = {}) => store.startShifts(people, start, extra, actor).catch(fail),
       // An auto shift never ends past its planned end, and a shift the server
@@ -2026,10 +2087,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       setChecklistQueue: (list, queue) => store.setChecklistQueue(list.id, queue).catch(fail),
       // Robot batteries. Not awaited on the pit screen: offline, a change
       // shows at once and reaches the server when the Wi-Fi is back.
-      setBatteryStatus: (b, status) =>
-        store.changeBatteries([{ id: b.id, patch: statusPatch(b, status, { by: actor.name }) }]).catch(fail),
+      // Both offer Undo, which puts back each changed battery's fields as they were.
+      setBatteryStatus: (b, status) => changeBatteriesUndo([{ id: b.id, patch: statusPatch(b, status, { by: actor.name }) }], `Battery ${b.label}: ${batteryStatusLabel(status)}`),
       // Put one on the robot for a match; whatever was on it goes to "Needs charging".
-      putBatteryOn: (b, match) => store.changeBatteries(putOnRobot(batteriesRef.current, b.id, { by: actor.name, match })).catch(fail),
+      putBatteryOn: (b, match) => changeBatteriesUndo(putOnRobot(batteriesRef.current, b.id, { by: actor.name, match }), `Battery ${b.label} is on the robot`),
       addBattery: (data) => {
         const list = batteriesRef.current;
         if (hasLabel(list, data.label)) return fail({ message: `There’s already a battery ${data.label}.` });
@@ -3073,10 +3134,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       onEnablePush={enablePush}
       onDisablePush={disablePush}
       onOpen={(open) => (open?.ad ? ads.openNote(open.ad) : goTo(open))}
-      onMarkRead={(ids) => {
+      onMarkRead={(ids, { all = false } = {}) => {
         ads.markNotesRead(ids.filter((x) => String(x).startsWith('adn-')));
         const real = ids.filter((x) => !String(x).startsWith('adn-'));
         if (real.length) store.markInboxRead(actor.name, real).catch(fail);
+        // Mark all read can be undone (your own notifications come back as new).
+        if (all && real.length)
+          undoable({ text: `Marked ${real.length} read`, undo: () => store.markInboxRead(actor.name, real, false).catch(fail) });
       }}
       onClear={(ids) => {
         ads.clearNotes(ids.filter((x) => String(x).startsWith('adn-')));
@@ -3619,7 +3683,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {/* iPad and computer: the coin pill rides at the top right of the page (a zero-height sticky slot, so no page moves). */}
                 {!phone && coinPill && <div className="coin-slot">{coinPill}</div>}
                 {pageHead}
-                {taskView && announcement && (
+                {taskView && announcement && hiddenAnnouncement !== announcement.at && (
                   <div className="announce-banner" role="status">
                     <span className="announce-icon">
                       <Icon name="announce" size={20} />
@@ -3637,9 +3701,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       Open
                     </button>
                     <button
-                      className="icon-btn small"
+                      className="icon-btn announce-dismiss"
                       aria-label="Dismiss"
-                      onClick={() => setChatRead({ ...chatRead, announcements: announcement.at })}
+                      onClick={() => {
+                        // Hidden at once; marked read once the Undo runs out (read marks only go forward).
+                        const at = announcement.at;
+                        setHiddenAnnouncement(at);
+                        undoable({
+                          text: 'Announcement hidden',
+                          undo: () => setHiddenAnnouncement(null),
+                          gone: () => setChatRead({ ...(chatReadNow.current || {}), announcements: Math.max(chatReadNow.current?.announcements || 0, at) }),
+                        });
+                      }}
                     >
                       <CloseIcon />
                     </button>
@@ -4489,6 +4562,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           className="toast-action"
                           onClick={(e) => {
                             e.stopPropagation();
+                            toast.undone = true;
                             toast.action.run();
                             setToast(null);
                           }}

@@ -3,6 +3,7 @@ import { REQUESTS_TO } from '../config.js';
 import { firstName, isTouch, relTime } from '../util.js';
 import { Avatar, CloseIcon, DisplayName, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
+import { undoable } from '../undo.js';
 
 export const REQUEST_STATUSES = [
   { id: 'new', label: 'New', icon: '' },
@@ -25,9 +26,12 @@ export function RequestBox({ onSend, autoFocus, initial = '' }) {
   const [text, setText] = useState(initial);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const box = useRef(null);
   const send = async () => {
     const t = text.trim();
-    if (!t || busy) return;
+    // Nothing typed yet: the button stays ready (not grayed out) and takes you to the box.
+    if (!t) return box.current?.focus();
+    if (busy) return;
     setBusy(true);
     const ok = await onSend(t);
     setBusy(false);
@@ -38,6 +42,7 @@ export function RequestBox({ onSend, autoFocus, initial = '' }) {
   return (
     <div className="request-box">
       <textarea
+        ref={box}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
@@ -58,7 +63,7 @@ export function RequestBox({ onSend, autoFocus, initial = '' }) {
         ) : (
           <span className="muted tiny">Goes straight to {firstName(REQUESTS_TO)}.</span>
         )}
-        <button className="btn primary" disabled={!text.trim() || busy} onClick={send}>
+        <button className="btn primary" disabled={busy} onClick={send}>
           {busy ? 'Sending…' : 'Send idea'}
         </button>
       </div>
@@ -146,7 +151,12 @@ function RequestItem({ r, actor, api, focused, onMakeTask }) {
             <select
               className="request-status-select"
               value={r.status}
-              onChange={(e) => api.updateRequest(r.id, { status: e.target.value })}
+              onChange={(e) => {
+                const from = r.status;
+                const to = e.target.value;
+                api.updateRequest(r.id, { status: to });
+                undoable({ text: `Request: ${statusOf(to).label}`, undo: () => api.updateRequest(r.id, { status: from }) });
+              }}
               aria-label="Status"
             >
               {REQUEST_STATUSES.map((s) => (

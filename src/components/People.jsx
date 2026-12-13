@@ -28,6 +28,7 @@ import DecorationEditor from './DecorationEditor.jsx';
 import { DEFAULT_DECO } from './decoRender.jsx';
 import { PopupAds } from './Ads.jsx';
 import { Icon } from './shell/icons.jsx';
+import { confirmDialog } from './Dialogs.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
 
 const STATUS_IDEAS = [
@@ -592,6 +593,17 @@ function DisplayNameField({ name, me, admin }) {
   useEffect(() => setText(had), [had]);
   if (!people?.setDisplayName || (!me && !(admin && had))) return null;
   const send = async (req) => {
+    // Each change of your own uses up one of today's few, and an Undo would use
+    // up another, so it asks first instead.
+    if (me) {
+      const typedNow = (req.display || '').trim();
+      const ok = await confirmDialog({
+        title: req.action === 'clear' ? 'Go back to your real name?' : `Change your display name to “${typedNow}”?`,
+        body: `You can change it ${DAILY_CHANGES} times a day, and this uses one.`,
+        okLabel: req.action === 'clear' ? 'Use my real name' : 'Change it',
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setMsg(null);
     const r = await people.setDisplayName(req);
@@ -781,7 +793,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                           {profile.photo && (
                             <button
                               className="link-btn danger-text"
-                              onClick={() => run('avatar', () => api.removeAvatar(name, profile.photo.path))}
+                              onClick={() => run('avatar', () => api.removeAvatar(name, profile.photo))}
                             >
                               Remove
                             </button>
@@ -807,7 +819,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                           {profile.banner && (
                             <button
                               className="link-btn danger-text"
-                              onClick={() => run('banner', () => api.removeBanner(name, profile.banner.path))}
+                              onClick={() => run('banner', () => api.removeBanner(name, profile.banner))}
                             >
                               Remove
                             </button>

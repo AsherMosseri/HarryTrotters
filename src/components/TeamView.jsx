@@ -353,6 +353,7 @@ function InactiveSection({ people, activity, onEdit, onPerson, onKeep }) {
                   className="btn small-btn"
                   disabled={busy === p.name}
                   onClick={async () => {
+                    if (!(await confirmDialog({ title: `Keep ${p.name.split(' ')[0]} active?`, body: 'They’ll show as active again.', okLabel: 'Keep active' }))) return;
                     setBusy(p.name);
                     await onKeep(p.name);
                     setBusy('');
@@ -560,6 +561,16 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
           }
           onSave={async (form, mode, manager) => {
             const p = editing;
+            // Status and team management change what someone can do, so they ask first.
+            const first = p.name.split(' ')[0];
+            const asks = [
+              mode === 'inactive' && `${first} will be marked inactive.`,
+              mode === 'active' && `${first} will be kept active.`,
+              mode === '' && `${first} goes back to the 3-week rule.`,
+              manager === true && `${first} gets team management.`,
+              manager === false && `${first} loses team management.`,
+            ].filter(Boolean);
+            if (asks.length && !(await confirmDialog({ title: 'Save these changes?', body: asks.join(' '), okLabel: 'Save' }))) return;
             setEditing(null);
             // When they were added (activity.js gives new people 3 weeks to come).
             const data = { ...form, addedAt: p.isNew ? Date.now() : p.addedAt };

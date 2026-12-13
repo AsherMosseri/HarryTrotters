@@ -154,7 +154,7 @@ export default function Inbox({ items, pushStatus, onEnablePush, onDisablePush, 
             <h2>Notifications</h2>
             <span className="spacer" />
             {unread.length > 0 && (
-              <button className="link-btn" onClick={() => onMarkRead(unread.map((n) => n.id))}>
+              <button className="link-btn" onClick={() => onMarkRead(unread.map((n) => n.id), { all: true })}>
                 Mark all read
               </button>
             )}

@@ -459,9 +459,9 @@ export const firebaseStore = {
   subscribeInbox(name, cb, onError) {
     return onSnapshot(query(inboxCol(name), orderBy('at', 'desc'), limit(40)), (snap) => cb(snap.docs.map(readDoc)), onError);
   },
-  markInboxRead(name, ids) {
+  markInboxRead(name, ids, read = true) {
     const batch = writeBatch(db, { quiet: true });
-    for (const id of ids) batch.update(doc(inboxCol(name), id), { read: true });
+    for (const id of ids) batch.update(doc(inboxCol(name), id), { read });
     return batch.commit();
   },
   clearInbox(name, ids) {
@@ -1702,9 +1702,9 @@ export const firebaseStore = {
     return onSnapshot(query(convCol(conv), where('pinned', '==', true)), (snap) => cb(snap.docs.map(readDoc)), onError);
   },
 
-  // The author can hide a link preview.
-  hidePreview(conv, id) {
-    return updateDoc(doc(convCol(conv), id), { preview: false });
+  // The author can hide a link preview (and put it back, for Undo).
+  hidePreview(conv, id, preview = false) {
+    return updateDoc(doc(convCol(conv), id), { preview });
   },
 
   // Channels team management added, renamed, or removed (defaults are in config.js).
@@ -2094,6 +2094,10 @@ export const firebaseStore = {
   async removeAvatar(name, oldPath) {
     await this.saveProfile(name, { photo: null });
     if (oldPath) await deleteObject(fileRef(storage, oldPath)).catch(() => {});
+  },
+  // A removed picture or banner's file, once its Undo has run out.
+  deleteProfileFile(path) {
+    return path ? deleteObject(fileRef(storage, path)).catch(() => {}) : Promise.resolve();
   },
 
   // Who's online: each device writes a heartbeat (and what it's typing in).

@@ -5,11 +5,20 @@ import { relTime, useEscape } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
+import { undoable } from '../undo.js';
 // The vendor list is shared with the Wishlist's Add to Parts (it guesses the vendor from the link).
 import { VENDORS } from '../../functions/shared/wishlist.js';
 const statusById = Object.fromEntries(PART_STATUSES.map((s) => [s.id, s]));
 const money = (n) => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 export const partTotal = (p) => (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
+
+// A part's status from its row, with Undo (undo.js).
+export function setPartStatus(api, p, status) {
+  const from = p.status || 'needed';
+  if (status === from) return;
+  api.updatePart(p, { status });
+  undoable({ text: `${p.name || 'Part'}: ${statusById[status]?.label || status}`, undo: () => api.updatePart(p, { status: from }) });
+}
 
 export function PartStatusSelect({ value, onChange }) {
   const s = statusById[value] || PART_STATUSES[0];
@@ -319,7 +328,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
                     </div>
                   </td>
                   <td>
-                    <PartStatusSelect value={p.status} onChange={(status) => api.updatePart(p, { status })} />
+                    <PartStatusSelect value={p.status} onChange={(status) => setPartStatus(api, p, status)} />
                   </td>
                   <td>{p.vendor || <span className="muted">—</span>}</td>
                   <td className="num">{p.qty}</td>

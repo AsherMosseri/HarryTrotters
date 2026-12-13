@@ -18,6 +18,7 @@ import { dueInfo, useLocalStorage, waitingNote } from '../util.js';
 import { SponsoredCard, boardAdCount, useAds } from './Ads.jsx';
 import { flipFrom, useFlip } from '../motion.js';
 import CountUp from './CountUp.jsx';
+import { undoable } from '../undo.js';
 
 // Drop into whichever column is under the finger/cursor; fall back to overlap.
 const collision = (args) => {
@@ -257,7 +258,12 @@ export default function BoardView({ tasks, milestones = [], api, onOpen, onAdd, 
         const to = e.over?.id;
         const dropped = document.querySelector('.card.overlay');
         if (task && to && to !== task.status && dropped) flipFrom(task.id, dropped.getBoundingClientRect());
-        if (task && to && to !== task.status) api.update(task, { status: to });
+        if (task && to && to !== task.status) {
+          const from = task.status;
+          api.update(task, { status: to });
+          const name = (id) => STATUSES.find((s) => s.id === id)?.short || STATUSES.find((s) => s.id === id)?.label || id;
+          undoable({ text: `Moved “${task.title || 'Untitled'}” to ${name(to)}`, undo: () => api.update({ ...task, status: to }, { status: from }) });
+        }
       }}
     >
       <div className="board" ref={boardRef}>

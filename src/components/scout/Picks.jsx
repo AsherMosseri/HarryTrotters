@@ -7,6 +7,7 @@ import { useEscape } from '../../util.js';
 import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
 import { SCORE_FORMULA, rankText, suggestOrder, tagKind, tagLabel } from '../../../functions/shared/scout.js';
 import { ScoreBadge } from './parts.jsx';
+import { undoable } from '../../undo.js';
 
 // The pick list for alliance selection: an ordered list of teams, dragged or
 // nudged into place, with "don't pick" and "picked by others" marks. Team
@@ -60,11 +61,21 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
   orderRef.current = order;
   const left = rows.filter((r) => !order.includes(r.number) && r.number !== TEAM_NUMBER);
 
-  const commit = (next) => {
+  // With `text`, the change offers Undo (puts the old order back; undo.js).
+  const commit = (next, text) => {
+    const before = orderRef.current;
     setMine(next);
     api.saveScoutPicks({ order: next });
+    if (text)
+      undoable({
+        text,
+        undo: () => {
+          setMine(before);
+          api.saveScoutPicks({ order: before });
+        },
+      });
   };
-  const nudge = (i, by) => i + by >= 0 && i + by < order.length && commit(move(order, i, i + by));
+  const nudge = (i, by) => i + by >= 0 && i + by < order.length && commit(move(order, i, i + by), `Moved ${order[i]} to #${i + by + 1}`);
   const suggest = async () => {
     if (order.length && !(await confirmDialog({ title: 'Replace the order?', body: 'It is sorted again by our scores. Don’t pick and picked by others marks stay.', okLabel: 'Suggest order' }))) return;
     commit(suggestOrder(rows.map((r) => r.number), entries));
@@ -123,7 +134,7 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
       rowsAt.forEach((r) => (r.el.style.transform = ''));
       ul.classList.remove('moving');
       setDragging(0);
-      if (save && to !== from) commit(move(orderRef.current, from, to));
+      if (save && to !== from) commit(move(orderRef.current, from, to), `Moved ${orderRef.current[from]} to #${to + 1}`);
     };
     const onUp = () => finish(true);
     const onCancel = () => finish(false);
@@ -216,7 +227,7 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
                     <button className={`sc-act wide${isTaken ? ' on' : ''}`} aria-label="Picked by others" aria-pressed={isTaken} onClick={() => api.saveScoutPicks({ taken: toggled(taken, n) })}>
                       <Icon name="team" size={16} /> Picked<span className="sc-long"> by others</span>
                     </button>
-                    <button className="sc-act" onClick={() => commit(order.filter((x) => x !== n))} aria-label={`Take ${n} off the list`}>
+                    <button className="sc-act" onClick={() => commit(order.filter((x) => x !== n), `Took ${n} off the list`)} aria-label={`Take ${n} off the list`}>
                       <Icon name="cross" size={16} />
                     </button>
                   </div>

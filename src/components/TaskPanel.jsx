@@ -3,10 +3,11 @@ import { SUBTEAMS, PRIORITIES, STATUSES, statusById, priorityById } from '../con
 import { fullTime, relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, DraftInput, Overlay, StatusSelect } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
-import { PartStatusSelect } from './PartsView.jsx';
+import { PartStatusSelect, setPartStatus } from './PartsView.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
 import { itemId } from '../data/diff.js';
 import { PopupAds } from './Ads.jsx';
+import { undoable } from '../undo.js';
 
 function fmtDate(iso) {
   if (!iso) return '';
@@ -245,6 +246,14 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
   const [link, setLink] = useState('');
   const feedEnd = useRef(null);
   const set = (patch) => api.update(task, patch);
+  // Status, people and due date change with one tap, so they offer Undo
+  // (puts back what was there; undo.js).
+  const undoSet = (patch, text) => {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k] ?? (k === 'assignees' ? [] : '')]));
+    set(patch);
+    undoable({ text, undo: () => api.update({ ...task, ...patch }, before) });
+  };
+  const statusText = (id) => `Moved to ${statusById[id]?.short || statusById[id]?.label || id}`;
 
   useEffect(() => api.subscribeActivity(task.id, setActivity), [api, task.id]);
   // Escape closes the panel (the app's Escape stack), but not while you're typing in it.
@@ -252,7 +261,8 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
 
   const toggleAssignee = (name) => {
     const cur = task.assignees || [];
-    set({ assignees: cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name] });
+    const off = cur.includes(name);
+    undoSet({ assignees: off ? cur.filter((n) => n !== name) : [...cur, name] }, `${off ? 'Took off' : 'Added'} ${name.split(' ')[0]}`);
   };
 
   const addLink = (e) => {
@@ -278,7 +288,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
       <div className="panel-backdrop" onClick={onClose}>
         <aside className="panel" onClick={(e) => e.stopPropagation()} aria-label="Task details">
           <div className="panel-head">
-            <StatusSelect value={task.status} onChange={(status) => set({ status })} />
+            <StatusSelect value={task.status} onChange={(status) => undoSet({ status }, statusText(status))} />
             <span className="spacer" />
             <button
               className="link-btn danger"
@@ -330,7 +340,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
                     className={`status-seg${task.status === s.id ? ' on' : ''}`}
                     style={{ '--c': s.color }}
                     aria-pressed={task.status === s.id}
-                    onClick={() => set({ status: s.id })}
+                    onClick={() => undoSet({ status: s.id }, statusText(s.id))}
                   >
                     {s.short || s.label}
                   </button>
@@ -381,10 +391,10 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
                   className="input"
                   type="date"
                   value={task.dueDate || ''}
-                  onChange={(e) => set({ dueDate: e.target.value })}
+                  onChange={(e) => undoSet({ dueDate: e.target.value }, e.target.value ? 'Due date changed' : 'Due date cleared')}
                 />
                 {task.dueDate && (
-                  <button className="link-btn" onClick={() => set({ dueDate: '' })}>
+                  <button className="link-btn" onClick={() => undoSet({ dueDate: '' }, 'Due date cleared')}>
                     Clear
                   </button>
                 )}
@@ -438,7 +448,7 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
                         {p.qty > 1 ? ` × ${p.qty}` : ''}
                         {p.vendor && <span className="muted small"> · {p.vendor}</span>}
                       </span>
-                      <PartStatusSelect value={p.status} onChange={(status) => api.updatePart(p, { status })} />
+                      <PartStatusSelect value={p.status} onChange={(status) => setPartStatus(api, p, status)} />
                     </li>
                   ))}
                 </ul>

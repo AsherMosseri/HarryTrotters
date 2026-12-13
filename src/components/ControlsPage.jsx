@@ -5,6 +5,7 @@ import { Switch } from './Ads.jsx';
 import { FEATURE_GROUPS, LAB_LOG_MODES, offCount } from '../controls.js';
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
+import { undoable } from '../undo.js';
 import { useGifSearch } from './chat/Pickers.jsx';
 import { GIPHY_API_KEY } from '../config.js';
 
@@ -43,9 +44,11 @@ export default function ControlsPage({
   const [as, setAs] = useState('');
   const list = (key) => doc[key] || [];
   // Turn ids on or off in one of the lists (off, tabsOff, channelsOff).
-  const set = (key, ids, on) => {
+  // Each switch changes the whole team at once, so it offers Undo (puts the list back).
+  const set = (key, ids, on, what) => {
     const cur = list(key);
     onSave({ [key]: on ? cur.filter((x) => !ids.includes(x)) : [...new Set([...cur, ...ids])] });
+    if (what) undoable({ text: `${what} ${on ? 'on' : 'off'} for everyone`, undo: () => onSave({ [key]: cur }) });
   };
   const n = offCount(doc);
   const row = (key, id, title, hint) => (
@@ -53,7 +56,7 @@ export default function ControlsPage({
       <b className="ctl-title">{title}</b>
       {hint && <span className="muted small grow">{hint}</span>}
       {!hint && <span className="grow" />}
-      <Switch checked={!list(key).includes(id)} onChange={(v) => set(key, [id], v)} label={`${title} on`} />
+      <Switch checked={!list(key).includes(id)} onChange={(v) => set(key, [id], v, title)} label={`${title} on`} />
     </div>
   );
   const group = (key, label, items) => {
@@ -64,7 +67,7 @@ export default function ControlsPage({
         <div className="cmd-admin-head">
           <h4>{label}</h4>
           <span className="spacer" />
-          <button className="link-btn small" onClick={() => set(key, ids, !allOn)}>
+          <button className="link-btn small" onClick={() => set(key, ids, !allOn, `${label}: all`)}>
             {allOn ? 'Turn all off' : 'Turn all on'}
           </button>
         </div>
