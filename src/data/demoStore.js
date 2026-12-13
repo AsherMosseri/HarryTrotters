@@ -12,6 +12,8 @@ import {
 import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklists.js';
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
+import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.js';
+import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { RENAMED, REQUESTS_TO } from '../config.js';
@@ -937,6 +939,7 @@ if (!state.labSpotSeeded) {
   state.labSpotSeeded = 1;
 }
 if (!state.scoutSeeded) seedScout();
+if (!state.scout2Seeded) seedScout2();
 if (!state.petsFamilySeeded) seedPetFamily();
 // Someone new waiting for team management to let them in (Roster, Today).
 if (!state.joinSeeded) {
@@ -1651,6 +1654,97 @@ function seedScout() {
   ];
   state.scoutPicks = { order: [24601, 16236, 14270, 9794, 7244], dont: [11115], taken: [24601], updatedBy: 'Asher Mosseri', updatedAt: now - 5 * min };
   state.scoutSeeded = 1;
+}
+// Scout 2.0 in the demo (4.0): match details for most of the scouting
+// entries (from their ratings), auto paths for a few teams, pit scouts with
+// a robot drawing for a photo, and a partner site's entries ("Stallyn
+// Scout"), one of them marked Not used.
+function seedScout2() {
+  const DEMO_ROBOT = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#dfe6ee"/><rect x="34" y="40" width="92" height="50" rx="6" fill="#3b5b8c"/><rect x="58" y="22" width="44" height="22" rx="4" fill="#f2b632"/><circle cx="48" cy="92" r="12" fill="#222"/><circle cx="112" cy="92" r="12" fill="#222"/><rect x="118" y="50" width="26" height="8" rx="3" fill="#888"/></svg>',
+)}`;
+  const now = Date.now();
+  const min = 60000;
+  const PATHS = {
+    rear: { pts: [[24, 9], [29, 22], [34, 38], [31, 48], [17, 40]], marks: [{ x: 34, y: 38, k: 'score' }, { x: 17, y: 40, k: 'park' }] },
+    rear2: { pts: [[24, 9], [36, 26], [38, 44], [34, 62]], marks: [{ x: 38, y: 44, k: 'score' }] },
+    wall: { pts: [[9, 72], [24, 74], [33, 62], [24, 46], [15, 38]], marks: [{ x: 33, y: 62, k: 'score' }, { x: 15, y: 38, k: 'park' }] },
+    garden: { pts: [[9, 120], [20, 112], [31, 96], [33, 78]], marks: [{ x: 31, y: 96, k: 'score' }] },
+    audience: { pts: [[40, 135], [37, 118], [31, 100], [30, 84]], marks: [{ x: 31, y: 100, k: 'score' }] },
+  };
+  const pathFor = { 24601: ['rear', 'rear2'], 16236: ['wall', 'wall'], 7244: ['rear', 'garden'], 14270: ['audience', 'audience'], 9794: ['garden'] };
+  const used = {};
+  const path = (team, alliance) => {
+    const list = pathFor[team];
+    if (!list) return null;
+    const i = used[team] || 0;
+    used[team] = i + 1;
+    const p = PATHS[list[i % list.length]];
+    return { alliance, start: list[i % list.length].replace(/\d$/, ''), pts: flatPts(p.pts), marks: p.marks };
+  };
+  const fromRatings = (e, i) => {
+    const { auto: a = 3, teleop: t = 3, endgame: g = 3, drive: dr = 3 } = e.ratings || {};
+    const tags = e.tags || [];
+    const alliance = i % 2 ? 'blue' : 'red';
+    return {
+      ...cleanMatch({
+        autoLeave: a >= 2,
+        autoPark: a >= 4,
+        autoPollenHive: Math.max(0, a - 1),
+        autoHiveTips: a >= 5 ? 1 : 0,
+        teleopPollen: t * 3 + (i % 3),
+        teleopNectar: t >= 4 ? 2 : 0,
+        teleopHiveTips: t >= 4 ? 1 : 0,
+        scoringRating: t <= 2 ? 'Weak' : t === 3 ? 'OK' : 'Strong',
+        defense: dr >= 4 ? 'Heavy' : dr === 3 ? 'Some' : 'None',
+        endgamePark: g >= 3,
+        brokeDown: tags.includes('brokeDown'),
+        lotsOfFouls: tags.includes('penalties'),
+      }),
+      alliance,
+      ...(a >= 3 && pathFor[e.team] ? { path: path(e.team, alliance) } : {}),
+    };
+  };
+  // Every other entry has details (the rest stay as they were before 4.0).
+  state.scoutData = (state.scoutEntries || [])
+    .filter((e, i) => i % 3 !== 2)
+    .map((e, i) => ({ id: e.id, kind: 'match', team: e.team, event: e.event, d: fromRatings(e, i), by: e.createdBy, byUid: e.createdByUid, at: e.createdAt }));
+  const photo = (by, ago) => ({ id: uid(), path: 'scout/demo', url: DEMO_ROBOT, thumbUrl: DEMO_ROBOT, width: 160, height: 120, by, at: now - ago * min });
+  const pit = (team, d, by, ago, event = DEMO_EVENT) => ({ id: `p${uid()}`, kind: 'pit', team, event, d, by, byUid: `demo-${personId(by)}`, at: now - ago * min });
+  state.scoutData.push(
+    pit(24601, { drivetrain: 'Mecanum', scoresIn: ['Hive', 'Flower'], autoCapabilities: ['Leave / Park', 'Launches', 'Tips Hive'], parksAtEnd: true, endgameFlowers: true, extraNotes: 'Two-stage launcher. Very proud of their auto.', photos: [photo('Jackson Lucks', 170)] }, 'Jackson Lucks', 170),
+    pit(16236, { drivetrain: 'Tank', scoresIn: ['Hive', 'Garden'], autoCapabilities: ['Leave / Park'], parksAtEnd: true, endgameFlowers: false, extraNotes: 'Wide and heavy. Plays defense on purpose.' }, 'Cooper Mlezcko', 160),
+    pit(7244, { drivetrain: 'Mecanum', scoresIn: ['Hive'], autoCapabilities: ['Launches'], parksAtEnd: true, endgameFlowers: false, photos: [photo('Sophia Bermudez', 60 * 24 * 30)] }, 'Sophia Bermudez', 60 * 24 * 30, 'USNYNYM1'),
+  );
+  const imp = (srcId, team, kind, rest, ago) => ({
+    id: `stallyn-scout__demo${srcId}`,
+    srcId,
+    kind,
+    team,
+    event: DEMO_EVENT,
+    eventName: 'Demo Meet',
+    partner: 'Stallyn Scout',
+    partnerId: 'stallyn-scout',
+    at: now - ago * min,
+    receivedAt: now - ago * min + 30000,
+    ...rest,
+  });
+  const by = (scouter, scouterTeam = 16759) => ({ scouter, scouterTeam });
+  state.scoutImports = [
+    imp('m1', 24601, 'match', { match: 'Q8', alliance: 'red', ...by('Riley S'), approved: true, d: cleanMatch({ autoLeave: true, autoPark: true, autoPollenHive: 4, autoHiveTips: 1, teleopPollen: 14, teleopNectar: 3, teleopHiveTips: 2, scoringRating: 'Strong', defense: 'None', endgamePark: true }), note: 'Never missed a launch.' }, 75),
+    imp('m2', 16236, 'match', { match: 'Q11', alliance: 'blue', ...by('Jordan P', 16760), approved: true, d: cleanMatch({ autoLeave: true, autoPollenHive: 2, teleopPollen: 9, teleopHiveTips: 1, scoringRating: 'OK', defense: 'Heavy', endgamePark: true, lotsOfFouls: true }) }, 58),
+    imp('m3', 9794, 'match', { match: 'Q13', alliance: 'red', ...by('Riley S'), approved: true, d: cleanMatch({ autoLeave: true, teleopPollen: 8, scoringRating: 'OK', defense: 'Some', endgamePark: true }), nums: { auto: 3, teleop: 0, endgame: 5, total: 8 } }, 44),
+    imp('m4', 5961, 'match', { match: 'Q19', alliance: 'blue', ...by('Casey T', 28147), approved: false, d: cleanMatch({ autoDidNothing: true, teleopPollen: 40, scoringRating: 'Strong', endgamePark: false }), note: 'Counted the wrong robot.' }, 18),
+    imp('m5', 3491, 'match', { match: 'Q16', alliance: 'red', ...by('Jordan P', 16760), d: cleanMatch({ autoLeave: false, teleopPollen: 5, scoringRating: 'Weak', defense: 'None', endgamePark: true, brokeDown: true }) }, 14),
+    imp('p1', 14270, 'pit', { ...by('Casey T', 28147), approved: true, pit: { drivetrain: 'Swerve', scoresIn: ['Hive', 'Flower'], autoCapabilities: ['Launches'], parksAtEnd: true, endgameFlowers: true, extraNotes: 'New swerve this meet.' } }, 150),
+    imp('r1', 24601, 'rating', { ...by('Riley S'), ratings: { auto: 5, teleop: 4, reliability: 5 } }, 70),
+    imp('n1', 16236, 'note', { ...by('Jordan P', 16760), note: 'Their driver said they are adding a second intake before the tournament.' }, 50),
+    imp('a1', 9794, 'auto', { ...by('Riley S'), alliance: 'blue', name: 'Garden side, 1 launch', path: { alliance: 'blue', start: 'garden', pts: flatPts([[9, 120], [22, 106], [32, 92]]), marks: [], mode: 'Draw Path' } }, 40),
+    imp('ph1', 9794, 'photo', { ...by('Casey T', 28147), photos: [DEMO_ROBOT] }, 120),
+    imp('v1', 24601, 'video', { ...by('Riley S'), videoUrl: 'https://videos.example.org/24601-q8.mp4', part: 'Auto', caption: 'Their three-launch auto', match: 'Q8' }, 72),
+  ];
+  state.scoutKeys = [{ id: 'demo-key-1', name: 'Stallyn Scout', partnerId: 'stallyn-scout', hint: 'htk_Xq3v', createdAt: now - 3 * 86400000, createdBy: REQUESTS_TO, lastUsedAt: now - 14 * min, received: 11, revoked: false, revokedAt: 0 }];
+  state.scout2Seeded = 1;
 }
 // Tournaments that ended get paid, the way payTournaments does it.
 function settleDemoTournaments(now = Date.now()) {
@@ -4976,6 +5070,72 @@ export const demoStore = {
   async deleteScoutEntry(id) {
     state.scoutEntries = (state.scoutEntries || []).filter((e) => e.id !== id);
     commit();
+  },
+  // Scout 2.0 (4.0): match details and pit scouts, and a partner site's
+  // entries (made up here; the real ones come through the scoutFeed function).
+  subscribeScoutData(cb) {
+    return listen(() => cb([...(state.scoutData || [])]));
+  },
+  subscribeScoutImports(cb) {
+    return listen(() => cb([...(state.scoutImports || [])]));
+  },
+  async createScoutMatch(entry, detail, actor) {
+    const id = `s${uid()}`;
+    const at = Date.now();
+    state.scoutEntries = [...(state.scoutEntries || []), { id, ...entry, createdBy: actor.name, createdByUid: actor.uid || 'demo', createdAt: at }];
+    state.scoutData = [...(state.scoutData || []), { id, kind: 'match', team: entry.team, event: entry.event || '', d: detail, by: actor.name, byUid: actor.uid || 'demo', at }];
+    commit();
+  },
+  async updateScoutMatch(id, patch, detail, prev, actor) {
+    state.scoutEntries = (state.scoutEntries || []).map((e) => (e.id === id ? { ...e, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : e));
+    const was = (state.scoutData || []).find((x) => x.id === id);
+    const doc = { id, kind: 'match', team: patch.team ?? was?.team, event: was?.event ?? patch.event ?? '', d: detail, by: was?.by || actor.name, byUid: was?.byUid || actor.uid || 'demo', at: was?.at || Date.now(), updatedAt: Date.now() };
+    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== id), doc];
+    commit();
+  },
+  async deleteScoutMatch(id) {
+    state.scoutEntries = (state.scoutEntries || []).filter((e) => e.id !== id);
+    state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
+    commit();
+  },
+  async saveScoutPit(id, { team, event, d, prev = null }, actor) {
+    const key = id || `p${uid()}`;
+    const doc = { id: key, kind: 'pit', team, event: event || '', d, by: prev?.by || actor.name, byUid: prev?.byUid || actor.uid || 'demo', at: prev?.at || Date.now(), ...(prev ? { updatedAt: Date.now() } : {}) };
+    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== key), doc];
+    commit();
+  },
+  async deleteScoutData(id) {
+    state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
+    commit();
+  },
+  async uploadScoutPhoto({ thumb, width, height }, actor) {
+    const url = await dataUrl(thumb);
+    return { id: uid(), path: 'scout/demo', url, thumbUrl: url, width, height, by: actor.name, at: Date.now() };
+  },
+  async deleteScoutPhoto() {},
+  // The owner's partner keys. Like the server: the key is shown once and
+  // only a short hint of it is kept.
+  async scoutPartners(action, data = {}, actor = {}) {
+    if (actor.name !== REQUESTS_TO || !actor.admin) throw Object.assign(new Error('Only the owner can make partner keys.'), { code: 'permission-denied' });
+    const keys = state.scoutKeys || [];
+    if (action === 'list') return { keys: [...keys].sort((a, b) => b.createdAt - a.createdAt) };
+    if (action === 'make') {
+      const name = cleanPartnerName(data.name);
+      if (!name || !partnerIdOf(name)) throw new Error('Name the partner app first.');
+      if (keys.filter((k) => !k.revoked).length >= 10) throw new Error('There are already 10 keys. Revoke one first.');
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const key = `htk_${btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+      const id = uid() + uid();
+      state.scoutKeys = [...keys, { id, name, partnerId: partnerIdOf(name), hint: key.slice(0, 8), createdAt: Date.now(), createdBy: actor.name, lastUsedAt: 0, received: 0, revoked: false, revokedAt: 0 }];
+      commit();
+      return { key, id };
+    }
+    if (action === 'revoke') {
+      state.scoutKeys = keys.map((k) => (k.id === data.id ? { ...k, revoked: true, revokedAt: Date.now() } : k));
+      commit();
+      return { ok: true };
+    }
+    throw new Error('Unknown action.');
   },
   async saveScoutPicks(patch, actor) {
     state.scoutPicks = { ...(state.scoutPicks || {}), ...patch, updatedAt: Date.now(), updatedBy: actor.name };

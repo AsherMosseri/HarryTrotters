@@ -1319,6 +1319,63 @@ export const firebaseStore = {
   deleteScoutEntry(id) {
     return deleteDoc(doc(db, 'scoutEntries', id));
   },
+  // Scout 2.0 (4.0): a match's details and pit scouts (scoutData), and the
+  // entries a partner site sent (scoutImports, written by the scoutFeed
+  // function; the rules let only people with 4.0 read them).
+  subscribeScoutData(cb, onError) {
+    return onSnapshot(collection(db, 'scoutData'), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  subscribeScoutImports(cb, onError) {
+    return onSnapshot(collection(db, 'scoutImports'), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  // A scouted match: the entry the old Scout screens show, and its details
+  // under the same id, in one write (it waits offline like any entry).
+  createScoutMatch(entry, detail, actor) {
+    const ref = doc(collection(db, 'scoutEntries'));
+    const batch = writeBatch(db);
+    batch.set(ref, { ...entry, createdBy: actor.name, createdByUid: actor.uid, createdAt: serverTimestamp() });
+    batch.set(doc(db, 'scoutData', ref.id), { kind: 'match', team: entry.team, event: entry.event || '', d: detail, by: actor.name, byUid: actor.uid, at: Date.now() });
+    return batch.commit();
+  },
+  // prev: the details doc as it is (null for an entry from before 4.0).
+  updateScoutMatch(id, patch, detail, prev, actor) {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'scoutEntries', id), { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name });
+    batch.set(doc(db, 'scoutData', id), {
+      kind: 'match',
+      team: patch.team ?? prev?.team,
+      event: prev?.event ?? patch.event ?? '',
+      d: detail,
+      by: prev?.by || actor.name,
+      byUid: prev?.byUid || actor.uid,
+      at: prev?.at || Date.now(),
+      updatedAt: Date.now(),
+    });
+    return batch.commit();
+  },
+  deleteScoutMatch(id, hasDetail) {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, 'scoutEntries', id));
+    if (hasDetail) batch.delete(doc(db, 'scoutData', id));
+    return batch.commit();
+  },
+  saveScoutPit(id, { team, event, d, prev = null }, actor) {
+    const ref = id ? doc(db, 'scoutData', id) : doc(collection(db, 'scoutData'));
+    return setDoc(ref, { kind: 'pit', team, event: event || '', d, by: prev?.by || actor.name, byUid: prev?.byUid || actor.uid, at: prev?.at || Date.now(), ...(prev ? { updatedAt: Date.now() } : {}) });
+  },
+  deleteScoutData(id) {
+    return deleteDoc(doc(db, 'scoutData', id));
+  },
+  async uploadScoutPhoto({ full, thumb, width, height }, actor) {
+    return { ...(await uploadPhoto(`scout/${itemId()}`, { full, thumb })), width, height, by: actor.name, at: Date.now() };
+  },
+  deleteScoutPhoto(photo) {
+    return deletePhotoFiles(photo);
+  },
+  // The owner's partner keys (functions/scoutFeed.js): list, make, revoke.
+  async scoutPartners(action, data = {}) {
+    return (await callable('scoutPartners')({ ...data, action })).data;
+  },
   // { order, dont, taken }: team numbers (team management).
   saveScoutPicks(patch, actor) {
     return setDoc(doc(db, 'scoutPicks', 'main'), { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });

@@ -56,7 +56,8 @@ const RobotView = lazy(loadRobotView);
 // The learning games load when Learn opens.
 const LearnView = lazy(() => import('./learn/Learn.jsx'));
 // Scouting loads when the Scout page opens.
-const ScoutView = lazy(() => import('./scout/Scout.jsx'));
+const loadScout = () => import('./scout/Scout.jsx');
+const ScoutView = lazy(loadScout);
 // 4.0's FTC tools: judge interview practice, the outreach log, the match timer.
 // A page whose code loads when it opens, and a way to fetch that code early.
 // Once it's in, the page draws at once (no Loading… flash): the code goes to
@@ -81,7 +82,7 @@ const [JudgingView, loadJudging] = early(() => import('./Judging.jsx'));
 const [OutreachView, loadOutreach] = early(() => import('./Outreach.jsx'));
 // The What's new tour fetches these before it gets there (Tour.jsx
 // prefetch), so the stop doesn't wait on the download.
-const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach };
+const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach, scout: loadScout };
 const MatchTimer = lazy(() => import('./MatchTimer.jsx'));
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
@@ -2040,6 +2041,32 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       updateScoutEntry: (id, patch) => store.updateScoutEntry(id, patch, actor).catch(fail),
       deleteScoutEntry: (id) => store.deleteScoutEntry(id).catch(fail),
       saveScoutPicks: (patch) => store.saveScoutPicks(patch, actor).catch(fail),
+      // Scout 2.0 (4.0): match details, pit scouts and their photos, a
+      // partner site's entries, and the owner's partner keys.
+      subscribeScoutData: (cb) => store.subscribeScoutData(cb, quiet('scout data')),
+      subscribeScoutImports: (cb) => store.subscribeScoutImports(cb, quiet('scout imports')),
+      createScoutMatch: (entry, detail) => store.createScoutMatch(entry, detail, actor).catch(fail),
+      updateScoutMatch: (id, patch, detail, prev) => store.updateScoutMatch(id, patch, detail, prev, actor).catch(fail),
+      deleteScoutMatch: (id, hasDetail) => store.deleteScoutMatch(id, hasDetail).catch(fail),
+      saveScoutPit: (id, data) => store.saveScoutPit(id, data, actor).catch(fail),
+      deleteScoutData: (id) => store.deleteScoutData(id).catch(fail),
+      uploadScoutPhoto: async (file) => {
+        try {
+          return await store.uploadScoutPhoto(await preparePhoto(file), actor);
+        } catch (e) {
+          fail(
+            e?.code === 'storage/unauthorized'
+              ? { message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' }
+              : e?.message
+                ? e
+                : { message: 'That photo couldn’t be read. Try another one.' },
+          );
+          return null;
+        }
+      },
+      deleteScoutPhoto: (photo) => store.deleteScoutPhoto(photo).catch((e) => console.warn('scout photo', e)),
+      // { error } when it didn't go through (shown in the Partner apps sheet).
+      scoutPartners: (action, data) => store.scoutPartners(action, data, actor).catch((e) => ({ error: e?.message || 'That didn’t go through.' })),
       // Team life (functions/life.js): the server decides and pays; these only ask.
       claimBingo: (req) => store.claimBingo(req || {}, actor),
       predict: (req) => store.predict(req, actor).catch((e) => ({ error: e?.message || 'That didn’t work.' })),
@@ -3044,6 +3071,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const weekPlanOn = four && sidebarOn.includes('tasks') && planDue(compDay, { manager: !!actor.admin, handled: planHandled });
   const page = taskView ? 'tasks' : view;
   const openPage = (id, sub = '') => {
+    // Scout 2.0 (4.0): a tab of the Scout page ('scout:match', from the tour or the pit screen).
+    if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now() });
     if (id !== 'tasks') return setView(id);
     // 4.0 phones: Tasks opens on Mine (the tour can ask for a view).
     if (four && (sub || phone)) setTasksTab(['mine', 'team', 'board'].includes(sub) ? sub : 'mine');
@@ -3090,6 +3119,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     }
     return sidebarOn.includes(page);
   };
+  const [scoutAsk, setScoutAsk] = useState(null);
   const tourNav = useRef(() => {});
   tourNav.current = (v) => {
     const { page, sub } = parseView(v);
@@ -3103,7 +3133,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       if (page === 'games') openGames();
     } else {
       if (page === 'market' && sub) setMarketShelf(sub);
-      openPage(page, page === 'tasks' ? sub : '');
+      openPage(page, page === 'tasks' || page === 'scout' ? sub : '');
     }
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
@@ -4068,7 +4098,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                       </main>
                     }
                   >
-                    <ScoutView actor={actor} settings={settings} matches={matches} api={api} rename={rename} onMakeTask={four ? makeTaskFrom : null} />
+                    <ScoutView actor={actor} settings={settings} matches={matches} api={api} rename={rename} onMakeTask={four ? makeTaskFrom : null} ask={scoutAsk} />
                   </Suspense>
                 ) : view === 'judging' ? (
                   <Suspense

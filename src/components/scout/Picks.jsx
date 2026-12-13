@@ -29,6 +29,15 @@ function scroller(el) {
   return document.scrollingElement;
 }
 
+// Scout 2.0 (4.0): about how many points a team scores a match, from the
+// scouted matches (rows without it, before 4.0, show nothing).
+const EstPts = ({ value }) =>
+  value == null ? null : (
+    <span className="sc-est mono" title="About this many points a match, from scouted matches">
+      ≈{Math.round(value)}
+    </span>
+  );
+
 export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
   const byNum = useMemo(() => new Map(rows.map((r) => [r.number, r])), [rows]);
   // What you just dropped shows at once, until the saved list catches up.
@@ -189,6 +198,7 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
                   </button>
                   <span className="sc-pick-side">
                     {(isDont || isTaken) && <span className={`sc-mark${isDont ? ' bad' : ''}`}>{isDont ? 'Don’t pick' : 'Picked'}</span>}
+                    <EstPts value={t?.est} />
                     <ScoreBadge value={t?.score} />
                   </span>
                 </div>
@@ -255,6 +265,7 @@ function AtTheTable({ order, byNum, dont, taken, isManager, api, onClose }) {
             <span className="sc-next-name">{byNum.get(next)?.name}</span>
             <span className="sc-next-meta">
               {byNum.get(next)?.rank?.rank ? <span className="mono">{rankText(byNum.get(next).rank)}</span> : null}
+              {byNum.get(next)?.est != null ? <span className="mono"> · about {Math.round(byNum.get(next).est)} points a match</span> : null}
             </span>
           </div>
         ) : (

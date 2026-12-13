@@ -1,0 +1,648 @@
+// Scout 2.0 (4.0): one team's page, and two or three teams side by side.
+// The page opens on one summary card (points per phase, how often it parks,
+// reliability, problems seen, its autos, the latest photo), then every match
+// scouted (ours and a partner's, marked), its autos with a replay, pit
+// scouts, photos and videos, and notes. Partner entries their admins marked
+// Not used are folded away and left out of every average.
+import { useEffect, useState } from 'react';
+import { Icon } from '../shell/icons.jsx';
+import TeamStats from '../TeamStats.jsx';
+import { DisplayName, Overlay } from '../common.jsx';
+import { confirmDialog, promptDialog } from '../Dialogs.jsx';
+import { relTime, useEscape } from '../../util.js';
+import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
+import { RATINGS, TEAM_NOTES_MAX, balanced, rankText, tagKind, tagLabel } from '../../../functions/shared/scout.js';
+import { estimate, startCounts } from '../../../functions/shared/scout2.js';
+import { ScoreBadge, fmt } from './parts.jsx';
+import { MatchScout } from './MatchScout.jsx';
+import { PitScout } from './PitScout.jsx';
+import { PathsView } from './AutoMap.jsx';
+
+const pct = (v) => (v == null ? '–' : `${Math.round(v)}%`);
+const num1 = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+function Badge({ look }) {
+  if (look.src !== 'partner') return null;
+  return (
+    <span className="s2-badge" title={look.scouterTeam ? `Scouted by team ${look.scouterTeam}` : undefined}>
+      from {look.partner || 'a partner'}
+      {look.by ? ` · ${look.by}` : ''}
+    </span>
+  );
+}
+
+// A match's answers as labeled numbers and chips.
+export function LookFields({ d = {} }) {
+  const nums = [
+    ['Auto Pollen', d.autoPollenHive],
+    ['Auto tips', d.autoHiveTips],
+    ['Pollen', d.teleopPollen],
+    ['Nectar', d.teleopNectar],
+    ['Tips', d.teleopHiveTips],
+  ].filter(([, v]) => v != null);
+  const chips = [
+    d.autoDidNothing ? ['Did nothing in auto', 'bad'] : null,
+    d.autoLeave ? ['Left the wall', 'good'] : null,
+    d.autoPark ? ['Parked in auto', 'good'] : null,
+    d.scoringRating ? [`Scoring: ${d.scoringRating}`, d.scoringRating === 'Weak' ? 'bad' : 'good'] : null,
+    d.doesNectar ? ['Does Nectar', 'good'] : null,
+    d.defense && d.defense !== 'None' ? [`Defense: ${d.defense}`, 'good'] : null,
+    d.endgamePark === true ? ['Parked at end', 'good'] : d.endgamePark === false ? ['Didn’t park', 'bad'] : null,
+    d.brokeDown ? ['Broke down', 'bad'] : null,
+    d.lotsOfFouls ? ['Lots of fouls', 'bad'] : null,
+  ].filter(Boolean);
+  if (!nums.length && !chips.length) return null;
+  return (
+    <div className="s2-fields">
+      {nums.length > 0 && (
+        <div className="s2-nums">
+          {nums.map(([l, v]) => (
+            <span key={l} className="s2-num">
+              <span className="muted">{l}</span> <b className="mono">{v}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {chips.length > 0 && (
+        <div className="sc-tagline">
+          {chips.map(([l, kind]) => (
+            <span key={l} className={`sc-tag ${kind}`}>
+              {l}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const ratingLine = (r) =>
+  RATINGS.filter(([id]) => r?.[id]).map(([id, label]) => (
+    <span key={id} className="sc-r">
+      <span className="sc-r-l">{label.split(' ')[0].slice(0, 4)}</span>
+      <b className="mono">{num1(r[id])}</b>
+    </span>
+  ));
+
+function Sheet({ title, onClose, children }) {
+  useEscape(onClose);
+  return (
+    <Overlay>
+      <div className="s2-sheet" role="dialog" aria-modal="true" aria-label={title}>
+        <div className="s2-sheet-top">
+          <h2>{title}</h2>
+          <button className="btn" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="s2-sheet-body">{children}</div>
+      </div>
+    </Overlay>
+  );
+}
+
+export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, schedule, rows, pitsAll }) {
+  const [notes, setNotes] = useState(team.notes || '');
+  const [made, setMade] = useState([]);
+  const [editing, setEditing] = useState(null);
+  const [editPit, setEditPit] = useState(null);
+  useEffect(() => setNotes(team.notes || ''), [team.notes]);
+  const { stats, sum } = info;
+  const used = info.looks.filter((l) => l.approved !== false);
+  const notUsed = info.looks.filter((l) => l.approved === false);
+  const photo = info.photos[0];
+  const starts = startCounts(info.paths.map((p) => p.path));
+  const problems = stats.problems.brokeDown + stats.problems.lotsOfFouls;
+  const score = balanced(sum);
+  const saveNotes = () => {
+    if (notes.trim() !== (team.notes || '').trim()) api.saveScoutNotes(team.number, notes.trim().slice(0, TEAM_NOTES_MAX));
+  };
+  const rename_ = async () => {
+    const name = await promptDialog({ title: `Name for ${team.number}`, initial: team.name || '', maxLength: 80, okLabel: 'Save' });
+    if (name != null) api.saveScoutTeam({ number: team.number, name: name.trim().slice(0, 80), nameHand: true });
+  };
+  const delLook = async (l) => {
+    if (!(await confirmDialog({ title: 'Delete this scouted match?', okLabel: 'Delete', danger: true }))) return;
+    api.deleteScoutMatch(l.id, !!l.detail);
+  };
+  const delPit = async (p) => {
+    if (!(await confirmDialog({ title: 'Delete this pit scout?', body: 'Its photos go too.', okLabel: 'Delete', danger: true }))) return;
+    for (const ph of p.d?.photos || []) api.deleteScoutPhoto(ph);
+    api.deleteScoutData(p.id);
+  };
+  const dont = (picks.dont || []).includes(team.number);
+  const toggleDont = () => api.saveScoutPicks({ dont: dont ? (picks.dont || []).filter((n) => n !== team.number) : [...(picks.dont || []), team.number] });
+
+  const lookRow = (l) => (
+    <li key={l.id} className={`sc-entry s2-look ${l.src}`}>
+      <div className="sc-entry-top">
+        <b className="mono sc-entry-match">{l.match || 'No match'}</b>
+        {l.alliance && <span className={`s2-dot ${l.alliance}`} title={l.alliance === 'red' ? 'Red' : l.alliance === 'blue' ? 'Blue' : 'Both sides'} />}
+        <span className="s2-look-est mono" title="Estimated points">
+          {estimate(l.d).total} pts
+        </span>
+        <span className="muted small">
+          {l.src === 'ours' ? <DisplayName name={l.by} /> : null}
+          {l.at ? ` · ${relTime(l.at)}` : ''}
+        </span>
+        <Badge look={l} />
+        {canEdit(l) && (
+          <span className="sc-entry-btns">
+            <button className="icon-btn" onClick={() => setEditing(l)} aria-label="Edit this match">
+              <Icon name="edit" size={16} />
+            </button>
+            <button className="icon-btn" onClick={() => delLook(l)} aria-label="Delete this match">
+              <Icon name="trash" size={16} />
+            </button>
+          </span>
+        )}
+      </div>
+      <LookFields d={l.d} />
+      {l.nums && (
+        <div className="s2-nums">
+          {['auto', 'teleop', 'endgame', 'total'].filter((k) => l.nums[k] != null).map((k) => (
+            <span key={k} className="s2-num">
+              <span className="muted">Their {k === 'teleop' ? 'TeleOp' : k}</span> <b className="mono">{num1(l.nums[k])}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {Object.keys(l.ratings || {}).length > 0 && <div className="sc-ratings">{ratingLine(l.ratings)}</div>}
+      {(l.tags || []).length > 0 && (
+        <div className="sc-tagline">
+          {l.tags.map((t) => (
+            <span key={t} className={`sc-tag ${tagKind(t)}`}>
+              {tagLabel(t)}
+            </span>
+          ))}
+        </div>
+      )}
+      {l.extra && (
+        <p className="muted small s2-extra">
+          {Object.entries(l.extra)
+            .slice(0, 12)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join(' · ')}
+        </p>
+      )}
+      {l.note && <p className="sc-entry-note">{l.note}</p>}
+      {l.note && onMakeTask && l.src === 'ours' &&
+        (made.includes(l.id) ? (
+          <p className="sc-made" role="status">
+            <Icon name="check" size={14} /> Made it a task
+          </p>
+        ) : (
+          <button
+            className="link-btn sc-make"
+            onClick={async () => {
+              const id = await onMakeTask({
+                title: `Team ${team.number}: ${l.note}`.slice(0, 120),
+                description: `From a scouting note on team ${team.number}${team.name ? ` (${team.name})` : ''}${l.match ? `, ${l.match}` : ''}: ${l.note}`,
+              });
+              if (id) setMade((m) => [...m, l.id]);
+            }}
+          >
+            <Icon name="plus" size={14} /> Make this a task
+          </button>
+        ))}
+    </li>
+  );
+
+  return (
+    <section className="sc-detail s2-team">
+      <button className="text-btn sc-back" onClick={onBack}>
+        <Icon name="left" size={16} /> All teams
+      </button>
+      <div className="sc-d-head">
+        <span className="sc-d-num mono">{team.number}</span>
+        <div className="sc-d-title">
+          <h2>{team.name || (team.number === TEAM_NUMBER ? 'Harry Trotters' : 'No name yet')}</h2>
+          <p className="muted small">
+            {team.city}
+            {team.rank?.rank ? (
+              <>
+                {team.city ? ' · ' : ''}
+                <span className="mono">{rankText(team.rank)}</span>
+              </>
+            ) : null}
+          </p>
+        </div>
+      </div>
+      <div className="sc-d-btns">
+        <button className="btn primary" onClick={onScout}>
+          <Icon name="scout" size={16} /> Scout a match
+        </button>
+        <button className="btn" onClick={onPit}>
+          <Icon name="wrench" size={16} /> Pit scout
+        </button>
+        <button className="btn" onClick={onCompare}>
+          <Icon name="swap" size={16} /> Compare
+        </button>
+        {isManager && (
+          <>
+            <button className="btn" onClick={toggleDont} aria-pressed={dont}>
+              <Icon name="ban" size={16} /> {dont ? 'Pick them again' : 'Don’t pick'}
+            </button>
+            {!team.virtual && (
+              <button className="btn" onClick={rename_}>
+                <Icon name="edit" size={16} /> Edit name
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {sourceBar}
+
+      <div className="s2-card" data-tour="scout-summary">
+        <div className="s2-card-main">
+          <div className="s2-big">
+            <span className="muted small">About</span>
+            <b className="mono">{stats.est.total == null ? '–' : Math.round(stats.est.total)}</b>
+            <span className="muted small">points a match</span>
+          </div>
+          <div className="s2-phase-bars">
+            {[
+              ['Auto', stats.est.auto, 68],
+              ['TeleOp', stats.est.teleop, 100],
+              ['Endgame', stats.est.endgame, 5],
+            ].map(([l, v, max]) => (
+              <div key={l} className="sc-bar-row">
+                <span className="sc-bar-label">{l}</span>
+                <span className="sc-bar-track" aria-hidden="true">
+                  <i style={{ width: `${v == null ? 0 : Math.min(100, (v / max) * 100)}%` }} />
+                </span>
+                <b className="mono sc-bar-n">{num1(v == null ? null : Math.round(v * 10) / 10)}</b>
+              </div>
+            ))}
+          </div>
+          <p className="muted tiny">
+            From <span className="mono">{stats.n}</span> scouted {stats.n === 1 ? 'match' : 'matches'}
+            {src !== 'all' ? (src === 'ours' ? ', ours only' : ', the partner’s only') : ''}. Leaving, parking and Hive tips count; Pollen and Nectar are counts.
+          </p>
+        </div>
+        {photo && (
+          <a className="s2-card-photo" href={photo.url} target="_blank" rel="noreferrer noopener">
+            <img src={photo.thumbUrl || photo.url} alt={`Team ${team.number}’s robot`} loading="lazy" referrerPolicy="no-referrer" />
+          </a>
+        )}
+        <dl className="s2-tiles">
+          <div>
+            <dt>Parked at end</dt>
+            <dd className="mono">{pct(stats.pct.endgamePark)}</dd>
+          </div>
+          <div>
+            <dt>Left the wall</dt>
+            <dd className="mono">{pct(stats.pct.autoLeave)}</dd>
+          </div>
+          <div>
+            <dt>Pollen a match</dt>
+            <dd className="mono">{num1(stats.avg.pollen == null ? null : Math.round(stats.avg.pollen * 10) / 10)}</dd>
+          </div>
+          <div>
+            <dt>Hive tips a match</dt>
+            <dd className="mono">{num1(stats.avg.tips == null ? null : Math.round(stats.avg.tips * 10) / 10)}</dd>
+          </div>
+          <div>
+            <dt>Does Nectar</dt>
+            <dd className="mono">{pct(stats.pct.doesNectar)}</dd>
+          </div>
+          <div>
+            <dt>Scoring</dt>
+            <dd>{stats.usual.scoringRating || '–'}</dd>
+          </div>
+          <div>
+            <dt>Reliability</dt>
+            <dd className="mono">{fmt(sum.ratings.reliability)}</dd>
+          </div>
+          <div className={problems ? 'warn' : ''}>
+            <dt>Problems seen</dt>
+            <dd className="mono">{problems}</dd>
+          </div>
+        </dl>
+        {info.paths.length > 0 && (
+          <div className="s2-card-paths">
+            <PathsView paths={info.paths} compact />
+            <p className="small">
+              <b className="mono">{info.paths.length}</b> {info.paths.length === 1 ? 'auto' : 'autos'} mapped
+              {starts[0] ? (
+                <>
+                  {' '}
+                  · starts most at <b>{starts[0].label}</b>
+                </>
+              ) : null}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="s2-ratings">
+        <div className="sc-sub-head">
+          <h2>Ratings, 1 to 5</h2>
+          <span className="s2-rating-score">
+            <ScoreBadge value={score} />
+          </span>
+        </div>
+        <div className="sc-bars">
+          {RATINGS.map(([id, label]) => {
+            const v = sum.ratings[id];
+            return (
+              <div key={id} className="sc-bar-row">
+                <span className="sc-bar-label">{label}</span>
+                <span className="sc-bar-track" aria-hidden="true">
+                  <i style={{ width: `${v == null ? 0 : (v / 5) * 100}%` }} />
+                </span>
+                <b className="mono sc-bar-n">{fmt(v)}</b>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="sc-sub-head">
+        <h2>Matches</h2>
+        <span className="muted small">
+          <span className="mono">{used.length}</span>
+        </span>
+      </div>
+      {used.length === 0 ? <p className="sc-empty">No matches scouted yet.</p> : <ul className="sc-entries">{used.map(lookRow)}</ul>}
+      {notUsed.length > 0 && (
+        <details className="s2-notused">
+          <summary className="muted small">
+            {notUsed.length} marked Not used by their site (left out of the averages)
+          </summary>
+          <ul className="sc-entries">{notUsed.map(lookRow)}</ul>
+        </details>
+      )}
+
+      <div className="sc-sub-head">
+        <h2>Autos</h2>
+        <span className="muted small">
+          <span className="mono">{info.paths.length}</span>
+        </span>
+      </div>
+      <PathsView paths={info.paths} />
+      {info.autos.length > 0 && (
+        <ul className="s2-autos">
+          {info.autos.map((a) => (
+            <li key={a.id}>
+              <b>{a.name || 'Auto'}</b> <Badge look={a} />
+              {a.note && <span className="muted small"> {a.note}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="sc-sub-head">
+        <h2>Pit</h2>
+        <span className="muted small">
+          <span className="mono">{info.pits.length}</span>
+        </span>
+      </div>
+      {info.pits.length === 0 ? (
+        <p className="sc-empty">
+          No pit scout yet.{' '}
+          <button className="link-btn" onClick={onPit}>
+            Pit scout them
+          </button>
+        </p>
+      ) : (
+        <ul className="sc-entries">
+          {info.pits.map((p) => (
+            <li key={p.id} className={`sc-entry s2-pitrow${p.approved === false ? ' notused' : ''}`}>
+              <div className="sc-entry-top">
+                <b>{p.d?.drivetrain || 'Pit scout'}</b>
+                <span className="muted small">
+                  {p.src === 'ours' ? <DisplayName name={p.by} /> : null}
+                  {p.at ? ` · ${relTime(p.at)}` : ''}
+                  {event && p.event && p.event !== event ? ` · ${p.event}` : ''}
+                </span>
+                <Badge look={p} />
+                {p.approved === false && <span className="s2-badge muted">Not used</span>}
+                {p.src === 'ours' && (isManager || canEdit({ src: 'ours', entry: { createdByUid: p.byUid, createdBy: p.by } })) && (
+                  <span className="sc-entry-btns">
+                    <button className="icon-btn" onClick={() => setEditPit(p)} aria-label="Edit this pit scout">
+                      <Icon name="edit" size={16} />
+                    </button>
+                    <button className="icon-btn" onClick={() => delPit(p)} aria-label="Delete this pit scout">
+                      <Icon name="trash" size={16} />
+                    </button>
+                  </span>
+                )}
+              </div>
+              <div className="sc-tagline">
+                {(p.d?.scoresIn || []).map((x) => (
+                  <span key={x} className="sc-tag">
+                    Scores in {x}
+                  </span>
+                ))}
+                {(p.d?.autoCapabilities || []).map((x) => (
+                  <span key={x} className={`sc-tag${x === 'None' ? ' bad' : ''}`}>
+                    Auto: {x}
+                  </span>
+                ))}
+                {p.d?.parksAtEnd != null && <span className={`sc-tag${p.d.parksAtEnd ? '' : ' bad'}`}>{p.d.parksAtEnd ? 'Parks at end' : 'Doesn’t park'}</span>}
+                {p.d?.endgameFlowers != null && <span className={`sc-tag${p.d.endgameFlowers ? '' : ' bad'}`}>{p.d.endgameFlowers ? 'Endgame Flowers' : 'No Flowers'}</span>}
+              </div>
+              {p.d?.extraNotes && <p className="sc-entry-note">{p.d.extraNotes}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {(info.photos.length > 0 || info.videos.length > 0) && (
+        <>
+          <div className="sc-sub-head">
+            <h2>Photos and videos</h2>
+          </div>
+          <div className="s2-gallery">
+            {info.photos.map((p, i) => (
+              <a key={p.url + i} href={p.url} target="_blank" rel="noreferrer noopener" className="s2-gal-item">
+                <img src={p.thumbUrl || p.url} alt={`Team ${team.number}’s robot`} loading="lazy" referrerPolicy="no-referrer" />
+                <span className="muted tiny">{p.partner ? `from ${p.partner}` : relTime(p.at)}</span>
+              </a>
+            ))}
+          </div>
+          {info.videos.length > 0 && (
+            <ul className="s2-videos">
+              {info.videos.map((v) => (
+                <li key={v.id}>
+                  <Icon name="video" size={16} />{' '}
+                  <a href={v.videoUrl} target="_blank" rel="noreferrer noopener">
+                    {v.caption || 'Video'}
+                  </a>
+                  <span className="muted small">
+                    {[v.part, v.match].filter(Boolean).join(' · ')}
+                  </span>{' '}
+                  <Badge look={v} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      <div className="sc-sub-head">
+        <h2>Notes</h2>
+      </div>
+      <textarea
+        className="input sc-notes"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        onBlur={saveNotes}
+        maxLength={TEAM_NOTES_MAX}
+        rows={3}
+        placeholder="What they build, how they drive, what to remember at alliance selection."
+        aria-label={`Notes on team ${team.number}`}
+      />
+      {team.notesBy && team.notes ? (
+        <p className="muted tiny">
+          Last edited by <DisplayName name={team.notesBy} />
+          {team.notesAt ? ` ${relTime(team.notesAt)}` : ''}
+        </p>
+      ) : null}
+      {info.notes.length > 0 && (
+        <ul className="sc-entries">
+          {info.notes.map((n) => (
+            <li key={n.id} className="sc-entry">
+              <Badge look={n} /> <span className="muted small">{n.at ? relTime(n.at) : ''}</span>
+              <p className="sc-entry-note">{n.note}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <details className="sc-season">
+        <summary>
+          <h2>Their season (FTCScout)</h2>
+        </summary>
+        <TeamStats number={team.number} api={api} eventCode={event} />
+      </details>
+
+      {editing && (
+        <Sheet title={`Edit ${editing.match || 'match'} · ${team.number}`} onClose={() => setEditing(null)}>
+          <MatchScout
+            teams={rows}
+            schedule={schedule}
+            editing
+            initial={{ team: editing.team, match: editing.match, alliance: editing.alliance, d: editing.d, ratings: editing.ratings, note: editing.note, path: editing.path }}
+            onCancel={() => setEditing(null)}
+            onSave={(v) => {
+              onUpdateMatch(editing, v);
+              setEditing(null);
+            }}
+          />
+        </Sheet>
+      )}
+      {editPit && (
+        <Sheet title={`Edit pit scout · ${team.number}`} onClose={() => setEditPit(null)}>
+          <PitScout teams={rows} pits={pitsAll} event={event} initial={editPit} api={api} onSaved={() => setEditPit(null)} onCancel={() => setEditPit(null)} />
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+// ---------- Compare ----------
+
+const SCORING = ['Weak', 'OK', 'Strong'];
+const COMPARE_ROWS = [
+  ['About points a match', (r) => r.info.stats.est.total, num1r, 'high'],
+  ['Auto points', (r) => r.info.stats.est.auto, num1r, 'high'],
+  ['TeleOp points', (r) => r.info.stats.est.teleop, num1r, 'high'],
+  ['Endgame points', (r) => r.info.stats.est.endgame, num1r, 'high'],
+  ['Pollen a match', (r) => r.info.stats.avg.pollen, num1r, 'high'],
+  ['Nectar a match', (r) => r.info.stats.avg.teleopNectar, num1r, 'high'],
+  ['Hive tips a match', (r) => r.info.stats.avg.tips, num1r, 'high'],
+  ['Left the wall', (r) => r.info.stats.pct.autoLeave, pct, 'high'],
+  ['Parked in auto', (r) => r.info.stats.pct.autoPark, pct, 'high'],
+  ['Parked at end', (r) => r.info.stats.pct.endgamePark, pct, 'high'],
+  ['Does Nectar', (r) => r.info.stats.pct.doesNectar, pct, 'high'],
+  ['Scoring', (r) => r.info.stats.usual.scoringRating, (v) => v || '–', 'high', (v) => SCORING.indexOf(v)],
+  ['Defense', (r) => r.info.stats.usual.defense, (v) => v || '–', null],
+  ['Problems seen', (r) => r.info.stats.problems.brokeDown + r.info.stats.problems.lotsOfFouls, (v) => String(v), 'low'],
+  ['Drive', (r) => r.info.pits[0]?.d?.drivetrain, (v) => v || '–', null],
+  ['Auto (pit)', (r) => (r.info.pits[0]?.d?.autoCapabilities || []).join(', '), (v) => v || '–', null],
+  ['Autos mapped', (r) => r.info.paths.length, (v) => String(v), null],
+  ['Rating, 1 to 5', (r) => r.score, (v) => fmt(v), 'high'],
+  ['Reliability', (r) => r.sum.ratings.reliability, (v) => fmt(v), 'high'],
+  ['Matches scouted', (r) => r.info.stats.n, (v) => String(v), null],
+  ['Rank here', (r) => r.rank?.rank || null, (v) => (v ? `#${v}` : '–'), 'low'],
+];
+function num1r(v) {
+  return v == null ? '–' : num1(Math.round(v * 10) / 10);
+}
+
+export function Compare({ rows, picked, onPick, onClose, onOpenTeam, sourceBar }) {
+  const teams = picked.map((n) => rows.find((r) => r.number === n)).filter(Boolean);
+  const left = rows.filter((r) => !picked.includes(r.number));
+  return (
+    <section className="sc-detail s2-compare" data-tour="scout-compare-table">
+      <button className="text-btn sc-back" onClick={onClose}>
+        <Icon name="left" size={16} /> All teams
+      </button>
+      <h2 className="s2-compare-title">Compare teams</h2>
+      {sourceBar}
+      <div className="sc-chips">
+        {teams.map((t) => (
+          <button key={t.number} className="sc-chip on" onClick={() => onPick(picked.filter((n) => n !== t.number))} aria-label={`Take ${t.number} out`}>
+            <b className="mono">{t.number}</b> <Icon name="cross" size={14} />
+          </button>
+        ))}
+        {picked.length < 3 && (
+          <label className="s2-compare-add">
+            <span className="visually-hidden">Add a team</span>
+            <select className="input" value="" onChange={(e) => e.target.value && onPick([...picked, Number(e.target.value)])}>
+              <option value="">{picked.length ? 'Add a team…' : 'Pick a team…'}</option>
+              {left.map((r) => (
+                <option key={r.number} value={r.number}>
+                  {r.number} {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      {teams.length < 2 && <p className="muted small">Pick two or three teams to see them side by side. Green is the best in a row.</p>}
+      {teams.length > 0 && (
+        <div className="s2-compare-wrap">
+          <table className="s2-compare-table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  <span className="visually-hidden">What</span>
+                </th>
+                {teams.map((t) => (
+                  <th key={t.number} scope="col">
+                    <button className="link-btn mono" onClick={() => onOpenTeam(t.number)}>
+                      {t.number}
+                    </button>
+                    <span className="s2-compare-name">{t.name}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARE_ROWS.map(([label, get, show, better, rank = (v) => v]) => {
+                const vals = teams.map(get);
+                const ranks = vals.map((v) => (v == null || v === '' || (typeof rank(v) === 'number' && rank(v) < 0) ? null : rank(v)));
+                const known = ranks.filter((v) => typeof v === 'number');
+                const best = better && teams.length > 1 && known.length > 1 ? (better === 'high' ? Math.max(...known) : Math.min(...known)) : null;
+                const unique = best != null && known.filter((v) => v === best).length < known.length;
+                return (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {vals.map((v, i) => (
+                      <td key={i} className={`mono${unique && ranks[i] === best ? ' best' : ''}`}>
+                        {show(v)}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

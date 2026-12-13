@@ -1237,7 +1237,8 @@ function SyncButton({ settings, api }) {
 }
 
 // onTimer: open the practice match timer (4.0), or null.
-export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual, onTimer = null }) {
+// onScout: open Scout on a new match (4.0), or null.
+export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual, onTimer = null, onScout = null }) {
   const now = useNow(1000);
   const isManager = !!actor.admin;
   const event = settings.compEvent || {};
@@ -1441,6 +1442,11 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
             chanceOf={chanceOf}
           />
           <LeaveCard matches={ours} settings={settings} now={now} isManager={isManager} api={api} />
+          {onScout && (
+            <button className="btn primary pm-timer" onClick={onScout} data-tour="pit-scout">
+              <Icon name="scout" size={18} /> Scout a match
+            </button>
+          )}
           {onTimer && (
             <button className="btn pm-timer" onClick={onTimer} data-tour="pit-timer">
               <Icon name="timer" size={18} /> Practice match timer

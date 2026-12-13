@@ -155,6 +155,7 @@ export default function Today({
         predictions={predictions}
         onPerson={onPerson}
         onTimer={onTimer}
+        onScout={four && onPage ? () => onPage('scout', 'match') : null}
         onUsual={() => setUsualOn(teamDay(Date.now()))}
       />
     );
