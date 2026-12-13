@@ -46,7 +46,9 @@ const reduced = () =>
   document.documentElement.dataset.motion !== 'on' &&
   !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-const frame = () => new Promise((ok) => requestAnimationFrame(() => ok()));
+// The next frame, or a tenth of a second at most (a phone saving power, or
+// too busy to draw, never leaves the tour waiting on a frame that won't come).
+const frame = () => new Promise((ok) => (requestAnimationFrame(() => ok()), setTimeout(ok, 100)));
 const within = (p, ms) => Promise.race([p, wait(ms)]);
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 // The timing log (opt-in, for a slow phone): ?tourdebug=1 once, or
@@ -385,6 +387,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
       new Promise((done) => {
         const e = eng.current;
         cancelAnimationFrame(e.raf);
+        const id = (e.tweenId = (e.tweenId || 0) + 1);
         const toHole = to.hole;
         const toCard = to.card || e.card;
         const toFill = to.fill ?? 0;
@@ -395,13 +398,19 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
         const growH = fromH != null && to.h != null && Math.abs(fromH - to.h) >= 1;
         const from = scrolls.map((s) => s.el[s.prop]);
         const finish = () => {
+          if (e.tweenId !== id) return; // another move took over, or the tour closed
+          e.tweenId++;
+          cancelAnimationFrame(e.raf);
           scrolls.forEach((s) => (s.el[s.prop] = s.to));
           paint(toHole, toCard, { fill: toFill });
           done();
         };
         if (reduced() || ms <= 0) return finish();
-        const t0 = performance.now();
+        // The clock starts at the first frame drawn, so a late first frame
+        // (React putting new words in) doesn't make it jump partway.
+        let t0 = 0;
         const step = (now) => {
+          if (!t0) t0 = now;
           const p = Math.min(1, (now - t0) / ms);
           if (p >= 1) return finish();
           const k = easeInOut(p);
@@ -410,6 +419,8 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
           e.raf = requestAnimationFrame(step);
         };
         e.raf = requestAnimationFrame(step);
+        // Ends on time even if frames stop coming.
+        setTimeout(finish, ms + 400);
       }),
     [paint],
   );
@@ -455,6 +466,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
       ending.current = true;
       run.current++;
       cancelAnimationFrame(eng.current.raf);
+      eng.current.tweenId = (eng.current.tweenId || 0) + 1;
       if (target.current) delete target.current.dataset.tourOn;
       setTries(false);
       if (reason === 'done') {
@@ -557,7 +569,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
       // The timing log: from the tap (or the tour opening) to the spotlight resting.
       const t0 = e.tapAt || performance.now();
       e.tapAt = 0;
-      const log = { n: at + 1, id: step.id, marks: [] };
+      const log = { n: at + 1, id: step.id, t0: Math.round(t0), marks: [] };
       const mark = (what, note = '') => log.marks.push([what, Math.round(performance.now() - t0), note]);
       const prev = target.current;
       const prevRect = prev?.isConnected ? prev.getBoundingClientRect() : null;
@@ -662,6 +674,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
       e.cardH = size.h;
       setIntro(false);
       setPhase('moving');
+      mark('move');
       await tween({ hole: p.hole, card: p.card, fill: 0, h: size.h }, { scrolls: glide ? p.scrolls : [] });
       if (!alive()) return;
       mark(glide ? 'glided' : 'opened');
@@ -868,6 +881,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
     return () => {
       run.current++;
       cancelAnimationFrame(e.raf);
+      e.tweenId = (e.tweenId || 0) + 1;
       if (target.current) delete target.current.dataset.tourOn;
       if (before?.isConnected) before.focus?.({ preventScroll: true });
     };
@@ -924,11 +938,6 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
           </div>
         )}
         <div ref={card} className={cardClass} role="dialog" aria-modal="true" aria-label={label} aria-describedby={step && !finished ? 'tour-text' : undefined} aria-busy={loading || undefined} tabIndex={-1}>
-          {loading && step && !finished && (
-            <span className="tour-loading" role="status">
-              Loading…
-            </span>
-          )}
           {finished ? (
             <div className="tour-body tour-finish-body">
               <div className="tour-finish-pop" aria-hidden="true">
@@ -948,9 +957,15 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
                     <i key={i} className={i === dots.at ? 'on' : i < dots.at ? 'past' : ''} />
                   ))}
                 </span>
-                <span className="tour-count">
-                  {dots.at + 1} of {dots.total}
-                </span>
+                {loading ? (
+                  <span className="tour-loading" role="status">
+                    Loading…
+                  </span>
+                ) : (
+                  <span className="tour-count">
+                    {dots.at + 1} of {dots.total}
+                  </span>
+                )}
               </div>
               <h2 className="tour-title">{step.title}</h2>
               <p className="tour-text" id="tour-text">
