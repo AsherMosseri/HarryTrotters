@@ -4,3 +4,4 @@ dist
 *.log
 functions/location.json
 shots/
+dist-mine/
