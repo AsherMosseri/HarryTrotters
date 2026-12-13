@@ -264,7 +264,8 @@ export default function ChatHome({
               </button>
             ) : (
               menu.pref !== 'hide' &&
-              !['arcade', 'lab-log'].includes(menu.key) && (
+              !['arcade', 'lab-log'].includes(menu.key) &&
+              !menu.conv.announce && (
                 <button
                   type="button"
                   className="more-row"
@@ -278,18 +279,21 @@ export default function ChatHome({
                 </button>
               )
             )}
-            <button
-              type="button"
-              className="more-row"
-              onClick={() => {
-                setPref(menu.key, menu.pref === 'hide' ? '' : 'hide');
-                closeMenu();
-              }}
-            >
-              <Icon name={menu.pref === 'hide' ? 'eye' : 'eyeOff'} size={20} />
-              <span className="grow">{menu.pref === 'hide' ? 'Show in the list' : 'Hide'}</span>
-              {menu.pref !== 'hide' && <span className="muted small">A mention still shows</span>}
-            </button>
+            {/* Announcements always stay at the top (chatList.js), so they can't be hidden. */}
+            {(!menu.conv.announce || menu.pref === 'hide') && (
+              <button
+                type="button"
+                className="more-row"
+                onClick={() => {
+                  setPref(menu.key, menu.pref === 'hide' ? '' : 'hide');
+                  closeMenu();
+                }}
+              >
+                <Icon name={menu.pref === 'hide' ? 'eye' : 'eyeOff'} size={20} />
+                <span className="grow">{menu.pref === 'hide' ? 'Show in the list' : 'Hide'}</span>
+                {menu.pref !== 'hide' && <span className="muted small">A mention still shows</span>}
+              </button>
+            )}
             {onChannelSettings && menu.conv.kind !== 'dm' && (
               <button
                 type="button"

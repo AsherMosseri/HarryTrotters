@@ -145,4 +145,20 @@ eq(runs([]), [], 'no messages');
 eq(runs([m('Sam', 1)]), ['FL'], 'one message is a whole group');
 eq(C.bubbleRuns(null), [], 'not a list');
 
+// Announcement channels always lead the list: above mentions and unread, never quiet, folded or hidden.
+{
+  const ann = ch('announcements', 0, { announce: true });
+  const convs2 = [ch('general', 1), ann, dm('dm:x', NOW - MIN)];
+  const old = { announcements: { at: NOW - 30 * DAY }, general: { at: NOW } };
+  let A = C.chatList(convs2, { last: old, unread: { general: { count: 5, pings: 2 }, 'dm:x': { count: 1, pings: 0 } }, now: NOW });
+  eq(keys(A.main), ['announcements', 'general', 'dm:x'], 'announcements first, above a mention and unread');
+  eq(A.quiet, [], 'an old announcements channel is never quiet');
+  A = C.chatList(convs2, { last: old, prefs: { announcements: 'hide' }, now: NOW });
+  eq(keys(A.main)[0], 'announcements', 'hiding it (an old choice) still keeps it on top');
+  A = C.chatList(convs2, { last: old, prefs: { announcements: 'fold' }, now: NOW });
+  eq(keys(A.main)[0], 'announcements', 'folding it still keeps it on top');
+  A = C.chatList([dm('dm:y', NOW), { key: 'dm:z', kind: 'dm', announce: true, lastAt: NOW - DAY }], { now: NOW });
+  eq(keys(A.main), ['dm:y', 'dm:z'], 'only channels are pinned');
+}
+
 done();

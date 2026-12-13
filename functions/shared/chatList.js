@@ -31,7 +31,8 @@ export const prefOf = (prefs, key) => (prefs && typeof prefs === 'object' && LIS
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 
 // One row per conversation, sorted and split:
-//   main    someone mentioned you, then unread, then the most recent first
+//   main    announcement channels (always first, never folded or hidden), then
+//           someone mentioned you, then unread, then the most recent first
 //   arcade  #arcade, always one folded row ("games and casino · 12 new")
 //   labLog  #lab-log, a bot row that never counts as unread
 //   quiet   folded under "Quiet channels": channels you folded, and channels
@@ -61,9 +62,12 @@ export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now =
   // Unread that you'd want to see: muted conversations only for a mention.
   const loud = (r) => r.pings > 0 || (r.count > 0 && !r.muted);
   const tier = (r) => (r.pings > 0 ? 0 : loud(r) ? 1 : 2);
-  const byTier = (a, b) => tier(a) - tier(b) || b.at - a.at || a.order - b.order || a.i - b.i;
+  // Announcement channels always lead the list, whatever is unread.
+  const pin = (r) => (r.conv.announce && r.conv.kind !== 'dm' ? 0 : 1);
+  const byTier = (a, b) => pin(a) - pin(b) || tier(a) - tier(b) || b.at - a.at || a.order - b.order || a.i - b.i;
   for (const r of rows) {
-    if (r.pings > 0) out.main.push(r);
+    if (r.conv.announce && r.conv.kind !== 'dm') out.main.push(r);
+    else if (r.pings > 0) out.main.push(r);
     else if (r.pref === 'hide') out.hidden.push(r);
     else if (r.key === ARCADE && r.conv.kind !== 'dm') out.arcade = r;
     else if (r.key === LAB_LOG && r.conv.kind !== 'dm') out.labLog = r;

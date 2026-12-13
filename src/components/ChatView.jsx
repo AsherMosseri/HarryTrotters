@@ -111,6 +111,16 @@ function ConvButton({ conv, active, unread, onClick, onSettings, actor }) {
   );
 }
 
+// Under a message's name: for a one-on-one chat, whether they're on now and
+// their subteams (a count of "2 people" says nothing there); for a group, how
+// many are in it.
+function dmLine(conv, me, people) {
+  const others = conv.people.filter((n) => n !== me);
+  if (others.length !== 1) return `${conv.people.length} people`;
+  const info = people?.infoOf(others[0]);
+  return [people?.isOnline(others[0]) && 'Active now', ...(info?.subteams || [])].filter(Boolean).join(' · ');
+}
+
 export default function ChatView({
   convs,
   current,
@@ -940,7 +950,7 @@ export default function ChatView({
               <span className="muted small chat-topic">
                 {conv.kind === 'dm'
                   ? conv.mine
-                    ? `${conv.people.length} people`
+                    ? dmLine(conv, actor.name, people)
                     : 'Viewing as team management'
                   : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Only team management posts here' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
               </span>
