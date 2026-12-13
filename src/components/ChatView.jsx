@@ -954,7 +954,7 @@ export default function ChatView({
                   ? conv.mine
                     ? dmLine(conv, actor.name, people)
                     : 'Viewing as team management'
-                  : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Only team management posts here' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
+                  : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Team management only' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
               </span>
             </div>
             {feat('search') && (

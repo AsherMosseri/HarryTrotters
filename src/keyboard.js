@@ -95,8 +95,12 @@ export function installKeyboardFit() {
   // hide their overflow to show a field, and leaves them that way. Put them back.
   const home = () => {
     if (window.scrollY || root.scrollTop || document.body.scrollTop) window.scrollTo(0, 0);
-    const app = document.getElementById('root');
-    if (app && app.scrollTop && getComputedStyle(app).overflowY === 'hidden') app.scrollTop = 0;
+    // #root, and the app's own frame: in chat (.app.chat-mode) its scroll box
+    // hides its overflow, and iOS scrolling it to show the message box left
+    // the conversation's header cut off at the top after the keyboard closed.
+    for (const box of [document.getElementById('root'), ...document.querySelectorAll('.app, .app-scroll, .shell-main')]) {
+      if (box && box.scrollTop && getComputedStyle(box).overflowY === 'hidden') box.scrollTop = 0;
+    }
   };
 
   // A search box has a list under it that you came to look at. Pop-ups that
