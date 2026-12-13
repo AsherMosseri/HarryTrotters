@@ -22,7 +22,7 @@ import {
   todaysCompetition,
   withCompetition,
 } from '../functions/shared/competitions.js';
-import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf, leaveEstimate, leaveMins, eventMatchOf, searchEventMatches } from '../functions/shared/matches.js';
+import { competitionOn, competitionOnFor, queueAlertsDue, withDelay, delayOf, delayWords, nextMatch, alreadyAlerted, scheduledTime, behindBy, onFieldOf, leaveEstimate, leaveMins, eventMatchOf, searchEventMatches, eventZone, zoneDay, zoneHhmm, typedMatch, TEAM_TZ } from '../functions/shared/matches.js';
 import { teamDay } from '../functions/shared/coins.js';
 import { packOn, PACKS } from '../src/adPacks.js';
 
@@ -296,6 +296,40 @@ eq(kindFromName('Robot Expo'), '', 'unknown: no kind');
   eq(searchEventMatches(list, 'q1', names).length, 3, 'search: a match label');
   eq(searchEventMatches(list, 'Q15', names).map((x) => x.label), ['Q15'], 'search: one match');
   eq(searchEventMatches(list, 'zzz', names).length, 0, 'search: nothing found');
+}
+
+// ---------- typed times in the event's zone ----------
+{
+  // Houston is on Central time: 10:30 typed from the printed schedule is 10:30 there.
+  const houston = { compEvent: { code: 'USTXHOQ', tz: 'America/Chicago' } };
+  eq(eventZone(houston), 'America/Chicago', 'zone: the event\'s zone from FTC Events');
+  eq(eventZone({ compEvent: { tz: 'Central Standard Time' } }), 'America/Chicago', 'zone: a Windows zone name');
+  eq(eventZone({ compEvent: { code: 'X' } }), TEAM_TZ, 'zone: no zone yet, the team\'s');
+  eq(eventZone({ compEvent: { tz: 'Not/AZone' } }, 'America/Denver'), 'America/Denver', 'zone: a bad name falls back');
+  eq(eventZone(null, 'Europe/London'), 'Europe/London', 'zone: no settings, the fallback');
+  const tz = eventZone(houston);
+  const m = typedMatch({ event: 'USTXHOQ', number: '14', date: '2027-02-06', time: '10:30', tz });
+  eq(new Date(m.time).toISOString(), '2027-02-06T16:30:00.000Z', 'typed: 10:30 Central is 16:30 UTC');
+  eq(zoneHhmm(m.time, tz), '10:30', 'typed: the form shows what was typed');
+  eq(zoneHhmm(m.time, TEAM_TZ), '11:30', 'typed: the same moment on New York\'s clock');
+  eq(zoneDay(m.time, tz), '2027-02-06', 'typed: the day in the event\'s zone');
+  const ny = typedMatch({ event: 'X', number: 3, date: '2027-02-06', time: '10:30' });
+  eq(new Date(ny.time).toISOString(), '2027-02-06T15:30:00.000Z', 'typed: no zone given, the team\'s (as before)');
+  // Late evening in Los Angeles is already the next day in New York.
+  const late = Date.parse('2027-02-07T05:30:00Z');
+  eq([zoneDay(late, 'America/Los_Angeles'), zoneDay(late, TEAM_TZ)], ['2027-02-06', '2027-02-07'], 'typed: the date follows the zone');
+  eq(zoneHhmm(0, tz), '', 'typed: no time, empty form');
+  // A typed end of matches keeps the zone it was typed in.
+  const base = Date.parse('2027-02-06T16:00:00Z');
+  const today = teamDay(base);
+  const ours = [{ id: 'x-q8', event: 'USTXHOQ', label: 'Q8', level: 'qual', number: 8, time: base }];
+  const withEnd = (qualsEnd) => ({ ...houston, compLeave: { qualsEnd } });
+  const a = leaveEstimate({ matches: ours, settings: withEnd({ day: today, time: '15:30', tz: 'America/Chicago' }), today });
+  eq(new Date(a.qualsEnd).toISOString(), '2027-02-06T21:30:00.000Z', 'leave: typed end in its own zone');
+  const b = leaveEstimate({ matches: ours, settings: withEnd({ day: today, time: '15:30' }), today });
+  eq(new Date(b.qualsEnd).toISOString(), '2027-02-06T21:30:00.000Z', 'leave: an older typed end uses the event\'s zone');
+  const c = leaveEstimate({ matches: ours, settings: { compEvent: { code: 'USTXHOQ' }, compLeave: { qualsEnd: { day: today, time: '15:30' } } }, today, tz: 'America/Chicago' });
+  eq(new Date(c.qualsEnd).toISOString(), '2027-02-06T21:30:00.000Z', 'leave: the zone the screen passes in');
 }
 
 console.log(`\n${passes} passed, ${failures} failed`);

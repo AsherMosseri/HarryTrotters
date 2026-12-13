@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -16,6 +16,9 @@ import {
   MATCH_WINDOW,
   QUEUE_LEAD,
   TEAM_TZ,
+  eventZone,
+  zoneDay,
+  zoneHhmm,
   eventMatches,
   matchToScore,
   nextMatch,
@@ -51,7 +54,30 @@ import { Explain, PartsTable, Record, Tips, WinBar } from '../Forecast.jsx';
 // come from the offline cache and writes go through when the Wi-Fi is back.
 
 const first = (name = '') => name.split(' ')[0];
-const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+// Times on the pit screen are in the event's zone (eventZone): the one FTC
+// Events gave for it, else this device's. Typed times are read in the same
+// zone, so the form and the list always agree.
+const ZoneContext = createContext(undefined);
+function deviceZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || TEAM_TZ;
+  } catch {
+    return TEAM_TZ;
+  }
+}
+const clockIn = (ms, tz) => {
+  try {
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tz });
+  } catch {
+    return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+};
+const useZone = () => useContext(ZoneContext) || deviceZone();
+// 9:30 AM in the event's zone.
+function useClock() {
+  const tz = useZone();
+  return useCallback((ms) => clockIn(ms, tz), [tz]);
+}
 // 7:05, 1:02:09
 function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -60,9 +86,6 @@ function countdown(ms) {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
-// "HH:MM" on the team's clock, for the edit form.
-const hhmm = (ms) =>
-  ms ? new Intl.DateTimeFormat('en-GB', { timeZone: TEAM_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms) : '';
 
 function useNow(every = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -89,6 +112,7 @@ function Alliance({ color, big }) {
 
 // ---------- The queue countdown and the "before queueing" checklist (D2) ----------
 function QueueCard({ list, next, lead, now, actor, api, onAddList }) {
+  const clock = useClock();
   const hand = list?.queue || null;
   const key = roundKey(next, hand);
   const at = queueTime(next, lead, hand);
@@ -179,6 +203,7 @@ const PERIODS = [
   ['endgame', 'Endgame'],
 ];
 function ScorePad({ matches, now, driveTeam, api }) {
+  const clock = useClock();
   const sorted = sortMatches(matches).filter((m) => m.time);
   const started = sorted.filter((m) => m.time <= now);
   const suggested = matchToScore(matches, now) || started.at(-1) || nextMatch(matches, now);
@@ -334,6 +359,7 @@ function ScorePad({ matches, now, driveTeam, api }) {
 // later by it, for everyone, until it's changed or the day ends.
 const HOW = { schedule: 'From the FTC Events schedule.', ours: 'From our schedule.', estimate: 'Estimated from our matches.' };
 function DelayForm({ delay, field, matches, settings, api, onDone }) {
+  const tz = useZone();
   const [mode, setMode] = useState('field');
   const [n, setN] = useState(field ? String(field + 1) : '');
   const [typed, setTyped] = useState(null); // a scheduled time typed over the one found
@@ -342,7 +368,7 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
   const now = useNow(15000);
   const num = (v) => v.replace(/\D/g, '').slice(0, 3);
   const found = scheduledTime(n, matches, settings);
-  const sched = typed ? zonedMs(`${teamDay(now)}T${typed}`) : found?.time || null;
+  const sched = typed ? zonedMs(`${zoneDay(now, tz)}T${typed}`, tz) : found?.time || null;
   const fieldMins = sched ? behindBy(sched, now) : 0;
   const handMins = Math.min(MAX_DELAY, (parseInt(h, 10) || 0) * 60 + (parseInt(m, 10) || 0));
   const save = (e) => {
@@ -386,7 +412,7 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
             <div className="pm-onfield-sched">
               <label className="mf-field small">
                 <span>Q{parseInt(n, 10)} was scheduled for</span>
-                <input className="input mono" type="time" value={typed ?? (found ? hhmm(found.time) : '')} onChange={(e) => setTyped(e.target.value || null)} />
+                <input className="input mono" type="time" value={typed ?? (found ? zoneHhmm(found.time, tz) : '')} onChange={(e) => setTyped(e.target.value || null)} />
               </label>
               <p className="muted small">
                 {typed ? 'Typed in.' : found ? HOW[found.how] : 'Not on our schedule. Pull from FTC Events, or type when it was scheduled.'}
@@ -498,6 +524,7 @@ function RankLine({ rank, played = false }) {
 }
 
 function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, statsWhy, onEdit, onTeam, onClose }) {
+  const clock = useClock();
   const sides = sidesOf(match, eventMatch);
   const score = eventMatch?.score || match.score || null;
   const pred = predFor(sides);
@@ -557,6 +584,7 @@ function MatchSheet({ match, eventMatch, teamInfo, isManager, ranksAt, predFor, 
 }
 
 function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled, index, lastAsk, predFor, isManager, api, onTeam, onClose }) {
+  const clock = useClock();
   const [busy, setBusy] = useState({ on: false, text: '' });
   const getAll = async () => {
     setBusy({ on: true, text: '' });
@@ -726,11 +754,12 @@ function TeamSheet({ number, info, api, eventCode, onHere, onClose }) {
 // Everyone sees the estimate; team management changes the minutes each part
 // takes, whether we're in the playoffs, and when the matches end.
 const ENDS = { schedule: 'the event’s last match (FTC Events)', ours: 'our last match', typed: 'typed in' };
-const about = (ms) => clock(Math.round(ms / (5 * 60000)) * 5 * 60000);
 function LeaveCard({ matches, settings, now, isManager, api }) {
+  const clock = useClock();
+  const about = (ms) => clock(Math.round(ms / (5 * 60000)) * 5 * 60000);
   const [editing, setEditing] = useState(false);
   const today = teamDay(now);
-  const est = leaveEstimate({ matches, settings, today });
+  const est = leaveEstimate({ matches, settings, today, tz: useZone() });
   return (
     <section className="today-sec pit-sec pm-leave">
       <div className="sec-head">
@@ -783,13 +812,14 @@ function LeaveCard({ matches, settings, now, isManager, api }) {
   );
 }
 function LeaveForm({ settings, today, api, onDone }) {
+  const tz = useZone();
   const leave = settings.compLeave || {};
   const [mins, setMins] = useState(() => Object.fromEntries(LEAVE_STEPS.map(([id]) => [id, String(leaveMins(settings, id))])));
   const [playoffs, setPlayoffs] = useState(leave.inPlayoffs === 'yes' || leave.inPlayoffs === 'no' ? leave.inPlayoffs : 'auto');
   const [end, setEnd] = useState(leave.qualsEnd?.day === today ? leave.qualsEnd.time || '' : '');
   const save = (e) => {
     e.preventDefault();
-    const next = { inPlayoffs: playoffs, qualsEnd: end ? { day: today, time: end } : null };
+    const next = { inPlayoffs: playoffs, qualsEnd: end ? { day: today, time: end, tz } : null };
     for (const [id, , def] of LEAVE_STEPS) {
       const v = parseInt(mins[id], 10);
       next[id] = Number.isFinite(v) && v >= 0 ? Math.min(600, v) : def;
@@ -842,10 +872,11 @@ function LeaveForm({ settings, today, api, onDone }) {
 
 // ---------- The team's matches ----------
 function MatchForm({ match, event, onSave, onDelete, onCancel }) {
+  const tz = useZone();
   const [f, setF] = useState(() => ({
     level: match?.level || 'qual',
     number: match ? String(match.level === 'playoff' ? Math.floor(match.number / 10) || match.number : match.number) : '',
-    time: hhmm(match?.was || match?.time),
+    time: zoneHhmm(match?.was || match?.time, tz),
     alliance: match?.alliance || '',
     partners: (match?.partners || []).join(', '),
     opponents: (match?.opponents || []).join(', '),
@@ -856,11 +887,11 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
     if (!match) num.current?.focus();
   }, [match]);
   const set = (p) => setF((x) => ({ ...x, ...p }));
-  const day = match?.time ? teamDay(match.was || match.time) : teamDay(Date.now());
+  const day = zoneDay(match?.time ? match.was || match.time : Date.now(), tz);
   const submit = (e) => {
     e.preventDefault();
     if (!(parseInt(f.number, 10) > 0)) return;
-    const m = typedMatch({ event: event || match?.event, ...f, date: day });
+    const m = typedMatch({ event: event || match?.event, ...f, date: day, tz });
     onSave(m, match?.id);
     if (!match) {
       // Ready for the next one: same alliance cleared, number one up.
@@ -936,6 +967,7 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
 }
 
 function Schedule({ matches, next, now, isManager, event, delay, field, settings, api, onSync, onOpen, onEvent, chanceOf }) {
+  const clock = useClock();
   const [editing, setEditing] = useState(null); // 'new', 'delay' or a match id
   const sorted = sortMatches(matches);
   const Row = 'button';
@@ -1062,7 +1094,7 @@ function Setup({ settings, comp, roster, api }) {
   const lead = Number(settings.queueLead) || QUEUE_LEAD;
   const saveEvent = () => {
     const c = code.trim().toUpperCase();
-    if (c !== (event.code || '') || name.trim() !== (event.name || '')) api.saveSettings({ compEvent: { ...event, code: c, name: name.trim() } });
+    if (c !== (event.code || '') || name.trim() !== (event.name || '')) api.saveSettings({ compEvent: { ...event, code: c, name: name.trim(), tz: c === (event.code || '') ? event.tz || '' : '' } });
   };
   const setRole = (key, who) => {
     const next = { coach: team.coach || '', drivers: [...(team.drivers || ['', ''])], human: team.human || '', media: team.media || '' };
@@ -1162,6 +1194,7 @@ function Setup({ settings, comp, roster, api }) {
 
 // Pull the schedule from FTC Events (team management).
 function SyncButton({ settings, api }) {
+  const clock = useClock();
   const [state, setState] = useState({ busy: false, text: '', tone: '' });
   const code = settings.compEvent?.code || '';
   const run = async () => {
@@ -1208,6 +1241,8 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   const now = useNow(1000);
   const isManager = !!actor.admin;
   const event = settings.compEvent || {};
+  const zone = eventZone(settings, deviceZone());
+  const clock = (ms) => clockIn(ms, zone);
   const lead = Number(settings.queueLead) || QUEUE_LEAD;
   const list = useMemo(() => checklists.find(isQueueChecklist) || null, [checklists]);
   // This event's matches (all of them while no event is picked).
@@ -1274,6 +1309,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
   };
 
   return (
+    <ZoneContext.Provider value={zone}>
     <main className="content today pit-mode">
       <header className={`pit pm-band${next?.alliance ? ` ${next.alliance}` : ''}`}>
         <div className="pit-main">
@@ -1460,5 +1496,6 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
         />
       )}
     </main>
+    </ZoneContext.Provider>
   );
 }

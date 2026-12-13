@@ -254,7 +254,7 @@ function PullBar({ settings, isManager, event, api, hasTeams }) {
   useEffect(() => setCode(event), [event]);
   const saveCode = () => {
     const c = code.trim().toUpperCase();
-    if (c !== event) api.saveSettings({ compEvent: { ...(settings.compEvent || {}), code: c } });
+    if (c !== event) api.saveSettings({ compEvent: { ...(settings.compEvent || {}), code: c, tz: '' } });
   };
   const run = async (only) => {
     if (!event) return setState({ busy: '', text: 'Type the event code first.', tone: 'warn' });

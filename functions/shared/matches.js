@@ -76,6 +76,35 @@ export function zonedMs(local, tz = TEAM_TZ) {
   return t;
 }
 
+// Can this runtime use the zone name? (A typo or an old name would throw.)
+function zoneOk(tz) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The zone an event's times are in: the one FTC Events gave for it (saved on
+// settings.compEvent.tz by a pull), else the fallback. Times typed at the
+// event (from the printed schedule) are read in it, and the pit screen shows
+// times in it, so the form and the list always agree.
+export function eventZone(settings, fallback = TEAM_TZ) {
+  const raw = String(settings?.compEvent?.tz || '').trim();
+  const tz = WINDOWS_TZ[raw] || raw;
+  return tz && zoneOk(tz) ? tz : fallback;
+}
+
+// The date ("2026-11-14") and the 24-hour clock ("09:30") of a moment in a zone.
+export function zoneDay(ms, tz = TEAM_TZ) {
+  return new Date(ms).toLocaleDateString('en-CA', { timeZone: zoneOk(tz) ? tz : TEAM_TZ });
+}
+export function zoneHhmm(ms, tz = TEAM_TZ) {
+  if (!ms) return '';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zoneOk(tz) ? tz : TEAM_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+}
+
 const levelOf = (s) => (/^qual/i.test(s || '') ? 'qual' : 'playoff');
 const allianceOf = (station) => (/^red/i.test(station || '') ? 'red' : /^blue/i.test(station || '') ? 'blue' : '');
 
@@ -233,7 +262,8 @@ export function teamNumbers(text, max = 3) {
 }
 
 // The fast form at the event → a match doc (same id an FTC Events pull gives it).
-export function typedMatch({ event, level = 'qual', number, date, time, alliance, partners, opponents }) {
+// date and time are read in tz (the event's zone, see eventZone).
+export function typedMatch({ event, level = 'qual', number, date, time, alliance, partners, opponents, tz = TEAM_TZ }) {
   const n = Math.max(1, Math.min(999, parseInt(number, 10) || 0));
   const label = matchLabel(level, n);
   return {
@@ -242,7 +272,7 @@ export function typedMatch({ event, level = 'qual', number, date, time, alliance
     label,
     level,
     number: level === 'playoff' ? n * 10 + 1 : n,
-    time: date && time ? zonedMs(`${date}T${time}`) : null,
+    time: date && time ? zonedMs(`${date}T${time}`, tz) : null,
     alliance: alliance === 'red' || alliance === 'blue' ? alliance : '',
     partners: teamNumbers(partners, 3),
     opponents: teamNumbers(opponents, 4),
@@ -408,7 +438,7 @@ export const leaveMins = (settings, id) => {
   const def = LEAVE_STEPS.find((x) => x[0] === id)?.[2] || 0;
   return Number.isFinite(v) && v >= 0 ? Math.min(600, v) : def;
 };
-export function leaveEstimate({ matches, settings = {}, today }) {
+export function leaveEstimate({ matches, settings = {}, today, tz }) {
   const code = settings.compEvent?.code;
   const leave = settings.compLeave || {};
   const delay = delayOf(settings, today) * 60000;
@@ -416,7 +446,9 @@ export function leaveEstimate({ matches, settings = {}, today }) {
   // Where the qualification matches end.
   let start = null;
   let how = '';
-  const typed = leave.qualsEnd?.day === today && /^\d\d:\d\d$/.test(leave.qualsEnd?.time || '') ? zonedMs(`${today}T${leave.qualsEnd.time}`) : null;
+  // A typed end time is read in the zone it was typed in (saved with it), else the event's.
+  const endTz = leave.qualsEnd?.tz || tz || eventZone(settings);
+  const typed = leave.qualsEnd?.day === today && /^\d\d:\d\d$/.test(leave.qualsEnd?.time || '') ? zonedMs(`${today}T${leave.qualsEnd.time}`, endTz) : null;
   const sch = settings.compSchedule;
   const fromSchedule = sch?.times && (!code || !sch.event || sch.event === code) ? Math.max(0, ...Object.values(sch.times).map(Number).filter((t) => t > 0)) : 0;
   const ours = mine.filter((m) => m.level === 'qual' && (m.was || m.time)).map((m) => m.was || m.time);
