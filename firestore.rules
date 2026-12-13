@@ -85,8 +85,9 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if isManager();
     }
-    // settings/names (renames) is readable before joining so the join screen shows current names.
-    // Only the renamePerson function writes it (it refuses manager names and names already taken).
+    // settings/names (renames): only the renamePerson function writes it (it refuses manager
+    // names and names already taken). settings/managers (team management): the server's.
+    // Neither is readable before joining (the sign-in names come from signInNames).
     match /settings/{id} {
       function validShutdown(d) {
         return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
@@ -94,10 +95,10 @@ service cloud.firestore {
           && d.get('question', '') is string && d.get('question', '').size() <= 300
           && d.get('people', []) is list && d.get('people', []).size() <= 100;
       }
-      allow read: if isMember() || (id == 'names' && signedIn());
+      allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
       // (the Parts Empire board, through the empireBoard function) and settings/names are written by the server only.
-      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names']);
+      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers']);
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])

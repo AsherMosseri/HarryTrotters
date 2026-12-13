@@ -21,7 +21,7 @@
 
 import { teamDay } from './coins.js';
 import { addDay } from './streaks.js';
-import { isManagerName, nameKey, sameName } from './team.js';
+import { MANAGER_NAMES, isManagerName, nameKey, sameName } from './team.js';
 
 export const INACTIVE_DAYS = 21;
 export const MODES = ['inactive', 'active'];
@@ -57,10 +57,11 @@ const longAgo = (day, today) => addDay(day, INACTIVE_DAYS) <= today;
 //   lastAt  their last time at the lab (ms), 0 for never.
 // shifts: everyone's (or theirs) under current names; joinedAt: when they
 // joined (ms, 0 unknown); override: overrideOf()'s answer.
-export function activityOf(name, { shifts = [], joinedAt = 0, override = null, now = Date.now() } = {}) {
+// managers: team management now (shared/roster.js managersFrom).
+export function activityOf(name, { shifts = [], joinedAt = 0, override = null, now = Date.now(), managers = MANAGER_NAMES } = {}) {
   const lastAt = lastLabAt(name, shifts, now);
   const base = { inactive: false, why: '', kept: false, lastAt, override: override?.mode || '' };
-  if (isManagerName(name)) return base;
+  if (isManagerName(name, managers)) return base;
   if (override?.mode === 'active') return { ...base, kept: true };
   if (override?.mode === 'inactive') {
     const at = Number(override.at) || 0;
@@ -93,7 +94,7 @@ export function joinedByName(people = [], roles = [], rename = (n) => n) {
 
 // Everyone at once: Map name → activityOf(). shifts' people can be under old
 // names; they're renamed here.
-export function teamActivity(names, { shifts = [], people = [], roles = [], overrides = null, rename = (n) => n, now = Date.now() } = {}) {
+export function teamActivity(names, { shifts = [], people = [], roles = [], overrides = null, rename = (n) => n, now = Date.now(), managers = MANAGER_NAMES } = {}) {
   const named = shifts.map((s) => (s?.person && rename(s.person) !== s.person ? { ...s, person: rename(s.person) } : s));
   const byPerson = new Map();
   for (const s of named) if (s?.person) byPerson.set(s.person, [...(byPerson.get(s.person) || []), s]);
@@ -101,7 +102,7 @@ export function teamActivity(names, { shifts = [], people = [], roles = [], over
   return new Map(
     names.map((name) => [
       name,
-      activityOf(name, { shifts: byPerson.get(name) || [], joinedAt: joined.get(name) || 0, override: overrideOf(name, overrides, rename), now }),
+      activityOf(name, { shifts: byPerson.get(name) || [], joinedAt: joined.get(name) || 0, override: overrideOf(name, overrides, rename), now, managers }),
     ]),
   );
 }

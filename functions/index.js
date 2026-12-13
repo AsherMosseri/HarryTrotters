@@ -47,7 +47,8 @@ import { CODE_BANKS } from './banks/data.js';
 import * as fun from './shared/funGames.js';
 import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
-import { MANAGER_NAMES, OWNER, PASSWORD_MIN, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { OWNER, PASSWORD_MIN, RENAMED, ROSTER, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
+import { managersFrom } from './shared/roster.js';
 import {
   TEAM_NUMBER,
   alreadyAlerted,
@@ -124,8 +125,6 @@ const TIME_ZONE = 'America/New_York';
 // Firestore's quizBanks, with the code's copy as the fallback until step 2
 // (functions/banks/data.js). One cache per instance.
 const quizBanks = bankStore(db, { fallback: CODE_BANKS, log: (msg, info) => logger.info(msg, info) });
-// Same as RENAMED in src/config.js (old spellings mapped to the right name).
-const RENAMED = { 'Matthew Kuhle': 'Matthew Kuehl' };
 
 // Same as personId in src/data/diff.js: the inbox doc id for a name.
 const personId = (name) =>
@@ -145,6 +144,16 @@ async function renamer() {
   // Every name someone has gone by (their current one first).
   rename.aliases = (name) => [name, ...Object.keys(all).filter((k) => k !== name && rename(k) === name)];
   return rename;
+}
+
+// Team management (shared/roster.js): the owner and settings/managers' names
+// (the code's list until that doc exists). Read again after 30 seconds.
+let managersCache = { at: 0, list: null };
+async function teamManagers() {
+  if (managersCache.list && Date.now() - managersCache.at < 30000) return managersCache.list;
+  const snap = await db.doc('settings/managers').get();
+  managersCache = { at: Date.now(), list: managersFrom(snap.exists ? snap.data() : null) };
+  return managersCache.list;
 }
 
 // Same as REQUESTS_TO in src/config.js: who feature requests go to (the
@@ -459,6 +468,7 @@ async function inactiveNames(rename, names, peopleDocs = null) {
     db.doc('settings/team').get(),
   ]);
   const activity = teamActivity(names, {
+    managers: await teamManagers(),
     shifts: shifts.docs.map((d) => d.data()),
     people: people.map((d) => d.data()),
     roles: roles.docs.map((d) => d.data()),
@@ -506,7 +516,7 @@ export const onShiftRequest = onDocumentWritten('shiftRequests/{id}', async (eve
   const person = rename(r.person || '');
   const when = `${formatDate(nyDay(r.start))} · ${clock(r.start)}–${clock(r.end)}`;
   if (!before) {
-    const managers = new Set(MANAGER_NAMES.map(rename));
+    const managers = new Set((await teamManagers()).map(rename));
     managers.delete(person);
     await notify(
       [...managers].map((to) => ({
@@ -912,13 +922,13 @@ export const onRename = onDocumentWritten('settings/names', async (event) => {
 
 // Renaming someone on the Roster (functions/renames.js): team management
 // only, never onto a manager's name or anyone else's; onRename above follows.
-export const { renamePerson } = renameFunctions({ db, renamer, personId, builtins: RENAMED });
+export const { renamePerson } = renameFunctions({ db, renamer, personId, builtins: RENAMED, managers: teamManagers });
 
 // ---------- accounts: everyone signs in with their own password ----------
 // accounts/{personId}: { name, salt, hash, setAt, lastSignIn, fails, lockedUntil }
 // (phones can't read or write it). A device counts as signed in once this
 // writes its members/{uid} doc with via: 'password'; the rules only let
-// those devices in, and only this sets who's team management (MANAGER_NAMES).
+// those devices in, and only this sets who's team management (teamManagers).
 // A name new to the team (shared/team.js onTeam) signs in as pending: it
 // can't read or do anything until team management lets it in (approve), and
 // joinRequests/{personId} { name, at } lists it for them.
@@ -961,7 +971,8 @@ async function signDeviceIn(uid, name, team, before) {
   const pending = !onTeam(name, team) && (isRemoved(name, team) || !(before && !before.pending && sameName(before.name, name)));
   const batch = db.batch();
   batch.delete(db.doc(`signedOut/${uid}`));
-  batch.set(db.doc(`members/${uid}`), { name, admin: isManagerName(name), via: 'password', joinedAt: Date.now(), ...(pending && { pending: true }) });
+  const admin = isManagerName(name, team.managers);
+  batch.set(db.doc(`members/${uid}`), { name, admin, via: 'password', joinedAt: Date.now(), ...(pending && { pending: true }) });
   if (!pending) batch.set(db.doc(`people/${uid}`), { name, joinedAt: Date.now() }, { merge: true });
   const asked = pending && !(await requestRef(name).get()).exists;
   if (asked) batch.set(requestRef(name), { name, at: Date.now() });
@@ -970,7 +981,7 @@ async function signDeviceIn(uid, name, team, before) {
   if (before?.pending && before.name !== name) await dropRequestIfDone(before.name, team.rename, team);
   if (asked)
     await notify(
-      MANAGER_NAMES.map((to) => ({
+      team.managers.map((to) => ({
         to,
         type: 'join',
         title: `${name} wants to join`,
@@ -978,7 +989,7 @@ async function signDeviceIn(uid, name, team, before) {
         open: 'view:team',
       })),
     );
-  return { name, admin: isManagerName(name), via: 'password', ...(pending && { pending: true }) };
+  return { name, admin, via: 'password', ...(pending && { pending: true }) };
 }
 
 // Removed on the Roster: the person's sign-in is deleted, so every device
@@ -1059,7 +1070,7 @@ export const onRoleChange = onDocumentWritten('roles/{id}', async (event) => {
   if (was === is || !after?.name) return;
   const rename = await renamer();
   const name = rename(after.name);
-  if (isManagerName(name)) return;
+  if (isManagerName(name, await teamManagers())) return;
   if (is) {
     // Still removed now? (Put back since this was queued: leave them be.)
     if ((await event.data.after.ref.get()).get('removed') !== true) return;
@@ -1088,8 +1099,9 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   // capitals, spaces, dots) is that person, never a second copy.
   const typed = cleanName(req.data?.name).slice(0, 60);
   let name = '';
-  // Who's on the team (onTeam), read with the names below.
-  const team = { rename, roles: [], people: [] };
+  // Who's on the team (onTeam), read with the names below. roster: the
+  // code's starting list, only for names with no roles doc yet (before the seed).
+  const team = { rename, roles: [], people: [], roster: ROSTER, managers: await teamManagers() };
   // A typed name (or a setup ticket's) as the person it is, under their current name.
   let resolve = (n) => rename(cleanName(n));
   if (typed) {
@@ -1105,11 +1117,11 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     // built-in roster only counts for someone who never signed in. Old names
     // count too, in any capitals ("sam ortiz" is Sammy Ortiz after a rename).
     const names = [
-      ...MANAGER_NAMES,
+      ...team.managers,
       ...accounts.docs.map((d) => d.get('name')),
       ...people.docs.map((d) => d.get('name')),
       ...roles.docs.map((d) => d.get('name')),
-      ...ROSTER,
+      ...team.roster,
     ]
       .filter(Boolean)
       .map(rename);
@@ -1149,7 +1161,7 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   // Does this name have a password yet? (The sign-in screen asks.)
   if (action === 'status') {
     if (!name) {
-      if (signedIn) return { member: { name: me, admin: isManagerName(me) } };
+      if (signedIn) return { member: { name: me, admin: isManagerName(me, team.managers) } };
       if (before?.pending) return { member: { name: me, admin: false, pending: true } };
       // Signed out by the server: say why (a device that was removed).
       const gone = await db.doc(`signedOut/${uid}`).get();
@@ -1335,7 +1347,7 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     // Cleared straight away, a name's password could be made by anyone with
     // the team code, and a manager's name signs in as team management: never
     // for those (they change it on a signed-in device, or it's fixed in Firebase).
-    if (isManagerName(name)) return fail(`Team management’s passwords can’t be cleared here. ${first(name)} changes it on a device that’s signed in.`);
+    if (isManagerName(name, team.managers)) return fail(`Team management’s passwords can’t be cleared here. ${first(name)} changes it on a device that’s signed in.`);
     await accountRef(name).set({ name, salt: '', hash: '', fails: 0, lockedUntil: 0, resetAt: now }, { merge: true });
     return { ok: true };
   }

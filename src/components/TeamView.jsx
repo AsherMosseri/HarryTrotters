@@ -76,13 +76,13 @@ function StatusField({ act, mode, setMode }) {
 // person.isNew = adding someone to the team (asks for their name).
 // Managers' names are the team management list (functions/shared/team.js),
 // so they can't be renamed here.
-function PersonDialog({ person, taken, act, onClose, onSave, onRemove, onPerson }) {
+function PersonDialog({ person, taken, managers, act, onClose, onSave, onRemove, onPerson }) {
   useEscape(onClose);
   const [name, setName] = useState(person.name || '');
-  const canRename = !person.isNew && !isManagerName(person.name);
+  const canRename = !person.isNew && !isManagerName(person.name, managers);
   const nameChanged = person.isNew || name.trim() !== person.name;
   const nameTaken = nameChanged && taken.some((n) => n !== person.name && sameName(n, name));
-  const managerName = nameChanged && isManagerName(name);
+  const managerName = nameChanged && isManagerName(name, managers);
   const nameError = nameTaken ? `${knownName(name, taken)} is already on the team.` : managerName ? 'That name belongs to a team manager.' : '';
   const [title, setTitle] = useState(person.title || '');
   const [subteams, setSubteams] = useState(person.subteams || []);
@@ -348,7 +348,7 @@ function InactiveSection({ people, activity, onEdit, onPerson, onKeep }) {
   );
 }
 
-export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, rename, onPerson }) {
+export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, managers, rename, onPerson }) {
   const [editing, setEditing] = useState(null);
   const today = todayISO();
 
@@ -393,7 +393,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
   };
   const unassigned = people.filter((p) => !p.subteams.length);
   // Team management: inactive people fold away at the bottom.
-  const actOf = (n) => (isManager && !isManagerName(n) ? activity.get(n) : null);
+  const actOf = (n) => (isManager && !isManagerName(n, managers) ? activity.get(n) : null);
   const inactivePeople = isManager
     ? people.filter((p) => actOf(p.name)?.inactive).sort((a, b) => (actOf(b.name).lastAt || 0) - (actOf(a.name).lastAt || 0))
     : [];
@@ -503,6 +503,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
         <PersonDialog
           person={editing}
           taken={roster}
+          managers={managers}
           act={editing.isNew ? null : actOf(editing.name)}
           onClose={() => setEditing(null)}
           onPerson={(n) => {
@@ -510,7 +511,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
             onPerson?.(n);
           }}
           onRemove={
-            editing.isNew || isManagerName(editing.name)
+            editing.isNew || isManagerName(editing.name, managers)
               ? null
               : async () => {
                   if (

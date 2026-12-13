@@ -33,6 +33,7 @@ export const SERVER_PATHS = [
   'firebase.json',
   'scripts/keep-live-codes.mjs',
   'scripts/seed-quiz-banks.mjs',
+  'scripts/seed-roster.mjs',
   'scripts/deploy-check.mjs',
   '.github/workflows/deploy.yml',
 ];

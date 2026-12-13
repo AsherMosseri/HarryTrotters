@@ -69,6 +69,7 @@ export function autoShiftFunctions({ db, notify, renamer, personId, timeZone, cl
   async function gradesOf(rename) {
     const roles = await db.collection('roles').get();
     const saved = new Map(roles.docs.map((d) => [d.id, d.get('grade')]));
+    // GRADE_DEFAULTS: the code's grades, until the seed has put them in roles.
     const defaults = Object.fromEntries(Object.entries(GRADE_DEFAULTS).map(([k, v]) => [rename(k), v]));
     return (name) => saved.get(personId(name)) || defaults[name] || DEFAULT_GRADE;
   }

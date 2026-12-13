@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadStore } from './data/store.js';
 import { REQUESTS_TO, TEAM_NAME, isManagerName, makeRenamer } from './config.js';
+import { managersFrom } from '../functions/shared/roster.js';
 import { GetNewApp, InstallScreen, LoadingScreen, SignInScreen, WaitingScreen } from './components/Gate.jsx';
 import { installNeeded, oldHomeApp } from './data/push.js';
 import { isDemo } from './data/store.js';
@@ -163,15 +164,27 @@ export default function App() {
     );
   }, [store, user, kickOut]);
 
+  // Renames and team management (settings/names, settings/managers): only
+  // readable once this device is signed in and let in.
+  const letIn = !!(user && member?.via === 'password' && !member.pending);
   useEffect(() => {
-    if (!store || !user) return;
+    if (!store || !letIn) return;
     // Only take a new object when the renames actually change, so everything
     // keyed on the signed-in person stays put.
     return store.subscribeNames(
       (next) => setRenames((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)),
       (e) => console.warn('names', e),
     );
-  }, [store, user]);
+  }, [store, letIn]);
+  const [managersDoc, setManagersDoc] = useState(null);
+  useEffect(() => {
+    if (!store?.subscribeManagers || !letIn) return;
+    return store.subscribeManagers(
+      (next) => setManagersDoc((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next)),
+      (e) => console.warn('managers', e),
+    );
+  }, [store, letIn]);
+  const managers = useMemo(() => managersFrom(managersDoc), [managersDoc]);
 
   // Before 3.0 is live, the test copy (/next/) has no account function to
   // sign in with yet: it keeps the old team-code sign-in until then.
@@ -215,8 +228,8 @@ export default function App() {
   const viewer = useMemo(() => {
     if (!actor || !owner || !preview) return actor;
     const name = preview.as || actor.name;
-    return { uid: actor.uid, name, admin: preview.as ? isManagerName(name) : false, preview: true };
-  }, [actor, owner, preview]);
+    return { uid: actor.uid, name, admin: preview.as ? isManagerName(name, managers) : false, preview: true };
+  }, [actor, owner, preview, managers]);
   const oldAppAccount = useCallback((data) => store.account(data), [store]);
   const viewStore = useMemo(() => (store && owner && preview ? lookOnly(store) : store), [store, owner, preview]);
 
@@ -278,6 +291,7 @@ export default function App() {
       actor={viewer}
       rename={rename}
       renames={renames}
+      managers={managers}
       shutdown={shutdown}
       onDenied={onDenied}
       onPreview={owner ? setPreview : undefined}

@@ -183,6 +183,16 @@ jobs:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           PROJECT: ftc-32313-tasks
         run: node scripts/seed-quiz-banks.mjs
+      # The roster into Firestore (roles, settings/managers, settings/names),
+      # before the functions that read it from there. Never overwrites
+      # anything or adds back someone who was removed; prints only counts,
+      # never a name (these logs are public).
+      - name: Seed the roster
+        if: steps.again.outputs.server == 'true'
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROJECT: ftc-32313-tasks
+        run: node scripts/seed-roster.mjs
       - if: steps.again.outputs.server == 'true'
         run: npm ci --prefix functions
       # The functions first, then the rules. The rules only let in devices

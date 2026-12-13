@@ -18,13 +18,15 @@ const roleOf = (role) => {
   return JSON.stringify(rest).length <= 5000 ? rest : {};
 };
 
-export function renameFunctions({ db, renamer, personId, builtins = {} }) {
+// managers: async () => team management now (index.js teamManagers).
+export function renameFunctions({ db, renamer, personId, builtins = {}, managers = async () => MANAGER_NAMES }) {
   const namesRef = db.doc('settings/names');
 
-  async function teamNames(rename) {
+  // Everyone's current names. ROSTER: the code's starting list (until the seed).
+  async function teamNames(rename, bosses) {
     const [people, roles, accounts] = await Promise.all([db.collection('people').get(), db.collection('roles').get(), db.collection('accounts').get()]);
     const all = [
-      ...MANAGER_NAMES,
+      ...bosses,
       ...ROSTER,
       ...people.docs.map((d) => d.get('name')),
       ...roles.docs.map((d) => d.get('name')),
@@ -62,7 +64,8 @@ export function renameFunctions({ db, renamer, personId, builtins = {} }) {
     if (member.get('admin') !== true) throw new HttpsError('permission-denied', 'Only team management can rename people.');
     const rename0 = await renamer();
     const by = rename0(member.get('name') || '');
-    const names = await teamNames(rename0);
+    const bosses = await managers();
+    const names = await teamNames(rename0, bosses);
     const fromRef = db.doc(`roles/${personId(cleanName(req.data?.from)) || 'nobody'}`);
     const out = await db.runTransaction(async (tx) => {
       const [snap, oldRole] = await Promise.all([tx.get(namesRef), tx.get(fromRef)]);
@@ -74,7 +77,7 @@ export function renameFunctions({ db, renamer, personId, builtins = {} }) {
         for (let i = 0; i < 10 && all[x] && all[x] !== x; i++) x = all[x];
         return x;
       };
-      const r = renameCheck({ from: req.data?.from, to: req.data?.to, names: names.map(rename), renames, rename });
+      const r = renameCheck({ from: req.data?.from, to: req.data?.to, names: names.map(rename), renames, rename, managers: bosses });
       if (r.error) return r;
       const patch = { renames: r.renames, updatedAt: FieldValue.serverTimestamp(), updatedBy: by };
       if (snap.exists) tx.update(namesRef, patch);

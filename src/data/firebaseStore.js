@@ -678,6 +678,11 @@ export const firebaseStore = {
   subscribeNames(cb, onError) {
     return onSnapshot(namesDoc, (snap) => cb((snap.exists() && snap.data().renames) || {}), onError);
   },
+  // Team management besides the owner (settings/managers, written by the
+  // server only): null until that doc exists (functions/shared/roster.js).
+  subscribeManagers(cb, onError) {
+    return onSnapshot(doc(db, 'settings', 'managers'), (snap) => cb(snap.exists() ? snap.data() : null), onError);
+  },
 
   // Renames go through the server (functions/renames.js): it checks the new
   // name (not a manager's, Asher's or anyone else's), records it, and moves

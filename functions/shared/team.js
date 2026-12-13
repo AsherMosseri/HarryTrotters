@@ -1,8 +1,11 @@
 // Team management: these people are managers (they sign in with their own
-// password; the server marks them as managers). The app and the server read
-// this same list (src/config.js re-exports it).
+// password; the server marks them as managers). The list lives in Firestore:
+// the owner (OWNER below) and settings/managers' names (shared/roster.js
+// managersFrom). This copy is only the fallback until that doc exists.
 export const MANAGER_NAMES = ['Asher Mosseri', 'Sebastian Tolbert'];
-export const isManagerName = (name) => MANAGER_NAMES.some((n) => n.toLowerCase() === String(name || '').trim().toLowerCase());
+// managers: the current list (shared/roster.js managersFrom).
+export const isManagerName = (name, managers = MANAGER_NAMES) =>
+  managers.some((n) => n.toLowerCase() === String(name || '').trim().toLowerCase());
 // Passwords: at least this long.
 export const PASSWORD_MIN = 6;
 
@@ -23,8 +26,9 @@ export const sameName = (a, b) => !!nameKey(a) && nameKey(a) === nameKey(b);
 // The spelling already on the team for this name, or the cleaned-up name.
 export const knownName = (name, names) => names.find((n) => sameName(n, name)) || cleanName(name);
 
-// The starting roster (the sign-in screen's names). People added on the
-// Roster, and anyone team management lets in, are added to these.
+// The starting roster. The roster lives in Firestore now (roles/{personId},
+// seeded from this list by scripts/seed-roster.mjs); this copy only counts
+// for someone with no roles doc, until the seed has run.
 export const ROSTER = [
   'Asher Mosseri',
   'Sebastian Tolbert',
@@ -37,19 +41,23 @@ export const ROSTER = [
   'Shrey Kumar',
   'Ira Kumar',
 ];
+// Old spellings mapped to the right name. Renames live in settings/names
+// (seeded with these); the app and the server merge this copy until then.
+export const RENAMED = { 'Matthew Kuhle': 'Matthew Kuehl' };
 
-// Is this name already someone on the team? Team management, the starting
-// roster, people added on the Roster (roles) and anyone who has signed in
-// before (people), all under current names (rename follows renames, so an
-// old name counts too), minus people team management removed. A name that
-// isn't waits for team management before it can do anything.
-export function onTeam(name, { rename = (n) => n, roles = [], people = [] } = {}) {
+// Is this name already someone on the team? Team management (managers),
+// people on the Roster (roles), anyone who has signed in before (people) and
+// roster (the code's starting list, only until the seed has run), all under
+// current names (rename follows renames, so an old name counts too), minus
+// people team management removed. A name that isn't waits for team
+// management before it can do anything.
+export function onTeam(name, { rename = (n) => n, roles = [], people = [], roster = [], managers = MANAGER_NAMES } = {}) {
   const me = rename(cleanName(name));
   if (!nameKey(me)) return false;
-  if (isManagerName(me)) return true;
+  if (isManagerName(me, managers)) return true;
   const is = (n) => !!n && sameName(rename(n), me);
   if (roles.some((r) => r?.removed && is(r.name))) return false;
-  return [...ROSTER, ...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)].some(is);
+  return [...roster, ...roles.filter((r) => r && !r.removed).map((r) => r.name), ...people.map((p) => p?.name)].some(is);
 }
 
 // A device that can use the app: signed in with a password, and (for a name
@@ -74,16 +82,17 @@ export const isOwnerName = (name, rename = (n) => n) => !!name && (name === OWNE
 // fixed), a new name that is a manager's (Asher's included), or the name of
 // anyone else on the team, now or before a rename (that would merge two
 // people's coins and sign-ins). The person's own old names are fine.
-// names: everyone's current names on the team; renames: settings/names.
+// names: everyone's current names on the team; renames: settings/names;
+// managers: team management now (shared/roster.js managersFrom).
 // Gives back { error } or { from, to, renames } (the whole new map).
-export function renameCheck({ from, to, names = [], renames = {}, rename = (n) => n }) {
+export function renameCheck({ from, to, names = [], renames = {}, rename = (n) => n, managers = MANAGER_NAMES }) {
   const old = cleanName(from);
   const name = cleanName(to).slice(0, 60);
   if (!old || !names.includes(old)) return { error: 'Who?' };
   if (rename(old) !== old) return { error: `${old} has a newer name now.` };
   if (!nameKey(name)) return { error: 'Type a name.' };
-  if (isManagerName(old)) return { error: 'Team management’s names can’t be changed.' };
-  if (isManagerName(name) || sameName(name, OWNER)) return { error: 'That name belongs to team management.' };
+  if (isManagerName(old, managers)) return { error: 'Team management’s names can’t be changed.' };
+  if (isManagerName(name, managers) || sameName(name, OWNER)) return { error: 'That name belongs to team management.' };
   if (name === old) return { error: 'That’s already their name.' };
   // Everyone else's names, now and before (every key and value in renames that isn't this person).
   const mine = (n) => sameName(rename(n), old);
@@ -99,8 +108,8 @@ export function renameCheck({ from, to, names = [], renames = {}, rename = (n) =
   return { from: old, to: name, renames: next };
 }
 
-// Grade levels (src/config.js re-exports these): anyone not saved on the
-// Team tab is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
+// Grade levels: each person's roles doc has their grade (saved on the Team
+// tab; the seed copied GRADE_DEFAULTS there); anyone without one is DEFAULT_GRADE. 8th grade and below eat middle school lunch,
 // which the lab check-in shows separately and auto shifts follow
 // (shared/autoshift.js).
 export const DEFAULT_GRADE = 9;
@@ -109,9 +118,10 @@ export const GRADE_DEFAULTS = { 'Matthew Kuehl': 8, 'Cooper Mlezcko': 8 };
 // The subteams: @Subteam in chat, and groups in commands (shared/groups.js).
 export const SUBTEAMS = ['Team Management', 'CAD', 'Mechanical', 'Assembly', 'Electrical', 'Programming'];
 
-// Starting org chart (src/config.js re-exports it). Anything edited on the Team
-// tab is saved in roles/{personId} and overrides these; the server reads both
-// to tell who's in a subteam (shared/groups.js).
+// Starting org chart: the fallback for someone with no roles doc, until the
+// seed (scripts/seed-roster.mjs) has copied it into roles/{personId}. Anything
+// edited on the Team tab is saved there too; the server reads both to tell
+// who's in a subteam (shared/groups.js).
 export const ORG_DEFAULTS = {
   'Asher Mosseri': {
     title: '',

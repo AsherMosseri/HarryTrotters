@@ -41,9 +41,13 @@ const post = (text, now, extra = {}) => ({
 
 export function donePostFunctions({ db, renamer, timeZone, clock = { now: () => Date.now() } }) {
   // Everyone's current names (to spot two people with the same first name).
+  // People docs and the Roster (roles), plus ROSTER, the code's starting
+  // list, until the seed has put it in roles.
   async function everyone(rename) {
-    const people = (await db.collection('people').get()).docs.map((d) => rename(d.get('name') || '')).filter(Boolean);
-    return [...new Set([...ROSTER.map(rename), ...people])];
+    const [peopleSnap, rolesSnap] = await Promise.all([db.collection('people').get(), db.collection('roles').get()]);
+    const people = peopleSnap.docs.map((d) => rename(d.get('name') || '')).filter(Boolean);
+    const roles = rolesSnap.docs.filter((d) => d.get('removed') !== true).map((d) => rename(d.get('name') || '')).filter(Boolean);
+    return [...new Set([...ROSTER.map(rename), ...people, ...roles])];
   }
 
   async function postDoneToday(now = clock.now()) {

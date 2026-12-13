@@ -601,7 +601,7 @@ function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petR
 // When the daily question's checker was last woken (DailyCard).
 let dailyWarmAt = 0;
 
-export default function Workspace({ store, actor, rename, renames, shutdown, onPreview, preview, onExitPreview, onDenied }) {
+export default function Workspace({ store, actor, rename, renames, managers, shutdown, onPreview, preview, onExitPreview, onDenied }) {
   const [rawTasks, setRawTasks] = useState(null);
   const [people, setPeople] = useState([]);
   const [rawMilestones, setMilestones] = useState([]);
@@ -1316,8 +1316,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   // required polls don't ask them. Rechecked each minute.
   const minute = Math.floor(now / 60000) * 60000;
   const activity = useMemo(
-    () => teamActivity(roster, { shifts, people, roles, overrides: settings.inactive, rename, now: minute }),
-    [roster, shifts, people, roles, settings.inactive, rename, minute],
+    () => teamActivity(roster, { shifts, people, roles, overrides: settings.inactive, rename, now: minute, managers }),
+    [roster, shifts, people, roles, settings.inactive, rename, minute, managers],
   );
   const inactiveKey = [...inactiveSet(activity)].sort().join('\n');
   const inactive = useMemo(() => new Set(inactiveKey ? inactiveKey.split('\n') : []), [inactiveKey]);
@@ -4146,6 +4146,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     tasks={tasks}
                     api={api}
                     isManager={actor.admin}
+                    managers={managers}
                     rename={rename}
                     onPerson={openPerson}
                   />
