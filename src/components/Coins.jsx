@@ -20,8 +20,10 @@ export const Coin = ({ size = 16 }) => (
   </span>
 );
 // The number follows Appearance → Coin numbers (coinFormat.js); `exact`
-// always writes it in full with commas (what was just sent or paid).
-export const Coins = ({ n, size, exact = false, max = 0 }) => (
+// always writes it in full with commas (what was just sent or paid). A number
+// longer than max characters (16 by default: a huge balance with commas runs
+// off a row) is written short, with the exact one on hover.
+export const Coins = ({ n, size, exact = false, max = 16 }) => (
   <span className="jcoins">
     <Coin size={size} />
     {exact ? coinStyled(n) : <CoinNum n={n} max={max} />}
@@ -121,7 +123,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
               </button>
             )}
           </div>
-          <div className="segmented coins-tabs" role="tablist">
+          <div className="segmented coins-tabs chip-scroll" role="tablist">
             {[
               ['wallet', 'History'],
               // The numbers (and graphs) from your history, and the gambling buddy (CoinStats.jsx).
@@ -203,7 +205,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                           {x.note ? ` · ${x.note}` : ''}
                         </span>
                       </span>
-                      <CoinNum as="b" signed n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
+                      <CoinNum as="b" signed max={16} n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
                     </li>
                   ))}
                 </ul>
@@ -536,7 +538,7 @@ export function CoinsAdmin({ cfg, setCfg, roster, balances, onGrant, ledger, onU
                 </span>
                 <span className="muted tiny">{relTime(g.at)}</span>
               </span>
-              <CoinNum as="b" signed n={g.amount} className={g.amount < 0 ? 'coins-minus' : 'coins-plus'} />
+              <CoinNum as="b" signed max={16} n={g.amount} className={g.amount < 0 ? 'coins-minus' : 'coins-plus'} />
               <button
                 className="link-btn small"
                 onClick={() => {

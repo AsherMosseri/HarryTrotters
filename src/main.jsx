@@ -11,6 +11,7 @@ import { installKeyboardFit, installNoPageZoom } from './keyboard.js';
 import { installAnim } from './motion.js';
 import { registerOffline } from './offline.js';
 import { installStatusBand } from './statusBand.js';
+import { installChipScroll } from './chipScroll.js';
 
 installEmojiKeyFix();
 installKeyboardFit();
@@ -18,6 +19,7 @@ installNoPageZoom();
 installAnim();
 registerOffline();
 installStatusBand();
+installChipScroll();
 
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadOnceForNewVersion()) e.preventDefault();

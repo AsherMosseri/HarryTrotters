@@ -258,6 +258,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
 
       <div className="parts-filters">
         <input className="search" type="search" placeholder="Search parts…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="parts-chips chip-scroll">
         <button className={`kb-fold chip${!filter ? ' on' : ''}`} onClick={() => setFilter('')}>
           All <strong>{parts.length}</strong>
         </button>
@@ -269,6 +270,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
             <span className="dot" style={{ background: s.color }} /> {s.label} <strong>{totals.counts[s.id] || 0}</strong>
           </button>
         ))}
+        </div>
       </div>
 
       {parts.length ? (

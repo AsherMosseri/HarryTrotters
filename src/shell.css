@@ -260,7 +260,8 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .shell .shift-badge { background: none; padding: 0; }
 
 /* Resources: sections, not cards. */
-.shell .res-diagram { background: none; border: 0; border-radius: 0; padding: 0 0 28px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.shell .res-diagram { background: none; border: 0; border-radius: 0; padding: 0 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 0; }
+.shell .res-diagram + .res-section { padding-top: 6px; }
 .shell .res-diagram-pic { border-radius: 10px; }
 .shell .res-grid { gap: 8px 44px; }
 .shell .res-section { background: none; border: 0; border-radius: 0; padding: 20px 0 8px; gap: 6px; }
@@ -404,7 +405,26 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .phone-shell .chat-mobile-bar { padding: 6px 12px 0; gap: 8px; }
 .phone-shell .channel-select { border: 0; background: var(--surface-2); font-weight: 600; }
 /* Header: the page's name, big, with the shift, bell, and you on the right. */
-.phone-top { background: var(--surface); border-bottom: 0; padding: max(10px, var(--sat)) 10px 2px 16px; }
+/* The phone header: its one rule (styles.css .topbar is the base).
+   Top: just clear of the status bar. On an iPhone Home Screen app the page
+   starts below the status bar (status-bar-style "default"), so --sat is 0 and
+   only the 11px .status-bar-band strip is to clear: a fixed 30px there left a
+   tall empty band over the title. A profile picture whose decoration reaches
+   well above it (hats, ears, crown, rings of light) gets a little more room so
+   the strip doesn't cut it off. The header's color is set with the theme
+   (below, "Themes line up"). */
+.phone-top {
+  gap: 6px; flex-wrap: nowrap; border-bottom: 0;
+  padding: max(12px, var(--sat)) 10px 2px 16px;
+  transition: box-shadow 0.15s ease;
+}
+.phone-top:has(.me-btn :is(.deco-anim, .deco-crown, .deco-cat)) { padding-top: max(22px, var(--sat)); }
+/* Scrolled: a hairline between the header and the page under it. */
+.app[data-scrolled] .phone-top { box-shadow: 0 1px 0 var(--hairline, var(--border)); }
+/* 44px to tap, drawn the same size as before (the extra overlaps the gap). */
+.phone-top .icon-btn { width: 44px; height: 44px; margin: 0 -3px; }
+.phone-top .me-btn { width: 44px; height: 44px; margin: 0 -5px 0 -3px; display: grid; place-items: center; border-radius: 50%; }
+.phone-top .me-btn .bell-badge { top: 1px; right: 1px; }
 .phone-title { font-size: 28px; font-weight: 760; letter-spacing: -0.024em; margin: 0; }
 .phone-top .icon-btn { color: var(--text); }
 /* Tab bar: line icons; the current tab in the accent color, no pill. */
@@ -794,6 +814,22 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 /* Pages show the theme's tint (and a custom theme's picture or floating things). */
 :root[data-palette] .shell-main { background: transparent; }
 
+/* ---------- Links and red text ----------
+   --link: links and text buttons. The team navy accent is nearly black on a
+   light page, so links use a clear blue there. --danger-text: red words
+   (overdue, errors); the plain red is 3.6:1 on a dark page, so dark looks use a
+   lighter one. Each theme sets its own (nitro.js PALETTES, themeMath.js). */
+:root { --link: #1f4fa3; --danger-text: #cf2424; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --link: #8fb4ee; --danger-text: #f87171; } }
+:root[data-theme='dark'] { --link: #8fb4ee; --danger-text: #f87171; }
+:root[data-palette] { --link: var(--link-light, var(--accent)); --danger-text: var(--danger-text-light, #cf2424); }
+@media (prefers-color-scheme: dark) {
+  :root[data-palette]:not([data-theme='light']) { --link: var(--link-dark, var(--accent)); --danger-text: var(--danger-text-dark, #f87171); }
+}
+:root[data-palette][data-theme='dark'] { --link: var(--link-dark, var(--accent)); --danger-text: var(--danger-text-dark, #f87171); }
+a, .link-btn { color: var(--link); }
+.link-btn.danger { color: var(--danger-text); }
+
 .theme-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .theme-tile { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); text-align: left; color: var(--text); }
 .theme-tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
@@ -982,7 +1018,8 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 @media (max-width: 1100px) and (min-width: 761px) {
   .parts-grid, .runs-grid { min-width: 0; }
   .parts-grid th:nth-child(3), .parts-grid td:nth-child(3), .parts-grid th:nth-child(7), .parts-grid td:nth-child(7) { display: none; }
-  .parts-grid .task-link { white-space: normal; max-width: 150px; }
+  /* At most two lines, then … (it ran to three). */
+  .parts-grid .task-link { white-space: normal; max-width: 160px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .runs-grid th:nth-child(3), .runs-grid td:nth-child(3) { display: none; }
   :is(.parts-grid, .runs-grid) :is(th, td) { padding-left: 8px; padding-right: 8px; }
 }
@@ -2163,11 +2200,11 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mk-balance .jcoins { font-size: 20px; font-family: var(--mono); }
 .mk-off { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); color: var(--muted); }
 .mk-shelves { display: flex; }
-.mk-shelves button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; position: relative; white-space: nowrap; }
+.mk-shelves button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; position: relative; white-space: nowrap; }
 .mk-dot { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; line-height: 18px; }
 @media (max-width: 560px) {
   .mk-shelf-label { font-size: 12.5px; }
-  .mk-shelves button { gap: 4px; padding-left: 4px; padding-right: 4px; }
+  .mk-shelves button { gap: 4px; padding-left: 10px; padding-right: 10px; }
   .mk-shelves .icon { display: none; }
   .shell .mk-shelves { width: 100%; }
   .phone-shell .mk-title { display: none; }
@@ -2185,7 +2222,9 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mk-card p { margin: 0; }
 .mk-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .mk-card-top b { font-size: 15px; }
-.mk-price { flex: none; font-family: var(--mono); font-size: 14px; }
+.mk-price { flex: none; font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+.mk-card-top { align-items: flex-start; }
+.mk-card-top b { min-width: 0; overflow-wrap: anywhere; }
 .mk-meta { margin: 0; color: var(--muted); }
 .mk-card-btns { margin-top: auto; padding-top: 4px; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .mk-manage { display: flex; gap: 12px; margin-left: auto; }
@@ -2201,7 +2240,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mk-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 140px; flex: 1; }
 .mk-row-btns { display: flex; gap: 8px; }
 .mk-status { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; background: var(--surface-2); color: var(--muted); }
-.mk-status.s-pending { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #b45309; }
+.mk-status { white-space: nowrap; }
+.mk-status.s-pending { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #92400e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .mk-status.s-pending { background: color-mix(in srgb, #f59e0b 22%, var(--surface)); color: #fcd34d; } }
+:root[data-theme='dark'] .mk-status.s-pending { background: color-mix(in srgb, #f59e0b 22%, var(--surface)); color: #fcd34d; }
 .mk-status.s-approved { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 .mk-status.s-redeemed { background: color-mix(in srgb, var(--st-done) 16%, transparent); color: var(--st-done); }
 .mk-ideas { display: flex; flex-direction: column; gap: 4px; }
@@ -2231,6 +2273,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mk-tour-form { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; background: var(--surface-2); }
 .mk-tour-form .segmented { display: flex; flex-wrap: wrap; }
 .coins-market { margin-top: 8px; background: rgb(255 255 255 / 55%); border-color: rgb(122 90 20 / 30%); color: #4a3200; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .coins-market { background: rgb(0 0 0 / 22%); border-color: rgb(252 217 160 / 35%); color: var(--text); } }
+:root[data-theme='dark'] .coins-market { background: rgb(0 0 0 / 22%); border-color: rgb(252 217 160 / 35%); color: var(--text); }
 
 /* Shout-outs (chat extras) across the top of Today. */
 .shout-outs { display: flex; flex-direction: column; gap: 8px; margin: -12px 0 24px; }
@@ -3662,7 +3706,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .conn-pill.back { color: #15803d; background: color-mix(in srgb, #22c55e 12%, var(--surface-2)); border-color: color-mix(in srgb, #22c55e 30%, transparent); }
 .conn-pill.compact { margin: 0 0 4px; width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 10px; }
 .conn-pill .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.conn-pill.conn-phone { align-self: center; margin: 4px 0 2px; font-size: 12.5px; padding: 4px 11px; max-width: calc(100% - 24px); }
+.conn-pill.conn-phone {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); margin: 0;
+  font-size: 12.5px; padding: 4px 11px; max-width: calc(100% - 24px); box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
 /* 3.2.8: "Offline · 3 changes waiting to send": one line on a phone (cut
    short on a very narrow one), two in the sidebar. */
 .conn-pill .conn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3740,11 +3787,6 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .pit-stats .ps-item:first-child { padding-left: 0; }
 .pit-stats .ps-val:has(.ss-up, .ss-down) { flex-direction: column; align-items: flex-start; gap: 5px; }
 
-/* Phone header: the status bar color strip (.status-bar-band) covers the top 11px
-   of the screen, and a decorated profile picture (ears, hats, comets) and its badge
-   reach up to about 19px above the picture, so they were cut off under the strip.
-   Leave room for both. */
-.phone-top { padding-top: max(30px, var(--sat)); }
 
 /* An unsent draft waiting in a channel or DM. */
 .sb-draft { display: inline-flex; flex: none; margin-left: 6px; opacity: 0.7; }
@@ -4970,6 +5012,9 @@ html.kb-open .report-note { min-height: 56px; }
   min-height: 56px; margin: -4px 0; padding: 6px 0; background: var(--surface); border-top: 1px solid var(--border);
 }
 .lq-actions .lq-skip-btn { color: var(--muted); font-weight: 500; padding: 10px 0; }
+/* Skip lines up with the answers' text (not the screen edge). */
+.lq-actions:has(.lq-skip-btn) { padding-left: 14px; padding-right: 14px; border-radius: 12px 12px 0 0; }
+.lq-level-word { white-space: nowrap; }
 .lq-actions .lq-level { margin-right: 4px; }
 .lq-verdict { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
 .lq-verdict b { font-size: 17px; }
@@ -5721,6 +5766,8 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .cl-item:last-child { border-bottom: 0; }
 .cl-item .cl-grip { margin-top: 1px; height: 30px; }
 .cl-check { flex: none; width: 20px; height: 20px; margin: 6px 2px 0 0; accent-color: var(--st-done); cursor: pointer; }
+/* The box's 44px tap area: drawn the same, it reaches into the space around it. */
+.cl-check-hit { flex: none; display: flex; justify-content: flex-start; align-items: flex-start; width: 40px; min-height: 44px; margin: -7px -14px -7px -4px; padding: 7px 0 0 4px; cursor: pointer; position: relative; z-index: 1; }
 .cl-text {
   flex: 1; min-width: 0; resize: none; overflow: hidden; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text);
   font: inherit; font-size: 15px; line-height: 1.35; padding: 4px 6px; margin: 0 0 0 -2px; min-height: 30px; cursor: text;
@@ -6048,9 +6095,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Phone: the header is the top color, from the very top (under the strip and
    the status bar) to its bottom edge; the page carries on below it. */
-.phone-top, :root[data-palette] .phone-top { background: var(--top); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.phone-top { background: var(--top); }
 @media (max-width: 760px) {
-  :root { --hold: calc(max(30px, var(--sat)) + 60px); }
+  :root { --hold: calc(max(12px, var(--sat)) + 46px); }
 }
 
 /* Picture, emoji pattern, moving colors and floating things: from below the header. */
@@ -6740,9 +6787,14 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-group-head.bad { color: var(--danger); }
 .tk-count { font-variant-numeric: tabular-nums; font-weight: 650; opacity: 0.8; }
 .tk-person { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
-.tk-person-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; }
+.tk-person-btn { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; min-width: 0; text-align: left; }
+.tk-person-btn > .avatar, .tk-person-btn > .deco, .tk-person-btn > .tk-nobody { flex: none; }
+/* One line: the display name, then the real name small and muted, cut off with … */
+.tk-pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-pfull { font-weight: 500; font-size: 13.5px; color: var(--muted); }
 .tk-nobody { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); color: var(--muted); }
-.tk-flag { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+.tk-flag { margin-left: auto; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--danger-text); background: color-mix(in srgb, var(--danger) 12%, var(--surface)); }
+.tk-count, .tk-flag { flex: none; white-space: nowrap; }
 .tk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .tk-row { position: relative; border-radius: 14px; overflow: hidden; touch-action: pan-y; --swipe: 0px; }
 .tk-face {
@@ -6759,11 +6811,11 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-row.sliding .tk-swipe-under { opacity: 1; }
 .tk-row.past .tk-swipe-under { background: var(--st-done); color: #fff; }
 .tk-circle {
-  flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  position: relative; flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); background: transparent; color: #fff;
-  /* a bigger tap area than the ring itself */
-  box-shadow: 0 0 0 7px transparent;
 }
+/* A 44px tap area around the 30px ring. */
+.tk-circle::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
 .tk-circle:hover { border-color: var(--st-done); background: color-mix(in srgb, var(--st-done) 12%, transparent); }
 .tk-circle.on { border-color: var(--st-done); background: var(--st-done); }
 .tk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; border: 0; background: none; padding: 4px 0; text-align: left; font: inherit; color: inherit; }
@@ -6772,7 +6824,15 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-who { display: flex; flex: none; }
 .tk-who > * + * { margin-left: -6px; }
 .tk-due { flex: none; font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.tk-due.overdue { color: var(--danger); }
+.tk-due.overdue { color: var(--danger-text); }
+/* The due date: at the right of the row, or (phones) under the title. */
+.tk-sub-due { display: none; }
+.tk-shared { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 12.5px; font-weight: 650; white-space: nowrap; }
+@media (max-width: 440px) {
+  .tk-sub-due { display: inline; }
+  .tk-sub-due .tk-due { font-size: inherit; }
+  .tk-due-side { display: none; }
+}
 .tk-due.soon { color: var(--accent); }
 .tk-due.none { color: var(--muted); font-weight: 400; }
 .tk-done .tk-face, .tk-was .tk-face { background: color-mix(in srgb, var(--st-done) 9%, var(--surface)); border-color: color-mix(in srgb, var(--st-done) 25%, var(--border)); }
@@ -6820,6 +6880,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .nt-due .input { flex: 1 1 140px; min-width: 0; }
 
 @media (max-width: 760px) {
+  /* Mine / Team / Board stay in reach while the list scrolls under them. */
+  .tk-seg-row { position: sticky; top: 0; z-index: 6; background: var(--top); padding-bottom: 6px; }
   .tk-seg { max-width: none; }
   .tk-ms-link { padding: 0 12px; }
   .tk-ms-link .tk-ms-label { display: none; }
@@ -6955,3 +7017,26 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-checkin .nn-done-main small { font-size: 13px; }
 .t4-checkin .nn-done-icon { width: 30px; height: 30px; }
 .t4-checkin .nn-done-main b { font-size: 15.5px; }
+
+/* ==========================================================================
+   Shared helpers (UI fixes, 4.0 audit)
+   - .pill-nowrap: a pill or unit that never wraps ("2 overdue", "Start →").
+   - .chip-scroll: a row of tabs or chips that scrolls sideways on a narrow
+     screen instead of cutting off or wrapping to two or three rows; a fade
+     at the edge shows there's more.
+   - .hit44: a small control gets a 44px tap area without growing.
+   ========================================================================== */
+.pill-nowrap { white-space: nowrap; flex: none; }
+.chip-scroll { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+/* More off the right edge (src/chipScroll.js marks it). */
+.chip-scroll[data-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.chip-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll > * { flex: none; white-space: nowrap; }
+.hit44 { position: relative; }
+.hit44::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+
+/* Pet games: no best yet says so (not a lone dash). */
+.pg-best .pg-none { font-family: inherit; font-weight: 600; font-size: 14px; color: var(--muted); }

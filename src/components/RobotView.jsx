@@ -544,7 +544,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
         <span className="spacer" />
         {isManager && version && (
           <button
-            className="link-btn danger"
+            className="btn small-btn danger-btn robot-del"
             onClick={async () =>
               (await confirmDialog({
                 title: `Delete “${version.name}”?`,
@@ -559,7 +559,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
               )
             }
           >
-            Delete version
+            <Icon name="trash" size={15} /> Delete version
           </button>
         )}
       </div>

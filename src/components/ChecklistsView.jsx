@@ -114,13 +114,16 @@ function ItemRow({ list, item, round, api, canDrag, drop, onDetails, task, onOpe
       className={`cl-item${on ? ' done' : ''}${dragging ? ' dragging' : ''}${drop ? ` drop-${drop}` : ''}${flash ? ' flash' : ''}`}
     >
       <Grip id={`grip-${item.id}`} handle={handle} hidden={!canDrag} label={`Move “${item.text}”`} onKey={(d) => api.stepChecklistItem(list, item, d)} />
-      <input
-        type="checkbox"
-        className="cl-check"
-        checked={on}
-        aria-label={item.text}
-        onChange={(e) => api.toggleChecklistItem(list, item, e.target.checked, round)}
-      />
+      {/* A bigger tap area than the box (it takes no more room). */}
+      <label className="cl-check-hit">
+        <input
+          type="checkbox"
+          className="cl-check"
+          checked={on}
+          aria-label={item.text}
+          onChange={(e) => api.toggleChecklistItem(list, item, e.target.checked, round)}
+        />
+      </label>
       {/* Tapping the words checks it (people check far more than they edit);
           changing the words is in the item's details (the ⋯). */}
       <button

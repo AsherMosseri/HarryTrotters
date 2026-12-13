@@ -130,7 +130,9 @@ function useSwipe(on, onSwipe) {
 
 // The one task row: circle, title, status · subteam, (who), due. A row whose
 // task was just finished shows it struck through, with Undo.
-export function TaskRow({ task, onOpen, showWho = false, tour = false }) {
+// group: the person whose group this row sits under (Team): a task shared
+// with others shows "+N" so it's clear it's the same task under each of them.
+export function TaskRow({ task, onOpen, showWho = false, tour = false, group = '' }) {
   const kit = useTaskKit();
   const people = usePeople();
   const before = kit?.recent.get(task.id);
@@ -142,6 +144,8 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false }) {
   swipeTo.current = () => kit?.finish(task);
   const ref = useSwipe(!!kit?.canSwipe && !doneNow && task.status !== 'done', swipeTo);
   const who = (task.assignees || []).slice(0, 3);
+  const also = group ? (task.assignees || []).filter((n) => n !== group) : [];
+  const dueText = due ? <span className={`tk-due ${due.tone || 'none'}`} title={due.title}>{due.label}</span> : null;
   return (
     <li className={`tk-row${doneNow ? ' tk-done' : ''}`} ref={ref} data-flip={task.id}>
       <span className="tk-swipe-under" aria-hidden="true">
@@ -167,6 +171,8 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false }) {
           <span className="tk-title">{task.title || 'Untitled'}</span>
           {!doneNow && (
             <span className="tk-sub">
+              {/* Phones: the due date sits here, under the title, so long titles get the row's width. */}
+              {dueText && <span className="tk-sub-due">{dueText} · </span>}
               {[st?.short || st?.label, task.subteam, task.status === 'blocked' && task.blockedReason].filter(Boolean).join(' · ')}
             </span>
           )}
@@ -184,9 +190,12 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false }) {
                 ))}
               </span>
             )}
-            <span className={`tk-due ${due?.tone || 'none'}`} title={due?.title}>
-              {due ? due.label : '—'}
-            </span>
+            {also.length > 0 && (
+              <span className="tk-shared" title={`Also on it: ${also.map((n) => people?.labelOf?.(n) || n).join(', ')}`} aria-label={`Shared with ${also.length} more`}>
+                <Icon name="person" size={12} />+{also.length}
+              </span>
+            )}
+            {dueText && <span className="tk-due-side">{dueText}</span>}
           </>
         )}
       </div>
@@ -434,7 +443,7 @@ export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson }) {
             {g.name ? (
               <button type="button" className="tk-person-btn" onClick={() => onPerson?.(g.name)}>
                 <Avatar name={g.name} size={26} />
-                <span>{g.name === kit.me ? 'You' : people?.labelOf?.(g.name) || g.name}</span>
+                <PersonName name={g.name} me={g.name === kit.me} label={people?.labelOf?.(g.name)} />
               </button>
             ) : (
               <span className="tk-person-btn">
@@ -449,12 +458,26 @@ export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson }) {
           </h3>
           <ul className="tk-list">
             {g.tasks.map((t) => (
-              <TaskRow key={t.id} task={t} onOpen={onOpen} />
+              <TaskRow key={t.id} task={t} onOpen={onOpen} group={g.name} />
             ))}
           </ul>
         </section>
       ))}
     </div>
+  );
+}
+
+// A group's name on one line: the display name, then the real name small and
+// muted (cut off with … when it doesn't fit), instead of "nick (Full Name)"
+// wrapping onto two centered lines.
+function PersonName({ name, me, label }) {
+  if (me) return <span className="tk-pname">You</span>;
+  const nick = label && label !== name && label.endsWith(`(${name})`) ? label.slice(0, -(name.length + 2)).trim() : '';
+  if (!nick) return <span className="tk-pname">{label || name}</span>;
+  return (
+    <span className="tk-pname">
+      {nick} <span className="tk-pfull">{name}</span>
+    </span>
   );
 }
 

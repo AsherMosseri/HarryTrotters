@@ -538,7 +538,7 @@ const VIEWS = [
   ['parts', 'Parts'],
   ['wishlist', 'Wishlist'],
   ['checklists', 'Checklists'],
-  ['runs', 'Match Log'],
+  ['runs', 'Match log'],
   ['robot', 'Robot'],
   ['resources', 'Resources'],
   ['team', 'Roster'],
@@ -830,6 +830,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
       );
   }, [view]);
+  // Scrolled down: the phone header gets a hairline under it (data-scrolled on .app).
+  useEffect(() => {
+    const el = scrollRef.current;
+    const app = el?.closest('.app');
+    if (!el || !app) return;
+    const mark = () => app.toggleAttribute('data-scrolled', el.scrollTop > 0);
+    mark();
+    el.addEventListener('scroll', mark, { passive: true });
+    return () => el.removeEventListener('scroll', mark);
+  }, [phone, view]);
   const [phoneSheet, setPhoneSheet] = useState(null); // 'me' | 'more' | 'filters'
   const closeSheet = useCallback(() => setPhoneSheet(null), []);
   // The on-screen keyboard: see keyboard.js (installed in main.jsx).
@@ -3583,9 +3593,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     <Avatar name={actor.name} size={34} own />
                     {newRequests > 0 && <span className="bell-badge">{newRequests > 9 ? '9+' : newRequests}</span>}
                   </button>
+                  {/* Floats just under the header, over the page, so nothing jumps when it comes and goes. */}
+                  <ConnectionPill className="conn-phone" />
                 </header>
               ) : null}
-              {phone && !chatConvFull && <ConnectionPill className="conn-phone" />}
               {isOwner && shutdown?.on && (
                 <div className="shutdown-banner" role="status">
                   <span>
@@ -4548,8 +4559,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onSave={(order, hidden) => {
                       api.saveProfile(actor.name, { tabOrder: order });
                       if (isOwner && hidden.join() !== hiddenTabs.join()) {
+                        const before = hiddenTabs;
                         store.saveControls({ tabsOff: hidden }, actor);
                         if (settings.hiddenTabs?.length) api.saveSettings({ hiddenTabs: [] });
+                        // Turning a tab off hides it from the whole team: offer Undo.
+                        const gone = hidden.filter((id) => !before.includes(id));
+                        if (gone.length) {
+                          const name = (id) => ({ board: 'Tasks', runs: 'Match log' })[id] || allViews.find(([v]) => v === id)?.[1] || id;
+                          undoable({
+                            text: gone.length === 1 ? `${name(gone[0])} is off for everyone` : `${gone.length} tabs are off for everyone`,
+                            undo: () => store.saveControls({ tabsOff: before }, actor),
+                          });
+                        }
                       }
                     }}
                     onClose={() => {

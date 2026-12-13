@@ -545,7 +545,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
             <div className="pg-best-row">
               <span className="pg-best">
                 <span className="fun-cap">Your best · {modeName(hopMode)}</span>
-                <b className="mono">{hopBest || '–'}</b>
+                <b className="mono">{hopBest || <span className="pg-none">Not played yet</span>}</b>
               </span>
               <button className="btn primary pg-go" onClick={() => setPlaying({ game: 'hop', mode: hopMode, n: Date.now() })}>
                 <Icon name="play" size={18} /> Play
@@ -562,7 +562,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
                 <b className="mono">
                   {(() => {
                     const b = newModes[tab] === 'infinite' ? bests.inf[tab] : bestsAt(bests, tab, newModes[tab]);
-                    return b ? UNIT[tab](b.best) : '–';
+                    return b ? UNIT[tab](b.best) : <span className="pg-none">Not played yet</span>;
                   })()}
                 </b>
               </span>
@@ -579,7 +579,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               <div className="pg-best-row">
                 <span className="pg-best">
                   <span className="fun-cap">Your most holes</span>
-                  <b className="mono">{bests.inf.putt ? bests.inf.putt.best : '–'}</b>
+                  <b className="mono">{bests.inf.putt ? bests.inf.putt.best : <span className="pg-none">Not played yet</span>}</b>
                 </span>
                 <button className="btn primary pg-go" onClick={() => play('putt', { level: 0 })}>
                   <Icon name="play" size={18} /> Play
@@ -623,7 +623,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               <div className="pg-best-row">
                 <span className="pg-best">
                   <span className="fun-cap">Your most waves</span>
-                  <b className="mono">{bests.inf.defense ? bests.inf.defense.best : '–'}</b>
+                  <b className="mono">{bests.inf.defense ? bests.inf.defense.best : <span className="pg-none">Not played yet</span>}</b>
                 </span>
                 <button className="btn primary pg-go" onClick={() => play('defense', { level: 0 })}>
                   <Icon name="play" size={18} /> Play
@@ -665,7 +665,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
               <div className="pg-best-row">
                 <span className="pg-best">
                   <span className="fun-cap">Your farthest</span>
-                  <b className="mono">{bests.inf.rally ? `${bests.inf.rally.best} m` : '–'}</b>
+                  <b className="mono">{bests.inf.rally ? `${bests.inf.rally.best} m` : <span className="pg-none">Not played yet</span>}</b>
                 </span>
                 <button className="btn primary pg-go" onClick={() => setPlaying({ game: 'rally', mode: 'infinite', level: 0 })}>
                   <Icon name="play" size={18} /> Drive

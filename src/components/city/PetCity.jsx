@@ -25,7 +25,7 @@ import {
 import { fatLevelOf, fatScale, fatWiden, readFat } from '../../petFat.js';
 import { animOn } from '../../motion.js';
 import { useMarket } from '../../market.js';
-import { reducedMotion, useEscape } from '../../util.js';
+import { isTouch, reducedMotion, useEscape } from '../../util.js';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PetSticker, PhotoPet, photoPetOf } from '../PetPhoto.jsx';
@@ -558,7 +558,7 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
           </button>
         )}
         <p className="muted small city-hint" role="status">
-          {note || (mine.length ? 'Tap or hold where to go (arrow keys and WASD work too). Walk in a door to go in.' : 'Adopt a pet to walk around town. The buttons work without one.')}
+          {note || (mine.length ? `Tap or hold where to go${isTouch ? '' : ' (arrow keys and WASD work too)'}. Walk in a door to go in.` : 'Adopt a pet to walk around town. The buttons work without one.')}
         </p>
       </div>
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />

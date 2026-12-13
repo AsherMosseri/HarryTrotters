@@ -26,7 +26,21 @@ function visibleArea() {
   if (typing && window.matchMedia?.('(pointer: coarse)').matches) return null;
   return { w, h };
 }
-// Is the box at (x, y) clear of everything it shouldn't cover?
+// Pictures and blocks of words: a coin over them hides what they say.
+const NO_COVER = 'img, svg, canvas, video, picture, .avatar, p, li, td, th, h1, h2, h3, h4, label, b, strong, small';
+// Does a line of text (a text node of el) cover the point?
+function onText(el, x, y) {
+  if (el.closest(NO_COVER)) return true;
+  const range = document.createRange();
+  for (const n of el.childNodes) {
+    if (n.nodeType !== 3 || !n.textContent.trim()) continue;
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) if (x >= r.left - 2 && x <= r.right + 2 && y >= r.top - 2 && y <= r.bottom + 2) return true;
+  }
+  return false;
+}
+// Is the box at (x, y) clear of everything it shouldn't cover? Only empty
+// space counts: not a button, a field, a picture or words.
 function clearAt(x, y, self) {
   for (const [dx, dy] of [
     [-PAD, -PAD], [SIZE / 2, -PAD], [SIZE + PAD, -PAD],
@@ -35,7 +49,7 @@ function clearAt(x, y, self) {
   ]) {
     const els = document.elementsFromPoint(x + dx, y + dy).filter((el) => el !== self && !self?.contains(el));
     const top = els[0];
-    if (!top || top.closest(KEEP_CLEAR)) return false;
+    if (!top || top.closest(KEEP_CLEAR) || onText(top, x + dx, y + dy)) return false;
     // Inside a dialog or sheet that's open: those are busy, leave them be.
     if (top.closest('[role="dialog"], .overlay, .sheet')) return false;
   }

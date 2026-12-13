@@ -17,6 +17,22 @@ export function colorFor(name = '') {
   return `hsl(${h} 62% 46%)`;
 }
 
+// Text color for initials on colorFor(name): black or white, whichever reads
+// better on that color (white on yellows and greens was about 2:1).
+export function inkFor(name = '') {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  const s = 0.62, l = 0.46;
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const lin = (n) => {
+    const v = l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin(0) + 0.7152 * lin(8) + 0.0722 * lin(4);
+  return 1.05 / (L + 0.05) >= (L + 0.05) / 0.05 ? '#fff' : '#111';
+}
+
 export function relTime(ms) {
   if (!ms) return '';
   const diff = Date.now() - ms;
@@ -49,7 +65,7 @@ export function dueInfo(dueDate, status) {
   const days = Math.round((due - startOfToday()) / 86400000);
   const short = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   if (status === 'done') return { label: short, tone: 'muted' };
-  if (days < 0) return { label: days === -1 ? 'Yesterday' : `${-days}d overdue`, tone: 'overdue', title: short };
+  if (days < 0) return { label: days === -1 ? 'Yesterday' : `${-days}d late`, tone: 'overdue', title: `Was due ${short}` };
   if (days === 0) return { label: 'Today', tone: 'soon' };
   if (days === 1) return { label: 'Tomorrow', tone: 'soon' };
   if (days < 7) return { label: due.toLocaleDateString(undefined, { weekday: 'short' }), tone: 'normal', title: short };

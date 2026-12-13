@@ -33,7 +33,7 @@
 /* ---------- Layout ---------- */
 .content.chat.chat4 { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .shell .content.chat.chat4.c4-split,
-.content.chat.chat4.c4-split { grid-template-columns: clamp(290px, 38%, 360px) minmax(0, 1fr); gap: 0; }
+.content.chat.chat4.c4-split { grid-template-columns: clamp(312px, 40%, 380px) minmax(0, 1fr); gap: 0; }
 .content.chat.chat4.c4-split > .c4-home { border-right: 1px solid var(--hairline); }
 /* Search, pins and members float over the chat instead of squeezing it. */
 .shell .content.chat.chat4 > .chat-side,
@@ -84,7 +84,8 @@
 .c4-draft { color: var(--danger); font-weight: 650; }
 .c4-badge { flex: none; width: 34px; display: flex; justify-content: center; align-items: center; color: var(--muted); }
 .c4-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c4-dot); }
-.c4-at { display: grid; place-items: center; min-width: 32px; height: 28px; padding: 0 6px; border-radius: 14px; background: var(--c4-at-bg); color: var(--c4-at); font-weight: 800; font-size: 16px; }
+/* A mention: the unread dot's color and shape, a little bigger, with an @. */
+.c4-at { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--c4-dot); color: #fff; font-weight: 800; font-size: 13px; line-height: 1; }
 .c4-fold-main {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px 10px 16px;
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
@@ -240,6 +241,8 @@ html.kb-open .app.c4-conv .chat4 .composer { padding-bottom: 8px; }
 .n4-sec h3 { margin: 4px 0 0; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .n4-sec p { margin: 0; }
 .n4-toggle { margin: 0 2px; }
+.n4-switch-row { align-items: center; min-height: 44px; }
+.n4-switch-row .switch input { margin: 0; }
 .n4-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .n4-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; }
 .n4-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14.5px; line-height: 1.25; }

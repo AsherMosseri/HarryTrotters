@@ -79,6 +79,11 @@ for (const t of themes) {
     ok(muted >= 4.5, `${t.label} ${scheme}: gray text ${muted.toFixed(2)}:1`);
     ok(link >= 4.5, `${t.label} ${scheme}: links ${link.toFixed(2)}:1`);
     ok(button >= 4.5, `${t.label} ${scheme}: button text ${button.toFixed(2)}:1`);
+    ok(min(look.danger) >= 4.5, `${t.label} ${scheme}: red text ${min(look.danger).toFixed(2)}:1`);
+    // A preset's own link and red text colors (--link, --danger-text).
+    const i = scheme === 'light' ? 0 : 1;
+    if (t.link) ok(min(t.link[i]) >= 4.5, `${t.label} ${scheme}: its link color ${min(t.link[i]).toFixed(2)}:1`);
+    if (t.danger) ok(min(t.danger[i]) >= 4.5, `${t.label} ${scheme}: its red text ${min(t.danger[i]).toFixed(2)}:1`);
     rows.push(`${(t.label + ' ' + scheme).padEnd(34)} strength ${String(t.tint).padStart(2)}→${String(look.tint).padStart(2)}  text ${text.toFixed(2)}  gray ${muted.toFixed(2)}  links ${link.toFixed(2)}  buttons ${button.toFixed(2)}`);
   }
 }
@@ -92,6 +97,22 @@ eq(themeLook({ accent: '#14284b', colors: ['#0a111d'], tint: 0 }, 'dark').muted,
 // A team-navy accent needs no change.
 eq(themeLook({ accent: '#14284b', colors: ['#14284b'], tint: 0 }, 'light').accent, '#14284b', 'navy accent unchanged');
 eq(themeLook({ accent: 'not a color', colors: ['#fff'], tint: 10 }, 'light'), null, 'unreadable colors: no look (CSS fallbacks)');
+
+// Every preset has a link and a red text color for light and dark.
+for (const p of PALETTES) ok(p.link?.length === 2 && p.danger?.length === 2 && [...p.link, ...p.danger].every((c) => parseColor(c)), `${p.label}: link and red text colors, light and dark`);
+// The team look's (no theme) are the CSS fallbacks, and read on its plain pages.
+{
+  const navy = PALETTES.find((p) => !p.id);
+  const sec = css.slice(css.indexOf('Links and red text'));
+  ok(sec.includes(`:root { --link: ${navy.link[0]}; --danger-text: ${navy.danger[0]}; }`), 'team light link and red text match shell.css');
+  ok(sec.includes(`:root[data-theme='dark'] { --link: ${navy.link[1]}; --danger-text: ${navy.danger[1]}; }`), 'team dark link and red text match shell.css');
+  for (const [i, scheme] of [[0, 'light'], [1, 'dark']]) {
+    const s = SCHEMES[scheme];
+    const under = [s.bg, s.surface, s.surface2].map(parseColor);
+    const min = (c) => Math.min(...under.map((u) => contrast(parseColor(c), u)));
+    ok(min(navy.link[i]) >= 4.5 && min(navy.danger[i]) >= 4.5, `team ${scheme}: link ${min(navy.link[i]).toFixed(2)}:1, red ${min(navy.danger[i]).toFixed(2)}:1`);
+  }
+}
 
 if (process.argv.includes('-v')) console.log(rows.join('\n'));
 console.log(`${passes} passed, ${failures} failed`);

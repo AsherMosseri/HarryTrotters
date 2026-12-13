@@ -615,6 +615,9 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
     return c;
   }, [wishes, f, actor.name, partsById]);
   const anyFilter = f.cats.length || f.status || f.priority || f.subteam || f.mine || f.q;
+  // How many of the sheet's filters are on (the Filter button says so).
+  const sheetCount = [f.status, f.priority, f.subteam, f.mine, f.showClosed && !f.status].filter(Boolean).length;
+  const [filterSheet, setFilterSheet] = useState(false);
 
   // Once per focus, as soon as that wish has loaded.
   const focused = useRef(null);
@@ -676,7 +679,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         </button>
       </div>
 
-      <div className="wish-cats" role="group" aria-label="Categories">
+      <div className="wish-cats chip-scroll" role="group" aria-label="Categories">
         {cats.map((c) => (
           <CatChip
             key={c.id}
@@ -689,6 +692,83 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
       </div>
 
       {phone && searchBox}
+      {filterSheet && (
+        <Overlay>
+          <div className="panel-backdrop center" onClick={() => setFilterSheet(false)}>
+            <div className="dialog wish-filter-sheet" role="dialog" aria-label="Sort and filter" onClick={(e) => e.stopPropagation()}>
+              <div className="panel-head">
+                <h2>Sort and filter</h2>
+                <span className="spacer" />
+                <button type="button" className="icon-btn" onClick={() => setFilterSheet(false)} aria-label="Close">
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="wish-filter-fields">
+                <label className="wish-filter-field">
+                  <span>Sort</span>
+                  <select className="input wish-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
+                    {SORTS.map(([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="wish-filter-field">
+                  <span>Status</span>
+                  <select className="input wish-select" value={f.status} onChange={(e) => set({ status: e.target.value })} aria-label="Status">
+                    <option value="">Any status</option>
+                    {WISH_STATUSES.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} ({totals.byStatus[s.id] || 0})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="wish-filter-field">
+                  <span>Priority</span>
+                  <select className="input wish-select" value={f.priority} onChange={(e) => set({ priority: e.target.value })} aria-label="Priority">
+                    <option value="">Any priority</option>
+                    {WISH_PRIORITIES.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="wish-filter-field">
+                  <span>Subteam</span>
+                  <select className="input wish-select" value={f.subteam} onChange={(e) => set({ subteam: e.target.value })} aria-label="Subteam">
+                    <option value="">Any subteam</option>
+                    {SUBTEAMS.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
+                <button className={`chip${f.mine ? ' on' : ''}`} onClick={() => set({ mine: !f.mine })} aria-pressed={f.mine}>
+                  Mine
+                </button>
+                {!f.status && (
+                  <button className={`chip${f.showClosed ? ' on' : ''}`} onClick={() => set({ showClosed: !f.showClosed })} aria-pressed={f.showClosed}>
+                    Show got it and not now <strong>{totals.closed}</strong>
+                  </button>
+                )}
+              </div>
+              <div className="wish-filter-foot">
+                {sheetCount > 0 && (
+                  <button className="link-btn" onClick={() => setF((x) => ({ ...x, status: '', priority: '', subteam: '', mine: false, showClosed: false }))}>
+                    Clear these
+                  </button>
+                )}
+                <span className="spacer" />
+                <button className="btn primary" onClick={() => setFilterSheet(false)}>
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </Overlay>
+      )}
       <div className="wish-filters">
         {!phone && searchBox}
         <div className="segmented" role="group" aria-label="Layout">
@@ -699,43 +779,10 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
             List
           </button>
         </div>
-        <select className="input wish-select" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-          {SORTS.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select className="input wish-select" value={f.status} onChange={(e) => set({ status: e.target.value })} aria-label="Status">
-          <option value="">Any status</option>
-          {WISH_STATUSES.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label} ({totals.byStatus[s.id] || 0})
-            </option>
-          ))}
-        </select>
-        <select className="input wish-select" value={f.priority} onChange={(e) => set({ priority: e.target.value })} aria-label="Priority">
-          <option value="">Any priority</option>
-          {WISH_PRIORITIES.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <select className="input wish-select" value={f.subteam} onChange={(e) => set({ subteam: e.target.value })} aria-label="Subteam">
-          <option value="">Any subteam</option>
-          {SUBTEAMS.map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <button className={`chip${f.mine ? ' on' : ''}`} onClick={() => set({ mine: !f.mine })} aria-pressed={f.mine}>
-          Mine
+        {/* Sort and the filters live in one sheet, so the bar stays one short row. */}
+        <button className={`chip wish-filter-btn${sheetCount ? ' on' : ''}`} onClick={() => setFilterSheet(true)} aria-haspopup="dialog">
+          <Icon name="filter" size={15} /> Filter{sheetCount ? ` · ${sheetCount}` : ''}
         </button>
-        {!f.status && (
-          <button className={`chip${f.showClosed ? ' on' : ''}`} onClick={() => set({ showClosed: !f.showClosed })} aria-pressed={f.showClosed}>
-            Show got it and not now <strong>{totals.closed}</strong>
-          </button>
-        )}
         {anyFilter ? (
           <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
             Clear

@@ -75,11 +75,15 @@ export default function NotificationsPage({ actor, convs, levelOf, setLevel, pus
             </section>
             {shiftsOn && (
               <section className="n4-sec">
-                <label className="shift-notes-toggle n4-toggle">
-                  <input type="checkbox" checked={shiftNotes} onChange={(e) => setShiftNotes(e.target.checked)} />
-                  <span>
+                {/* A switch, like the app's other on/off settings (it was a small native checkbox). */}
+                <label className="shift-notes-toggle n4-toggle n4-switch-row">
+                  <span className="grow">
                     Shift notifications
                     <span className="muted small block">When a shift of yours starts, a few minutes before it ends, and to check in at the lab.</span>
+                  </span>
+                  <span className="switch">
+                    <input type="checkbox" checked={shiftNotes} onChange={(e) => setShiftNotes(e.target.checked)} />
+                    <span />
                   </span>
                 </label>
               </section>

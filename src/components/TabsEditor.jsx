@@ -11,7 +11,8 @@ export default function TabsEditor({ all, order, hidden, canHide, onSave, onClos
   useEscape(onClose);
   const [list, setList] = useState(order);
   const [off, setOff] = useState(new Set(hidden));
-  const label = Object.fromEntries(all);
+  // The names people see elsewhere: the board is the Tasks tab.
+  const label = { ...Object.fromEntries(all), board: 'Tasks', runs: 'Match log' };
   const move = (i, d) => {
     const j = i + d;
     if (j < 0 || j >= list.length) return;

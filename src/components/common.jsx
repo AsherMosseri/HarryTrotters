@@ -1,6 +1,6 @@
 import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { STATUSES, PRIORITIES, statusById, priorityById } from '../config.js';
-import { colorFor, initials, dueInfo } from '../util.js';
+import { colorFor, inkFor, initials, dueInfo } from '../util.js';
 import { decorationById, nameProps } from '../nitro.js';
 import { AnimatedDecoration, CustomDecoration, DecorationBehind } from './decoRender.jsx';
 import { watchDeco } from '../decoMotion.js';
@@ -61,7 +61,7 @@ export function Avatar({ name: saved, size = 26, photo, showOnline = false, deco
       <img className="avatar" src={src} alt={name} title={name} style={{ width: size, height: size }} referrerPolicy="no-referrer" />
     )
   ) : (
-    <span className="avatar" title={name} style={{ width: size, height: size, background: colorFor(name), fontSize: size * 0.4 }}>
+    <span className="avatar" title={name} style={{ width: size, height: size, background: colorFor(name), color: inkFor(name), fontSize: size * 0.4 }}>
       {initials(name)}
     </span>
   );

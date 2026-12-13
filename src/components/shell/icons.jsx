@@ -276,6 +276,14 @@ const PATHS = {
   // Opens somewhere else (a link to another site).
   external: <path d="M8.5 4.5h-4v11h11v-4M11.5 3.5h5v5M16.5 3.5l-7 7" />,
   // Resource link kinds.
+  gif: (
+    <>
+      <rect x="2.5" y="4.5" width="15" height="11" rx="2.5" />
+      <text x="10" y="12.6" textAnchor="middle" fontSize="6.2" fontWeight="800" fill="currentColor" stroke="none" fontFamily="system-ui, sans-serif">
+        GIF
+      </text>
+    </>
+  ),
   doc: (
     <>
       <path d="M5 2.8h6.5L15.5 7v10.2H5z" />

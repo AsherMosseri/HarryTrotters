@@ -113,7 +113,7 @@ export default function BeatMenu({ game, me, market, bests, docs, settings, setS
         <div className="pg-best-row">
           <span className="pg-best">
             <span className="fun-cap">Your best · {song.name}</span>
-            <b className="mono">{mine[String(level)] ? `${mine[String(level)].toLocaleString()} · ${gradeOf(mine[String(level)], max)}` : '–'}</b>
+            <b className="mono">{mine[String(level)] ? `${mine[String(level)].toLocaleString()} · ${gradeOf(mine[String(level)], max)}` : <span className="pg-none">Not played yet</span>}</b>
           </span>
         </div>
         <div className="pg-best-row">

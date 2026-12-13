@@ -138,12 +138,8 @@ function ActionBar({ q, result, busy, onNext, onSkip, nextRef }) {
       <button className="link-btn small lq-skip-btn" onClick={onSkip} disabled={busy}>
         Skip (ends your streak)
       </button>
-      {q.difficulty ? (
-        <span className="lq-level mono" title="Difficulty">
-          {'●'.repeat(q.difficulty)}
-          <span className="muted">{'●'.repeat(Math.max(0, 3 - q.difficulty))}</span>
-        </span>
-      ) : null}
+      {/* How hard it is, in words (the dots read as stray marks). */}
+      {q.difficulty ? <span className="lq-level-word muted small">{['Easy', 'Medium', 'Hard'][Math.min(3, q.difficulty) - 1]}</span> : null}
     </div>
   );
 }

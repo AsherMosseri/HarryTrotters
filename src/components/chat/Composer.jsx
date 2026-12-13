@@ -689,7 +689,11 @@ export default function Composer({
                     <Icon name="camera" /> Photo
                   </button>
                 )}
-                {feat('gifs') && <button onClick={() => setPanel('gif')}>GIF</button>}
+                {feat('gifs') && (
+                  <button onClick={() => setPanel('gif')}>
+                    <Icon name="gif" /> GIF
+                  </button>
+                )}
                 {feat('polls') && (
                   <button onClick={() => setPanel('poll')}>
                     <Icon name="poll" /> Poll

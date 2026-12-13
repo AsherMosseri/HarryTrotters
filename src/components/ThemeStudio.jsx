@@ -52,6 +52,7 @@ const emojiTile = (emoji) =>
 const THEME_VARS = [
   '--accent', '--accent-base', '--p1', '--p2', '--p-end', '--tint', '--theme-grad', '--theme-grad-shift', '--sb1', '--sb2',
   '--tint-light', '--tint-dark', '--accent-light', '--accent-dark', '--button-dark', '--muted-light', '--muted-dark',
+  '--link-light', '--link-dark', '--danger-text-light', '--danger-text-dark',
 ];
 export function applyThemeVars(t) {
   const root = document.documentElement.style;
@@ -72,9 +73,13 @@ export function applyThemeVars(t) {
   for (const scheme of ['light', 'dark']) {
     const look = themeLook(t, scheme);
     root.setProperty(`--tint-${scheme}`, `${look ? look.tint : t.tint}%`);
+    // Links and red text: the preset's own (nitro.js PALETTES), else worked out.
+    const i = scheme === 'light' ? 0 : 1;
     for (const [k, v] of [
       [`--accent-${scheme}`, look?.accent],
       [`--muted-${scheme}`, look?.muted],
+      [`--link-${scheme}`, t.link?.[i] || look?.accent],
+      [`--danger-text-${scheme}`, t.danger?.[i] || look?.danger],
       ...(scheme === 'dark' ? [['--button-dark', look?.button]] : []),
     ])
       if (v) root.setProperty(k, v);

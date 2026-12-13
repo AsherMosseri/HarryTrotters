@@ -474,7 +474,8 @@ button.brand:active .logo-mark { transform: rotate(-12deg) scale(0.95); }
 .status-strip.flush { padding: 0 0 12px; }
 .ms-state {
   display: inline-block; flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap;
-  color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  /* The state's color, deepened (light) or lightened (dark) toward the text so it reads (gray "Not started" was 2.5:1). */
+  color: color-mix(in srgb, var(--c) 55%, var(--text)); background: color-mix(in srgb, var(--c) 14%, var(--surface));
 }
 .empty-card {
   max-width: 560px; margin: 24px auto; text-align: center; padding: 28px 24px;
@@ -668,6 +669,9 @@ div.org-member { cursor: default; }
 /* ---------- parts ---------- */
 .parts-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .parts-filters .chip { display: inline-flex; align-items: center; gap: 6px; }
+/* The filter chips: one row that scrolls sideways when it doesn't fit. */
+.parts-chips { flex: 1 1 auto; min-width: 0; gap: 8px; }
+
 .parts-grid { min-width: 760px; }
 .parts-grid th.num, .parts-grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .part-name { font-weight: 600; }
@@ -695,6 +699,14 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .wish-filters .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
 .wish-filters .segmented { flex: none; }
+.wish-filter-btn { white-space: nowrap; }
+/* Sort and filter: one sheet instead of a row of selects. */
+.dialog.wish-filter-sheet { width: min(440px, calc(100vw - 24px)); }
+.wish-filter-fields { display: flex; flex-wrap: wrap; gap: 10px; }
+.wish-filter-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.wish-filter-field .input { width: 100%; }
+.wish-filter-fields .chip { min-height: 38px; display: inline-flex; align-items: center; gap: 6px; }
+.wish-filter-foot { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .input.wish-select { width: auto; min-height: 36px; padding: 4px 8px; max-width: 100%; }
 .wish-group { margin-bottom: 14px; }
 .wish-group-head {
@@ -761,6 +773,7 @@ button.wish-name:hover { color: var(--accent); }
   .wish-cats, .wish-filters {
     flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: -16px; margin-right: -16px; padding: 0 16px 2px;
   }
+  .wish-filters { overflow-x: visible; }
   .wish-cats::-webkit-scrollbar, .wish-filters::-webkit-scrollbar { display: none; }
   .wish-cats > *, .wish-filters > * { flex: none; }
   .wish-filters .chip { white-space: nowrap; }
@@ -1289,6 +1302,9 @@ h3.md-h { font-size: 16.5px; }
 .code { white-space: pre-wrap; word-break: break-all; background: var(--surface-2); border-radius: 8px; padding: 10px; font-size: 12px; }
 .viewport-tools { position: absolute; top: 10px; right: 10px; z-index: 2; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .viewport-tools .btn { background: var(--surface); }
+/* Over the 3D view: a solid, outlined button, so it reads on any model. */
+.shell .viewport-tools .btn.small-btn, .viewport-tools .btn.small-btn { background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.robot-del { display: inline-flex; align-items: center; gap: 6px; }
 .explode {
   position: absolute; left: 10px; bottom: 10px; z-index: 2; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
   background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px;
@@ -1331,6 +1347,8 @@ h3.md-h { font-size: 16.5px; }
 }
 .announce-banner .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .announce-icon { font-size: 20px; }
+/* The ✕ is a full 44px target; negative margins keep the banner the same height. */
+.announce-banner .announce-dismiss { flex: none; width: 44px; height: 44px; margin: -10px -10px -10px -6px; }
 .composer.read-only { color: var(--muted); font-size: 14px; text-align: center; padding: 14px; }
 
 /* ---------- home screen install ---------- */
@@ -1461,8 +1479,11 @@ h3.md-h { font-size: 16.5px; }
     .topbar-right { gap: 2px; }
   button.brand { font-size: 16px; }
   .countdown-short { display: inline; }
-  .tl-scroll { --label: 150px; }
+  .tl-scroll { --label: 168px; }
   .tl-label .ms-state { display: none; }
+  /* Room for the name: three lines, a little smaller. */
+  .tl-label { padding: 6px 10px; font-size: 13.5px; }
+  .tl-title { -webkit-line-clamp: 3; }
   .org-branches { grid-template-columns: 1fr 1fr; padding-top: 0; }
   .org-branches .org-member b { white-space: normal; overflow-wrap: anywhere; }
   .org-branches::before, .org-branches > .org-box::before { display: none; }
@@ -1608,6 +1629,9 @@ h3.md-h { font-size: 16.5px; }
 /* ---------- version log ---------- */
 .version-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-size: 14px; color: var(--text); }
 .version-chip:hover { border-color: var(--accent); }
+/* "Start →", "Send →": the arrow stays with its word. */
+.version-chip > .link-btn { flex: none; white-space: nowrap; }
+.version-chip > span:first-child { min-width: 0; }
 .dialog.version-log { width: min(680px, calc(100vw - 32px)); gap: 8px; }
 .version-backdrop { z-index: 210; }
 .version { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
@@ -1911,7 +1935,6 @@ h3.md-h { font-size: 16.5px; }
 .border-sample { align-self: stretch; padding: 8px 12px; }
 
 /* ---------- phone layout (≤ 760px): slim top bar, bottom tabs, sheets ---------- */
-.phone-top { gap: 6px; padding: max(11px, var(--sat)) 12px 8px; flex-wrap: nowrap; }
 .phone-top .brand { flex: none; }
 .phone-title { margin: 0 0 0 4px; font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .me-btn { position: relative; flex: none; }
@@ -2055,7 +2078,10 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 /* ---------- resources tab ---------- */
 .content.resources { display: flex; flex-direction: column; gap: 16px; }
 .res-diagram { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-.res-diagram-pic { border: 1px solid var(--border); border-radius: 10px; padding: 0; overflow: hidden; background: #fbfbfd; cursor: zoom-in; height: 240px; display: block; width: 100%; }
+.res-diagram-pic { border: 1px solid var(--border); border-radius: 10px; padding: 0; overflow: hidden; background: #fbfbfd; color: #111827; cursor: zoom-in; height: 240px; display: block; width: 100%; }
+/* Dark: the diagram stays a light sheet (its parts are drawn for one), toned down so it doesn't glare. */
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .res-diagram-pic { filter: brightness(0.86); } }
+:root[data-theme='dark'] .res-diagram-pic { filter: brightness(0.86); }
 .res-diagram-side { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .res-diagram-side h2, .res-section h2 { margin: 0; font-size: 17px; }
 .res-diagram-side p { margin: 0; }
@@ -2079,7 +2105,7 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
   .res-diagram-pic { height: 200px; }
   .res-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.btn.danger-btn { color: var(--danger); }
+.btn.danger-btn { color: var(--danger-text); }
 
 /* ---------- electrical diagram editor ---------- */
 .dg-screen {
@@ -2423,6 +2449,8 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 }
 .tabs-list li.dragging { z-index: 2; cursor: grabbing; box-shadow: var(--shadow-lg); background: var(--surface); outline: 2px solid var(--accent); }
 .tabs-grip { width: 24px; text-align: center; color: var(--muted); font-size: 18px; line-height: 1; border-radius: 6px; }
+/* A 44px handle to grab, drawn the same size. */
+.tabs-grip { display: grid; place-items: center; width: 40px; height: 44px; margin: -10px -8px -10px -8px; touch-action: none; }
 .tabs-grip:focus-visible { outline: 2px solid var(--accent); }
 .tabs-list li.off { opacity: 0.5; }
 .tabs-icon { width: 24px; text-align: center; }
@@ -2733,6 +2761,13 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 }
 .coins-balance .muted { color: #7a5a14; }
 .coins-balance b { font-size: 34px; }
+/* Dark: a deep gold card with light text, not a cream one. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .coins-balance { background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 26%, var(--surface)), color-mix(in srgb, #b45309 16%, var(--surface))); color: var(--text); }
+  :root:not([data-theme='light']) .coins-balance .muted { color: #fcd9a0; }
+}
+:root[data-theme='dark'] .coins-balance { background: linear-gradient(135deg, color-mix(in srgb, #f59e0b 26%, var(--surface)), color-mix(in srgb, #b45309 16%, var(--surface))); color: var(--text); }
+:root[data-theme='dark'] .coins-balance .muted { color: #fcd9a0; }
 .coins-tabs, .coins-range { display: flex; }
 .coins-tabs button, .coins-range button { flex: 1; }
 .coins-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
@@ -3062,6 +3097,12 @@ html.kb-open .dg-screen { inset: auto 0; top: var(--vvt); height: var(--vvh); }
 html.kb-open .panel-backdrop { box-shadow: 0 0 0 100vmax rgb(10 12 20 / 40%); }
 html.kb-open .panel-backdrop.center { padding-top: 12px; padding-bottom: 12px; }
 html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24px); }
+/* Phone: full-screen pop-ups reach right down to the keyboard, with no strip of page
+   between them. The top keeps its status-bar room. */
+@media (max-width: 760px) {
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; }
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { max-height: none; height: 100%; padding-bottom: 12px; }
+}
 html.kb-open .bottom-nav,
 html.kb-open .fab,
 html.kb-open .ad-banner-bottom { display: none; }
@@ -3546,6 +3587,8 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .usage-chart { width: 100%; height: auto; display: block; overflow: visible; }
 .usage-grid { stroke: var(--border); stroke-width: 1; }
 .usage-axis { fill: var(--muted); font-size: 11px; }
+/* The chart is drawn 700 wide and shrunk to a phone's width, so its labels get bigger there (about 11px on screen). */
+@media (max-width: 760px) { .usage-axis { font-size: 20px; } }
 .usage-bar { fill: var(--accent); }
 .usage-bar.on { fill: var(--text); }
 .usage-weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; height: 120px; }
@@ -3595,7 +3638,7 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .gl-card .sec-head h2 { margin-right: auto; }
 .gl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .gl-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
-.gl-check { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
+.gl-check { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent); display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #fff; }
 .gl-row.done .gl-check { background: var(--st-done); border-color: var(--st-done); }
 .gl-row.done .gl-text > span:first-child { color: var(--muted); text-decoration: line-through; }
 .gl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }

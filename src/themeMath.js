@@ -92,5 +92,8 @@ export function themeLook(theme, scheme) {
     link = shift(mix(accent, WHITE, 0.62), WHITE, (c) => worst(c, under) >= AA);
     button = shift(mix(accent, BLACK, 0.85), BLACK, (c) => contrast(c, WHITE) >= AA);
   }
-  return { tint, muted: toHex(muted), accent: toHex(link), button: toHex(button) };
+  // Red text (overdue, errors): the team red, darker on light pages and
+  // lighter on dark ones, just enough to read (4.5:1) on the theme's pages.
+  const red = scheme === 'light' ? shift(parseColor('#dc2626'), BLACK, (c) => worst(c, under) >= AA) : shift(parseColor('#f87171'), WHITE, (c) => worst(c, under) >= AA);
+  return { tint, muted: toHex(muted), accent: toHex(link), button: toHex(button), danger: toHex(red) };
 }

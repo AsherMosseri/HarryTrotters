@@ -97,7 +97,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
       </header>
       {!market.coinsOn && <p className="mk-off">Jackson coins are off right now, so the market is closed.</p>}
       {market.coinsOn && offline && <p className="mk-off">Buying needs a connection. It works again once you’re back online.</p>}
-      <div className="segmented mk-shelves" role="tablist" aria-label="Shelves">
+      <div className="segmented mk-shelves chip-scroll" role="tablist" aria-label="Shelves">
         {shelves.map(([id, label, icon]) => (
           <button key={id} role="tab" aria-selected={shelf === id} className={`plain-seg${shelf === id ? ' on' : ''}`} onClick={() => setShelf(id)} data-tour={`shelf-${id}`}>
             <Icon name={icon} size={16} />

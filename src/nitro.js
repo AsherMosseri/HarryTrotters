@@ -93,19 +93,24 @@ export const SWATCHES = [
 // App color themes. Each recolors the whole app: the sidebar (a deep version
 // of its colors), the pages (tinted with them), and buttons and highlights
 // (accent). The first is the team's own navy and white.
+// link and danger: [light, dark] colors for links (--link) and red text
+// (--danger-text), each readable (4.5:1) on that theme's pages. A link is a
+// clear blue where the accent is too dark to look like one (navy, steel).
+// Custom themes work theirs out (src/themeMath.js themeLook). The team look's
+// are also the CSS fallbacks (shell.css, "Links and red text").
 export const PALETTES = [
-  { id: '', label: 'Team navy', accent: '#14284b', colors: ['#14284b', '#14284b'], sidebar: ['#14284b', '#14284b'], tint: 0 },
-  { id: 'steel', label: 'Steel', accent: '#334155', colors: ['#64748b', '#94a3b8'], sidebar: ['#1f2937', '#334155'], tint: 12 },
-  { id: 'midnight', label: 'Midnight', accent: '#4f46e5', colors: ['#6366f1', '#0ea5e9'], sidebar: ['#1e1b4b', '#0c4a6e'], tint: 16 },
-  { id: 'ocean', label: 'Ocean', accent: '#0e7490', colors: ['#0891b2', '#2563eb'], sidebar: ['#083344', '#1e3a8a'], tint: 16 },
-  { id: 'forest', label: 'Forest', accent: '#15803d', colors: ['#16a34a', '#0d9488'], sidebar: ['#052e16', '#134e4a'], tint: 16 },
-  { id: 'sunset', label: 'Sunset', accent: '#ea580c', colors: ['#f97316', '#db2777'], sidebar: ['#7c2d12', '#831843'], tint: 16 },
-  { id: 'crimson', label: 'Crimson', accent: '#dc2626', colors: ['#dc2626', '#9f1239'], sidebar: ['#450a0a', '#881337'], tint: 14 },
-  { id: 'candy', label: 'Cotton candy', accent: '#db2777', colors: ['#ec4899', '#8b5cf6'], sidebar: ['#831843', '#4c1d95'], tint: 18 },
-  { id: 'chroma', label: 'Chroma', accent: '#0891b2', colors: ['#f43f5e', '#22d3ee'], sidebar: ['#881337', '#155e75'], tint: 18 },
+  { id: '', label: 'Team navy', accent: '#14284b', colors: ['#14284b', '#14284b'], sidebar: ['#14284b', '#14284b'], tint: 0, link: ['#1f4fa3', '#8fb4ee'], danger: ['#cf2424', '#f87171'] },
+  { id: 'steel', label: 'Steel', accent: '#334155', colors: ['#64748b', '#94a3b8'], sidebar: ['#1f2937', '#334155'], tint: 12, link: ['#2b5a94', '#9db4d6'], danger: ['#c22121', '#f87171'] },
+  { id: 'midnight', label: 'Midnight', accent: '#4f46e5', colors: ['#6366f1', '#0ea5e9'], sidebar: ['#1e1b4b', '#0c4a6e'], tint: 16, link: ['#4f46e5', '#a5a0f3'], danger: ['#bd2121', '#f87171'] },
+  { id: 'ocean', label: 'Ocean', accent: '#0e7490', colors: ['#0891b2', '#2563eb'], sidebar: ['#083344', '#1e3a8a'], tint: 16, link: ['#0d6882', '#6aa9ba'], danger: ['#b92020', '#f87171'] },
+  { id: 'forest', label: 'Forest', accent: '#15803d', colors: ['#16a34a', '#0d9488'], sidebar: ['#052e16', '#134e4a'], tint: 16, link: ['#127136', '#6eb087'], danger: ['#bd2121', '#f87171'] },
+  { id: 'sunset', label: 'Sunset', accent: '#ea580c', colors: ['#f97316', '#db2777'], sidebar: ['#7c2d12', '#831843'], tint: 16, link: ['#a43e08', '#f29768'], danger: ['#b92020', '#f87171'] },
+  { id: 'crimson', label: 'Crimson', accent: '#dc2626', colors: ['#dc2626', '#9f1239'], sidebar: ['#450a0a', '#881337'], tint: 14, link: ['#b41f1f', '#e97878'], danger: ['#b41f1f', '#f87171'] },
+  { id: 'candy', label: 'Cotton candy', accent: '#db2777', colors: ['#ec4899', '#8b5cf6'], sidebar: ['#831843', '#4c1d95'], tint: 18, link: ['#b42062', '#e979ab'], danger: ['#b92020', '#f87171'] },
+  { id: 'chroma', label: 'Chroma', accent: '#0891b2', colors: ['#f43f5e', '#22d3ee'], sidebar: ['#881337', '#155e75'], tint: 18, link: ['#066880', '#66bbcf'], danger: ['#b92020', '#f87171'] },
 ];
 // A preset as a theme object (the same shape as a custom theme).
-export const presetTheme = (p) => ({ accent: p.accent, colors: p.colors, sidebar: p.sidebar, tint: p.tint, motion: '', bg: null, show: 30, fx: null });
+export const presetTheme = (p) => ({ accent: p.accent, colors: p.colors, sidebar: p.sidebar, tint: p.tint, link: p.link, danger: p.danger, motion: '', bg: null, show: 30, fx: null });
 
 // Gradient color stops for 2–3 colors. Each color holds for part of its
 // stretch before blending (sharp: 0 blends the whole way, 1 is hard bands),
