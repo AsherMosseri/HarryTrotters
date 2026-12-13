@@ -9,6 +9,8 @@ import { FULL_COINS, LINE_COINS, SIZE } from '../../functions/shared/bingo.js';
 import { streakShout } from '../../functions/shared/recap.js';
 import { MAX_SCORE, MIN_GUESSERS, WIN_COINS, isLive, matchRoundId, winnerLine } from '../../functions/shared/predict.js';
 import { CoinNum } from './CoinNum.jsx';
+import { TodayRow } from './shell/TodayRow.jsx';
+import { bingoFact } from '../../functions/shared/today.js';
 
 // Team life on screen (3.0): the weekly recap card (#general), lab bingo
 // (Today), and score guesses (Match log and the pit screen). The server
@@ -153,8 +155,16 @@ export function RecapBody({ c, onPerson }) {
 
 // Team management on Today: what Sunday's recap will say, and posting it
 // early or skipping the week.
-export function RecapRow({ api }) {
+// row: 4.0's Today, one line ("Recap · Sunday 6 PM in #general").
+export function RecapRow({ api, row = false }) {
   const [open, setOpen] = useState(false);
+  if (row)
+    return (
+      <>
+        <TodayRow label="Recap" fact="Sunday 6 PM in #general" onClick={() => setOpen(true)} />
+        {open && <RecapDialog api={api} onClose={() => setOpen(false)} />}
+      </>
+    );
   return (
     <section className="today-sec">
       <div className="sec-head">
@@ -267,7 +277,8 @@ const lineCells = (card) => new Set((card?.lines || []).filter((l) => l.done).fl
 // Today's small bingo card; tapping it opens the full one. The server works
 // out the squares and pays finished lines (claimBingo); `sig` changes when
 // something that could fill a square happens, so it asks again.
-export function BingoCard({ actor, api, sig }) {
+// row: 4.0's Today, one line ("Bingo · 5 of 25 squares") that opens the full card.
+export function BingoCard({ actor, api, sig, row = false }) {
   const [saved, setSaved] = useLocalStorage('bingo-card', null);
   const card = saved && saved.name === actor.name ? saved.card : null;
   const [open, setOpen] = useState(false);
@@ -287,6 +298,17 @@ export function BingoCard({ actor, api, sig }) {
   const lit = lineCells(card);
   const lines = (card?.lines || []).filter((l) => l.done).length;
   const coins = coinsOf(card);
+  if (row)
+    return (
+      <>
+        <TodayRow
+          label="Bingo"
+          fact={bingoFact(card, SIZE * SIZE) || (err ? 'Couldn’t load this week’s card' : 'Getting this week’s card…')}
+          onClick={() => (card ? setOpen(true) : ask())}
+        />
+        {open && card && <BingoDialog card={card} onClose={() => setOpen(false)} onOpen={ask} />}
+      </>
+    );
   return (
     <section className="today-sec bingo-sec">
       <div className="sec-head">

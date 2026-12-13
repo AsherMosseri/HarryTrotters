@@ -458,23 +458,31 @@ export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson }) {
   );
 }
 
+// What the team finished since Monday, newest first (a task just finished
+// with the circle waits until its Undo runs out).
+export const doneThisWeek = (tasks, kit) =>
+  (tasks || [])
+    .filter((t) => !t.deletedAt && t.status === 'done' && toMs(t.completedAt) >= kit.weekStart && !kit.recent.has(t.id))
+    .sort((a, b) => toMs(b.completedAt) - toMs(a.completedAt));
+
 // Done this week, with names (Today, 4.0): what the team finished since Monday.
-export function DoneThisWeek({ tasks, onOpen, max = 6 }) {
+// bare: just the list (4.0's Today folds it under its own row).
+export function DoneThisWeek({ tasks, onOpen, max = 6, bare = false }) {
   const kit = useTaskKit();
   const people = usePeople();
   const [all, setAll] = useState(false);
-  const list = (tasks || [])
-    .filter((t) => !t.deletedAt && t.status === 'done' && toMs(t.completedAt) >= kit.weekStart && !kit.recent.has(t.id))
-    .sort((a, b) => toMs(b.completedAt) - toMs(a.completedAt));
+  const list = doneThisWeek(tasks, kit);
   if (!list.length) return null;
   const everyone = people?.roster || [];
   const shown = all ? list : list.slice(0, max);
   return (
-    <section className="today-sec tk-week">
-      <div className="sec-head">
-        <h2>Done this week</h2>
-        <span className="tk-count">{list.length}</span>
-      </div>
+    <section className={`today-sec tk-week${bare ? ' bare' : ''}`}>
+      {!bare && (
+        <div className="sec-head">
+          <h2>Done this week</h2>
+          <span className="tk-count">{list.length}</span>
+        </div>
+      )}
       <ul className="tk-week-list">
         {shown.map((t) => {
           const who = shortNames(doneBy(t), everyone);

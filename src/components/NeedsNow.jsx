@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { usePeople } from './common.jsx';
 import { SLOTS } from './Checkin.jsx';
-import { answeredAll, openSlots, usualWords } from '../../functions/shared/checkin.js';
+import { answeredAll, capFirst, openSlots, usualWords } from '../../functions/shared/checkin.js';
 import { cleanTimes, shortClock, windowOf } from '../../functions/shared/autoshift.js';
 import { samePreview, shiftName, shortDay, dayOf } from '../labLog.js';
 import { spanWords } from '../../functions/shared/autoshift.js';
@@ -25,7 +25,10 @@ function shiftTimes(slot, grade, times) {
 // checkin: today's check-in; mine: your answer (or null); usual: your usual
 // for it (shared/checkin.js usualFor, or null); onAnswer(answer) saves it.
 // atLab: you're on a shift and the location check found you there.
-export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab = false, onAnswer }) {
+// compact: 4.0's one-glance Today, one line with the one-tap answer
+// ("Lab today? Lunch 12:50–1:35, like usual [Yes, lunch]"), No lab today and
+// Other times under it.
+export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab = false, onAnswer, compact = false }) {
   const people = usePeople();
   const open = openSlots(checkin);
   const answered = answeredAll(checkin, mine);
@@ -73,8 +76,39 @@ export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab
       </section>
     );
 
+  const allNo = () => answer(Object.fromEntries(open.map((s) => [s, false])), 'no');
+  if (compact && mode !== 'other') {
+    const usualYes = open.filter((s) => usual?.[s]);
+    const times = usualYes.length === 1 ? ` ${shiftTimes(usualYes[0], grade, autoTimes)}` : '';
+    return (
+      <section className="nn-card nn-ask nn-compact" data-tour="checkin-today" aria-label={by ? `Lab check-in from ${by}` : 'Lab check-in'}>
+        <div className="nn-line">
+          <span className="nn-line-text">
+            <b>Lab today?</b>
+            <small>
+              {words ? `${capFirst(words)}${times}, like usual` : 'No lab, like usual'}
+            </small>
+          </span>
+          <button type="button" className="btn primary nn-yes" disabled={!!busy} onClick={() => (words ? answer(usual, 'yes') : allNo())}>
+            {busy === 'yes' || busy === 'no' ? 'Saving…' : words ? `Yes, ${words}` : 'No lab today'}
+          </button>
+        </div>
+        <div className="nn-links">
+          {words && (
+            <button type="button" className="text-btn nn-link" disabled={!!busy} onClick={allNo}>
+              No lab today
+            </button>
+          )}
+          <button type="button" className="text-btn nn-link" disabled={!!busy} onClick={otherTimes}>
+            {words ? 'Other times' : 'I’m going: pick times'}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="nn-card nn-ask" data-tour="checkin-today" aria-label="Lab check-in">
+    <section className={`nn-card nn-ask${compact ? ' nn-compact' : ''}`} data-tour="checkin-today" aria-label="Lab check-in">
       <p className="nn-kicker">Lab check-in · from {by || 'team management'}</p>
       <h2 className="nn-title">{checkin.question || 'Going to the lab today?'}</h2>
       {mode === 'other' ? (
@@ -152,7 +186,8 @@ export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab
 
 // The lab log after a shift. owed: the days to log here (labLog.js
 // owedDays); sameFor(day): { label, form } for "Same as last time", or null.
-export function LabLogCard({ owed, sameFor, onLog, onSame, onCatchUp }) {
+// compact: 4.0's one-glance Today (the Same line stays on one line).
+export function LabLogCard({ owed, sameFor, onLog, onSame, onCatchUp, compact = false }) {
   const people = usePeople();
   const nameOf = (n) => firstName(people?.rename ? people.rename(n) : n);
   const [busy, setBusy] = useState(false);
@@ -164,7 +199,7 @@ export function LabLogCard({ owed, sameFor, onLog, onSame, onCatchUp }) {
     ? `${one.day === dayOf(Date.now()) ? '' : `${shortDay(one.day)} · `}${one.shifts.length === 1 ? shiftName(last) : 'Shifts'} done · ${spanWords(one.ms)}`
     : `${owed.length} shifts not logged`;
   return (
-    <section className="nn-card nn-ask nn-log" data-tour="lablog-card" aria-label="Lab log">
+    <section className={`nn-card nn-ask nn-log${compact ? ' nn-compact' : ''}`} data-tour="lablog-card" aria-label="Lab log">
       <p className="nn-kicker">{kicker}</p>
       <h2 className="nn-title">Log what you did</h2>
       <div className="nn-row">

@@ -27,11 +27,12 @@ import PinnedChecklists from '../PinnedChecklists.jsx';
 import { readiness } from '../../readiness.js';
 import { mascotState } from '../../../functions/shared/pets.js';
 import { LabCheckLine } from '../LabCheck.jsx';
-import { DoneThisWeek, QuickAdd, TaskRow as KitRow, useTaskKit } from '../TaskList.jsx';
+import TodayV4 from './TodayV4.jsx';
 
 // The first page, like a pit board: the countdown and the robot up top with a
 // few plain lines on what needs you, then your tasks, what's due, who's at the
-// lab, unread chat and the next milestone.
+// lab, unread chat and the next milestone. With 4.0 it's TodayV4 instead
+// (a countdown band, at most 3 one-tap cards, then one line per fact).
 const statusOf = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 const RANK = { blocked: 0, in_progress: 1, testing: 2, todo: 3, backlog: 4 };
 
@@ -124,10 +125,14 @@ export default function Today({
   // many judge interview practice runs there are (null: not shown).
   onTimer = null,
   interviewRuns = null,
-  // 4.0: what needs you now (NeedsNow.jsx: the check-in and the lab log), on top.
+  // 4.0: what needs you now, { checkin, checkinAnswered, lablog, plan } (the
+  // cards from NeedsNow.jsx and TaskList.jsx), and how many of today's goals
+  // are done ({ done, total }, for the Goals row).
   needs = null,
+  goalsCount = null,
 }) {
   const people = usePeople();
+  const four = useV4();
   const today = todayISO();
   // Competition mode (on a competition's days, team time, or switched on by
   // team management) turns this page into the pit screen. Anyone can step
@@ -153,22 +158,29 @@ export default function Today({
         onUsual={() => setUsualOn(teamDay(Date.now()))}
       />
     );
+  const pitButton = compOn ? (
+    <button className="pit-btn on" onClick={() => setUsualOn('')}>
+      <Icon name="trophy" size={16} /> Pit screen
+    </button>
+  ) : actor.admin && api ? (
+    <button className="pit-btn on" onClick={() => api.saveSettings({ compMode: 'on', compModeAt: Date.now() })}>
+      <Icon name="trophy" size={16} /> Competition mode
+    </button>
+  ) : null;
+  // 4.0: the one-glance Today (TodayV4.jsx). Without 4.0, Today as before.
+  if (four)
+    return (
+      <TodayV4
+        {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, on, onOpenTask, onOpenConv, onPage, roster, joinRequests, chanWaiting, onChannelRequests }}
+        {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
+        {...{ labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, goalsCount, interviewRuns, needs, pitButton }}
+      />
+    );
   return (
     <UsualToday
       {...{ actor, tasks, milestones, competition, compDay: compDay || teamDay(Date.now()), onCompetitions, shifts, runs, myShift, convs, unread, chat, on, onOpenTask, onOpenConv, onPage, onNewTask, roster, joinRequests, chanWaiting, onChannelRequests }}
       {...{ settings, checklists, parts, onShowTasks, onShowParts, pinned, matches }}
-      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, goals, interviewRuns, needs }}
-      pitButton={
-        compOn ? (
-          <button className="pit-btn on" onClick={() => setUsualOn('')}>
-            <Icon name="trophy" size={16} /> Pit screen
-          </button>
-        ) : actor.admin && api ? (
-          <button className="pit-btn on" onClick={() => api.saveSettings({ compMode: 'on', compModeAt: Date.now() })}>
-            <Icon name="trophy" size={16} /> Competition mode
-          </button>
-        ) : null
-      }
+      {...{ onStartShift, onOpenShift, labCheck, onPerson, onEditProfile, people, today, api, disputes, onDisputes, extraLines, balance, interviewRuns, pitButton }}
     />
   );
 }
@@ -216,20 +228,15 @@ function UsualToday({
   // More lines from elsewhere: loans (Loans.jsx loanLines), { tone, text, go }.
   extraLines = [],
   balance,
-  goals = null,
   interviewRuns = null,
-  needs = null,
 }) {
   const lab = useContext(LabLogContext);
   const market = useMarket();
-  // 4.0's easier Tasks (TaskList.jsx): quick add and the circle on Your tasks.
-  const kit = useTaskKit();
   const all = tasks || [];
-  // The calmer Today came with 4.0 (controls.js useV4). Without it, Today is
-  // laid out as before: the park up top during a team event, Next up in the
-  // band, unread for any chat, and At the lab even when nobody's there.
-  const calm = useV4();
-  const eventOn = !calm && !!market?.events.some((e) => ['live', 'upcoming'].includes(eventStatus(e, market.now)));
+  // Today as it was before 4.0 (4.0 has TodayV4.jsx): the park up top during
+  // a team event, Next up in the band, unread for any chat, and At the lab
+  // even when nobody's there.
+  const eventOn = !!market?.events.some((e) => ['live', 'upcoming'].includes(eventStatus(e, market.now)));
   // The pet park (with a team event's meter, when one is on): first of the
   // fun things, after what needs you. Open goes to Market, Pets.
   const openPark = on.includes('market')
@@ -250,13 +257,6 @@ function UsualToday({
     .filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name))
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9));
   const overdue = mine.filter((t) => t.dueDate && t.dueDate < today).length;
-  // With the circle: a task just finished keeps its place (with Undo) for a few seconds.
-  const mineShown = kit?.recent?.size
-    ? all
-        .map((t) => kit.recent.get(t.id) || t)
-        .filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name))
-        .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9))
-    : mine;
   const soon = all
     .filter((t) => t.status !== 'done' && t.dueDate && daysBetween(today, t.dueDate) >= 0 && daysBetween(today, t.dueDate) <= 7 && !(t.assignees || []).includes(actor.name))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -317,8 +317,7 @@ function UsualToday({
       (overdue === 1
         ? { tone: 'bad', text: `${firstOverdue.title || 'A task'} is overdue`, go: () => onOpenTask(firstOverdue.id) }
         : { tone: 'bad', text: `${overdue} of your tasks are overdue`, go: () => onOpenTask(firstOverdue.id) }),
-    !calm &&
-      on.includes('tasks') &&
+    on.includes('tasks') &&
       overdue === 0 &&
       (mine.length
         ? { tone: 'warn', text: `Next up: ${mine[0].title || 'Untitled'}`, go: () => onOpenTask(mine[0].id) }
@@ -334,8 +333,7 @@ function UsualToday({
     },
     // Unread: only when someone mentioned you (the Unread list below has the rest).
     on.includes('chat') &&
-      unreadCount > 0 &&
-      (!calm || waiting.some((w) => w.u.mentions)) && {
+      unreadCount > 0 && {
         tone: waiting.some((w) => w.u.mentions) ? 'warn' : 'calm',
         text: `${unreadCount} unread in ${waiting.length === 1 ? (waiting[0].c.kind === 'dm' ? first(waiting[0].c.short) + '’s DM' : `#${waiting[0].c.name}`) : `${waiting.length} chats`}`,
         go: () => onOpenConv(waiting[0].c.key),
@@ -349,7 +347,7 @@ function UsualToday({
       tasks != null &&
       ready.ready && { tone: 'good', text: 'Ready. Nothing left before the event.', go: () => onPage('tasks') },
   ].filter(Boolean);
-  // Today's sections, placed below by layout (calm or as before 4.0).
+  // Today's sections.
   const unreadSec = on.includes('chat') && waiting.length > 0 && (
     <section className="today-sec">
       <div className="sec-head">
@@ -415,8 +413,8 @@ function UsualToday({
       </button>
     </section>
   );
-  // Who's at the lab (calm: only when anyone is).
-  const atLabSec = on.includes('shifts') && (atLab.length > 0 || !calm) && (
+  // Who's at the lab.
+  const atLabSec = on.includes('shifts') && (
     <section className="today-sec">
       <div className="sec-head">
         <h2>At the lab</h2>
@@ -458,7 +456,6 @@ function UsualToday({
 
   return (
     <main className="content today">
-      {needs && <div className="needs-now">{needs}</div>}
       <header className="pit" data-tour="today-band">
         <div className="pit-main">
           <p className="pit-date">
@@ -576,14 +573,7 @@ function UsualToday({
                   <Icon name="plus" size={16} /> New task
                 </button>
               </div>
-              {calm && kit && <QuickAdd compact placeholder="Add a task: “Order bolts @Cooper fri”" />}
-              {calm && kit && mineShown.length ? (
-                <ul className="tk-list">
-                  {mineShown.slice(0, 8).map((t) => (
-                    <KitRow key={t.id} task={t} onOpen={onOpenTask} />
-                  ))}
-                </ul>
-              ) : mine.length ? (
+              {mine.length ? (
                 <ul className="t-list">
                   {mine.slice(0, 8).map((t) => (
                     <TaskRow key={t.id} task={t} onOpen={onOpenTask} />
@@ -604,41 +594,17 @@ function UsualToday({
               )}
             </section>
           )}
-          {calm && kit && on.includes('tasks') && <DoneThisWeek tasks={all} onOpen={onOpenTask} />}
-          {goals}
-          {calm ? (
-            <>
-              {unreadSec}
-              {soonSec}
-              {msSec}
-            </>
-          ) : (
-            soonSec
-          )}
+          {soonSec}
         </div>
 
         <div className="today-col side">
-          {calm ? (
-            <>
-              {/* Who's at the lab, when anyone is: the fun things come after. */}
-              {atLabSec}
-              {park}
-              {/* The team's robot: its mood is the whole team's last seven days. */}
-              <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
-              {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
-              {api && actor.admin && <RecapRow api={api} />}
-            </>
-          ) : (
-            <>
-              <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
-              {!eventOn && park}
-              {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
-              {api && actor.admin && <RecapRow api={api} />}
-              {atLabSec}
-              {unreadSec}
-              {msSec}
-            </>
-          )}
+          <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
+          {!eventOn && park}
+          {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
+          {api && actor.admin && <RecapRow api={api} />}
+          {atLabSec}
+          {unreadSec}
+          {msSec}
         </div>
       </div>
     </main>

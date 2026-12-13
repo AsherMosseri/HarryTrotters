@@ -37,8 +37,9 @@ const SECTIONS = [
   [
     'Tasks',
     [
+      'Today at a glance: the band at the top counts down to the next competition. Needs you now shows up to 3 things, each one tap: the lab check-in, your lab log after a shift, a task that’s due today or late, and a message that mentions you. Add a task in one line right under them. Everything else is one line each (your tasks, goals, unread, the team’s week, Pet City and more): tap a line to open it.',
       'Mine, Team and Board: Tasks opens on Mine, your open tasks in one list (Overdue, This week, Later, soonest due first; Done this week is folded at the bottom). Team shows everyone’s, by person, with overdue ones flagged. Board is the board as it was. Search and one Filter button (it says when it’s on) are at the top.',
-      'Quick add: type a task in one line on Mine or on Today’s Your tasks, like “Fix intake jam @Cooper fri”, and tap Add. It shows what it will add (the task, who, the day); tap any of them to fix it. No @name means it’s yours, no day means no due date, and the subteam comes from the person. Days you can type: today, tomorrow, mon to sun, next fri, next week, in 3 days, 12/18, Dec 18. More details opens the full form, filled in.',
+      'Quick add: type a task in one line on Mine or on Today, like “Fix intake jam @Cooper fri”, and tap Add. It shows what it will add (the task, who, the day); tap any of them to fix it. No @name means it’s yours, no day means no due date, and the subteam comes from the person. Days you can type: today, tomorrow, mon to sun, next fri, next week, in 3 days, 12/18, Dec 18. More details opens the full form, filled in.',
       'One tap done: tap the circle on a task to finish it (on a phone you can also swipe it right). Undo shows for a few seconds. It’s the same as moving it to Done.',
       'Make a task where it comes up: “Make this a task?” under a Stuck line in the lab log (or “Something else” when you look for a task that isn’t there), Make this a task under a scouting note, Order it on a wish, and Task, first in a chat message’s menu.',
       'Finished work: Today shows what the team got done this week, with names, and Trotbot posts a short Done today line in #general each evening when something was finished (and a shout-out when a milestone is done).',
@@ -428,6 +429,7 @@ const LINE_FEATURES = [
 // changed read as they did before (the coin rules from before 4.0: a
 // googol, pay that grows with your balance, no candy, no overfeeding).
 const V4_LINES = [
+  /^Today at a glance:/,
   /^Lab check-in on Today:/,
   /^Faster lab log:/,
   /^Lab check-in shifts:/,

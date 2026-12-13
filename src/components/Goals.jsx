@@ -5,6 +5,13 @@ import { CoinNum } from './CoinNum.jsx';
 // Daily and weekly goals (functions/shared/goals.js): three for today, two
 // for the week, each paid once by the server when it sees the real thing
 // (a task someone gave you done, lab time). docs: { day, week } goals docs.
+
+// How many of today's goals are done: { done, total } (4.0's Today row).
+export function goalsToday(name, day, docs) {
+  const daily = goalRows(dailyGoals(nameKey(name), day), docs?.day);
+  return { done: daily.filter((g) => g.done).length, total: daily.length };
+}
+
 export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
   const daily = goalRows(dailyGoals(nameKey(name), day), docs?.day);
   const weekly = goalRows(WEEKLY_GOALS, docs?.week);

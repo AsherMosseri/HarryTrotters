@@ -148,7 +148,7 @@ import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
 import { teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
-import { GoalsCard } from './Goals.jsx';
+import { GoalsCard, goalsToday } from './Goals.jsx';
 import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
 import CompetitionsDialog from './Competitions.jsx';
@@ -1462,13 +1462,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
       // A post that came with 4.0 is hidden without it (Message.jsx messageShows), so it isn't unread either.
       const fresh = (chat[c.key] || []).filter((m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved && (four || !v4Message(m, actor.name)));
       // Announcements and DMs always count as important (red), like a mention.
-      const important =
-        c.announce || c.kind === 'dm'
-          ? fresh.length
-          : fresh.filter((m) => (m.mentions || []).includes(actor.name) || m.everyone || (m.roles || []).some((r) => myRoles.includes(r)))
-              .length;
+      const forMe = c.announce || c.kind === 'dm' ? fresh : fresh.filter((m) => (m.mentions || []).includes(actor.name) || m.everyone || (m.roles || []).some((r) => myRoles.includes(r)));
+      const important = forMe.length;
       const muted = levelOf(c).value === 'none';
-      out[c.key] = { count: fresh.length, mentions: important, muted };
+      // mention: the newest of them (4.0's Today puts it on a card with Reply).
+      out[c.key] = { count: fresh.length, mentions: important, muted, mention: forMe.at(-1) || null };
     }
     return out;
   }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four]);
@@ -3621,6 +3619,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onDisputes={() => setDisputesOpen(true)}
                     extraLines={controls.isOn('coins') ? loanLines(loans, openLoans) : []}
                     goals={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
+                    goalsCount={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? goalsToday(actor.name, goalDay, goalDocs) : null}
                     balance={myWallet.balance}
                     api={api}
                     shifts={namedShifts}
@@ -3646,39 +3645,45 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                     onTimer={four ? () => setTimerOpen(true) : null}
                     interviewRuns={four && sidebarOn.includes('judging') ? judgeRuns.length : null}
                     needs={
-                      four ? (
-                        <>
-                          {weekPlanOn && (
-                            <WeekPlanCard
-                              onDone={(n) => {
-                                setPlanHandled(weekMonday(compDay));
-                                if (n) setToast({ text: `${n} ${n === 1 ? 'task' : 'tasks'} added for this week.`, action: { label: 'Tasks', run: () => openPage('tasks', 'team') } });
-                              }}
-                            />
-                          )}
-                          {todayCheckin && (checkinCard || answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename))) && (
-                            <CheckinTodayCard
-                              key={todayCheckin.id}
-                              checkin={todayCheckin}
-                              mine={answerOf(todayCheckin, actor.name, rename)}
-                              usual={myUsual}
-                              grade={gradeOf(actor.name)}
-                              autoTimes={settings.autoShiftTimes}
-                              atLab={!!myShift && labCheck?.check?.result === 'here'}
-                              onAnswer={(a) => api.answerCheckin(todayCheckin.id, a)}
-                            />
-                          )}
-                          {cardOwed.length > 0 && !catchUpMust.length && (
-                            <LabLogCard
-                              owed={cardOwed}
-                              sameFor={sameFor}
-                              onLog={(day) => setLabLog({ mode: 'push', day, person: actor.name })}
-                              onSame={saveSame}
-                              onCatchUp={() => setCatchOpen(true)}
-                            />
-                          )}
-                        </>
-                      ) : null
+                      four
+                        ? {
+                            plan: weekPlanOn ? (
+                              <WeekPlanCard
+                                onDone={(n) => {
+                                  setPlanHandled(weekMonday(compDay));
+                                  if (n) setToast({ text: `${n} ${n === 1 ? 'task' : 'tasks'} added for this week.`, action: { label: 'Tasks', run: () => openPage('tasks', 'team') } });
+                                }}
+                              />
+                            ) : null,
+                            checkin:
+                              todayCheckin && (checkinCard || answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename))) ? (
+                                <CheckinTodayCard
+                                  key={todayCheckin.id}
+                                  compact
+                                  checkin={todayCheckin}
+                                  mine={answerOf(todayCheckin, actor.name, rename)}
+                                  usual={myUsual}
+                                  grade={gradeOf(actor.name)}
+                                  autoTimes={settings.autoShiftTimes}
+                                  atLab={!!myShift && labCheck?.check?.result === 'here'}
+                                  onAnswer={(a) => api.answerCheckin(todayCheckin.id, a)}
+                                />
+                              ) : null,
+                            // Answered: it's a row under Everything else (Change is still there).
+                            checkinAnswered: !!todayCheckin && answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename)),
+                            lablog:
+                              cardOwed.length > 0 && !catchUpMust.length ? (
+                                <LabLogCard
+                                  compact
+                                  owed={cardOwed}
+                                  sameFor={sameFor}
+                                  onLog={(day) => setLabLog({ mode: 'push', day, person: actor.name })}
+                                  onSame={saveSame}
+                                  onCatchUp={() => setCatchOpen(true)}
+                                />
+                              ) : null,
+                          }
+                        : null
                     }
                   />
                 ) : view === 'milestones' ? (

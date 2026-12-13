@@ -362,6 +362,7 @@ function seed() {
       }),
     ],
     'dm:asher-mosseri--cooper-mlezcko': [msg(15, 'Cooper Mlezcko', 'hey, can you send me the intake CAD link?', { byUid: 'cooper' })],
+    'dm:cooper-mlezcko--sophia-bermudez': [msg(20, 'Sophia Bermudez', 'Can you take a few photos of the new intake for the portfolio?')],
   };
   const dms = [
     {
@@ -373,6 +374,16 @@ function seed() {
       lastAt: now - 15 * 60000,
       lastBy: 'Cooper Mlezcko',
       lastText: 'hey, can you send me the intake CAD link?',
+    },
+    {
+      id: 'cooper-mlezcko--sophia-bermudez',
+      people: ['Cooper Mlezcko', 'Sophia Bermudez'],
+      name: '',
+      createdBy: 'Sophia Bermudez',
+      createdAt: now - 20 * 60000,
+      lastAt: now - 20 * 60000,
+      lastBy: 'Sophia Bermudez',
+      lastText: 'Can you take a few photos of the new intake for the portfolio?',
     },
   ];
   const profiles = [
