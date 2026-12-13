@@ -954,7 +954,10 @@ service cloud.firestore {
         && isMe(request.resource.data.by)
         && request.resource.data.text is string && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 2000
-        && request.resource.data.status == 'new';
+        && request.resource.data.status == 'new'
+        // 4.0's Feedback: optional type and up to 3 area tags (older apps send neither).
+        && request.resource.data.get('type', 'idea') in ['bug', 'idea', 'change']
+        && request.resource.data.get('tags', []) is list && request.resource.data.get('tags', []).size() <= 3;
       // Everyone else: only their own 👍 / 👎.
       allow update: if isOwner() || (isMember()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'downvotes'])

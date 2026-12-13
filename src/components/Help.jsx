@@ -154,7 +154,7 @@ const SECTIONS = [
       'Spend Jackson coins on pet care, real perks, chat extras for a day, and tournament entries. Perks wait for team management to approve them; a decline gives your coins back.',
       'Goals: three small goals every day and two for the week, on Today and in Jackson coins (finish a task someone gave you, time at the lab). Each pays its coins once, as soon as it happens.',
       `Candy shop (Market, Candy): real candy at the lab, each with what’s left in stock. Buy it and it says Waiting for ${REQUESTS_TO.split(' ')[0]} until he hands it over; tap I got it once you have it. If he cancels an order, your coins come back.`,
-      'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in the feature requests so others can 👍 it.',
+      'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in Feedback so others can 👍 it.',
       'Pet XP: your pets level up with XP from three places. Lab time: every full 15 minutes at the lab gives each of your pets 1 XP (up to 10 hours a day), plus 4 XP for each school day you come; this is how pets always grew. Pet games: each finished game gives the pet you played with 1 XP, plus 1 to 6 more for harder difficulties (Easy adds nothing, Nightmare 6, Infinite 3), plus 3 for a new best, up to 15 XP a day. Feeding: each pet item gives the pet you bought it for a little XP (a snack or a toy 2, a treat 3, a full meal or a park trip 4), up to 10 XP a day. You see “+3 XP” at the top after a game or a buy, and a little celebration when a pet reaches a new level. The XP bar on each pet shows how far it is to the next level and where its XP came from. XP never pays or costs coins and doesn’t change food or fun, and the server keeps the count, so it can’t be changed from a phone. A pet given to a teammate starts over with them, XP too.',
       'Levels go up to 100, and each one takes a little more XP than the one before. They unlock things just for show: a title (Rookie up to All-Star), gear to dress your pet in (tap Style), like the Royal crown at level 50 and, for goats, the number 12 jersey at 100, fur tints, and a ring around its badge in chat (bronze at 10 up to red, white and blue at 100). Level path in the Pets shelf lists them all.',
       'More pets: once every pet you have is level 5 or more, you can get another one (Adopt another pet under your pets, a baby, or a pet from a teammate). At level 10 a pet can have one baby (Meet the baby): a new pet that grows from your lab time since it was born (and its own games and food). To give one to a teammate, tap Give to a teammate; they can accept or say no thanks within a week, and a pet that moves starts over at level 1 with its new owner.',
@@ -314,10 +314,15 @@ const MANAGER_TIPS = [
   'DMs: you can read every DM (under Team messages in the sidebar, or Team DMs on a phone) but can’t post in other people’s. You can change anyone’s profile picture and custom status from their profile (Edit profile → Status), and clear anyone’s display name (Edit profile → Profile → Clear display name; they’re told).',
 ];
 
-function TipList() {
+// 4.0 calls feature requests Feedback (bugs, ideas and changes, with area tags).
+const FEEDBACK_TIP = [
+  'Found a bug, or have an idea?',
+  `Open your menu (your name at the bottom of the sidebar, or your picture on a phone), then Feedback. Pick Bug, Idea or Change something, and up to 3 areas. It goes straight to ${REQUESTS_TO.split(' ')[0]}.`,
+];
+function TipList({ four = false }) {
   return (
     <ul className="tips">
-      {QUICK_TIPS.map(([title, text]) => (
+      {QUICK_TIPS.map((tip) => (four && tip[0] === 'Have an idea for the app?' ? FEEDBACK_TIP : tip)).map(([title, text]) => (
         <li key={title}>
           <div>
             <b>{title}</b>
@@ -352,7 +357,7 @@ export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose
         <div className="dialog welcome" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Welcome, {name.split(' ')[0]}</h2>
           <p className="muted">Here’s how the {TEAM_NAME} task board works.</p>
-          <TipList />
+          <TipList four={controls.v4 === true} />
           <Rules />
           <p className="muted small">You can see these tips again anytime with Help in your menu.</p>
           {pushStatus === 'off' ? (
@@ -478,6 +483,7 @@ const BEFORE_V4 = [
   [/^Notifications for one chat:/, 'The bell at the top of a channel: All messages, Only @mentions (the default), or Nothing. Announcements and DMs default to All.'],
   [/^Extra round pets, only on your screen/, 'Extra round pets, only on your screen: when one of your pets is full, the Food shop (and Pet items) has Extra helping, which is free. Each one makes your pet rounder on your screen, with no limit, until it fills the whole screen; feeding a full pet anyway does it too. Nobody else sees it (they see your pet the usual way), and it doesn’t change food, fun, level or coins. It’s kept on this device only, goes back down by itself over a few days, and Slim down puts it back to normal right away (in the town, on your pet’s card and in the Food shop). A huge pet never gets in the way: taps go through it, and the big view closes with any tap.'],
   [/^Jackson coins: 15 for each task/, 'Jackson coins: 15 for each task you were given that gets done (when someone else made it; up to 5 tasks a day) and 4 an hour at the lab (1 for every full 15 minutes, added up per day; time before 3.0 earned 5 an hour), up to 10 hours a day. Games, trivia, and /daily pay up to 20 a day together, plus lab bingo, streak milestones, and the daily question. Pay grows with your balance: each earning (tasks, lab time, /work, prizes, bingo, streaks, hidden coins) pays its normal amount or about 0.01% of your balance (its lowest in the last day), whichever is more. Now and then a little coin hides somewhere in the app: tap it to pick it up (up to 5 a day). Your balance, history, Send, and the leaderboard are in your menu; spend them in the Market. Coins go up to a googol (1 followed by 100 zeros); past about 9 quadrillion the biggest numbers are rounded. Amounts can be typed short: 2k, 5m, 3b, 1t, 5qa, 2qi, 1sx, 1sp, 1oc, 1no, 1dc, and on up every -illion (1ud, 1dd, 1td, 1qad, 1qid, 1sxd, 1spd, 1ocd, 1nod, 1vg, 1uvg, 1dvg, 1tvg, 1qavg, 1qivg, 1sxvg, 1spvg, 1ocvg, 1novg, 1tg, 1utg, 1dtg), or 2.5e40, or googol. If a number ever looks wrong, open Compare with the server at the bottom of History: it shows what the server counts next to what this app shows, and says where they differ.'],
+  [/^Pets: adopt one if you want\./, 'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in the feature requests so others can 👍 it.'],
   [/^Market: see the candy owed/, 'Market: add perks (or pick from the ideas), approve or decline purchases, and start tournaments (the entry takes short amounts like 2.5k). Canceling one refunds every entry, and can delete it from the list too; finished ones can be deleted. In a tournament’s results you can void anyone’s result, and Clear or Void runs that need a check.'],
 ];
 const helpLine = (line, four) => (four ? line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line);
@@ -523,12 +529,20 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
           {controls.isOn('requests') && (
             <button className="version-chip idea-chip" onClick={onRequests}>
               <span>
-                <b>Request a feature</b> · ideas go straight to {REQUESTS_TO.split(' ')[0]}
+                {controls.v4 ? (
+                  <>
+                    <b>Feedback</b> · bugs and ideas go straight to {REQUESTS_TO.split(' ')[0]}
+                  </>
+                ) : (
+                  <>
+                    <b>Request a feature</b> · ideas go straight to {REQUESTS_TO.split(' ')[0]}
+                  </>
+                )}
               </span>
               <span className="link-btn">Send →</span>
             </button>
           )}
-          <TipList />
+          <TipList four={controls.v4 === true} />
           <Rules />
           <div className="help-sections">
             {SECTIONS.filter(

@@ -173,6 +173,14 @@ service firebase.storage {
         && request.resource.size < 5 * 1024 * 1024;
     }
 
+    // A Bug's screenshot in Feedback (shrunk JPEGs, a folder per photo).
+    // Deleting the feedback removes them.
+    match /feedback/{folder}/{file} {
+      allow get: if isMember();
+      allow delete: if mayDelete();
+      allow create: if isMember() && uploader() && request.resource.contentType == 'image/jpeg' && request.resource.size < 5 * 1024 * 1024;
+    }
+
     // Outreach log photos (shrunk JPEGs, a folder per photo). Came with 4.0:
     // only the owner adds them until he launches it (settings/controls.v4Live).
     // Removing the photo or the event removes them.

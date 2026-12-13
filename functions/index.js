@@ -99,6 +99,7 @@ import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 import { v4Functions } from './v4.js';
+import { newRequestTitle, requestNews } from './shared/feedback.js';
 import { renameFunctions } from './renames.js';
 import { jackpotFunctions } from './jackpot.js';
 import { ftcFunctions } from './ftc.js';
@@ -359,12 +360,7 @@ export const onDmMessage = onDocumentCreated('dms/{dmId}/messages/{messageId}', 
 
 // Feature requests go to REQUESTS_TO. The person who asked hears back when
 // the status changes or someone replies.
-const REQUEST_NEWS = {
-  planned: 'Your idea is planned',
-  working: 'Your idea is being worked on',
-  done: 'Your idea was added',
-  declined: 'Your idea is on hold for now',
-};
+// With 4.0 they're "Feedback" (shared/feedback.js has the words).
 export const onFeatureRequest = onDocumentWritten('requests/{id}', async (event) => {
   const after = event.data?.after?.data();
   if (!after) return;
@@ -374,18 +370,18 @@ export const onFeatureRequest = onDocumentWritten('requests/{id}', async (event)
   const open = `requests:${event.params.id}`;
   if (!before) {
     const to = rename(REQUESTS_TO);
-    if (to !== by) await notify([{ to, type: 'request', title: `${first(by)} requested a feature`, body: clip(after.text), open, by }]);
+    if (to !== by) await notify([{ to, type: 'request', title: newRequestTitle(first(by), after, await v4For(to)), body: clip(after.text), open, by }]);
     return;
   }
   const actor = rename(after.updatedBy || '');
   const replied = after.reply && after.reply !== before.reply;
-  const moved = after.status !== before.status && REQUEST_NEWS[after.status];
+  const moved = after.status !== before.status && requestNews(after.status);
   if ((!replied && !moved) || !by || actor === by) return;
   await notify([
     {
       to: by,
       type: 'request',
-      title: moved ? REQUEST_NEWS[after.status] : `${first(actor)} replied to your idea`,
+      title: moved ? requestNews(after.status, await v4For(by)) : `${first(actor)} replied to your ${(await v4For(by)) ? 'feedback' : 'idea'}`,
       body: clip(replied ? `${first(actor)}: ${plainText(after.reply)}` : after.text),
       open,
       by: actor,

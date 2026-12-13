@@ -7049,3 +7049,47 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 
 /* Pet games: no best yet says so (not a lone dash). */
 .pg-best .pg-none { font-family: inherit; font-weight: 600; font-size: 14px; color: var(--muted); }
+
+/* ==========================================================================
+   Feedback (4.0; Requests.jsx FeedbackDialog): the list first with type and
+   area filters, colored area chips, and the short New feedback sheet.
+   ========================================================================== */
+.dialog.requests.fb { gap: 10px; }
+.fb-new-btn { min-height: 40px; padding: 0 12px; gap: 6px; white-space: nowrap; }
+.fb-filters { padding: 2px 0; }
+.fb-filters .chip { min-height: 36px; }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fb-chips.fb-on button { border: 0; font: inherit; cursor: pointer; min-height: 32px; }
+.fb-type, .fb-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: var(--surface-2); color: var(--text); }
+.fb-type.t-bug { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); color: var(--danger-text, var(--danger)); }
+.fb-type.t-idea { background: var(--accent-soft); color: var(--accent); }
+.fb-type.t-change { background: color-mix(in srgb, var(--st-progress) 16%, var(--surface)); color: var(--st-progress); }
+/* One hue per tag group (Team work, Robot and build, Competition, Fun, The app). */
+.fb-tag.g-team, .fb-pick.g-team.on { --g: #3b82f6; }
+.fb-tag.g-robot, .fb-pick.g-robot.on { --g: #f59e0b; }
+.fb-tag.g-comp, .fb-pick.g-comp.on { --g: #10b981; }
+.fb-tag.g-fun, .fb-pick.g-fun.on { --g: #ec4899; }
+.fb-tag.g-app, .fb-pick.g-app.on { --g: #8b5cf6; }
+.fb-tag { background: color-mix(in srgb, var(--g, var(--muted)) 16%, var(--surface)); color: color-mix(in srgb, var(--g, var(--muted)) 70%, var(--text)); }
+.fb-pick.on { background: color-mix(in srgb, var(--g) 20%, var(--surface)); border-color: var(--g); color: var(--text); }
+.fb-shot { align-self: flex-start; display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
+.fb-shot img { display: block; max-width: 160px; max-height: 160px; object-fit: cover; }
+.fb-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fb-empty p { margin: 0; }
+.fb-new-big { min-height: 48px; padding: 0 20px; gap: 8px; }
+.fb-retag { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+.fb-groups { display: flex; flex-direction: column; gap: 10px; }
+.fb-group h3 { margin: 0 0 6px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.fb-group-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-pick { min-height: 36px; }
+.fb-pick:disabled { opacity: 0.45; }
+.fb-types { display: flex; width: 100%; }
+.fb-types .plain-seg { flex: 1 1 0; min-height: 40px; white-space: nowrap; }
+.dialog.fb-new, .dialog.fb-area-sheet { width: min(560px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 12px; }
+.fb-text { width: 100%; min-height: 84px; resize: vertical; font: inherit; font-size: 16px; }
+.fb-shot-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fb-shot-row .btn { gap: 6px; }
+.fb-shot-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+.fb-areas-head { display: flex; align-items: baseline; gap: 8px; }
+.fb-new-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; }
+@media (max-width: 400px) { .fb-types .plain-seg { font-size: 13.5px; padding-inline: 6px; } }

@@ -6,7 +6,6 @@ import { RequestChannelDialog } from './ChannelRequests.jsx';
 import { PetRequestContext, RequestPetDialog } from './PetRequest.jsx';
 import { StyleRequest } from './People.jsx';
 import { ASK_KEYWORDS, IDEA_MAX } from '../requestCommand.js';
-import { useControls } from '../controls.js';
 import { parseAmount } from '../../functions/shared/amount.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 import { EXPIRES, REASON_MAX } from '../../functions/shared/coinRequests.js';
@@ -15,6 +14,8 @@ import { coinStyled } from '../coinFormat.js';
 const coinText = (n) => `${coinStyled(n)} 🪙`;
 import { REQUESTS_TO } from '../config.js';
 import { firstName, useEscape } from '../util.js';
+import { useControls, useV4 } from '../controls.js';
+import { feedbackWords } from '../../functions/shared/feedback.js';
 
 // /request's forms (src/requestCommand.js decides which one opens). Each one
 // is the app's existing form for that kind of request, filled in with what
@@ -99,9 +100,10 @@ function IdeaForm({ ask, api, onClose }) {
       });
     return true;
   };
+  const four = useV4();
   return (
-    <AskDialog title="Request a feature" className="req-idea" onClose={onClose}>
-      <p className="muted small">Everyone can 👍 it in Feature requests, and you get a notification when it’s planned or added.</p>
+    <AskDialog title={four ? 'Send feedback' : 'Request a feature'} className="req-idea" onClose={onClose}>
+      <p className="muted small">Everyone can 👍 it in {feedbackWords(four).title}, and you get a notification when it’s planned or added.</p>
       <RequestBox onSend={send} autoFocus initial={ask.text || ''} />
     </AskDialog>
   );

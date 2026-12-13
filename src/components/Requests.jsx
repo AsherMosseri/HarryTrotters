@@ -4,6 +4,9 @@ import { firstName, isTouch, relTime } from '../util.js';
 import { Avatar, CloseIcon, DisplayName, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { undoable } from '../undo.js';
+import { useV4 } from '../controls.js';
+import { Icon } from './shell/icons.jsx';
+import { FEEDBACK_TYPES, MAX_TAGS, TAG_GROUPS, feedbackFilter, tagGroup, tagsOf, toggleTag, typeLabel, typeOf } from '../../functions/shared/feedback.js';
 
 export const REQUEST_STATUSES = [
   { id: 'new', label: 'New', icon: '' },
@@ -71,8 +74,9 @@ export function RequestBox({ onSend, autoFocus, initial = '' }) {
   );
 }
 
-function RequestItem({ r, actor, api, focused, onMakeTask }) {
+function RequestItem({ r, actor, api, focused, onMakeTask, four = false }) {
   const [replying, setReplying] = useState(false);
+  const [retag, setRetag] = useState(false);
   const [reply, setReply] = useState(r.reply || '');
   const ref = useRef(null);
   useEffect(() => {
@@ -95,7 +99,26 @@ function RequestItem({ r, actor, api, focused, onMakeTask }) {
         <span className={`request-status s-${r.status}`}>{st.label}</span>
       </div>
       {r.kind && <span className="request-kind">Profile style</span>}
+      {four && <FeedbackChips r={r} />}
       <p className="request-text">{r.text}</p>
+      {four && r.shot?.thumbUrl && (
+        <a className="fb-shot" href={r.shot.url || r.shot.thumbUrl} target="_blank" rel="noreferrer" aria-label="Open the screenshot">
+          <img src={r.shot.thumbUrl} alt="Screenshot" loading="lazy" />
+        </a>
+      )}
+      {four && owner && retag && (
+        <TagPicker
+          type={typeOf(r)}
+          tags={tagsOf(r)}
+          onCancel={() => setRetag(false)}
+          onSave={({ type, tags }) => {
+            const before = { type: typeOf(r), tags: tagsOf(r) };
+            api.updateRequest(r.id, { type, tags });
+            setRetag(false);
+            undoable({ text: 'Tags changed', undo: () => api.updateRequest(r.id, before) });
+          }}
+        />
+      )}
       {r.reply && !replying && (
         <p className="request-reply">
           <b>{firstName(r.updatedBy || REQUESTS_TO)}:</b> {r.reply}
@@ -170,6 +193,11 @@ function RequestItem({ r, actor, api, focused, onMakeTask }) {
                 {r.reply ? 'Edit reply' : 'Reply'}
               </button>
             )}
+            {four && !retag && (
+              <button className="link-btn small" onClick={() => setRetag(true)}>
+                Tags
+              </button>
+            )}
             <button className="link-btn small" onClick={() => onMakeTask(r)}>
               Make a task
             </button>
@@ -180,8 +208,8 @@ function RequestItem({ r, actor, api, focused, onMakeTask }) {
           <button
             className="link-btn small danger"
             onClick={async () =>
-              (await confirmDialog({ title: 'Delete this idea?', body: 'Its votes go with it.', okLabel: 'Delete', danger: true })) &&
-              api.deleteRequest(r.id)
+              (await confirmDialog({ title: four ? 'Delete this feedback?' : 'Delete this idea?', body: 'Its votes go with it.', okLabel: 'Delete', danger: true })) &&
+              api.deleteRequest(r.id, r.shot || null)
             }
             aria-label="Delete idea"
           >
@@ -194,7 +222,12 @@ function RequestItem({ r, actor, api, focused, onMakeTask }) {
 }
 
 // Every idea: send a new one, 👍 others; team management sets status and replies.
-export function RequestsDialog({ requests, actor, api, focusId, onMakeTask, onClose }) {
+export function RequestsDialog(props) {
+  const four = useV4();
+  return four ? <FeedbackDialog {...props} /> : <IdeasDialog {...props} />;
+}
+
+function IdeasDialog({ requests, actor, api, focusId, onMakeTask, onClose }) {
   const focused = requests.find((r) => r.id === focusId);
   const [tab, setTab] = useState(focused ? tabOf(focused) : 'open');
   useEffect(() => {
@@ -246,3 +279,316 @@ export function RequestsDialog({ requests, actor, api, focusId, onMakeTask, onCl
     </Overlay>
   );
 }
+
+// ---------- 4.0: Feedback ----------
+// The list first (Open / Added / Not now, type chips and area filters), and
+// a compact "New feedback" button that opens a short sheet: the text, a type
+// (Bug, Idea, Change something), up to 3 area tags, and a screenshot for a
+// Bug. Old requests read as an Idea with no tags (shared/feedback.js).
+
+function FeedbackChips({ r }) {
+  const type = typeOf(r);
+  return (
+    <span className="fb-chips">
+      <span className={`fb-type t-${type}`}>{typeLabel(type)}</span>
+      {tagsOf(r).map((t) => (
+        <span key={t} className={`fb-tag g-${tagGroup(t)}`}>
+          {t}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// Area tags in their groups; at most MAX_TAGS on (pick) or any number (filter).
+function TagGroups({ tags, onToggle, max = MAX_TAGS }) {
+  const full = tags.length >= max;
+  return (
+    <div className="fb-groups">
+      {TAG_GROUPS.map((g) => (
+        <div key={g.id} className="fb-group">
+          <h3>{g.label}</h3>
+          <div className="fb-group-tags">
+            {g.tags.map((t) => {
+              const on = tags.includes(t);
+              return (
+                <button key={t} type="button" className={`chip fb-pick g-${g.id}${on ? ' on' : ''}`} aria-pressed={on} disabled={!on && full} onClick={() => onToggle(t)}>
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TypePicker({ value, onChange }) {
+  return (
+    <div className="segmented fb-types" role="radiogroup" aria-label="Type">
+      {FEEDBACK_TYPES.map((t) => (
+        <button key={t.id} type="button" role="radio" aria-checked={value === t.id} className={`plain-seg${value === t.id ? ' on' : ''}`} onClick={() => onChange(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// The owner's retag while triaging (type and tags), right on the card.
+function TagPicker({ type: type0, tags: tags0, onSave, onCancel }) {
+  const [type, setType] = useState(type0);
+  const [tags, setTags] = useState(tags0);
+  return (
+    <div className="fb-retag">
+      <TypePicker value={type} onChange={setType} />
+      <TagGroups tags={tags} onToggle={(t) => setTags(toggleTag(tags, t))} />
+      <div className="row gap">
+        <span className="muted small">
+          {tags.length} of {MAX_TAGS}
+        </span>
+        <span className="spacer" />
+        <button className="btn" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn primary" onClick={() => onSave({ type, tags })}>
+          Save tags
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// The short sheet. The keyboard opens here (a typing sheet the person asked for).
+function NewFeedback({ api, onClose, onSent }) {
+  const [text, setText] = useState('');
+  const [type, setType] = useState('idea');
+  const [tags, setTags] = useState([]);
+  const [shot, setShot] = useState(null);
+  const [busy, setBusy] = useState('');
+  const box = useRef(null);
+  const file = useRef(null);
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && (e.stopPropagation(), onClose());
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+  const send = async () => {
+    const t = text.trim();
+    if (!t) return box.current?.focus();
+    if (busy) return;
+    setBusy('send');
+    const ok = await api.addFeedback({ text: t, type, tags, shot: type === 'bug' ? shot : null });
+    setBusy('');
+    if (ok !== false) onSent();
+  };
+  const pick = async (f) => {
+    if (!f) return;
+    setBusy('photo');
+    const p = await api.uploadFeedbackPhoto(f);
+    setBusy('');
+    if (p) setShot(p);
+  };
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog fb-new" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="fb-new-title">
+          <div className="panel-head">
+            <h2 id="fb-new-title">New feedback</h2>
+            <span className="spacer" />
+            <button className="icon-btn" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          <textarea
+            ref={box}
+            className="input fb-text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && send()}
+            rows={3}
+            maxLength={2000}
+            placeholder={type === 'bug' ? 'What happened? What did you expect?' : type === 'change' ? 'What would you change, and how?' : 'I wish the app could…'}
+            aria-label="Your feedback"
+            autoFocus
+          />
+          <TypePicker value={type} onChange={setType} />
+          {type === 'bug' && (
+            <div className="fb-shot-row">
+              {shot ? (
+                <>
+                  <img className="fb-shot-thumb" src={shot.thumbUrl} alt="Your screenshot" />
+                  <button className="link-btn small danger" onClick={() => setShot(null)}>
+                    Remove
+                  </button>
+                </>
+              ) : (
+                <button className="btn" disabled={!!busy} onClick={() => file.current?.click()}>
+                  <Icon name="camera" size={16} /> {busy === 'photo' ? 'Adding…' : 'Add a screenshot'}
+                </button>
+              )}
+              <span className="muted small">Optional</span>
+              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
+            </div>
+          )}
+          <div className="fb-areas-head">
+            <b>Areas</b>
+            <span className="muted small">
+              Pick up to {MAX_TAGS}
+              {tags.length ? ` · ${tags.length} picked` : ''}
+            </span>
+          </div>
+          <TagGroups tags={tags} onToggle={(t) => setTags(toggleTag(tags, t))} />
+          <div className="fb-new-foot">
+            <span className="muted tiny">Goes straight to {firstName(REQUESTS_TO)}.</span>
+            <button className="btn primary" disabled={busy === 'send' || busy === 'photo'} onClick={send}>
+              {busy === 'send' ? 'Sending…' : 'Send'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
+
+// The area filter: the same groups, any number on.
+function AreaSheet({ tags, onChange, onClose }) {
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog fb-area-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Filter by area">
+          <div className="panel-head">
+            <h2>Areas</h2>
+            <span className="spacer" />
+            <button className="icon-btn" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          <TagGroups tags={tags} max={Infinity} onToggle={(t) => onChange(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])} />
+          <div className="row gap">
+            {tags.length > 0 && (
+              <button className="link-btn" onClick={() => onChange([])}>
+                Clear
+              </button>
+            )}
+            <span className="spacer" />
+            <button className="btn primary" onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
+function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) {
+  const focused = requests.find((r) => r.id === focusId);
+  const [tab, setTab] = useState(focused ? tabOf(focused) : 'open');
+  const [type, setType] = useState('');
+  const [areas, setAreas] = useState([]);
+  const [sheet, setSheet] = useState(''); // '' | 'new' | 'areas'
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !sheet && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose, sheet]);
+  const match = feedbackFilter({ type, tags: areas });
+  const inTab = TABS.find(([id]) => id === tab)[2];
+  const shown = requests.filter((r) => inTab(r) && match(r));
+  const filtered = !!type || areas.length > 0;
+  const newBtn = (big) => (
+    <button className={`btn primary${big ? ' big-btn fb-new-big' : ' fb-new-btn'}`} onClick={() => setSheet('new')}>
+      <Icon name="plus" size={16} /> New feedback
+    </button>
+  );
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog requests fb" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="requests-title">
+          <div className="panel-head">
+            <h2 id="requests-title">Feedback</h2>
+            <span className="spacer" />
+            {newBtn(false)}
+            <button className="icon-btn" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          {sent && (
+            <p className="request-sent" role="status">
+              ✓ Sent to {firstName(REQUESTS_TO)}. Thanks!
+            </p>
+          )}
+          <div className="segmented request-tabs" role="tablist">
+            {TABS.map(([id, label, has]) => (
+              <button key={id} role="tab" aria-selected={tab === id} className={`plain-seg${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
+                {label} <span className="muted">{requests.filter(has).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="chip-scroll fb-filters" role="group" aria-label="Filter">
+            <button className={`chip pill-nowrap${!type ? ' on' : ''}`} aria-pressed={!type} onClick={() => setType('')}>
+              All
+            </button>
+            {FEEDBACK_TYPES.map((t) => (
+              <button key={t.id} className={`chip pill-nowrap${type === t.id ? ' on' : ''}`} aria-pressed={type === t.id} onClick={() => setType(type === t.id ? '' : t.id)}>
+                {t.label}
+              </button>
+            ))}
+            <button className={`chip pill-nowrap${areas.length ? ' on' : ''}`} onClick={() => setSheet('areas')} aria-haspopup="dialog">
+              {areas.length ? `Areas · ${areas.length}` : 'Areas'}
+            </button>
+          </div>
+          {areas.length > 0 && (
+            <div className="fb-chips fb-on">
+              {areas.map((t) => (
+                <button key={t} className={`fb-tag g-${tagGroup(t)}`} onClick={() => setAreas(areas.filter((x) => x !== t))} aria-label={`Stop filtering by ${t}`}>
+                  {t} ✕
+                </button>
+              ))}
+            </div>
+          )}
+          <ul className="request-list">
+            {shown.map((r) => (
+              <RequestItem key={r.id} r={r} actor={actor} api={api} focused={r.id === focusId} onMakeTask={onMakeTask} four />
+            ))}
+            {!shown.length && (
+              <li className="request-empty fb-empty">
+                <p className="muted">{filtered ? 'Nothing matches these filters.' : tab === 'open' ? 'No feedback yet. Found a bug or have an idea?' : 'Nothing here yet.'}</p>
+                {filtered ? (
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setType('');
+                      setAreas([]);
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                ) : (
+                  tab === 'open' && newBtn(true)
+                )}
+              </li>
+            )}
+          </ul>
+          {sheet === 'new' && (
+            <NewFeedback
+              api={api}
+              onClose={() => setSheet('')}
+              onSent={() => {
+                setSheet('');
+                setTab('open');
+                setSent(true);
+              }}
+            />
+          )}
+          {sheet === 'areas' && <AreaSheet tags={areas} onChange={setAreas} onClose={() => setSheet('')} />}
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+

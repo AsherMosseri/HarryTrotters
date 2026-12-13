@@ -61,6 +61,7 @@ export const FILE_CALLS = [
   'uploadPetPhoto',
   'uploadChecklistPhoto',
   'uploadWishPhoto',
+  'uploadFeedbackPhoto',
   'uploadChatGif',
   'uploadChatFile',
   'uploadAvatar',

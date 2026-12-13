@@ -2133,9 +2133,14 @@ export const firebaseStore = {
     return onSnapshot(requestsCol, (snap) => cb(snap.docs.map(readDoc).sort((a, b) => b.at - a.at)), onError);
   },
   // Resolves the new request's id (/request posts a card that links to it).
-  addRequest(text, actor, kind = '') {
+  // extra: 4.0's Feedback fields (shared/feedback.js feedbackFields: type, tags, a Bug's screenshot).
+  addRequest(text, actor, kind = '', extra = null) {
     const ref = doc(requestsCol);
-    return setDoc(ref, { text, ...actorFields(actor), at: Date.now(), status: 'new', votes: {}, ...(kind ? { kind } : {}) }).then(() => ref.id);
+    return setDoc(ref, { text, ...actorFields(actor), at: Date.now(), status: 'new', votes: {}, ...(kind ? { kind } : {}), ...(extra || {}) }).then(() => ref.id);
+  },
+  // A Bug's screenshot (Feedback, 4.0): shrunk JPEGs, a folder per photo, like wish photos.
+  async uploadFeedbackPhoto({ full, thumb, width, height }, actor) {
+    return { ...(await uploadPhoto(`feedback/${itemId()}`, { full, thumb })), width, height, by: actor.name, at: Date.now() };
   },
   updateRequest(id, patch, actor) {
     return updateDoc(doc(requestsCol, id), { ...patch, updatedBy: actor.name, updatedAt: Date.now() });
@@ -2150,8 +2155,10 @@ export const firebaseStore = {
       vote === 'down' ? true : deleteField(),
     );
   },
-  deleteRequest(id) {
-    return deleteDoc(doc(requestsCol, id));
+  // shot: a Bug's screenshot (Feedback), removed with it.
+  async deleteRequest(id, shot = null) {
+    await deleteDoc(doc(requestsCol, id));
+    if (shot?.path) await deletePhotoFiles(shot).catch((e) => console.warn('feedback photo', e));
   },
 
   // Shifts: clock in/out (start and end in ms; end is null while running).

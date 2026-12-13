@@ -29,6 +29,7 @@ import NewTaskDialog from './NewTaskDialog.jsx';
 import { MineList, TaskKitContext, TeamList, WeekPlanCard, useCircle } from './TaskList.jsx';
 import { mondayOf as weekMonday, planDue, suggestMilestone } from '../../functions/shared/tasks.js';
 import { v4Message } from '../../functions/shared/v4.js';
+import { feedbackFields, feedbackWords } from '../../functions/shared/feedback.js';
 import { countsAsUnread } from '../../functions/shared/chatList.js';
 import MilestonesView from './MilestonesView.jsx';
 import TeamView from './TeamView.jsx';
@@ -2041,7 +2042,24 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       updateRequest: (id, patch) => store.updateRequest(id, patch, actor).catch(fail),
       saveNote: (about, text) => store.saveNote(actor.name, about, text).catch(fail),
       voteRequest: (id, vote) => store.voteRequest(id, actor.name, vote).catch(fail),
-      deleteRequest: (id) => store.deleteRequest(id).catch(fail),
+      deleteRequest: (id, shot) => store.deleteRequest(id, shot).catch(fail),
+      // 4.0's Feedback: a type, area tags and (for a Bug) a screenshot with the text.
+      addFeedback: ({ text, ...rest }) =>
+        store.addRequest(text, actor, '', feedbackFields(rest)).then(
+          () => true,
+          (e) => {
+            fail(e);
+            return false;
+          },
+        ),
+      uploadFeedbackPhoto: async (file) => {
+        try {
+          return await store.uploadFeedbackPhoto(await preparePhoto(file), actor);
+        } catch (e) {
+          fail(e?.message ? e : { message: 'That photo couldn’t be read. Try another one.' });
+          return null;
+        }
+      },
       // false: refused, so the Composer keeps the edit in the box.
       editMessage: (channel, id, patch) =>
         Promise.resolve(store.editMessage(channel, id, patch)).then(
@@ -3582,7 +3600,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         )}
         {controls.isOn('requests') && (
           <button onClick={go('requests', () => setShowRequests(true))}>
-            Request a feature {newRequests > 0 && <span className="me-badge">{newRequests}</span>}
+            {feedbackWords(four).menu} {newRequests > 0 && <span className="me-badge">{newRequests}</span>}
           </button>
         )}
         {adOrders.length > 0 && (
@@ -3636,7 +3654,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       <button
         className={`me-chip${meMenu ? ' on' : ''}`}
         onClick={() => setMeMenu(!meMenu)}
-        aria-label={newRequests ? `You: ${newRequests} new feature requests` : 'You: profile, ideas, help, theme'}
+        aria-label={newRequests ? `You: ${newRequests} new ${four ? 'feedback' : 'feature requests'}` : 'You: profile, ideas, help, theme'}
         aria-expanded={meMenu}
       >
         <Avatar name={actor.name} size={28} own />
@@ -4420,7 +4438,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       setNewTask({
                         status: 'todo',
                         title: r.text.replace(/\s+/g, ' ').slice(0, 90),
-                        description: `Feature request from ${r.by}:\n${r.text}`,
+                        description: `${four ? 'Feedback' : 'Feature request'} from ${r.by}:\n${r.text}`,
                       });
                     }}
                   />

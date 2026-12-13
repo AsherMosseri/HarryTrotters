@@ -3,6 +3,7 @@ import { SPECIES, speciesFor as adoptable } from '../../functions/shared/pets.js
 import { useV4 } from '../controls.js';
 import { firstName } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
+import { feedbackWords } from '../../functions/shared/feedback.js';
 
 // "Don't see yours? Request a pet": files a normal feature request titled
 // "Pet request: <animal>" so the team can 👍 it in Feature requests, and
@@ -110,7 +111,7 @@ export function RequestPetDialog({ ctx, onClose, initial = '' }) {
           {done ? (
             <>
               <p role="status">
-                {done} Everyone can 👍 it in Feature requests, and it goes to {firstName(ctx.owner)}.
+                {done} Everyone can 👍 it in {feedbackWords(four).title}, and it goes to {firstName(ctx.owner)}.
               </p>
               <div className="ask-actions">
                 <button className="btn primary" onClick={onClose}>

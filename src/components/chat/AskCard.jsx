@@ -5,6 +5,8 @@ import { REQUEST_STATUSES } from '../Requests.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 import { serverNow } from '../../serverTime.js';
 import { coinStyled, withExact } from '../../coinFormat.js';
+import { useV4 } from '../../controls.js';
+import { feedbackWords } from '../../../functions/shared/feedback.js';
 // Amounts on request cards follow Appearance → Coin numbers ("25 🪙", "1.2m 🪙").
 const coinText = (n) => `${coinStyled(n)} 🪙`;
 
@@ -31,10 +33,11 @@ function Idea({ c, by, Name }) {
   const votes = Object.keys(r?.votes || {});
   const mine = !!ctx && votes.includes(ctx.me);
   const st = r && REQUEST_STATUSES.find((s) => s.id === r.status);
+  const four = useV4();
   return (
     <div className="ask-card ask-idea">
       <div className="muted tiny">
-        <Name name={by} /> requested a feature
+        <Name name={by} /> {four ? 'sent feedback' : 'requested a feature'}
       </div>
       <p className="ask-idea-text">{c.text}</p>
       {r ? (
@@ -50,7 +53,7 @@ function Idea({ c, by, Name }) {
             👍 {votes.length || ''}
           </button>
           <button className="link-btn small" onClick={() => ctx.openList(r.id)}>
-            Open in Feature requests
+            {feedbackWords(four).open}
           </button>
         </div>
       ) : (

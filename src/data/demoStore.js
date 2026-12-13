@@ -11,6 +11,7 @@ import {
 } from './diff.js';
 import { STARTER_CHECKLISTS, isQueueChecklist, starterItems } from '../checklists.js';
 import { matchId, matchLabel } from '../../functions/shared/matches.js';
+import { newRequestTitle } from '../../functions/shared/feedback.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.js';
 import { readSettings, shareChange, sharingSummary } from '../../functions/shared/scoutExport.js';
@@ -4755,6 +4756,14 @@ export const demoStore = {
     return { id: uid(), path: 'wishes/demo', url: dataUrl, thumbUrl: dataUrl, width, height, by: actor.name, at: Date.now() };
   },
   async deleteWishPhoto() {},
+  async uploadFeedbackPhoto({ thumb, width, height }, actor) {
+    const dataUrl = await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.readAsDataURL(thumb);
+    });
+    return { id: uid(), path: 'feedback/demo', url: dataUrl, thumbUrl: dataUrl, width, height, by: actor.name, at: Date.now() };
+  },
   async addWishToParts(wish, actor) {
     const part = { id: uid(), ...newPartDefaults(wishlist.partFromWish(wish)), createdBy: actor.name, updatedAt: Date.now(), updatedBy: actor.name };
     state.parts = [...(state.parts || []), part];
@@ -5792,8 +5801,8 @@ export const demoStore = {
   subscribeRequests(cb) {
     return listen(() => cb([...(state.requests || [])].sort((a, b) => b.at - a.at)));
   },
-  async addRequest(text, actor, kind = '') {
-    const r = { id: uid(), text, by: actor.name, at: Date.now(), status: 'new', votes: {}, ...(kind ? { kind } : {}) };
+  async addRequest(text, actor, kind = '', extra = null) {
+    const r = { id: uid(), text, by: actor.name, at: Date.now(), status: 'new', votes: {}, ...(kind ? { kind } : {}), ...(extra || {}) };
     state.requests = [r, ...(state.requests || [])];
     // What the Cloud Function does: let REQUESTS_TO know (not about their own).
     if (actor.name !== REQUESTS_TO)
@@ -5801,7 +5810,7 @@ export const demoStore = {
         {
           id: uid(),
           type: 'request',
-          title: `${actor.name.split(' ')[0]} requested a feature`,
+          title: newRequestTitle(actor.name.split(' ')[0], r, demoV4For(REQUESTS_TO)),
           body: text,
           open: `requests:${r.id}`,
           at: r.at,
