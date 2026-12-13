@@ -2308,7 +2308,7 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const namedShifts = useMemo(() => shifts.map((s) => (s.person ? { ...s, person: rename(s.person) } : s)), [shifts, rename]);
   // Lab log (Controls): required, optional (ending a shift can skip it), or off.
   // Without 4.0: a missing log is asked with the full form, one day at a time.
-  const owedLog = !four && labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : null;
+  const owedLog = !four && !isDemo && labLogs && controls.labLog === 'required' ? missingLogDay(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : null;
   const owedDay = owedLog && !previewSkipped.includes(`lablog:${owedLog}`) ? owedLog : null;
   // 4.0: missed logs are one short list (QuickLog.jsx LabCatchUp), and the
   // shift that just ended waits on Today's card. Required: days before today
@@ -2320,7 +2320,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
     () => (four && labLogs && controls.labLog !== 'off' ? owedDays(actor.name, namedShifts, [...labLogs, ...justLogged], logsFrom) : []),
     [four, labLogs, controls.labLog, actor.name, namedShifts, justLogged, logsFrom],
   );
-  const catchUpMust = controls.labLog === 'required' && !previewSkipped.includes('lablog:catchup') ? owedAll.filter((o) => o.day < logDay) : [];
+  // The demo never blocks on missed logs: a visitor trying the app has nothing to log (the Today card still offers it).
+  const catchUpMust = controls.labLog === 'required' && !isDemo && !previewSkipped.includes('lablog:catchup') ? owedAll.filter((o) => o.day < logDay) : [];
   const cardOwed = controls.labLog === 'required' ? owedAll.filter((o) => o.day >= logDay) : owedAll;
   const [catchOpen, setCatchOpen] = useState(false);
   const [caughtUp, setCaughtUp] = useState([]); // rows logged while the list is open
