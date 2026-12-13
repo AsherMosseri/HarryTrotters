@@ -49,7 +49,7 @@ function BellIcon() {
 }
 
 // What this device's phone-notification setting looks like in the bell menu.
-function PushRow({ status, busy, onEnable, onDisable }) {
+export function PushRow({ status, busy, onEnable, onDisable }) {
   const device = isIOS() ? (navigator.userAgent.includes('iPhone') ? 'iPhone' : 'iPad') : 'device';
   switch (status) {
     case 'on':

@@ -750,6 +750,8 @@ export default function ChatView({
   let newShown = false;
   // 4.0 bubbles: groups by sender (shared/chatList.js); the New line starts one.
   const newIdx = v4 ? shownMessages.findIndex((m) => m.at > newSince && m.at <= newUntil && !sentByMe(m, actor)) : -1;
+  // The tour's swipe-to-reply stop points at the newest plain message from someone else.
+  const tourMsgId = v4 ? [...shownMessages].reverse().find((m) => !m.bot && !m.poll && !m.cmd && !m.deleted && m.text && !sentByMe(m, actor))?.id : null;
   const runs = v4 ? bubbleRuns(shownMessages, { breaks: newIdx >= 0 ? [newIdx] : [] }) : null;
   const myNotes = notes[conv.key] || NONE;
   const noteView = (n) => (
@@ -958,6 +960,7 @@ export default function ChatView({
                 aria-haspopup="menu"
                 aria-expanded={toolsOpen}
                 aria-label="Pins, members and notifications"
+                data-tour="chat-tools"
                 title="Pins, members and notifications"
               >
                 <Icon name="more" />
@@ -1122,7 +1125,7 @@ export default function ChatView({
           </div>
         )}
         {conv.key === 'arcade' && arcadeJackpot}
-        <div className="msg-list" ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
+        <div className="msg-list" data-tour={v4 ? 'chat-bubbles' : undefined} ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && (
             <button className="btn ghost load-older" onClick={loadOlder} disabled={loadingOlder}>
@@ -1220,6 +1223,7 @@ export default function ChatView({
                   onPerson={onPerson}
                   bubbles={v4}
                   runLast={runs ? runs[i].last : true}
+                  tourMark={m.id === tourMsgId}
                   pressed={pressed === m.id}
                   onPress={setPressed}
                   pollBubble={v4 && conv.key !== 'arcade'}

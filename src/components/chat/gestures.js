@@ -15,6 +15,31 @@ const SWIPE_MAX = 76;
 // Taps on these are their own (a link, a button, a poll choice, a game card).
 const OWN = 'a, button, input, textarea, select, label, video, audio, .spoiler:not(.shown), .cmd-card, .poll, .yt, [role="button"]';
 
+// After a hold opens a menu, the finger lifting can still make a click, and
+// it would land on whatever just opened under it (a reaction, Mute). Swallow
+// that one click: the first after the finger lifts, unless a new touch starts.
+function swallowLiftClick() {
+  let upAt = 0;
+  const done = () => {
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointerdown', done, true);
+    window.removeEventListener('click', click, true);
+    clearTimeout(timer);
+  };
+  const up = () => (upAt = upAt || Date.now());
+  const click = (e) => {
+    if (!upAt || Date.now() - upAt < 450) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    done();
+  };
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointerdown', done, true);
+  window.addEventListener('click', click, true);
+  const timer = setTimeout(done, 3000);
+}
+
 // → props to spread on the element. onHold(): the menu; onSwipe(): reply
 // (leave it out for no swipe).
 export function usePress({ onHold, onSwipe, on = true }) {
@@ -42,8 +67,10 @@ export function usePress({ onHold, onSwipe, on = true }) {
     onPointerDown(e) {
       if (e.pointerType === 'mouse' || e.button > 0) return;
       // A card's top line still opens the menu (the rest of the card is for playing).
+      // A chat list row is a button itself: holding it is the row's own.
       const t = e.target;
-      if (t.closest?.(OWN) && !(t.closest('.cmd-head') && !t.closest('a, button, input, select, textarea'))) return;
+      const own = t.closest?.(OWN);
+      if (own && !own.matches('.c4-row-main, .c4-fold-main') && !(t.closest('.cmd-head') && !t.closest('a, button, input, select, textarea'))) return;
       stop();
       const el = e.currentTarget;
       const s = { x: e.clientX, y: e.clientY, id: e.pointerId, el, swiping: false, dx: 0 };
@@ -56,6 +83,7 @@ export function usePress({ onHold, onSwipe, on = true }) {
         } catch {
           /* no vibration here */
         }
+        swallowLiftClick();
         live.current.onHold?.();
       }, HOLD_MS);
       st.current = s;

@@ -719,6 +719,7 @@ export default function Message({
   // and hold opens the reaction bar (pressed), swipe right replies.
   bubbles = false,
   runLast = true,
+  tourMark = false,
   pressed = false,
   onPress = () => {},
   // A poll opens from one bubble in this conversation (not in #arcade).
@@ -821,8 +822,9 @@ export default function Message({
   return (
     <div
       ref={rootRef}
-      className={`msg${first ? ' first' : ''}${(selected || picker) && !picking ? ' selected' : ''}${mentionsMe ? ' mentions-me' : ''}${m.pinned && feat('pins') ? ' pinned' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}${glows(market?.extras, m) ? ' glow' : ''}${bubbles ? ` b4${mine ? ' mine' : ''}${runLast ? ' run-last' : ''}${m.bot ? ' bot' : ''}${pressed ? ' pressed' : ''}` : ''}`}
+      className={`msg${first ? ' first' : ''}${(selected || picker) && !picking ? ' selected' : ''}${mentionsMe ? ' mentions-me' : ''}${m.pinned && feat('pins') ? ' pinned' : ''}${picking ? ' picking' : ''}${picked ? ' picked' : ''}${glows(market?.extras, m) ? ' glow' : ''}${bubbles ? ` b4${mine ? ' mine' : ''}${runLast ? ' run-last' : ''}${m.bot ? ' b4-bot' : ''}${pressed ? ' pressed' : ''}` : ''}`}
       id={`msg-${m.id}`}
+      data-tour={tourMark ? 'chat-bubble' : undefined}
       {...press}
       onPointerEnter={(e) => e.pointerType === 'mouse' && requestAnimationFrame(() => placeActions())}
       onClickCapture={(e) => {

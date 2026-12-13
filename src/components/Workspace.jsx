@@ -43,6 +43,7 @@ import TrashDialog from './TrashDialog.jsx';
 import RunsView from './RunsView.jsx';
 import ChatView from './ChatView.jsx';
 import { ChatHomePage } from './chat/ChatHome.jsx';
+import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
 import ConnectionPill, { DemoOfflineSwitch } from './shell/ConnectionPill.jsx';
 import { isOnline, noteFor } from '../connection.js';
@@ -2644,6 +2645,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [shutdownPage, setShutdownPage] = useState(false);
   const [controlsPage, setControlsPage] = useState(false);
   const [usagePage, setUsagePage] = useState(false);
+  // 4.0: Me → Notifications, every chat's switch on one page.
+  const [notifyPage, setNotifyPage] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   // Asher asked to reset my password (answered in ResetGate).
@@ -3171,6 +3174,15 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
+  // 4.0 chat on an iPad or a small window: the list of chats is a column of
+  // its own, so the sidebar folds to its strip while Chat is open (unfold it
+  // and it stays open until you leave this page).
+  const narrowChat = useMedia('(max-width: 1180px)');
+  const [chatUnrail, setChatUnrail] = useState(false);
+  const autoRail = four && view === 'chat' && narrowChat && !phone && !chatUnrail && !sidebarRail;
+  useEffect(() => {
+    if (view !== 'chat') setChatUnrail(false);
+  }, [view]);
   const clearChatAsk = useCallback(() => setChatAsk(null), []);
   // "Request a pet" in the Market's Pets tab files a normal feature request.
   const petReq = useMemo(
@@ -3233,8 +3245,8 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
           shiftRow={myShift && shiftButton}
           me={meChip}
           onLogo={() => controls.isOn('catParty') && setCat(true)}
-          rail={sidebarRail}
-          onToggleRail={() => setSidebarRail(!sidebarRail)}
+          rail={sidebarRail || autoRail}
+          onToggleRail={() => (autoRail ? setChatUnrail(true) : setSidebarRail(!sidebarRail))}
         />
         <div className="shell-main">{inner}</div>
       </div>
@@ -3432,6 +3444,11 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
             {theme === 'dark' ? 'Dark' : theme === 'light' ? 'Light' : 'Auto'} · {themeName}
           </span>
         </button>
+        {four && (
+          <button onClick={go('notifications', () => setNotifyPage(true))} data-tour="me-notify">
+            Notifications
+          </button>
+        )}
         {onPhone && <button onClick={go('tabs', () => setEditTabs(true))}>Edit tabs</button>}
         <button onClick={go('help', () => setShowHelp(true))}>Help</button>
         <button onClick={go('password', () => setPasswordOpen(true))}>Change password</button>
@@ -4744,6 +4761,24 @@ export default function Workspace({ store, actor, rename, renames, shutdown, onP
                 goBack('appearance');
               }}
             />}
+          {notifyPage && four && (
+            <NotificationsPage
+              actor={actor}
+              convs={convs}
+              levelOf={levelOf}
+              setLevel={setNotifyLevel}
+              pushStatus={pushStatus}
+              onEnablePush={enablePush}
+              onDisablePush={disablePush}
+              shiftsOn={views.some(([id]) => id === 'shifts')}
+              shiftNotes={profiles.get(actor.name)?.notify?.shifts !== 'none'}
+              setShiftNotes={(on) => api.saveProfile(actor.name, { notify: { shifts: on ? 'all' : 'none' } })}
+              onClose={() => {
+                setNotifyPage(false);
+                goBack('notifications');
+              }}
+            />
+          )}
           {usagePage && isOwner && (
             <UsagePage
               load={(req) => store.usage(req, actor)}

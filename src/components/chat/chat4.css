@@ -33,7 +33,7 @@
 /* ---------- Layout ---------- */
 .content.chat.chat4 { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .shell .content.chat.chat4.c4-split,
-.content.chat.chat4.c4-split { grid-template-columns: clamp(250px, 34%, 340px) minmax(0, 1fr); gap: 0; }
+.content.chat.chat4.c4-split { grid-template-columns: clamp(290px, 38%, 360px) minmax(0, 1fr); gap: 0; }
 .content.chat.chat4.c4-split > .c4-home { border-right: 1px solid var(--hairline); }
 /* Search, pins and members float over the chat instead of squeezing it. */
 .shell .content.chat.chat4 > .chat-side,
@@ -48,7 +48,12 @@
 .chat4 .msg-list { overflow-x: hidden; }
 
 /* ---------- The list of chats ---------- */
-.c4-home { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); }
+.c4-home { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); container-type: inline-size; }
+/* A narrow list column: the head buttons keep just their icons (their aria-labels say what they do). */
+@container (max-width: 320px) {
+  .c4-head-btn .c4-btn-label { display: none; }
+  .c4-head-btn { padding-left: 10px; padding-right: 10px; }
+}
 .c4-home-head { display: flex; align-items: center; gap: 8px; padding: max(12px, var(--sat, 0px)) 14px 4px 16px; }
 .c4-home-title { margin: 0; font-size: 22px; font-weight: 800; }
 .c4-head-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; border-radius: 20px; padding: 0 14px; position: relative; }
@@ -107,7 +112,9 @@
 .chat4 .chat-head.c4-head { display: flex; align-items: center; gap: 2px; min-height: 52px; padding: 4px 8px 4px 10px; border-bottom: 1px solid var(--hairline); }
 .shell .chat4 .chat-head.c4-head { padding: max(8px, var(--sat, 0px)) 12px 8px 16px; }
 .app.c4-conv .chat4 .chat-head.c4-head { padding-top: max(4px, var(--sat, 0px)); }
-.c4-back { position: relative; flex: none; display: inline-flex; align-items: center; gap: 1px; width: auto; min-width: 44px; height: 44px; padding: 0 6px 0 2px; margin-left: -4px; color: var(--accent); }
+/* iPad and computer: room for the coin pill at the top right. */
+.app-scroll:has(> .coin-slot) .chat4 .chat-head.c4-head { padding-right: 112px; }
+.chat4 .c4-head .c4-back { position: relative; flex: none; display: inline-flex; align-items: center; gap: 1px; width: auto; min-width: 44px; height: 44px; padding: 0 6px 0 2px; margin-left: -4px; color: var(--accent); }
 .c4-back-count {
   flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
   background: var(--c4-dot); color: #fff; font-size: 11.5px; font-weight: 800; line-height: 20px; text-align: center;
@@ -170,7 +177,7 @@
 .chat4 .b4 .msg-reactions { margin: 2px 6px 0; }
 .chat4 .b4 .msg-tasks { margin: 3px 6px 0; }
 .chat4 .b4.pressed .msg-text { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
-.chat4 .b4.bot .msg-text { background: transparent; border: 1px solid var(--hairline); }
+.chat4 .b4.b4-bot .msg-text { background: transparent; border: 1px solid var(--hairline); }
 .chat4 .poll-bubble { border: 0; text-align: left; cursor: pointer; font: inherit; font-size: 16px; color: inherit; }
 .chat4 .poll-bubble-go { color: var(--accent); font-weight: 750; white-space: nowrap; }
 .chat4 .b4.mine .poll-bubble-go { color: inherit; text-decoration: underline; }
@@ -223,3 +230,19 @@
 .chat4 .typing-line[aria-live] { background: linear-gradient(to top, var(--surface) 60%, transparent); }
 .chat4 .typing-line > button { pointer-events: auto; }
 .chat4 .msg-list { padding-bottom: 26px; }
+
+/* ---------- Me → Notifications (4.0) ---------- */
+.n4-page { max-width: 560px; width: 100%; }
+.n4-body { gap: 4px; }
+.n4-sec { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 10px; border-bottom: 1px solid var(--hairline, var(--border)); }
+.n4-sec:last-of-type { border-bottom: 0; }
+.n4-sec h3 { margin: 4px 0 0; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.n4-sec p { margin: 0; }
+.n4-toggle { margin: 0 2px; }
+.n4-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.n4-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; }
+.n4-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14.5px; line-height: 1.25; }
+.n4-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.n4-seg { flex: none; }
+.n4-seg button { justify-content: center; min-height: 40px; min-width: 44px; padding: 0 9px; font-size: 13.5px; }
+@media (max-width: 380px) { .n4-seg button { padding: 0 7px; font-size: 13px; } }

@@ -36,11 +36,11 @@ export function listTime(at, now = Date.now()) {
   return DATE.format(d);
 }
 
-const nameOf = (c) => (c.kind === 'dm' ? c.short : `#${c.name}`);
+export const nameOf = (c) => (c.kind === 'dm' ? c.short : `#${c.name}`);
 const defaultLevel = (c) => (c.kind === 'dm' || c.announce ? 'all' : 'mentions');
 
 // A conversation's picture: the person for a DM, else a colored circle.
-function ConvPic({ conv, actor, size = 44 }) {
+export function ConvPic({ conv, actor, size = 44 }) {
   if (conv.kind === 'dm') {
     const others = conv.people.filter((n) => n !== actor.name);
     if (others.length === 1) return <Avatar name={others[0]} size={size} showOnline />;
@@ -173,19 +173,19 @@ export default function ChatHome({
         <span className="spacer" />
         {onNewChannel ? (
           <button type="button" className="btn c4-head-btn" onClick={onNewChannel} aria-label={chanWaiting ? `New channel (${chanWaiting} requests waiting)` : 'New channel'}>
-            <Icon name="plus" size={16} /> Channel
+            <Icon name="plus" size={16} /> <span className="c4-btn-label">Channel</span>
             {chanWaiting > 0 && <span className="sb-add-badge mono">{chanWaiting}</span>}
           </button>
         ) : (
           onRequestChannel && (
             <button type="button" className="btn c4-head-btn" onClick={onRequestChannel} aria-label="Request a channel">
-              <Icon name="plus" size={16} /> Channel
+              <Icon name="plus" size={16} /> <span className="c4-btn-label">Channel</span>
             </button>
           )
         )}
         {onNewDm && (
           <button type="button" className="btn c4-head-btn" onClick={onNewDm} aria-label="New message">
-            <Icon name="edit" size={16} /> New
+            <Icon name="edit" size={16} /> <span className="c4-btn-label">New</span>
           </button>
         )}
       </div>
@@ -195,7 +195,7 @@ export default function ChatHome({
         </button>
       )}
       <input ref={keeper} className="c4-keeper" aria-hidden="true" tabIndex={-1} autoComplete="off" />
-      <div className="c4-rows" role="list">
+      <div className="c4-rows" data-tour="chat-list">
         {list.main.map(rowOf)}
         {list.arcade && (
           <FoldRow
