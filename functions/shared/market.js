@@ -12,7 +12,8 @@
 import { MAX_BALANCE, RULES_V4, capWin, overMax, teamMidnight, teamDay } from './coins.js';
 import { OVER_GOOGOL, amountTip, readAmount } from './amount.js';
 import { weekStart } from './streaks.js';
-import { PET_ITEMS, careAfter, petItem } from './pets.js';
+import { PET_ITEMS, careAfter, gearBought, petItem, shopGearItem } from './pets.js';
+import { SOON } from './v4.js';
 import { coinsText } from './coinText.js';
 
 export { PET_ITEMS };
@@ -142,11 +143,12 @@ const counts = (x) => !['declined', 'cancelled', 'cleared'].includes(x.status);
 export const weekFrom = (now) => teamMidnight(weekStart(teamDay(now)));
 
 // What buying `item` costs and writes, or { error }. item: 'pet:<id>',
-// 'perk:<id>' or 'extra:<id>'.
+// 'perk:<id>', 'extra:<id>' or 'gear:<id>' (cat gear, 4.0).
 // ctx: { me, aliases (every name me has gone by), balance, pet (doc or null),
 //        perk (doc or null, for a perk), purchases (every purchase of this
 //        item), now, text (a shout-out's message) }
-// Returns { price, label, purchase?, pet? } (pet: the pet's new needs).
+// Returns { price, label, purchase?, pet?, unlock? } (pet: the pet's new
+// needs; unlock: the petUnlocks doc with the gear bought).
 export function buyCheck(item, ctx) {
   const { me, balance, now = Date.now() } = ctx;
   const aliases = ctx.aliases || [me];
@@ -161,6 +163,17 @@ export function buyCheck(item, ctx) {
     const after = careAfter(ctx.pet, it, now, { extra: ctx.extra === true, v4: ctx.v4 !== false });
     if (after.error) return after;
     return afford(it.price) || { price: it.price, label: `${it.name} for ${ctx.pet.name}`, pet: after };
+  }
+
+  // Cat gear (4.0): once each, kept in petUnlocks. ctx.unlocks: the buyer's
+  // petUnlocks doc as read in the sale's transaction, so a second buy (a
+  // double tap with a new key, a second phone) finds it there and pays nothing.
+  if (kind === 'gear') {
+    if (!ctx.v4) return { error: SOON };
+    const g = shopGearItem(id);
+    if (!g) return { error: 'That isn’t for sale.' };
+    if (ctx.unlocks?.gear?.[g.id]) return { error: `The ${g.name} is already yours.`, body: 'Put it on in Style.' };
+    return afford(g.price) || { price: g.price, label: g.name, unlock: gearBought(ctx.unlocks || null, g, me, now) };
   }
 
   if (kind === 'perk') {

@@ -3884,6 +3884,12 @@ p.pf-room .icon { margin-top: 1px; }
 .pf-swatch { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 14%); }
 .pf-tile-name { font-size: 12.5px; font-weight: 650; text-align: center; line-height: 1.2; }
 .pf-tile-sub { font-size: 11.5px; color: var(--muted); }
+/* Cat gear (4.0) in the Market's Pets shelf: bought with coins, once each. */
+.cg-tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.cg-tile { cursor: default; gap: 4px; padding-bottom: 8px; }
+.cg-tile .cg-buy { min-height: 36px; width: calc(100% - 8px); padding: 0 6px; }
+.cg-tile.mine { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.cg-mine { display: inline-flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--accent); }
 .pf-style-foot { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); }
 
 /* The level path. */

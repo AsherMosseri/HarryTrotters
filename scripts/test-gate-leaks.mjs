@@ -128,5 +128,17 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/useWinter|SeasonScene/.test(nonFour), false, 'Today without 4.0: no winter scene');
 }
 
+// Cat gear (4.0): no shelf, no locked tiles in Style and no sale without it.
+{
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const pf = src('src/components/PetFamily.jsx');
+  eq(/function CatGearSection[\s\S]{0,200}const four = useV4\(\);[\s\S]{0,80}if \(!four\) return null;/.test(pf), true, 'Market: the cat gear shelf only with 4.0');
+  eq(/const shopOpen = useV4\(\);/.test(pf) && /SHOP_GEAR\.filter\(\(g\) => g\.slot === slot\.id && \(earned\.has\(g\.id\) \|\| shopOpen\)\)/.test(pf), true, 'Style: cat gear you don’t have shows only with 4.0');
+  const { buyCheck } = await import('../functions/shared/market.js');
+  eq(buyCheck('gear:bell-collar', { me: ME, balance: 1000, now: 1, v4: false }).error, SOON, 'cat gear: “Coming soon.” without 4.0');
+  eq(/const v4 = await v4For\(me\);[\s\S]{0,3000}v4,\n\s+unlocks: unlocks\?\.data \|\| null,/.test(src('functions/market.js')), true, 'server: the cat gear sale is told the buyer’s 4.0');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

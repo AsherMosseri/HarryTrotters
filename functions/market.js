@@ -5,7 +5,8 @@
 // pets, tournaments, refunds or market spends (firestore.rules).
 //
 // Callables:
-//   buy({ item, text })            pet items, perks, chat extras
+//   buy({ item, text })            pet items, perks, chat extras, cat gear
+//                                  ('gear:<id>', 4.0: once each, into petUnlocks)
 //   buy({ action: 'extraSwitch', id, on })  turn your own chat extra off or
 //                                  back on (no coins move)
 //   buy({ action: 'candyGot', id })  say you got the candy you bought
@@ -100,6 +101,17 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     return { ref: db.doc(`pets/${personId(aliases[0])}`), snap: null };
   }
 
+  // A person's petUnlocks doc (event, winter and cat gear), under any name
+  // they've gone by (petevents.js keeps it the same way).
+  async function unlockOf(tx, aliases) {
+    for (const n of aliases) {
+      const ref = db.doc(`petUnlocks/${personId(n)}`);
+      const snap = await tx.get(ref);
+      if (snap.exists) return { ref, data: snap.data() };
+    }
+    return { ref: db.doc(`petUnlocks/${personId(aliases[0])}`), data: null };
+  }
+
   // A person's pet XP doc for the day (petXp/{personId}, shared/petxp.js),
   // under any name they've gone by.
   async function xpLedger(tx, aliases) {
@@ -158,7 +170,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
     if (lock) return lock;
     const item = String(req.data?.item || '').slice(0, 80);
     const [kind, id] = item.split(/:(.*)/s);
-    if (!['pet', 'perk', 'extra'].includes(kind) || !id || !/^[\w-]{1,40}$/.test(id)) return note('That isn’t for sale.');
+    if (!['pet', 'perk', 'extra', 'gear'].includes(kind) || !id || !/^[\w-]{1,40}$/.test(id)) return note('That isn’t for sale.');
     // Pets under two of your names: one doc first, so the pet fed is the one you see.
     if (kind === 'pet') await unitePets(db, personId, aliases);
     // 4.0 for me? (candy is for sale, and a full pet can be fed, only with it)
@@ -174,7 +186,9 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
       const ledger = kind === 'pet' ? await xpLedger(tx, aliases) : null;
       const perkRef = kind === 'perk' ? db.doc(`perks/${id}`) : null;
       const perkSnap = perkRef ? await tx.get(perkRef) : null;
-      const bought = kind === 'pet' ? null : await tx.get(db.collection('purchases').where('item', '==', item));
+      const bought = kind === 'pet' || kind === 'gear' ? null : await tx.get(db.collection('purchases').where('item', '==', item));
+      // Cat gear: the buyer's petUnlocks doc, read here so two buys take turns.
+      const unlocks = kind === 'gear' ? await unlockOf(tx, aliases) : null;
       // A key from the app makes the buy safe to send twice (a double tap, a
       // retry after a lost answer): the spend's id comes from it, so a second
       // try finds it and charges nothing. (An app from before sends none.)
@@ -198,6 +212,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         extra: req.data?.extra === true,
         owner: first(owner),
         v4,
+        unlocks: unlocks?.data || null,
       });
       if (r.error) return note(r.error, r.body);
       tx.set(spendRef, market.spendEntry(me, item, r.price, r.label, now));
@@ -210,6 +225,8 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         purchaseId = ref.id;
         tx.set(ref, r.purchase);
       }
+      // Cat gear: it's theirs, in the same write as the spend.
+      if (r.unlock) tx.set(unlocks.ref, r.unlock);
       // The whole doc again (it was read in this transaction), with the one pet
       // fed, and the XP that pays (the same write; XP never touches coins).
       let xp = null;
@@ -220,7 +237,7 @@ export function marketFunctions({ db, coinData, freshCoins, notify, bankRef, per
         if (pay.ledger) tx.set(ledger.ref, { ...pay.ledger, person: me, at: now });
         xp = { xp: pay.xp, xpPet: pets[at].name || '', ...(pay.capped && { xpCapped: true }) };
       }
-      return { ok: true, price: r.price, purchase: r.purchase ? { id: purchaseId, ...r.purchase } : null, pet: r.pet || null, ...xp };
+      return { ok: true, price: r.price, purchase: r.purchase ? { id: purchaseId, ...r.purchase } : null, pet: r.pet || null, ...(r.unlock && { gear: id }), ...xp };
     });
     // A perk: tell team management (after the sale, outside the transaction).
     if (result.ok && result.purchase?.kind === 'perk') {

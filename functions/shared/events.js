@@ -184,8 +184,8 @@ export function cleanEvent(input = {}, { me = 'Team management', now = Date.now(
     if (tiers.length && hours <= tiers.at(-1).hours) return { error: 'Tiers go up: each needs more hours than the one before.' };
     if (hours > goalHours) return { error: 'A tier can’t be past the goal.' };
     const gear = String(t?.gear || '');
-    // Winter gear is free in the season, so it's never an event's reward.
-    if (gear && (!eventGearItem(gear) || eventGearItem(gear).season)) return { error: 'That reward isn’t one the app has.' };
+    // Winter gear is free in the season and cat gear is bought, so neither is ever an event's reward.
+    if (gear && (!eventGearItem(gear) || eventGearItem(gear).season || eventGearItem(gear).price)) return { error: 'That reward isn’t one the app has.' };
     if (gear && tiers.some((x) => x.gear === gear)) return { error: 'Each reward can go on one tier only.' };
     tiers.push({ hours, label: clean(t?.label, 24) || `${hours} h`, ...(gear && { gear }) });
   }

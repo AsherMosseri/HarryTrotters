@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import {
   EVENT_GEAR,
   SEASON_GEAR,
+  SHOP_GEAR,
   GEAR,
   gearFits,
   GEAR_SLOTS,
@@ -28,6 +29,9 @@ import { AdoptPet, FavoriteFood, Meter, XpBar } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { useWinter } from '../winter.js';
+import { useV4 } from '../controls.js';
+import { Coins } from './Coins.jsx';
+import ServerButton from './ServerButton.jsx';
 import { EventsAdmin, ParkSection } from './PetPark.jsx';
 import { OwnPetSticker, OwnSticker, PetPhotoReview, PetPhotoRow, PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import { PetGamesHost, PetGamesSection } from './petgames/PetGamesCard.jsx';
@@ -95,6 +99,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onA
       ) : null}
       {!list.length && <RealPetSection onToast={onToast} />}
       {list.length > 0 && <WinterGearSection pet={list[0]} onToast={onToast} />}
+      {list.length > 0 && <CatGearSection list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {!list.length ? null : (
         <section className="mk-sec">
           <div className="sec-head">
@@ -207,6 +212,54 @@ function WinterGearSection({ pet, onToast }) {
                 <button className="btn primary wg-take" disabled={!!busy} onClick={() => take(g)}>
                   {busy === g.id ? 'Taking…' : 'Take it, free'}
                 </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// Cat gear (4.0): a few pieces bought with coins, once each, through the
+// same server buy as pet items (functions/market.js 'gear:<id>'), then kept
+// for good and worn in Style. Shown on your first cat (it's drawn for cats),
+// or your first pet if you don't have a cat: it fits every pet.
+function CatGearSection({ list, balance, buy, busy, onToast }) {
+  const four = useV4();
+  const market = useMarket();
+  if (!four) return null;
+  const earned = new Set(market.unlocks.earned);
+  const model = list.find((e) => e.pet.species === 'cat') || list[0];
+  const { species } = model.pet;
+  const stage = stageOf(Math.max(model.st.level, 6));
+  return (
+    <section className="mk-sec cg-sec" data-tour="cat-gear">
+      <div className="sec-head">
+        <h2>Cat gear</h2>
+        <span className="muted tiny">Yours to keep · fits any pet</span>
+      </div>
+      <div className="pf-tiles cg-tiles">
+        {SHOP_GEAR.map((g) => {
+          const mine = earned.has(g.id);
+          const item = `gear:${g.id}`;
+          return (
+            <div key={g.id} className={`pf-tile cg-tile${mine ? ' mine' : ''}`}>
+              <span className="pf-tile-art">
+                <PetWithGear species={species} mood="ok" stage={stage} size={50} still scarf={false} gear={{ [g.slot]: g.id }} />
+              </span>
+              <span className="pf-tile-name">{g.name}</span>
+              {mine ? (
+                <span className="pf-tile-sub cg-mine">Yours</span>
+              ) : (
+                <ServerButton
+                  className="btn small cg-buy"
+                  disabled={!market.coinsOn || g.price > balance || !!busy}
+                  onClick={() => buy(item, {}, () => onToast?.(`The ${g.name} is yours. Dress a pet in it: Style.`))}
+                  aria-label={`Buy the ${g.name} for ${g.price} coins`}
+                >
+                  {busy === item ? 'Buying…' : <Coins n={g.price} size={14} />}
+                </ServerButton>
               )}
             </div>
           );
@@ -404,6 +457,8 @@ function StyleSheet({ entry, onClose, onSave }) {
   // season with 4.0, where the Market gives it out.
   const winter = useWinter();
   const winterOpen = winter.four && winter.season;
+  // Cat gear: what you bought stays yours; the rest shows (locked) only with 4.0.
+  const shopOpen = useV4();
   const next = nextUnlock(st.level, pet.species);
   const changed = GEAR_SLOTS.some((s) => draft[s.id] !== cleanGear(pet.gear, pet.species)[s.id]);
   const pick = (slot, id) => setDraft((d) => ({ ...d, [slot]: id }));
@@ -436,7 +491,7 @@ function StyleSheet({ entry, onClose, onSave }) {
             </div>
             {GEAR_SLOTS.map((slot) => {
               // Species-only gear (the goat's jersey) shows only for that kind of pet.
-              const items = [...GEAR.filter((g) => g.slot === slot.id && gearFits(g, pet.species)), ...EVENT_GEAR.filter((g) => g.slot === slot.id), ...SEASON_GEAR.filter((g) => g.slot === slot.id && (earned.has(g.id) || winterOpen))];
+              const items = [...GEAR.filter((g) => g.slot === slot.id && gearFits(g, pet.species)), ...EVENT_GEAR.filter((g) => g.slot === slot.id), ...SEASON_GEAR.filter((g) => g.slot === slot.id && (earned.has(g.id) || winterOpen)), ...SHOP_GEAR.filter((g) => g.slot === slot.id && (earned.has(g.id) || shopOpen))];
               return (
                 <fieldset key={slot.id} className="pf-slot">
                   <legend>{slot.name}</legend>
@@ -448,9 +503,9 @@ function StyleSheet({ entry, onClose, onSave }) {
                       <span className="pf-tile-name">None</span>
                     </button>
                     {items.map((g) => {
-                      const event = !!(g.earn || g.season);
+                      const event = !!(g.earn || g.season || g.price);
                       const locked = event ? !earned.has(g.id) : !open.has(g.id);
-                      const where = g.season ? 'Free in the Market' : `Earn it in ${g.earn}`;
+                      const where = g.price ? 'Buy it in the Market' : g.season ? 'Free in the Market' : `Earn it in ${g.earn}`;
                       return (
                         <button
                           key={g.id}
@@ -470,7 +525,7 @@ function StyleSheet({ entry, onClose, onSave }) {
                           </span>
                           <span className="pf-tile-name">{g.name}</span>
                           {event ? (
-                            <span className="pf-tile-sub pf-tile-event">{locked ? where : g.earn || 'Winter'}</span>
+                            <span className="pf-tile-sub pf-tile-event">{locked ? where : g.earn || (g.price ? 'Market' : 'Winter')}</span>
                           ) : (
                             <span className="pf-tile-sub mono">{locked ? `Level ${g.level}` : ' '}</span>
                           )}

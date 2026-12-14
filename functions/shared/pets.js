@@ -379,8 +379,33 @@ export const SEASON_GEAR = [
   { id: 'ny-glasses', name: '2027 glasses', slot: 'face', season: 'winter', look: 'newyear' },
 ];
 export const seasonGearItem = (id) => SEASON_GEAR.find((g) => g.id === id) || null;
-// Gear a person keeps in petUnlocks: event gear and winter gear.
-export const eventGearItem = (id) => EVENT_GEAR.find((g) => g.id === id) || seasonGearItem(id);
+// Cat gear (4.0): bought with coins in the Market's Pets shelf, through the
+// same buy as pet items (functions/market.js, 'gear:<id>', in the sale's
+// transaction), and kept for good in petUnlocks like event gear. Drawn for
+// the cat first, but it sits on any pet the way all the other gear does
+// (PetGear.jsx works from each pet's anchors). Never an event's reward.
+// price: coins, about what a few days of lab time earns.
+export const SHOP_GEAR = [
+  { id: 'yarn-charm', name: 'Yarn ball charm', slot: 'extra', price: 25, shop: 'cat' },
+  { id: 'whisker-mask', name: 'Whisker mask', slot: 'face', price: 35, shop: 'cat' },
+  { id: 'bell-collar', name: 'Bell collar', slot: 'neck', price: 40, shop: 'cat' },
+  { id: 'fishbone-necklace', name: 'Fish bone necklace', slot: 'neck', price: 45, shop: 'cat' },
+  { id: 'cat-ears', name: 'Cat ears', slot: 'head', price: 60, shop: 'cat' },
+];
+export const shopGearItem = (id) => SHOP_GEAR.find((g) => g.id === id) || null;
+// Gear a person keeps in petUnlocks: event gear, winter gear and cat gear.
+export const eventGearItem = (id) => EVENT_GEAR.find((g) => g.id === id) || seasonGearItem(id) || shopGearItem(id);
+// Buying a piece (shared/market.js buyCheck 'gear:<id>'): their petUnlocks
+// doc (or null) with it added, marked seen (bought, not won: no "You
+// earned…" toast for it later).
+export function gearBought(doc, g, person, now = Date.now()) {
+  return {
+    ...(doc || {}),
+    person: doc?.person || person,
+    gear: { ...(doc?.gear || {}), [g.id]: { event: 'market', title: 'Market', tier: 0, at: now, price: g.price } },
+    seen: { ...(doc?.seen || {}), [g.id]: now },
+  };
+}
 // Any piece a pet can wear, level gear or event gear.
 const anyGear = (id) => gearItem(id) || eventGearItem(id);
 
@@ -465,7 +490,7 @@ export function gearCheck(gear, level, earned = [], species) {
     const e = eventGearItem(String(id));
     if (e) {
       if (e.slot !== s.id) return { error: 'That doesn’t go there.' };
-      if (!earned.includes(e.id)) return { error: e.season ? `Take the ${e.name} in the Market first.` : `${e.name} is limited. Earn it in ${e.earn}.` };
+      if (!earned.includes(e.id)) return { error: e.price ? `Buy the ${e.name} in the Market first.` : e.season ? `Take the ${e.name} in the Market first.` : `${e.name} is limited. Earn it in ${e.earn}.` };
       out[s.id] = e.id;
       continue;
     }

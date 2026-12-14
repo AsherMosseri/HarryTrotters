@@ -127,6 +127,22 @@ const HEAD = {
       <circle cx="17.2" cy="-10.6" r="3.3" fill="#fbfbfa" stroke="#cfd6df" strokeWidth="0.9" />
     </>
   ),
+  // Cat gear (shared/pets.js SHOP_GEAR), bought in the Market: a headband
+  // with two pointed ears (lilac, pink inside), set a little inside a cat's
+  // own ears so it reads as a headband on any pet.
+  'cat-ears': (
+    <>
+      <path d="M-13.2 -3.6 C-13.6 -21.4 13.6 -21.4 13.2 -3.6" stroke="#4d3a63" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      <path d="M-13.2 -3.6 C-13.6 -21.4 13.6 -21.4 13.2 -3.6" stroke="#9b7fc4" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      {[-1, 1].map((d) => (
+        <g key={d} transform={`translate(${7.4 * d} -15.6) rotate(${14 * d})`}>
+          <path d="M-5 1.6 L0 -9.6 L5 1.6 Z" fill="#8a6bb8" stroke="#4d3a63" strokeWidth="1.1" strokeLinejoin="round" />
+          <path d="M-2.6 0.6 L0 -5.6 L2.6 0.6 Z" fill="#f3a3c4" />
+        </g>
+      ))}
+      <circle cx="-4.2" cy="-16.8" r="0.7" fill="#fff" opacity="0.85" />
+    </>
+  ),
   crown: (
     <>
       <path d="M-9.5 -8 L-11 -19 L-5.4 -13.4 L0 -20.6 L5.4 -13.4 L11 -19 L9.5 -8 Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth="1.1" strokeLinejoin="round" />
@@ -137,6 +153,43 @@ const HEAD = {
     </>
   ),
 };
+
+// Cat gear: a whisker mask, a purple eye mask (the eyes show through) with
+// three whiskers on each side.
+function WhiskerMask({ lx, rx, y, w, h }) {
+  const uid = 'wm' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const W = w * 1.5;
+  const H = h * 1.25;
+  const left = lx - W;
+  const right = rx + W;
+  return (
+    <>
+      <defs>
+        <mask id={uid} maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+          <rect x="0" y="0" width="64" height="64" fill="#fff" />
+          {[lx, rx].map((x) => (
+            <ellipse key={x} cx={x} cy={y} rx={w * 0.78} ry={h * 0.72} fill="#000" />
+          ))}
+        </mask>
+      </defs>
+      <path
+        d={`M${left} ${y - H * 0.2} C${left} ${y - H * 1.3} ${lx + w * 0.4} ${y - H * 1.25} ${(lx + rx) / 2} ${y - H * 0.55} C${rx - w * 0.4} ${y - H * 1.25} ${right} ${y - H * 1.3} ${right} ${y - H * 0.2} C${right} ${y + H * 1.05} ${rx - w * 0.2} ${y + H * 1.2} ${(lx + rx) / 2} ${y + H * 0.45} C${lx + w * 0.2} ${y + H * 1.2} ${left} ${y + H * 1.05} ${left} ${y - H * 0.2} Z`}
+        fill="#7b4fc9"
+        stroke="#47297e"
+        strokeWidth="1"
+        strokeLinejoin="round"
+        mask={`url(#${uid})`}
+      />
+      <path d={`M${lx - w * 0.9} ${y - H * 0.75} Q${lx - w * 0.2} ${y - H * 1.05} ${lx + w * 0.3} ${y - H * 0.85}`} stroke="#c9b2f2" strokeWidth="0.8" fill="none" strokeLinecap="round" opacity="0.8" />
+      {[-1.6, 0, 1.6].map((dy) => (
+        <g key={dy} stroke="#2e2440" strokeWidth="0.6" strokeLinecap="round">
+          <path d={`M${left + 0.6} ${y + H * 0.35 + dy * 0.4} L${left - 4.6} ${y + H * 0.35 + dy}`} />
+          <path d={`M${right - 0.6} ${y + H * 0.35 + dy * 0.4} L${right + 4.6} ${y + H * 0.35 + dy}`} />
+        </g>
+      ))}
+    </>
+  );
+}
 
 // ---- Face gear, sized from the eye line. ----
 function Face({ id, eyes }) {
@@ -177,6 +230,7 @@ function Face({ id, eyes }) {
       </>
     );
   }
+  if (id === 'whisker-mask') return <WhiskerMask lx={lx} rx={rx} y={y} w={w} h={h} />;
   // Winter gear: New Year glasses, gold rims with a tiny 2027 over the bridge.
   if (id === 'ny-glasses')
     return (
@@ -238,6 +292,40 @@ function Neck({ id, neck }) {
         <circle cx={x} cy={y + 9.6} r="3.6" fill={gold ? GOLD : '#cd8a4a'} stroke={gold ? GOLD_DARK : '#8a5a1f'} strokeWidth="1" />
         <circle cx={x} cy={y + 9.6} r="2.1" fill="none" stroke={gold ? '#fff3b0' : '#eab887'} strokeWidth="0.8" />
         {gold && <path d={`M${x} ${y + 7.9} L${x + 0.7} ${y + 9.3} L${x + 2.2} ${y + 9.4} L${x + 1} ${y + 10.4} L${x + 1.4} ${y + 11.9} L${x} ${y + 11} L${x - 1.4} ${y + 11.9} L${x - 1} ${y + 10.4} L${x - 2.2} ${y + 9.4} L${x - 0.7} ${y + 9.3} Z`} fill="#fff3b0" />}
+      </>
+    );
+  }
+  // Cat gear: a red collar with a gold bell at the front.
+  if (id === 'bell-collar')
+    return (
+      <>
+        <path d={`M${x - w} ${y - 1.2} Q${x} ${y + 3} ${x + w} ${y - 1.2}`} stroke="#8f1d2c" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+        <path d={`M${x - w} ${y - 1.2} Q${x} ${y + 3} ${x + w} ${y - 1.2}`} stroke="#d63447" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        <circle cx={x} cy={y + 1.6} r="0.9" fill={GOLD_DARK} />
+        <circle cx={x} cy={y + 4.4} r="2.6" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.9" />
+        <path d={`M${x - 2.4} ${y + 4.2} H${x + 2.4}`} stroke={GOLD_DARK} strokeWidth="0.6" />
+        <path d={`M${x} ${y + 4.6} V${y + 6.6}`} stroke={GOLD_DARK} strokeWidth="0.7" strokeLinecap="round" />
+        <circle cx={x} cy={y + 5.4} r="0.6" fill="#5a3d0c" />
+        <circle cx={x - 1} cy={y + 3.4} r="0.6" fill="#fff6c8" opacity="0.9" />
+      </>
+    );
+  // Cat gear: a thin cord with a little fish skeleton hanging from it.
+  if (id === 'fishbone-necklace') {
+    const py = y + 7.8;
+    return (
+      <>
+        <path d={`M${x - w + 1} ${y - 1} Q${x} ${y + 3.4} ${x + w - 1} ${y - 1}`} stroke="#6b4a2e" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+        <path d={`M${x} ${y + 2.1} L${x - 1.6} ${py - 0.4}`} stroke="#6b4a2e" strokeWidth="0.8" strokeLinecap="round" />
+        <g stroke="#5e5547" strokeLinecap="round" strokeLinejoin="round" transform={`translate(${x} ${py}) scale(1.3) translate(${-x} ${-py})`}>
+          <ellipse cx={x - 3.2} cy={py} rx="2" ry="1.7" fill="#f6f1e4" strokeWidth="0.8" />
+          <path d={`M${x - 1.2} ${py} H${x + 3.6}`} strokeWidth="1" stroke="#f6f1e4" />
+          <path d={`M${x - 1.2} ${py} H${x + 3.6}`} strokeWidth="0.5" />
+          {[0, 1.4, 2.8].map((dx) => (
+            <path key={dx} d={`M${x - 0.4 + dx} ${py - 1.8} V${py + 1.8}`} strokeWidth="0.6" />
+          ))}
+          <path d={`M${x + 3.6} ${py} L${x + 5.6} ${py - 1.8} L${x + 5.6} ${py + 1.8} Z`} fill="#f6f1e4" strokeWidth="0.7" />
+          <circle cx={x - 3.7} cy={py - 0.3} r="0.45" fill="#3b342b" stroke="none" />
+        </g>
       </>
     );
   }
@@ -406,6 +494,23 @@ function DreidelCharm({ head }) {
   );
 }
 
+// Cat gear: a ball of yarn floating by the head (the other side from the
+// dreidel), with a loose strand.
+function YarnCharm({ head }) {
+  const x = head.x - head.r - 3.4;
+  const y = head.y - head.r * 0.5 - head.up;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <g className="gear-halo">
+        <path d="M1.6 3 C2.6 6.4 -0.6 7.4 0.6 10" stroke="#c94a6e" strokeWidth="0.8" fill="none" strokeLinecap="round" />
+        <circle cx="0" cy="0" r="3.9" fill="#ef7a9c" stroke="#a8335a" strokeWidth="0.9" />
+        <path d="M-3.2 -1.6 C-1 -0.4 1.2 -0.4 3.4 -1.4 M-3.6 0.8 C-1.2 2 1.4 2 3.6 0.6 M-1.4 -3.6 C-0.4 -1 -0.4 1.4 -1.6 3.6" stroke="#c94a6e" strokeWidth="0.6" fill="none" strokeLinecap="round" />
+        <circle cx="-1.4" cy="-1.8" r="0.8" fill="#fff" opacity="0.6" />
+      </g>
+    </g>
+  );
+}
+
 const SIDES = new Set(['headset', 'earmuffs']);
 
 // The gear itself, over a pet drawn in the same 64x64 box (`size` px).
@@ -428,6 +533,7 @@ export function GearOverlay({ species, gear, stage = 'young', mood = 'ok', size 
             {hat && <g transform={`translate(${a.head.x} ${a.head.y - (SIDES.has(g.head) ? 0 : a.head.up)}) scale(${k})`}>{hat}</g>}
             {g.extra === 'halo' && <Halo head={a.head} high={!!hat} />}
             {g.extra === 'dreidel-charm' && <DreidelCharm head={a.head} />}
+            {g.extra === 'yarn-charm' && <YarnCharm head={a.head} />}
           </g>
         </g>
       </g>

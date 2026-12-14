@@ -230,6 +230,10 @@ eq(buyCheck('perk:c1', { me: 'Mia Chen', balance: 100, perk: candy, purchases: [
 eq(buyCheck('perk:p1', { me: 'Mia Chen', balance: 100, perk: { id: 'p1', name: 'Music', price: 5 }, purchases: [], now, v4: false }).price, 5, 'before: perks still sell');
 eq(buyCheck('pet:meal', { me: 'Mia Chen', balance: 100, pet: full, now, v4: false }).error, 'Biscuit is full.', 'buy: full before 4.0');
 eq(buyCheck('pet:meal', { me: 'Mia Chen', balance: 100, pet: full, now, v4: false, extra: true }).price, 9, 'buy: Feed anyway before 4.0');
+// Cat gear (4.0): nobody without it buys any.
+eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: false }).error, SOON, 'before: no cat gear');
+eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now }).error, SOON, 'not told: no cat gear');
+eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).price, 60, '4.0: cat gear');
 
 // ---------- the app's /give and /request follow the rules ----------
 {

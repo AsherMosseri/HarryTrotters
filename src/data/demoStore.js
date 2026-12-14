@@ -51,7 +51,7 @@ import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_
 import { DEFAULT_GRADE } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
-import { giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
+import { docOf, giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
 import { cleanRun, feedXp, gameXp, playingPet, withXp, xpPay } from '../../functions/shared/petxp.js';
 import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
@@ -1857,6 +1857,34 @@ if (!state.pigSeeded && state.controls?.v4Live === true) {
   }
   state.pigSeeded = 1;
 }
+// Cats for the Cat Cup (4.0): a cat for Asher and a few teammates (each a
+// second pet, after the one they have), so a cats-only bracket has players.
+if (!state.catCupSeeded) {
+  const fed = Date.now() - 86400000;
+  const cat = (name, days) => ({
+    species: 'cat',
+    name,
+    adoptedAt: Date.now() - days * 86400000,
+    food: { v: 80, at: fed },
+    fun: { v: 85, at: fed },
+    inChat: true,
+    cared: 1,
+    gear: { head: '', face: '', neck: '', body: '', extra: '', palette: '' },
+    babyBorn: false,
+  });
+  const give = (person, name, days) => {
+    const doc = (state.pets || []).find((p) => p.person === person);
+    if (!doc || petsIn(doc).some((p) => p.species === 'cat')) return;
+    const merged = docOf(person, [...petsIn(doc), cat(name, days)]);
+    Object.keys(doc).forEach((k) => k !== 'id' && delete doc[k]);
+    Object.assign(doc, merged);
+  };
+  give(REQUESTS_TO, 'Pixel', 9);
+  give('Owen Parker', 'Socks', 12);
+  give('Grace Molina', 'Juniper', 7);
+  give('Daniel Reyes', 'Tofu', 10);
+  state.catCupSeeded = 1;
+}
 // Pets can die (demoPetDeath.js): its samples, then the same check the
 // server runs, as of now (and every minute while the pets are shown).
 const petDeath = demoPetDeath({ get: () => state, commit: () => commit(), uid });
@@ -2919,9 +2947,16 @@ export const demoStore = {
         text: data.text,
         extra: data.extra === true,
         owner: 'Asher',
+        // Cat gear: their petUnlocks doc, like the server reads it.
+        unlocks: kind === 'gear' ? (state.petUnlocks || []).find((u) => u.person === me) || null : null,
       });
       if (r.error) return note(r.error, r.body);
       state.coins = [...(state.coins || []), { id: `c${uid()}`, ...market.spendEntry(me, item, r.price, r.label, now) }];
+      // Cat gear: it's theirs (the server writes it in the sale's transaction).
+      if (r.unlock) {
+        const at = (state.petUnlocks || []).findIndex((u) => u.person === me);
+        state.petUnlocks = at < 0 ? [...(state.petUnlocks || []), { id: personId(me), ...r.unlock }] : state.petUnlocks.map((u, k) => (k === at ? { ...r.unlock, id: u.id } : u));
+      }
       // Candy: one fewer left (the server does it in the sale's transaction).
       if (r.stockLeft != null) state.perks = state.perks.map((p) => (p.id === id ? { ...p, stock: r.stockLeft } : p));
       let purchase = null;
@@ -2961,7 +2996,7 @@ export const demoStore = {
           return { ...withXp(withPet(p, at, { ...r.pet, cared: (list[at].cared || 0) + 1, caredAt: now }), at, pay.xp), id: p.id };
         });
       }
-      return done({ ok: true, price: r.price, purchase, pet: r.pet || null, ...xp });
+      return done({ ok: true, price: r.price, purchase, pet: r.pet || null, ...(r.unlock && { gear: id }), ...xp });
     }
 
     if (fn === 'joinTournament') {
