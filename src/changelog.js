@@ -48,6 +48,7 @@ export const CHANGELOG = [
       'Your coins show on Today, Market and You, so the other screens have room for their titles.',
       'Shifts has one card for your shift: start it, end it or fix when it started, all in one place. The lab check-in is one line (tap it to see who’s going), then your week, streak and season rank, who’s at the lab, what’s up next, and Hours and the log in one spot.',
       'Feature requests is now Feedback: report a bug (with a screenshot if you like), share an idea or ask to change something, and tag the part of the app it’s about.',
+      'People who are inactive drop off their branch of the org chart on the Roster until they’re back.',
       'The phone header sits right under the status bar, with no tall empty band, and its buttons are easier to tap.',
       'Pop-ups when you open the app come one at a time, in order, instead of stacking up.',
       'Before your phone asks for your location, the app says why: so your shift can count your hours.',

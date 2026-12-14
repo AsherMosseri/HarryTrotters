@@ -395,7 +395,11 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
     });
   }, [roster, roles, tasks, today]);
 
-  const inTeam = (s) => people.filter((p) => p.subteams.includes(s));
+  // The org chart shows active people only: someone inactive (3 weeks with no
+  // lab time, or marked inactive) drops off their branch until they're back.
+  // The People list below still has them (folded away for team management).
+  const onChart = people.filter((p) => !activity.get(p.name)?.inactive);
+  const inTeam = (s) => onChart.filter((p) => p.subteams.includes(s));
   const onEdit = isManager ? setEditing : null;
   const groups = ORG_GROUPS.filter((s) => s !== LEAD_GROUP && s !== STAFF_GROUP).map((s) => ({ name: s, members: inTeam(s) }));
   const groupBox = (name, className = '') => {
@@ -412,7 +416,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
       </div>
     );
   };
-  const unassigned = people.filter((p) => !p.subteams.length);
+  const unassigned = onChart.filter((p) => !p.subteams.length);
   // Team management: inactive people fold away at the bottom. A manager's
   // status is the owner's to change, so only the owner sees it.
   const canStatus = (n) => !isManagerName(n, managers) || (isOwner && !sameName(n, OWNER));
