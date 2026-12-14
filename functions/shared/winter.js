@@ -133,7 +133,7 @@ export const lookTheme = (l) => ({ accent: l.accent, colors: l.colors, sidebar: 
 export const LEVELS = [
   { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, nothing moving' },
   { id: 'medium', label: 'Medium', blurb: 'A header scene on Today, frost, a little snow' },
-  { id: 'full', label: 'Full', blurb: 'Snow on every screen, snowy tabs' },
+  { id: 'full', label: 'Full', blurb: 'Snow behind every screen, a drift on the tab bar' },
 ];
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 export const DEFAULT_LEVEL = 'medium';

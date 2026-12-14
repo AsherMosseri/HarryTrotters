@@ -18,7 +18,8 @@
 .t4-band.ws-band.ws-small { --ws-h: 50px; }
 .ws-art { position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: var(--ws-h); pointer-events: none; }
 .ws-art .ws-scene { display: block; width: 100%; height: 100%; }
-.ws-band-snow { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Snow falls in the scene only, never over the countdown or its buttons. */
+.ws-band-snow { position: absolute; z-index: -1; left: 0; right: 0; top: 0; width: 100%; height: var(--ws-h); pointer-events: none; }
 /* The countdown sits on the scene's dark ground: give it a little room. */
 .ws-band .t4-num { text-shadow: 0 1px 0 rgb(0 0 0 / 25%); }
 @media (min-width: 761px) {
@@ -36,28 +37,23 @@
 .ws-ny-spark { width: 16px; height: 16px; flex: none; background: #f6d57a; -webkit-mask: var(--ws-sparkle) center / contain no-repeat; mask: var(--ws-sparkle) center / contain no-repeat; }
 
 /* ---------- Full: light snow over every screen ---------- */
-.ws-screen-snow { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100dvh; pointer-events: none; }
+/* Behind everything on the page (z-index -1, over the body's background
+   only): it falls in the gaps between cards and never on text, buttons,
+   the sidebar or the tab bar. */
+.ws-screen-snow { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100dvh; pointer-events: none; }
 
 /* ---------- small marks (every level) ---------- */
-/* A snowflake (or the look's own mark) after the page title on phones, and
-   beside the team's name in the sidebar. */
-:root[data-season] .phone-title::after,
-:root[data-season] .sb-team-name b::after {
+/* A snowflake (or the look's own mark) after the page title on phones. */
+:root[data-season] .phone-title::after {
   content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-left: 0.28em; vertical-align: 0.42em;
   background: var(--ws-mark, #7fa6d6); -webkit-mask: var(--ws-mark-img, var(--ws-flake)) center / contain no-repeat; mask: var(--ws-mark-img, var(--ws-flake)) center / contain no-repeat;
 }
-:root[data-season] .sb-team-name b::after { width: 11px; height: 11px; vertical-align: 1px; --ws-mark: #c9dcf5; }
-:root[data-season] .sb-team-name b { overflow: visible; }
 :root[data-season='winter'] { --ws-mark: #6f98cf; }
 :root[data-season='christmas'] { --ws-mark: #c8343c; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='hanukkah'] { --ws-mark: #3d6fd6; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='kwanzaa'] { --ws-mark: #2f8a4a; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='newyear'] { --ws-mark: #c9a03a; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='kwanzaa'] .phone-title::after { -webkit-mask: none; mask: none; background: var(--ws-dots3) center / contain no-repeat; width: 0.9em; }
-:root[data-season='christmas'] .sb-team-name b::after { --ws-mark: #f2c14e; }
-:root[data-season='hanukkah'] .sb-team-name b::after { --ws-mark: #c9d2e2; }
-:root[data-season='kwanzaa'] .sb-team-name b::after { --ws-mark: #d9a62e; }
-:root[data-season='newyear'] .sb-team-name b::after { --ws-mark: #f0c75a; }
 
 /* ---------- Medium and Full: frost on the sidebar's edge and the page corners ---------- */
 /* The page: frost (or the look's corner mark) sits in the scroll area's own
@@ -86,35 +82,12 @@
   background-attachment: scroll, scroll;
 }
 :root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
-/* The sidebar (iPad and computer): frost along its right edge and in its top corner. */
-:root:is([data-deco='medium'], [data-deco='full']) .sb-scroll {
-  background-image: var(--ws-frost-corner-side), var(--ws-frost-edge);
-  background-repeat: no-repeat, repeat-y;
-  background-position: right top, right top;
-  background-size: 150px 150px, 30px 350px;
-  background-attachment: scroll, scroll;
-}
-:root[data-season='christmas']:is([data-deco='medium'], [data-deco='full']) .sb-scroll,
-:root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .sb-scroll,
-:root[data-season='newyear']:is([data-deco='medium'], [data-deco='full']) .sb-scroll {
-  background-image: var(--ws-frost-edge); background-repeat: repeat-y; background-position: right top; background-size: 30px 350px;
-}
+/* Chat and Robot fill the screen with their own header and buttons in that
+   corner: no corner marks there. */
+:root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll { background-image: none; }
+/* The sidebar (iPad and computer) stays plain: frost there sat behind the icons. */
 
-/* ---------- Full: snow on the tab icons, a drift along the bottom bar ---------- */
-:root[data-deco='full'] .bn-icon { position: relative; }
-:root[data-deco='full'] .bn-icon::before {
-  content: ''; position: absolute; z-index: 1; left: 50%; top: -3px; width: 24px; height: 10px; transform: translateX(-50%);
-  background: var(--ws-cap) center / contain no-repeat; pointer-events: none;
-  filter: drop-shadow(0 0.5px 0.5px rgb(20 40 80 / 18%));
-}
-:root[data-deco='full'] .sb-row > .icon { overflow: visible; }
-:root[data-deco='full'] .sb-row { position: relative; }
-:root[data-deco='full'] .sidebar:not(.rail) .sb-row::before,
-:root[data-deco='full'] .sidebar.rail .sb-row::before {
-  content: ''; position: absolute; left: 10px; top: 4px; width: 18px; height: 8px;
-  background: var(--ws-cap) center / contain no-repeat; pointer-events: none; opacity: 0.95;
-}
-:root[data-deco='full'] .sidebar.rail .sb-row::before { left: 50%; transform: translateX(-50%); }
+/* ---------- Full: a drift of snow along the top of the bottom bar ---------- */
 :root[data-deco='full'] .bottom-nav::before {
   content: ''; position: absolute; left: 0; right: 0; top: -11px; height: 14px; pointer-events: none;
   background: var(--ws-drift-light) left bottom / 160px 14px repeat-x;

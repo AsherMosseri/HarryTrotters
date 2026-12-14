@@ -52,7 +52,7 @@ export const CHANGELOG = [
       'Pick how names show in Appearance → Names: display names or real names first, and whether the other one shows after it in ( ).',
       'Winter is here: from December 1 to the end of February the app wears Winter (icy blues, a drawn winter scene on Today, frost and a little snow) if you use the default colors.',
       'Pick your look: once each winter, choose Winter, Christmas, Hanukkah, Kwanzaa or New Year, how much decoration (Subtle, Medium or Full), and light or dark. Keep my current look keeps yours, and Appearance has a Seasonal section to change it any time.',
-      'Full decoration adds light snow on every screen, snowy tabs and drifts along the bottom bar. Snow stays still with Animations off, Reduce Motion or Calm chat.',
+      'Full decoration adds light snow falling behind every screen and a drift of snow along the bottom bar. Snow stays still with Animations off, Reduce Motion or Calm chat.',
       'New Year: a countdown on Today on December 31, and confetti at midnight if the app is open.',
       'Free winter gear for your pets in Market, Pets: knit hat, earmuffs, winter scarf, holiday hat, dreidel charm, Kwanzaa scarf and 2027 glasses. Yours to keep.',
       'Pet City gets snow: snowy roofs and trees, an icy fountain and a snowman.',
