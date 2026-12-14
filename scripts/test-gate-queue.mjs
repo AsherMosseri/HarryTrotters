@@ -12,7 +12,7 @@ const eq = (got, want, what) => {
   }
 };
 
-eq(GATES, ['reset', 'opened', 'welcome', 'look', 'checkin', 'poll', 'lablog', 'location', 'season', 'whatsnew'], 'the order');
+eq(GATES, ['reset', 'opened', 'welcome', 'hello', 'look', 'notify', 'locate', 'checkin', 'poll', 'lablog', 'location', 'season', 'whatsnew'], 'the order');
 eq(firstGate({}), null, 'nothing wants to show');
 const all = Object.fromEntries(GATES.map((id) => [id, true]));
 eq(firstGate(all), 'reset', 'everything at once: the password reset first');
@@ -25,7 +25,10 @@ for (let i = 0; i < 20; i++) {
   seen.push(g);
   wants[g] = false;
 }
-eq(seen, ['welcome', 'look', 'checkin', 'poll', 'lablog', 'location', 'season', 'whatsnew'], 'one after another');
+eq(seen, ['welcome', 'hello', 'look', 'notify', 'locate', 'checkin', 'poll', 'lablog', 'location', 'season', 'whatsnew'], 'one after another');
+eq(firstGate({ notify: true, look: true }), 'look', 'Pick your look before the notifications card');
+eq(firstGate({ locate: true, notify: true }), 'notify', 'notifications before the location card');
+eq(firstGate({ locate: true, location: true }), 'locate', 'the first-open location card before the shift’s own');
 eq(firstGate({ checkin: true, welcome: true }), 'welcome', 'Welcome before the check-in');
 eq(firstGate({ look: true, welcome: true }), 'welcome', 'Welcome before Pick your look');
 eq(firstGate({ look: true, checkin: true, whatsnew: true }), 'look', 'Pick your look before the check-in and What’s new');

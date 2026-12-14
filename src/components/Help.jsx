@@ -5,6 +5,7 @@ import { getHas4, topVersion, visibleLog } from '../versionGate.js';
 import { CHANGELOG } from '../changelog.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { checkForUpdate } from './UpdateGate.jsx';
+import { FlowCard } from './FirstOpen.jsx';
 import { isTouch, useEscape } from '../util.js';
 
 const QUICK_TIPS = [
@@ -348,11 +349,23 @@ function Rules() {
   );
 }
 
-// Shown once per device after joining.
-export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose }) {
-  useEscape(onClose);
+// Shown once per device after joining. In 4.0 it's step 1 of the first-open
+// flow (step: "Step 1 of 5"), in the flow's frame; notifications get a step
+// of their own there, so this one has no button for them.
+export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose, step = null }) {
+  useEscape(onClose, !step);
   const controls = useControls();
   const [busy, setBusy] = useState(false);
+  if (step)
+    return (
+      <FlowCard step={step} title={`Welcome, ${name.split(' ')[0]}`} sub={`Here’s how the ${TEAM_NAME} task board works.`} primary={['Got it', onClose]} id="welcome-title">
+        <div className="fo-welcome">
+          <TipList four={controls.v4 === true} />
+          <Rules />
+          <p className="muted small">You can see these tips again anytime with Help in your menu.</p>
+        </div>
+      </FlowCard>
+    );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>

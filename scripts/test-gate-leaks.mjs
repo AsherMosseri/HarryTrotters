@@ -156,5 +156,18 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/tourney\.isCup\(t\) \? tourney\.matchCard[\s\S]{0,2500}four: true,/.test(ix), true, 'server: Cat Cup match cards are 4.0 only');
 }
 
+// 4.0's first-open flow: without 4.0 none of its cards come up, and Welcome
+// is the old card (with its own notifications button).
+{
+  const { readFileSync } = await import('node:fs');
+  const ws = readFileSync(new URL('../src/components/Workspace.jsx', import.meta.url), 'utf8');
+  const F = await import('../src/firstOpen.js');
+  eq(F.inFlow({ four: false, rec: null, newHere: true, upgrading: true }), false, 'first-open flow: not without 4.0');
+  eq(Object.values(F.flowDue({ flow: false, rec: {}, newHere: true, upgrading: true, lookDue: true, push: 'off', locOn: true, locPerm: 'prompt', offer: true })).some(Boolean), false, 'first-open flow: no step wants to show without it');
+  eq(/const flow = inFlow\(\{ four, /.test(ws), true, 'Workspace: the flow is tied to 4.0');
+  eq(/hello: due\.hello && /.test(ws) && /notify: due\.notify && /.test(ws) && /locate: due\.locate && /.test(ws), true, 'Workspace: 4.0 is here, notifications and location cards only from the flow');
+  eq(/const flowId = !flow \? null/.test(ws), true, 'Workspace: no "Step N of M" outside the flow');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

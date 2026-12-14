@@ -242,6 +242,12 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(v4Message({ id: 'cup', cmd: { name: 'tourney', status: 'signup', game: cup } }, 'Mia Chen'), true, 'before: the Cat Cup card is hidden');
   eq(T.isCup(cup) && cup.fee === 0, true, 'the Cat Cup never costs coins');
 }
+// The first-open flow (4.0): before 4.0 nobody gets it.
+{
+  const F = await import('../src/firstOpen.js');
+  eq(F.inFlow({ four: false, rec: null, newHere: true, upgrading: true }), false, 'before: no first-open flow');
+  eq(F.inFlow({ four: true, rec: null, newHere: false, upgrading: true }), true, '4.0: the first-open flow for someone upgrading');
+}
 
 // ---------- the app's /give and /request follow the rules ----------
 {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Overlay } from '../components/common.jsx';
+import { FlowStep } from '../components/FirstOpen.jsx';
 import { pictureTiles, shortVersion, welcomeTiles } from './steps.js';
 import { TourPreview, hasPreview } from './TourPreviews.jsx';
 import './tour.css';
@@ -13,7 +14,7 @@ import './tour.css';
 // version log and Help). On phones it's a sheet from the bottom, as tall as
 // what's in it; on iPad a card in the middle.
 // onStart(at): at is the step to start on (0: the beginning).
-export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList }) {
+export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList, flow = null, title = '' }) {
   const start = useRef(null);
   useEffect(() => start.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -22,6 +23,8 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
     return () => window.removeEventListener('keydown', onKey);
   }, [onLater]);
   const v = shortVersion(version.version);
+  // In 4.0's first-open flow: "Step 5 of 5" and its own title.
+  const heading = title || `${v} is here`;
   const pics = pictureTiles(steps, hasPreview);
   const tiles = pics.tiles.length ? [] : welcomeTiles(steps);
   return (
@@ -39,8 +42,9 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
             <div className="tw-hero tw-hero-pics">
               <div className="tw-head">
                 <span className="whats-new-badge">v{v}</span>
-                <h2 id="tw-title">{v} is here</h2>
+                <h2 id="tw-title">{heading}</h2>
               </div>
+              <FlowStep step={flow} />
               <ul className="tw-pics" aria-label="What’s new">
                 {pics.tiles.map((t, i) => (
                   <li key={t.key} style={{ '--i': i }}>
@@ -73,8 +77,9 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
           <div className="tw-body">
             {!pics.tiles.length && (
               <>
+                <FlowStep step={flow} />
                 <span className="whats-new-badge">v{v}</span>
-                <h2 id="tw-title">{v} is here</h2>
+                <h2 id="tw-title">{heading}</h2>
               </>
             )}
             <p id="tw-text">

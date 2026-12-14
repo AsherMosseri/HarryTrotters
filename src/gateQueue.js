@@ -9,14 +9,17 @@ import { useCallback, useEffect, useRef } from 'react';
 export const GATES = [
   'reset', // Asher asked to reset your password
   'opened', // something you opened yourself (a lab log, the catch-up list) stays on top
-  'welcome', // Welcome (new people only)
+  'welcome', // Welcome (new people only; in 4.0, step 1 of the first-open flow)
+  'hello', // 4.0 is here (step 1 for someone upgrading; src/firstOpen.js has the flow)
   'look', // Pick your look (4.0: the first open with it, then once each winter)
+  'notify', // first-open flow: turn on notifications (only if this device can and they're off)
+  'locate', // first-open flow: the lab location check (only if it's on and the phone wasn't asked)
   'checkin', // lab check-in
   'poll', // a poll everyone has to answer
   'lablog', // a missed lab log, or the catch-up list
   'location', // "Check my location", only when your shift needs it
   'season', // a new coin season
-  'whatsnew', // What's new, or the tour offer
+  'whatsnew', // What's new, or the tour offer (the first-open flow's last step)
 ];
 
 // wants: { [id]: boolean }. gate: the id to show now (or null). gated(): true

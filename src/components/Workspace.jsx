@@ -89,6 +89,8 @@ import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
 import Tour from '../tour/Tour.jsx';
 import TourWelcome from '../tour/TourWelcome.jsx';
+import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
+import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf } from '../firstOpen.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
 import { closeGames, openGames } from './chat/GamesPicker.jsx';
 import { isDemo } from '../data/store.js';
@@ -827,7 +829,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Asher's Controls (controls.js): tabs, channels, and features off for
   // everyone but him. He's never switched off himself (unless previewing).
   const [controlsDoc, setControlsDoc] = useState({});
-  useEffect(() => store.subscribeControls(setControlsDoc), [store]);
+  // Whether Controls have come in yet: Welcome waits for them, so it opens as
+  // 4.0's first step (or not) from the start instead of changing under you.
+  const [controlsIn, setControlsIn] = useState(false);
+  useEffect(
+    () =>
+      store.subscribeControls((x) => {
+        setControlsDoc(x);
+        setControlsIn(true);
+      }),
+    [store],
+  );
+  // If either never comes (offline, an error), nothing waits on it for long.
+  const [loadWaitOver, setLoadWaitOver] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLoadWaitOver(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
   // "Apply to me too" (controlsDoc.applyToMe): his own switches apply to him
   // as well. Controls itself, and that setting, stay in his menu either way.
   const ownerHere = actor.admin && actor.name === REQUESTS_TO;
@@ -1025,7 +1043,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     }
     return store.subscribeJoinRequests(setJoinRequests, (e) => console.warn('join requests', e));
   }, [store, actor.admin]);
-  useEffect(() => store.subscribeSettings(setSettings, loadFail('settings')), [store, loadFail]);
+  // Whether settings have come in yet (the 4.0 first-open flow waits for them).
+  const [settingsIn, setSettingsIn] = useState(false);
+  useEffect(
+    () =>
+      store.subscribeSettings((x) => {
+        setSettings(x);
+        setSettingsIn(true);
+      }, loadFail('settings')),
+    [store, loadFail],
+  );
   useEffect(() => store.subscribeParts(setParts, loadFail('parts')), [store, loadFail]);
   // The wishlist: quiet on failure (works before the new rules are published).
   useEffect(() => store.subscribeWishes(setWishes, (e) => console.warn('wishes', e)), [store]);
@@ -3470,20 +3497,56 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           run: () => startTour(helpTourOf.version, 'help'),
         }
       : null;
+  // 4.0's first-open flow (src/firstOpen.js): Welcome or "4.0 is here", Pick
+  // your look, notifications, the lab location check, then the tour, as one
+  // flow with "Step 2 of 5" on each card. Once per person on this device.
+  const [firstRec, setFirstRec] = useLocalStorage(useMemo(() => myKey(FLOW_KEY), [myKey]), null);
+  const lookDue = pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: pickerRecord });
+  const upgrading = welcomed && isNewer('4.0.0', seen);
+  const flow = inFlow({ four, preview: !!actor.preview, rec: firstRec, newHere: !welcomed, upgrading });
+  // Whether the phone has been asked for its location yet (only asked about
+  // when the lab location check is on; asking it here never shows a prompt).
+  const [locPerm, setLocPerm] = useState(undefined);
+  useEffect(() => {
+    if (!locOn || !flow) return undefined;
+    let live = true;
+    locationPermission().then((p) => live && setLocPerm(p));
+    return () => {
+      live = false;
+    };
+  }, [locOn, flow]);
+  // The tour at the end: what's new for someone upgrading, the newest tour for someone new.
+  const flowTour = offerSteps > 0 ? tourOffer : helpTourOf && stepsFor(helpTourOf).length ? helpTourOf : null;
+  const due = flowDue({ flow, rec: firstRec, newHere: !welcomed, upgrading, lookDue, push: pushStatus, locOn, locPerm, offer: !!flowTour });
+  const ready = flowReady({ flow, settingsIn: settingsIn || loadWaitOver, locOn, locPerm });
+  const flowShown = useRef(new Set());
+  const plan = flowPlan(due, flowShown.current);
+  const finishStep = (id) => setFirstRec((r) => markDone(r, id));
+  useEffect(() => {
+    if (ready && flowOver({ flow, rec: firstRec, due })) setFirstRec((r) => markDone(r, 'tour'));
+  });
   // One pop-up at a time (gateQueue.js has the order). Each keeps its own
   // conditions; the queue only decides which one is up.
   const { gate, gated } = useGateQueue({
     reset: !!resetRequest,
     opened: !!labLog || (four && catchOpen),
-    welcome: !welcomed,
-    look: pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: pickerRecord }),
+    welcome: !welcomed && ready && (controlsIn || loadWaitOver),
+    hello: due.hello && welcomed && ready,
+    look: lookDue,
+    notify: due.notify && ready,
+    locate: due.locate && ready,
     checkin: !!pendingCheckin,
     poll: !!pendingPoll,
     lablog: !!owedDay || (four && catchUpMust.length > 0),
     location: locAsk && locOn && !!myShiftId,
-    season: showSeasonCard && !tour && controls.isOn('coins'),
-    whatsnew: whatsNew?.length > 0 && !showLog && !tour,
+    // The coin season card waits until the first-open flow is over (the tour's first stop is the new season).
+    season: showSeasonCard && !tour && controls.isOn('coins') && !flow,
+    whatsnew: (whatsNew?.length > 0 || (due.tour && ready)) && !showLog && !tour,
   });
+  // Which flow step is up, and "Step 2 of 5" for it (only while in the flow).
+  const flowId = !flow ? null : { welcome: 'hello', hello: 'hello', look: 'look', notify: 'notify', locate: 'locate', whatsnew: due.tour ? 'tour' : null }[gate] || null;
+  if (flowId) flowShown.current.add(flowId);
+  const flowStep = flowId ? stepOf(flowPlan(due, flowShown.current), flowId) : null;
   adsQuiet.current = gated;
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
@@ -4693,7 +4756,40 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     showRobot={showRobot}
                     pushStatus={pushStatus}
                     onEnablePush={enablePush}
-                    onClose={() => setWelcomed(true)}
+                    step={flowStep}
+                    onClose={() => {
+                      if (flow) finishStep('hello');
+                      setWelcomed(true);
+                    }}
+                  />
+                )}
+                {gate === 'hello' && <HelloCard name={actor.name} step={flowStep} plan={plan.filter((id) => id !== 'hello')} onNext={() => finishStep('hello')} />}
+                {gate === 'notify' && (
+                  <NotifyCard
+                    step={flowStep}
+                    demo={pushStatus === 'demo'}
+                    onTurnOn={async () => {
+                      // The tap is what lets the phone ask (Safari asks only then).
+                      if (pushStatus !== 'demo') await enablePush();
+                      finishStep('notify');
+                    }}
+                    onLater={() => finishStep('notify')}
+                  />
+                )}
+                {gate === 'locate' && (
+                  <LocateCard
+                    step={flowStep}
+                    onCheck={() => {
+                      finishStep('locate');
+                      setLocAsk(false);
+                      // With a shift going, this is its check; without one, the phone just asks (the reading isn't kept).
+                      if (myShiftId) runLabCheck();
+                      else readLocation().then(() => locationPermission().then(setLocPerm));
+                    }}
+                    onLater={() => {
+                      finishStep('locate');
+                      setLocAsk(false);
+                    }}
                   />
                 )}
                 {gate === 'look' &&
@@ -4719,6 +4815,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           }
                           setTheme(th);
                         }}
+                        flow={flowStep}
                         onDone={finish}
                         onKeep={() => {
                           setPalette(snap.palette);
@@ -4750,23 +4847,30 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     tour={helpTour}
                   />
                 )}
-                {gate === 'whatsnew' && offerSteps > 0 && (
+                {gate === 'whatsnew' && (offerSteps > 0 || (!whatsNew?.length && flowTour)) && (
                   <TourWelcome
-                    version={tourOffer}
-                    stops={offerSteps}
-                    steps={stepsFor(tourOffer)}
+                    version={offerSteps > 0 ? tourOffer : flowTour}
+                    stops={stepsFor(offerSteps > 0 ? tourOffer : flowTour).length}
+                    steps={stepsFor(offerSteps > 0 ? tourOffer : flowTour)}
+                    flow={flowStep}
+                    title={flowStep ? (upgrading ? 'See what’s new' : 'Take a quick tour') : ''}
                     onStart={(at = 0) => {
                       seenNew();
-                      startTour(tourOffer.version, 'welcome', at);
+                      if (flow) finishStep('tour');
+                      startTour((offerSteps > 0 ? tourOffer : flowTour).version, 'welcome', at);
                     }}
-                    onLater={seenNew}
+                    onLater={() => {
+                      seenNew();
+                      if (flow) finishStep('tour');
+                    }}
                     onList={() => {
                       seenNew();
+                      if (flow) finishStep('tour');
                       setShowLog(true);
                     }}
                   />
                 )}
-                {gate === 'whatsnew' && !offerSteps && (
+                {gate === 'whatsnew' && !offerSteps && whatsNew?.length > 0 && (
                   <WhatsNew
                     versions={whatsNew}
                     onClose={seenNew}

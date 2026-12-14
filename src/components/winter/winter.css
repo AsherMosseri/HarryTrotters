@@ -199,6 +199,33 @@
 .lp-next { flex: 1; min-height: 48px; justify-content: center; font-size: 16px; }
 .lp-back { min-height: 48px; min-width: 48px; justify-content: center; }
 
+/* ---------- 4.0's first-open flow (FirstOpen.jsx): the same frame as Pick your look ---------- */
+.fo-step { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+.fo-dots { display: inline-flex; gap: 4px; }
+.fo-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.fo-dots i.done { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.fo-dots i.on { background: var(--accent); width: 18px; border-radius: 4px; }
+.lp-top.fo-top { flex-direction: column; gap: 8px; }
+.fo-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-top: 6px; border-radius: 16px; color: var(--accent); background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, var(--surface))); }
+.fo-badge { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+.fo-card h1 { margin: 2px 0 0; font-size: 26px; font-weight: 760; letter-spacing: -0.02em; line-height: 1.15; outline: none; }
+.fo-list { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fo-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--hairline, var(--border)); background: var(--bg); font-size: 15px; }
+.fo-list li svg { color: var(--accent); flex: none; }
+.fo-note { margin: 0; line-height: 1.4; }
+.fo-welcome { display: flex; flex-direction: column; gap: 8px; }
+.fo-welcome h3 { margin: 6px 0 2px; }
+.fo-later { flex: 1 1 auto; min-height: 48px; justify-content: center; }
+/* On a phone the short cards sit at the bottom like a sheet; Welcome, with
+   more to read, goes up to nearly full height. */
+@media (max-width: 639px) {
+  .fo-gate { justify-content: flex-end; }
+  .fo-gate .fo-card { flex: 0 1 auto; background: var(--surface); border-radius: 20px 20px 0 0; border: 1px solid var(--border); border-bottom: 0; padding-top: 16px; box-shadow: 0 -10px 30px -18px rgb(10 20 40 / 45%); }
+  .fo-gate .lp-foot { box-shadow: none; border-top-color: var(--hairline, var(--border)); }
+}
+.tour-welcome .fo-step { margin-bottom: 6px; }
+.tw-hero-pics .fo-step { margin-top: 6px; }
+
 /* ---------- Pet City in the snow (CityArt.jsx; data-snow on the city) ----------
    4.0 with a seasonal look on: snowy ground, snow on roofs and trees, an icy
    fountain and a snowman. The art is always in the drawing and hidden here. */

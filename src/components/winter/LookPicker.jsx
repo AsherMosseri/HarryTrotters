@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FlowStep } from '../FirstOpen.jsx';
 import { Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { PALETTES } from '../../nitro.js';
@@ -89,7 +90,7 @@ function ModeArt({ id }) {
   );
 }
 
-export default function LookPicker({ day, current, apply, onDone, onKeep, moving, extra = null }) {
+export default function LookPicker({ day, current, apply, onDone, onKeep, moving, extra = null, flow = null }) {
   const season = inSeason(day);
   const year = seasonYear(day);
   const looks = season ? LOOKS : [];
@@ -144,8 +145,10 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
     <Overlay>
       <div className="lp-gate" role="dialog" aria-modal="true" aria-labelledby="lp-title">
         <div className="lp-card-wrap" ref={box}>
-          <div className="lp-top">
-            <span className="lp-steps" aria-label={`Step ${step + 1} of ${steps.length}`}>
+          <div className={`lp-top${flow ? ' fo-top' : ''}`}>
+            {/* 4.0's first-open flow: where this is in it ("Step 2 of 5"). */}
+            <FlowStep step={flow} />
+            <span className="lp-steps" aria-label={`${flow ? 'Part' : 'Step'} ${step + 1} of ${steps.length}`}>
               {steps.map((s, i) => (
                 <i key={s} className={i === step ? 'on' : i < step ? 'done' : ''} />
               ))}

@@ -34,6 +34,15 @@ export async function locationPermission() {
   return 'prompt';
 }
 
+// The card's words, also used by the 4.0 first-open flow (FirstOpen.jsx).
+export const LOC_WORDS = {
+  title: 'Are you at the lab?',
+  body: 'Your shift checks you’re at the lab so it can count your hours.',
+  note: 'Your phone will ask to share your location. The app keeps only whether you were at the lab and how far away.',
+  check: 'Check my location',
+  later: 'Not now',
+};
+
 // Before the phone's own location prompt ever shows: what it's for, and a
 // button that asks. Shown from the app's pop-up queue (gateQueue.js), never
 // by itself before the phone has been asked once.
@@ -50,14 +59,14 @@ export function LocationAsk({ onCheck, onLater }) {
           <span className="loc-ask-icon" aria-hidden="true">
             <Icon name="pin" size={26} />
           </span>
-          <h2 id="loc-ask-title">Are you at the lab?</h2>
-          <p>Your shift checks you’re at the lab so it can count your hours.</p>
-          <p className="muted small">Your phone will ask to share your location. The app keeps only whether you were at the lab and how far away.</p>
+          <h2 id="loc-ask-title">{LOC_WORDS.title}</h2>
+          <p>{LOC_WORDS.body}</p>
+          <p className="muted small">{LOC_WORDS.note}</p>
           <button className="btn primary big-btn" onClick={onCheck}>
-            Check my location
+            {LOC_WORDS.check}
           </button>
           <button className="link-btn" onClick={onLater}>
-            Not now
+            {LOC_WORDS.later}
           </button>
         </div>
       </div>
