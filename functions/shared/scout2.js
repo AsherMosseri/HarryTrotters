@@ -104,6 +104,13 @@ function mode(xs, order) {
 // and of each counter, how often it did each yes/no thing, the usual answer,
 // and how many problems were seen. Only matches that answered a question
 // count for that question.
+// How many scouted matches count for a source ('ours', 'partner' or 'all'):
+// a partner's entry that was turned down (approved: false) doesn't. The
+// Teams list header, each row and the team page all use this number.
+export function scoutedIn(looks = [], src = 'all') {
+  return looks.filter((l) => (src === 'all' || l.src === src) && l.approved !== false).length;
+}
+
 export function matchStats(list = []) {
   const ds = list
     .map((x) => x?.d || {})

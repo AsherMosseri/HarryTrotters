@@ -112,4 +112,18 @@ eq(S.stillNeeded([3, 1, 2, 4], [{ team: 1, d: { photos: [{ url: 'x' }] } }, { te
   { number: 4, pit: false, photo: false },
 ], 'who still needs a pit scout or a photo');
 
+// ---------- counts that follow Ours / Partner / All ----------
+{
+  const looks = [
+    { src: 'ours' },
+    { src: 'ours' },
+    { src: 'partner', approved: true },
+    { src: 'partner' },
+    { src: 'partner', approved: false },
+  ];
+  eq([S.scoutedIn(looks, 'ours'), S.scoutedIn(looks, 'partner'), S.scoutedIn(looks, 'all'), S.scoutedIn(looks)], [2, 2, 4, 4], 'scouted counts follow the source; a turned-down partner entry never counts');
+  eq(S.scoutedIn([], 'partner'), 0, 'none is 0');
+  eq(S.scoutedIn(looks, 'ours') + S.scoutedIn(looks, 'partner'), S.scoutedIn(looks, 'all'), 'Ours plus Partner is All');
+}
+
 done();

@@ -8,14 +8,14 @@
 // count. A match scouted here is an ordinary scoutEntries doc (so the old
 // screens still show its ratings, tags and note) with its details under the
 // same id in scoutData. Nothing here pays coins.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { useLocalStorage } from '../../util.js';
 import { sameName } from '../../../functions/shared/team.js';
 import { TEAM_NUMBER, sortMatches } from '../../../functions/shared/matches.js';
 import { REQUESTS_TO } from '../../config.js';
 import { balanced, rankText, summarize } from '../../../functions/shared/scout.js';
-import { matchStats, stillNeeded, tagsFromMatch } from '../../../functions/shared/scout2.js';
+import { matchStats, scoutedIn, stillNeeded, tagsFromMatch } from '../../../functions/shared/scout2.js';
 import { PickList } from './Picks.jsx';
 import { AddTeam, PullBar, ScoreBadge, useScout } from './parts.jsx';
 import { MatchScout } from './MatchScout.jsx';
@@ -127,7 +127,9 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
       t.photos = t.photos.filter(counted).sort((a, b) => (b.at || 0) - (a.at || 0));
       const used = t.looks.filter(counted);
       t.sum = summarize([...used, ...t.ratingOnly.filter(counted)].map((x) => ({ ratings: x.ratings || {}, tags: x.tags || [] })));
-      t.sum.n = t.looks.length;
+      // The matches that count (a partner's entry turned down doesn't), the
+      // same number the team page shows ("From N scouted matches").
+      t.sum.n = scoutedIn(t.looks);
       t.stats = matchStats(used);
       t.paths = [
         ...used.filter((l) => l.path?.pts?.length).map((l) => ({ id: l.id, src: l.src, path: l.path, match: l.match })),
@@ -137,6 +139,8 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, src]);
+  // "N matches scouted" in the header: the selected source's, counted ones only.
+  const scouted = useMemo(() => scoutedIn(data.looks, src), [data, src]);
   const empty = { looks: [], paths: [], pits: [], photos: [], videos: [], notes: [], autos: [], ratingOnly: [], sum: summarize([]), stats: matchStats([]) };
   const infoOf = (n) => teamInfo.get(n) || empty;
 
@@ -199,14 +203,32 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     </div>
   );
 
-  // A team, Compare or another tab starts at the top of the page.
-  const firstView = useRef(true);
-  useEffect(() => {
-    if (firstView.current) return void (firstView.current = false);
-    document.querySelector('main.s2')?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
-  }, [shown, detail, !!compare]);
+  // The team list's search and its "more" chips live here, so they're still
+  // there when you come back from a team.
+  const [listQ, setListQ] = useState('');
+  const [allNeeded, setAllNeeded] = useState(false);
   // The team list (not a team, Compare or another tab) has the event line and Partner apps.
   const list = shown === 'teams' && !open && !compare;
+  // A team, Compare or another tab starts at the top of the page. Back from
+  // a team you opened in the list: the list is where you left it.
+  const firstView = useRef(true);
+  const listAt = useRef(null);
+  const openTeam = (n) => {
+    listAt.current = scrollerOf(document.querySelector('main.s2'))?.scrollTop ?? null;
+    setDetail(n);
+  };
+  useLayoutEffect(() => {
+    if (firstView.current) return void (firstView.current = false);
+    const at = listAt.current;
+    if (list && at != null) {
+      listAt.current = null;
+      const el = scrollerOf(document.querySelector('main.s2'));
+      if (el) el.scrollTop = at;
+      return;
+    }
+    if (list || shown !== 'teams' || compare) listAt.current = null;
+    document.querySelector('main.s2')?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }, [shown, detail, !!compare]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="content scout s2">
       <header className="sc-head s2-head">
@@ -216,7 +238,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
             <p className="muted small">
               {event ? (
                 <>
-                  {settings.compEvent?.name || event} · <span className="mono">{rows.length}</span> teams · <span className="mono">{data.looks.length}</span> matches scouted
+                  {settings.compEvent?.name || event} · <span className="mono">{rows.length}</span> teams · <span className="mono">{scouted}</span> {scouted === 1 ? 'match' : 'matches'} scouted
                 </>
               ) : (
                 'Scout matches and pits, see every team, and make the pick list.'
@@ -273,7 +295,11 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
             event={event}
             api={api}
             sourceBar={sourceBar}
-            onOpen={setDetail}
+            q={listQ}
+            setQ={setListQ}
+            allNeeded={allNeeded}
+            setAllNeeded={setAllNeeded}
+            onOpen={openTeam}
             onAdd={() => setAdding(true)}
             onCompare={() => setCompare([])}
             onPit={(n) => (setPitFor({ team: n, n: Date.now() }), go('pit'))}
@@ -300,6 +326,14 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   );
 }
 
+// The box that scrolls the page around el (the app's main area, or the page).
+function scrollerOf(el) {
+  for (let x = el?.parentElement; x && x !== document.body; x = x.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight) return x;
+  }
+  return document.scrollingElement;
+}
+
 // A team's alliance in the next match it's in (for "Scout this team").
 function allianceIn(schedule, n) {
   const m = schedule.find((x) => !x.score && ((x.red || []).includes(n) || (x.blue || []).includes(n)));
@@ -313,10 +347,8 @@ const SORTS = [
   ['score', 'Rating'],
 ];
 
-function TeamsList({ rows, needed, settings, isManager, event, api, sourceBar, onOpen, onAdd, onCompare, onPit }) {
-  const [q, setQ] = useState('');
+function TeamsList({ rows, needed, settings, isManager, event, api, sourceBar, q, setQ, allNeeded, setAllNeeded, onOpen, onAdd, onCompare, onPit }) {
   const [sort, setSort] = useLocalStorage('scout2-sort', 'number');
-  const [allNeeded, setAllNeeded] = useState(false);
   const neededFor = new Map(needed.map((t) => [t.number, t]));
   const shown = useMemo(() => {
     const text = q.trim().toLowerCase().replace(/^#/, '');
