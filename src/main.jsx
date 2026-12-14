@@ -6,6 +6,7 @@ import UpdateGate from './components/UpdateGate.jsx';
 import { DialogHost } from './components/Dialogs.jsx';
 import './styles.css';
 import './shell.css';
+import './components/shell/sheets4.css';
 import './components/winter/winter-assets.css';
 import './components/winter/winter.css';
 import { installEmojiKeyFix } from './emojiKeyFix.js';

@@ -174,10 +174,10 @@ import { XpPop } from './Pet.jsx';
 import { setUndoSink, undoable } from '../undo.js';
 import { useGateQueue } from '../gateQueue.js';
 import { WinterContext, readPickerRecord, useWinterState } from '../winter.js';
-import { LEVELS, LOOKS, lookChoice, lookTheme, pickerDone, pickerDue } from '../../functions/shared/winter.js';
+import { LEVELS, LOOKS, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
-import LookPicker from './winter/LookPicker.jsx';
+import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
 import { useNewYearMidnight } from './winter/NewYear.jsx';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
@@ -3762,7 +3762,121 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       openFrom(child, value, reopen);
       open();
     };
-    return meList(close, onPhone, go);
+    return four ? meList4(close, onPhone, go) : meList(close, onPhone, go);
+  };
+  // 4.0's You: your card, three big tiles (Appearance with a little picture of
+  // your look, Notifications, Jackson coins), then short grouped lists. The
+  // money and owner rows (Casino reports, Bank loans, Controls, Usage) are the
+  // same rows for the same people as before, last.
+  const lookPic = winter.on ? (
+    <LookPreview look={winter.look} t={winter.lookDef} level={winter.level} year={seasonYear(winter.day)} />
+  ) : (
+    <LookPreview
+      t={
+        !controls.isOn('themes') || palette === 'classic'
+          ? PALETTES[0]
+          : palette === 'custom'
+            ? { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 }
+            : palette === 'profile'
+              ? { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 }
+              : PALETTES.find((x) => x.id === palette) || PALETTES[0]
+      }
+    />
+  );
+  const meList4 = (close, onPhone, go) => {
+    const coinsOn = controls.isOn('coins');
+    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner;
+    return (
+      <div className="me4">
+        <button className="me4-card" onClick={go('card', () => setProfileFor(actor.name), actor.name)}>
+          <Avatar name={actor.name} size={48} />
+          <span className="grow">
+            <b>{actor.name}</b>
+            <span>View profile</span>
+          </span>
+          <Icon name="chevron" size={16} />
+        </button>
+        <div className={`me4-tiles${coinsOn ? '' : ' two'}`}>
+          <button className="me4-tile" onClick={go('appearance', () => setAppearanceOpen(true))}>
+            <span className="me4-look">{lookPic}</span>
+            <b>Appearance</b>
+            <small>{themeName}</small>
+          </button>
+          <button className="me4-tile" onClick={go('notifications', () => setNotifyPage(true))} data-tour="me-notify">
+            <span className="me4-ic" style={{ background: '#c2410c' }}>
+              <Icon name="bell" size={20} />
+            </span>
+            <b>Notifications</b>
+            <small>What reaches you</small>
+          </button>
+          {coinsOn && (
+            <button className="me4-tile" onClick={go('coins', () => setCoinsOpen(true))}>
+              <span className="me4-ic" style={{ background: '#9a6b00' }}>
+                <Icon name="coin" size={20} />
+              </span>
+              <b>Jackson coins</b>
+              <span className="me-coins">
+                <Coins n={myWallet.balance} />
+              </span>
+            </button>
+          )}
+        </div>
+        <section className="me4-group">
+          <h3>Account</h3>
+          <div className="me-list">
+            <button onClick={go('edit', () => setEditProfileFor(actor.name), actor.name)}>Edit profile</button>
+            <button onClick={go('password', () => setPasswordOpen(true))}>Change password</button>
+            {onPhone && <button onClick={go('tabs', () => setEditTabs(true))}>Edit tabs</button>}
+            {adOrders.length > 0 && (
+              <button onClick={go('orders', () => setOrdersOpen(true))}>
+                Orders & bookings {activeOrders > 0 && <span className="me-badge">{activeOrders}</span>}
+              </button>
+            )}
+          </div>
+        </section>
+        <section className="me4-group">
+          <h3>Help and feedback</h3>
+          <div className="me-list">
+            <button onClick={go('help', () => setShowHelp(true))}>Help</button>
+            {controls.isOn('requests') && (
+              <button onClick={go('requests', () => setShowRequests(true))}>
+                {feedbackWords(four).menu} {newRequests > 0 && <span className="me-badge">{newRequests}</span>}
+              </button>
+            )}
+          </div>
+        </section>
+        {ownerRows && (
+          <section className="me4-group">
+            <div className="me-list">
+              {ownsReports && coinsOn && (
+                <button onClick={go('disputes', () => setDisputesOpen(true))}>
+                  Casino reports {openDisputes > 0 && <span className="me-badge">{openDisputes}</span>}
+                </button>
+              )}
+              {isOwner && coinsOn && (
+                <button onClick={go('coins', () => openLoans())}>
+                  Bank loans {loans.bankWaiting > 0 && <span className="me-badge">{loans.bankWaiting}</span>}
+                </button>
+              )}
+              {isOwner && <button onClick={go('controls', () => setControlsPage(true))}>Controls</button>}
+              {isOwner && store.usage && <button onClick={go('usage', () => setUsagePage(true))}>Usage</button>}
+            </div>
+          </section>
+        )}
+        <button
+          className="link-btn me-switch"
+          onClick={async () =>
+            (await confirmDialog({
+              title: 'Switch user?',
+              body: 'You’ll sign in again with a name and password.',
+              okLabel: 'Switch user',
+            })) && store.leave()
+          }
+        >
+          Switch user
+        </button>
+      </div>
+    );
   };
   const meList = (close, onPhone, go) => (
     <>
@@ -5350,7 +5464,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 onMore={() => setPhoneSheet(phoneSheet === 'more' ? null : 'more')}
               />}
               {phoneSheet === 'more' && (
-                <MoreSheet views={phoneTabs} view={phoneTab} setView={openPhoneTab} badges={{ chat: unreadTotal }} onClose={closeSheet} />
+                <MoreSheet
+                  views={phoneTabs}
+                  view={phoneTab}
+                  setView={openPhoneTab}
+                  badges={{ chat: unreadTotal }}
+                  onClose={closeSheet}
+                  four={four}
+                  onEditTabs={() => {
+                    closeSheet();
+                    setEditTabs(true);
+                  }}
+                />
               )}
               {phoneSheet === 'listFilters' && (
                 <Sheet title="Filter" onClose={closeSheet}>

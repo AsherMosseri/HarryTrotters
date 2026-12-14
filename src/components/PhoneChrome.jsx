@@ -158,7 +158,8 @@ export function BottomNav({ views, view, setView, badges = {}, onMore, moreOn })
   );
 }
 
-export function MoreSheet({ views, view, setView, badges = {}, onClose }) {
+export function MoreSheet({ views, view, setView, badges = {}, onClose, four = false, onEditTabs }) {
+  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} onClose={onClose} onEditTabs={onEditTabs} />;
   return (
     <Sheet title="More" onClose={onClose}>
       <div className="more-list">
@@ -178,6 +179,66 @@ export function MoreSheet({ views, view, setView, badges = {}, onClose }) {
           </button>
         ))}
       </div>
+    </Sheet>
+  );
+}
+
+// 4.0's More: the tabs that aren't in the bottom bar as a grid of tiles, in
+// three groups. Team is the everyday team work (what you build, track and
+// who's on it), Compete is everything for events and judges, and Fun is the
+// rest (Market, Learn and anything new). Each group keeps your order from
+// Edit tabs; a tab you moved into the bar isn't repeated here.
+const MORE_GROUPS = [
+  ['team', 'Team', ['board', 'table', 'chat', 'shifts', 'milestones', 'checklists', 'team', 'robot', 'parts', 'wishlist', 'resources']],
+  ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
+  ['fun', 'Fun', ['market', 'learn']],
+];
+// Each tab's tile color (the white icon on each passes 4.5:1).
+const TILE_COLORS = {
+  board: '#2563eb', table: '#2563eb', chat: '#4f46e5', shifts: '#0f766e', milestones: '#c2410c', checklists: '#15803d', team: '#7c3aed',
+  robot: '#475569', parts: '#b45309', wishlist: '#db2777', resources: '#0369a1', runs: '#1d4ed8', scout: '#0e7490', judging: '#a16207',
+  outreach: '#be185d', market: '#9a6b00', learn: '#6d28d9', today: '#14284b',
+};
+export const moreGroups = (ids) => {
+  const known = new Set(MORE_GROUPS.flatMap((g) => g[2]));
+  return MORE_GROUPS.map(([key, title, list]) => [key, title, ids.filter((id) => (key === 'fun' ? list.includes(id) || !known.has(id) : list.includes(id)))]).filter((g) => g[2].length);
+};
+
+function MoreGrid({ views, view, setView, badges, onClose, onEditTabs }) {
+  const rest = views.slice(PHONE_MAIN_COUNT);
+  const label = Object.fromEntries(rest.map(([id, l]) => [id, tabLabel(id, l)]));
+  return (
+    <Sheet title="More" onClose={onClose} className="more4">
+      {moreGroups(rest.map(([id]) => id)).map(([key, title, ids]) => (
+        <section key={key} className="more4-group" aria-label={title}>
+          <h3 className="more4-head">{title}</h3>
+          <div className="more4-grid">
+            {ids.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`more4-tile${view === id ? ' on' : ''}`}
+                aria-current={view === id ? 'page' : undefined}
+                onClick={() => {
+                  setView(id);
+                  onClose();
+                }}
+              >
+                <span className="more4-icon" style={{ background: TILE_COLORS[id] || '#475569' }}>
+                  <Icon name={TAB_ICONS[id] || 'more'} size={24} />
+                  {badges[id] ? <span className="more4-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : null}
+                </span>
+                <span className="more4-label">{label[id]}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+      {onEditTabs && (
+        <button type="button" className="more4-edit" onClick={onEditTabs}>
+          <Icon name="edit" size={16} /> Edit tabs
+        </button>
+      )}
     </Sheet>
   );
 }
