@@ -6713,6 +6713,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tn-people { overflow-wrap: anywhere; }
 .tn-mine { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .tn-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-cup-how { margin: 0; overflow-wrap: anywhere; }
+.tn-cat-pick .input { padding: 4px 8px; min-height: 0; height: 30px; max-width: 160px; }
+.tn-cat { font-weight: 400; }
 .tn-bracket { width: min(980px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; }
 .tn-rounds { display: grid; gap: 14px; grid-template-columns: 1fr; }
 @media (min-width: 720px) { .tn-rounds { grid-template-columns: repeat(var(--rounds, 3), minmax(0, 1fr)); align-items: center; } }

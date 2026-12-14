@@ -470,6 +470,34 @@ export function start({ me, words = [], roster = [], balance = 0, bank = {}, now
   };
 }
 
+// A Cat Cup match (shared/tournament.js): the server makes the card already
+// going, with no bet (nobody has to accept; nothing is held, so nothing goes
+// back). The first round gives both players CUP_START_MS to show up; after
+// that each round has its usual 45 s, and a pick nobody made is made for
+// them, so a match always finishes. pa, pb: { pet, level } as the server
+// found them. tourney: { id, match, label } for the card.
+export const CUP_START_MS = 10 * MINUTE;
+export function cupBattle({ a, b, pa, pb, now = Date.now(), tourney }) {
+  return {
+    a,
+    b,
+    bet: 0,
+    at: now,
+    lastAt: now,
+    expiresAt: now,
+    status: 'playing',
+    n: 1,
+    pa: sideOf(pa.pet, pa.level),
+    pb: sideOf(pb.pet, pb.level),
+    round: 1,
+    roundEnds: now + CUP_START_MS,
+    picked: [],
+    log: [],
+    startedAt: now,
+    tourney,
+  };
+}
+
 // ---------- moves ----------
 
 // The bets at the end. winner: a name, or '' for a draw.

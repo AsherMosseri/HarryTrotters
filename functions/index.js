@@ -76,6 +76,7 @@ import { disputeFunctions } from './disputes.js';
 import * as challenge from './shared/challenge.js';
 import * as battles from './shared/battles.js';
 import { levelOf, totalXp, petsIn } from './shared/pets.js';
+import { withXp } from './shared/petxp.js';
 import { petEventFunctions } from './petevents.js';
 import { petDeathFunctions } from './petdeath.js';
 import { lifeFunctions } from './life.js';
@@ -2816,17 +2817,20 @@ async function tourneyAction({ me, member, owner, body, data, now }) {
   if ((controls.channelsOff || []).includes(ARCADE) && !owner) return note('Not here.', '#arcade is off right now.');
   // Tournaments came with 4.0: nobody else starts one or signs up.
   if ((op === 'create' || op === 'join') && !(await v4For(me))) return note(SOON);
+  // The Cat Cup is pet battles: not while they're switched off (Controls).
+  const battlesOff = !owner && (controls.off || []).includes(battles.FEATURE);
   if (op === 'create') {
     if (!admin) return note('Only team management can start a tournament.');
+    if (body.t?.game === tourney.CAT_CUP && battlesOff) return note(...battles.OFF_NOTE);
     const ref = db.collection(`channels/${ARCADE}/messages`).doc();
     const t = tourney.create(body.t || {}, { by: me, now, id: ref.id });
-    if (t.error) return note(t.error);
+    if (t.error) return note(t.error, t.body);
     if (t.fee && coinsOff) return note('🪙 Jackson coins are off right now.', 'Make it with no entry fee, or wait until they’re back.');
     // The most anyone could put in for a fee: the team's bet limit (coins.js maxBet).
     if (t.fee > data.cfg.bets.max) return note(`The entry fee can be ${coinsText(data.cfg.bets.max)} coins at most.`, 'That’s the most a bet can be.');
     const batch = db.batch();
     batch.set(ref, {
-      text: `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`,
+      text: tourney.isCup(t) ? `🏆 ${t.name}: a pet battle tournament for cats` : `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`,
       by: 'Trotbot',
       byUid: 'trotbot',
       bot: true,
@@ -2861,6 +2865,7 @@ async function tourneyAction({ me, member, owner, body, data, now }) {
   // Signing up puts coins in: not with an overdue loan, not while coins are off.
   if (op === 'join') {
     const t0 = (await tourneyRef(id).get()).get('cmd.game');
+    if (tourney.isCup(t0) && battlesOff) return note(...battles.OFF_NOTE);
     if (t0?.fee) {
       if (coinsOff) return note('🪙 Jackson coins are off right now.', 'A tournament with an entry fee can’t take sign-ups while they’re off.');
       const lock = await loans.lockOf(me);
@@ -2874,13 +2879,15 @@ async function tourneyAction({ me, member, owner, body, data, now }) {
     const t = c.game;
     const myBank = myBankSnap.data() || {};
     const balance = await balanceOf(me, myBank, data);
+    // The Cat Cup: the cat they sign up (body.born, else their first cat), read now.
+    const cat = op === 'join' && tourney.isCup(t) ? catToEnter(petsIn(await petsDocOf(tx, me, data)), body.born) : null;
     let r;
     if (op === 'join') {
       if (t.fee) {
         const big = betTooBig(t.fee, balance, data.cfg, await rulesFor(me));
         if (big) return note(...big);
       }
-      r = tourney.join(t, me, { balance, now, rename: data.rename });
+      r = tourney.join(t, me, { balance, now, rename: data.rename, cat });
     } else if (op === 'leave') r = tourney.leave(t, t.entrants.find((n) => data.rename(n) === me) || me);
     else r = tourney.cancel(t);
     if (r.error) return note(r.error);
@@ -2892,6 +2899,22 @@ async function tourneyAction({ me, member, owner, body, data, now }) {
     else tx.set(db.doc(`gameSecrets/${id}`), tourneySecret(r.t));
     return { ok: true, card: { game: r.t, status: r.t.status } };
   });
+}
+
+// The Cat Cup: which of someone's pets they sign up. born: the one they
+// picked (its adoptedAt), else their first cat; null if it isn't a cat of theirs.
+function catToEnter(list, born) {
+  const pick = born == null || born === '' ? list.find((p) => p.species === tourney.CUP_SPECIES) : list.find((p) => Number(p.adoptedAt) === Number(born));
+  return pick || null;
+}
+// A person's pets doc and where it is, under any name they've gone by.
+async function petsRefOf(tx, name, data) {
+  for (const n of data.rename.aliases(name).slice(0, 30)) {
+    const ref = db.doc(`pets/${personId(n)}`);
+    const snap = await tx.get(ref);
+    if (snap.exists) return { ref, data: snap.data() };
+  }
+  return null;
 }
 
 // Everything due for one tournament, in one transaction: sign-up over (or
@@ -2938,24 +2961,68 @@ async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
     });
     const s = tourney.step(t, ended, now, secureRandom);
     t = s.t;
+    // The Cat Cup's XP, when this step (or a walkover below) ends it.
+    let xp = s.xp || [];
+    // The Cat Cup: each player's cat as it is now (with its level), or null
+    // when it isn't with them anymore. Read once per person.
+    const petDocs = new Map();
+    const docOfPlayer = async (name) => {
+      if (!petDocs.has(name)) petDocs.set(name, await petsRefOf(tx, data.rename(name), data));
+      return petDocs.get(name);
+    };
+    const catNow = async (name) => {
+      const born = t.pets?.[name]?.born;
+      const pet = petsIn((await docOfPlayer(name))?.data || null).find((p) => Number(p.adoptedAt) === Number(born) && p.species === tourney.CUP_SPECIES);
+      return pet ? { pet, level: levelOf(totalXp(data.rename(name), pet, data.shifts, now)).level } : null;
+    };
     const cards = [];
-    for (const i of s.ready) {
-      const mc = tourney.matchCard(t, i, now, secureRandom);
-      if (mc.error) {
-        logger.warn('tourney card', id, i, mc.error);
-        continue;
+    const tried = new Set();
+    let walked = false;
+    // A walkover can make the next match ready, so go round until nothing new.
+    for (let pass = 0; pass < 8; pass++) {
+      const ready = tourney.readyOf(t).filter((i) => !tried.has(i));
+      if (!ready.length) break;
+      for (const i of ready) {
+        tried.add(i);
+        const m = t.matches[i];
+        const mc = tourney.isCup(t) ? tourney.matchCard(t, i, now, secureRandom, { [m.a]: await catNow(m.a), [m.b]: await catNow(m.b) }) : tourney.matchCard(t, i, now, secureRandom);
+        if (mc.walkover) {
+          const w = tourney.walkover(t, i, mc.walkover);
+          if (!w.same) {
+            t = w.t;
+            xp = xp.concat(w.xp);
+            walked = true;
+          }
+          continue;
+        }
+        if (mc.error) {
+          logger.warn('tourney card', id, i, mc.error);
+          continue;
+        }
+        const mref = db.collection(`channels/${ARCADE}/messages`).doc();
+        cards.push({ ref: mref, mc, i });
+        t = tourney.setCard(t, i, mref.id);
       }
-      const mref = db.collection(`channels/${ARCADE}/messages`).doc();
-      cards.push({ ref: mref, mc, i });
-      t = tourney.setCard(t, i, mref.id);
     }
-    if (!s.changed && !cards.length && !lost && !startNow) return;
+    if (!s.changed && !cards.length && !lost && !startNow && !walked) return;
+    // The Cat Cup's prize: XP on the cats themselves (the same xpEarned that
+    // games and feeding pay, shared/petxp.js withXp), never coins. Once: this
+    // runs only on the step that marks it paid, in the same transaction.
+    const xpWrites = [];
+    for (const x of xp) {
+      const found = await docOfPlayer(x.name);
+      const list = petsIn(found?.data || null);
+      const k = list.findIndex((p) => Number(p.adoptedAt) === Number(x.born));
+      if (k >= 0) xpWrites.push({ ref: found.ref, doc: withXp({ ...found.data }, k, x.xp), x });
+    }
+    if (xp.length) t = { ...t, xpPaid: xp.map((x) => ({ name: x.name, pet: x.pet, xp: xpWrites.some((w) => w.x === x) ? x.xp : 0 })) };
     // Reads are done (payOut reads the banks it needs first); now the writes.
     const money = renamed(s.money, data);
     if (money.length) {
       const capped = await payOut(tx, money, {}, now, { game: 'tourney', id, conv: ARCADE }, data);
       if (Object.keys(capped).length) t = { ...t, capped };
     }
+    for (const w of xpWrites) tx.set(w.ref, w.doc);
     for (const { ref: mref, mc, i } of cards) {
       const { status, ...game } = mc.pub;
       const m = t.matches[i];
@@ -2971,6 +3038,8 @@ async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
         replyTo: null,
         reactions: {},
         photo: null,
+        // Tournaments came with 4.0: the app hides a match card without it.
+        four: true,
       });
       tx.set(db.doc(`gameSecrets/${mref.id}`), secretWith(mc.secret, ARCADE, now, mc.mentions));
     }
@@ -2980,7 +3049,7 @@ async function tourneyTick(id, now = Date.now(), { startNow = false } = {}) {
     else tx.set(secretRef, tourneySecret(t));
     if (t.status === 'done')
       tx.set(db.collection(`channels/${ARCADE}/messages`).doc(), {
-        text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`,
+        text: tourney.isCup(t) ? tourney.cupResult(t) : `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`,
         // Tournaments came with 4.0: the app hides this without it.
         four: true,
         by: 'Trotbot',

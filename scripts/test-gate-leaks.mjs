@@ -140,5 +140,21 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/const v4 = await v4For\(me\);[\s\S]{0,3000}v4,\n\s+unlocks: unlocks\?\.data \|\| null,/.test(src('functions/market.js')), true, 'server: the cat gear sale is told the buyer’s 4.0');
 }
 
+// The Cat Cup (4.0): its card, its match cards and its result are hidden
+// without 4.0; no Cat Cup in the form, no sign-up on the server.
+{
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  eq(v4Message({ id: 'c', cmd: { name: 'tourney', status: 'signup', game: { game: 'battle', cats: true } }, by: OWNER }, ME), true, 'a Cat Cup card: hidden');
+  eq(v4Message({ id: 'm', cmd: { name: 'battle', status: 'playing', game: { tourney: { id: 'c' } } }, by: 'Trotbot', four: true }, ME), true, 'a Cat Cup match card: hidden');
+  eq(v4Message({ id: 'r', text: '🏆 Ava’s Mochi won Cat Cup! +40 XP.', by: 'Trotbot', four: true }, ME), true, 'the Cat Cup result line: hidden');
+  const tj = src('src/components/chat/Tourney.jsx');
+  eq(/const cupOk = four && isOn\(BATTLES\);/.test(tj) && /\{cupOk && <option value=\{CAT_CUP\}>/.test(tj), true, 'form: the Cat Cup choice only with 4.0 (and battles on)');
+  eq(/if \(cup && !four\)\s*return \(/.test(tj), true, 'card: a Cat Cup card says Coming soon without 4.0');
+  const ix = src('functions/index.js');
+  eq(/\(op === 'create' \|\| op === 'join'\) && !\(await v4For\(me\)\)\) return note\(SOON\)/.test(ix), true, 'server: no making or joining a tournament (the Cat Cup too) without 4.0');
+  eq(/tourney\.isCup\(t\) \? tourney\.matchCard[\s\S]{0,2500}four: true,/.test(ix), true, 'server: Cat Cup match cards are 4.0 only');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

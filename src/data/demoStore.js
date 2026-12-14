@@ -51,7 +51,7 @@ import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_
 import { DEFAULT_GRADE } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
 import { PERK_IDEAS } from '../../functions/shared/market.js';
-import { docOf, giftAccept, giftEnd, giftOffer, petEdit, petsIn, withPet } from '../../functions/shared/pets.js';
+import { docOf, giftAccept, giftEnd, giftOffer, levelOf, petEdit, petsIn, totalXp, withPet } from '../../functions/shared/pets.js';
 import { cleanRun, feedXp, gameXp, playingPet, withXp, xpPay } from '../../functions/shared/petxp.js';
 import { displayChange } from '../../functions/shared/displayNames.js';
 import { cleanScore, scoreAfter } from '../../functions/shared/petgames.js';
@@ -2219,7 +2219,9 @@ function driveMatch(cardId, pub, ctx) {
     return;
   }
   const opp = demoSide[0];
-  if (pub.tourney && arcade.BOARD_GAMES.includes(findCard(cardId)?.cmd?.name)) boardDriver.drive({ conv: ARCADE, msgId: cardId, opp, game: findCard(cardId).cmd.name, ctx });
+  // A Cat Cup match: the demo teammate picks a move each round.
+  if (findCard(cardId)?.cmd?.name === 'battle') petBattles.drive({ conv: ARCADE, msgId: cardId, opp, ctx });
+  else if (pub.tourney && arcade.BOARD_GAMES.includes(findCard(cardId)?.cmd?.name)) boardDriver.drive({ conv: ARCADE, msgId: cardId, opp, game: findCard(cardId).cmd.name, ctx });
   else if (findCard(cardId)?.cmd?.name === 'chess') chessDriver.drive({ conv: ARCADE, msgId: cardId, opp, ctx });
 }
 // The person using the demo (the last one to touch a tournament): their own matches wait for them.
@@ -2241,24 +2243,64 @@ function tourneyTick(id, now, ctx) {
     });
   const s = tourney.step(t, ended, now, secureRandom);
   t = s.t;
+  let xp = s.xp || [];
   const made = [];
-  for (const i of s.ready) {
-    const mc = tourney.matchCard(t, i, now, secureRandom);
-    if (mc.error) continue;
-    const { status, ...game } = mc.pub;
-    const m = t.matches[i];
-    const msg = addArcade({ id: uid(), text: `🏆 ${game.tourney.label}: ${m.a} vs ${m.b}`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: t.game, game, status, bet: 0 }, mentions: mc.mentions, taskIds: [], replyTo: null, reactions: {} });
-    state.gameSecrets = { ...(state.gameSecrets || {}), [msg.id]: mc.secret };
-    t = tourney.setCard(t, i, msg.id);
-    made.push([msg.id, game]);
+  const tried = new Set();
+  // A walkover (a Cat Cup cat that left) can make the next match ready.
+  for (let pass = 0; pass < 8; pass++) {
+    const ready = tourney.readyOf(t).filter((i) => !tried.has(i));
+    if (!ready.length) break;
+    for (const i of ready) {
+      tried.add(i);
+      const m = t.matches[i];
+      const mc = tourney.isCup(t) ? tourney.matchCard(t, i, now, secureRandom, { [m.a]: demoCat(t, m.a, now), [m.b]: demoCat(t, m.b, now) }) : tourney.matchCard(t, i, now, secureRandom);
+      if (mc.walkover) {
+        const w = tourney.walkover(t, i, mc.walkover);
+        if (!w.same) (t = w.t), (xp = xp.concat(w.xp));
+        continue;
+      }
+      if (mc.error) continue;
+      const { status, ...game } = mc.pub;
+      const msg = addArcade({ id: uid(), text: `🏆 ${game.tourney.label}: ${m.a} vs ${m.b}`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: t.game, game, status, bet: 0 }, mentions: mc.mentions, taskIds: [], replyTo: null, reactions: {}, four: true });
+      state.gameSecrets = { ...(state.gameSecrets || {}), [msg.id]: mc.secret };
+      t = tourney.setCard(t, i, msg.id);
+      made.push([msg.id, game]);
+    }
+  }
+  // The Cat Cup's XP, on the cats (like the server), once.
+  if (xp.length) {
+    const paid = xp.map((x) => {
+      let got = 0;
+      state.pets = (state.pets || []).map((p) => {
+        if (p.person !== x.name) return p;
+        const k = petsIn(p).findIndex((q) => Number(q.adoptedAt) === Number(x.born));
+        if (k < 0) return p;
+        got = x.xp;
+        return { ...withXp(p, k, x.xp), id: p.id };
+      });
+      return { name: x.name, pet: x.pet, xp: got };
+    });
+    t = { ...t, xpPaid: paid };
   }
   if (s.money.length) tourneyMoney(s.money, id, ctx.balanceOf, now);
   const over = t.status === 'done' || t.status === 'cancelled';
   putCard(id, { cmd: { ...c, game: t, status: t.status }, ...(over && { pinned: false }) });
   if (t.status === 'done')
-    addArcade({ id: uid(), text: `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`, four: true, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [t.winner, t.second].filter(Boolean), taskIds: [], replyTo: null, reactions: {} });
+    addArcade({ id: uid(), text: tourney.isCup(t) ? tourney.cupResult(t) : `🏆 ${t.winner} won ${t.name}!${t.second ? ` ${t.second} came second.` : ''}${t.prize ? ` Prize: ${t.prize}` : ''}`, four: true, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now + 1, mentions: [t.winner, t.second].filter(Boolean), taskIds: [], replyTo: null, reactions: {} });
   for (const [cid, game] of made) driveMatch(cid, game, ctx);
   if (t.status === 'signup') tickAt(id, t.signupEnds, ctx);
+}
+// A Cat Cup player's cat as it is now, with its level (the server's catNow), or null.
+function demoCat(t, name, now) {
+  const born = t.pets?.[name]?.born;
+  const doc = (state.pets || []).find((p) => p.person === name) || null;
+  const pet = petsIn(doc).find((p) => Number(p.adoptedAt) === Number(born) && p.species === tourney.CUP_SPECIES);
+  return pet ? { pet, level: levelOf(totalXp(name, pet, state.shifts || [], now)).level } : null;
+}
+// Which pet someone signs up for the Cat Cup (the server's catToEnter).
+function demoCatToEnter(name, born) {
+  const list = petsIn((state.pets || []).find((p) => p.person === name) || null);
+  return (born == null || born === '' ? list.find((p) => p.species === tourney.CUP_SPECIES) : list.find((p) => Number(p.adoptedAt) === Number(born))) || null;
 }
 function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
   const note = (title, body = '') => ({ note: { title, body } });
@@ -2267,21 +2309,23 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
   const coinsOff = me !== REQUESTS_TO && (state.controls?.off || []).includes('coins');
   // Tournaments came with 4.0 (like the server's tourneyAction).
   if ((op === 'create' || op === 'join') && !demoV4For(me)) return note(SOON);
+  const battlesOff = me !== REQUESTS_TO && (state.controls?.off || []).includes(battleRules.FEATURE);
   if (op === 'create') {
     if (!actor.admin) return note('Only team management can start a tournament.');
+    if (req.t?.game === tourney.CAT_CUP && battlesOff) return note(...battleRules.OFF_NOTE);
     const id = uid();
     const t = tourney.create(req.t || {}, { by: me, now, id });
-    if (t.error) return note(t.error);
+    if (t.error) return note(t.error, t.body);
     if (t.fee && coinsOff) return note('🪙 Jackson coins are off right now.', 'Make it with no entry fee, or wait until they’re back.');
     if (t.fee > demoCfg().bets.max) return note(`The entry fee can be ${coinsText(demoCfg().bets.max)} coins at most.`, 'That’s the most a bet can be.');
-    addArcade({ id, text: `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: 'tourney', game: t, status: t.status }, mentions: [], taskIds: [], replyTo: null, reactions: {}, pinned: true, pinnedAt: now, pinnedBy: me });
-    // Demo teammates sign up over the next few seconds.
-    const others = ROSTER.filter((n) => n !== me).slice(0, 4);
+    addArcade({ id, text: tourney.isCup(t) ? `🏆 ${t.name}: a pet battle tournament for cats` : `🏆 ${t.name}: a ${tourney.GAME_NAMES[t.game]} tournament`, by: 'Trotbot', byUid: 'trotbot', bot: true, at: now, cmd: { name: 'tourney', game: t, status: t.status }, mentions: [], taskIds: [], replyTo: null, reactions: {}, pinned: true, pinnedAt: now, pinnedBy: me });
+    // Demo teammates sign up over the next few seconds (for the Cat Cup, the ones with a cat).
+    const others = ROSTER.filter((n) => n !== me && (!tourney.isCup(t) || demoCatToEnter(n))).slice(0, 4);
     others.forEach((n, k) =>
       setTimeout(() => {
         const c = findCard(id)?.cmd;
         if (!c || c.status !== 'signup' || !demoV4For(n)) return;
-        const r = tourney.join(c.game, n, { balance: balanceOf(n), now: Date.now() });
+        const r = tourney.join(c.game, n, { balance: balanceOf(n), now: Date.now(), cat: tourney.isCup(c.game) ? demoCatToEnter(n) : null });
         if (r.error) return;
         tourneyMoney(r.money, id, balanceOf, Date.now());
         putCard(id, { cmd: { ...c, game: r.t } });
@@ -2309,6 +2353,7 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
   const t = c.game;
   let r;
   if (op === 'join') {
+    if (tourney.isCup(t) && battlesOff) return note(...battleRules.OFF_NOTE);
     if (t.fee) {
       if (coinsOff) return note('🪙 Jackson coins are off right now.', 'A tournament with an entry fee can’t take sign-ups while they’re off.');
       const lock = loans.lockFor(me, balanceOf);
@@ -2316,7 +2361,7 @@ function demoTourney({ req, actor, me, now, balanceOf, ctx }) {
       const big = betTooBig(t.fee, balanceOf(me), demoCfg(), demoRules(me));
       if (big) return note(...big);
     }
-    r = tourney.join(t, me, { balance: balanceOf(me), now });
+    r = tourney.join(t, me, { balance: balanceOf(me), now, cat: tourney.isCup(t) ? demoCatToEnter(me, req.born) : null });
   } else if (op === 'leave') r = tourney.leave(t, me);
   else if (op === 'cancel') r = tourney.cancel(t);
   else return note('Unknown tournament action.');

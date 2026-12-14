@@ -18,7 +18,7 @@ import * as L from '../functions/shared/loans.js';
 import { askMove, startAsk, startGroupAsk } from '../functions/shared/coinRequests.js';
 import { careAfter, petEdit, speciesFor, PET_ITEMS, SPECIES } from '../functions/shared/pets.js';
 import { BOARD_GAMES } from '../functions/shared/boards.js';
-import { SOON, V4_COMMANDS, V4_GAMES, has4, weekCounts } from '../functions/shared/v4.js';
+import { SOON, V4_COMMANDS, V4_GAMES, has4, v4Message, weekCounts } from '../functions/shared/v4.js';
 import { v4Functions } from '../functions/v4.js';
 import { CHANGELOG } from '../src/changelog.js';
 import { cmpVersion, isNewer, mergeLog, newSince, publicLog, topVersion, visibleLog } from '../src/versionGate.js';
@@ -234,6 +234,14 @@ eq(buyCheck('pet:meal', { me: 'Mia Chen', balance: 100, pet: full, now, v4: fals
 eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: false }).error, SOON, 'before: no cat gear');
 eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now }).error, SOON, 'not told: no cat gear');
 eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).price, 60, '4.0: cat gear');
+// The Cat Cup (4.0): it's a tournament, so the 4.0 gate on tournaments covers it,
+// and its card is one of the 4.0 messages.
+{
+  const T = await import('../functions/shared/tournament.js');
+  const cup = T.create({ game: 'battle', signupEnds: now + 3600000 }, { by: 'Asher Mosseri', now, id: 'cup' });
+  eq(v4Message({ id: 'cup', cmd: { name: 'tourney', status: 'signup', game: cup } }, 'Mia Chen'), true, 'before: the Cat Cup card is hidden');
+  eq(T.isCup(cup) && cup.fee === 0, true, 'the Cat Cup never costs coins');
+}
 
 // ---------- the app's /give and /request follow the rules ----------
 {

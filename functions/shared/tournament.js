@@ -23,10 +23,25 @@
 import { BOARD_GAMES, BOARD_ICON, BOARD_LABEL } from './boards.js';
 import { MAX_BALANCE } from './coins.js';
 import * as arcade from './arcade.js';
+import { cupBattle } from './battles.js';
 
 export const TOURNEY_GAMES = ['chess', ...BOARD_GAMES, 'connect4', 'tictactoe'];
-export const GAME_NAMES = { chess: 'Chess', connect4: 'Connect four', tictactoe: 'Tic-tac-toe', ...BOARD_LABEL };
-export const GAME_ICONS = { chess: '♟️', connect4: '🔴', tictactoe: '⭕', ...BOARD_ICON };
+// The Cat Cup (4.0): a tournament whose matches are pet battles, for cats
+// only. game 'battle', cats: true; each person signs up one of their cats
+// (pets: { name: { born, name } }). It's free (no fee, no pot: pet games
+// never pay coins); the winning cat and the runner-up get pet XP instead
+// (CUP_XP), once, when it ends (cupXp, paid by the server through the pet
+// XP on the pet itself, in the same transaction that marks it paid). A match
+// is a normal pet battle card the server makes already going, with no bet; a
+// cat that left its owner (it died, was given away or released) gives its
+// match away (a walkover).
+export const CAT_CUP = 'battle';
+export const CUP_SPECIES = 'cat';
+export const CUP_XP = { first: 40, second: 20 };
+export const CUP_PRIZE = `${CUP_XP.first} XP for the winning cat, ${CUP_XP.second} XP for second`;
+export const isCup = (t) => t?.game === CAT_CUP && t?.cats === true;
+export const GAME_NAMES = { chess: 'Chess', connect4: 'Connect four', tictactoe: 'Tic-tac-toe', ...BOARD_LABEL, [CAT_CUP]: 'Pet battle' };
+export const GAME_ICONS = { chess: '♟️', connect4: '🔴', tictactoe: '⭕', ...BOARD_ICON, [CAT_CUP]: '⚔️' };
 export const LIMITS = { name: 40, prize: 120, fee: 1000, minMinutes: 5, maxDays: 31, maxEntrants: 64 };
 export const SPLITS = { winner: 'Winner takes the pot', split: '70% to 1st, 30% to 2nd' };
 export const BOT = 'Trotbot';
@@ -41,9 +56,10 @@ const clean = (s, n) =>
 
 // A new tournament from what team management typed: { error } or the tournament.
 export function create(input, { by, now, id }) {
-  const name = clean(input?.name, LIMITS.name);
-  if (!name) return { error: 'Give it a name.' };
   const game = String(input?.game || '');
+  const name = clean(input?.name, LIMITS.name) || (game === CAT_CUP ? 'Cat Cup' : '');
+  if (!name) return { error: 'Give it a name.' };
+  if (game === CAT_CUP) return createCup(input, { name, by, now, id });
   if (!TOURNEY_GAMES.includes(game)) return { error: 'Pick a two-player board game.' };
   const ends = Number(input?.signupEnds);
   if (!Number.isFinite(ends) || ends < now + LIMITS.minMinutes * MINUTE - 1000) return { error: `Sign-up needs to stay open at least ${LIMITS.minMinutes} minutes.` };
@@ -76,6 +92,39 @@ export function create(input, { by, now, id }) {
   };
 }
 
+// The Cat Cup: the same sign-up window, no fee and no prize words (its prize
+// is the XP). A fee is refused rather than dropped, so nobody thinks they set one.
+function createCup(input, { name, by, now, id }) {
+  const ends = Number(input?.signupEnds);
+  if (!Number.isFinite(ends) || ends < now + LIMITS.minMinutes * MINUTE - 1000) return { error: `Sign-up needs to stay open at least ${LIMITS.minMinutes} minutes.` };
+  if (ends > now + LIMITS.maxDays * 86400000) return { error: `Sign-up can be open ${LIMITS.maxDays} days at most.` };
+  const fee = Number(input?.fee ?? 0);
+  if (fee !== 0) return { error: 'The Cat Cup is free to enter.', body: 'Pet games never cost or pay coins. The prize is XP.' };
+  return {
+    id: String(id),
+    name,
+    game: CAT_CUP,
+    cats: true,
+    by,
+    at: now,
+    signupEnds: Math.round(ends),
+    prize: CUP_PRIZE,
+    fee: 0,
+    split: 'winner',
+    status: 'signup',
+    entrants: [],
+    pets: {},
+    seeds: [],
+    size: 0,
+    matches: [],
+    pot: 0,
+    winner: '',
+    second: '',
+    paid: false,
+    n: 0,
+  };
+}
+
 const bump = (t) => ({ ...t, n: (t.n || 0) + 1 });
 // A fee given back: the line that replaces "held" in their coin history (not a
 // game result, so it doesn't count on the weekly board).
@@ -83,12 +132,19 @@ const feeBack = (t, name, why) => ({ name, delta: t.fee, entry: { icon: ICON, la
 
 // Signing up (the fee goes into the pot): { error } or { t, money }.
 // rename: names now (someone who signed up and was renamed is still in).
-export function join(t, me, { balance = 0, now, rename = (n) => n }) {
+// cat (the Cat Cup): the pet they sign up, as the server found it in their
+// pets ({ adoptedAt, name, species }, or null): it has to be a cat.
+export function join(t, me, { balance = 0, now, rename = (n) => n, cat = null }) {
   if (t.status !== 'signup') return { error: 'Sign-up is closed.' };
   if (now >= t.signupEnds) return { error: 'Sign-up is closed.' };
   if (!me || me === BOT) return { error: 'Trotbot doesn’t play in tournaments.' };
   if (t.entrants.some((n) => n === me || rename(n) === me)) return { error: 'You’re already signed up.' };
   if (t.entrants.length >= LIMITS.maxEntrants) return { error: 'It’s full.' };
+  if (isCup(t)) {
+    if (!cat || cat.species !== CUP_SPECIES || !Number(cat.adoptedAt)) return { error: 'Only cats can enter the Cat Cup.' };
+    const pet = { born: Number(cat.adoptedAt), name: String(cat.name || 'Cat').slice(0, 24) };
+    return { t: bump({ ...t, entrants: [...t.entrants, me], pets: { ...(t.pets || {}), [me]: pet } }), money: [] };
+  }
   if (t.fee > balance) return { error: `It costs ${t.fee} coins to enter. You have ${balance}.` };
   const next = bump({ ...t, entrants: [...t.entrants, me], pot: t.pot + t.fee });
   return { t: next, money: t.fee ? [{ name: me, delta: -t.fee, entry: null }] : [] };
@@ -98,6 +154,10 @@ export function leave(t, me) {
   if (t.status !== 'signup') return { error: 'It’s already started.' };
   if (!t.entrants.includes(me)) return { error: 'You’re not signed up.' };
   const next = bump({ ...t, entrants: t.entrants.filter((n) => n !== me), pot: t.pot - t.fee });
+  if (isCup(t)) {
+    const { [me]: _gone, ...pets } = t.pets || {};
+    next.pets = pets;
+  }
   return { t: next, money: t.fee ? [feeBack(t, me, 'left, fee back')] : [] };
 }
 // Called off by team management (or nobody came): every fee back.
@@ -203,6 +263,27 @@ const withMatch = (t, i, patch) => ({ ...t, matches: t.matches.map((m, k) => (k 
 // A game card made for match i.
 export const setCard = (t, i, card) => withMatch(t, i, { card });
 
+// The Cat Cup's prize: XP for the winner's cat and the runner-up's (the cats
+// they signed up), never coins. [{ name, born, pet, xp }], or [] for any other
+// tournament or before it's over. The server pays it once: only on the step
+// that marks the tournament paid, in that same transaction.
+export function cupXp(t) {
+  if (!isCup(t) || t.status !== 'done') return [];
+  return [
+    [t.winner, CUP_XP.first],
+    [t.second, CUP_XP.second],
+  ]
+    .filter(([name]) => name && t.pets?.[name])
+    .map(([name, xp]) => ({ name, born: t.pets[name].born, pet: t.pets[name].name, xp }));
+}
+
+// The Cat Cup's line in #arcade when it ends.
+export function cupResult(t) {
+  const cat = (n) => t.pets?.[n]?.name || 'cat';
+  const second = t.second ? ` ${t.second}’s ${cat(t.second)} came second (+${CUP_XP.second} XP).` : '';
+  return `🏆 ${t.winner}’s ${cat(t.winner)} won ${t.name}! +${CUP_XP.first} XP.${second}`;
+}
+
 // The pot at the end: { t (paid), money } (each entrant's held fee settles:
 // the winners' lines say what they won, the rest what they put in).
 export function payouts(t) {
@@ -241,8 +322,21 @@ export const roundName = (t, r) => {
 // The game card for match i: a normal challenge card for its game, already
 // accepted (the server makes it; nobody has to say yes), with no bet.
 // Returns { pub (with status), secret, mentions } or { error }.
-export function matchCard(t, i, now, rng) {
+// The Cat Cup: cats { name: { pet, level } or null } (each player's cat as
+// the server found it now, null when it isn't with them anymore). Returns
+// { pub, secret, mentions }, or { walkover: name } when a cat is gone (the
+// other player goes on; both gone, the higher seed).
+export function matchCard(t, i, now, rng, cats = null) {
   const [first, second] = matchPlayers(t, i);
+  if (isCup(t)) {
+    const a = cats?.[first] || null;
+    const b = cats?.[second] || null;
+    if (!a || !b) return { walkover: a ? first : b ? second : seedOf(t, first) < seedOf(t, second) ? first : second };
+    const m = t.matches[i];
+    const label = `${t.name} · ${roundName(t, m.r)}${m.draws ? ' (replay)' : ''}`;
+    const pub = cupBattle({ a: first, b: second, pa: a, pb: b, now, tourney: { id: t.id, match: i, label } });
+    return { pub, secret: { picks: {} }, mentions: [first, second] };
+  }
   const words = [`@${second}`, ...(t.game === 'chess' ? ['white'] : BOARD_GAMES.includes(t.game) ? ['first'] : [])];
   const s = arcade.start(t.game, { me: first, words, roster: [second], balance: 0, now, rng });
   if (s.error) return s;
@@ -253,12 +347,27 @@ export function matchCard(t, i, now, rng) {
   return { pub: { ...a.pub, bet: 0, tourney: { id: t.id, match: i, label } }, secret: a.secret || {}, mentions: [first, second] };
 }
 
+// The Cat Cup: a match given away because a cat left its owner. { t, xp }
+// (xp: cupXp when that ended it). Nothing to do: { same: true }.
+export function walkover(t, i, winner) {
+  const m = t.matches?.[i];
+  if (t.status !== 'playing' || !m || m.winner || (winner !== m.a && winner !== m.b)) return { same: true };
+  let next = bump(advance({ ...t, matches: t.matches.map((x, k) => (k === i ? { ...x, card: '' } : x)) }, i, winner, 'walkover'));
+  let xp = [];
+  if (next.status === 'done' && !next.paid) {
+    xp = cupXp(next);
+    next = payouts(next).t;
+  }
+  return { t: next, xp };
+}
+
 // Everything that's due, in one go (the server runs it in a transaction
 // whenever a tournament game ends, and every few minutes; demo mode the
 // same): sign-up over → seed and start; finished games → winners move on
 // (ended: { match index: { status, winner } } read from the game cards).
 // Returns { t, ready: match indexes that need a card now, money: refunds or
-// the pot, changed }. Running it again with nothing new changes nothing.
+// the pot, changed, xp: the Cat Cup's XP (cupXp) on the step that ends it }.
+// Running it again with nothing new changes nothing.
 export function step(t, ended = {}, now, rng) {
   let next = t;
   let money = [];
@@ -279,13 +388,15 @@ export function step(t, ended = {}, now, rng) {
       changed = true;
     }
   }
+  let xp = [];
   if (next.status === 'done' && !next.paid) {
+    xp = cupXp(next);
     const p = payouts(next);
     next = p.t;
     money = money.concat(p.money);
     changed = true;
   }
-  return { t: next, ready: readyOf(next), money, changed };
+  return { t: next, ready: readyOf(next), money, changed, xp };
 }
 
 // Where someone is: their next match (or the one they're playing), for the card.
