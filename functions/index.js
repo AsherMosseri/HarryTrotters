@@ -1559,6 +1559,7 @@ export const { petEvent, petEventTick } = petEventFunctions({
   personId,
   owner: REQUESTS_TO,
   timeZone: TIME_ZONE,
+  v4For,
 });
 
 const ICON = {

@@ -7,7 +7,9 @@ import { dayOf, logId } from '../labLog.js';
 import { eventGearItem } from '../../functions/shared/pets.js';
 import { MAX_OPEN_EVENTS, advance, cleanEvent, stale, statusOf, unlockAfter } from '../../functions/shared/events.js';
 
-export function demoEvents({ get, commit, uid }) {
+import { seasonClaim } from '../../functions/shared/winter.js';
+
+export function demoEvents({ get, commit, uid, v4For = () => false }) {
   const S = () => get();
   const note = (title, body = '') => ({ note: { title, body } });
 
@@ -167,6 +169,16 @@ export function demoEvents({ get, commit, uid }) {
       if (!u?.gear?.[g]) return note('That isn’t yours.');
       if (!u.seen?.[g]) u.seen = { ...(u.seen || {}), [g]: now };
       return done({ ok: true });
+    }
+    if (action === 'claimSeason') {
+      // Free winter gear, like the server: once, no coins.
+      s.petUnlocks = s.petUnlocks || [];
+      const at = s.petUnlocks.findIndex((x) => x.person === me);
+      const r = seasonClaim({ four: v4For(me), teamDay: teamDay(now), gear: req.gear, doc: at < 0 ? null : s.petUnlocks[at], person: me, now });
+      if (r.error) return note(r.error);
+      if (at < 0) s.petUnlocks.push({ id: me, ...r.doc });
+      else s.petUnlocks[at] = r.doc;
+      return done({ ok: true, gear: r.item.id });
     }
     if (!['create', 'edit', 'end'].includes(action)) return note('Unknown action.');
     if (!actor.admin) return note('Team management only.');

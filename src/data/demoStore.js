@@ -1810,7 +1810,7 @@ const life = demoLife({ get: () => state, commit: () => commit(), uid });
 life.seedSamples();
 
 // Team events and the pet park (demoEvents.js): a running event with progress.
-const events = demoEvents({ get: () => state, commit: () => commit(), uid });
+const events = demoEvents({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n) });
 const petPhotos = demoPetPhotos({ get: () => state, commit: () => commit(), uid });
 events.seedSamples();
 // 3.2: one of the new pets in the park (Leonard had none). The food values are

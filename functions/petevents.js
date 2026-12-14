@@ -11,6 +11,9 @@
 //                         yet (Competition week), then does the sums for every
 //                         event that is running (at most once a minute)
 //   seen { gear }         any member: that reward's celebration was shown
+//   claimSeason { gear }  a member with 4.0, in the winter season: takes a
+//                         free piece of winter gear (shared/winter.js
+//                         seasonClaim), once; no coins move
 //   create / edit / end   team management: make, change or end an event
 // Scheduled: petEventTick (every 15 minutes) does the same sums, so a tier
 // reached while nobody has the app open still gets its notifications.
@@ -22,11 +25,13 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { memberOk } from './shared/team.js';
 import { eventGearItem } from './shared/pets.js';
+import { teamDay } from './shared/coins.js';
+import { seasonClaim } from './shared/winter.js';
 import { MAX_OPEN_EVENTS, SEED_ID, advance, cleanEvent, seedEvent, stale, statusOf, unlockAfter } from './shared/events.js';
 
 const OPEN = { maxInstances: 5, invoker: 'public' };
 
-export function petEventFunctions({ db, coinData, notify, personId, owner, timeZone }) {
+export function petEventFunctions({ db, coinData, notify, personId, owner, timeZone, v4For = async () => false }) {
   const note = (title, body = '') => ({ note: { title, body } });
   const first = (n) => (n || 'Someone').split(' ')[0];
   const events = () => db.collection('petEvents');
@@ -140,6 +145,19 @@ export function petEventFunctions({ db, coinData, notify, personId, owner, timeZ
         if (!u.data?.gear?.[gear]) return note('That isn’t yours.');
         if (!u.data.seen?.[gear]) tx.set(u.ref, { ...u.data, seen: { ...(u.data.seen || {}), [gear]: Date.now() } });
         return { ok: true };
+      });
+    }
+
+    if (action === 'claimSeason') {
+      // Free winter gear: the same petUnlocks doc event gear uses, in one
+      // transaction, so a double tap or two phones take it once. No coins.
+      const four = await v4For(me);
+      return db.runTransaction(async (tx) => {
+        const u = await unlockOf(tx, aliases);
+        const r = seasonClaim({ four, teamDay: teamDay(Date.now()), gear: req.data?.gear, doc: u.data, person: me, now: Date.now() });
+        if (r.error) return note(r.error);
+        tx.set(u.ref, r.doc);
+        return { ok: true, gear: r.item.id };
       });
     }
 

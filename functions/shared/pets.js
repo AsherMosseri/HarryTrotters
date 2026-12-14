@@ -365,7 +365,22 @@ export const EVENT_GEAR = [
   { id: 'medal-nov14', name: 'Nov 14 medal', slot: 'neck', earn: 'Competition week' },
   { id: 'pitcrew-cap', name: 'Pit crew cap', slot: 'head', earn: 'Competition week' },
 ];
-export const eventGearItem = (id) => EVENT_GEAR.find((g) => g.id === id) || null;
+// Winter gear (4.0, shared/winter.js): free in the Market from Dec 1 to the
+// end of February, taken through the server like event gear (petUnlocks, no
+// coins either way) and kept for good once taken. look: the look it goes with
+// ('winter' for the everyday pieces). Never an event's reward.
+export const SEASON_GEAR = [
+  { id: 'knit-hat', name: 'Knit hat', slot: 'head', season: 'winter', look: 'winter' },
+  { id: 'earmuffs', name: 'Earmuffs', slot: 'head', season: 'winter', look: 'winter' },
+  { id: 'winter-scarf', name: 'Winter scarf', slot: 'neck', season: 'winter', look: 'winter' },
+  { id: 'holiday-hat', name: 'Holiday hat', slot: 'head', season: 'winter', look: 'christmas' },
+  { id: 'dreidel-charm', name: 'Dreidel charm', slot: 'extra', season: 'winter', look: 'hanukkah' },
+  { id: 'kwanzaa-scarf', name: 'Kwanzaa scarf', slot: 'neck', season: 'winter', look: 'kwanzaa' },
+  { id: 'ny-glasses', name: '2027 glasses', slot: 'face', season: 'winter', look: 'newyear' },
+];
+export const seasonGearItem = (id) => SEASON_GEAR.find((g) => g.id === id) || null;
+// Gear a person keeps in petUnlocks: event gear and winter gear.
+export const eventGearItem = (id) => EVENT_GEAR.find((g) => g.id === id) || seasonGearItem(id);
 // Any piece a pet can wear, level gear or event gear.
 const anyGear = (id) => gearItem(id) || eventGearItem(id);
 
@@ -450,7 +465,7 @@ export function gearCheck(gear, level, earned = [], species) {
     const e = eventGearItem(String(id));
     if (e) {
       if (e.slot !== s.id) return { error: 'That doesn’t go there.' };
-      if (!earned.includes(e.id)) return { error: `${e.name} is limited. Earn it in ${e.earn}.` };
+      if (!earned.includes(e.id)) return { error: e.season ? `Take the ${e.name} in the Market first.` : `${e.name} is limited. Earn it in ${e.earn}.` };
       out[s.id] = e.id;
       continue;
     }
