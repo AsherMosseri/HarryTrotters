@@ -12,6 +12,8 @@ import { myPicks, pollTally, sentByMe } from '../../people.js';
 import { hidesResults, hidesVoters, optionLabel, pickBounds, pickRule, pollHeadline, usesVoteButton, writeCounts } from '../../../functions/shared/polls.js';
 import { nameKey } from '../../../functions/shared/team.js';
 import { v4Message } from '../../../functions/shared/v4.js';
+import { BUILT_IN_GLYPHS, seasonReactions } from '../../../functions/shared/winter.js';
+import { useWinter } from '../../winter.js';
 import { useMarket } from '../../market.js';
 import { glows } from '../../../functions/shared/market.js';
 import { PetBadge } from '../Pet.jsx';
@@ -81,7 +83,7 @@ function FloatingPicker({ anchor, onClose, children }) {
 // Task and More…, every button a finger's size (44 px), next to the message
 // you held. Escape, a tap outside or picking something closes it.
 const fiveOf = (quick) => [...new Set([...(quick || []), ...QUICK_REACTIONS])].slice(0, 5);
-function PressBar({ anchor, quick, teamEmoji, mineOf, onReact, onReply, onTask, onMore, onClose }) {
+function PressBar({ anchor, quick, season = [], teamEmoji, mineOf, onReact, onReply, onTask, onMore, onClose }) {
   const box = useRef(null);
   const [pos, setPos] = useState(null);
   useEscape(onClose);
@@ -108,7 +110,17 @@ function PressBar({ anchor, quick, teamEmoji, mineOf, onReact, onReply, onTask, 
         {quick.length > 0 && (
           <div className="b4-bar-emoji">
             {quick.map((e) => (
-              <button key={e} type="button" role="menuitem" className={mineOf(e) ? 'on' : ''} onClick={() => onReact(e)} aria-label={`React ${e}`}>
+              <button key={e} type="button" role="menuitem" className={mineOf(e) ? 'on' : ''} onClick={() => onReact(e)} aria-label={`React ${glyphName(e)}`}>
+                <ReactionGlyph emoji={e} teamEmoji={teamEmoji} />
+              </button>
+            ))}
+          </div>
+        )}
+        {/* 4.0 winter: the season's reactions, a second row. */}
+        {quick.length > 0 && season.length > 0 && (
+          <div className="b4-bar-emoji b4-bar-season" aria-label="Winter reactions">
+            {season.map((e) => (
+              <button key={e} type="button" role="menuitem" className={mineOf(e) ? 'on' : ''} onClick={() => onReact(e)} aria-label={`React ${glyphName(e)}`}>
                 <ReactionGlyph emoji={e} teamEmoji={teamEmoji} />
               </button>
             ))}
@@ -677,8 +689,26 @@ function SuperChip({ emoji, who, mine, teamEmoji, onClick, fresh, mega }) {
   );
 }
 
-// Shows a reaction: a normal emoji, or a team emoji's picture.
+// A reaction's name for screen readers (the built-in :dreidel: has a word).
+const glyphName = (e) => BUILT_IN_GLYPHS[e] || e;
+
+// The app's own drawn reactions (4.0 winter's dreidel; there's no emoji for
+// one). Shown to everyone, so a reaction from someone with 4.0 never shows
+// up as text. Plain shapes, no letters.
+function DreidelGlyph() {
+  return (
+    <svg className="glyph-dreidel" viewBox="0 0 20 20" width="1.1em" height="1.1em" role="img" aria-label="Dreidel">
+      <rect x="8.8" y="1.2" width="2.4" height="4" rx="1" fill="#8d9bb0" />
+      <path d="M4.6 5 H15.4 V11.6 L10 18.6 L4.6 11.6 Z" fill="#2a62c9" stroke="#163d86" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M4.6 5 H10 V16" fill="#4f86e0" opacity="0.65" />
+      <path d="M6.6 8 H13.4" stroke="#e8eef8" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// Shows a reaction: a normal emoji, the app's own drawn one, or a team emoji's picture.
 export function ReactionGlyph({ emoji, teamEmoji }) {
+  if (emoji === ':dreidel:') return <DreidelGlyph />;
   const custom = CUSTOM_RE.exec(emoji);
   if (custom) {
     const e = teamEmoji.find((t) => t.name === custom[1]);
@@ -742,7 +772,12 @@ export default function Message({
   // The author's message border (Edit profile → Style → Borders).
   const frame = borderProps(usePeople()?.profileOf(m.by)?.msgBorder);
   // Team emoji off: reactions with them are hidden too. Reactions off: none.
-  const shownReaction = ([emoji, who]) => who && Object.keys(who).length && (feat('teamEmoji') || !CUSTOM_RE.test(emoji));
+  const shownReaction = ([emoji, who]) => who && Object.keys(who).length && (feat('teamEmoji') || BUILT_IN_GLYPHS[emoji] || !CUSTOM_RE.test(emoji));
+  // 4.0 winter: the season's reactions (pressing a message), and your look's
+  // one in the hover row.
+  const winter = useWinter();
+  const seasonal = seasonReactions({ four, day: winter.day });
+  const lookReaction = seasonal.length ? winter.lookDef?.reaction || '❄️' : null;
   const reactions = feat('reactions') ? Object.entries(m.reactions || {}).filter(shownReaction) : [];
   const myRoles = ctx.myRoles || [];
   // Highlight messages that ping me (not my own).
@@ -1093,10 +1128,15 @@ export default function Message({
           {feat('reactions') && (
             <>
               {quick.map((e) => (
-                <button key={e} onClick={() => react(e)} aria-label={`React ${e}`}>
+                <button key={e} onClick={() => react(e)} aria-label={`React ${glyphName(e)}`}>
                   <ReactionGlyph emoji={e} teamEmoji={teamEmoji} />
                 </button>
               ))}
+              {lookReaction && !quick.includes(lookReaction) && (
+                <button className="act-season" onClick={() => react(lookReaction)} aria-label={`React ${glyphName(lookReaction)}`}>
+                  <ReactionGlyph emoji={lookReaction} teamEmoji={teamEmoji} />
+                </button>
+              )}
               <button onClick={() => setPicker((p) => !p)} aria-label="More reactions" title="More reactions">
                 <Icon name="smilePlus" size={18} />
               </button>
@@ -1193,6 +1233,7 @@ export default function Message({
         <PressBar
           anchor={rootRef}
           quick={feat('reactions') ? fiveOf(quick) : []}
+          season={seasonal}
           teamEmoji={teamEmoji}
           mineOf={(e) => !!m.reactions?.[e]?.[actor.uid]}
           onReact={(e) => {

@@ -34,6 +34,8 @@ import { PetGamesHost } from '../petgames/PetGamesCard.jsx';
 import { Icon } from '../shell/icons.jsx';
 import './city.css';
 import CityArt from './CityArt.jsx';
+import Snowfall from '../winter/Snowfall.jsx';
+import { useWinter } from '../../winter.js';
 import FoodShop from './FoodShop.jsx';
 import { slimFat } from './fat.jsx';
 import { setDraft } from '../../drafts.js';
@@ -385,6 +387,13 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
     };
   }, [mode, onKey, s]);
 
+  // Snow in town (4.0 winter): for whoever has a seasonal look on, on their
+  // own screen only. Falling snow on Medium and Full while things may move
+  // (Full already snows over every screen).
+  const winter = useWinter();
+  const snowy = winter.on;
+  const falling = snowy && winter.deco.snowHeader && !winter.deco.snowAll;
+
   const top = ev ? Math.max(-1, ...Object.keys(ev.reached || {}).map(Number)) : -1;
   const last = ev?.tiers?.[top] || null;
   const myFat = player ? fatOf(player) : 0;
@@ -392,7 +401,7 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
   const giant = box.w > 0 && giantPx >= Math.min(box.w, box.h) * 0.95;
 
   return (
-    <div ref={root} className={`park city city-m-${mode}${party ? ' party' : ''}`} role="group" aria-label="Pet City" style={{ '--iz': (1 / s.z).toFixed(3) }}>
+    <div ref={root} className={`park city city-m-${mode}${party ? ' party' : ''}`} data-snow={snowy ? '' : undefined} role="group" aria-label="Pet City" style={{ '--iz': (1 / s.z).toFixed(3) }}>
       <div
         ref={view}
         className="city-view"
@@ -450,6 +459,7 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
               />
             ))}
         </div>
+        {falling && <Snowfall className="city-snow" tone={winter.dark ? 'dark' : 'light'} density={0.5} count={48} speed={0.8} />}
       </div>
       {party && last && (
         <p className="park-banner" role="status">

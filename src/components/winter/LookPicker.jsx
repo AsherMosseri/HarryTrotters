@@ -136,8 +136,8 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
     mode: 'Light or dark?',
   };
   const subs = {
-    look: season ? 'Winter is on for the season. Try a holiday look, or keep your colors. It shows behind this as you tap.' : 'Pick the colors for the app. It shows behind this as you tap.',
-    level: 'You can change this any time in Appearance.',
+    look: season ? 'Winter is on for the season. Try a holiday look, or keep your colors. You can change it later in Appearance.' : 'Pick the colors for the app. You can change it later in Appearance.',
+    level: 'Pick how much of the season you want to see.',
     mode: 'Auto follows your device.',
   };
   return (

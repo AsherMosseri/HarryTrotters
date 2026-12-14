@@ -15,8 +15,8 @@ import { activeLook, dayOf, decoFor, inSeason, lookById } from '../functions/sha
 import { animOn } from './motion.js';
 
 export const WinterContext = createContext(null);
-const OFF = { on: false, look: null, level: null, deco: decoFor('medium', { moving: false }), lookDef: null, day: dayOf(), season: false, four: false, moving: false };
-// { on, look, level, deco, lookDef, day, season (in season), four, moving }
+const OFF = { on: false, look: null, level: null, deco: decoFor('medium', { moving: false }), lookDef: null, day: dayOf(), season: false, four: false, moving: false, dark: false };
+// { on, look, level, deco, lookDef, day, season (in season), four, moving, dark (dark mode now) }
 export const useWinter = () => useContext(WinterContext) || OFF;
 
 // Today's date on this device, kept current (it checks every 30 seconds and

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   EVENT_GEAR,
+  SEASON_GEAR,
   GEAR,
   gearFits,
   GEAR_SLOTS,
@@ -26,6 +27,7 @@ import { alertDialog, confirmDialog, promptDialog } from './Dialogs.jsx';
 import { AdoptPet, FavoriteFood, Meter, XpBar } from './Pet.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
 import { PetWithGear } from './PetGear.jsx';
+import { useWinter } from '../winter.js';
 import { EventsAdmin, ParkSection } from './PetPark.jsx';
 import { OwnPetSticker, OwnSticker, PetPhotoReview, PetPhotoRow, PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import { PetGamesHost, PetGamesSection } from './petgames/PetGamesCard.jsx';
@@ -92,6 +94,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onA
         </section>
       ) : null}
       {!list.length && <RealPetSection onToast={onToast} />}
+      {list.length > 0 && <WinterGearSection pet={list[0]} onToast={onToast} />}
       {!list.length ? null : (
         <section className="mk-sec">
           <div className="sec-head">
@@ -165,6 +168,54 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onA
 }
 
 // ---------- one of your pets ----------
+// Winter gear (4.0, in season): free to take, one tap each. Taking it goes
+// through the server's gear path (petEvent claimSeason): no coins change
+// hands and it stays yours after the season. Then it's in Style.
+function WinterGearSection({ pet, onToast }) {
+  const winter = useWinter();
+  const market = useMarket();
+  const [busy, setBusy] = useState('');
+  if (!winter.four || !winter.season) return null;
+  const earned = new Set(market.unlocks.earned);
+  const { species } = pet.pet;
+  const stage = stageOf(Math.max(pet.st.level, 6));
+  const take = async (g) => {
+    setBusy(g.id);
+    const r = await market.petEvent({ action: 'claimSeason', gear: g.id });
+    setBusy('');
+    if (r?.note || r?.error) return onToast?.(r.note || r.error);
+    onToast?.(`The ${g.name} is yours. Dress a pet in it: Style.`);
+  };
+  return (
+    <section className="mk-sec wg-sec">
+      <div className="sec-head">
+        <h2>Winter gear</h2>
+        <span className="muted tiny">Free this winter · yours to keep</span>
+      </div>
+      <div className="pf-tiles wg-tiles">
+        {SEASON_GEAR.map((g) => {
+          const mine = earned.has(g.id);
+          return (
+            <div key={g.id} className={`pf-tile wg-tile${mine ? ' mine' : ''}`}>
+              <span className="pf-tile-art">
+                <PetWithGear species={species} mood="ok" stage={stage} size={50} still gear={{ [g.slot]: g.id }} />
+              </span>
+              <span className="pf-tile-name">{g.name}</span>
+              {mine ? (
+                <span className="pf-tile-sub wg-mine">Yours</span>
+              ) : (
+                <button className="btn primary wg-take" disabled={!!busy} onClick={() => take(g)}>
+                  {busy === g.id ? 'Taking…' : 'Take it, free'}
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay }) {
   const market = useMarket();
   const { pet, st } = entry;
@@ -349,6 +400,10 @@ function StyleSheet({ entry, onClose, onSave }) {
   const open = new Set(unlockedGear(st.level, pet.species).map((g) => g.id));
   // Event gear: any level, but only if you earned it (the server checks too).
   const earned = new Set(market.unlocks.earned);
+  // Winter gear: what you took stays yours; the rest shows (locked) only in
+  // season with 4.0, where the Market gives it out.
+  const winter = useWinter();
+  const winterOpen = winter.four && winter.season;
   const next = nextUnlock(st.level, pet.species);
   const changed = GEAR_SLOTS.some((s) => draft[s.id] !== cleanGear(pet.gear, pet.species)[s.id]);
   const pick = (slot, id) => setDraft((d) => ({ ...d, [slot]: id }));
@@ -381,7 +436,7 @@ function StyleSheet({ entry, onClose, onSave }) {
             </div>
             {GEAR_SLOTS.map((slot) => {
               // Species-only gear (the goat's jersey) shows only for that kind of pet.
-              const items = [...GEAR.filter((g) => g.slot === slot.id && gearFits(g, pet.species)), ...EVENT_GEAR.filter((g) => g.slot === slot.id)];
+              const items = [...GEAR.filter((g) => g.slot === slot.id && gearFits(g, pet.species)), ...EVENT_GEAR.filter((g) => g.slot === slot.id), ...SEASON_GEAR.filter((g) => g.slot === slot.id && (earned.has(g.id) || winterOpen))];
               return (
                 <fieldset key={slot.id} className="pf-slot">
                   <legend>{slot.name}</legend>
@@ -393,8 +448,9 @@ function StyleSheet({ entry, onClose, onSave }) {
                       <span className="pf-tile-name">None</span>
                     </button>
                     {items.map((g) => {
-                      const event = !!g.earn;
+                      const event = !!(g.earn || g.season);
                       const locked = event ? !earned.has(g.id) : !open.has(g.id);
+                      const where = g.season ? 'Free in the Market' : `Earn it in ${g.earn}`;
                       return (
                         <button
                           key={g.id}
@@ -403,7 +459,7 @@ function StyleSheet({ entry, onClose, onSave }) {
                           aria-disabled={locked}
                           className={`pf-tile${draft[slot.id] === g.id ? ' on' : ''}${locked ? ' locked' : ''}`}
                           onClick={() => !locked && pick(slot.id, g.id)}
-                          title={locked ? (event ? `${g.name}: earn it in ${g.earn}` : `${g.name}: unlocks at level ${g.level}`) : g.name}
+                          title={locked ? (event ? `${g.name}: ${where.toLowerCase()}` : `${g.name}: unlocks at level ${g.level}`) : g.name}
                         >
                           <span className="pf-tile-art">
                             {slot.id === 'palette' ? (
@@ -414,7 +470,7 @@ function StyleSheet({ entry, onClose, onSave }) {
                           </span>
                           <span className="pf-tile-name">{g.name}</span>
                           {event ? (
-                            <span className="pf-tile-sub pf-tile-event">{locked ? `Earn it in ${g.earn}` : g.earn}</span>
+                            <span className="pf-tile-sub pf-tile-event">{locked ? where : g.earn || 'Winter'}</span>
                           ) : (
                             <span className="pf-tile-sub mono">{locked ? `Level ${g.level}` : ' '}</span>
                           )}

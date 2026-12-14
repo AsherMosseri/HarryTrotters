@@ -1234,6 +1234,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const pickSnap = useRef(null);
   const sysDark = useMedia('(prefers-color-scheme: dark)');
   const darkNow = theme === 'dark' || (theme === 'system' && sysDark);
+  // What screens read (useWinter): the season's answer plus light or dark now (for snow's color).
+  const winterShown = useMemo(() => ({ ...winter, dark: darkNow }), [winter, darkNow]);
   // Custom theme (🎨) and "match my profile" (🪞): colors, background, floating things.
   const [customTheme, setCustomTheme] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
   const [studio, setStudio] = useState(false);
@@ -3851,7 +3853,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   return (
     <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq} taskKit={taskKit}>
-      <WinterContext.Provider value={winter}>
+      <WinterContext.Provider value={winterShown}>
       <AdsProvider value={ads.value}>
         <XpPop />
         <div

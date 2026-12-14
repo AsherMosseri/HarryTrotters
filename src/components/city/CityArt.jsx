@@ -25,6 +25,9 @@ function Front({ x, y, w, h, roofH, wall, roof, trim }) {
       <rect x={x + 6} y={y + 6} width={w - 12} height={roofH - 14} rx="7" fill={trim} opacity="0.35" />
       <rect x={x} y={fy} width={w} height={h - roofH} fill={wall} />
       <rect x={x - 4} y={fy - 4} width={w + 8} height="10" rx="4" fill={roof} />
+      {/* Snow (4.0 winter, shown by .city[data-snow]): on the roof and the ledge. */}
+      <path className="ca-roof-snow" d={`M${x + 4} ${y + 12} Q${x + 4} ${y + 4} ${x + 14} ${y + 4} H${x + w - 14} Q${x + w - 4} ${y + 4} ${x + w - 4} ${y + 12} V${y + roofH * 0.5} Q${x + w * 0.8} ${y + roofH * 0.6} ${x + w * 0.62} ${y + roofH * 0.5} T${x + w * 0.3} ${y + roofH * 0.52} T${x + 4} ${y + roofH * 0.46} Z`} />
+      <rect className="ca-roof-snow" x={x - 4} y={fy - 8} width={w + 8} height="7" rx="3.5" />
       <rect className="ca-base" x={x} y={y + h - 8} width={w} height="8" />
     </>
   );
@@ -211,12 +214,21 @@ function House({ id }) {
       <rect x={x + 6} y={y + roofH - 4} width={w - 12} height={h - roofH + 4} fill={look.wall} />
       <path d={`M${x - 6} ${y + roofH + 4} L${x + 22} ${y} H${x + w - 22} L${x + w + 6} ${y + roofH + 4} Z`} fill={look.roof} />
       <path d={`M${x + 22} ${y} H${x + w - 22}`} stroke="#fff" strokeOpacity="0.35" strokeWidth="4" />
+      <path className="ca-roof-snow" d={`M${x + 4} ${y + roofH * 0.62} L${x + 23} ${y + 2} H${x + w - 23} L${x + w - 4} ${y + roofH * 0.62} Q${x + w * 0.78} ${y + roofH * 0.74} ${x + w * 0.56} ${y + roofH * 0.62} T${x + w * 0.22} ${y + roofH * 0.66} Q${x + 12} ${y + roofH * 0.7} ${x + 4} ${y + roofH * 0.62} Z`} />
       <rect x={x + w - 44} y={y + 6} width="18" height="26" fill={look.roof} stroke="#0002" />
       <Window x={x + 16} y={y + roofH + 12} w={36} h={30} />
       <Door x={x + w - 40} bottom={bottom - 2} w={30} h={46} color={look.roof} />
       <rect className="ca-base" x={x + 6} y={bottom - 6} width={w - 12} height="6" />
     </g>
   );
+}
+
+// Snow on a round treetop: the top of the circle, with a soft wavy edge.
+function treeSnow(x, cy, R) {
+  const lx = x - R * 0.94;
+  const rx = x + R * 0.94;
+  const ey = cy - R * 0.34;
+  return `M${lx} ${ey} A${R} ${R} 0 0 1 ${rx} ${ey} Q${x + R * 0.62} ${cy - R * 0.14} ${x + R * 0.28} ${cy - R * 0.32} Q${x} ${cy - R * 0.14} ${x - R * 0.3} ${cy - R * 0.3} Q${x - R * 0.64} ${cy - R * 0.12} ${lx} ${ey} Z`;
 }
 
 function Tree({ x, y, r }) {
@@ -226,6 +238,7 @@ function Tree({ x, y, r }) {
       <rect className="ca-trunk" x={x - 5} y={y - 6} width="10" height="20" rx="4" />
       <circle className="ca-tree" cx={x} cy={y - 24} r={r + 12} />
       <circle className="ca-tree2" cx={x - 9} cy={y - 32} r={r * 0.65} />
+      <path className="ca-snow" d={treeSnow(x, y - 24, r + 12)} />
     </g>
   );
 }
@@ -257,6 +270,28 @@ function Flowers({ x, y, w, colors }) {
       <rect className="ca-bed" x={x} y={y} width={w} height="22" rx="11" />
       {range(Math.floor(w / 16)).map((i) => (
         <circle key={i} cx={x + 10 + i * 16} cy={y + 11 + (i % 2 ? 3 : -3)} r="5" fill={colors[i % colors.length]} />
+      ))}
+    </g>
+  );
+}
+
+// A snowman on the grass (4.0 winter only, shown by .city[data-snow]).
+// Just decoration: pets walk past it like the grass patches.
+function Snowman({ x, y }) {
+  return (
+    <g className="ca-snow-only">
+      <ellipse className="ca-shadow" cx={x + 8} cy={y + 6} rx="30" ry="10" />
+      <circle className="ca-snowball" cx={x} cy={y - 18} r="24" />
+      <circle className="ca-snowball" cx={x} cy={y - 54} r="17" />
+      <circle className="ca-snowball" cx={x} cy={y - 82} r="12" />
+      <path d={`M${x - 15} ${y - 58} L${x - 36} ${y - 72} M${x - 28} ${y - 67} L${x - 32} ${y - 76} M${x + 15} ${y - 58} L${x + 36} ${y - 70} M${x + 29} ${y - 66} L${x + 35} ${y - 76}`} stroke="#6b4a32" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d={`M${x - 12} ${y - 70} Q${x} ${y - 64} ${x + 12} ${y - 70} L${x + 12} ${y - 66} Q${x} ${y - 60} ${x - 12} ${y - 66} Z`} fill="#d23c3c" />
+      <path d={`M${x + 6} ${y - 66} L${x + 10} ${y - 52} L${x + 15} ${y - 53} L${x + 11} ${y - 66} Z`} fill="#b52f2f" />
+      <circle cx={x - 4} cy={y - 86} r="1.8" fill="#2b2b2b" />
+      <circle cx={x + 4} cy={y - 86} r="1.8" fill="#2b2b2b" />
+      <path d={`M${x} ${y - 82} L${x + 11} ${y - 80} L${x} ${y - 79} Z`} fill="#f08a24" />
+      {[-46, -38, -30].map((dy) => (
+        <circle key={dy} cx={x} cy={y + dy} r="2" fill="#2b2b2b" />
       ))}
     </g>
   );
@@ -358,6 +393,7 @@ function CityArt() {
       {TREES.map((t, i) => (
         <Tree key={i} {...t} />
       ))}
+      <Snowman x={1222} y={166} />
     </svg>
   );
 }

@@ -93,6 +93,40 @@ const HEAD = {
       <circle cx="5.2" cy="-9.7" r="0.35" fill="#fff" opacity="0.85" />
     </>
   ),
+  // Winter gear (shared/pets.js SEASON_GEAR), free in the Market each winter.
+  'knit-hat': (
+    <>
+      <path d="M-12.8 -5.6 C-12.8 -23.4 12.8 -23.4 12.8 -5.6 Z" fill="#5b8fd6" stroke="#2f5d9e" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M-11.4 -13.6 Q0 -17.2 11.4 -13.6" stroke="#fff" strokeWidth="1.7" fill="none" strokeLinecap="round" opacity="0.9" />
+      <rect x="-13.8" y="-9.4" width="27.6" height="5.6" rx="2.4" fill="#3f71bb" stroke="#2f5d9e" strokeWidth="1" />
+      {[-9.6, -5.8, -1.9, 1.9, 5.8, 9.6].map((x) => (
+        <path key={x} d={`M${x} -8.4 V-4.8`} stroke="#2f5d9e" strokeWidth="0.7" strokeLinecap="round" opacity="0.7" />
+      ))}
+      <circle cx="0" cy="-21.6" r="3.8" fill="#f4f7fc" stroke="#b9c6da" strokeWidth="0.9" />
+      <circle cx="-1.2" cy="-22.8" r="1.1" fill="#fff" />
+    </>
+  ),
+  earmuffs: (
+    <>
+      <path d="M-14.4 0 C-14.4 -20.6 14.4 -20.6 14.4 0" stroke="#9fb2cc" strokeWidth="2.4" fill="none" strokeLinecap="round" />
+      <path d="M-14.4 0 C-14.4 -20.6 14.4 -20.6 14.4 0" stroke="#dfe7f2" strokeWidth="1" fill="none" strokeLinecap="round" />
+      {[-1, 1].map((d) => (
+        <g key={d}>
+          <circle cx={15 * d} cy="2" r="5.4" fill="#e9eff8" stroke="#a9b8cd" strokeWidth="1" />
+          <circle cx={15 * d} cy="2" r="3.2" fill="#c9d7ea" />
+          <circle cx={15 * d - 1.6} cy="0.2" r="1.2" fill="#fff" opacity="0.9" />
+        </g>
+      ))}
+    </>
+  ),
+  'holiday-hat': (
+    <>
+      <path d="M-12.4 -6.4 C-11.8 -17.6 -4 -23.6 4.6 -22.6 C10.6 -21.9 14.8 -17.6 17 -11.6 L13.4 -12.8 C11.4 -15.8 8.2 -17.2 5.6 -16.4 C9.4 -13.4 11.8 -9.8 12.4 -6.4 Z" fill="#c8202f" stroke="#851521" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M-7.6 -15.4 Q-4 -19.6 1.4 -20.4" stroke="#e8505d" strokeWidth="1.3" fill="none" strokeLinecap="round" opacity="0.8" />
+      <rect x="-14" y="-9.2" width="28" height="5.4" rx="2.7" fill="#fbfbfa" stroke="#cfd6df" strokeWidth="0.9" />
+      <circle cx="17.2" cy="-10.6" r="3.3" fill="#fbfbfa" stroke="#cfd6df" strokeWidth="0.9" />
+    </>
+  ),
   crown: (
     <>
       <path d="M-9.5 -8 L-11 -19 L-5.4 -13.4 L0 -20.6 L5.4 -13.4 L11 -19 L9.5 -8 Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth="1.1" strokeLinejoin="round" />
@@ -143,6 +177,21 @@ function Face({ id, eyes }) {
       </>
     );
   }
+  // Winter gear: New Year glasses, gold rims with a tiny 2027 over the bridge.
+  if (id === 'ny-glasses')
+    return (
+      <>
+        {[lx, rx].map((x) => (
+          <circle key={x} cx={x} cy={y} r={w * 1.02} fill="#1d1a12" fillOpacity="0.78" stroke={GOLD} strokeWidth="1.3" />
+        ))}
+        <path d={`M${lx + w} ${y - h * 0.2} Q${(lx + rx) / 2} ${y - h * 0.8} ${rx - w} ${y - h * 0.2}`} stroke={GOLD} strokeWidth="1.2" fill="none" />
+        <path d={`M${lx - w} ${y - h * 0.2} L${lx - w - 3} ${y - h * 0.5}M${rx + w} ${y - h * 0.2} L${rx + w + 3} ${y - h * 0.5}`} stroke={GOLD_DARK} strokeWidth="1.1" strokeLinecap="round" />
+        <text x={(lx + rx) / 2} y={y - h * 1.35} textAnchor="middle" fontSize="3.6" fontWeight="800" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.25" fontFamily="system-ui, sans-serif">
+          2027
+        </text>
+        <path d={`M${lx - w * 0.5} ${y - w * 0.45} L${lx - w * 0.05} ${y - w * 0.75}M${rx - w * 0.5} ${y - w * 0.45} L${rx - w * 0.05} ${y - w * 0.75}`} stroke="#fff" strokeWidth="0.9" strokeLinecap="round" opacity="0.6" />
+      </>
+    );
   return null;
 }
 
@@ -192,7 +241,29 @@ function Neck({ id, neck }) {
       </>
     );
   }
+  // Winter gear: a knit scarf wrapped once with a tail, in the look's colors.
+  if (id === 'winter-scarf') return <Scarf neck={neck} colors={['#4d86d1', '#f4f7fc', '#2f5d9e']} />;
+  if (id === 'kwanzaa-scarf') return <Scarf neck={neck} colors={['#2f8a3e', '#c8202f', '#1d6b2c']} band="#1b1b1b" />;
   return null;
+}
+
+// A knit scarf: a wrap around the neck and one tail with stripes and fringe.
+function Scarf({ neck, colors: [main, stripe, dark], band }) {
+  const { x, y, w } = neck;
+  const tx = x + w * 0.3;
+  return (
+    <>
+      <path d={`M${tx} ${y + 1} L${tx - 0.6} ${y + 11} L${tx + 4.4} ${y + 11.4} L${tx + 4.2} ${y + 1.6} Z`} fill={main} stroke={dark} strokeWidth="0.9" strokeLinejoin="round" />
+      <path d={`M${tx - 0.3} ${y + 5} L${tx + 4.3} ${y + 5.3}`} stroke={band || stripe} strokeWidth="1.5" />
+      <path d={`M${tx - 0.5} ${y + 8} L${tx + 4.4} ${y + 8.3}`} stroke={stripe} strokeWidth="1.5" />
+      {[0.2, 1.4, 2.6, 3.8].map((d) => (
+        <path key={d} d={`M${tx - 0.4 + d} ${y + 11.4} l-0.2 1.8`} stroke={dark} strokeWidth="0.7" strokeLinecap="round" />
+      ))}
+      <path d={`M${x - w - 0.6} ${y - 1.4} Q${x} ${y + 4.2} ${x + w + 0.6} ${y - 1.4}`} stroke={dark} strokeWidth="5.2" fill="none" strokeLinecap="round" />
+      <path d={`M${x - w - 0.6} ${y - 1.4} Q${x} ${y + 4.2} ${x + w + 0.6} ${y - 1.4}`} stroke={main} strokeWidth="3.6" fill="none" strokeLinecap="round" />
+      <path d={`M${x - w + 1} ${y - 0.4} Q${x} ${y + 3.4} ${x + w - 1} ${y - 0.4}`} stroke={band || stripe} strokeWidth="1" fill="none" strokeLinecap="round" opacity="0.9" />
+    </>
+  );
 }
 
 // ---- Outfits (the body slot), drawn between the pet's body and its head. ----
@@ -319,6 +390,24 @@ function Halo({ head, high }) {
   );
 }
 
+// Winter gear: a small blue and silver dreidel floating by the head (no letters).
+function DreidelCharm({ head }) {
+  const x = head.x + head.r + 3.2;
+  const y = head.y - head.r * 0.55 - head.up;
+  return (
+    <g transform={`translate(${x} ${y}) rotate(14)`}>
+      <g className="gear-halo">
+      <rect x="-0.8" y="-7.4" width="1.6" height="3" rx="0.6" fill="#9aa8bc" stroke="#5d6b80" strokeWidth="0.5" />
+      <path d="M-3.6 -4.6 H3.6 V1 L0 5.2 L-3.6 1 Z" fill="#2a62c9" stroke="#163d86" strokeWidth="0.9" strokeLinejoin="round" />
+      <path d="M-3.6 -4.6 H0 V3.4" stroke="#7fb0f0" strokeWidth="0.6" fill="none" opacity="0.8" />
+      <path d="M-2.2 -2.6 H2.2" stroke="#e8eef8" strokeWidth="0.8" strokeLinecap="round" />
+      </g>
+    </g>
+  );
+}
+
+const SIDES = new Set(['headset', 'earmuffs']);
+
 // The gear itself, over a pet drawn in the same 64x64 box (`size` px).
 export function GearOverlay({ species, gear, stage = 'young', mood = 'ok', size = 64, still = false }) {
   const g = cleanGear(gear, species);
@@ -335,9 +424,10 @@ export function GearOverlay({ species, gear, stage = 'young', mood = 'ok', size 
           {/* The chicken pecks: its head gear moves with the head (same translate-only keyframe). */}
           <g className={species === 'chicken' ? 'pet-peck' : undefined}>
             {g.face && <Face id={g.face} eyes={a.eyes} />}
-            {/* A headset wraps the head's sides, so it stays put; the rest ride up over a comb or spines. */}
-            {hat && <g transform={`translate(${a.head.x} ${a.head.y - (g.head === 'headset' ? 0 : a.head.up)}) scale(${k})`}>{hat}</g>}
+            {/* A headset or earmuffs wrap the head's sides, so they stay put; the rest ride up over a comb or spines. */}
+            {hat && <g transform={`translate(${a.head.x} ${a.head.y - (SIDES.has(g.head) ? 0 : a.head.up)}) scale(${k})`}>{hat}</g>}
             {g.extra === 'halo' && <Halo head={a.head} high={!!hat} />}
+            {g.extra === 'dreidel-charm' && <DreidelCharm head={a.head} />}
           </g>
         </g>
       </g>
