@@ -1292,9 +1292,12 @@ function MeName({ name }) {
   const display = people?.displayOf?.(real) || '';
   const firstName = real.split(' ')[0];
   if (!display) return <b className="me-name">{firstName}</b>;
+  // Display or first name first, as you like names shown (Appearance → Names).
+  const { main, sub } = people?.partsFor ? people.partsFor(firstName, display) : { main: display, sub: firstName };
   return (
     <>
-      <b className="me-name">{display}</b> <RealName name={firstName} />
+      <b className="me-name">{main}</b>
+      {sub && <> <RealName name={sub} /></>}
     </>
   );
 }

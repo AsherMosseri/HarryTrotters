@@ -11,7 +11,7 @@ import {
   PASSWORD_MIN,
 } from '../config.js';
 import { ONLINE_MS, TYPING_MS, activeStatus, buildPeopleInfo, buildProfiles, hasAnswered, renameMessage, sentByMe } from '../people.js';
-import { displayMap, shownName } from '../../functions/shared/displayNames.js';
+import { NAME_STYLE, cleanNameStyle, displayMap, nameParts, shownName } from '../../functions/shared/displayNames.js';
 import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { runFromTimer } from '../matchTimer.js';
@@ -393,7 +393,7 @@ const MOTION = [
   ['on', 'On'],
   ['off', 'Off'],
 ];
-function AppearanceDialog({ themeMenuProps, onClose }) {
+function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameStyle }) {
   useEscape(onClose);
   // Animations: name effects, decorations, profile effects, borders… "On"
   // plays them even when the iPad's Reduce Motion is on.
@@ -471,10 +471,47 @@ function AppearanceDialog({ themeMenuProps, onClose }) {
               </label>
             ))}
           </div>
+          {nameStyle && <NameStyleSetting style={nameStyle} onChange={setNameStyle} />}
           <CoinFormatSetting />
         </div>
       </div>
     </Overlay>
+  );
+}
+
+// Names (4.0): show people by their display name or their real name, and
+// whether the other one shows after it in brackets. Only changes what you see.
+function NameStyleSetting({ style, onChange }) {
+  const sample = shownName('Sam Rivera', 'robot sam', style);
+  return (
+    <>
+      <div className="appearance-row">
+        <div>
+          <b>Names</b>
+          <span className="muted small">Shows as {sample}</span>
+        </div>
+        <div className="seg" role="radiogroup" aria-label="Show people by">
+          {[
+            ['display', 'Display name'],
+            ['real', 'Real name'],
+          ].map(([id, label]) => (
+            <button key={id} role="radio" aria-checked={style.first === id} className={style.first === id ? 'on' : ''} onClick={() => onChange({ ...style, first: id })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="anim-area">
+        <span className="grow">
+          <b>{style.first === 'real' ? 'Display name in ( )' : 'Real name in ( )'}</b>
+          <span className="muted small">{style.first === 'real' ? 'Their display name after their real name, when they have one.' : 'Their real name after their display name, when they have one.'}</span>
+        </span>
+        <span className="switch">
+          <input type="checkbox" checked={style.other !== false} onChange={(e) => onChange({ ...style, other: e.target.checked })} />
+          <span />
+        </span>
+      </label>
+    </>
   );
 }
 
@@ -1020,6 +1057,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(() => store.subscribeProfiles(setProfileDocs, quiet('profiles')), [store, quiet]);
   // Display names (3.12, shared/displayNames.js): shown as "Display (Real Name)".
   const [displayDocs, setDisplayDocs] = useState([]);
+  // How you like names shown (4.0, Appearance → Names), on this device.
+  const [savedNameStyle, setNameStyle] = useLocalStorage('name-style', NAME_STYLE);
+  const nameStyle = useMemo(
+    () => (four ? cleanNameStyle(savedNameStyle) : NAME_STYLE),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [four, savedNameStyle?.first, savedNameStyle?.other],
+  );
   useEffect(() => store.subscribeDisplayNames?.(setDisplayDocs, quiet('display names')), [store, quiet]);
   useEffect(() => store.subscribePresence(setPresence, quiet('presence')), [store, quiet]);
   useEffect(() => store.subscribeEmoji(setTeamEmoji, quiet('emoji')), [store, quiet]);
@@ -1388,12 +1432,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // Display names (3.12): the one someone picked ('' if none), and the
       // name as shown to others, "Display (Real Name)" (components/common.jsx DisplayName).
       displayOf: (name) => displays.get(rename(name)) || '',
-      labelOf: (name) => shownName(rename(name || ''), displays.get(rename(name || ''))),
+      // How this person likes names shown (4.0: Appearance → Names).
+      partsOf: (name) => nameParts(rename(name || ''), displays.get(rename(name || '')), nameStyle),
+      partsFor: (real, display) => nameParts(real, display, nameStyle),
+      labelOf: (name) => shownName(rename(name || ''), displays.get(rename(name || '')), nameStyle),
       setDisplayName: (req) => (store.displayName ? Promise.resolve(store.displayName(req, actorRef.current)).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })) : Promise.resolve({ note: { title: 'Not available here.' } })),
       rename,
       roster,
     }),
-    [shownProfiles, online, peopleInfo, roster, rename, displays, store],
+    [shownProfiles, online, peopleInfo, roster, rename, displays, store, nameStyle],
   );
   const openPerson = useCallback((name) => setProfileFor(name), []);
   // Going back: a pop-up opened from another pop-up returns to it when it's
@@ -5026,6 +5073,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           )}
           {appearanceOpen && <AppearanceDialog
               themeMenuProps={themeMenuProps}
+              nameStyle={four ? nameStyle : null}
+              setNameStyle={setNameStyle}
               onClose={() => {
                 setAppearanceOpen(false);
                 goBack('appearance');

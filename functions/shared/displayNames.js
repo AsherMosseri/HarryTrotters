@@ -80,11 +80,28 @@ export function displayMap(docs = [], rename = (n) => n) {
   return out;
 }
 
-// How a name is shown to others: "Display (Real Name)", or just the real
-// name when there's no display name (or it's the same as the real one).
-export function shownName(real, display) {
-  if (!display || loose(display) === loose(real)) return real || '';
-  return `${display} (${real})`;
+// How each person likes names shown (4.0, Appearance → Names, kept on the
+// device): which comes first, the display name or the real name, and whether
+// the other one shows after it in brackets. The default is 3.12's
+// "Display (Real Name)".
+export const NAME_STYLE = { first: 'display', other: true };
+export const cleanNameStyle = (s) => ({ first: s?.first === 'real' ? 'real' : 'display', other: s?.other !== false });
+
+// A name in parts, by the viewer's style: { main, sub, mainIsDisplay }.
+// sub is the other name ('' when it's hidden or there's no display name).
+export function nameParts(real, display, style = NAME_STYLE) {
+  const r = real || '';
+  if (!display || loose(display) === loose(r)) return { main: r, sub: '', mainIsDisplay: false };
+  const { first, other } = cleanNameStyle(style);
+  const realFirst = first === 'real';
+  return { main: realFirst ? r : display, sub: other ? (realFirst ? display : r) : '', mainIsDisplay: !realFirst };
+}
+
+// How a name is shown as plain text: "Display (Real Name)" by default, or
+// just the real name when there's no display name (or it's the same).
+export function shownName(real, display, style = NAME_STYLE) {
+  const { main, sub } = nameParts(real, display, style);
+  return sub ? `${main} (${sub})` : main;
 }
 
 // Whether what's typed after @ matches a person, by their real name or their display name.

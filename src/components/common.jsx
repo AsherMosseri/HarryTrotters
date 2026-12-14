@@ -167,38 +167,46 @@ export function Overlay({ children }) {
 export function DisplayName({ name: saved, className = '', as: Tag = 'span', real = true, ...rest }) {
   const people = usePeople();
   const name = people?.rename ? people.rename(saved || '') : saved;
-  const display = people?.displayOf?.(name) || '';
-  if (!display)
+  const { main, sub } = partsOf(people, name);
+  if (main === name && !sub)
     return (
       <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, name, className)} {...rest}>
         {name}
       </Tag>
     );
+  const label = sub ? `${main} (${sub})` : main;
   return (
-    <span className="dn-pair" title={`${display} (${name})`}>
-      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, display, className)} {...rest} aria-label={`${display} (${name})`}>
-        {display}
+    <span className="dn-pair" title={label}>
+      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, main, className)} {...rest} aria-label={label}>
+        {main}
       </Tag>
-      {real && <RealName name={name} />}
+      {real && sub && <RealName name={sub} />}
     </span>
   );
 }
-// The real name beside a display name: smaller and gray, in brackets.
+// A name in parts by how this person likes names shown (4.0, Appearance →
+// Names): { main, sub }. Without a people context: the display name first.
+export function partsOf(people, name) {
+  if (people?.partsOf) return people.partsOf(name);
+  const display = people?.displayOf?.(name) || '';
+  return display ? { main: display, sub: name, mainIsDisplay: true } : { main: name || '', sub: '', mainIsDisplay: false };
+}
+// The other name beside the main one: smaller and gray, in brackets.
 export function RealName({ name }) {
   return <span className="real-name">({name})</span>;
 }
 // A name with its display name, as plain text: "Display (Real Name)", or the name.
 export const nameLabel = (people, name) => (people?.labelOf ? people.labelOf(name) : people?.rename ? people.rename(name || '') : name || '');
-// A name for a list row: the display name (or the name) and, when there's a
-// display name, the real one beside it in gray. No name style.
+// A name for a list row: the main name and, when there's one, the other one
+// beside it in gray. No name style.
 export function PlainName({ name: saved }) {
   const people = usePeople();
   const name = people?.rename ? people.rename(saved || '') : saved || '';
-  const display = people?.displayOf?.(name) || '';
-  if (!display) return name;
+  const { main, sub } = partsOf(people, name);
+  if (!sub) return main;
   return (
     <>
-      {display} <RealName name={name} />
+      {main} <RealName name={sub} />
     </>
   );
 }

@@ -235,5 +235,8 @@ function OwnerName({ name }) {
   const people = usePeople();
   const display = people?.displayOf?.(name) || '';
   const firstName = String(name || '').split(' ')[0];
-  return display ? `${display} (${firstName})` : firstName;
+  if (!display) return firstName;
+  // As you like names shown (Appearance → Names).
+  const { main, sub } = people?.partsFor ? people.partsFor(firstName, display) : { main: display, sub: firstName };
+  return sub ? `${main} (${sub})` : main;
 }

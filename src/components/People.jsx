@@ -22,7 +22,7 @@ import { EmojiPicker, GifPicker } from './chat/Pickers.jsx';
 import { activeStatus } from '../people.js';
 import { useEscape } from '../util.js';
 import { profileView, useControls } from '../controls.js';
-import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, usePeople } from './common.jsx';
+import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, partsOf, usePeople } from './common.jsx';
 import { DAILY_CHANGES, DISPLAY_MAX, shownName } from '../../functions/shared/displayNames.js';
 import DecorationEditor from './DecorationEditor.jsx';
 import { DEFAULT_DECO } from './decoRender.jsx';
@@ -260,10 +260,11 @@ function CardBody({ name, look, actor, tasks, streak, children, replayKey }) {
       </div>
       <div className="pc-panel">
         <div className="pc-title">
-          {people?.displayOf?.(name) ? (
-            // A display name (3.12): it, in their name style, and the real name beside it.
+          {partsOf(people, name).main !== name || partsOf(people, name).sub ? (
+            // A display name (3.12): shown the way you like names (Appearance → Names).
             <h2 className="pc-name-pair">
-              <span {...nameProps(profile, info.color, people.displayOf(name), 'pc-name')}>{people.displayOf(name)}</span> <RealName name={name} />
+              <span {...nameProps(profile, info.color, partsOf(people, name).main, 'pc-name')}>{partsOf(people, name).main}</span>{' '}
+              {partsOf(people, name).sub && <RealName name={partsOf(people, name).sub} />}
             </h2>
           ) : (
             <h2 {...nameProps(profile, info.color, name, 'pc-name')}>{name}</h2>

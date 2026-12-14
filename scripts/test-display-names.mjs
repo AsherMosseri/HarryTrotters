@@ -102,6 +102,15 @@ eq(N.shownName('Asher Mosseri', 'Captain Gears'), 'Captain Gears (Asher Mosseri)
 eq(N.shownName('Asher Mosseri', ''), 'Asher Mosseri', 'no display name');
 eq(N.shownName('Asher Mosseri', undefined), 'Asher Mosseri', 'undefined');
 eq(N.shownName('Asher Mosseri', ' asher  mosseri '), 'Asher Mosseri', 'the same as the real name: just the real name');
+
+// 4.0: Appearance → Names (each viewer's own style).
+eq(N.shownName('Sam Rivera', 'robot sam', { first: 'real' }), 'Sam Rivera (robot sam)', 'real name first, display name in brackets');
+eq(N.shownName('Sam Rivera', 'robot sam', { first: 'display', other: false }), 'robot sam', 'display name only');
+eq(N.shownName('Sam Rivera', 'robot sam', { first: 'real', other: false }), 'Sam Rivera', 'real name only');
+eq(N.shownName('Sam Rivera', '', { first: 'display', other: false }), 'Sam Rivera', 'no display name: the real name, whatever the style');
+eq(N.shownName('Sam Rivera', 'robot sam', { first: 'nonsense', other: 'yes' }), 'robot sam (Sam Rivera)', 'a bad saved style falls back to the default');
+eq(JSON.stringify(N.nameParts('Sam Rivera', 'robot sam', { first: 'real' })), JSON.stringify({ main: 'Sam Rivera', sub: 'robot sam', mainIsDisplay: false }), 'nameParts, real first');
+eq(JSON.stringify(N.cleanNameStyle(null)), JSON.stringify(N.NAME_STYLE), 'no saved style: the default');
 {
   const rename = (n) => ({ 'Mathew Hart': 'Lucas Hart' })[n] || n;
   const m = N.displayMap(
