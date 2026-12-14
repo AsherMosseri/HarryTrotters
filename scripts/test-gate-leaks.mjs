@@ -151,6 +151,10 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   const tj = src('src/components/chat/Tourney.jsx');
   eq(/const cupOk = four && isOn\(BATTLES\);/.test(tj) && /\{cupOk && <option value=\{CAT_CUP\}>/.test(tj), true, 'form: the Cat Cup choice only with 4.0 (and battles on)');
   eq(/if \(cup && !four\)\s*return \(/.test(tj), true, 'card: a Cat Cup card says Coming soon without 4.0');
+  const msg = src('src/components/chat/Message.jsx');
+  eq(/export function messageShows[^{]*\{[\s\S]{0,160}if \(!four && v4Message\(m, me\)\) return false;\s*if \(m\.cmd\?\.name === 'battle'\)/.test(msg), true, 'chat: the 4.0 check comes before the pet battle one (a Cat Cup match is a battle card)');
+  const cv = src('src/components/ChatView.jsx');
+  eq(/const pins = useMemo\(\(\) => allPins\.filter\(\(m\) => messageShows\(m, feat, four, actor\.name\)\)/.test(cv) && /shows=\{\(m\) => messageShows\(m, feat, four, actor\.name\)\}/.test(cv), true, 'chat: the pinned bar and Pinned panel hide 4.0 cards too');
   const ix = src('functions/index.js');
   eq(/\(op === 'create' \|\| op === 'join'\) && !\(await v4For\(me\)\)\) return note\(SOON\)/.test(ix), true, 'server: no making or joining a tournament (the Cat Cup too) without 4.0');
   eq(/tourney\.isCup\(t\) \? tourney\.matchCard[\s\S]{0,2500}four: true,/.test(ix), true, 'server: Cat Cup match cards are 4.0 only');

@@ -249,7 +249,7 @@ export default function ChatView({
   const draftKeys = useDraftKeys();
   const [flash, setFlash] = useState(null);
   // What's pinned here, newest first: the bar under the header and the count on the pin button.
-  const [pins, setPins] = useState([]);
+  const [allPins, setPins] = useState([]);
   const [pinAt, setPinAt] = useState(0);
   const list = useRef(null);
   const atBottom = useRef(true);
@@ -336,6 +336,8 @@ export default function ChatView({
   const emojiMap = useMemo(() => new Map(teamEmoji.map((e) => [e.name, e.url])), [teamEmoji]);
   // Messages with nothing left to show once Controls switch things off.
   const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat, four, actor.name)), [all, feat, four, actor.name]);
+  // Pins follow the same rules (a 4.0 tournament card isn't pinned for someone without 4.0).
+  const pins = useMemo(() => allPins.filter((m) => messageShows(m, feat, four, actor.name)), [allPins, feat, four, actor.name]);
   const myRoles = people?.infoOf(actor.name)?.subteams || [];
   const ctx = useMemo(
     () => ({
@@ -1358,7 +1360,7 @@ export default function ChatView({
       {gameView && <GameView conv={gameView.conv} m={gameView.m} api={api} actor={actor} onClose={closeGameView} />}
       {side === 'members' && <MembersPanel names={memberNames} onPerson={onPerson} onClose={() => setSide(null)} />}
       {side === 'pins' && feat('pins') && (
-        <PinsPanel conv={conv} api={api} ctx={ctx} canUnpin={canPost || isManager} onJump={(id) => openAt(conv.key, id)} onClose={() => setSide(null)} />
+        <PinsPanel conv={conv} api={api} ctx={ctx} shows={(m) => messageShows(m, feat, four, actor.name)} canUnpin={canPost || isManager} onJump={(id) => openAt(conv.key, id)} onClose={() => setSide(null)} />
       )}
       {side === 'search' && feat('search') && (
         <SearchPanel convs={myConvs} current={conv} api={api} roster={roster} onOpen={openAt} onClose={() => setSide(null)} />

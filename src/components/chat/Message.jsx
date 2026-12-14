@@ -154,9 +154,10 @@ function PressBar({ anchor, quick, season = [], teamEmoji, mineOf, onReact, onRe
 // a jackpot card about them (their own tickets, or their win or refund from
 // before 4.0 was held back) still shows.
 export function messageShows(m, feat, four = true, me = '') {
+  // First: a 4.0 card stays hidden whatever it is (a Cat Cup match is a pet battle).
+  if (!four && v4Message(m, me)) return false;
   if (m.cmd?.name === 'battle') return feat('petBattles');
   if (m.cmd?.name === 'jackpot' && !feat('jackpot')) return false;
-  if (!four && v4Message(m, me)) return false;
   if (m.cmd && isCoinCommand(m.cmd.name)) return feat('coins');
   if (m.deleted || m.cmd || (m.text && !m.poll)) return true;
   return !!(

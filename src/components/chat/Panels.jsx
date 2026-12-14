@@ -80,9 +80,10 @@ export function PinnedBar({ pins, at, onJump, onAll }) {
   );
 }
 
-export function PinsPanel({ conv, api, ctx, onJump, onClose, canUnpin }) {
-  const [pins, setPins] = useState(null);
+export function PinsPanel({ conv, api, ctx, onJump, onClose, canUnpin, shows = () => true }) {
+  const [allPins, setPins] = useState(null);
   useEffect(() => api.subscribePins(conv.key, (list) => setPins(list.filter((m) => !m.deleted))), [api, conv.key]);
+  const pins = allPins && allPins.filter(shows);
   const sorted = [...(pins || [])].sort((a, b) => (b.pinnedAt || 0) - (a.pinnedAt || 0));
   return (
     <PanelShell title={`Pinned in ${conv.label}`} onClose={onClose}>
