@@ -350,6 +350,7 @@ function Rules() {
 // Shown once per device after joining.
 export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose }) {
   useEscape(onClose);
+  const controls = useControls();
   const [busy, setBusy] = useState(false);
   return (
     <Overlay>
