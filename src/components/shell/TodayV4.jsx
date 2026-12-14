@@ -21,6 +21,11 @@ import Readiness from './Readiness.jsx';
 import { FoldRow, Tile, TodayRow } from './TodayRow.jsx';
 import { CaughtUp, PetFace } from './CaughtUp.jsx';
 import * as F from '../../../functions/shared/today.js';
+import { seasonYear } from '../../../functions/shared/winter.js';
+import { useWinter } from '../../winter.js';
+import SeasonScene, { sceneVars } from '../winter/Scenes.jsx';
+import Snowfall from '../winter/Snowfall.jsx';
+import NewYearLine from '../winter/NewYear.jsx';
 
 // 4.0's one-glance Today (functions/shared/today.js has the logic): a small
 // countdown band, "Needs you now" (at most 3 big one-tap cards: the lab
@@ -387,11 +392,27 @@ export default function TodayV4({
     </ul>
   );
 
+  // Winter (4.0, src/winter.js): the look's scene fills the top of the band
+  // (sky, hills and its centerpiece), with snow falling in it on Medium and
+  // Full. The band's own content sits below, on the scene's dark ground.
+  const winter = useWinter();
+  const scene = winter.on ? winter.look : null;
   return (
     <main className="content today t4">
-      {/* Room for the winter header scene (a later batch): an empty band, no height yet. */}
-      <div className="t4-scene" aria-hidden="true" />
-      <header className="t4-band" data-tour="today-band">
+      <header
+        className={`t4-band${scene ? ` ws-band ws-${winter.deco.scene}` : ''}`}
+        style={scene ? sceneVars(scene) : undefined}
+        data-tour="today-band"
+        data-scene={scene || undefined}
+      >
+        {scene && (
+          <>
+            <div className="ws-art" aria-hidden="true">
+              <SeasonScene look={scene} year={seasonYear(winter.day)} />
+            </div>
+            {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} />}
+          </>
+        )}
         {band ? (
           <button
             type="button"
@@ -424,6 +445,7 @@ export default function TodayV4({
             {pitButton}
           </div>
         )}
+        <NewYearLine />
         {on.includes('shifts') && myShift && labCheck && (
           <div className="t4-labcheck">
             <LabCheckLine {...labCheck} compact />

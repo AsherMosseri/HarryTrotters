@@ -1,0 +1,231 @@
+/* ==========================================================================
+   Winter (4.0, src/winter.js). <html data-season="winter|christmas|hanukkah|
+   kwanzaa|newyear" data-deco="subtle|medium|full"> while a look is on.
+   The art is in Scenes.jsx (Today's header) and winter-assets.css (frost,
+   flakes, caps, drifts and each look's corner marks, as small SVG data).
+   Nothing here takes a tap (pointer-events: none) or moves by itself: snow is
+   a canvas (Snowfall.jsx) that is only drawn when motion is allowed.
+   ========================================================================== */
+
+/* ---------- Today's band: the scene on top, the band's content below ---------- */
+.t4-band.ws-band {
+  --ws-h: 92px;
+  position: relative; isolation: isolate; overflow: hidden;
+  padding-top: calc(var(--ws-h) + 4px);
+  background: linear-gradient(180deg, var(--ws-sky1) 0, var(--ws-sky2) calc(var(--ws-h) - 6px), var(--ws-ground1) calc(var(--ws-h) - 1px), var(--ws-ground1) calc(var(--ws-h) + 20px), var(--ws-ground2) 100%);
+  box-shadow: 0 1px 2px rgb(10 20 40 / 12%), 0 6px 18px -8px rgb(10 20 40 / 30%);
+}
+.t4-band.ws-band.ws-small { --ws-h: 50px; }
+.ws-art { position: absolute; z-index: -2; left: 0; right: 0; top: 0; height: var(--ws-h); pointer-events: none; }
+.ws-art .ws-scene { display: block; width: 100%; height: 100%; }
+.ws-band-snow { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* The countdown sits on the scene's dark ground: give it a little room. */
+.ws-band .t4-num { text-shadow: 0 1px 0 rgb(0 0 0 / 25%); }
+@media (min-width: 761px) {
+  .t4-band.ws-band { --ws-h: 104px; }
+  .t4-band.ws-band.ws-small { --ws-h: 54px; }
+}
+
+/* ---------- New Year: the countdown line in the band ---------- */
+.ws-ny {
+  flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; min-height: 32px;
+  font-size: 14.5px; font-weight: 600; color: #fff;
+}
+.ws-ny b { color: #f6d57a; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ws-ny.final b { font-size: 18px; }
+.ws-ny-spark { width: 16px; height: 16px; flex: none; background: #f6d57a; -webkit-mask: var(--ws-sparkle) center / contain no-repeat; mask: var(--ws-sparkle) center / contain no-repeat; }
+
+/* ---------- Full: light snow over every screen ---------- */
+.ws-screen-snow { position: fixed; inset: 0; z-index: 30; width: 100vw; height: 100dvh; pointer-events: none; }
+
+/* ---------- small marks (every level) ---------- */
+/* A snowflake (or the look's own mark) after the page title on phones, and
+   beside the team's name in the sidebar. */
+:root[data-season] .phone-title::after,
+:root[data-season] .sb-team-name b::after {
+  content: ''; display: inline-block; width: 0.5em; height: 0.5em; margin-left: 0.28em; vertical-align: 0.42em;
+  background: var(--ws-mark, #7fa6d6); -webkit-mask: var(--ws-mark-img, var(--ws-flake)) center / contain no-repeat; mask: var(--ws-mark-img, var(--ws-flake)) center / contain no-repeat;
+}
+:root[data-season] .sb-team-name b::after { width: 11px; height: 11px; vertical-align: 1px; --ws-mark: #c9dcf5; }
+:root[data-season] .sb-team-name b { overflow: visible; }
+:root[data-season='winter'] { --ws-mark: #6f98cf; }
+:root[data-season='christmas'] { --ws-mark: #c8343c; --ws-mark-img: var(--ws-sparkle); }
+:root[data-season='hanukkah'] { --ws-mark: #3d6fd6; --ws-mark-img: var(--ws-sparkle); }
+:root[data-season='kwanzaa'] { --ws-mark: #2f8a4a; --ws-mark-img: var(--ws-sparkle); }
+:root[data-season='newyear'] { --ws-mark: #c9a03a; --ws-mark-img: var(--ws-sparkle); }
+:root[data-season='kwanzaa'] .phone-title::after { -webkit-mask: none; mask: none; background: var(--ws-dots3) center / contain no-repeat; width: 0.9em; }
+:root[data-season='christmas'] .sb-team-name b::after { --ws-mark: #f2c14e; }
+:root[data-season='hanukkah'] .sb-team-name b::after { --ws-mark: #c9d2e2; }
+:root[data-season='kwanzaa'] .sb-team-name b::after { --ws-mark: #d9a62e; }
+:root[data-season='newyear'] .sb-team-name b::after { --ws-mark: #f0c75a; }
+
+/* ---------- Medium and Full: frost on the sidebar's edge and the page corners ---------- */
+/* The page: frost (or the look's corner mark) sits in the scroll area's own
+   background, behind every card, so text is never on top of it. */
+:root[data-deco='medium'], :root[data-deco='full'] {
+  --ws-corner-tr: var(--ws-frost-tr-light); --ws-corner-bl: var(--ws-frost-bl-light); --ws-corner-size: 180px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-frost-tr-dark); --ws-corner-bl: var(--ws-frost-bl-dark); }
+}
+:root[data-deco][data-theme='dark'] { --ws-corner-tr: var(--ws-frost-tr-dark); --ws-corner-bl: var(--ws-frost-bl-dark); }
+/* Each holiday's own corner mark (top right), with frost in the other corner. */
+:root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px; }
+:root[data-deco][data-season='kwanzaa'] { --ws-corner-tr: var(--ws-kwanzaa); --ws-corner-size: 110px; }
+:root[data-deco][data-season='newyear'] { --ws-corner-tr: var(--ws-newyear); --ws-corner-size: 132px; }
+:root[data-deco][data-season='hanukkah'] { --ws-corner-tr: var(--ws-hanukkah-light); --ws-corner-size: 132px; }
+@media (prefers-color-scheme: dark) {
+  :root[data-deco][data-season='hanukkah']:not([data-theme='light']) { --ws-corner-tr: var(--ws-hanukkah-dark); }
+}
+:root[data-deco][data-season='hanukkah'][data-theme='dark'] { --ws-corner-tr: var(--ws-hanukkah-dark); }
+:root:is([data-deco='medium'], [data-deco='full']) .app-scroll {
+  background-image: var(--ws-corner-tr), var(--ws-corner-bl);
+  background-repeat: no-repeat, no-repeat;
+  background-position: right top, left bottom;
+  background-size: var(--ws-corner-size) var(--ws-corner-size), 180px 180px;
+  background-attachment: scroll, scroll;
+}
+:root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
+/* The sidebar (iPad and computer): frost along its right edge and in its top corner. */
+:root:is([data-deco='medium'], [data-deco='full']) .sb-scroll {
+  background-image: var(--ws-frost-corner-side), var(--ws-frost-edge);
+  background-repeat: no-repeat, repeat-y;
+  background-position: right top, right top;
+  background-size: 150px 150px, 30px 350px;
+  background-attachment: scroll, scroll;
+}
+:root[data-season='christmas']:is([data-deco='medium'], [data-deco='full']) .sb-scroll,
+:root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .sb-scroll,
+:root[data-season='newyear']:is([data-deco='medium'], [data-deco='full']) .sb-scroll {
+  background-image: var(--ws-frost-edge); background-repeat: repeat-y; background-position: right top; background-size: 30px 350px;
+}
+
+/* ---------- Full: snow on the tab icons, a drift along the bottom bar ---------- */
+:root[data-deco='full'] .bn-icon { position: relative; }
+:root[data-deco='full'] .bn-icon::before {
+  content: ''; position: absolute; z-index: 1; left: 50%; top: -3px; width: 24px; height: 10px; transform: translateX(-50%);
+  background: var(--ws-cap) center / contain no-repeat; pointer-events: none;
+  filter: drop-shadow(0 0.5px 0.5px rgb(20 40 80 / 18%));
+}
+:root[data-deco='full'] .sb-row > .icon { overflow: visible; }
+:root[data-deco='full'] .sb-row { position: relative; }
+:root[data-deco='full'] .sidebar:not(.rail) .sb-row::before,
+:root[data-deco='full'] .sidebar.rail .sb-row::before {
+  content: ''; position: absolute; left: 10px; top: 4px; width: 18px; height: 8px;
+  background: var(--ws-cap) center / contain no-repeat; pointer-events: none; opacity: 0.95;
+}
+:root[data-deco='full'] .sidebar.rail .sb-row::before { left: 50%; transform: translateX(-50%); }
+:root[data-deco='full'] .bottom-nav::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -11px; height: 14px; pointer-events: none;
+  background: var(--ws-drift-light) left bottom / 160px 14px repeat-x;
+  filter: drop-shadow(0 -1px 1px rgb(30 60 110 / 10%));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-deco='full']:not([data-theme='light']) .bottom-nav::before { background-image: var(--ws-drift-dark); filter: none; }
+}
+:root[data-deco='full'][data-theme='dark'] .bottom-nav::before { background-image: var(--ws-drift-dark); filter: none; }
+
+/* ---------- the theme menu: the season's looks ---------- */
+.season-tiles .st-pic { position: relative; display: block; }
+.season-tiles .st-pic .ws-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+.season-level { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+.season-level .segmented { align-self: stretch; }
+.season-level .segmented button { flex: 1; min-height: 36px; }
+.season-level p { margin: 0; }
+
+/* ---------- Pick your look ---------- */
+.lp-gate {
+  position: fixed; inset: 0; z-index: 160; display: flex; flex-direction: column; align-items: center;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  padding: max(16px, var(--sat, 0px)) 0 0;
+}
+.lp-card-wrap {
+  flex: 1; min-height: 0; width: min(620px, 100%); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 16px 20px; display: flex; flex-direction: column; gap: 10px;
+}
+.lp-card-wrap h1 { margin: 4px 0 0; font-size: 26px; font-weight: 760; letter-spacing: -0.02em; line-height: 1.15; outline: none; }
+.lp-sub { margin: 0 0 4px; font-size: 15px; line-height: 1.4; }
+.lp-top { display: flex; align-items: center; justify-content: center; min-height: 20px; }
+.lp-steps { display: flex; gap: 6px; }
+.lp-steps i { width: 22px; height: 5px; border-radius: 3px; background: var(--border); }
+.lp-steps i.done { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.lp-steps i.on { background: var(--accent); width: 34px; }
+.lp-head { margin: 8px 0 0; font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.lp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.lp-tiles.small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 600px) {
+  .lp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lp-tiles.small { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+.lp-tile, .lp-level, .lp-mode {
+  position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 44px;
+  border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); text-align: left; font: inherit;
+}
+.lp-tile.on, .lp-level.on, .lp-mode.on { border-color: var(--accent); box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 28%, transparent); }
+.lp-tile-label { display: flex; flex-direction: column; gap: 1px; padding: 0 2px 2px; min-width: 0; }
+.lp-tile-label b { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.lp-tile-label small { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.lp-tiles.small .lp-tile-label b { font-size: 13.5px; }
+.lp-current { align-self: flex-start; margin-top: 2px; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); }
+.lp-check { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--surface); }
+:root[data-theme='dark'] .lp-check { color: var(--surface); }
+/* The little Today inside each tile. */
+.lp-prev { position: relative; display: flex; flex-direction: column; gap: 5px; height: 96px; padding: 6px; border-radius: 9px; overflow: hidden; border: 1px solid var(--hairline, var(--border)); }
+.lp-tiles.small .lp-prev { height: 66px; }
+.lp-band { position: relative; flex: none; height: 30px; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; padding: 4px 6px; }
+.lp-band.scene { height: 52px; }
+.lp-band.scene.small { height: 38px; }
+.lp-band .ws-scene { position: absolute; left: 0; right: 0; top: 0; height: 62%; width: 100%; }
+.lp-band .lp-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lp-band i { position: relative; display: block; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 85%); }
+.lp-band .lp-num { width: 18%; height: 6px; }
+.lp-band .lp-txt { width: 46%; background: rgb(255 255 255 / 55%); }
+.lp-card { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px; border-radius: 5px; background: var(--surface); border: 1px solid var(--hairline, var(--border)); }
+.lp-card i { display: block; height: 4px; width: 70%; border-radius: 2px; background: var(--border); }
+.lp-card i:first-child { width: 30%; }
+.lp-card.short i { width: 50%; }
+.lp-nav { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); border-top: 1px solid var(--hairline, var(--border)); }
+.lp-nav i { width: 9px; height: 5px; border-radius: 2px; background: var(--border); }
+.lp-nav.drift::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 8px; background: var(--ws-drift-light) left bottom / 80px 8px repeat-x; }
+.lp-levels { display: grid; gap: 10px; }
+.lp-level { flex-direction: row; align-items: center; gap: 12px; }
+.lp-level .lp-prev { width: 132px; flex: none; height: 104px; }
+.lp-level .lp-tile-label b { font-size: 17px; }
+.lp-level .lp-tile-label small { font-size: 14px; }
+.lp-level .lp-check { top: 50%; transform: translateY(-50%); }
+.lp-level .lp-tile-label { padding-right: 30px; }
+.lp-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lp-mode { align-items: center; gap: 10px; padding: 12px 8px; }
+.lp-mode b { font-size: 15px; }
+.lp-mode-art { position: relative; display: flex; width: 100%; height: 78px; border-radius: 9px; overflow: hidden; border: 1px solid var(--hairline, var(--border)); }
+.lp-mode-half { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 12px 8px; }
+.lp-mode-half i { display: block; height: 5px; width: 80%; border-radius: 3px; }
+.lp-mode-half i.short { width: 50%; }
+.lp-mode-half.light { background: #f2f4f8; }
+.lp-mode-half.light i { background: #c9d0dc; }
+.lp-mode-half.dark { background: #0a111d; }
+.lp-mode-half.dark i { background: #2c3a52; }
+.m-light .lp-mode-half.dark, .m-dark .lp-mode-half.light { display: none; }
+.lp-mode-art svg { position: absolute; right: 8px; bottom: 8px; }
+.m-light svg { color: #c98a12; }
+.m-dark svg { color: #c9d6ea; }
+.m-system svg { color: var(--muted); }
+.lp-foot {
+  flex: none; width: min(620px, 100%); display: flex; align-items: center; gap: 10px; flex-wrap: wrap-reverse;
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface);
+}
+.lp-gate { --lp-foot-bg: var(--surface); }
+.lp-gate .lp-foot { box-shadow: 0 -8px 20px -14px rgb(10 20 40 / 35%); }
+@media (min-width: 640px) {
+  .lp-gate { padding-bottom: 24px; justify-content: center; }
+  .lp-card-wrap { flex: 0 1 auto; max-height: min(780px, calc(100dvh - 140px)); background: var(--surface); border: 1px solid var(--border); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 20px 22px; box-shadow: var(--shadow-lg); }
+  .lp-foot { border-radius: 0 0 20px 20px; border: 1px solid var(--border); border-top-color: var(--hairline, var(--border)); padding: 12px 22px; }
+}
+.lp-keep { flex: 1 1 auto; min-height: 48px; justify-content: center; }
+.lp-foot-main { flex: 1 1 200px; display: flex; gap: 8px; }
+.lp-next { flex: 1; min-height: 48px; justify-content: center; font-size: 16px; }
+.lp-back { min-height: 48px; min-width: 48px; justify-content: center; }
+
+/* ---------- Pet City in the snow (CityArt.jsx; data-snow on the city) ---------- */
+.city[data-snow] .ca-roof-snow, .city[data-snow] .ca-snow { display: inline; }
+.ca-roof-snow, .ca-snow { display: none; }

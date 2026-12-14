@@ -10,6 +10,7 @@ export const GATES = [
   'reset', // Asher asked to reset your password
   'opened', // something you opened yourself (a lab log, the catch-up list) stays on top
   'welcome', // Welcome (new people only)
+  'look', // Pick your look (4.0: the first open with it, then once each winter)
   'checkin', // lab check-in
   'poll', // a poll everyone has to answer
   'lablog', // a missed lab log, or the catch-up list

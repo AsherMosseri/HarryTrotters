@@ -173,6 +173,12 @@ import { BattleAsk } from './PetBattle.jsx';
 import { XpPop } from './Pet.jsx';
 import { setUndoSink, undoable } from '../undo.js';
 import { useGateQueue } from '../gateQueue.js';
+import { WinterContext, readPickerRecord, useWinterState } from '../winter.js';
+import { LEVELS, LOOKS, lookChoice, lookTheme, pickerDone, pickerDue } from '../../functions/shared/winter.js';
+import SeasonScene from './winter/Scenes.jsx';
+import Snowfall from './winter/Snowfall.jsx';
+import LookPicker from './winter/LookPicker.jsx';
+import { useNewYearMidnight } from './winter/NewYear.jsx';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
 // on). Move this device's "last seen" version along so What's new doesn't
@@ -221,6 +227,19 @@ function ThemeTile({ label, on, onClick, t, edit }) {
   );
 }
 
+// Winter (4.0, in the season): the season's looks, each a tile with its
+// header scene, and how much decoration.
+function SeasonTile({ look, on, onClick }) {
+  return (
+    <button className={`theme-tile season-tile${on ? ' on' : ''}`} onClick={onClick} aria-pressed={on}>
+      <span className="tt-pic st-pic" aria-hidden="true" style={{ background: `linear-gradient(180deg, ${look.art.sky[0]}, ${look.art.sky[1]} 70%, ${look.sidebar[0]} 70%)` }}>
+        <SeasonScene look={look.id} />
+      </span>
+      <span className="tt-label">{look.label}</span>
+    </button>
+  );
+}
+
 function ThemeMenu({
   colorsOn = true,
   theme,
@@ -234,6 +253,7 @@ function ThemeMenu({
   calm,
   setCalm,
   inline = false,
+  season = null,
 }) {
   useEffect(() => {
     const away = (e) => !e.target.closest('.theme-wrap') && onClose();
@@ -258,20 +278,42 @@ function ThemeMenu({
           </button>
         ))}
       </div>
+      {colorsOn && season && (
+        <>
+          <h4>Seasonal</h4>
+          <div className="theme-tiles season-tiles">
+            {LOOKS.map((l) => (
+              <SeasonTile key={l.id} look={l} on={season.look === l.id} onClick={() => season.pickLook(l.id)} />
+            ))}
+          </div>
+          {season.look && (
+            <div className="season-level">
+              <div className="segmented" role="radiogroup" aria-label="Decoration">
+                {LEVELS.map((lv) => (
+                  <button key={lv.id} role="radio" aria-checked={season.level === lv.id} className={season.level === lv.id ? 'active' : ''} onClick={() => season.pickLevel(lv.id)}>
+                    {lv.label}
+                  </button>
+                ))}
+              </div>
+              <p className="muted tiny">{LEVELS.find((lv) => lv.id === season.level)?.blurb}.</p>
+            </div>
+          )}
+        </>
+      )}
       {colorsOn && (
         <>
           <h4>Color theme</h4>
           <div className="theme-tiles">
             {PALETTES.map((p) => (
-              <ThemeTile key={p.id} label={p.label} on={palette === p.id} onClick={() => setPalette(p.id)} t={p} />
+              <ThemeTile key={p.id} label={p.label} on={!season?.look && palette === p.id} onClick={() => setPalette(p.id)} t={p} />
             ))}
             <ThemeTile
               label="My profile"
-              on={palette === 'profile'}
+              on={!season?.look && palette === 'profile'}
               onClick={() => setPalette('profile')}
               t={{ accent: profileColors[0], colors: profileColors, tint: 22 }}
             />
-            <ThemeTile label="Custom" on={palette === 'custom'} onClick={onCustom} t={{ accent: customColors[0], colors: customColors, tint: 22 }} edit />
+            <ThemeTile label="Custom" on={!season?.look && palette === 'custom'} onClick={onCustom} t={{ accent: customColors[0], colors: customColors, tint: 22 }} edit />
           </div>
           {/* Shown only while the top keeps the color it opened with (statusBand.js, data-band-old). */}
           <p className="muted tiny band-note">The very top of the screen takes the new colors the next time you open the app.</p>
@@ -1180,13 +1222,26 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // App color theme (per device), on top of light/dark.
   const [palette, setPalette] = useLocalStorage('palette', '');
   const [themeMenu, setThemeMenu] = useState(false);
+  // Winter (4.0, src/winter.js): this season's look on this device, if any.
+  // In the season the team navy gets Winter by default; a holiday look is
+  // only ever someone's own pick. Out of season it's all off by itself.
+  const [seasonChoice, setSeasonChoice] = useLocalStorage('season-look', null);
+  const winter = useWinterState({ four, themesOn: controls.isOn('themes'), palette, choice: seasonChoice });
+  useNewYearMidnight(four && winter.season);
+  // Pick your look (4.0): answered on this device (pickerDone), and how
+  // everything was when it opened ("Keep my current look" puts it back).
+  const [pickerRecord, setPickerRecord] = useLocalStorage('look-picker', null);
+  const pickSnap = useRef(null);
+  const sysDark = useMedia('(prefers-color-scheme: dark)');
+  const darkNow = theme === 'dark' || (theme === 'system' && sysDark);
   // Custom theme (🎨) and "match my profile" (🪞): colors, background, floating things.
   const [customTheme, setCustomTheme] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
   const [studio, setStudio] = useState(false);
+  const shownPalette = winter.on ? winter.look : palette;
   useEffect(() => {
-    if (palette && controls.isOn('themes')) document.documentElement.setAttribute('data-palette', palette);
+    if (shownPalette && controls.isOn('themes')) document.documentElement.setAttribute('data-palette', shownPalette);
     else document.documentElement.removeAttribute('data-palette');
-  }, [palette, controls]);
+  }, [shownPalette, controls]);
 
   useEffect(() => {
     if (!toast) return;
@@ -1472,7 +1527,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Themes switched off (Controls): everyone gets the standard look.
   const activeTheme = !controls.isOn('themes')
     ? null
-    : palette === 'custom'
+    : winter.on
+      ? lookTheme(winter.lookDef)
+      : palette === 'custom'
       ? { ...CUSTOM_DEFAULT, ...customTheme }
       : palette === 'profile'
         ? profileTheme
@@ -2769,6 +2826,28 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       }
     />
   );
+  // Winter (4.0, in the season): the season's looks in the theme menu. A
+  // color theme picked there turns the season's look off on this device
+  // until the next season. Changing your look (4.0) shows Undo.
+  const seasonOn = four && winter.season && controls.isOn('themes');
+  const lookName = (look, pal) =>
+    look ? LOOKS.find((l) => l.id === look)?.label : pal === 'profile' ? 'My profile' : pal === 'custom' ? 'Custom' : PALETTES.find((p) => p.id === pal)?.label || 'Team navy';
+  const switchLook = (next) => {
+    const before = { palette, choice: seasonChoice };
+    const was = lookName(winter.look, palette);
+    const nextLook = next.choice ? (LOOKS.some((l) => l.id === next.choice.look) ? next.choice.look : null) : winter.look;
+    const now = lookName(nextLook, next.palette ?? palette);
+    if ('palette' in next) setPalette(next.palette);
+    if ('choice' in next) setSeasonChoice(next.choice);
+    if (four && now !== was)
+      undoable({
+        text: `Switched to ${now}`,
+        undo: () => {
+          setPalette(before.palette);
+          setSeasonChoice(before.choice);
+        },
+      });
+  };
   const themeMenuProps = {
     colorsOn: controls.isOn('themes'),
     calm,
@@ -2776,10 +2855,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     theme,
     setTheme,
     palette,
-    setPalette,
+    setPalette: (id) => (seasonOn ? switchLook({ palette: id, choice: lookChoice('off', winter.level, winter.day) }) : four ? switchLook({ palette: id }) : setPalette(id)),
+    season: seasonOn
+      ? {
+          look: winter.look,
+          level: winter.level || 'medium',
+          pickLook: (id) => switchLook({ choice: lookChoice(id, winter.level || 'medium', winter.day) }),
+          pickLevel: (lv) => setSeasonChoice(lookChoice(winter.look, lv, winter.day)),
+        }
+      : null,
     customColors: customTheme.colors || CUSTOM_DEFAULT.colors,
     profileColors: profileTheme.colors,
     onCustom: () => {
+      if (seasonOn) setSeasonChoice(lookChoice('off', winter.level, winter.day));
       setPalette('custom');
       setThemeMenu(false);
       setPhoneSheet(null);
@@ -3384,6 +3472,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     reset: !!resetRequest,
     opened: !!labLog || (four && catchOpen),
     welcome: !welcomed,
+    look: pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: pickerRecord }),
     checkin: !!pendingCheckin,
     poll: !!pendingPoll,
     lablog: !!owedDay || (four && catchUpMust.length > 0),
@@ -3653,8 +3742,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     );
   // Your menu (sidebar, or the You sheet on a phone): who you are, the few
   // things you use, Controls for Asher, and Appearance in its own window.
-  const themeName =
-    !controls.isOn('themes') || palette === 'classic'
+  const themeName = winter.on
+    ? `${winter.lookDef.label} · ${LEVELS.find((lv) => lv.id === winter.level)?.label}`
+    : !controls.isOn('themes') || palette === 'classic'
       ? 'Classic'
       : palette === 'profile'
         ? 'My profile'
@@ -3761,6 +3851,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   return (
     <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq} taskKit={taskKit}>
+      <WinterContext.Provider value={winter}>
       <AdsProvider value={ads.value}>
         <XpPop />
         <div
@@ -3774,6 +3865,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             </div>
           )}
           <AppBackdrop theme={activeTheme} />
+          {/* Winter, Full: light snow over every screen (it never takes a tap). */}
+          {winter.deco.snowAll && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
           {frame(
             <>
               {phone && !chatConvFull ? (
@@ -4485,6 +4578,39 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onClose={() => setWelcomed(true)}
                   />
                 )}
+                {gate === 'look' &&
+                  (() => {
+                    // How it was when the picker opened, for "Keep my current look".
+                    if (!pickSnap.current) pickSnap.current = { palette, choice: seasonChoice, theme, look: winter.look, level: winter.level };
+                    const snap = pickSnap.current;
+                    const finish = () => {
+                      pickSnap.current = null;
+                      setPickerRecord(pickerDone(winter.day));
+                    };
+                    return (
+                      <LookPicker
+                        day={winter.day}
+                        moving={winter.moving}
+                        current={{ look: snap.look, palette: snap.palette, level: snap.level, theme: snap.theme }}
+                        extra={snap.palette === 'custom' ? { label: 'Custom', t: { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 } } : snap.palette === 'profile' ? { label: 'My profile', t: { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 } } : null}
+                        apply={({ look, palette: pal, level, theme: th }) => {
+                          if (look) setSeasonChoice(lookChoice(look, level, winter.day));
+                          else {
+                            setPalette(pal);
+                            if (winter.season) setSeasonChoice(lookChoice('off', level, winter.day));
+                          }
+                          setTheme(th);
+                        }}
+                        onDone={finish}
+                        onKeep={() => {
+                          setPalette(snap.palette);
+                          setSeasonChoice(snap.choice);
+                          setTheme(snap.theme);
+                          finish();
+                        }}
+                      />
+                    );
+                  })()}
                 {showHelp && (
                   <HelpDialog
                     isManager={actor.admin}
@@ -5249,6 +5375,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           )}
         </div>
       </AdsProvider>
+      </WinterContext.Provider>
     </Contexts>
   );
 }

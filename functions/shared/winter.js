@@ -81,7 +81,7 @@ export const LOOKS = [
     tint: 9,
     link: ['#a8222c', '#f0a3a3'],
     danger: ['#b52020', '#f87171'],
-    art: { sky: ['#0b1a2e', '#1a3242'], glow: '#ffd27a', snow: '#f3f6f2', shade: '#c4d3c8', trim: '#d9a62e' },
+    art: { sky: ['#0b1a2e', '#1a3242'], glow: '#ffd27a', snow: '#f3f6f2', shade: '#c4d3c8', trim: '#d9a62e', ground2: '#143826' },
     reaction: '🎁',
   },
   {
