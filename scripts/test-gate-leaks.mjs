@@ -11,6 +11,7 @@ import { CHANGELOG } from '../src/changelog.js';
 import { newSince, seenFor, topVersion } from '../src/versionGate.js';
 import { feedbackFields, feedbackWords, newRequestTitle, requestNews } from '../functions/shared/feedback.js';
 import { coinPillOn } from '../src/v4ui.js';
+import { activeLook, pickerDue, seasonClaim, seasonReactions } from '../functions/shared/winter.js';
 
 let pass = 0;
 let fail = 0;
@@ -99,6 +100,32 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   const ci = src('components/Checkin.jsx');
   eq((shifts.match(/<CheckinCard[\s\S]*?\/>/g) || []).filter((m) => /\bcompact\b/.test(m)).length, 1, 'the compact check-in line is only in the 4.0 Shifts');
   eq(/compact = false/.test(ci), true, 'the check-in card is full size by default');
+}
+
+// Winter (4.0): nothing of it without 4.0, and nothing outside the season.
+{
+  const dec = '2026-12-14';
+  eq(activeLook({ four: false, themesOn: true, day: dec, palette: '', choice: null }), null, 'winter: no look without 4.0 (default theme, in season)');
+  eq(activeLook({ four: false, themesOn: true, day: dec, palette: '', choice: { look: 'hanukkah', level: 'full', season: '2026' } }), null, 'winter: a saved pick does nothing without 4.0');
+  eq(activeLook({ four: true, themesOn: true, day: '2027-03-01', palette: '', choice: { look: 'hanukkah', level: 'full', season: '2026' } }), null, 'winter: March 1, back to the normal theme');
+  eq(activeLook({ four: true, themesOn: false, day: dec, palette: '', choice: null }), null, 'winter: themes off (Controls), no look');
+  eq(pickerDue({ four: false, themesOn: true, day: dec, record: null }), false, 'Pick your look: never without 4.0');
+  eq(seasonReactions({ four: false, day: dec }), [], 'winter reactions: none without 4.0');
+  eq(seasonReactions({ four: true, day: '2027-03-01' }), [], 'winter reactions: none after the season');
+  eq(!!seasonClaim({ four: false, teamDay: dec, gear: 'knit-hat', doc: null, person: 'p', now: 1 }).error, true, 'winter gear: no claim without 4.0');
+  const { readFileSync } = await import('node:fs');
+  const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const ws = src('components/Workspace.jsx');
+  eq(/useWinterState\(\{ four, /.test(ws), true, 'winter: the look comes from the 4.0 gate (useWinterState four)');
+  eq(/return four \? meList4\(/.test(ws), true, 'You: the new sheet only with 4.0');
+  eq(/<MoreSheet[\s\S]{0,240}four=\{four\}/.test(ws), true, 'More: the grid only with 4.0');
+  eq(/if \(four\) return <MoreGrid/.test(src('components/PhoneChrome.jsx')), true, 'More: MoreSheet draws the grid only for four');
+  eq(/const winterOpen = winter\.four && winter\.season;/.test(src('components/PetFamily.jsx')), true, 'Style: winter gear you don’t have shows only with 4.0 in season');
+  eq(/if \(!winter\.four \|\| !winter\.season\) return null;/.test(src('components/PetFamily.jsx')), true, 'Market: the winter gear shelf only with 4.0 in season');
+  eq(/const snowy = winter\.on;/.test(src('components/city/PetCity.jsx')), true, 'Pet City: snow only with a seasonal look on (4.0)');
+  eq(/seasonReactions\(\{ four, day: winter\.day \}\)/.test(src('components/chat/Message.jsx')), true, 'chat: winter reactions through the 4.0 gate');
+  const nonFour = src('components/shell/Today.jsx');
+  eq(/useWinter|SeasonScene/.test(nonFour), false, 'Today without 4.0: no winter scene');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

@@ -187,7 +187,7 @@ function WinterGearSection({ pet, onToast }) {
     onToast?.(`The ${g.name} is yours. Dress a pet in it: Style.`);
   };
   return (
-    <section className="mk-sec wg-sec">
+    <section className="mk-sec wg-sec" data-tour="winter-gear">
       <div className="sec-head">
         <h2>Winter gear</h2>
         <span className="muted tiny">Free this winter · yours to keep</span>

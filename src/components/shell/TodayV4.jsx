@@ -407,7 +407,7 @@ export default function TodayV4({
       >
         {scene && (
           <>
-            <div className="ws-art" aria-hidden="true">
+            <div className="ws-art" aria-hidden="true" data-tour="winter-scene">
               <SeasonScene look={scene} year={seasonYear(winter.day)} />
             </div>
             {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} />}

@@ -3406,7 +3406,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     }
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
-  const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: controls.isOn, canView: tourCan }) : []);
+  // 'winter' (4.0's winter steps): only in season, with themes on.
+  const tourOn = (f) => (f === 'winter' ? four && winter.season && controls.isOn('themes') : controls.isOn(f));
+  const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: tourOn, canView: tourCan }) : []);
   const [tour, setTour] = useState(null); // { version, steps, n, at }
   const tourBack = useRef(null);
   // at: the step to start on (a picture on the welcome sheet).

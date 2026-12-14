@@ -275,6 +275,7 @@ const SECTIONS = [
       'New to the team? After you set up your name, team management lets you in; the app opens by itself as soon as they do.',
       'Appearance (in your menu: your name at the bottom of the sidebar, or your picture on a phone) picks light, dark, or automatic, a color theme, Calm chat, Animations, and Coin numbers (1,234, 1234, or 1.2k) for this device.',
       'Custom… in Appearance makes your own theme: any colors (even moving), a picture, GIF, or emoji pattern behind the app, and floating emoji or GIFs. Surprise me picks for you, and My profile matches your profile.',
+      'Winter looks (December 1 to the end of February): Appearance has a Seasonal section with Winter, Christmas, Hanukkah, Kwanzaa and New Year, and how much decoration: Subtle (the colors and a small scene), Medium (a scene on Today, frost and a little snow) or Full (snow on every screen too). Pick your look asks once each winter, and Keep my current look keeps yours. Snow stands still with Animations off or Calm chat. Market, Pets has free winter gear for your pets (yours to keep), Pet City gets snow, and chat has winter reactions when you press and hold a message.',
       'Edit tabs (in your menu on a phone): drag the tabs into your order. It follows you to every device; on a phone, your first four are the tab bar.',
       'Jackson coins: 15 for each task you were given that gets done (when someone else made it; up to 5 tasks a day) and 4 an hour at the lab (1 for every full 15 minutes, added up per day; time before 3.0 earned 5 an hour), up to 10 hours a day. Games, trivia, and /daily pay up to 20 a day together, plus lab bingo, streak milestones, and the daily question. Now and then a little coin hides somewhere in the app: tap it to pick it up (up to 5 a day). Your balance, history, Send, and the leaderboard are in your menu; spend them in the Market. Nobody can hold more than 1,000,000 coins. Amounts can be typed short: 2k is 2,000. If a number ever looks wrong, open Compare with the server at the bottom of History: it shows what the server counts next to what this app shows, and says where they differ.',
       'New friends showing up around the app? Their buttons take bookings, orders, and submissions. Want a spot of your own? Tap “Get your spot here” on one of them. Need a break? Look for the button that clears them away for a while.',
@@ -434,6 +435,7 @@ const LINE_FEATURES = [
   [/^Direct messages|^DMs:/, 'dms'],
   [/^New friends showing up|^Orders & bookings/, 'ads'],
   [/^Custom… in that menu/, 'themes'],
+  [/^Winter looks \(December/, 'themes'],
   [/^Team emoji:/, 'teamEmoji'],
 ];
 // 4.0 (3.13–3.15) in Help: only for people who have it (src/controls.js
@@ -474,6 +476,7 @@ const V4_LINES = [
   /^Chats list:/,
   /^Bubbles: in a conversation/,
   /^Notifications page:/,
+  /^Winter looks \(December/,
 ];
 const BEFORE_V4 = [
   [/^Scout a match, by phase:/, 'Scout a match: pick the match and the team, tap 1 to 5 for Auto, TeleOp, Endgame, Reliability and Drive / defense, tap any tags that fit and add one line. Save and next clears the form and keeps the match. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own notes in a team’s page.'],
