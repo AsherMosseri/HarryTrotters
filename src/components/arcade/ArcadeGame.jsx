@@ -50,6 +50,9 @@ export function shareOf(m, me) {
 // When it's over: what happened, with Rematch, Share and Back.
 export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBack, onShare, onRematch }) {
   const ref = useRef(null);
+  // A win is celebrated only when the game ends while it's on screen (not
+  // every time a finished game is opened).
+  const sawLive = useRef(false);
   useEffect(() => {
     const back = document.activeElement;
     ref.current?.focus({ preventScroll: true });
@@ -71,6 +74,8 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
   const share = c ? shareOf(m, me) : null;
   const rematch = over && isPlayer(m, me) ? rematchOf(m, me, roster) : null;
   const icon = c ? (c.name === 'tourney' ? (isCup(c.game) ? 'cup' : 'pets') : c.name) : 'pets';
+  if (c && !over) sawLive.current = true;
+  const won = !!(r?.win && r.who === me);
   return (
     <Overlay>
       <div className="arc arc-game" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={c ? nameOf(c) : 'Game'} data-msg={m?.id}>
@@ -83,7 +88,8 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
             <b>{c ? nameOf(c) : 'Loading…'}</b>
             {bet > 0 && <span className="arc-game-bet">{pot ? `Pot ${coinsText(pot)}` : `Bet ${coinsText(bet)}`}</span>}
           </span>
-          {share && (
+          {/* One place to share: up here while the game is going, in the panel below once it's over. */}
+          {share && !over && (
             <button type="button" className="btn arc-share-top" onClick={() => onShare(share)}>
               <Icon name="share" size={18} /> Share
             </button>
@@ -113,7 +119,15 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
             </div>
           )}
           {over && (
-            <section className={`arc-end${r?.win && r.who === me ? ' won' : ''}`} aria-label="How it went">
+            <section className={`arc-end${won ? ' won' : ''}${won && sawLive.current ? ' fresh' : ''}`} aria-label="How it went">
+              {/* The win burst plays only with Celebrations on (and not in Calm chat); see play.css. */}
+              {won && sawLive.current && (
+                <span className="arc-win-burst" aria-hidden="true">
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <i key={i} style={{ '--i': i }} />
+                  ))}
+                </span>
+              )}
               {r ? (
                 <p className="arc-end-line">
                   <b>{r.who === me ? 'You' : first(r.who)}</b> {r.line}

@@ -120,6 +120,14 @@ try {
     ok(/arcm-arena/.test(inside('battle')), 'pet battle: the arena');
     ok(/arcm-bracket/.test(inside('tourney')) && /tn-rounds/.test(inside('tourney')), 'tournaments: the bracket on the card');
     ok(/arcm-solo/.test(inside('tetris')) && /arcm-solo/.test(inside('minesweep')), 'tetris and minesweeper: the race cards');
+    // Across the Arcade: one Share place, and a win burst that respects the motion settings.
+    const gameSrc = readFileSync(new URL('../src/components/arcade/ArcadeGame.jsx', import.meta.url), 'utf8');
+    ok(/share && !over &&/.test(gameSrc), 'game screen: Share in the header only while the game is going');
+    const playCss = readFileSync(new URL('../src/components/arcade/play.css', import.meta.url), 'utf8');
+    const burst = playCss.split('\n').filter((l) => /arc-win-burst[^{]*\{[^}]*(display: block|animation)/.test(l));
+    ok(burst.length > 0 && burst.every((l) => l.includes("[data-anim~='celebrate']:not(.calm-chat)")), 'the win burst plays only with Celebrations on and not in Calm chat');
+    const anims = playCss.split('\n').filter((l) => /\banimation(-name)?:\s*(?!none)/.test(l));
+    ok(anims.every((l) => /data-anim~='(move|celebrate)'/.test(l)), 'every Arcade animation sits behind a motion setting');
   }
   // Only the Arcade's game screen turns the Arcade look on.
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');

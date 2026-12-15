@@ -8,12 +8,20 @@
    things (data-anim~='move'); Calm chat drops the glow. Text is at least
    4.5:1 on the surface it sits on. */
 
-/* ---------- the casino's colors, from the Arcade's palette ---------- */
+/* ---------- the games' own color sets, on the Arcade's palette ---------- */
+/* The casino's (--cz-*): */
 /* (html:root:root: over shell.css's dark-mode copies of these, which are more specific.) */
 html:root:root .arc :is(.cmd-card.cmd-money, .cmd-card.cmd-card-challenge, .cmd-card.cmd-arcade, .cmd-card.cmd-card-tourney) {
   --cz-felt: #2d1f68; --cz-felt-2: #120c2e; --cz-brass: #9d8cff; --cz-gold: #ffcb45; --cz-trim: rgb(255 90 168 / 60%);
   --cz-win: #6cf09a; --cz-lose: #ff9b9b;
 }
+
+/* ---------- pet battles' colors (red and blue sides kept), anywhere in the Arcade ---------- */
+html:root:root .arc .arc-battle {
+  --bt-tile: #221a4c; --bt-tile-line: rgb(157 140 255 / 13%); --bt-red: #ff5a7a; --bt-blue: #5b9bff;
+  --bt-ok: #6cf09a; --bt-mid: #ffcb45; --bt-low: #ff8a8a;
+}
+/* Chess is next to its board rules below (--cb-*); the rest of the games' colors are set per game. */
 
 /* ---------- the stage: the game alone, full width ---------- */
 html .arc .arc-play.cmd-card {
@@ -554,11 +562,7 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play .arcm-split .ch-vs .cz-chip { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }
 
 /* ================= Pets ================= */
-/* Pet battle: an arena in the Arcade's colors (red and blue sides kept). */
-html:root:root .arc .arc-play .arcm-arena {
-  --bt-tile: #221a4c; --bt-tile-line: rgb(157 140 255 / 13%); --bt-red: #ff5a7a; --bt-blue: #5b9bff;
-  --bt-ok: #6cf09a; --bt-mid: #ffcb45; --bt-low: #ff8a8a;
-}
+/* Pet battle: an arena in the Arcade's colors (its tokens are set with the others at the top). */
 .arc .arc-play .arcm-arena { gap: 12px; }
 .arc .arc-play .arcm-arena .bt-field {
   padding: 16px 10px 18px; border-radius: 22px;
@@ -627,3 +631,43 @@ html:root:root .arc .arc-play .arcm-arena {
 .arc .arc-play .fun-share { gap: 12px; padding: 16px; border-radius: 20px; background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
 .arc .arc-play .fun-share-line { font-size: 20px; }
 .arc .arc-play .fun-share .muted { color: var(--arc-muted); }
+
+/* ================= Contrast (WCAG AA on the Arcade's dark room) ================= */
+/* Name colors are the subteam colors, picked for a light page: a little lighter here.
+   (Names with an effect keep theirs.) */
+.arc .display-name:not(.ne) { filter: brightness(1.35); }
+.arc .arc-play :is(.cb-rank, .cb-file) { opacity: 1; }
+.arc .arc-play .cz-label { color: rgb(255 255 255 / 90%); }
+/* Text buttons and links: the dark page's link color, even when the app is light. */
+.arc { --link: #8fb4ee; --danger-text: #ff8a8a; }
+
+/* ================= The win ================= */
+/* A finished game you won: a gold panel (arcade.css). Won while watching: a
+   burst of coins and sparks, only with Celebrations on (Reduce Motion and
+   Animations off turn it off), and never in Calm chat. */
+.arc-end { position: relative; }
+.arc-win-burst { position: absolute; left: 50%; top: 0; width: 0; height: 0; pointer-events: none; display: none; }
+.arc-win-burst i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--arc-coin); opacity: 0; }
+.arc-win-burst i:nth-child(3n + 1) { background: var(--arc-a); border-radius: 2px; }
+.arc-win-burst i:nth-child(3n + 2) { background: var(--arc-b); width: 8px; height: 8px; }
+:root[data-anim~='celebrate']:not(.calm-chat) .arc-end.fresh .arc-win-burst { display: block; }
+:root[data-anim~='celebrate']:not(.calm-chat) .arc-end.fresh .arc-win-burst i { animation: arcm-burst 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--i) * 0.02s) both; }
+@keyframes arcm-burst {
+  0% { opacity: 1; transform: rotate(calc(var(--i) * 30deg)) translateY(0) scale(0.6); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 30deg)) translateY(-90px) scale(1); }
+}
+:root[data-anim~='celebrate']:not(.calm-chat) .arc-end.fresh.won .arc-end-line b { animation: arcm-win-pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; display: inline-block; }
+@keyframes arcm-win-pop { from { transform: scale(0.7); } }
+
+/* ================= Sticky main moves on phones ================= */
+/* The one thing to tap next stays at the bottom while the board scrolls:
+   Roll / Buy / End turn in Parts Empire, Ready in Battleship, Join in a
+   heist, Play in a Tetris or Minesweeper race. Opaque, like the casino's. */
+@media (max-width: 640px) {
+  .arc .arc-play :is(.em-actions, .bs-place-actions, .arc-heist .casino-buttons, .arcm-solo .arc-wait:has(> .btn.primary)) {
+    position: sticky; bottom: 0; z-index: 4; margin-inline: -16px; padding: 10px 16px 12px;
+    background: linear-gradient(to top, var(--arc-bg) 82%, rgb(18 15 36 / 0%));
+  }
+  .arc .arc-play .em-actions .btn.primary, .arc .arc-play .arc-heist .casino-buttons .btn.primary { min-height: 56px; font-size: 18px; border-radius: 16px; padding: 0 22px; }
+}
