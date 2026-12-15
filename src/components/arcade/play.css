@@ -607,7 +607,8 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play .arcm-bracket .tn-slot { min-height: 30px; padding: 8px 12px; }
 .arc .arc-play .arcm-bracket .tn-slot + .tn-slot { border-top-color: var(--arc-line); }
 .arc .arc-play .arcm-bracket .tn-slot.won { color: var(--arc-coin); }
-.arc .arc-play .arcm-bracket .tn-slot.lost { opacity: 0.6; }
+.arc .arc-play .arcm-bracket .tn-slot.lost { opacity: 1; }
+.arc .arc-play .arcm-bracket .tn-slot.lost .tn-name { text-decoration: line-through; text-decoration-color: var(--arc-muted); text-decoration-thickness: 1.5px; }
 .arc .arc-play .arcm-bracket .tn-slot.me { background: rgb(63 227 210 / 12%); }
 .arc .arc-play .arcm-bracket .tn-seed { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: var(--arc-surface-2); color: var(--arc-muted); font-size: 12px; font-weight: 800; }
 .arc .arc-play .arcm-bracket .tn-note { padding: 0 12px 6px; color: var(--arc-muted); }
