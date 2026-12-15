@@ -7,6 +7,7 @@ import { CASINO } from '../../../functions/shared/casino.js';
 import { ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI } from '../../../functions/shared/arcade.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { isCup } from '../../../functions/shared/tournament.js';
+import { VIEW_GAMES } from '../chat/liveGames.js';
 import { GameArt } from './art.jsx';
 import { ArcadeMode } from './arcadeMode.js';
 import './play.css';
@@ -92,7 +93,9 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
           {!c ? (
             <p className="arc-quiet">Loading the game…</p>
           ) : (
-            <div className={`arc-game-card arc-stage-${c.name}`}>
+            // A board game fills the screen: its view sizes itself to this box
+            // (gv-body, the same size container as #arcade's game view).
+            <div className={`arc-game-card arc-stage-${c.name}${VIEW_GAMES.includes(c.name) ? ' arc-view gv-body' : ''}`}>
               <ArcadeMode.Provider value={true}>
               <CommandCard
                 m={m}

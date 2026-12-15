@@ -21,6 +21,7 @@ import { ChessCard, ChessView } from './Chess.jsx';
 import { BoardCard, BoardView } from './Boards.jsx';
 import { EmpireCard, EmpireView } from './Empire.jsx';
 import { BOARD_GAMES } from '../../../functions/shared/boards.js';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // Multiplayer game cards in #arcade (the play function runs the games; see
 // functions/shared/arcade.js). Buttons send moves; timers ask the server to
@@ -300,11 +301,12 @@ function Rps({ g, me, act, Name, now }) {
 }
 
 export function TurnBar({ g, me, act, now, onOpen }) {
+  const arcade = useArcade();
   if (g.status !== 'playing') return null;
   const player = me === g.a || me === g.b;
   const late = now - g.lastAt > TIMES.turn;
   return (
-    <div className="arc-wait">
+    <div className={`arc-wait${arcade ? ` arcm-turn${g.turn === me ? ' mine' : ''}` : ''}`}>
       {onOpen && (
         <button type="button" className="btn small game-open" onClick={onOpen}>
           <Icon name={player ? 'expand' : 'eye'} size={16} /> {player ? 'Open' : 'Watch'}
@@ -743,9 +745,13 @@ function Heist({ g, me, act, Name, now }) {
 }
 
 // view: shown in the game view (GameView.jsx), big; otherwise it's the card in the chat.
-export function ArcadeBody({ m, me, Name, onMove, conv, view = false, onRun }) {
+export function ArcadeBody({ m, me, Name, onMove, conv, view: asked = false, onRun }) {
   // The newest copy of the game: the chat's, or a move's answer if that's ahead (liveGames.js).
   const c = useFreshCmd(m.id, m.cmd);
+  // In the Arcade (4.0) the board games are played right on its game screen,
+  // full size: the game view, not the chat's small card.
+  const arcade = useArcade();
+  const view = asked || (arcade && VIEW_GAMES.includes(c.name));
   const g = { ...c.game, status: c.status };
   const live = isLive(c.status);
   // Board games tick once a second (their clocks show seconds); the fast games need more.

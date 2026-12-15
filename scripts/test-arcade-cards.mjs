@@ -102,6 +102,12 @@ try {
     ok(/arcm-booth/.test(inside('jackpot')) && /arcm-booth/.test(inside('lottery')), 'lottery and jackpot: the ticket booth');
     // The chat's own card header (Trotbot · /slots) stays out of the Arcade's game screen.
     ok(!/class="cmd-head"/.test(inside('slots')), 'no chat card header in the Arcade');
+    // Board games open as the full game view, with a turn banner.
+    ok(/chess-view/.test(inside('chess')), 'chess: the full board view');
+    ok(/bs-view|bs-place/.test(inside('battleship')), 'battleship: the full board view');
+    ok(/em-view/.test(inside('empire')), 'Parts Empire: the full board view');
+    ok(/arcm-turn/.test(inside('connect4')) && /arcm-turn/.test(inside('tictactoe')), 'connect four and tic-tac-toe: the turn banner');
+    ok(/in-view/.test(inside('connect4')), 'connect four: the big grid');
   }
   // Only the Arcade's game screen turns the Arcade look on.
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');

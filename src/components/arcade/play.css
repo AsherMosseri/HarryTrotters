@@ -261,3 +261,155 @@ html:root:root .arc .arcm-booth-home .jp-strip-buy:not(:disabled) { background: 
 
 /* The home's jackpot card is the booth itself (no frame around a frame). */
 .arc .arc-card.arc-card-jackpot:has(> .arcm-booth) { padding: 0; border: 0; background: none; }
+
+/* ==================== board games ==================== */
+/* The game screen holds a board game's view full size: the body stops
+   scrolling and the view (a size container, gv-body) takes the room left. */
+.arc .arc-game-body:has(> .arc-view) { overflow: hidden; padding-bottom: 12px; }
+.arc .arc-game-card.arc-view { width: min(1100px, 100%); flex: 1 1 auto; min-height: 0; padding-top: 0; overflow-y: auto; overflow-x: hidden; }
+.arc .arc-view > .arc-play.cmd-card { min-height: 100%; }
+.arc .arc-view .arc-play .chess-view, .arc .arc-view .arc-play .em-view, .arc .arc-view .arc-play .bs-view, .arc .arc-view .arc-play .bs-place { min-height: 100%; }
+
+/* Who's playing: a strip with each side's mark; whose turn it is glows. */
+.arc .arc-play .arc-vs { font-size: 15px; gap: 8px 10px; }
+.arc .arc-play .arc-vs > span.turn { background: rgb(255 90 168 / 18%); box-shadow: inset 0 0 0 1.5px var(--arc-a); color: var(--arc-text); }
+.arc .arc-play .arc-vs .muted { color: var(--arc-muted); }
+.arc .arc-play .chess-level { background: var(--arc-surface-2); border-color: var(--arc-line); color: var(--arc-muted); }
+
+/* The turn banner: the view's status line, big. Your move glows pink. */
+.arc .arc-play .chess-line { min-height: 52px; }
+.arc .arc-play .chess-line > .chess-status,
+.arc .arc-play .chess-line > .chess-offer,
+.arc .arc-play .arcm-turn {
+  flex: 1; min-height: 52px; align-items: center; padding: 8px 14px; border-radius: 16px;
+  background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line);
+}
+.arc .arc-play .chess-status b, .arc .arc-play .arcm-turn b { font-size: 18px; }
+.arc .arc-play .chess-status .muted, .arc .arc-play .arcm-turn .muted { color: var(--arc-muted); }
+.arc .arc-play .chess-line > .chess-status.mine, .arc .arc-play .arcm-turn.mine {
+  background: linear-gradient(90deg, rgb(255 90 168 / 22%), rgb(157 140 255 / 12%)); box-shadow: inset 0 0 0 2px var(--arc-a), 0 0 18px rgb(255 90 168 / 20%);
+}
+.calm-chat .arc .arc-play .chess-line > .chess-status.mine, .calm-chat .arc .arc-play .arcm-turn.mine { box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .chess-status.mine b, .arc .arc-play .arcm-turn.mine b { color: #ffc2de; }
+.arc .arc-play .chess-status.check b { color: #ff9b9b; }
+.arc .arc-play .chess-line > .chess-offer { box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .chess-line .arc-result { font-size: 18px; }
+.arc .arc-play .arcm-turn { display: flex; gap: 10px; flex-wrap: wrap; }
+.arc .arc-play .arcm-turn .link-btn { color: var(--arc-muted); min-height: 44px; }
+.arc .arc-play .chess-actions .btn.small, .arc .arc-play .em-actions .btn, .arc .arc-play .bs-view-actions .btn, .arc .arc-play .bs-place-actions .btn { min-height: 44px; padding: 0 16px; }
+.arc .arc-play .bg-score, .arc .arc-play .bg-rules { color: var(--arc-muted); }
+.arc .arc-play .chess-moves { color: var(--arc-text); }
+
+/* The boards, in the Arcade's colors (each side keeps the color its name says). */
+html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7; --cb-dark: #6c5ad0; --cb-last: rgb(63 227 210 / 50%); --cb-sel: rgb(255 90 168 / 55%); --cb-dot: rgb(18 15 36 / 50%); }
+.arc .arc-play .cb-board { box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-c), 0 0 26px rgb(157 140 255 / 25%); border-radius: 6px; }
+.arc .arc-play .cb-sq.light .cb-rank, .arc .arc-play .cb-sq.light .cb-file { color: #4a3aa6; }
+.arc .arc-play .cb-sq.dark .cb-rank, .arc .arc-play .cb-sq.dark .cb-file { color: #f1eeff; }
+.arc .arc-play .chess-taken .muted { color: var(--arc-muted); }
+.arc .arc-play .chess-board-wrap.my-turn .cb-board { box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-a), 0 0 26px rgb(255 90 168 / 30%); }
+.calm-chat .arc .arc-play .cb-board, .calm-chat .arc .arc-play .chess-board-wrap.my-turn .cb-board { box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-c); }
+/* Checkers */
+.arc .arc-play .ck-board { box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-c); }
+.arc .arc-play .ck-sq.light { background: #ddd6f7; }
+.arc .arc-play .ck-sq.dark { background: #4b3c9e; }
+.arc .arc-play .ck-sq.tgt::after { background: rgb(63 227 210 / 90%); box-shadow: 0 0 8px rgb(63 227 210 / 70%); }
+.arc .arc-play .ck-sq.can .ck-piece { box-shadow: 0 0 0 3px var(--arc-b), inset 0 -3px 0 rgb(0 0 0 / 25%); }
+.arc .arc-play .ck-sq.last::before { background: rgb(63 227 210 / 30%); }
+.arc .arc-play .ck-sq.sel::before { background: rgb(255 90 168 / 50%); }
+/* Reversi */
+.arc .arc-play .rv-board { background: #062e2b; box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-b); }
+.arc .arc-play .rv-sq { background: #0f6e66; }
+.arc .arc-play .rv-sq.last::before { background: rgb(255 90 168 / 30%); }
+.arc .arc-play .rv-sq.tgt::after { background: rgb(255 255 255 / 45%); box-shadow: 0 0 8px rgb(63 227 210 / 80%); }
+/* Nine Men's Morris (red and blue, as their names say) */
+.arc .arc-play .mr-board { background: #2a2066; box-shadow: 0 0 0 2px var(--arc-c), 0 0 22px rgb(157 140 255 / 20%); }
+.arc .arc-play .mr-line { stroke: #9d8cff; }
+.arc .arc-play .mr-dot { fill: #c9c0ff; }
+.arc .arc-play .mr-pt.tgt .mr-dot { fill: var(--arc-b); }
+.arc .arc-play .mr-pt.s0 .mr-piece { fill: #ff4d6d; } .arc .arc-play .mr-pt.s1 .mr-piece { fill: #4d8dff; }
+.arc .arc-play .mr-pt.can .mr-piece { stroke: var(--arc-b); }
+.arc .arc-play .mr-pt.take .mr-piece { stroke: #fff; }
+.arc .arc-play .mr-pt.sel .mr-piece { stroke: var(--arc-coin); }
+.arc .arc-play .bg-mark.bg-morris.s0 { background: #ff4d6d; } .arc .arc-play .bg-mark.bg-morris.s1 { background: #4d8dff; }
+/* Dots and boxes (blue and orange, as their names say, brighter) */
+.arc .arc-play .dt-board { background: var(--arc-surface-2); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .dt-dot { fill: var(--arc-text); }
+.arc .arc-play .dt-line.s0 { stroke: #5b9bff; } .arc .arc-play .dt-line.s1 { stroke: #ff9a4d; }
+.arc .arc-play .dt-box.s0 { fill: rgb(91 155 255 / 32%); } .arc .arc-play .dt-box.s1 { fill: rgb(255 154 77 / 32%); }
+.arc .arc-play .dt-hit line { stroke: rgb(189 182 227 / 55%); }
+@media (hover: hover) and (pointer: fine) { .arc .arc-play .dt-hit:hover line { stroke: var(--arc-b); } }
+.arc .arc-play .bg-mark.bg-dots.s0 { background: #5b9bff; } .arc .arc-play .bg-mark.bg-dots.s1 { background: #ff9a4d; }
+/* Mancala */
+.arc .arc-play .mc-board { background: linear-gradient(#3d2f8c, #251b5e); box-shadow: 0 0 0 2px var(--arc-c), 0 0 22px rgb(157 140 255 / 20%); }
+.arc .arc-play :is(.mc-pit, .mc-store) { background: #140e34; }
+.arc .arc-play .mc-pit.can { box-shadow: inset 0 3px 6px rgb(0 0 0 / 45%), 0 0 0 2px var(--arc-b), 0 0 10px rgb(63 227 210 / 50%); }
+/* Five in a row */
+.arc .arc-play .fv-board { background: #c4b6f2; box-shadow: 0 0 0 3px #0c0820, 0 0 0 5px var(--arc-c); }
+.arc .arc-play .fv-pt::before, .arc .arc-play .fv-pt::after { background: rgb(40 24 100 / 70%); }
+.arc .arc-play .fv-pt.last .fv-stone::after { background: var(--arc-a); }
+/* Backgammon */
+.arc .arc-play .bk-board { background: #251b5e; box-shadow: 0 0 0 2px var(--arc-c); }
+.arc .arc-play .bk-pt { background: #e4def8; }
+.arc .arc-play .bk-pt.odd::before { background: #c8235a; } .arc .arc-play .bk-pt.even::before { background: #4b3c9e; }
+.arc .arc-play .bk-pt.tgt, .arc .arc-play .bk-pt.sel { background: #b9f3ec; }
+.arc .arc-play .bk-pt.can .bk-chk:last-child { box-shadow: 0 0 0 2px var(--arc-b); }
+.arc .arc-play .bk-dot { background: rgb(18 120 110 / 85%); }
+
+/* Connect four and tic-tac-toe: glowing grids. */
+.arc .arc-play .c4-grid { background: #1d1450; box-shadow: inset 0 0 0 2px var(--arc-c), 0 0 26px rgb(157 140 255 / 30%); border-radius: 18px; }
+.arc .arc-play .c4-cell { background: #0c0820; box-shadow: inset 0 3px 6px rgb(0 0 0 / 60%), inset 0 0 0 1px rgb(157 140 255 / 25%); }
+.arc .arc-play .c4-cell.red { background: radial-gradient(circle at 35% 35%, #ff8aa6, #e8264f); box-shadow: 0 0 12px rgb(255 77 109 / 60%); }
+.arc .arc-play .c4-cell.yellow { background: radial-gradient(circle at 35% 35%, #fff09a, #ffc928); box-shadow: 0 0 12px rgb(255 210 63 / 55%); }
+.arc .arc-play .c4-cell.line { outline-color: var(--arc-b); }
+.arc .arc-play .c4-col:not(:disabled):hover { background: rgb(63 227 210 / 14%); }
+.arc .arc-play .ttt-grid { padding: 10px; border-radius: 22px; background: #1d1450; box-shadow: inset 0 0 0 2px var(--arc-c), 0 0 26px rgb(157 140 255 / 30%); }
+.arc .arc-play .ttt-cell { background: #120c2e; box-shadow: inset 0 0 0 1.5px rgb(157 140 255 / 45%); border-radius: 14px; }
+.arc .arc-play .ttt-cell:not(:disabled):hover { background: #251b5e; box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .ttt-cell.line { background: rgb(63 227 210 / 22%); box-shadow: inset 0 0 0 2px var(--arc-b), 0 0 14px rgb(63 227 210 / 45%); }
+.calm-chat .arc .arc-play :is(.c4-grid, .ttt-grid, .c4-cell.red, .c4-cell.yellow, .ttt-cell.line, .mc-board) { box-shadow: none; }
+
+/* In the game room the card sits between the view and these games, so center them here. */
+.arc .arc-play :is(.arc-c4, .arc-ttt).in-view { align-items: center; gap: 14px; }
+.arc .arc-play :is(.arc-c4, .arc-ttt).in-view > .arcm-turn { align-self: center; width: min(100%, 600px); box-sizing: border-box; }
+
+/* Battleship: the Arcade's sea. */
+.arc .arc-play .bs-dock-ship { background: var(--arc-surface); border-color: var(--arc-line); min-height: 44px; }
+.arc .arc-play .bs-dock-ship.on { border-color: var(--arc-b); box-shadow: inset 0 0 0 1px var(--arc-b); background: rgb(63 227 210 / 14%); }
+.arc .arc-play .bs-dock-ship.on .bs-pips i { background: var(--arc-b); }
+
+/* Parts Empire: the board fills the screen; the trade form is a sheet. */
+.arc .arc-play .em-actions .btn.primary { min-height: 52px; font-size: 17px; padding: 0 22px; }
+.arc .arc-play { --bs-water: #1c1552; --bs-ship: #7d6ee0; --mw-hidden: #3b2f86; --mw-hidden-hi: #4b3c9e; --mw-open: #160f38; }
+.arc .arc-play .bs-cell.hit { background: #ffb238; }
+.arc .arc-play .bs-cell.sunk { background: #e8264f; }
+.arc .arc-play .bs-cell.ghost { background: rgb(63 227 210 / 35%); box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .em-board { box-shadow: 0 0 0 2px var(--arc-c), 0 0 24px rgb(157 140 255 / 22%); border-radius: 10px; }
+.arc .arc-play .em-cell { background: var(--arc-surface); }
+.arc .arc-play .em-cell.sel { outline-color: var(--arc-b); }
+.arc .arc-play .em-center { background: #120c2e; }
+.arc .arc-play .em-log { color: var(--arc-muted); }
+.arc .arc-play .em-die { background: var(--arc-surface-2); border-color: var(--arc-line); }
+/* Player chips: a row of seats, whose turn it is lit. */
+.arc .arc-play .em-view > .em-players { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.arc .arc-play .em-view > .em-players li { flex: 1 1 200px; padding: 8px 10px; border-radius: 14px; background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .em-view > .em-players li.turn { background: rgb(255 90 168 / 16%); box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .em-offer, .arc .arc-play .em-info { background: var(--arc-surface); border-color: var(--arc-line); }
+.arc .arc-play .em-offer { box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .em-trade {
+  position: sticky; bottom: 0; z-index: 5; padding: 14px; gap: 10px; border-radius: 20px 20px 14px 14px;
+  background: var(--arc-surface); border: 1.5px solid var(--arc-c); box-shadow: 0 -10px 30px rgb(0 0 0 / 50%);
+}
+.arc .arc-play .em-pick { min-height: 40px; background: var(--arc-surface-2); border-color: var(--arc-line); }
+.arc .arc-play .em-pick.on { background: rgb(63 227 210 / 16%); border-color: var(--arc-b); }
+
+/* Parts Empire on a wide screen: the board on the left, everything else beside it. */
+@container gv (min-aspect-ratio: 6/5) {
+  .arc .arc-play .em-view:has(> .em-board) {
+    display: grid; grid-template-columns: minmax(0, var(--em-size)) minmax(240px, 1fr); grid-template-rows: repeat(10, auto) 1fr;
+    align-content: start; gap: 10px 22px; --em-size: min(60cqw, calc(100cqh - 24px), 720px);
+  }
+  .arc .arc-play .em-view:has(> .em-board) > * { grid-column: 2; min-width: 0; }
+  .arc .arc-play .em-view:has(> .em-board) > .em-players { display: flex; flex-direction: column; }
+  .arc .arc-play .em-view:has(> .em-board) > .em-players li { flex: none; }
+  .arc .arc-play .em-view:has(> .em-board) > .em-board { grid-column: 1; grid-row: 1 / -1; max-width: none; align-self: start; }
+}
