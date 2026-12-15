@@ -220,6 +220,7 @@ const SECTIONS = [
       'Type @ to mention someone, @Programming (or any subteam) to ping that subteam, # to link a task, and : for emoji (like :fire:).',
       'Polls: pick Choices (your own options), People (everyone, a subteam, or people you choose, like “Who should drive?”), or a written answer. Under “How many can people pick?” choose Just one, or Several: Up to a number, Exactly a number (a vote only counts once someone picks that many), or any number. With several, tap your picks, then press Vote; Change vote lets you redo it until the poll ends. You can turn off “People can vote for themselves”. The top choice (or top few, for “pick 3”) is highlighted, with ties shown as ties.',
       'Tap Aa (＋ → Text formatting) for text styles: bold, italic, bold italic, underline, strikethrough, big/medium/small headings, small gray text, quotes, lists, code, and ||spoilers|| (hidden until tapped). You can also type them: **bold**, *italic*, ***bold italic***, __underline__, ~~strike~~, # Big, ## Medium, ### Small, -# small text, > quote.',
+      'The Arcade: games and coins have their own place (Arcade in the sidebar, or More on a phone). At the top are your coins, how much of today’s game limit is left, and Daily bonus, Work, Beg and Rob. Then Waiting on you (invites and your move), Live now (games anyone can join), the jackpot, this week’s casino board, the coin leaderboard, tournaments, and every game on its shelf: Casino, Board games, Party, Solo and Pets. Tap a game to pick who, the bet and its options, then Start; it opens full screen. Recent has results and shares, newest first. The Lounge is #arcade’s talk without the game cards: a tab on a phone, beside the games on an iPad or computer. Share (on a result, an invite, a tournament, a pet game best or your place on the board) posts a card to the Lounge or any channel or DM, with a button that opens it in the Arcade.',
       'Casino and coins: in #arcade, bet Jackson coins on /slots, /blackjack, /crash, /mines, /highlow, /roulette, /dice, /coinflip, or the Friday /lottery (one lottery card is open at a time; more tickets go on it). Also only in #arcade: /daily (5 coins, plus 1 for each day in a row, up to 15), /work (only while you’re clocked in), /beg, /rob, /give, /request for coins, /loan, /balance, /leaderboard. Typed anywhere else (DMs too), they don’t send: Go to #arcade takes the command there, ready to send. The server rolls everything.',
       'Daily jackpot: in #arcade, /jackpot 2 buys two tickets for today’s jackpot (/jackpot on its own shows the pot and your tickets). Tickets cost a few coins and you can buy a few a day; the strip at the top of #arcade shows both, with a Buy button. Every ticket goes into one pot, and at 6 PM the server draws one ticket: whoever it belongs to wins the whole pot, and Trotbot posts it. More tickets, better odds. If you’re the only one in, your coins come back. Tickets bought after 6 PM are for tomorrow’s.',
       'Bet limits: a bet can be up to half your coins (at least 10, never more than 1,000). Free games have no limit. Doubling down in blackjack can’t take a bet past 1,000.',
@@ -456,6 +457,7 @@ const LINE_FEATURES = [
 // changed read as they did before (the coin rules from before 4.0: a
 // googol, pay that grows with your balance, no candy, no overfeeding).
 const V4_LINES = [
+  /^The Arcade:/,
   /^Today at a glance:/,
   /^Lab check-in on Today:/,
   /^Faster lab log:/,
@@ -503,7 +505,27 @@ const BEFORE_V4 = [
   [/^Pets: adopt one if you want\./, 'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in the feature requests so others can 👍 it.'],
   [/^Market: see the candy owed/, 'Market: add perks (or pick from the ideas), approve or decline purchases, and start tournaments (the entry takes short amounts like 2.5k). Canceling one refunds every entry, and can delete it from the list too; finished ones can be deleted. In a tournament’s results you can void anyone’s result, and Clear or Void runs that need a check.'],
 ];
-const helpLine = (line, four) => (four ? line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line);
+// With 4.0 the games and coins moved from #arcade into the Arcade: those
+// lines say where things are now (the old #arcade words are for everyone else).
+const inArcade = (line) => line.replace(/ in #arcade\b/g, ' in the Arcade').replace(/^Games in #arcade/, 'Games in the Arcade');
+const FOR_V4 = [
+  [
+    /^Casino and coins: in #arcade/,
+    () =>
+      'Casino and coins: in the Arcade, tap a casino game (Slots, Blackjack, Crash, Mines, High-low, Roulette, Dice, Coin flip, or the Friday Lottery), pick your bet and tap Start. Typing a game anywhere, like /slots 20 or /chess @name, opens its start sheet in the Arcade, filled in. /daily (5 coins, plus 1 for each day in a row, up to 15), /work (only while you’re clocked in), /beg and /rob are buttons at the top of the Arcade; typed anywhere, they run there too. /give, /request for coins, /loan, /balance and /leaderboard go in the Arcade’s Lounge. The server rolls everything.',
+  ],
+  [/^Daily jackpot: in #arcade/, (line) => line.replace('in #arcade, /jackpot 2 buys', 'the Jackpot card in the Arcade buys tickets (or type /jackpot 2 for two). /jackpot 2 buys').replace('the strip at the top of #arcade shows both', 'the card shows both')],
+  [/^This week’s casino board/, (line) => line.replace('in #arcade. See it in #arcade or', 'in the Lounge. See it in the Arcade or')],
+  [/^Games in #arcade: challenge anyone/, (line) => inArcade(line).replace('challenge anyone (or @Trotbot) to', 'tap a game on a shelf, or challenge anyone (or @Trotbot) to') + ' The Arcade shows how much is left today.'],
+  [/^Games in #arcade, chess:/, inArcade],
+  [/^Games in #arcade, board games:/, (line) => inArcade(line).replace('tap 🎲 Board games at the top of #arcade (or type /games) to see them all', 'the Board games shelf in the Arcade has them all')],
+  [/^Tournaments: team management can start one/, (line) => inArcade(line).replace('from 🎲 Board games (or /tournament)', 'from the Tournaments card in the Arcade').replace('Sign up on the pinned card in the Arcade', 'Sign up on the Tournaments card in the Arcade')],
+  [/^Chats list:/, (line) => line.replace('#arcade folds into one row that says how many are new', 'the Arcade has its own row, with how many Lounge messages are new and how many games wait on you')],
+  [/^Just for fun: Tetris and Minesweeper/, (line) => line.replace('Battleship is in #arcade', 'Battleship is in the Arcade')],
+  [/^Pet battles:/, inArcade],
+];
+const helpLine = (line, four) =>
+  four ? FOR_V4.find(([re]) => re.test(line))?.[1](line) || line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line;
 const helpShows = (line, controls) =>
   LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) && (controls.v4 || !V4_LINES.some((re) => re.test(line)));
 
