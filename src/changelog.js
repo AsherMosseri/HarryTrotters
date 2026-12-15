@@ -5,7 +5,7 @@
 export const CHANGELOG = [
   {
     version: '4.0.0',
-    date: '2026-12-12',
+    date: '2027-01-04',
     title: 'Harry Trotters 4.0',
     gate: 'v4',
     items: [
