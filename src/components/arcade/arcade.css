@@ -84,7 +84,10 @@
 .arc-stat b { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
 .arc-stat-of { font-size: 14px; color: var(--arc-muted); font-weight: 600; }
 .arc-coin-text { color: var(--arc-coin); }
-.arc-coin-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.arc-coin-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* Four buttons (Work shows while clocked in): two rows of two on a phone. */
+.arc-coin-btns:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.arc-page.wide .arc-coin-btns:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .arc-coin-btn {
   min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
   padding: 8px 12px; border-radius: 14px; border: 1px solid var(--arc-line); background: var(--arc-surface-2); color: var(--arc-text); text-align: left;
@@ -291,4 +294,11 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
     width: 100%; max-height: calc(var(--vvh, 100dvh) - var(--band-h, 11px) - 24px); border-radius: 20px 20px 0 0; border-bottom: 0;
   }
   .arc-sheet-foot { padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px)); }
+}
+
+/* The phone header over the Arcade wears the Arcade's colors too, so a light
+   theme doesn't leave a pale band on top of the dark game room. */
+.app:has(.content.arc-page) .topbar.phone-top {
+  --text: #f5f3ff; --muted: #bdb6e3; --surface: #1c1736; --surface-2: #261f4a; --line: #3b3372; --border: #3b3372;
+  background: #120f24; color: #f5f3ff; border-bottom-color: #3b3372;
 }
