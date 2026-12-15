@@ -8,6 +8,7 @@ import { relTime, useEscape } from '../../util.js';
 import { CoinNum } from '../CoinNum.jsx';
 import { openGame } from '../games/launch.js';
 import { PetGamesHost } from '../petgames/PetGamesCard.jsx';
+import { CatchArt, DefenseArt, DrumsArt, HopArt, JamArt, PadsArt, PuttArt, RallyArt, RunArt, StackArt } from '../petgames/GameArt.jsx';
 import { TourneyForm } from '../chat/Tourney.jsx';
 import { EmpireBoardEditor } from '../chat/EmpireBoard.jsx';
 import { QUICK_REACTIONS } from '../chat/Message.jsx';
@@ -44,6 +45,7 @@ import './arcade.css';
 
 
 const first = (n) => (n === 'Trotbot' ? 'Trotbot' : String(n || '').split(' ')[0]);
+const PET_ART = { hop: HopArt, rally: RallyArt, jam: JamArt, stack: StackArt, catch: CatchArt, putt: PuttArt, defense: DefenseArt, run: RunArt, pads: PadsArt, drums: DrumsArt };
 const PET_NAMES = { hop: 'Pet Hop', rally: 'Pet Rally', jam: 'Pet Jam', stack: 'Pet Stack', catch: 'Pet Catch', putt: 'Pet Putt', defense: 'Pet Defense', ...BEAT_NAMES };
 const WHY = {
   invite: 'wants to play',
@@ -608,14 +610,19 @@ export default function ArcadePage({
               </button>
             )}
             {myPets.length > 0 &&
-              PET_GAMES.map((g) => (
-                <button type="button" key={g} className="arc-tile shelf-pets small" onClick={() => setPetOpen({ game: g })}>
-                  <span className="arc-tile-art">
-                    <GameArt id="pets" size={36} />
-                  </span>
-                  <b>{PET_NAMES[g] || g}</b>
-                </button>
-              ))}
+              PET_GAMES.map((g) => {
+                // Each pet game's own picture; the games themselves keep their own look.
+                const Art = PET_ART[g];
+                return (
+                  <button type="button" key={g} className="arc-tile shelf-pets small arc-petgame" onClick={() => setPetOpen({ game: g })}>
+                    <span className="arc-tile-art">{Art ? <Art size={56} /> : <GameArt id="pets" size={36} />}</span>
+                    <b>{PET_NAMES[g] || g}</b>
+                    <span className="arc-petgame-go" aria-hidden="true">
+                      <Icon name="play" size={14} /> Play
+                    </span>
+                  </button>
+                );
+              })}
           </div>
           {myPets.length > 0 ? (
             <div className="arc-pet-foot">

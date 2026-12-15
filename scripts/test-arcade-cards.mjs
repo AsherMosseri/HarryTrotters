@@ -116,6 +116,10 @@ try {
     ok(/arcm-seats/.test(inside('heist')) && /arcm-vault/.test(inside('heist')), 'heist: the crew seats and the vault');
     ok(/arcm-vault open/.test(inside('heist')), 'heist: the vault opens when the crew gets away');
     ok(/arcm-split/.test(inside('challenge')), 'challenge: the split-screen versus card');
+    // Pets and solo
+    ok(/arcm-arena/.test(inside('battle')), 'pet battle: the arena');
+    ok(/arcm-bracket/.test(inside('tourney')) && /tn-rounds/.test(inside('tourney')), 'tournaments: the bracket on the card');
+    ok(/arcm-solo/.test(inside('tetris')) && /arcm-solo/.test(inside('minesweep')), 'tetris and minesweeper: the race cards');
   }
   // Only the Arcade's game screen turns the Arcade look on.
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');

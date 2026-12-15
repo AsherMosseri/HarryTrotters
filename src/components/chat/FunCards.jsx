@@ -4,6 +4,7 @@ import { LEVELS } from '../../../functions/shared/minesweeper.js';
 import { Icon } from '../shell/icons.jsx';
 import { openGame } from '../games/launch.js';
 import { Invite, Result, Versus, Who } from './Arcade.jsx';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // Cards for the newer #arcade games: Tetris and Minesweeper races (each
 // player plays on the game screen; the card keeps score), and a posted Tetris
@@ -61,8 +62,9 @@ export function RaceCard({ name, g, me, act, Name, now, conv, msgId }) {
   const mineDone = !!g.results?.[me];
   const tetris = name === 'tetris';
   const play = () => openGame({ game: name, mode: 'race', race: { conv, msgId, startAt: g.startAt }, conv });
+  const arcade = useArcade();
   return (
-    <div className="arc-race">
+    <div className={`arc-race${arcade ? ' arcm-solo' : ''}`}>
       <Versus g={g} Name={Name} />
       <div className="small muted">
         {tetris

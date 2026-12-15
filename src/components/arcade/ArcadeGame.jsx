@@ -32,7 +32,7 @@ export function rematchOf(m, me, roster) {
 export function shareOf(m, me) {
   const c = m?.cmd;
   if (!c) return null;
-  if (c.name === 'tourney') return c.game?.status === 'cancelled' ? null : { kind: 'tourney', id: m.id, title: nameOf(c), line: 'The tournament, with a button to sign up or see the bracket.' };
+  if (c.name === 'tourney') return c.game?.status === 'cancelled' ? null : { kind: 'tourney', id: m.id, title: nameOf(c), line: 'The tournament: sign up, or follow the bracket.' };
   if (MULTI.includes(c.name) && c.status === 'open') {
     const g = c.game || {};
     const mine = g.a === me || (c.name === 'heist' && (g.crew || [])[0] === me) || (c.name === 'typerace' && m.by === me) || (c.name === 'empire' && (g.seats || [])[0]?.name === me);

@@ -7,6 +7,7 @@ import { CAT_CUP, CUP_SPECIES, CUP_XP, GAME_ICONS, GAME_NAMES, LIMITS, SPLITS, T
 import { FEATURE as BATTLES } from '../../../functions/shared/battles.js';
 import { useControls, useV4 } from '../../controls.js';
 import { useMarket } from '../../market.js';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // Tournaments (3.15, functions/shared/tournament.js): the pinned card in
 // #arcade (sign up, see where you are, the bracket), the bracket view, and
@@ -49,6 +50,8 @@ export function TourneyCard({ m, me, Name: PlainName, onTourney, manager }) {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
   const [bracket, setBracket] = useState(false);
+  // In the Arcade the bracket shows right on the card, not in a dialog.
+  const arcade = useArcade();
   const [now, setNow] = useState(() => serverNow());
   const asked = useRef(0);
   // Sign-up closing: ask the server to start it (it would within 10 minutes anyway).
@@ -224,10 +227,17 @@ export function TourneyCard({ m, me, Name: PlainName, onTourney, manager }) {
             </div>
           )}
           {out && <div className="tn-mine small muted">You’re out this time. Thanks for playing!</div>}
+          {arcade && (
+            <div className="arcm-bracket" role="group" aria-label={`${t.name} bracket`}>
+              <Rounds t={t} me={me} Name={Name} />
+            </div>
+          )}
           <div className="tn-actions">
-            <button type="button" className="btn small primary" onClick={() => setBracket(true)}>
-              See the bracket
-            </button>
+            {!arcade && (
+              <button type="button" className="btn small primary" onClick={() => setBracket(true)}>
+                See the bracket
+              </button>
+            )}
             {manager && (
               <button
                 type="button"
@@ -254,11 +264,17 @@ export function TourneyCard({ m, me, Name: PlainName, onTourney, manager }) {
               {t.split === 'split' && t.second ? `The ${coinStyled(t.pot)} coin pot went 70/30.` : `${firstName(t.winner)} took the ${coinStyled(t.pot)} coin pot.`}
             </div>
           )}
-          <div className="tn-actions">
-            <button type="button" className="btn small" onClick={() => setBracket(true)}>
-              See the bracket
-            </button>
-          </div>
+          {arcade ? (
+            <div className="arcm-bracket" role="group" aria-label={`${t.name} bracket`}>
+              <Rounds t={t} me={me} Name={Name} />
+            </div>
+          ) : (
+            <div className="tn-actions">
+              <button type="button" className="btn small" onClick={() => setBracket(true)}>
+                See the bracket
+              </button>
+            </div>
+          )}
         </>
       )}
       {t.status === 'cancelled' && (
@@ -271,14 +287,8 @@ export function TourneyCard({ m, me, Name: PlainName, onTourney, manager }) {
   );
 }
 
-// The bracket: one column per round on a wide screen, one under another on a phone.
-export function BracketView({ t, me, Name: PlainName, onClose }) {
-  const Name = isCup(t) ? withCat(t, PlainName) : PlainName;
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+// The rounds of a bracket (in the bracket dialog, and right on the card in the Arcade).
+function Rounds({ t, me, Name }) {
   const n = rounds(t);
   const byRound = Array.from({ length: n }, (_, r) => t.matches.filter((m) => m.r === r).sort((a, b) => a.k - b.k));
   const Player = ({ m, who }) => {
@@ -302,6 +312,51 @@ export function BracketView({ t, me, Name: PlainName, onClose }) {
     );
   };
   return (
+    <div className="tn-rounds" style={{ '--rounds': n }}>
+      {byRound.map((list, r) => (
+        <section key={r} className="tn-round">
+          <h3 className="fun-cap">{roundName(t, r)}</h3>
+          <div className="tn-matches">
+            {list.map((m) =>
+              m.how === 'bye' ? null : (
+                <div key={`${m.r}-${m.k}`} className={`tn-match${m.card && !m.winner ? ' live' : ''}`}>
+                  <Player m={m} who="a" />
+                  <Player m={m} who="b" />
+                  <div className="tn-note tiny muted">
+                    {m.winner
+                      ? m.how === 'seed'
+                        ? 'Two draws: higher seed'
+                        : m.how === 'walkover'
+                          ? 'The other cat couldn’t play'
+                        : m.draws
+                          ? `Won after ${m.draws === 1 ? 'a draw' : 'draws'}`
+                          : ''
+                      : m.card
+                        ? `Playing now${m.draws ? ' (replay)' : ''}`
+                        : m.a && m.b
+                          ? 'Starting…'
+                          : ''}
+                  </div>
+                </div>
+              ),
+            )}
+            {list.every((m) => m.how === 'bye') && <div className="muted small">Everyone here had a bye.</div>}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// The bracket: one column per round on a wide screen, one under another on a phone.
+export function BracketView({ t, me, Name: PlainName, onClose }) {
+  const Name = isCup(t) ? withCat(t, PlainName) : PlainName;
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
         <div className="dialog tn-bracket" role="dialog" aria-label={`${t.name} bracket`} onClick={(e) => e.stopPropagation()}>
@@ -315,39 +370,7 @@ export function BracketView({ t, me, Name: PlainName, onClose }) {
           <p className="muted small">
             {GAME_ICONS[t.game]} {isCup(t) ? 'Pet battles, cats only' : GAME_NAMES[t.game]} · numbers are seeds (random). A draw is played again; after two draws the higher seed goes on.
           </p>
-          <div className="tn-rounds" style={{ '--rounds': n }}>
-            {byRound.map((list, r) => (
-              <section key={r} className="tn-round">
-                <h3 className="fun-cap">{roundName(t, r)}</h3>
-                <div className="tn-matches">
-                  {list.map((m) =>
-                    m.how === 'bye' ? null : (
-                      <div key={`${m.r}-${m.k}`} className={`tn-match${m.card && !m.winner ? ' live' : ''}`}>
-                        <Player m={m} who="a" />
-                        <Player m={m} who="b" />
-                        <div className="tn-note tiny muted">
-                          {m.winner
-                            ? m.how === 'seed'
-                              ? 'Two draws: higher seed'
-                              : m.how === 'walkover'
-                                ? 'The other cat couldn’t play'
-                              : m.draws
-                                ? `Won after ${m.draws === 1 ? 'a draw' : 'draws'}`
-                                : ''
-                            : m.card
-                              ? `Playing now${m.draws ? ' (replay)' : ''}`
-                              : m.a && m.b
-                                ? 'Starting…'
-                                : ''}
-                        </div>
-                      </div>
-                    ),
-                  )}
-                  {list.every((m) => m.how === 'bye') && <div className="muted small">Everyone here had a bye.</div>}
-                </div>
-              </section>
-            ))}
-          </div>
+          <Rounds t={t} me={me} Name={Name} />
           {t.status === 'done' && (
             <div className="tn-status tn-won">
               🥇 <Name name={t.winner} /> {t.second && <> · 🥈 <Name name={t.second} /></>}

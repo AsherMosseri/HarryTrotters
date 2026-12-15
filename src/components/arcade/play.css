@@ -552,3 +552,78 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play .arcm-split .ch-vs { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 0 40px; pointer-events: none; }
 .arc .arc-play .arcm-split .cz-vs-badge { width: 52px; height: 52px; font-size: 20px; }
 .arc .arc-play .arcm-split .ch-vs .cz-chip { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }
+
+/* ================= Pets ================= */
+/* Pet battle: an arena in the Arcade's colors (red and blue sides kept). */
+html:root:root .arc .arc-play .arcm-arena {
+  --bt-tile: #221a4c; --bt-tile-line: rgb(157 140 255 / 13%); --bt-red: #ff5a7a; --bt-blue: #5b9bff;
+  --bt-ok: #6cf09a; --bt-mid: #ffcb45; --bt-low: #ff8a8a;
+}
+.arc .arc-play .arcm-arena { gap: 12px; }
+.arc .arc-play .arcm-arena .bt-field {
+  padding: 16px 10px 18px; border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgb(157 140 255 / 22%), transparent 65%),
+    linear-gradient(90deg, var(--bt-red) 0 6px, transparent 6px calc(100% - 6px), var(--bt-blue) calc(100% - 6px)),
+    repeating-linear-gradient(0deg, var(--bt-tile-line) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, var(--bt-tile-line) 0 1px, transparent 1px 40px),
+    var(--bt-tile);
+  box-shadow: inset 0 0 0 2px var(--arc-c), 0 0 28px rgb(157 140 255 / 22%);
+}
+.calm-chat .arc .arc-play .arcm-arena .bt-field { box-shadow: inset 0 0 0 2px var(--arc-c); }
+.arc .arc-play .arcm-arena .bt-stage { min-height: 112px; }
+.arc .arc-play .arcm-arena .bt-name { font-size: 18px; }
+.arc .arc-play .arcm-arena .bt-owner { font-size: 14px; }
+.arc .arc-play .arcm-arena .bt-vs { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--arc-coin); color: var(--arc-ink); font-size: 15px; font-weight: 900; padding: 0; }
+.arc .arc-play .arcm-arena .bt-hp-bar { height: 10px; background: rgb(0 0 0 / 35%); }
+.arc .arc-play .arcm-arena .bt-hp-num, .arc .arc-play .arcm-arena .bt-round, .arc .arc-play .arcm-arena .bt-move-tip, .arc .arc-play .arcm-arena .bt-lines-cap { color: var(--arc-muted); }
+.arc .arc-play .arcm-arena .bt-side.won { border-color: var(--arc-coin); background: rgb(255 203 69 / 14%); }
+.arc .arc-play .arcm-arena .bt-lines, .arc .arc-play .arcm-arena .bt-wait { background: var(--arc-surface); }
+.arc .arc-play .arcm-arena .bt-pop { background: var(--arc-surface-2); }
+.arc .arc-play .arcm-arena .bt-moves { gap: 10px; }
+.arc .arc-play .arcm-arena .bt-move { min-height: 68px; padding: 10px 14px; border-radius: 16px; border: 0; background: var(--arc-surface-2); color: var(--arc-text); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .arcm-arena .bt-move:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .arcm-arena .bt-move.is-pending { background: rgb(255 90 168 / 16%); box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .arcm-arena .bt-move-name { font-size: 16px; }
+.arc .arc-play .arcm-arena .bt-move-name .icon { color: var(--arc-a); }
+.arc .arc-play .arcm-arena .bt-move.k-guard .bt-move-name .icon, .arc .arc-play .arcm-arena .bt-move.k-dodge .bt-move-name .icon { color: var(--bt-blue); }
+.arc .arc-play .arcm-arena .bt-move.k-heal .bt-move-name .icon { color: var(--bt-ok); }
+
+/* Cat Cup (and every tournament): the bracket right on the card. */
+.arc .arc-play .tn-actions:empty { display: none; }
+.arc .arc-play .arcm-bracket { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -4px; padding: 4px 4px 10px; }
+.arc .arc-play .arcm-bracket .tn-rounds { grid-template-columns: repeat(var(--rounds, 3), minmax(156px, 1fr)); align-items: stretch; gap: 18px; }
+.arc .arc-play .arcm-bracket .tn-round { display: flex; flex-direction: column; }
+.arc .arc-play .arcm-bracket .tn-round h3 { color: var(--arc-b); }
+.arc .arc-play .arcm-bracket .tn-matches { flex: 1; justify-content: space-around; gap: 12px; }
+.arc .arc-play .arcm-bracket .tn-match { position: relative; overflow: visible; border: 0; border-radius: 14px; background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .arcm-bracket .tn-round:not(:last-child) .tn-match::after { content: ''; position: absolute; left: 100%; top: 50%; width: 18px; border-top: 2px solid var(--arc-line); }
+.arc .arc-play .arcm-bracket .tn-match.live { box-shadow: inset 0 0 0 2px var(--arc-a), 0 0 16px rgb(255 90 168 / 25%); }
+.calm-chat .arc .arc-play .arcm-bracket .tn-match.live { box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .arcm-bracket .tn-slot { min-height: 30px; padding: 8px 12px; }
+.arc .arc-play .arcm-bracket .tn-slot + .tn-slot { border-top-color: var(--arc-line); }
+.arc .arc-play .arcm-bracket .tn-slot.won { color: var(--arc-coin); }
+.arc .arc-play .arcm-bracket .tn-slot.lost { opacity: 0.6; }
+.arc .arc-play .arcm-bracket .tn-slot.me { background: rgb(63 227 210 / 12%); }
+.arc .arc-play .arcm-bracket .tn-seed { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; background: var(--arc-surface-2); color: var(--arc-muted); font-size: 12px; font-weight: 800; }
+.arc .arc-play .arcm-bracket .tn-note { padding: 0 12px 6px; color: var(--arc-muted); }
+.arc .arc-play .arcm-bracket .tn-note:empty { display: none; }
+
+/* Pet games: the launcher tiles on the Pets shelf (the games keep their own look). */
+.arc .arc-tile.arc-petgame { position: relative; align-items: center; justify-content: flex-start; text-align: center; min-height: 128px; padding: 12px 8px 10px; background: linear-gradient(180deg, #2a2350, var(--arc-surface)); }
+.arc .arc-tile.arc-petgame .arc-tile-art { width: 76px; height: 58px; border-radius: 14px; background: #f6f1e3; box-shadow: inset 0 0 0 2px rgb(0 0 0 / 8%); }
+.arc .arc-tile.arc-petgame b { font-size: 14px; }
+.arc .arc-petgame-go { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; padding: 3px 10px; border-radius: 999px; background: rgb(255 203 69 / 16%); color: var(--arc-coin); font-size: 12.5px; font-weight: 800; }
+@media (hover: hover) { .arc .arc-tile.arc-petgame:not(:disabled):hover .arc-petgame-go { background: var(--arc-coin); color: var(--arc-ink); } }
+
+/* ================= Solo games: the race cards and results (the games keep their own screens) ================= */
+.arc .arc-play .arcm-solo .race-rows { gap: 8px; }
+.arc .arc-play .arcm-solo .race-row { min-height: 54px; padding: 8px 14px; border-radius: 16px; background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line); font-size: 15px; }
+.arc .arc-play .arcm-solo .race-row.won { background: rgb(255 203 69 / 12%); box-shadow: inset 0 0 0 2px var(--arc-coin); }
+.arc .arc-play .arcm-solo .race-row .mono { color: var(--arc-text); font-size: 14px; }
+.arc .arc-play .arcm-solo > .small.muted, .arc .arc-play .arcm-solo .muted { color: var(--arc-muted); }
+.arc .arc-play .arcm-solo .arc-wait { flex-wrap: wrap; gap: 10px; }
+.arc .arc-play .arcm-solo .arc-wait > .btn.primary { min-height: 56px; min-width: 160px; justify-content: center; font-size: 18px; border-radius: 16px; }
+.arc .arc-play .fun-share { gap: 12px; padding: 16px; border-radius: 20px; background: var(--arc-surface); box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .fun-share-line { font-size: 20px; }
+.arc .arc-play .fun-share .muted { color: var(--arc-muted); }

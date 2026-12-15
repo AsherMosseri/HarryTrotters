@@ -5,6 +5,7 @@ import { Icon } from '../shell/icons.jsx';
 import { Amt } from './Casino.jsx';
 import { BetPill, Invite } from './Arcade.jsx';
 import '../petBattle.css';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // A pet battle's card in #arcade (3.3). Two pets on a little practice field
 // (red alliance on the left, blue on the right), their health bars, and the
@@ -54,6 +55,8 @@ function pops(entry, k) {
 }
 
 export function PetBattleCard({ g, me, act, Name, now, mv }) {
+  // In the Arcade the pets stand bigger in an arena (play.css).
+  const arcade = useArcade();
   const player = me === g.a || me === g.b;
   const myKey = me === g.a ? 'pa' : 'pb';
   const log = g.log || [];
@@ -99,7 +102,7 @@ export function PetBattleCard({ g, me, act, Name, now, mv }) {
           <Name name={owner} />
         </span>
         <span className="bt-stage">
-          <BattlePet owner={owner} side={side} size={68} mood={side.hp <= 0 || low ? 'sad' : 'happy'} />
+          <BattlePet owner={owner} side={side} size={arcade ? 104 : 68} mood={side.hp <= 0 || low ? 'sad' : 'happy'} />
           {animate && (
             <span className="bt-pops" aria-hidden="true">
               {pops(last, k).map((p, i) => (
@@ -170,7 +173,7 @@ export function PetBattleCard({ g, me, act, Name, now, mv }) {
   const lines = last ? roundLines(last, g.pa, g.pb) : [];
   const left = (g.roundEnds || 0) - now;
   return (
-    <div className="arc-battle">
+    <div className={`arc-battle${arcade ? ' arcm-arena' : ''}`}>
       <div className="bt-top">
         <span className="cz-label">
           <Icon name="bolt" size={13} /> Pet battle
