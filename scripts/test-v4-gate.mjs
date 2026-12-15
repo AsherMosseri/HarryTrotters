@@ -316,5 +316,26 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(CHANGELOG.filter((v) => v.version !== '4.0.0').some((v) => /\bFeedback\b/.test(JSON.stringify(v))), false, 'no public release mentions Feedback');
 }
 
+// ---------- the Arcade (4.0) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const A = await import('../functions/shared/arcadeHome.js');
+  eq(v4Message({ id: 'share-result-c1-u1', cmd: { name: 'share', key: 'result-c1' }, four: true }, 'Mia Chen'), true, 'a share card is a 4.0 message');
+  eq(A.arcadeRoute('chat:arcade', false), null, 'before: #arcade links stay #arcade');
+  const v4 = CHANGELOG.find((v) => v.version === '4.0.0');
+  const step = (v4?.tour || []).find((t) => t.id === 'arcade');
+  eq([step?.view, step?.target], ['arcade', 'arcade-home'], 'the 4.0.0 tour has The Arcade');
+  eq((v4?.tour || []).some((t) => ['chat:arcade', 'games'].includes(t.view)), false, 'no 4.0.0 step points at #arcade or the old games page');
+  eq(CHANGELOG.filter((v) => v.version !== '4.0.0').some((v) => /The Arcade|Lounge/.test(JSON.stringify(v.tour || []))), false, 'only 4.0.0 tours the Arcade');
+  const idx = read('functions/index.js');
+  eq(/export const \{ arcadeShare \} = arcadeShareFunctions\(/.test(idx), true, 'server: the share function is there');
+  eq(/arcadeShareFunctions\(\{[^}]*v4For/.test(idx), true, 'server: it gets the 4.0 check');
+  const rules = read('firestore.rules');
+  eq(/'share'/.test(rules), true, 'rules: share cards are the server’s');
+  eq(/share-/.test(rules), true, 'rules: share- ids are the server’s');
+  eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

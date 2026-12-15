@@ -885,7 +885,8 @@ service cloud.firestore {
       function dmPeople() { return get(/databases/$(database)/documents/dms/$(dmId)).data.people; }
       match /messages/{msgId} {
         allow read: if isMember() && (isManager() || inPeople(dmPeople()));
-        allow create: if isMember() && !featureOff('dms') && validMessage() && inPeople(dmPeople()) && !appCoinCard(request.resource.data);
+        allow create: if isMember() && !featureOff('dms') && validMessage() && inPeople(dmPeople()) && !appCoinCard(request.resource.data)
+          && !msgId.matches('^share-.*');
         allow update: if isMember() && !featureOff('dms') && changeAllowed() && (isManager() || (inPeople(dmPeople())
           && (isAuthor() || sharedChange()) && keepsCmd()))
           && keepsCoinCard() && keepsServerCard();

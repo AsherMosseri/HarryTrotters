@@ -173,5 +173,27 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/const flowId = !flow \? null/.test(ws), true, 'Workspace: no "Step N of M" outside the flow');
 }
 
+// The Arcade (4.0): without it #arcade stays exactly as it is.
+{
+  const { readFileSync } = await import('node:fs');
+  const A = await import('../functions/shared/arcadeHome.js');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const ws = read('src/components/Workspace.jsx');
+  const card = A.shareMessage({ card: { kind: 'result', game: 'slots', line: 'Asher won 240 on Slots' }, key: 'result-x', me: OWNER, at: 1 });
+  eq(v4Message({ id: 'share-result-x-u1', ...card }, ME), true, 'a shared win: hidden without 4.0');
+  eq(v4Message({ id: 'share-result-x-u1', ...card, four: false }, ME), true, 'hidden by its card too, whatever four says');
+  eq(['games', 'chat:arcade', 'view:games', 'arcade:lounge', 'arcade:play/chess'].map((t) => A.arcadeRoute(t, false)), [null, null, null, null, null], 'old links go where they always went without 4.0');
+  eq(/const arcadeOn = four && /.test(ws), true, 'Workspace: the Arcade is on only with 4.0');
+  eq(/const V4_TABS = \[[^\]]*'arcade'/.test(ws), true, 'Workspace: the Arcade tab is a 4.0 tab');
+  eq(/const r = arcadeOn \? arcadeRoute\(target, true\) : null;/.test(ws), true, 'Workspace: links (notifications, games, #arcade) go to the Arcade only when it’s on');
+  eq(/arcadeOn\s*\?\s*onOpenGames\(/.test(ws), true, 'Workspace: /games opens the Arcade only when it’s on');
+  eq(/onArcade=\{arcadeOn \? openArcade : null\}/.test(ws), true, 'Workspace: chat hands commands to the Arcade only when it’s on');
+  eq((ws.match(/arcade=\{arcadeOn \? \{/g) || []).length >= 2, true, 'Workspace: the Arcade row and sidebar entry only when it’s on');
+  const composer = read('src/components/chat/Composer.jsx');
+  eq(/const toArc = parsed && onArcade \? arcadeCommand\(/.test(composer), true, 'Composer: game commands post as before without the Arcade');
+  const share = read('functions/arcadeShare.js');
+  eq(/if \(!\(await v4For\(who\.me\)\)\) return note\(SOON\)/.test(share), true, 'server: sharing says Coming soon without 4.0');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
