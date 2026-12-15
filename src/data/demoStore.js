@@ -37,11 +37,12 @@ import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/share
 import { doneTodayText, milestoneShout, taskUsageEvents } from '../../functions/shared/tasks.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
-import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, adPrizeOff, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, betTooBig, bigWinLine, stakeOf, breakdown, capWin, cappedText, ceilingNote, ceilingRoom, coinRules, coinSettings, earnBalance, adPrizeOff, giftEntry, overCeiling, scaleId, scaledPay, sumCoins, groupGiftEntries, prizeEntry, teamDay, teamMidnight, teamWeek, weeklyFromDocs } from '../../functions/shared/coins.js';
 import { SOON, V4_GAMES } from '../../functions/shared/v4.js';
 import * as jackpotLib from '../../functions/shared/jackpot.js';
 import { BOT, groupLabel, resolveTargets } from '../../functions/shared/groups.js';
 import * as fun from '../../functions/shared/funGames.js';
+import * as arcadeHome from '../../functions/shared/arcadeHome.js';
 import * as mines from '../../functions/shared/minesweeper.js';
 const MINE_LEVELS = mines.LEVELS;
 import { attemptSeed, newSeed, secureRandom } from '../../functions/shared/rng.js';
@@ -3740,7 +3741,7 @@ export const demoStore = {
       if (game === 'chess' && g.b !== arcade.BOT) chessDriver.drive({ conv, msgId: m.id, opp: g.b, ctx: { balanceOf, roster, subteamsOf } });
       if (arcade.BOARD_GAMES.includes(game) && g.b !== arcade.BOT) boardDriver.drive({ conv, msgId: m.id, opp: g.b, game, ctx: { balanceOf, roster, subteamsOf } });
       if (game === 'empire') empireDriver.drive({ conv, msgId: m.id, human: me, ctx: { balanceOf, roster, subteamsOf } });
-      return done({ ok: true, serverNow: now });
+      return done({ ok: true, serverNow: now, id: m.id });
     }
 
     if (game === 'lottery') {
@@ -3810,12 +3811,13 @@ export const demoStore = {
         const loud = demoBigWin(me, LABEL[game], bet, net, mine, now, state.controls?.off);
         setBank(me, casino.bankAfter(mine, me, net, { ...result(net, game, capped), card: `${conv}/${m.id}` }, loud.extra, now));
         if (loud.msg) state.chat = { ...state.chat, arcade: [...(state.chat.arcade || []), loud.msg] };
+        return done({ ok: true, serverNow: now, id: m.id });
       } else {
         const m = post({ game: g, status, bet });
         setBank(me, casino.bankAfter(mine, me, -bet, casino.holdEntry(ICON[game], LABEL[game], bet, m.id), {}, now));
         state.gameSecrets = { ...(state.gameSecrets || {}), [m.id]: r.secret };
+        return done({ ok: true, serverNow: now, id: m.id });
       }
-      return done({ ok: true, serverNow: now });
     }
     if (game === 'rob') {
       const target = words.join(' ').replace(/^@/, '').toLowerCase();
@@ -3856,7 +3858,7 @@ export const demoStore = {
         },
         [them],
       );
-      return done({ ok: true });
+      return done({ ok: true, id: state.chat[conv].at(-1).id });
     }
     const r =
       game === 'daily'
@@ -3889,15 +3891,15 @@ export const demoStore = {
       // Like the server: an award within the 20-a-day game limit; the bank keeps the streak.
       const paid = demoAward({ person: me, amount: r.amount, source: 'game', label, key: `cmd-daily-${personId(me)}-${teamDay(now)}` }, now);
       setBank(me, casino.bankAfter(mine, me, 0, null, r.bank, now));
-      post({ ...r.card, amount: paid, ...(paid < r.amount && { limit: AWARD_CAPS.game }) });
-      return done({ ok: true });
+      const m = post({ ...r.card, amount: paid, ...(paid < r.amount && { limit: AWARD_CAPS.game }) });
+      return done({ ok: true, id: m.id });
     }
     setBank(
       me,
       casino.bankAfter(mine, me, r.amount, r.amount ? { icon: { daily: '📅', work: '🛠️', beg: '🥺' }[game], label } : null, r.bank, now),
     );
-    post(r.card);
-    return done({ ok: true });
+    const m = post(r.card);
+    return done({ ok: true, id: m.id });
   },
   subscribeBank(cb) {
     return listen(() => cb({ ...(state.bank || {}) }));
@@ -4567,6 +4569,69 @@ export const demoStore = {
       return { ok: true };
     }
     return note('Unknown action.');
+  },
+  // The Arcade's Share (4.0), like functions/arcadeShare.js: the thing is
+  // read here and checked (shared/arcadeHome.js shareFrom), one card per
+  // thing per place (its id comes from the thing and the sharer), no coins.
+  async arcadeShare(req, actor) {
+    await demoLag();
+    const note = (title, body = '') => ({ note: { title, body } });
+    const me = actor.name;
+    if (!demoV4For(me)) return note(SOON);
+    const body = req || {};
+    const conv = body.conv == null || body.conv === '' ? arcadeHome.ARCADE_CONV : body.conv;
+    const place = arcadeHome.sharePlace(conv);
+    if (!place) return note('Where?');
+    const kind = String(body.kind || '');
+    let src;
+    if (kind === 'result' || kind === 'invite' || kind === 'tourney') {
+      const m = arcadeList().find((x) => x.id === body.id);
+      if (!m) return note('That game is gone.');
+      src = { m };
+    } else if (kind === 'fun') {
+      const s = (state.funGames || {})[body.id];
+      if (!s) return note('That game is gone.');
+      src = { id: body.id, s, line: s.result ? fun.resultLine(s.game, s.mode, s.result) : '' };
+    } else if (kind === 'pet') {
+      const doc = (state.petGames || []).find((d) => d.person === me);
+      src = { best: arcadeHome.petBestOf(doc, String(body.game || ''), String(body.mode || 'normal')) };
+    } else if (kind === 'week') {
+      const mon = teamWeek(Date.now());
+      const docs = Object.entries(state.bank || {}).map(([name, b]) => ({ ...b, name }));
+      src = { week: { mon, rows: weeklyFromDocs(docs, mon) } };
+    } else return note('What do you want to share?');
+    const r = arcadeHome.shareFrom(kind, src, me);
+    if (r.error) return note(r.error);
+    // Where: like the server's placeCheck.
+    const ctl = state.controls || {};
+    const owner = me === REQUESTS_TO;
+    if (place.dm) {
+      if (!owner && (ctl.off || []).includes('dms')) return note('Not here.', 'Direct messages are off right now.');
+      const dm = (state.dms || []).find((d) => d.id === place.dm);
+      if (!dm?.people?.includes(me)) return note('Not here.');
+    } else {
+      if (!owner && (ctl.channelsOff || []).includes(conv)) return note('Not here.', 'This channel is off right now.');
+      const priv = (state.privateChannels || []).find((c) => c.id === conv);
+      if (priv) {
+        if (!(priv.members || []).includes(me)) return note('Not here.');
+      } else if (conv === 'team-management' && !actor.admin) return note('Not here.');
+      else if (!chan.DEFAULT_CHANNEL_IDS.includes(conv) && !(state.channels || []).some((c) => c.id === conv && !c.deleted)) return note('Not here.', 'That channel isn’t there.');
+    }
+    const id = arcadeHome.shareMsgId(r.key, personId(me));
+    const list = (state.chat || {})[conv] || [];
+    const had = list.find((x) => x.id === id);
+    if (had) return had.cmd?.name === arcadeHome.SHARE && had.cmd.key === r.key ? { ok: true, already: true, id, conv } : note('That didn’t go through.', 'Try again in a moment.');
+    const at = Date.now();
+    const msg = { id, ...arcadeHome.shareMessage({ card: r.card, key: r.key, me, uid: actor.uid, at, note: body.note }) };
+    state.chat = { ...(state.chat || {}), [conv]: [...list, msg] };
+    if (place.dm) state.dms = state.dms.map((d) => (d.id === place.dm ? { ...d, lastAt: at, lastBy: me, lastText: msg.text.slice(0, 120) } : d));
+    commit();
+    return { ok: true, id, conv };
+  },
+  // The Arcade's games still going (Waiting on you, Live now), even ones
+  // older than the last messages the chat loads.
+  subscribeLiveGames(cb) {
+    return listen(() => cb(arcadeList().filter((m) => ['open', 'placing', 'playing', 'signup'].includes(m.cmd?.status))));
   },
   async submitTournamentScore({ id, moves, session }, actor) {
     const s = (state.funGames || {})[session];

@@ -88,6 +88,7 @@ import { buddyFunctions } from './buddy.js';
 import { nameFunctions } from './names.js';
 import { buddyBlocks, lockNote } from './shared/buddy.js';
 import { moveArcadeFunctions } from './moveArcade.js';
+import { arcadeShareFunctions } from './arcadeShare.js';
 import { apiFunction } from './api.js';
 import { checklistFunctions } from './checklists.js';
 import { wishlistFunctions } from './wishlist.js';
@@ -353,11 +354,10 @@ export const onDmMessage = onDocumentCreated('dms/{dmId}/messages/{messageId}', 
   const title = group
     ? `${first(sender)} in ${dm.name || dm.people.map(rename).map(first).join(', ')}`
     : `${first(sender)} sent you a message`;
-  await notify(
-    [...new Set(dm.people.map(rename))]
-      .filter((to) => to && to !== sender && level(to, conv, 'all') !== 'none')
-      .map((to) => ({ to, type: 'dm', title, body: messagePreview(m), open: `chat:${conv}`, by: sender, tag: conv })),
-  );
+  const to = [...new Set(dm.people.map(rename))].filter((n) => n && n !== sender && level(n, conv, 'all') !== 'none');
+  // A post that came with 4.0 (an Arcade share card) isn't shown without it, so nobody is told about it.
+  const told = m.four === true ? (await Promise.all(to.map(async (n) => ((await v4For(n)) ? n : '')))).filter(Boolean) : to;
+  await notify(told.map((n) => ({ to: n, type: 'dm', title, body: messagePreview(m), open: `chat:${conv}`, by: sender, tag: conv })));
 });
 
 // Feature requests go to REQUESTS_TO. The person who asked hears back when
@@ -2292,7 +2292,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       tx.set(db.doc(`gameSecrets/${msgRef.id}`), secretWith(r.secret, conv, now, [me, ...playersOf(r.pub)]));
       const { status, ...g } = withCapped(r.pub, capped);
       post(tx, { game: g, status, bet: g.bet || 0 }, r.mentions);
-      return { ok: true, serverNow: now };
+      return { ok: true, serverNow: now, id: msgRef.id };
     }
 
     if (isCasino) {
@@ -2329,7 +2329,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
         tx.set(db.doc(`gameSecrets/${msgRef.id}`), secretWith(r.secret, conv, now, [me]));
         post(tx, { game: game2, status, bet });
       }
-      return { ok: true, serverNow: now };
+      return { ok: true, serverNow: now, id: msgRef.id };
     }
 
     // Economy. The cooldowns and /daily count the old names' bank docs too.
@@ -2378,7 +2378,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
         },
         [them],
       );
-      return { ok: true };
+      return { ok: true, id: msgRef.id };
     }
     const r =
       game === 'daily'
@@ -2414,14 +2414,14 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       a.write(tx);
       tx.set(bankRef(me), casino.bankAfter(myBank, me, 0, null, r.bank, now));
       post(tx, { ...r.card, amount: a.pay, ...(a.pay < r.amount && { limit: AWARD_CAPS.game }) });
-      return { ok: true };
+      return { ok: true, id: msgRef.id };
     }
     tx.set(
       bankRef(me),
       casino.bankAfter(myBank, me, r.amount, r.amount ? { icon: { daily: '📅', work: '🛠️', beg: '🥺' }[game], label } : null, r.bank, now),
     );
     post(tx, r.card);
-    return { ok: true };
+    return { ok: true, id: msgRef.id };
   });
 }));
 
@@ -3495,6 +3495,10 @@ export const { channelRequest, channelRenames } = channelFunctions({ db, renamer
 // overdue-loan lock). Groups (/request @Programming 5) too.
 // 3.2, once: past coin and game cards from other channels into #arcade (the owner only).
 export const { moveToArcade } = moveArcadeFunctions({ db, owner: REQUESTS_TO, renamer });
+
+// The Arcade's Share (4.0, functions/arcadeShare.js): a checked card about a
+// win, an invite, a tournament or a best, posted once per thing per place.
+export const { arcadeShare } = arcadeShareFunctions({ db, renamer, personId, v4For });
 
 export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   db,

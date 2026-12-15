@@ -777,7 +777,7 @@ service cloud.firestore {
         ['slots', 'dice', 'coinflip', 'roulette', 'blackjack', 'crash', 'mines', 'highlow', 'lottery', 'jackpot', 'daily', 'work', 'beg', 'rob',
          'rps', 'tictactoe', 'connect4', 'duel', 'challenge', 'trivia', 'hangman', 'typerace', 'heist', 'labday', 'recap',
          'battleship', 'tetris', 'minesweep', 'funeral', 'battle', 'chess',
-         'checkers', 'reversi', 'dots', 'mancala', 'fiveinrow', 'backgammon', 'morris', 'empire', 'tourney']
+         'checkers', 'reversi', 'dots', 'mancala', 'fiveinrow', 'backgammon', 'morris', 'empire', 'tourney', 'share']
         || (m.cmd.get('name', '') == 'request' && m.cmd.get('kind', '') != 'idea'));
     }
     // Coins and games only in #arcade (3.2): the coin cards the app posts
@@ -846,11 +846,12 @@ service cloud.firestore {
     // leaves a placeholder); managers can change or remove any message.
     // doneday-… and msdone-… are Trotbot's finished-work posts (functions/
     // doneposts.js), written once under that id; nobody else takes the id.
+    // share-… too: the Arcade's share cards (functions/arcadeShare.js).
     match /channels/{channelId}/messages/{msgId} {
       allow read: if isMember() && canReadIn(channelId);
       allow create: if isMember() && validMessage() && (channelId != 'announcements' || isManager()) && !channelOff(channelId) && canPostIn(channelId)
         && (channelId == 'arcade' || !appCoinCard(request.resource.data))
-        && !msgId.matches('^(doneday|msdone)-.*');
+        && !msgId.matches('^(doneday|msdone|share)-.*');
       allow update: if isMember() && !channelOff(channelId) && changeAllowed()
         && (isManager() || (canPostIn(channelId) && (isAuthor() || sharedChange()) && keepsCmd()))
         && keepsCoinCard() && keepsServerCard();

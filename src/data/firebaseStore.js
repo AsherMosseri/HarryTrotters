@@ -1794,6 +1794,18 @@ export const firebaseStore = {
   async play(req) {
     return (await callable('play')(req)).data;
   },
+  // The Arcade's Share (4.0, functions/arcadeShare.js): { kind, id, conv, note?, game?, mode? }
+  // → { ok, id, conv, already? } or { note }.
+  async arcadeShare(req) {
+    return (await callable('arcadeShare')(req)).data;
+  },
+  // The Arcade's games that are still going (open, being placed or played),
+  // however far back in #arcade they are: a game waiting on you never drops
+  // out of the Arcade's lists because the channel got busy.
+  subscribeLiveGames(cb, onError) {
+    const q = query(convCol('arcade'), where('cmd.status', 'in', ['open', 'placing', 'playing', 'signup']), limit(60));
+    return onSnapshot(q, (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
   // Casino reports (functions/disputes.js): report a result, and the owner's
   // (Asher's) refund / dismiss. The owner sees every report, anyone else
   // (other team managers too) their own. dispute(req) and disputeDecide(req)
