@@ -10,6 +10,19 @@
 // isOwner: they're the owner (REQUESTS_TO), signed in as himself.
 export const has4 = (controls, isOwner) => controls?.v4Live === true || !!isOwner;
 
+// 4.0 launches by itself on Monday, January 4, 2027 at 7:45 AM New York time
+// (functions/launch.js), the same as the owner's Launch 4.0 without a new
+// coin season. Not if it's on already, and not if it was launched before
+// (v4LiveAt): turned back off after a launch, it stays off. at: 12:45 UTC
+// (New York is UTC-5 in January). cron: every 5 minutes, 7 AM to midnight,
+// January 4 to 10, so a missed run tries again; `at` keeps it from going early.
+export const V4_LAUNCH = { at: Date.UTC(2027, 0, 4, 12, 45), cron: '*/5 7-23 4-10 1 *', text: 'Monday, January 4 at 7:45 AM' };
+const WEEK = 7 * 86400000;
+export const autoLaunchDue = (controls, now) =>
+  now >= V4_LAUNCH.at && now < V4_LAUNCH.at + WEEK && controls?.v4Live !== true && !(Number(controls?.v4LiveAt) > 0);
+// Will it still launch by itself (for Controls)?
+export const autoLaunchAhead = (controls, now) => now < V4_LAUNCH.at + WEEK && controls?.v4Live !== true && !(Number(controls?.v4LiveAt) > 0);
+
 // The game commands that came with 4.0 (3.15): the seven board games
 // (shared/boards.js BOARD_GAMES) and Parts Empire. Nobody without 4.0 can
 // start, accept or join one; moves in a game already going still work.

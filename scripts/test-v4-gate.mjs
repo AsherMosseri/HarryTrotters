@@ -18,7 +18,8 @@ import * as L from '../functions/shared/loans.js';
 import { askMove, startAsk, startGroupAsk } from '../functions/shared/coinRequests.js';
 import { careAfter, petEdit, speciesFor, PET_ITEMS, SPECIES } from '../functions/shared/pets.js';
 import { BOARD_GAMES } from '../functions/shared/boards.js';
-import { SOON, V4_COMMANDS, V4_GAMES, has4, v4Message, weekCounts } from '../functions/shared/v4.js';
+import { SOON, V4_COMMANDS, V4_GAMES, V4_LAUNCH, autoLaunchAhead, autoLaunchDue, has4, v4Message, weekCounts } from '../functions/shared/v4.js';
+import { launchFunctions } from '../functions/launch.js';
 import { v4Functions } from '../functions/v4.js';
 import { CHANGELOG } from '../src/changelog.js';
 import { cmpVersion, isNewer, mergeLog, newSince, publicLog, topVersion, visibleLog } from '../src/versionGate.js';
@@ -171,6 +172,35 @@ eq(weekCounts({ live: true, at: 0 }, mon), true, 'live with no launch time: coun
   eq((await v4.rulesFor('Mia Chen')).max, 1e6, 'rulesFor after launch: a million');
   eq((await v4.state()).liveAt, 5, 'state has the launch time');
   eq(reads <= 3, true, 'reads are cached');
+}
+
+// 4.0 launches by itself: Monday, January 4, 2027 at 7:45 AM New York time.
+{
+  const at = V4_LAUNCH.at;
+  const ny = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at);
+  eq(ny, 'Monday, January 4, 2027 at 7:45 AM', 'the launch time is 7:45 AM in New York on Jan 4');
+  eq(autoLaunchDue({}, at - 60000), false, 'not a minute early');
+  eq(autoLaunchDue({}, at), true, 'at 7:45 it launches');
+  eq(autoLaunchDue({ v4Live: true, v4LiveAt: at - 9e6 }, at), false, 'already launched by hand: nothing');
+  eq(autoLaunchDue({ v4Live: false, v4LiveAt: at + 1000 }, at + 2000), false, 'launched, then turned back off: stays off');
+  eq(autoLaunchDue({}, at + 8 * 86400000), false, 'never after the week it was for');
+  eq(autoLaunchAhead({}, at - 86400000), true, 'Controls says it’s coming');
+  eq(autoLaunchAhead({ v4Live: true, v4LiveAt: 1 }, at - 86400000), false, 'not once it’s on');
+  // The scheduled run: one transaction, launched once.
+  let doc = { off: ['x'] };
+  let writes = 0;
+  const ref = {};
+  const db = {
+    doc: () => ref,
+    runTransaction: async (fn) => fn({ get: async () => ({ data: () => doc }), set: (_r, d) => ((writes += 1), (doc = { ...doc, ...d })) }),
+  };
+  let cleared = 0;
+  const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', clear: () => (cleared += 1) });
+  eq((await runLaunch(at - 1000)).skipped, true, 'a run before 7:45 does nothing');
+  eq((await runLaunch(at + 5000)).launched, true, 'the first run after 7:45 launches it');
+  eq([doc.v4Live, doc.v4LiveAt, doc.off], [true, at + 5000, ['x']], 'it writes what Launch 4.0 writes and keeps the rest');
+  eq((await runLaunch(at + 300000)).skipped, true, 'the next run finds it on');
+  eq([writes, cleared], [1, 1], 'one write in all');
 }
 
 // ---------- the version log ----------
