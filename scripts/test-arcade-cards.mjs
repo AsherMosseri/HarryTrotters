@@ -108,6 +108,14 @@ try {
     ok(/em-view/.test(inside('empire')), 'Parts Empire: the full board view');
     ok(/arcm-turn/.test(inside('connect4')) && /arcm-turn/.test(inside('tictactoe')), 'connect four and tic-tac-toe: the turn banner');
     ok(/in-view/.test(inside('connect4')), 'connect four: the big grid');
+    // Party games
+    ok(/arcm-hands/.test(inside('rps')) && /arcm-reveal/.test(inside('rps')), 'rock paper scissors: big hands and the reveal');
+    ok(/arcm-quiz/.test(inside('trivia')), 'trivia: the quiz-show card');
+    ok(/arcm-keys/.test(inside('hangman')), 'hangman: the letter keyboard');
+    ok(/arcm-lanes/.test(inside('typerace')), 'type race: the race lanes');
+    ok(/arcm-seats/.test(inside('heist')) && /arcm-vault/.test(inside('heist')), 'heist: the crew seats and the vault');
+    ok(/arcm-vault open/.test(inside('heist')), 'heist: the vault opens when the crew gets away');
+    ok(/arcm-split/.test(inside('challenge')), 'challenge: the split-screen versus card');
   }
   // Only the Arcade's game screen turns the Arcade look on.
   const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');

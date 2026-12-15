@@ -413,3 +413,142 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
   .arc .arc-play .em-view:has(> .em-board) > .em-players li { flex: none; }
   .arc .arc-play .em-view:has(> .em-board) > .em-board { grid-column: 1; grid-row: 1 / -1; max-width: none; align-self: start; }
 }
+
+/* ================= Party games ================= */
+.arc .arc-play :is(.arc-rps, .arc-duel, .arc-trivia, .arc-hang, .arc-race, .arc-heist, .arc-challenge) { gap: 14px; }
+.arc .arc-play .arc-result { font-size: 18px; font-weight: 800; }
+
+/* Rock paper scissors: big hands. */
+.arc .arc-play .arcm-hands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.arc .arc-play .arcm-hands .btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 128px; height: auto; padding: 12px 6px;
+  border-radius: 20px; border: 0; background: var(--arc-surface-2); color: var(--arc-text); font-size: 16px; font-weight: 800;
+  box-shadow: inset 0 0 0 2px var(--arc-line);
+}
+.arc .arc-play .arcm-hands .btn:nth-child(1) { box-shadow: inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .arcm-hands .btn:nth-child(2) { box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .arcm-hands .btn:nth-child(3) { box-shadow: inset 0 0 0 2px var(--arc-c); }
+.arc .arc-play .arcm-hands .btn:hover { background: #31285c; }
+.arc .arc-play .arcm-hands .rps-emoji { font-size: 54px; line-height: 1; }
+.arc .arc-play .arcm-reveal { justify-content: center; gap: 22px; font-size: 76px; padding: 16px 0; border-radius: 20px; background: var(--arc-surface); }
+.arc .arc-play .arcm-reveal > span.won { filter: drop-shadow(0 0 14px rgb(108 240 154 / 80%)); }
+.arc .arc-play .arcm-reveal > .muted { font-size: 18px; font-weight: 800; color: var(--arc-muted); }
+.arc .arc-play .arc-rps .arc-status { justify-content: center; gap: 18px; font-size: 16px; }
+
+/* Duel: a tall sky, then DRAW! across the whole screen. */
+.arc .arc-play .arcm-duel { min-height: clamp(180px, 34vh, 320px); padding: 18px 22px; border-radius: 22px; font-size: 64px; background: linear-gradient(180deg, #ffb35c, #c2410c 70%, #3b1d5e); color: #2a0d00; }
+.arc .arc-play .arcm-duel b { font-size: 30px; color: #fff; text-shadow: 0 2px 0 rgb(0 0 0 / 30%); }
+.arc .arc-play .arcm-duel.draw { background: linear-gradient(180deg, #ff5aa8, #b5135e); }
+.arc .arc-play .arcm-duel.draw b { font-size: 46px; }
+.arc .arc-play .arcm-shoot { min-height: 72px; font-size: 20px; border-radius: 18px; }
+.arcm-draw-screen {
+  position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  width: 100%; border: 0; margin: 0; padding: 24px; font: inherit; color: #fff; cursor: pointer;
+  background: radial-gradient(circle at 50% 45%, #ff5aa8, #a3124f 70%, #4a0a2a); -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.arcm-draw-screen b { font-size: clamp(72px, 22vw, 180px); font-weight: 900; letter-spacing: 0.04em; line-height: 1; text-shadow: 0 6px 0 rgb(0 0 0 / 25%); }
+.arcm-draw-screen span { font-size: 20px; font-weight: 800; }
+.arcm-draw-screen:focus-visible { outline: 4px solid #fff; outline-offset: -10px; }
+:root[data-anim~='move'] .arcm-draw-screen b { animation: arcm-draw 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+@keyframes arcm-draw { from { transform: scale(0.6); opacity: 0; } }
+
+/* Trivia: a quiz-show card. */
+.arc .arc-play .arcm-quiz { padding: 18px; border-radius: 24px; background: linear-gradient(180deg, #2d2266, #1a1440); box-shadow: inset 0 0 0 2px var(--arc-c), 0 0 30px rgb(157 140 255 / 20%); }
+.calm-chat .arc .arc-play .arcm-quiz { box-shadow: inset 0 0 0 2px var(--arc-c); }
+.arc .arc-play .arcm-quiz-sign { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--arc-b); }
+.arc .arc-play .arcm-quiz-sign b { padding: 4px 12px; border-radius: 999px; background: rgb(255 203 69 / 16%); color: var(--arc-coin); letter-spacing: 0; text-transform: none; font-size: 15px; }
+.arc .arc-play .arcm-quiz .trivia-q { font-size: clamp(20px, 4.6vw, 28px); line-height: 1.3; text-align: center; padding: 8px 4px; color: var(--arc-text); }
+.arc .arc-play .arcm-quiz .arc-timer { height: 10px; background: #120c2e; }
+.arc .arc-play .arcm-quiz .arc-timer span { background: linear-gradient(90deg, var(--arc-b), var(--arc-a)); }
+.arc .arc-play .arcm-quiz .trivia-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.arc .arc-play .arcm-quiz .trivia-choice {
+  display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 10px 14px; border-radius: 16px; border: 0; font-size: 16px; font-weight: 700;
+  background: #120c2e; color: var(--arc-text); box-shadow: inset 0 0 0 2px var(--arc-line);
+}
+.arc .arc-play .arcm-quiz .trivia-choice b { flex: none; display: grid; place-items: center; width: 34px; height: 34px; margin: 0; border-radius: 10px; color: var(--arc-ink); font-weight: 900; }
+.arc .arc-play .arcm-quiz .trivia-choice:nth-child(1) b { background: var(--arc-a); }
+.arc .arc-play .arcm-quiz .trivia-choice:nth-child(2) b { background: var(--arc-b); }
+.arc .arc-play .arcm-quiz .trivia-choice:nth-child(3) b { background: var(--arc-c); }
+.arc .arc-play .arcm-quiz .trivia-choice:nth-child(4) b { background: var(--arc-coin); }
+.arc .arc-play .arcm-quiz .trivia-choice:not(:disabled):hover { background: #231a52; }
+.arc .arc-play .arcm-quiz .trivia-choice.right { background: rgb(108 240 154 / 18%); box-shadow: inset 0 0 0 2px var(--arc-good); }
+.arc .arc-play .arcm-quiz .trivia-choice.wrong { background: rgb(255 138 138 / 14%); box-shadow: inset 0 0 0 2px var(--arc-bad); }
+.arc .arc-play .arcm-quiz .muted { color: var(--arc-muted); }
+@media (max-width: 420px) { .arc .arc-play .arcm-quiz .trivia-choices { grid-template-columns: 1fr; } .arc .arc-play .arcm-quiz .trivia-choice { min-height: 58px; } }
+
+/* Hangman: a letter keyboard. */
+.arc .arc-play .arc-hang .hang-svg { stroke: var(--arc-text); }
+.arc .arc-play .arc-hang .hang-letter { border-color: var(--arc-c); color: var(--arc-text); font-size: 24px; }
+.arc .arc-play .arcm-keys { display: flex; flex-direction: column; align-items: center; gap: 7px; max-width: none; width: 100%; }
+.arc .arc-play .arcm-keyrow { display: flex; justify-content: center; gap: 6px; width: 100%; }
+.arc .arc-play .arcm-keys .hang-key {
+  flex: 0 1 46px; min-width: 0; height: 52px; border-radius: 10px; border: 0; font-size: 18px;
+  background: var(--arc-surface-2); color: var(--arc-text); box-shadow: inset 0 -3px 0 rgb(0 0 0 / 35%), inset 0 0 0 1.5px var(--arc-line);
+}
+.arc .arc-play .arcm-keys .hang-key:not(:disabled):hover { box-shadow: inset 0 -3px 0 rgb(0 0 0 / 35%), inset 0 0 0 2px var(--arc-a); }
+.arc .arc-play .arcm-keys .hang-key.hit { background: #1d7a4b; color: #fff; }
+.arc .arc-play .arcm-keys .hang-key.miss { background: #15102f; color: #8a82b8; opacity: 1; }
+.arc .arc-play .arc-hang .hang-solve .input { min-height: 48px; }
+
+/* Type race: lanes. */
+.arc .arc-play .arc-race .race-count { font-size: 34px; text-align: center; color: var(--arc-a); }
+.arc .arc-play .arc-race .race-text { font-size: 18px; background: var(--arc-surface); color: var(--arc-muted); border: 0; box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .arc-race .race-text .ok { color: var(--arc-good); }
+.arc .arc-play .arc-race .race-text .bad { color: #ffd1d1; background: rgb(255 90 90 / 35%); }
+.arc .arc-play .arcm-lanes { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: 18px; background: #0f0b26; box-shadow: inset 0 0 0 1.5px var(--arc-line); }
+.arc .arc-play .arcm-lane { display: grid; grid-template-columns: minmax(64px, 7.5em) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; }
+.arc .arc-play .arcm-lane-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.arc .arc-play .arcm-lane-track {
+  position: relative; height: 34px; border-radius: 10px; background: repeating-linear-gradient(90deg, transparent 0 18px, rgb(189 182 227 / 18%) 18px 28px) center / 100% 2px no-repeat, #1c1640;
+  box-shadow: inset -4px 0 0 var(--arc-coin);
+}
+.arc .arc-play .arcm-lane-car { position: absolute; top: 50%; left: calc(var(--at) * (100% - 30px) + 2px); transform: translateY(-50%); display: grid; border-radius: 50%; box-shadow: 0 0 0 2px var(--arc-c); }
+.arc .arc-play .arcm-lane.you .arcm-lane-car { box-shadow: 0 0 0 2px var(--arc-a), 0 0 12px rgb(255 90 168 / 60%); }
+.arc .arc-play .arcm-lane.first .arcm-lane-car { box-shadow: 0 0 0 2px var(--arc-coin), 0 0 12px rgb(255 203 69 / 50%); }
+.calm-chat .arc .arc-play .arcm-lane-car { box-shadow: 0 0 0 2px var(--arc-c); }
+:root[data-anim~='move'] .arc .arc-play .arcm-lane-car { transition: left 0.25s ease-out; }
+.arc .arc-play .arcm-lane-end { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.arc .arc-play .arcm-lane-end .muted { color: var(--arc-muted); }
+
+/* Heist: the vault and the crew's seats. */
+.arc .arc-play .arcm-heist { display: grid; grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); align-items: center; gap: 18px; }
+.arc .arc-play .arcm-vault { position: relative; display: grid; place-items: center; aspect-ratio: 1; }
+.arc .arc-play .arcm-vault svg { width: 100%; height: 100%; }
+.arc .arc-play .arcm-vault .frame { fill: #2a2158; stroke: var(--arc-c); stroke-width: 3; }
+.arc .arc-play .arcm-vault .plate { fill: #3a2f7a; stroke: #0c0820; stroke-width: 3; }
+.arc .arc-play .arcm-vault .ring { fill: none; stroke: #9d8cff; stroke-width: 3; stroke-dasharray: 6 5; }
+.arc .arc-play .arcm-vault .spoke { stroke: #ddd6f7; stroke-width: 5; stroke-linecap: round; }
+.arc .arc-play .arcm-vault .hub { fill: var(--arc-coin); }
+.arc .arc-play .arcm-vault .bolt { fill: #ddd6f7; }
+.arc .arc-play .arcm-vault-k { position: absolute; padding: 3px 10px; border-radius: 999px; background: rgb(18 15 36 / 88%); color: var(--arc-coin); font-size: 20px; font-weight: 900; }
+.arc .arc-play .arcm-vault.open .frame { fill: #0d0a1f; stroke: var(--arc-coin); }
+.arc .arc-play .arcm-vault.open .door { transform: translateX(-34%) scaleX(0.55); transform-origin: 0 50%; opacity: 0.9; }
+.arc .arc-play .arcm-vault.open { background: radial-gradient(circle at 60% 50%, rgb(255 203 69 / 35%), transparent 60%); }
+.arc .arc-play .arcm-vault.shut .frame { stroke: var(--arc-bad); }
+.arc .arc-play .arcm-vault.shut .arcm-vault-k { color: var(--arc-bad); }
+:root[data-anim~='move'] .arc .arc-play .arcm-vault .door { transition: transform 0.6s cubic-bezier(0.3, 0.8, 0.3, 1); }
+:root[data-anim~='move'] .arc .arc-play .arcm-vault:not(.open):not(.shut) .ring { animation: arcm-dial 12s linear infinite; transform-origin: 60px 60px; }
+@keyframes arcm-dial { to { transform: rotate(360deg); } }
+.arc .arc-play .arcm-seats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.arc .arc-play .arcm-seats li { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 10px 4px; border-radius: 16px; background: var(--arc-surface); text-align: center; }
+.arc .arc-play .arcm-seats li.taken { box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arc .arc-play .arcm-seats li.taken > :last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 14px; }
+.arc .arc-play .arcm-seats li.empty { box-shadow: inset 0 0 0 1.5px var(--arc-line); background: transparent; }
+.arc .arc-play .arcm-seats li.empty .muted { color: var(--arc-muted); }
+.arc .arc-play .arcm-seat { width: 40px; height: 40px; border-radius: 50%; border: 2px dashed var(--arc-line); }
+.arc .arc-play .arc-heist .casino-buttons .btn { min-height: 52px; }
+@media (max-width: 520px) { .arc .arc-play .arcm-heist { grid-template-columns: 1fr; } .arc .arc-play .arcm-vault { width: min(160px, 50vw); justify-self: center; } }
+
+/* Challenge: a split-screen versus card. */
+.arc .arc-play .arcm-split { position: relative; padding: 0; gap: 0; overflow: hidden; border-radius: 22px; min-height: 200px; align-items: stretch; background: none; box-shadow: none; }
+.arc .arc-play .arcm-split .ch-side { justify-content: center; gap: 10px; padding: 22px 10px; border: 0; border-radius: 0; }
+.arc .arc-play .arcm-split .ch-side.a { background: linear-gradient(135deg, #5c1a4a, #2b1648); }
+.arc .arc-play .arcm-split .ch-side.b { background: linear-gradient(225deg, #11504f, #1b1a4a); }
+.arc .arc-play .arcm-split .ch-side .avatar { width: 64px !important; height: 64px !important; }
+.arc .arc-play .arcm-split .ch-name { font-size: 18px; }
+.arc .arc-play .arcm-split .ch-side.ch-won { box-shadow: inset 0 0 0 3px var(--arc-coin); }
+.arc .arc-play .arcm-split .ch-side.ch-lost { opacity: 0.7; }
+.arc .arc-play .arcm-split .ch-side { padding-bottom: 54px; }
+.arc .arc-play .arcm-split .ch-vs { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 0 40px; pointer-events: none; }
+.arc .arc-play .arcm-split .cz-vs-badge { width: 52px; height: 52px; font-size: 20px; }
+.arc .arc-play .arcm-split .ch-vs .cz-chip { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }

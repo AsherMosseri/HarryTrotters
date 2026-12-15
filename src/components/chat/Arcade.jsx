@@ -200,6 +200,7 @@ export function Result({ g, Name }) {
 // /challenge: the same coin flip or dice roll for the same bet, head to head.
 // The server rolls both when the other person accepts.
 function Challenge({ g, me, act, Name, now, mv }) {
+  const arcade = useArcade();
   const kind = KINDS[g.kind] || KINDS.coinflip;
   // The roll animates only if it happened while the card was on screen.
   const [wasLive] = useState(() => isLive(g.status));
@@ -226,7 +227,7 @@ function Challenge({ g, me, act, Name, now, mv }) {
   };
   return (
     <div className="arc-challenge">
-      <div className={`cz-table ch-table${clash ? ' clash' : ''}`}>
+      <div className={`cz-table ch-table${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
         {side(g.a, 0)}
         <span className="ch-vs">
           <span className="cz-vs-badge">vs</span>
@@ -264,11 +265,12 @@ function Rps({ g, me, act, Name, now }) {
   const canPick = isLive(g.status) && player && !picked;
   // Picks close TIMES.turn after the last one (the server settles it then).
   const closesAt = g.status === 'playing' ? (g.lastAt || 0) + TIMES.turn : 0;
+  const arcade = useArcade();
   return (
     <div className="arc-rps">
       <Versus g={g} Name={Name} />
       {g.status === 'done' && g.picks ? (
-        <div className="rps-reveal">
+        <div className={`rps-reveal${arcade ? ' arcm-reveal' : ''}`}>
           <span className={g.winner === g.a ? 'won' : ''}>{RPS[g.picks[g.a]]}</span>
           <span className="muted">vs</span>
           <span className={g.winner === g.b ? 'won' : ''}>{RPS[g.picks[g.b]]}</span>
@@ -285,7 +287,7 @@ function Rps({ g, me, act, Name, now }) {
         )
       )}
       {canPick && (
-        <div className="casino-buttons rps-picks">
+        <div className={`casino-buttons rps-picks${arcade ? ' arcm-hands' : ''}`}>
           {Object.entries(RPS).map(([k, e]) => (
             <button key={k} className="btn" onClick={() => act(k)} aria-label={k}>
               <span className="rps-emoji">{e}</span> {k[0].toUpperCase() + k.slice(1)}
@@ -392,6 +394,7 @@ function ConnectFour({ g, me, act, Name, now, view, onOpen }) {
 
 function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
+  const arcade = useArcade();
   // DRAW! shows the instant it happens (not on the card's next tick). Its
   // time is secret now: from drawFrom the players' phones keep asking, and
   // the first ask after it puts drawAt on the card. (A card from before
@@ -418,7 +421,7 @@ function Duel({ g, me, act, Name, now }) {
     <div className="arc-duel">
       <Versus g={g} Name={Name} />
       {g.status === 'playing' && (
-        <div className={`duel-sky${drawn ? ' draw' : ''}`}>
+        <div className={`duel-sky${drawn ? ' draw' : ''}${arcade ? ' arcm-duel' : ''}`}>
           <span aria-hidden="true">🤠</span>
           <b>{drawn ? 'DRAW!' : 'Steady…'}</b>
           <span aria-hidden="true" className="flip">
@@ -427,8 +430,15 @@ function Duel({ g, me, act, Name, now }) {
         </div>
       )}
       {g.status === 'playing' && player && (
-        <button className={`btn big-btn duel-shoot${drawn ? ' primary' : ''}`} onClick={() => act('shoot')}>
+        <button className={`btn big-btn duel-shoot${drawn ? ' primary' : ''}${arcade ? ' arcm-shoot' : ''}`} onClick={() => act('shoot')}>
           {drawn ? '🔫 SHOOT!' : 'Wait for it… (shooting early loses)'}
+        </button>
+      )}
+      {/* In the Arcade, DRAW! takes the whole screen and a tap anywhere shoots. */}
+      {arcade && drawn && player && (
+        <button type="button" className="arcm-draw-screen" onClick={() => act('shoot')} aria-label="Draw! Tap to shoot">
+          <b>DRAW!</b>
+          <span>Tap anywhere to shoot</span>
         </button>
       )}
       {g.status === 'open' && <Invite g={g} me={me} act={act} game="duel" now={now} />}
@@ -449,13 +459,20 @@ function Duel({ g, me, act, Name, now }) {
 
 function Trivia({ g, me, act, Name, now }) {
   const live = g.status === 'playing';
+  const arcade = useArcade();
   const mine = g.tried?.[me];
   const wrongBy = (i) =>
     Object.entries(g.tried || {})
       .filter(([n, k]) => k === i && n !== g.winner)
       .map(([n]) => n.split(' ')[0]);
   return (
-    <div className="arc-trivia">
+    <div className={`arc-trivia${arcade ? ' arcm-quiz' : ''}`}>
+      {arcade && (
+        <div className="arcm-quiz-sign" aria-hidden="true">
+          <span>Quiz time</span>
+          <b>{coins(g.prize)}</b>
+        </div>
+      )}
       <div className="trivia-q">{g.q}</div>
       {/* Its space stays when time's up, so the answers don't move up under a finger. */}
       <div className={`arc-timer${live ? '' : ' over'}`}>
@@ -512,11 +529,23 @@ function Gallows({ misses }) {
   );
 }
 
+const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+
 function Hangman({ g, me, act, Name }) {
   const live = g.status === 'playing';
+  const arcade = useArcade();
   const [solve, setSolve] = useState('');
   const letters = g.mask.split('|');
   const word = g.word || '';
+  const key = (L) => {
+    const used = g.guessed.includes(L);
+    const hit = used && letters.includes(L);
+    return (
+      <button key={L} className={`hang-key${used ? (hit ? ' hit' : ' miss') : ''}`} disabled={used} onClick={() => act(L)}>
+        {L}
+      </button>
+    );
+  };
   return (
     <div className="arc-hang">
       <div className="hang-top">
@@ -552,17 +581,18 @@ function Hangman({ g, me, act, Name }) {
       </div>
       {live && (
         <>
-          <div className="hang-keys">
-            {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((L) => {
-              const used = g.guessed.includes(L);
-              const hit = used && letters.includes(L);
-              return (
-                <button key={L} className={`hang-key${used ? (hit ? ' hit' : ' miss') : ''}`} disabled={used} onClick={() => act(L)}>
-                  {L}
-                </button>
-              );
-            })}
-          </div>
+          {arcade ? (
+            // In the Arcade the letters sit like a keyboard.
+            <div className="hang-keys arcm-keys">
+              {KEY_ROWS.map((row) => (
+                <div key={row} className="arcm-keyrow">
+                  {row.split('').map(key)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="hang-keys">{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(key)}</div>
+          )}
           <form
             className="hang-solve"
             onSubmit={(e) => {
@@ -605,7 +635,43 @@ function Hangman({ g, me, act, Name }) {
   );
 }
 
+// Type race in the Arcade: a lane per racer. Finished racers wait at the
+// line (at the end, the faster ones further ahead); you move as you type.
+const MEDALS = ['🥇', '🥈', '🥉'];
+function RaceLanes({ g, me, Name, progress }) {
+  const results = g.results || [];
+  const done = g.status === 'done';
+  const best = Math.max(1, ...results.map((r) => r.wpm));
+  const rows = results.map((r, i) => ({ name: r.name, at: done ? r.wpm / best : 1, r, i }));
+  if (!done && !results.some((r) => r.name === me)) rows.push({ name: me, at: progress, you: true });
+  if (!rows.length) return null;
+  return (
+    <ol className="arcm-lanes" aria-label="Race lanes">
+      {rows.map(({ name, at, r, i, you }) => (
+        <li key={name} className={`arcm-lane${you ? ' you' : ''}${r && i === 0 ? ' first' : ''}`}>
+          <span className="arcm-lane-who">{you ? 'You' : <Who name={name} Name={Name} />}</span>
+          <span className="arcm-lane-track" aria-hidden="true">
+            <span className="arcm-lane-car" style={{ '--at': Math.max(0, Math.min(1, at)) }}>
+              <Avatar name={name} size={26} decoration="" />
+            </span>
+          </span>
+          <span className="arcm-lane-end">
+            {r ? (
+              <>
+                <span className="cmd-medal">{MEDALS[i] || `${i + 1}.`}</span> <b>{r.wpm} WPM</b> <span className="muted small">{(r.ms / 1000).toFixed(1)}s</span>
+              </>
+            ) : (
+              <span className="muted small">{Math.round(at * 100)}%</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function TypeRace({ g, me, act, Name, now }) {
+  const arcade = useArcade();
   const [typed, setTyped] = useState('');
   const [sent, setSent] = useState(false);
   const input = useRef(null);
@@ -665,7 +731,8 @@ function TypeRace({ g, me, act, Name, now }) {
           <div className="muted small">Ends in {secs(g.endsAt - now)}s</div>
         </>
       )}
-      {(g.results || []).length > 0 && (
+      {arcade && <RaceLanes g={g} me={me} Name={Name} progress={going && text ? good / text.length : 0} />}
+      {!arcade && (g.results || []).length > 0 && (
         <ol className="cmd-leaders">
           {g.results.map((r, i) => (
             <li key={r.name}>
@@ -693,7 +760,53 @@ function TypeRace({ g, me, act, Name, now }) {
   );
 }
 
+// Heist in the Arcade: the vault (the odds, then how it went) and the crew's
+// seats. Six seats, since the odds stop going up at six.
+const HEIST_SEATS = 6;
+function HeistRoom({ g, n, odds, live, Name }) {
+  const seats = live ? Math.max(HEIST_SEATS, n) : n;
+  const pct = Math.round(odds * 100);
+  const state = live ? '' : g.ok ? ' open' : ' shut';
+  return (
+    <div className="arcm-heist">
+      <div className={`arcm-vault${state}`} role="img" aria-label={live ? `The vault: ${pct}% chance` : g.ok ? 'The vault is open' : 'The vault stayed shut'}>
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <rect className="frame" x="4" y="4" width="112" height="112" rx="16" />
+          <g className="door">
+            <circle className="plate" cx="60" cy="60" r="44" />
+            <circle className="ring" cx="60" cy="60" r="34" />
+            {[0, 60, 120].map((a) => (
+              <line key={a} className="spoke" x1="60" y1="36" x2="60" y2="84" transform={`rotate(${a} 60 60)`} />
+            ))}
+            <circle className="hub" cx="60" cy="60" r="9" />
+            {[0, 90, 180, 270].map((a) => (
+              <circle key={a} className="bolt" cx="60" cy="10" r="3.2" transform={`rotate(${a + 45} 60 60)`} />
+            ))}
+          </g>
+        </svg>
+        <b className="arcm-vault-k">{live ? `${pct}%` : g.ok ? <Amt n={g.vault ?? g.each * n} /> : 'Shut'}</b>
+      </div>
+      <ul className="arcm-seats" aria-label={live ? `Crew: ${n} of ${seats} seats` : `Crew of ${n}`}>
+        {Array.from({ length: seats }, (_, i) =>
+          g.crew[i] ? (
+            <li key={g.crew[i]} className="taken">
+              <Avatar name={g.crew[i]} size={40} />
+              <Name name={g.crew[i]} />
+            </li>
+          ) : (
+            <li key={`seat${i}`} className="empty">
+              <span className="arcm-seat" aria-hidden="true" />
+              <span className="muted small">Open seat</span>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function Heist({ g, me, act, Name, now }) {
+  const arcade = useArcade();
   const live = g.status === 'open';
   const n = g.crew.length;
   const odds = Math.min(0.85, 0.35 + 0.1 * (n - 1));
@@ -703,14 +816,18 @@ function Heist({ g, me, act, Name, now }) {
       <div className="arc-betrow">
         <BetPill each={g.bet} pot={g.bet * n} people="each" />
       </div>
-      <div className="heist-crew">
-        {g.crew.map((c) => (
-          <span key={c} className="arc-who">
-            <Avatar name={c} size={28} />
-            <Name name={c} />
-          </span>
-        ))}
-      </div>
+      {arcade ? (
+        <HeistRoom g={g} n={n} odds={odds} live={live} Name={Name} />
+      ) : (
+        <div className="heist-crew">
+          {g.crew.map((c) => (
+            <span key={c} className="arc-who">
+              <Avatar name={c} size={28} />
+              <Name name={c} />
+            </span>
+          ))}
+        </div>
+      )}
       {live ? (
         <>
           <div className="small">
