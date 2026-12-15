@@ -38,6 +38,8 @@ import { GameArt, ArcadeMark } from './art.jsx';
 import StartSheet from './StartSheet.jsx';
 import ShareSheet from './ShareSheet.jsx';
 import ArcadeGame from './ArcadeGame.jsx';
+import { ArcadeMode } from './arcadeMode.js';
+import './play.css';
 import './arcade.css';
 
 
@@ -484,8 +486,8 @@ export default function ArcadePage({
     <div className="arc-cards">
       {jackpot && (
         <div className="arc-card arc-card-jackpot">
-          <h3 className="arc-card-title">Today’s jackpot</h3>
-          {jackpot}
+          {/* The booth (JackpotStrip in the Arcade's look) has the card's one title. */}
+          <ArcadeMode.Provider value={true}>{jackpot}</ArcadeMode.Provider>
         </div>
       )}
       {coinsOn && week && (

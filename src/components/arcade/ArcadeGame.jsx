@@ -8,6 +8,8 @@ import { ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI } from '../../../function
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { isCup } from '../../../functions/shared/tournament.js';
 import { GameArt } from './art.jsx';
+import { ArcadeMode } from './arcadeMode.js';
+import './play.css';
 
 const first = (n) => String(n || '').split(' ')[0];
 const nameOf = (c) => (c?.name === 'tourney' ? (isCup(c.game) ? 'Cat Cup' : c.game?.name || 'Tournament') : GAME_BY_ID[c?.name]?.name || GAME_LABEL[c?.name] || 'Game');
@@ -90,7 +92,8 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
           {!c ? (
             <p className="arc-quiet">Loading the game…</p>
           ) : (
-            <div className="arc-game-card">
+            <div className={`arc-game-card arc-stage-${c.name}`}>
+              <ArcadeMode.Provider value={true}>
               <CommandCard
                 m={m}
                 conv={conv}
@@ -103,6 +106,7 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
                 onRun={(game, args) => api.play({ action: 'run', game, args, conv })}
                 onTourney={(op, extra) => api.play({ action: 'tourney', op, id: m.id, conv, ...extra })}
               />
+              </ArcadeMode.Provider>
             </div>
           )}
           {over && (

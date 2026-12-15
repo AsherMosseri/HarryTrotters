@@ -1,0 +1,263 @@
+/* The Arcade's own look for every game (4.0, phase 2). Everything here is
+   under .arc (the Arcade's root, its sheets and its full-screen game) and
+   mostly under .arc-play: the game card in the Arcade's game screen
+   (arcadeMode.js turns it on there, and nowhere else), so #arcade's chat
+   cards look exactly as before. Pieces only the Arcade draws start with
+   arcm-. This file loads before shell.css and styles.css, so its rules carry
+   the .arc .arc-play prefix to win over theirs. Motion only under Moving
+   things (data-anim~='move'); Calm chat drops the glow. Text is at least
+   4.5:1 on the surface it sits on. */
+
+/* ---------- the casino's colors, from the Arcade's palette ---------- */
+/* (html:root:root: over shell.css's dark-mode copies of these, which are more specific.) */
+html:root:root .arc :is(.cmd-card.cmd-money, .cmd-card.cmd-card-challenge, .cmd-card.cmd-arcade, .cmd-card.cmd-card-tourney) {
+  --cz-felt: #2d1f68; --cz-felt-2: #120c2e; --cz-brass: #9d8cff; --cz-gold: #ffcb45; --cz-trim: rgb(255 90 168 / 60%);
+  --cz-win: #6cf09a; --cz-lose: #ff9b9b;
+}
+
+/* ---------- the stage: the game alone, full width ---------- */
+html .arc .arc-play.cmd-card {
+  margin: 0; max-width: none; padding: 0; gap: 12px; background: none; border: 0; border-radius: 0; box-shadow: none;
+}
+.arc .arc-game-card { width: min(680px, 100%); }
+.arc .arc-play .cz-body { gap: 12px; }
+.arc .arc-play .cz-table { border-radius: 20px; padding: 16px; }
+.arc .arc-play .cz-label { font-size: 12px; }
+.arc .arc-play .casino-outcome { font-size: 18px; }
+.arc .arc-play .cz-status { font-size: 14px; color: var(--arc-muted); min-height: 20px; }
+.arc .arc-play .cz-status.casino-error { color: var(--arc-bad); }
+.arc .arc-play .cz-line { gap: 4px; font-size: 16px; }
+
+/* The main moves: big buttons, and on a phone the bar sticks to the bottom
+   of the screen while the table scrolls (Cash out, Hit and Stand, Higher
+   and Lower, Buy). Opaque, so a tap there is always the bar. */
+.arc .arc-play .cz-controls { gap: 8px; min-height: 84px; }
+.arc .arc-play .cz-controls:not(.cz-done) {
+  position: sticky; bottom: 0; z-index: 4; margin: 0 -16px; padding: 10px 16px 12px;
+  background: linear-gradient(to top, var(--arc-bg) 82%, rgb(18 15 36 / 0%));
+}
+.arc .arc-play .cz-actions { gap: 10px; min-height: 56px; }
+.arc .arc-play .cz-actions > .btn {
+  min-height: 56px; border-radius: 16px; font-size: 17px; font-weight: 800; padding: 0 10px;
+  background: var(--arc-surface-2); border: 1.5px solid var(--arc-line); color: var(--arc-text);
+}
+html:root:root .arc .arc-play .cz-actions > .btn.primary { background: var(--arc-a); border-color: var(--arc-a); color: var(--arc-ink); box-shadow: 0 0 0 1px rgb(255 90 168 / 30%), 0 8px 22px rgb(255 90 168 / 22%); }
+.calm-chat .arc .arc-play .cz-actions > .btn.primary { box-shadow: none; }
+.arc .arc-play .cz-actions > .btn:disabled { opacity: 0.55; }
+.arc .arc-play .cz-actions > .btn.big-btn { min-height: 64px; font-size: 20px; }
+.arc .arc-play .cz-actions.three > .btn { min-height: 64px; }
+.arc .arc-play .cz-actions.three .cz-sub { font-size: 13px; }
+.arc .arc-play .cz-sub { opacity: 1; }
+.arc .arc-play .cz-hint { color: var(--arc-muted); font-size: 16px; }
+@media (hover: none) {
+  .arc .arc-play .cz-act:not(.primary):hover { background: var(--arc-surface-2); }
+}
+
+/* ---------- slots: an arcade cabinet around the reels ---------- */
+.arc .arc-play .cz-table.arcm-cabinet {
+  align-items: center; padding: 22px 14px 14px; border-radius: 28px 28px 18px 18px;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgb(255 90 168 / 22%), transparent 60%),
+    linear-gradient(180deg, #2c1d63, #160f38 70%, #0f0a27);
+  box-shadow: inset 0 0 0 2px var(--arc-a), inset 0 0 0 5px #0f0a27, inset 0 0 0 7px rgb(63 227 210 / 55%), 0 0 30px rgb(255 90 168 / 18%);
+}
+.calm-chat .arc .arc-play .cz-table.arcm-cabinet { box-shadow: inset 0 0 0 2px var(--arc-a), inset 0 0 0 5px #0f0a27, inset 0 0 0 7px rgb(63 227 210 / 55%); }
+.arc .arc-play .arcm-cabinet .cz-machine {
+  margin-right: 14px; padding: 10px 14px 12px; border-radius: 20px;
+  background: linear-gradient(180deg, #3d2d86, #22185a 55%, #1a1247);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 0 0 1.5px rgb(157 140 255 / 60%), 0 8px 20px rgb(0 0 0 / 45%);
+}
+.arc .arc-play .arcm-cabinet .cz-marquee { background: #0c0820; box-shadow: inset 0 0 0 1.5px var(--arc-b), 0 0 12px rgb(63 227 210 / 35%); padding: 4px 18px 5px; }
+.arc .arc-play .arcm-cabinet .cz-marquee b { color: #ff8cc4; font-size: 17px; text-shadow: 0 0 8px rgb(255 90 168 / 85%); }
+.arc .arc-play .arcm-cabinet .cz-glass { background: #0c0820; box-shadow: inset 0 0 0 2px var(--arc-c), inset 0 0 0 3px #0c0820, inset 0 8px 18px rgb(0 0 0 / 70%); }
+.arc .arc-play .arcm-cabinet .cz-bulbs i { background: radial-gradient(circle at 35% 30%, #fff, #3fe3d2 55%, #138a80); }
+.arc .arc-play .arcm-cabinet .cz-bulbs i:nth-child(even) { background: radial-gradient(circle at 35% 30%, #fff, #ff5aa8 55%, #a8246a); }
+.arc .arc-play .cz-slots.win .arcm-cabinet .cz-bulbs i { box-shadow: 0 0 8px currentColor, 0 0 3px #fff; color: #3fe3d2; }
+.arc .arc-play .cz-slots.win .arcm-cabinet .cz-bulbs i:nth-child(even) { color: #ff5aa8; }
+.arc .arc-play .arcm-cabinet .cz-payline { background: rgb(255 90 168 / 75%); }
+.arc .arc-play .cz-slots.win .arcm-cabinet .cz-payline { background: #ff8cc4; box-shadow: 0 0 8px #ff5aa8, 0 0 14px rgb(255 90 168 / 70%); }
+.arc .arc-play .arcm-cabinet .slot-reel { width: 84px; height: 88px; }
+.arc .arc-play .arcm-cabinet .slot-strip > span { height: 88px; font-size: 48px; }
+.arc .arc-play .arcm-cabinet .cz-lever-knob { background: radial-gradient(circle at 35% 30%, #c8fff8, #3fe3d2 55%, #0f7c73); }
+.arcm-cabinet-base {
+  display: flex; justify-content: center; gap: 28px; width: min(70%, 260px); height: 26px; margin-top: 4px; align-items: center;
+  border-radius: 8px 8px 12px 12px; background: #0c0820; box-shadow: inset 0 0 0 1.5px rgb(157 140 255 / 45%);
+}
+.arcm-coin-slot { width: 28px; height: 5px; border-radius: 3px; background: #000; box-shadow: 0 0 0 2px #ffcb45, 0 0 8px rgb(255 203 69 / 55%); }
+.calm-chat .arcm-coin-slot { box-shadow: 0 0 0 2px #ffcb45; }
+
+/* ---------- dice: a felt tray ---------- */
+.arc .arc-play .cz-table.arcm-tray {
+  padding: 28px 14px; gap: 12px; border-radius: 26px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 120% at 50% 40%, #146a6a, #0a3138 75%);
+  box-shadow: inset 0 0 0 3px #0c0820, inset 0 0 0 6px var(--arc-c), inset 0 0 0 9px #0c0820, inset 0 10px 26px rgb(0 0 0 / 55%), 0 0 26px rgb(63 227 210 / 14%);
+}
+.arc .arc-play .arcm-tray .die { --die: 58px; }
+.arc .arc-play .arcm-tray .dice-row { gap: 10px; }
+.arc .arc-play .arcm-tray .cz-total { font-size: 24px; min-width: 44px; }
+.arc .arc-play .arcm-tray .cz-vs-badge { width: 42px; height: 42px; font-size: 17px; }
+.arc .arc-play .arcm-tray .cz-dice-side.won { border-color: var(--arc-coin); }
+
+/* ---------- coin flip: one big coin ---------- */
+.arc .arc-play .cz-table.arcm-flip { padding: 22px 12px; }
+.arc .arc-play .arcm-flip .cz-flip-stage { width: 190px; height: 180px; }
+.arc .arc-play .arcm-flip .cz-flip { --cz-flip: 136px; }
+.arc .arc-play .arcm-flip .cz-flip-shadow { width: 96px; margin-left: -48px; height: 12px; }
+.arc .arc-play .arcm-flip .cz-plate { border-color: var(--arc-line); background: rgb(12 8 32 / 55%); padding: 12px 6px; }
+.arc .arc-play .arcm-flip .cz-plate.won { border-color: var(--arc-coin); }
+.arc .arc-play .arcm-flip .cz-plate b { font-size: 22px; }
+@keyframes arcm-toss { 0% { transform: translateY(0) rotateX(0); } 45% { transform: translateY(-64px) rotateX(1080deg) scale(1.12); } 85% { transform: translateY(2px) rotateX(1760deg); } 100% { transform: translateY(0) rotateX(1800deg); } }
+:root[data-anim~='move'] .arc .arc-play .arcm-flip .cz-flip.spin .cz-flip-turn { animation-name: arcm-toss; }
+:root[data-anim~='move'] .arc .arc-play .arcm-flip .cz-flip.tails.spin .cz-flip-turn { animation-name: arcm-toss; }
+
+/* ---------- roulette: the wheel in the Arcade's colors, and the betting grid ---------- */
+.arc .arc-play .cz-table.arcm-wheel { gap: 30px; padding: 20px 14px; }
+.arc .arc-play .arcm-wheel .cz-wheel { width: 220px; height: 220px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 55%)) drop-shadow(0 0 16px rgb(157 140 255 / 30%)); }
+.calm-chat .arc .arc-play .arcm-wheel .cz-wheel { filter: drop-shadow(0 6px 10px rgb(0 0 0 / 55%)); }
+.arc .arc-play .arcm-wheel .cz-wheel svg > circle:nth-of-type(1) { fill: #0c0820; }
+.arc .arc-play .arcm-wheel .cz-wheel svg > circle:nth-of-type(2) { fill: #2a1d63; }
+.arc .arc-play .arcm-wheel .cz-wheel-turn > circle:nth-of-type(1) { fill: #0b5f57; }
+.arc .arc-play .arcm-wheel .cz-wheel-turn > circle:nth-of-type(2) { fill: #2a1d63; stroke: #3fe3d2; }
+.arc .arc-play .arcm-wheel .cz-wheel-turn > circle:nth-of-type(3) { fill: #3fe3d2; }
+.arc .arc-play .arcm-wheel .cz-wheel-turn > path { stroke: #3fe3d2; }
+.arc .arc-play .arcm-wheel .cz-wheel path[fill='#c62828'] { fill: #c8235a; }
+.arc .arc-play .arcm-wheel .cz-wheel path[fill='#1a2233'] { fill: #1b1540; }
+.arc .arc-play .arcm-wheel .cz-wheel path[fill='#15803d'] { fill: #0b7a5e; }
+.arc .arc-play .arcm-wheel .cz-wheel path[stroke='#e8c36a'] { stroke: #9d8cff; }
+.arc .arc-play .arcm-wheel .cz-wheel svg > path:last-child { fill: #ff5aa8; stroke: #0c0820; }
+.arc .arc-play .arcm-wheel .cz-pocket-glow { stroke: #ffcb45; }
+.arc .arc-play .arcm-wheel .roulette-ball.red { background: radial-gradient(circle at 35% 30%, #ef5d8c, #a3164a); }
+.arc .arc-play .arcm-wheel .roulette-ball.black { background: radial-gradient(circle at 35% 30%, #3a2f7a, #120c2e); }
+.arc .arc-play .arcm-wheel .roulette-ball.green { background: radial-gradient(circle at 35% 30%, #22b38c, #075a45); }
+.arc .arc-play .arcm-wheel .cz-bet-chip { color: var(--arc-ink); background: var(--arc-coin); border: 2.5px dashed #120f24; box-shadow: 0 0 0 2px var(--arc-coin), 0 3px 6px rgb(0 0 0 / 45%); }
+.arcm-rgrid { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 18px; background: var(--arc-surface); border: 1px solid var(--arc-line); }
+.arcm-rnums { display: grid; grid-template-columns: 1.3fr repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); gap: 3px; }
+.arcm-rzero { grid-column: 1; grid-row: 1 / span 3; display: grid; }
+.arcm-routside { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
+.arcm-rcell {
+  position: relative; display: grid; place-items: center; min-height: 32px; min-width: 0; border-radius: 6px;
+  font-size: 12.5px; font-weight: 700; color: #fff; background: #1b1540; box-shadow: inset 0 0 0 1px rgb(157 140 255 / 30%);
+}
+.arcm-rcell.red { background: #b81f52; }
+.arcm-rcell.green { background: #0b7a5e; }
+.arcm-rcell.out { font-size: 12px; background: #261f4a; }
+.arcm-rcell.out.red { background: #b81f52; }
+.arcm-rcell.out.black { background: #120c2e; }
+.arcm-rcell.bet { box-shadow: inset 0 0 0 2px var(--arc-coin); }
+.arcm-rcell.ball { z-index: 1; box-shadow: 0 0 0 2px var(--arc-b), 0 0 12px rgb(63 227 210 / 65%); }
+.calm-chat .arcm-rcell.ball { box-shadow: 0 0 0 2px var(--arc-b); }
+.arcm-chip { position: absolute; right: -3px; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--arc-coin); box-shadow: 0 0 0 2px #120f24, inset 0 0 0 2px rgb(18 15 36 / 35%); }
+
+/* ---------- blackjack: a dark table, big cards ---------- */
+.arc .arc-play .cz-table.arcm-table {
+  gap: 18px; padding: 20px 14px 22px; border-radius: 120px 120px 22px 22px / 60px 60px 22px 22px;
+  background: radial-gradient(140% 100% at 50% 0%, #34247a, #160f3a 70%);
+  box-shadow: inset 0 0 0 2px var(--arc-c), inset 0 0 0 6px #120c2e, inset 0 0 0 7.5px rgb(255 90 168 / 55%), inset 0 0 34px rgb(0 0 0 / 50%);
+}
+.arc .arc-play .arcm-table .pcard.cz-card { width: 74px; height: 104px; border-radius: 8px; }
+.arc .arc-play .arcm-table .bj-cards { height: 104px; gap: 8px; }
+.arc .arc-play .arcm-table .bj-cards.many > .pcard + .pcard { margin-left: -36px; }
+.arc .arc-play .arcm-table .cz-label { font-size: 13px; }
+.arc .arc-play .arcm-table .cz-chip { font-size: 14px; padding: 2px 10px; }
+.arc .arc-play .casino-bj .cz-done b { font-size: 20px; }
+
+/* ---------- crash: a full-width rocket chart ---------- */
+.arc .arc-play .crash-sky.arcm-sky {
+  height: 280px; --crash-k: 2; border-radius: 20px;
+  background:
+    radial-gradient(80% 90% at 10% 100%, rgb(63 227 210 / 18%), transparent 65%),
+    radial-gradient(70% 70% at 90% 0%, rgb(255 90 168 / 16%), transparent 60%),
+    linear-gradient(180deg, #1e1550, #0d0924);
+  box-shadow: inset 0 0 0 1.5px var(--arc-line), inset 0 0 30px rgb(0 0 0 / 45%);
+}
+.arc .arc-play .arcm-sky .crash-line { stroke: #3fe3d2; stroke-width: 4; }
+.arc .arc-play .arcm-sky .crash-glow { stroke: #3fe3d2; stroke-width: 14; }
+.arc .arc-play .arcm-sky .crash-area { fill: rgb(63 227 210 / 12%); }
+.arc .arc-play .casino-crash.crashed .arcm-sky :is(.crash-line, .crash-glow) { stroke: #ff6fae; }
+.arc .arc-play .casino-crash.crashed .arcm-sky .crash-area { fill: rgb(255 90 168 / 14%); }
+.arc .arc-play .casino-crash.cashed .arcm-sky :is(.crash-line, .crash-glow) { stroke: #6cf09a; }
+.arc .arc-play .arcm-sky .crash-mult { font-size: 58px; left: 20px; top: 14px; }
+.arc .arc-play .arcm-sky .crash-dot { transform: scale(1.5); }
+.calm-chat .arc .arc-play .arcm-sky .crash-glow { opacity: 0; }
+
+/* ---------- mines: a big glowing grid ---------- */
+.arc .arc-play .cz-table.arcm-mines { padding: 16px 14px 18px; gap: 14px; }
+.arc .arc-play .arcm-mines .cz-stats { font-size: 15px; }
+.arc .arc-play .arcm-mines .mines-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 460px); gap: 10px; }
+.arc .arc-play .arcm-mines .mine-tile {
+  width: auto; height: auto; aspect-ratio: 1; border-radius: 14px;
+  background: linear-gradient(160deg, #46379a, #281d62 60%, #1f1650);
+  box-shadow: inset 0 0 0 1.5px rgb(157 140 255 / 60%), inset 0 -4px 0 rgb(0 0 0 / 35%), 0 0 12px rgb(157 140 255 / 22%);
+}
+.arc .arc-play .arcm-mines .mine-tile:not(:disabled):hover { box-shadow: inset 0 0 0 2px var(--arc-b), inset 0 -4px 0 rgb(0 0 0 / 35%), 0 0 16px rgb(63 227 210 / 35%); }
+.arc .arc-play .arcm-mines .mine-tile.open { background: radial-gradient(circle at 50% 40%, #138a80, #08332f); box-shadow: inset 0 0 0 1.5px var(--arc-b), 0 0 16px rgb(63 227 210 / 40%); }
+.arc .arc-play .arcm-mines .mine-tile.bomb { background: radial-gradient(circle at 50% 40%, #5a1638, #22081a); box-shadow: inset 0 0 0 1.5px rgb(255 90 168 / 55%); }
+.arc .arc-play .arcm-mines .mine-tile.hit { background: radial-gradient(circle at 50% 45%, #ff7ab8, #a3164a 70%); box-shadow: 0 0 0 2px #ffd0e6, 0 0 20px rgb(255 90 168 / 70%); }
+.calm-chat .arc .arc-play .arcm-mines .mine-tile { box-shadow: inset 0 0 0 1.5px rgb(157 140 255 / 60%), inset 0 -4px 0 rgb(0 0 0 / 35%); }
+.calm-chat .arc .arc-play .arcm-mines .mine-tile.open { box-shadow: inset 0 0 0 1.5px var(--arc-b); }
+
+/* ---------- high-low: big cards ---------- */
+.arc .arc-play .cz-table.arcm-hl { padding: 18px 16px; gap: 14px; }
+.arc .arc-play .arcm-hl .hl-row { height: 168px; justify-content: center; gap: 22px; }
+.arc .arc-play .arcm-hl .pcard.cz-card.lg { width: 112px; height: 157px; border-radius: 10px; }
+.arc .arc-play .arcm-hl .pcard.cz-card.sm { width: 46px; height: 64px; }
+.arc .arc-play .arcm-hl .cz-stats { justify-content: center; font-size: 15px; }
+
+/* ---------- lottery and the jackpot: a ticket booth ---------- */
+.arcm-booth {
+  position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 20px; overflow: hidden;
+  background: linear-gradient(180deg, #2c1d63, #160f38); box-shadow: inset 0 0 0 1.5px var(--arc-c);
+}
+.arcm-booth-sign {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 14px 14px;
+  font-size: 15px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #120f24;
+  background:
+    radial-gradient(circle 9px at 9px 100%, #160f38 98%, transparent) 0 100% / 18px 9px repeat-x,
+    repeating-linear-gradient(90deg, #ff5aa8 0 22px, #ff8cc4 22px 44px);
+}
+.arcm-booth-sign b { font-weight: 800; }
+.arcm-booth-window { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; min-width: 0; }
+.arc .arcm-booth .cz-ticket {
+  color: var(--arc-text); background: linear-gradient(135deg, #1d1546, #120c2e); box-shadow: inset 0 0 0 1.5px var(--arc-b), inset 0 0 0 4px rgb(63 227 210 / 10%);
+}
+.arc .arcm-booth .cz-ticket.cz-jp { box-shadow: inset 0 0 0 1.5px var(--arc-a), inset 0 0 0 4px rgb(255 90 168 / 10%); }
+.arc .arcm-booth .cz-ticket-stub { color: var(--arc-b); border-right-color: rgb(63 227 210 / 40%); }
+.arc .arcm-booth .cz-jp .cz-ticket-stub { color: #ff8cc4; border-right-color: rgb(255 90 168 / 40%); }
+.arc .arcm-booth .cz-ticket :is(.cz-label, .muted) { color: var(--arc-muted); }
+.arc .arcm-booth .cz-ticket .cz-big { color: var(--arc-coin); font-family: var(--mono); font-size: 30px; letter-spacing: -0.02em; }
+.arc .arcm-booth .cz-ticket.closed { filter: none; opacity: 1; }
+.arc .arcm-booth .cz-ticket.closed .cz-big { color: var(--arc-muted); }
+.arcm-pot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-family: var(--mono); font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--arc-coin); }
+.arcm-pot .cz-coin-mark { width: 26px; height: 26px; }
+.arcm-pot-k { font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--arc-muted); }
+.arcm-booth-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--arc-muted); }
+.arcm-booth-facts > span { display: inline-flex; align-items: center; gap: 5px; }
+.arc .arcm-booth-home .jp-strip-buy { min-height: 48px; width: 100%; justify-content: center; font-size: 17px; font-weight: 800; border-radius: 14px; }
+html:root:root .arc .arcm-booth-home .jp-strip-buy:not(:disabled) { background: var(--arc-a); border-color: var(--arc-a); color: var(--arc-ink); }
+.arc .arcm-booth-home .jp-strip-lock { font-size: 14px; color: var(--arc-muted); display: inline-flex; gap: 6px; align-items: center; }
+
+/* ---------- phones ---------- */
+@media (max-width: 520px) {
+  .arc .arc-play .arcm-cabinet .slot-reel { width: 70px; height: 76px; }
+  .arc .arc-play .arcm-cabinet .slot-strip > span { height: 76px; font-size: 40px; }
+  .arc .arc-play .arcm-tray .die { --die: 48px; }
+  .arc .arc-play .arcm-flip .cz-flip-stage { width: 150px; height: 150px; }
+  .arc .arc-play .arcm-flip .cz-flip { --cz-flip: 112px; }
+  .arc .arc-play .cz-table.arcm-wheel { gap: 18px; }
+  .arc .arc-play .arcm-wheel .cz-wheel { width: 176px; height: 176px; }
+  .arc .arc-play .arcm-table .pcard.cz-card { width: 62px; height: 87px; }
+  .arc .arc-play .arcm-table .bj-cards { height: 87px; }
+  .arc .arc-play .arcm-table .bj-cards.many > .pcard + .pcard { margin-left: -30px; }
+  .arc .arc-play .crash-sky.arcm-sky { height: 224px; --crash-k: 1.6; }
+  .arc .arc-play .arcm-sky .crash-mult { font-size: 46px; }
+  .arc .arc-play .arcm-hl .hl-row { height: 142px; gap: 14px; }
+  .arc .arc-play .arcm-hl .pcard.cz-card.lg { width: 94px; height: 132px; }
+  .arc .arc-play .arcm-hl .pcard.cz-card.sm { width: 38px; height: 53px; }
+  .arcm-rcell { font-size: 11px; min-height: 30px; }
+  .arcm-rcell.out { font-size: 11px; }
+}
+
+/* The home's jackpot card is the booth itself (no frame around a frame). */
+.arc .arc-card.arc-card-jackpot:has(> .arcm-booth) { padding: 0; border: 0; background: none; }

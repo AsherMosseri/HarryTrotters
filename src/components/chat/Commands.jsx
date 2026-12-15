@@ -7,6 +7,7 @@ import { CASINO_CARDS, CasinoBody, ECONOMY_CARDS } from './Casino.jsx';
 import { ARCADE_CARDS, ArcadeBody } from './Arcade.jsx';
 import { TourneyCard } from './Tourney.jsx';
 import { ShareBody } from '../arcade/ShareCard.jsx';
+import { useArcade } from '../arcade/arcadeMode.js';
 import { CardActions, GiftUndo } from './CardActions.jsx';
 import { FIXABLE } from '../../../functions/shared/disputes.js';
 import { Die } from './Die.jsx';
@@ -522,9 +523,12 @@ export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onRep
   const live = useLinger(want === 'me' ? 'me' : justHere ? 'fresh' : want, 3000);
   const box = useRef(null);
   useHeightAfter(box, want === 'me', 3000);
+  // In the Arcade's game screen (4.0): the game alone, in the Arcade's look,
+  // without the chat card's Trotbot line (the screen's header names the game).
+  const arcade = useArcade();
   return (
-    <div ref={box} className={`cmd-card cmd-card-${n}${kind ? ` cmd-${kind}` : ''}`} data-live={live || undefined} data-since={live ? since : undefined}>
-      {n !== 'share' && <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />}
+    <div ref={box} className={`cmd-card cmd-card-${n}${kind ? ` cmd-${kind}` : ''}${arcade ? ' arc-play' : ''}`} data-live={live || undefined} data-since={live ? since : undefined}>
+      {n !== 'share' && !arcade && <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />}
       {n === 'share' ? (
         <ShareBody m={m} />
       ) : n === 'request' ? (

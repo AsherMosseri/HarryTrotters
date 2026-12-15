@@ -10,6 +10,7 @@ import {
   hlChance,
   hlStep,
   minesMultiplier,
+  rouletteColor,
 } from '../../../functions/shared/casino.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { useControls } from '../../controls.js';
@@ -23,6 +24,7 @@ import { GroupFaces } from './MoreCards.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled, exactCoins } from '../../coinFormat.js';
 import { LOCKED_GAMES, useBuddyLock } from '../../buddy.js';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // The Jackson coins economy and casino cards (the play function rolls; these
 // show it). Live games (blackjack, crash, mines, high-low) have buttons for
@@ -172,9 +174,10 @@ function Slots({ m, c, mine }) {
   const [a, b, d] = c.game.reels;
   const three = a === b && b === d;
   useCelebrate(ref, c, spin && mine, 1100);
+  const arcade = useArcade();
   return (
     <div ref={ref} className={`casino-slots cz-slots${net > 0 ? ' win' : ''}${three ? ' three' : ''}${spin ? ' fresh' : ''}`}>
-      <div className="cz-table cz-slot-felt">
+      <div className={`cz-table cz-slot-felt${arcade ? ' arcm-cabinet' : ''}`}>
         <div className="cz-machine">
           <span className="cz-marquee" aria-hidden="true">
             <b>Slots</b>
@@ -214,6 +217,12 @@ function Slots({ m, c, mine }) {
           </span>
         </div>
         <BigWin c={c} pop={spin} delay="late" jackpot={three} />
+        {arcade && (
+          <span className="arcm-cabinet-base" aria-hidden="true">
+            <i className="arcm-coin-slot" />
+            <i className="arcm-coin-slot" />
+          </span>
+        )}
       </div>
       <div className="cz-line">
         <b className={spin ? 'cz-reveal late' : ''}>{c.game.line}</b>
@@ -241,9 +250,10 @@ function Dice({ m, c, mine }) {
   const a = c.game.you[0] + c.game.you[1];
   const b = c.game.house[0] + c.game.house[1];
   useCelebrate(ref, c, roll && mine, 700);
+  const arcade = useArcade();
   return (
     <div ref={ref} className="casino-dice">
-      <div className="casino-vs cz-table">
+      <div className={`casino-vs cz-table${arcade ? ' arcm-tray' : ''}`}>
         <DiceSide label="You" dice={c.game.you} win={a > b} roll={roll} first={0} />
         <span className={`cz-vs-badge${roll ? ' pop' : ''}`}>vs</span>
         <DiceSide
@@ -269,9 +279,10 @@ function Coinflip({ m, c, mine }) {
   const ref = useRef(null);
   useCelebrate(ref, c, spin && mine, 1000);
   const won = (c.net ?? 0) > 0;
+  const arcade = useArcade();
   return (
     <div ref={ref} className="cz-flipcard">
-      <div className="cz-table cz-flip-table">
+      <div className={`cz-table cz-flip-table${arcade ? ' arcm-flip' : ''}`}>
         <div className={`cz-plate${won ? ' won' : ''}`}>
           <span className="cz-label">Your call</span>
           <b>{c.game.call}</b>
@@ -297,9 +308,10 @@ function Roulette({ m, c, mine }) {
   const spin = useFresh(m);
   const ref = useRef(null);
   useCelebrate(ref, c, spin && mine, 1150);
+  const arcade = useArcade();
   return (
     <div ref={ref} className="casino-roulette">
-      <div className="cz-table cz-wheel-felt">
+      <div className={`cz-table cz-wheel-felt${arcade ? ' arcm-wheel' : ''}`}>
         <RouletteWheel n={c.game.n} spin={spin} />
         <div className="cz-wheel-info">
           <span className="cz-label">The ball</span>
@@ -311,11 +323,50 @@ function Roulette({ m, c, mine }) {
         </div>
         <BigWin c={c} pop={spin} delay="late" />
       </div>
+      {arcade && <RouletteGrid spot={c.game.spot} n={c.game.n} reveal={spin} />}
       <div className="cz-roulette-side">
         <div>
           You bet on <b>{c.game.spot}</b>.
         </div>
         <Outcome c={c} reveal={spin ? 'late' : ''} />
+      </div>
+    </div>
+  );
+}
+
+// The Arcade's betting grid (4.0): the table the bet was placed on, with
+// your chip on it and the ball's number ringed. Only shows what happened (the
+// bet is picked on the start sheet).
+const GRID_ROWS = [3, 2, 1].map((r) => Array.from({ length: 12 }, (_, k) => k * 3 + r));
+const OUTSIDE = [
+  ['low', '1–18'],
+  ['even', 'Even'],
+  ['red', 'Red'],
+  ['black', 'Black'],
+  ['odd', 'Odd'],
+  ['high', '19–36'],
+];
+function RouletteGrid({ spot, n, reveal }) {
+  const onSpot = (k) => spot === String(k) || (k === 0 && spot === 'green');
+  const cell = (k) => (
+    <span key={k} className={`arcm-rcell ${rouletteColor(k)}${onSpot(k) ? ' bet' : ''}${n === k ? ` ball${reveal ? ' cz-reveal late' : ''}` : ''}`}>
+      <span className="mono">{k}</span>
+      {onSpot(k) && <i className="arcm-chip" />}
+    </span>
+  );
+  return (
+    <div className="arcm-rgrid" role="img" aria-label={`Your bet: ${spot}. The ball: ${n} ${rouletteColor(n)}.`}>
+      <div className="arcm-rnums">
+        <span className="arcm-rzero">{cell(0)}</span>
+        {GRID_ROWS.map((row) => row.map(cell))}
+      </div>
+      <div className="arcm-routside">
+        {OUTSIDE.map(([k, label]) => (
+          <span key={k} className={`arcm-rcell out ${k}${spot === k ? ' bet' : ''}`}>
+            {label}
+            {spot === k && <i className="arcm-chip" />}
+          </span>
+        ))}
       </div>
     </div>
   );
@@ -353,9 +404,10 @@ function Blackjack({ m, c, mine, mv, locked }) {
   useCelebrate(ref, c, mine && justEnded, 450);
   const label = { blackjack: 'Blackjack! Pays 3:2', bust: 'Bust.', won: 'You win.', lost: 'Dealer wins.', push: 'Push.' }[c.status];
   const dealing = mv.pending === 'hit' || mv.pending === 'double';
+  const arcade = useArcade();
   return (
     <div ref={ref} className={`casino-bj cz-live ${c.status}`}>
-      <div className="cz-table">
+      <div className={`cz-table${arcade ? ' arcm-table' : ''}`}>
         <Hand label="Dealer" value={playing ? null : handValue(g.dealer)} cards={g.dealer} hidden={playing} appeared={appeared} prefix="d" dealAll={dealAll} />
         <Hand
           label={
@@ -426,9 +478,11 @@ function graph(ms, last) {
   const line = `M${pts.join('L')}`;
   return { line, area: `${line}L${x(ms).toFixed(1)} ${GH - 14}L12 ${GH - 14}Z`, end: [x(ms), y(last)] };
 }
-const at = (end) => `translate(${((end[0] / GW) * 100).toFixed(2)}%, ${end[1].toFixed(1)}px)`;
+// In the Arcade the sky is taller: --crash-k stretches the rocket's height to match.
+const at = (end, tall) => `translate(${((end[0] / GW) * 100).toFixed(2)}%, ${tall ? `calc(${end[1].toFixed(1)}px * var(--crash-k, 1))` : `${end[1].toFixed(1)}px`})`;
 function Crash({ c, mine, mv }) {
   const playing = c.status === 'playing';
+  const arcade = useArcade();
   const refs = { mult: useRef(null), line: useRef(null), glow: useRef(null), area: useRef(null), rocket: useRef(null), cash: useRef(null) };
   const ended = useAppeared([c.status]);
   const justEnded = !playing && ended(c.status);
@@ -448,7 +502,7 @@ function Crash({ c, mine, mv }) {
     refs.line.current?.setAttribute('d', g.line);
     refs.glow.current?.setAttribute('d', g.line);
     refs.area.current?.setAttribute('d', g.area);
-    if (refs.rocket.current) refs.rocket.current.style.transform = at(g.end);
+    if (refs.rocket.current) refs.rocket.current.style.transform = at(g.end, arcade);
     if (refs.mult.current) refs.mult.current.textContent = `${mult.toFixed(2)}×`;
     // In this device's coin style (read each frame, so a change shows at once).
     if (refs.cash.current) refs.cash.current.textContent = coinStyled(Math.floor(c.bet * mult));
@@ -478,14 +532,14 @@ function Crash({ c, mine, mv }) {
   const end = done?.end || [12, GH - 14];
   return (
     <div ref={box} className={`casino-crash ${c.status}${frozen != null ? ' holding' : ''}`}>
-      <div className="crash-sky">
+      <div className={`crash-sky${arcade ? ' arcm-sky' : ''}`}>
         <svg className="crash-graph" viewBox={`0 0 ${GW} ${GH}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="crash-grid" d={`M12 ${GH - 14}H${GW - 6}M12 ${GH - 14}V8M12 ${GH - 44}H${GW - 6}M12 ${GH - 74}H${GW - 6}M12 ${GH - 104}H${GW - 6}`} />
           <path ref={refs.area} className="crash-area" d={done?.area || ''} />
           <path ref={refs.glow} className="crash-glow" d={done?.line || ''} />
           <path ref={refs.line} className="crash-line" d={done?.line || ''} />
         </svg>
-        <span ref={refs.rocket} className="crash-rocket" style={{ transform: at(end) }} aria-hidden="true">
+        <span ref={refs.rocket} className="crash-rocket" style={{ transform: at(end, arcade) }} aria-hidden="true">
           <span className="crash-dot">{c.status === 'crashed' ? <span className={`crash-burst${justEnded ? ' pop' : ''}`} /> : <Rocket />}</span>
         </span>
         <b className="crash-mult mono" ref={refs.mult} data-tick>
@@ -558,9 +612,10 @@ function Mines({ c, mine, mv }) {
   const ref = useRef(null);
   useCelebrate(ref, c, mine && justEnded, 300);
   const tilePending = mv.pending != null && /^\d+$/.test(mv.pending);
+  const arcade = useArcade();
   return (
     <div ref={ref} className={`casino-mines cz-live ${c.status}`}>
-      <div className="cz-table">
+      <div className={`cz-table${arcade ? ' arcm-mines' : ''}`}>
         <div className="cz-stats small">
           <span title="Bombs">
             <Icon name="mine" size={16} /> <span className="mono">{g.bombs}</span>
@@ -643,9 +698,10 @@ function HighLow({ c, mine, mv }) {
   const right = g.history.filter((h) => h.right).length;
   const shown = g.history.slice(-6);
   const skip = g.history.length - shown.length;
+  const arcade = useArcade();
   return (
     <div ref={ref} className={`casino-hl cz-live ${c.status}`}>
-      <div className="cz-table">
+      <div className={`cz-table${arcade ? ' arcm-hl' : ''}`}>
         <div className="hl-row">
           <div className="hl-history">
             {shown.map((h, i) => (
@@ -716,8 +772,20 @@ function HighLow({ c, mine, mv }) {
   );
 }
 
-function Ticket({ children, className = '' }) {
+// In the Arcade (4.0) a ticket sits in the window of a ticket booth.
+function Booth({ children }) {
   return (
+    <div className="arcm-booth">
+      <span className="arcm-booth-sign" aria-hidden="true">
+        <Icon name="ticket" size={18} /> Tickets
+      </span>
+      <div className="arcm-booth-window">{children}</div>
+    </div>
+  );
+}
+function Ticket({ children, className = '' }) {
+  const arcade = useArcade();
+  const ticket = (
     <div className={`cz-ticket ${className}`}>
       <span className="cz-ticket-stub" aria-hidden="true">
         <Icon name="ticket" size={22} />
@@ -726,6 +794,7 @@ function Ticket({ children, className = '' }) {
       <div className="cz-ticket-body">{children}</div>
     </div>
   );
+  return arcade ? <Booth>{ticket}</Booth> : ticket;
 }
 function Lottery({ m, c, me, onBuy, locked }) {
   const lot = useContext(LotteryContext);
@@ -832,7 +901,8 @@ function Lottery({ m, c, me, onBuy, locked }) {
 
 // ---------- the daily jackpot (4.0) ----------
 function JackpotTicket({ children, className = '' }) {
-  return (
+  const arcade = useArcade();
+  const ticket = (
     <div className={`cz-ticket cz-jp ${className}`}>
       <span className="cz-ticket-stub" aria-hidden="true">
         <span className="cz-jp-icon">🎰</span>
@@ -841,6 +911,7 @@ function JackpotTicket({ children, className = '' }) {
       <div className="cz-ticket-body">{children}</div>
     </div>
   );
+  return arcade ? <Booth>{ticket}</Booth> : ticket;
 }
 // The day's card: live (the pot as it is now, and Buy) until the draw, then
 // closed with the winner. The draw's own post (c.draw) says who won.
@@ -946,6 +1017,52 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
   const last = jp?.last;
   const lastText = last?.kind === 'win' ? `${last.winner.split(' ')[0]} won ${coinStyled(last.won ?? last.pot)}` : last?.kind === 'refund' ? 'no winner' : '';
   const today = jp?.day === jp?.today;
+  const arcade = useArcade();
+  const buy = locked ? (
+    <span className="muted tiny jp-strip-lock">
+      <Icon name="lock" size={13} /> Locked
+    </span>
+  ) : (
+    <button type="button" className={`btn jp-strip-buy${mv.pending != null ? ' is-pending' : ''}`} disabled={!left || mv.pending != null} onClick={() => mv.send('one')} aria-label={left ? `Buy a ticket for ${cfg.price} coins` : 'You have all your tickets'}>
+      {left ? (
+        <>
+          Buy <Amt n={cfg.price} />
+        </>
+      ) : (
+        'All in'
+      )}
+    </button>
+  );
+  // The Arcade's jackpot card (4.0): a ticket booth, its one title, the pot
+  // big, the draw time, your tickets and Buy.
+  if (arcade)
+    return (
+      <div className="arcm-booth arcm-booth-home" role="group" aria-labelledby="arcm-jp-title" data-tour="jackpot">
+        <span className="arcm-booth-sign">
+          <span aria-hidden="true">🎰</span> <b id="arcm-jp-title">{today ? 'Today’s jackpot' : 'Tomorrow’s jackpot'}</b>
+        </span>
+        <div className="arcm-booth-window">
+          <span className="arcm-pot">
+            <span className="arcm-pot-k">Pot</span> <Amt n={pot?.pot || 0} />
+          </span>
+          <span className="arcm-booth-facts">
+            <span>
+              <Icon name="clock" size={14} /> Draw {today ? '6 PM' : 'tomorrow 6 PM'}
+            </span>
+            <span>
+              <Icon name="ticket" size={14} /> You: {mine}/{cfg.perDay}
+            </span>
+            {lastText && <span>Last: {lastText}</span>}
+          </span>
+          {buy}
+          {mv.error && (
+            <span className="jp-strip-err casino-error tiny" role="alert">
+              {mv.error}
+            </span>
+          )}
+        </div>
+      </div>
+    );
   return (
     <div className="jp-strip" role="group" aria-label="Today’s jackpot" data-tour="jackpot">
       <span className="jp-strip-icon" aria-hidden="true">🎰</span>
@@ -958,21 +1075,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
           {lastText && ` · Last: ${lastText}`}
         </span>
       </span>
-      {locked ? (
-        <span className="muted tiny jp-strip-lock">
-          <Icon name="lock" size={13} /> Locked
-        </span>
-      ) : (
-        <button type="button" className={`btn jp-strip-buy${mv.pending != null ? ' is-pending' : ''}`} disabled={!left || mv.pending != null} onClick={() => mv.send('one')} aria-label={left ? `Buy a ticket for ${cfg.price} coins` : 'You have all your tickets'}>
-          {left ? (
-            <>
-              Buy <Amt n={cfg.price} />
-            </>
-          ) : (
-            'All in'
-          )}
-        </button>
-      )}
+      {buy}
       {mv.error && (
         <span className="jp-strip-err casino-error tiny" role="alert">
           {mv.error}
@@ -1222,6 +1325,7 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
   const [answered, setAnswered] = useState(null);
   const c = answered && ahead(answered, m.cmd) ? { ...m.cmd, ...answered } : m.cmd;
   const lock = useBuddyLock();
+  const arcade = useArcade();
   const mine = m.by === me;
   const live = LIVE.includes(c.name);
   useEffect(ensureCasinoDefs, []);
@@ -1263,8 +1367,9 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
     jackpot: <Jackpot m={m} c={{ ...c, by: m.by }} me={me} onBuy={onBuy} locked={locked} />,
   }[c.name];
   // The bet, at the top of every game for everyone to see (the lottery shows its tickets instead).
+  // (In the Arcade the game screen's header shows it.)
   const bet =
-    c.name !== 'lottery' && c.name !== 'jackpot' && c.bet > 0 ? (
+    !arcade && c.name !== 'lottery' && c.name !== 'jackpot' && c.bet > 0 ? (
       <div className="cz-betbar">
         <span className="cz-betpill" title={`${m.by} bet ${exactCoins(c.name === 'blackjack' && c.game?.bet ? c.game.bet : c.bet)} Jackson coins`}>
           <span className="cz-betpill-k">Bet</span> <Amt n={c.name === 'blackjack' && c.game?.bet ? c.game.bet : c.bet} />
