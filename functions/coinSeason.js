@@ -188,5 +188,13 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     throw new HttpsError('invalid-argument', 'Unknown action.');
   });
 
-  return { coinSeason };
+  // The reset for the scheduled 4.0 launch (functions/launch.js): the same as
+  // the owner's Launch 4.0 with "Start a new coin season" ticked (loans
+  // closed, extras kept), done in the owner's name.
+  async function launchReset() {
+    const data = await coinData();
+    return reset(data.rename(owner), data, { cancelLoans: true, clearExtras: false });
+  }
+
+  return { coinSeason, launchReset };
 }

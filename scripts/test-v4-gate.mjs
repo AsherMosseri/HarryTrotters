@@ -186,21 +186,55 @@ eq(weekCounts({ live: true, at: 0 }, mon), true, 'live with no launch time: coun
   eq(autoLaunchDue({}, at + 8 * 86400000), false, 'never after the week it was for');
   eq(autoLaunchAhead({}, at - 86400000), true, 'Controls says it’s coming');
   eq(autoLaunchAhead({ v4Live: true, v4LiveAt: 1 }, at - 86400000), false, 'not once it’s on');
-  // The scheduled run: one transaction, launched once.
-  let doc = { off: ['x'] };
-  let writes = 0;
-  const ref = {};
-  const db = {
-    doc: () => ref,
-    runTransaction: async (fn) => fn({ get: async () => ({ data: () => doc }), set: (_r, d) => ((writes += 1), (doc = { ...doc, ...d })) }),
+  // The scheduled run: the coin reset first, then one transaction, launched once.
+  const fake = (season) => {
+    const st = { doc: { off: ['x'] }, season, writes: 0, cleared: 0, resets: 0 };
+    const db = {
+      doc: (path) => ({ get: async () => ({ data: () => (path === 'settings/coinSeason' ? st.season : st.doc) }) }),
+      runTransaction: async (fn) => fn({ get: async () => ({ data: () => st.doc }), set: (_r, d) => ((st.writes += 1), (st.doc = { ...st.doc, ...d })) }),
+    };
+    return { st, db };
   };
-  let cleared = 0;
-  const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', clear: () => (cleared += 1) });
-  eq((await runLaunch(at - 1000)).skipped, true, 'a run before 7:45 does nothing');
-  eq((await runLaunch(at + 5000)).launched, true, 'the first run after 7:45 launches it');
-  eq([doc.v4Live, doc.v4LiveAt, doc.off], [true, at + 5000, ['x']], 'it writes what Launch 4.0 writes and keeps the rest');
-  eq((await runLaunch(at + 300000)).skipped, true, 'the next run finds it on');
-  eq([writes, cleared], [1, 1], 'one write in all');
+  {
+    const { st, db } = fake({ n: 1, from: 1 });
+    const resetSeason = async () => ((st.resets += 1), (st.season = { n: 2, from: at + 3000 }), { ok: true, n: 2 });
+    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', clear: () => (st.cleared += 1), resetSeason });
+    eq((await runLaunch(at - 1000)).skipped, true, 'a run before 7:45 does nothing');
+    eq(st.resets, 0, 'and resets nothing');
+    const r = await runLaunch(at + 5000);
+    eq([r.launched, r.season?.n], [true, 2], 'the first run after 7:45 starts the new coin season, then launches');
+    eq([st.doc.v4Live, st.doc.v4LiveAt, st.doc.off], [true, at + 5000, ['x']], 'it writes what Launch 4.0 writes and keeps the rest');
+    eq((await runLaunch(at + 300000)).skipped, true, 'the next run finds it on');
+    eq([st.writes, st.cleared, st.resets], [1, 1, 1], 'one reset and one write in all');
+  }
+  {
+    // The reset didn't go through (too much going on): 4.0 waits, the next run tries again.
+    const { st, db } = fake({ n: 1, from: 1 });
+    let fail = true;
+    const resetSeason = async () => (fail ? { note: { title: 'Too much is going on to reset right now.' } } : ((st.resets += 1), (st.season = { n: 2, from: at + 300000 }), { ok: true, n: 2 }));
+    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
+    const r = await runLaunch(at + 1000);
+    eq([r.waiting, st.doc.v4Live, st.writes], [true, undefined, 0], 'a failed reset: no launch yet');
+    fail = false;
+    eq((await runLaunch(at + 300000)).launched, true, '5 minutes later it resets and launches');
+    eq(st.resets, 1, 'reset once');
+  }
+  {
+    // Reset done but the launch write was lost: the retry doesn't reset again.
+    const { st, db } = fake({ n: 2, from: at + 2000 });
+    const resetSeason = async () => ((st.resets += 1), { ok: true, n: 3 });
+    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
+    eq((await runLaunch(at + 300000)).launched, true, 'a season from after 7:45 is this launch’s: launch without another reset');
+    eq(st.resets, 0, 'no second reset');
+  }
+  {
+    // Launched by hand before 7:45 (with or without a reset): nothing at all.
+    const { st, db } = fake({ n: 1, from: 1 });
+    st.doc = { v4Live: true, v4LiveAt: at - 9e6 };
+    const resetSeason = async () => ((st.resets += 1), { ok: true });
+    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
+    eq([(await runLaunch(at + 1000)).skipped, st.resets], [true, 0], 'already on: no reset, no write');
+  }
 }
 
 // ---------- the version log ----------

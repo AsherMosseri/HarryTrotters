@@ -667,7 +667,7 @@ function FourSection({ live, auto = false, launch, onSave }) {
       </p>
       {!live && auto && (
         <p className="small" role="note">
-          It launches by itself {V4_LAUNCH.text}, without a new coin season. Launch it sooner here if you like.
+          It launches by itself {V4_LAUNCH.text}, with a new coin season (everyone starts at 100, open loans closed). Launch it sooner here if you like.
         </p>
       )}
       {live ? (

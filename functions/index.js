@@ -1528,7 +1528,7 @@ setAwardAliases(async (person) => {
 export const { onTaskEarn, onShiftEarn, hiddenCoin } = earn;
 
 // The coin reset and its undo (functions/coinSeason.js): the owner only.
-export const { coinSeason } = coinSeasonFunctions({
+const seasons = coinSeasonFunctions({
   db,
   coinData,
   freshCoins,
@@ -1538,6 +1538,7 @@ export const { coinSeason } = coinSeasonFunctions({
     coinCache = { at: 0, data: null };
   },
 });
+export const { coinSeason } = seasons;
 
 // The owner's Usage page (functions/usage.js).
 export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
@@ -1546,7 +1547,7 @@ export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
 const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE, v4State: () => v4.state() });
 export const { weeklyCasino } = weekly;
 // 4.0 launches by itself (shared/v4.js V4_LAUNCH).
-export const { launch4 } = launchFunctions({ db, timeZone: TIME_ZONE, clear: () => v4.clear() });
+export const { launch4 } = launchFunctions({ db, timeZone: TIME_ZONE, clear: () => v4.clear(), resetSeason: () => seasons.launchReset() });
 
 // Compare my balance with the server's (Coins screen).
 export const { coinCheck } = coinCheckFunctions({ db, coinData, freshCoins, bankRef, cacheAge: () => Date.now() - coinCache.at });

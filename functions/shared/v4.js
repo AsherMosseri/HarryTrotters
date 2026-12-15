@@ -11,8 +11,8 @@
 export const has4 = (controls, isOwner) => controls?.v4Live === true || !!isOwner;
 
 // 4.0 launches by itself on Monday, January 4, 2027 at 7:45 AM New York time
-// (functions/launch.js), the same as the owner's Launch 4.0 without a new
-// coin season. Not if it's on already, and not if it was launched before
+// (functions/launch.js), the same as the owner's Launch 4.0 with a new
+// coin season (functions/coinSeason.js launchReset). Not if it's on already, and not if it was launched before
 // (v4LiveAt): turned back off after a launch, it stays off. at: 12:45 UTC
 // (New York is UTC-5 in January). cron: every 5 minutes, 7 AM to midnight,
 // January 4 to 10, so a missed run tries again; `at` keeps it from going early.
