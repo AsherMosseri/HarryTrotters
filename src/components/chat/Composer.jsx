@@ -11,6 +11,7 @@ import { prefixLines, wrapSelection } from './format.jsx';
 import { emojiList, loadEmoji, rememberEmoji, searchEmoji } from './emoji.js';
 import { EmojiPicker, GifPicker, PollDialog, StandupDialog, StickerPicker } from './Pickers.jsx';
 import { arcadeNote, matchCommands, parseCommand, runCommand } from '../../commands.js';
+import { arcadeCommand } from '../../../functions/shared/arcadeHome.js';
 import { CommandOption } from './Commands.jsx';
 import { whatIs } from './Message.jsx';
 import { relTime } from '../../util.js';
@@ -72,6 +73,10 @@ export default function Composer({
   useCommand,
   // Coins and games live in #arcade (3.2): opens it, the command in its draft.
   onGoArcade,
+  // 4.0's Arcade (arcade/ArcadePage.jsx), when it's on: a game command opens
+  // its start sheet there, a coin command (/daily, /work, /beg, /rob) runs in
+  // #arcade and the Arcade shows what happened. onArcade(route).
+  onArcade = null,
   // 4.0: "+", the box and a camera button (Send shows once there's something
   // to send); autoFocus: the box is ready when the conversation opens.
   v4 = false,
@@ -355,8 +360,9 @@ export default function Composer({
   };
 
   // Trotbot's side of a command (see commands.js).
-  const runSlash = async (parsed, body) => {
-    if (busy.current) return;
+  // where: the conversation it runs in (the Arcade's coin commands run in #arcade).
+  const runSlash = async (parsed, body, where = conv) => {
+    if (busy.current) return null;
     busy.current = true;
     setSending(true);
     if (cmdKey.current.text !== body) cmdKey.current = { text: body, key: newKey() };
@@ -368,16 +374,16 @@ export default function Composer({
         // Anyone's coin rules (controls.js): the ceiling a gift or ask checks.
         rulesFor: controlsNow.rulesFor,
         ...team,
-        conv,
+        conv: where,
         tasks,
-        subteam: team.subteamOf(conv),
+        subteam: team.subteamOf(where),
         createTask: api.create,
         ping: api.ping,
         whois: api.whois,
         countdown: api.countdown,
         setAfk: (reason) => api.saveProfile(actor.name, { afk: { reason, since: Date.now() } }),
         addReminder: (at, what) => api.addReminder({ at, text: what, conv }),
-        play: (game, args) => api.play({ action: 'run', game, args, conv, replyTo: replyInfo() }),
+        play: (game, args) => api.play({ action: 'run', game, args, conv: where, replyTo: where === conv ? replyInfo() : null }),
         wallet: api.wallet,
         everyoneCoins: api.everyoneCoins,
         richest: api.richest,
@@ -385,7 +391,7 @@ export default function Composer({
         // /request (requestCommand.js): Controls switches, a feature request, coins.
         isOn: feat,
         addIdea: api.addIdea,
-        coinRequest: (req) => api.coinRequest({ ...req, conv, replyTo: replyInfo() }),
+        coinRequest: (req) => api.coinRequest({ ...req, conv: where, replyTo: replyInfo() }),
         // Groups (src/groups.js): who's in a subteam, and who may ping whom.
         giftGroup: api.giftGroup,
         isDm,
@@ -430,6 +436,7 @@ export default function Composer({
         setPollQuestion(result.poll);
         setPanel('poll');
       }
+      return result;
     } finally {
       busy.current = false;
       setSending(false);
@@ -453,6 +460,19 @@ export default function Composer({
     const body = text.trim();
     if ((!body && !photo) || sending) return;
     const parsed = !editing && !photo && parseCommand(body);
+    // The Arcade: a game opens its start sheet (nothing is posted), a coin
+    // command runs in #arcade and the Arcade shows the result.
+    const toArc = parsed && onArcade ? arcadeCommand(parsed.cmd.name, parsed.args, roster) : null;
+    if (toArc?.route || toArc?.sheet) {
+      reset();
+      if (replyTo) onDone();
+      return onArcade(toArc.route || { tab: 'home', sheet: toArc.sheet });
+    }
+    if (toArc?.economy) {
+      const r = await runSlash(parsed, body, 'arcade');
+      if (r?.done) onArcade({ ran: toArc.economy, id: r.id || '' });
+      return;
+    }
     if (parsed && arcadeNote(parsed, conv, roster)) return setNudge((n) => n + 1);
     if (parsed) return runSlash(parsed, body);
     // @Subteam pings that subteam; @everyone (team management only) pings everyone.
@@ -496,7 +516,9 @@ export default function Composer({
   };
 
   const cmdHint = !editing && text.startsWith('/') ? parseCommand(text.split(/\s/)[0])?.cmd : null;
-  const toArcade = cmdHint && conv !== 'arcade' ? arcadeNote(parseCommand(text), conv, roster) : null;
+  const typedCmd = cmdHint ? parseCommand(text) : null;
+  const arcadeTakes = !!(onArcade && typedCmd && arcadeCommand(typedCmd.cmd.name, typedCmd.args, roster));
+  const toArcade = cmdHint && conv !== 'arcade' && !arcadeTakes ? arcadeNote(typedCmd, conv, roster) : null;
 
   return (
     <div className={`composer${v4 ? ` composer4${text.trim() || photo || editing ? ' has-text' : ''}` : ''}`}>
@@ -640,9 +662,9 @@ export default function Composer({
           <span className="arcade-redirect-ic" aria-hidden="true">
             🕹️
           </span>
-          <b className="grow">{toArcade.title}</b>
+          <b className="grow">{onArcade ? 'Coins are in the Arcade’s Lounge' : toArcade.title}</b>
           <button className="btn primary" onMouseDown={(e) => e.preventDefault()} onClick={goArcade}>
-            Go to #arcade
+            {onArcade ? 'Go to the Lounge' : 'Go to #arcade'}
           </button>
         </div>
       )}

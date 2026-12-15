@@ -143,6 +143,9 @@ export default function ChatHome({
   onChannelSettings, // team management: (channel) → its settings
   isManager,
   onToast, // ({ text, action }) → the app's toast at the bottom, for Undo
+  // 4.0's Arcade (arcade/ArcadePage.jsx): #arcade's row opens it instead, with
+  // the Lounge's new messages and the games waiting on you. null: #arcade as before.
+  arcade = null, // { count, onOpen }
 }) {
   const drafts = useDraftKeys();
   const [openQuiet, setOpenQuiet] = useState(false);
@@ -205,7 +208,17 @@ export default function ChatHome({
       )}
       <div className="c4-rows" data-tour="chat-list">
         {list.main.map(rowOf)}
-        {list.arcade && (
+        {list.arcade && arcade && (
+          <FoldRow
+            icon={<Icon name="arcade" size={18} />}
+            title="Arcade"
+            note="games, coins and the Lounge"
+            count={list.arcade.muted ? 0 : arcade.count}
+            onClick={arcade.onOpen}
+            onMenu={() => setMenu(list.arcade)}
+          />
+        )}
+        {list.arcade && !arcade && (
           <FoldRow
             icon="🎲"
             title="#arcade"

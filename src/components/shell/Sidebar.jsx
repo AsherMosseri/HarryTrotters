@@ -167,6 +167,8 @@ export default function Sidebar({
   // 4.0: the chats are listed on the Chat page (chat/ChatHome.jsx), so the
   // sidebar has one Chat row with the unread count instead of every channel.
   four = false,
+  // 4.0's Arcade: its own row under Chat ({ count, onOpen }), or null.
+  arcade = null,
 }) {
   const show = (id) => on.includes(id);
   const chatOn = show('chat');
@@ -220,6 +222,12 @@ export default function Sidebar({
             >
               <Icon name="chat" size={20} />
               {chatCount > 0 && <span className="sb-rail-badge">{chatCount > 99 ? '99+' : chatCount}</span>}
+            </button>
+          )}
+          {arcade && (
+            <button className={`sb-rail-btn${page === 'arcade' ? ' active' : ''}`} onClick={arcade.onOpen} aria-label="Arcade" title="Arcade">
+              <Icon name="arcade" size={20} />
+              {arcade.count > 0 && <span className="sb-rail-badge">{arcade.count > 99 ? '99+' : arcade.count}</span>}
             </button>
           )}
         </nav>
@@ -286,6 +294,9 @@ export default function Sidebar({
                   strong={Object.values(unread).some((u) => u.pings > 0 || (u.mentions > 0 && !u.muted))}
                   onClick={() => onOpenConv(currentConv.key)}
                 />
+              )}
+              {!title && arcade && (
+                <Row icon={<Icon name="arcade" />} label="Arcade" active={page === 'arcade'} count={arcade.count} strong={arcade.count > 0} onClick={arcade.onOpen} />
               )}
             </div>
           );

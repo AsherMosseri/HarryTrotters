@@ -523,7 +523,7 @@ export async function runCommand({ cmd, args }, ctx) {
     const locked = buddyCommandNote(cmd.name, args ? args.split(/\s+/) : []);
     if (locked) return { note: locked };
     const r = await ctx.play(cmd.name, args ? args.split(/\s+/) : []);
-    return r?.note ? { note: r.note } : { done: true };
+    return r?.note ? { note: r.note } : { done: true, id: r?.id || '' };
   }
   switch (cmd.name) {
     case 'balance': {

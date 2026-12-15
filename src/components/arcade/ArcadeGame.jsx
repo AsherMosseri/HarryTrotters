@@ -1,0 +1,138 @@
+import { useEffect, useRef } from 'react';
+import { Overlay } from '../common.jsx';
+import { Icon } from '../shell/icons.jsx';
+import { CommandCard } from '../chat/Commands.jsx';
+import { GAME_BY_ID, cardLive, isPlayer, resultOf, sheetFor } from '../../../functions/shared/arcadeHome.js';
+import { CASINO } from '../../../functions/shared/casino.js';
+import { ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI } from '../../../functions/shared/arcade.js';
+import { coinsText } from '../../../functions/shared/coinText.js';
+import { isCup } from '../../../functions/shared/tournament.js';
+import { GameArt } from './art.jsx';
+
+const first = (n) => String(n || '').split(' ')[0];
+const nameOf = (c) => (c?.name === 'tourney' ? (isCup(c.game) ? 'Cat Cup' : c.game?.name || 'Tournament') : GAME_BY_ID[c?.name]?.name || GAME_LABEL[c?.name] || 'Game');
+
+// What a finished card's Rematch opens: the same game's start sheet, filled
+// in from the card (the same bet and options; the other player).
+export function rematchOf(m, me, roster) {
+  const c = m?.cmd;
+  if (!c || !GAME_BY_ID[c.name] || c.game?.tourney || c.name === 'lottery' || c.name === 'jackpot') return null;
+  const typed = String(m.text || '').replace(/^\/\S+\s*/, '');
+  const sheet = sheetFor(c.name, typed, roster);
+  if (!sheet) return null;
+  const g = c.game || {};
+  if (sheet.who === 'person' && sheet.person === me) sheet.person = g.a && g.a !== me ? g.a : g.b && g.b !== me ? g.b : '';
+  return sheet;
+}
+
+// What can be shared from a card on screen: { kind, id, title, line } or null.
+export function shareOf(m, me) {
+  const c = m?.cmd;
+  if (!c) return null;
+  if (c.name === 'tourney') return c.game?.status === 'cancelled' ? null : { kind: 'tourney', id: m.id, title: nameOf(c), line: 'The tournament, with a button to sign up or see the bracket.' };
+  if (MULTI.includes(c.name) && c.status === 'open') {
+    const g = c.game || {};
+    const mine = g.a === me || (c.name === 'heist' && (g.crew || [])[0] === me) || (c.name === 'typerace' && m.by === me) || (c.name === 'empire' && (g.seats || [])[0]?.name === me);
+    return mine ? { kind: 'invite', id: m.id, title: 'your invite', line: 'Anyone can tap Join on it.' } : null;
+  }
+  if (cardLive(m)) return null;
+  const r = resultOf(m, me);
+  if (!r || r.who !== me) return null;
+  return { kind: 'result', id: m.id, title: 'your result', line: `${first(me)} ${r.line}` };
+}
+
+// A game, full screen (4.0 Arcade): the back button, its name, the bet or
+// pot, and Share, over the game's own card (the same one #arcade shows, so
+// every game plays exactly as before, its limit and cap lines included).
+// When it's over: what happened, with Rematch, Share and Back.
+export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBack, onShare, onRematch }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const back = document.activeElement;
+    ref.current?.focus({ preventScroll: true });
+    const onKey = (e) => e.key === 'Escape' && !document.querySelector('.ask-backdrop, .arc-sheet') && onBack();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      back?.focus?.({ preventScroll: true });
+    };
+  }, [onBack]);
+  const c = m?.cmd;
+  const conv = 'arcade';
+  const g = c?.game || {};
+  const bet = c ? (CASINO.includes(c.name) ? Number(c.bet) || 0 : Number(g.bet) || 0) : 0;
+  const players = c && MULTI.includes(c.name) ? [g.a, g.b, ...(g.crew || []), ...(g.seats || []).map((x) => x?.name)].filter(Boolean) : [];
+  const pot = bet && players.length > 1 ? bet * new Set(players).size : 0;
+  const over = c && c.name !== 'tourney' && !cardLive(m) && (c.status === 'done' || c.net != null || ['declined', 'cancelled', 'expired'].includes(g.how));
+  const r = over ? resultOf(m, me) : null;
+  const share = c ? shareOf(m, me) : null;
+  const rematch = over && isPlayer(m, me) ? rematchOf(m, me, roster) : null;
+  const icon = c ? (c.name === 'tourney' ? (isCup(c.game) ? 'cup' : 'pets') : c.name) : 'pets';
+  return (
+    <Overlay>
+      <div className="arc arc-game" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={c ? nameOf(c) : 'Game'} data-msg={m?.id}>
+        <header className="arc-game-head">
+          <button type="button" className="btn arc-back" onClick={onBack} aria-label="Back to the Arcade">
+            <Icon name="left" size={22} /> <span className="arc-back-label">Arcade</span>
+          </button>
+          <span className="arc-game-title">
+            <span className="arc-game-art">{GAME_BY_ID[c?.name] ? <GameArt id={icon} size={28} /> : <span aria-hidden="true">{GAME_ICON[c?.name] || '🏆'}</span>}</span>
+            <b>{c ? nameOf(c) : 'Loading…'}</b>
+            {bet > 0 && <span className="arc-game-bet">{pot ? `Pot ${coinsText(pot)}` : `Bet ${coinsText(bet)}`}</span>}
+          </span>
+          {share && (
+            <button type="button" className="btn arc-share-top" onClick={() => onShare(share)}>
+              <Icon name="share" size={18} /> Share
+            </button>
+          )}
+        </header>
+        <div className="arc-game-body">
+          {!c ? (
+            <p className="arc-quiet">Loading the game…</p>
+          ) : (
+            <div className="arc-game-card">
+              <CommandCard
+                m={m}
+                conv={conv}
+                me={me}
+                onPerson={onPerson}
+                manager={manager}
+                onMove={(move) => api.play({ action: 'move', conv, msgId: m.id, move })}
+                onBuy={(n, game = 'lottery') => api.play({ action: 'run', game, args: [String(n)], conv })}
+                onChallenge={(args) => api.play({ action: 'run', game: 'challenge', args, conv })}
+                onRun={(game, args) => api.play({ action: 'run', game, args, conv })}
+                onTourney={(op, extra) => api.play({ action: 'tourney', op, id: m.id, conv, ...extra })}
+              />
+            </div>
+          )}
+          {over && (
+            <section className={`arc-end${r?.win && r.who === me ? ' won' : ''}`} aria-label="How it went">
+              {r ? (
+                <p className="arc-end-line">
+                  <b>{r.who === me ? 'You' : first(r.who)}</b> {r.line}
+                </p>
+              ) : (
+                <p className="arc-end-line">This game is over.</p>
+              )}
+              <div className="arc-end-btns">
+                {rematch && (
+                  <button type="button" className="btn primary arc-btn-go" onClick={() => onRematch(rematch)}>
+                    {MULTI.includes(c.name) && rematch.person ? 'Rematch' : 'Play again'}
+                  </button>
+                )}
+                {share && (
+                  <button type="button" className="btn arc-btn" onClick={() => onShare(share)}>
+                    <Icon name="share" size={18} /> Share
+                  </button>
+                )}
+                <button type="button" className="btn arc-btn-quiet" onClick={onBack}>
+                  Back
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    </Overlay>
+  );
+}

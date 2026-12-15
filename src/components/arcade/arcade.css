@@ -1,0 +1,294 @@
+/* The Arcade (4.0, arcade/ArcadePage.jsx): its own dark look with bright
+   accents, in light mode too. Its tokens are on the Arcade's root (.arc, also
+   on its sheets and the full-screen game, which open outside the page), and
+   it sets the app's own tokens there too, so the game cards, the jackpot and
+   the Lounge inside it are dark the same way. Text is at least 4.5:1 on its
+   surfaces (the coin gold, the accents and the muted text included). Nothing
+   moves unless Moving things is on (data-anim 'move', which Reduce Motion
+   and Animations off turn off); Calm chat drops the glow. No winter
+   decorations in here. */
+
+.arc {
+  --arc-bg: #120f24;
+  --arc-surface: #1c1736;
+  --arc-surface-2: #261f4a;
+  --arc-line: #3b3372;
+  --arc-text: #f5f3ff;
+  --arc-muted: #bdb6e3;
+  --arc-a: #ff5aa8; /* pink */
+  --arc-b: #3fe3d2; /* aqua */
+  --arc-c: #9d8cff; /* violet */
+  --arc-coin: #ffcb45; /* coins read as coins: gold */
+  --arc-ink: #120f24; /* text on the bright accents */
+  --arc-good: #6cf09a;
+  --arc-bad: #ff8a8a;
+  --arc-glow: 0 0 0 1px rgb(255 90 168 / 35%), 0 6px 24px rgb(255 90 168 / 18%);
+  /* The app's tokens, so what's reused inside reads dark too. */
+  --bg: var(--arc-bg);
+  --surface: var(--arc-surface);
+  --surface-2: var(--arc-surface-2);
+  --border: var(--arc-line);
+  --text: var(--arc-text);
+  --muted: var(--arc-muted);
+  --accent: #b7a8ff;
+  --accent-soft: #2e2760;
+  --hairline: var(--arc-line);
+  --shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  --shadow-lg: 0 12px 40px rgb(0 0 0 / 60%);
+  --danger: #ff8a8a;
+  --p-urgent-bg: #45181b; --p-urgent: #fca5a5; --p-high-bg: #43260f; --p-high: #fdba74;
+  --p-medium-bg: #252a52; --p-medium: #a5b4fc; --p-low-bg: #262a35; --p-low: #a3a9bb;
+  color-scheme: dark;
+  color: var(--arc-text);
+}
+/* Game cards keep their dark-mode win and loss colors here, in light mode too. */
+.arc :is(.cmd-card.cmd-money, .cmd-card.cmd-card-challenge) { --cz-win: #4ade80; --cz-lose: #fda4af; --cz-felt: #173563; --cz-felt-2: #060f22; }
+.arc .cmd-card.cmd-arcade { --cz-win: #4ade80; }
+
+/* ---------- the page ---------- */
+.app .content.arc-page, .content.arc-page {
+  flex: 1; min-height: 0; display: flex; flex-direction: column;
+  background: var(--arc-bg); padding: 0; max-width: none; overflow: hidden;
+}
+.app .content.arc-page.wide { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 36%, 430px); }
+.arc-home {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain;
+  padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 18px;
+  background:
+    radial-gradient(1200px 380px at 10% -120px, rgb(157 140 255 / 22%), transparent 70%),
+    radial-gradient(900px 300px at 100% 0, rgb(255 90 168 / 14%), transparent 70%),
+    var(--arc-bg);
+}
+.arc-page.wide .arc-home { padding: 20px 24px 40px; }
+.arc-lounge { min-height: 0; flex: 1; display: flex; flex-direction: column; background: var(--arc-surface); border-left: 1px solid var(--arc-line); }
+.app .arc-lounge > .content.chat { flex: 1; min-height: 0; padding: 0; }
+.arc-page:not(.wide) .arc-lounge { border-left: 0; }
+
+/* Phone: Games and Lounge tabs. */
+.arc-tabs { flex: none; display: flex; gap: 6px; padding: 8px 16px; background: var(--arc-bg); border-bottom: 1px solid var(--arc-line); }
+.arc-tab {
+  flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--arc-line); border-radius: 12px; background: var(--arc-surface); color: var(--arc-muted); font-weight: 700; font-size: 15px;
+}
+.arc-tab.on { background: var(--arc-surface-2); color: var(--arc-text); border-color: var(--arc-c); }
+.arc-tab-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--arc-a); color: var(--arc-ink); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
+
+/* ---------- header ---------- */
+.arc-head { display: flex; flex-direction: column; gap: 12px; }
+.arc-brand { display: flex; align-items: center; gap: 10px; }
+.arc-brand h1 { margin: 0; font-size: 24px; letter-spacing: 0.02em; }
+@media (max-width: 760px) { .arc-page .arc-brand { display: none; } } /* the phone's header already says Arcade */
+.arc-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.arc-stat { background: var(--arc-surface); border: 1px solid var(--arc-line); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.arc-stat-label { font-size: 12px; color: var(--arc-muted); font-weight: 600; }
+.arc-stat b { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.arc-stat-of { font-size: 14px; color: var(--arc-muted); font-weight: 600; }
+.arc-coin-text { color: var(--arc-coin); }
+.arc-coin-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; }
+.arc-coin-btn {
+  min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  padding: 8px 12px; border-radius: 14px; border: 1px solid var(--arc-line); background: var(--arc-surface-2); color: var(--arc-text); text-align: left;
+}
+.arc-coin-btn b { font-size: 15px; }
+.arc-coin-btn span { font-size: 12px; color: var(--arc-muted); }
+.arc-coin-btn:not(:disabled) { border-color: var(--arc-coin); }
+.arc-coin-btn:not(:disabled) span { color: var(--arc-coin); }
+.arc-coin-btn:disabled { opacity: 1; background: var(--arc-surface); cursor: default; }
+.arc-coin-btn:disabled b { color: var(--arc-muted); }
+
+/* ---------- sections and rows ---------- */
+.arc-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.arc-sec-head { display: flex; align-items: baseline; gap: 8px; }
+.arc-sec-head h2 { margin: 0; font-size: 18px; }
+.arc-sec-note { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--arc-a); color: var(--arc-ink); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
+.arc-quiet { margin: 0; color: var(--arc-muted); font-size: 14px; }
+.arc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.arc-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 10px 12px; border-radius: 14px; background: var(--arc-surface); border: 1px solid var(--arc-line);
+}
+.arc-rows.tight .arc-row { padding: 8px 10px; }
+.arc-row-art { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--arc-surface-2); display: grid; place-items: center; }
+.arc-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.arc-row-text b { font-size: 15px; overflow-wrap: anywhere; }
+.arc-row-meta { font-size: 13px; color: var(--arc-muted); }
+.arc-row-note { font-size: 14px; color: var(--arc-text); font-style: italic; overflow-wrap: anywhere; }
+.arc-row-go { flex: none; min-height: 44px; min-width: 72px; justify-content: center; }
+.arc-waiting .arc-row { border-color: var(--arc-a); box-shadow: var(--arc-glow); }
+.calm-chat .arc-waiting .arc-row { box-shadow: none; }
+.arc-recent-open { all: unset; cursor: pointer; display: block; }
+.arc-recent-open:focus-visible { outline: 2px solid var(--arc-b); outline-offset: 2px; border-radius: 4px; }
+.arc-recent-row.won .arc-row-text b { color: var(--arc-coin); }
+.arc-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.arc-react {
+  min-height: 32px; min-width: 40px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--arc-line);
+  background: var(--arc-surface-2); color: var(--arc-text); font-size: 14px; display: inline-flex; align-items: center; gap: 4px; position: relative;
+}
+.arc-react::after { content: ''; position: absolute; inset: -6px -2px; } /* 44px to tap */
+.arc-react.on { border-color: var(--arc-b); background: rgb(63 227 210 / 16%); }
+.arc-react.add { color: var(--arc-muted); }
+
+/* Buttons in the Arcade. */
+.arc .btn { background: var(--arc-surface-2); border-color: var(--arc-line); color: var(--arc-text); }
+.arc .btn:hover { background: var(--arc-line); }
+/* html:root:root: over the dark-mode and team-color .btn.primary rules in shell.css. */
+html:root:root .arc .btn.primary, html:root:root .arc .arc-btn-go { background: var(--arc-a); border-color: var(--arc-a); color: var(--arc-ink); font-weight: 800; }
+html:root:root .arc .btn.primary:hover, html:root:root .arc .arc-btn-go:hover { background: #ff7dbb; }
+.arc .btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; position: relative; }
+.arc .btn.small::after { content: ''; position: absolute; inset: -4px 0; }
+.arc .arc-btn-quiet { background: transparent; }
+.arc .input { background: var(--arc-bg); border-color: var(--arc-line); color: var(--arc-text); }
+.arc .input::placeholder { color: #9a93c4; }
+.arc .input:focus { outline-color: var(--arc-b); }
+.arc :focus-visible { outline: 2px solid var(--arc-b); outline-offset: 2px; }
+
+/* ---------- cards ---------- */
+.arc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.arc-card { background: var(--arc-surface); border: 1px solid var(--arc-line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.arc-card-head { display: flex; align-items: center; gap: 8px; }
+.arc-card-head .arc-card-title { flex: 1; }
+.arc-card-title { margin: 0; font-size: 16px; }
+.arc-card-jackpot { border-color: var(--arc-coin); }
+.arc-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.arc-board li { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.arc-board li.me { color: var(--arc-b); }
+.arc-board-n { width: 20px; text-align: right; color: var(--arc-muted); font-weight: 700; }
+.arc-board-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arc-tourney-form { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--arc-line); padding-top: 10px; }
+/* The week strip and the jackpot (their own components), at home here. */
+.arc .cs-week-strip { width: 100%; background: var(--arc-surface-2); color: var(--arc-text); border-color: var(--arc-line); }
+.arc .coins-plus { color: var(--arc-good); }
+.arc .coins-minus { color: var(--arc-bad); }
+
+/* ---------- shelves ---------- */
+.arc-shelves { display: flex; flex-direction: column; gap: 18px; }
+.arc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 150px), 1fr)); gap: 10px; }
+.arc-tile {
+  min-height: 132px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left;
+  padding: 12px; border-radius: 16px; border: 1px solid var(--arc-line); background: var(--arc-surface); color: var(--arc-text); min-width: 0;
+}
+.arc-tile.small { min-height: 92px; }
+.arc-tile b { font-size: 15px; }
+.arc-tile-line { font-size: 13px; color: var(--arc-muted); line-height: 1.35; }
+.arc-tile:disabled { opacity: 1; cursor: default; }
+.arc-tile:disabled b { color: var(--arc-muted); }
+@media (hover: hover) { .arc-tile:not(:disabled):hover { border-color: var(--arc-c); } }
+.arc-tile-art { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--arc-surface-2); font-size: 26px; flex: none; }
+.arc-tile.shelf-casino .arc-tile-art, .arc-tile-art.shelf-casino { background: #33204a; }
+.arc-tile.shelf-board .arc-tile-art, .arc-tile-art.shelf-board { background: #1f2b4f; }
+.arc-tile.shelf-party .arc-tile-art, .arc-tile-art.shelf-party { background: #3a1f3f; }
+.arc-tile.shelf-solo .arc-tile-art, .arc-tile-art.shelf-solo { background: #173a40; }
+.arc-tile.shelf-pets .arc-tile-art, .arc-tile-art.shelf-pets { background: #2b2a1c; }
+.arc-pet-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+:root[data-anim~='move'] .arc-tile:not(:disabled):active { transform: scale(0.97); }
+:root[data-anim~='taps'] .arc .btn:active { transform: scale(0.97); }
+
+/* ---------- sheets (start, share, rob) ---------- */
+html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index: 50; } /* over the full-screen game (Share from it) */
+.arc-sheet {
+  width: min(520px, 100%); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--arc-surface); border: 1px solid var(--arc-line); border-radius: 20px; box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; outline: none;
+}
+.arc-sheet-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 16px 8px; position: sticky; top: 0; background: var(--arc-surface); z-index: 2; }
+.arc-sheet-head h2 { margin: 2px 0 2px; font-size: 20px; }
+.arc-sheet-line { margin: 0; color: var(--arc-muted); font-size: 14px; }
+.arc-icon-btn { color: var(--arc-muted); width: 44px; height: 44px; flex: none; }
+.arc-icon-btn:hover { background: var(--arc-surface-2); color: var(--arc-text); }
+.arc-sheet-body { padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
+.arc-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px 16px; position: sticky; bottom: 0; background: var(--arc-surface); border-top: 1px solid var(--arc-line); }
+.arc-sheet-foot .btn { min-height: 46px; padding: 0 18px; }
+.arc-field { display: flex; flex-direction: column; gap: 6px; }
+.arc-label { font-size: 13px; font-weight: 700; color: var(--arc-muted); }
+.arc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.arc-chip { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--arc-line); background: var(--arc-bg); color: var(--arc-text); font-weight: 600; }
+.arc-chip.on { background: var(--arc-b); border-color: var(--arc-b); color: var(--arc-ink); }
+.arc-num { max-width: 180px; font-size: 18px; font-weight: 700; }
+.arc-bet-note { font-size: 13px; color: var(--arc-muted); }
+.arc-bet-note.bad { color: var(--arc-bad); font-weight: 700; }
+.arc-people { display: flex; flex-direction: column; gap: 8px; }
+.arc-picked { display: flex; gap: 6px; }
+.arc-picked-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 6px; border-radius: 999px; background: var(--arc-surface-2); border: 1px solid var(--arc-c); font-weight: 600; }
+.arc-picked-chip button { border: 0; background: none; color: var(--arc-muted); display: grid; place-items: center; width: 28px; height: 28px; }
+.arc-people-list, .arc-places { display: flex; flex-direction: column; gap: 4px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--arc-line); border-radius: 12px; padding: 4px; background: var(--arc-bg); }
+.arc-person, .arc-place {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--arc-text); text-align: left; font-weight: 600;
+}
+.arc-person:hover, .arc-place:hover { background: var(--arc-surface-2); }
+.arc-person.on, .arc-place.on { background: var(--arc-surface-2); outline: 1px solid var(--arc-b); color: var(--arc-b); }
+.arc-problem { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgb(255 138 138 / 12%); border: 1px solid var(--arc-bad); }
+.arc-problem b { color: var(--arc-bad); }
+.arc-share-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--arc-surface-2); color: var(--arc-b); flex: none; }
+
+/* ---------- a game, full screen ---------- */
+.arc-game {
+  position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--arc-bg); outline: none;
+  padding-top: var(--band-h, max(11px, env(safe-area-inset-top))); padding-bottom: env(safe-area-inset-bottom);
+}
+.arc-game-head {
+  flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 60px;
+  background: var(--arc-surface); border-bottom: 1px solid var(--arc-line);
+}
+.arc .arc-back { min-height: 44px; padding: 0 12px 0 6px; background: transparent; border-color: transparent; }
+.arc-game-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.arc-game-title b { font-size: 17px; }
+.arc-game-art { display: inline-grid; place-items: center; }
+.arc-game-bet { font-size: 13px; font-weight: 700; color: var(--arc-coin); border: 1px solid var(--arc-coin); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.arc .arc-share-top { min-height: 44px; flex: none; border-color: var(--arc-b); color: var(--arc-b); }
+.arc-game-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.arc-game-card { width: min(640px, 100%); }
+.arc-game-card > .cmd-card { margin: 0; max-width: none; }
+.arc-end {
+  width: min(640px, 100%); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px;
+  background: var(--arc-surface); border: 1px solid var(--arc-line);
+}
+.arc-end.won { border-color: var(--arc-coin); box-shadow: 0 0 0 1px rgb(255 203 69 / 30%), 0 10px 30px rgb(255 203 69 / 12%); }
+.calm-chat .arc-end.won { box-shadow: none; }
+.arc-end-line { margin: 0; font-size: 18px; }
+.arc-end.won .arc-end-line b { color: var(--arc-coin); }
+.arc-end-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.arc-end-btns .btn { min-height: 46px; padding: 0 18px; }
+@media (max-width: 420px) { .arc-back-label { display: none; } }
+
+/* ---------- a share card, in any chat ---------- */
+.arc-share {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border-radius: 14px;
+  background: #1c1736; color: #f5f3ff; border: 1px solid #3b3372; max-width: 440px;
+}
+.arc-share.won { border-color: #ffcb45; }
+.arc-share-art { width: 44px; height: 44px; border-radius: 12px; background: #261f4a; display: grid; place-items: center; font-size: 24px; flex: none; }
+.arc-share-text { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.arc-share-kicker { font-size: 12px; font-weight: 700; color: #bdb6e3; text-transform: uppercase; letter-spacing: 0.04em; }
+.arc-share-line { font-size: 15px; overflow-wrap: anywhere; }
+.arc-share.won .arc-share-line { color: #ffcb45; }
+.arc-share-note { font-style: italic; font-size: 14px; overflow-wrap: anywhere; }
+.arc-share-meta { font-size: 13px; color: #bdb6e3; }
+.btn.arc-share-btn { min-height: 44px; background: #ff5aa8; border-color: #ff5aa8; color: #120f24; font-weight: 800; }
+.cmd-card.cmd-card-share { background: none; border: 0; padding: 0; box-shadow: none; }
+
+/* The Arcade's own art (art.jsx). */
+.arc-art { display: block; }
+.arc-mark { flex: none; }
+:root[data-anim~='move'] .arc-brand .arc-mark circle:first-of-type { animation: arc-bob 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.calm-chat .arc-brand .arc-mark circle { animation: none !important; }
+@keyframes arc-bob { 50% { transform: translateY(-1.5px); } }
+
+/* The app around it: the Arcade page fills the screen like a chat, and
+   the season's decorations stay out (the page title's too). */
+:root .app.arcade-mode .phone-title::after { display: none; content: none; }
+/* No winter marks in the Arcade: it has its own look (winter.css). */
+:root:is([data-deco='medium'], [data-deco='full']) .app.arcade-mode .app-scroll { background-image: none; }
+:root[data-deco='full'] .app.arcade-mode .bottom-nav::before { content: none; }
+.app.arcade-mode .app-scroll { overflow: hidden; overflow: clip; }
+.app.arcade-mode { height: 100vh; height: var(--vvh, 100dvh); min-height: 0; }
+
+/* Phones: start and share sheets rise from the bottom and fit what's in them. */
+@media (max-width: 760px) {
+  /* (over the phone's full-screen pop-up rules in styles.css and shell.css, which load after this file) */
+  html:root:root .panel-backdrop.center.arc-backdrop:not(:has(> .dialog.profile-card)) { align-items: flex-end; padding: var(--band-h, 11px) 0 0; background: rgb(5 3 15 / 62%); }
+  .arc-sheet {
+    width: 100%; max-height: calc(var(--vvh, 100dvh) - var(--band-h, 11px) - 24px); border-radius: 20px 20px 0 0; border-bottom: 0;
+  }
+  .arc-sheet-foot { padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px)); }
+}

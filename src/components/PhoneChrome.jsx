@@ -10,6 +10,7 @@ export const TAB_ICONS = {
   board: 'tasks',
   table: 'table',
   chat: 'chat',
+  arcade: 'arcade',
   shifts: 'shifts',
   milestones: 'milestones',
   parts: 'parts',
@@ -191,13 +192,13 @@ export function MoreSheet({ views, view, setView, badges = {}, onClose, four = f
 const MORE_GROUPS = [
   ['team', 'Team', ['board', 'table', 'chat', 'shifts', 'milestones', 'checklists', 'team', 'robot', 'parts', 'wishlist', 'resources']],
   ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
-  ['fun', 'Fun', ['market', 'learn']],
+  ['fun', 'Fun', ['arcade', 'market', 'learn']],
 ];
 // Each tab's tile color (the white icon on each passes 4.5:1).
 const TILE_COLORS = {
   board: '#2563eb', table: '#2563eb', chat: '#4f46e5', shifts: '#0f766e', milestones: '#c2410c', checklists: '#15803d', team: '#7c3aed',
   robot: '#475569', parts: '#b45309', wishlist: '#db2777', resources: '#0369a1', runs: '#1d4ed8', scout: '#0e7490', judging: '#a16207',
-  outreach: '#be185d', market: '#9a6b00', learn: '#6d28d9', today: '#14284b',
+  outreach: '#be185d', market: '#9a6b00', learn: '#6d28d9', today: '#14284b', arcade: '#86198f',
 };
 export const moreGroups = (ids) => {
   const known = new Set(MORE_GROUPS.flatMap((g) => g[2]));

@@ -94,6 +94,22 @@ const PATHS = {
       <path d="M15.5 3v3M14 4.5h3M15 14.5v2.5M13.75 15.75h2.5" />
     </>
   ),
+  // Share (the Arcade's Share button): an arrow up out of a tray.
+  share: (
+    <>
+      <path d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5" />
+      <path d="M6 9.5H4.5v7h11v-7H14" />
+    </>
+  ),
+  // The Arcade (4.0): an arcade stick.
+  arcade: (
+    <>
+      <rect x="2.75" y="12.5" width="14.5" height="4.5" rx="1.4" />
+      <path d="M10 12.5V8.2" />
+      <circle cx="10" cy="5.6" r="2.6" />
+      <path d="M5.6 14.75h.01M14.4 14.75h.01" />
+    </>
+  ),
   game: (
     <>
       <path d="M6.5 6.5h7a4 4 0 0 1 3.9 4.8l-.6 3a1.8 1.8 0 0 1-3.2.7L12 13.5H8l-1.6 1.5a1.8 1.8 0 0 1-3.2-.7l-.6-3A4 4 0 0 1 6.5 6.5z" />

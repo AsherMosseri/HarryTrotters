@@ -23,6 +23,7 @@ import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import { TourneyForm } from './chat/Tourney.jsx';
 import { EmpireBoardEditor } from './chat/EmpireBoard.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
+import { loungeShows } from '../../functions/shared/arcadeHome.js';
 
 const GROUP_MINUTES = 5;
 const PAGE = 60;
@@ -171,6 +172,13 @@ export default function ChatView({
   setListPref = () => {},
   focus = false,
   jumpId = null,
+  // 4.0's Arcade (arcade/ArcadePage.jsx), when it's on: lounge shows #arcade
+  // as the Arcade's Lounge (people's messages and shares, no raw game cards,
+  // no list). arcade: the chat list's Arcade row ({ count, onOpen }).
+  // onArcade(route): typed games and coin commands go to the Arcade.
+  lounge = false,
+  arcade = null,
+  onArcade = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
   const controlsNow = useControls();
@@ -335,7 +343,10 @@ export default function ChatView({
   const taskById = useMemo(() => Object.fromEntries(tasks.map((t) => [t.id, t])), [tasks]);
   const emojiMap = useMemo(() => new Map(teamEmoji.map((e) => [e.name, e.url])), [teamEmoji]);
   // Messages with nothing left to show once Controls switch things off.
-  const shownMessages = useMemo(() => all.filter((m) => messageShows(m, feat, four, actor.name)), [all, feat, four, actor.name]);
+  const shownMessages = useMemo(
+    () => all.filter((m) => messageShows(m, feat, four, actor.name) && (!lounge || loungeShows(m))),
+    [all, feat, four, actor.name, lounge],
+  );
   // Pins follow the same rules (a 4.0 tournament card isn't pinned for someone without 4.0).
   const pins = useMemo(() => allPins.filter((m) => messageShows(m, feat, four, actor.name)), [allPins, feat, four, actor.name]);
   const myRoles = people?.infoOf(actor.name)?.subteams || [];
@@ -671,7 +682,8 @@ export default function ChatView({
   // The board games picker (/games, the Board games button at the top of #arcade).
   const [games, setGames] = useState(null);
   const [empireEdit, setEmpireEdit] = useState(false);
-  useEffect(() => onOpenGames((o) => setGames(o?.close ? null : o || {})), []);
+  // With the Arcade on, the Arcade takes /games and the Board games button (Workspace).
+  useEffect(() => (onArcade ? undefined : onOpenGames((o) => setGames(o?.close ? null : o || {}))), [onArcade]);
   const closeGameView = useCallback(() => {
     setGameView(null);
     requestAnimationFrame(() => {
@@ -744,7 +756,7 @@ export default function ChatView({
   useEscape(() => setToolsOpen(false), toolsOpen);
   useEscape(() => setNotifyOpen(false), v4 && notifyOpen);
   // 4.0's back button: how many unread wait in the other chats.
-  const otherUnread = Object.entries(unread).reduce((n, [k, u]) => (k === conv.key ? n : n + (u.muted ? u.pings || 0 : u.count)), 0);
+  const otherUnread = Object.entries(unread).reduce((n, [k, u]) => (k === conv.key || (arcade && k === 'arcade') ? n : n + (u.muted ? u.pings || 0 : u.count)), 0);
   // The newest message of each conversation for the list: the live window's
   // when it's newer than the one the list got (Workspace).
   const lastFor = useMemo(() => {
@@ -837,10 +849,11 @@ export default function ChatView({
   );
 
   return (
-    <main className={`content chat${v4 ? ` chat4${onHome ? '' : ' c4-split'}` : `${side ? ' with-side' : ''}${embedded ? ' embedded' : ''}${noList ? ' no-list' : ''}`}`}>
+    <main className={`content chat${v4 ? ` chat4${onHome ? '' : lounge ? ' c4-lounge' : ' c4-split'}` : `${side ? ' with-side' : ''}${embedded ? ' embedded' : ''}${noList ? ' no-list' : ''}`}`}>
       {!embedded && !noList && !v4 && <aside className="channel-list">{sideList}</aside>}
-      {v4 && !onHome && (
+      {v4 && !onHome && !lounge && (
         <ChatHome
+          arcade={arcade}
           convs={convs}
           unread={unread}
           last={lastFor}
@@ -946,17 +959,21 @@ export default function ChatView({
                   ) : (
                     <Icon name="team" size={20} />
                   )
+                ) : lounge ? (
+                  <Icon name="arcade" size={20} />
                 ) : (
                   <ChannelIcon conv={conv} />
                 )}
-                <span className="chat-name">{conv.kind === 'dm' ? conv.label : conv.name}</span>
+                <span className="chat-name">{lounge ? 'Lounge' : conv.kind === 'dm' ? conv.label : conv.name}</span>
               </h2>
               <span className="muted small chat-topic">
                 {conv.kind === 'dm'
                   ? conv.mine
                     ? dmLine(conv, actor.name, people)
                     : 'Viewing as team management'
-                  : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Team management only' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
+                  : lounge
+                    ? `Talk, shares and big wins · ${memberNames.length} people`
+                    : `${conv.private && !conv.mine ? 'Private, viewing as team management' : conv.topic || (conv.private ? 'Private' : conv.announce ? 'Team management only' : conv.subteam ? `${conv.subteam} subteam` : 'The whole team')} · ${memberNames.length} people`}
               </span>
             </div>
             {feat('search') && (
@@ -1128,7 +1145,7 @@ export default function ChatView({
             onAll={() => setSide('pins')}
           />
         )}
-        {conv.key === 'arcade' && (four || arcadeTop) && (
+        {conv.key === 'arcade' && !lounge && (four || arcadeTop) && (
           <div className="arcade-bar">
             {arcadeTop}
             {four && (
@@ -1138,7 +1155,7 @@ export default function ChatView({
             )}
           </div>
         )}
-        {conv.key === 'arcade' && arcadeJackpot}
+        {conv.key === 'arcade' && !lounge && arcadeJackpot}
         <div className="msg-list" data-tour={v4 ? 'chat-bubbles' : undefined} ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && (
@@ -1296,7 +1313,7 @@ export default function ChatView({
           <Composer
             key={conv.key}
             conv={conv.key}
-            label={conv.kind === 'dm' ? conv.label : `#${conv.name}`}
+            label={lounge ? 'the Lounge' : conv.kind === 'dm' ? conv.label : `#${conv.name}`}
             isDm={conv.kind === 'dm'}
             actor={actor}
             isManager={isManager}
@@ -1314,7 +1331,8 @@ export default function ChatView({
             v4={v4}
             autoFocus={v4 && focus}
             useCommand={useCmd}
-            onGoArcade={() => setCurrent('arcade')}
+            onGoArcade={() => (onArcade ? onArcade({ tab: 'lounge' }) : setCurrent('arcade'))}
+            onArcade={onArcade}
             onNote={(n) => {
               setNotes((all) => ({
                 ...all,

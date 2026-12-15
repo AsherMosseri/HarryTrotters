@@ -7,7 +7,7 @@
 //
 //   GAMES, SHELVES          what the Arcade offers, shelf by shelf
 //   sheetFor(name, args)    a game command typed anywhere → its start sheet,
-//                           filled in from what was typed
+//                           filled in from what was typed (arcadeCommand)
 //   argsFor(game, opts)     a start sheet → the command's words, for play
 //   loungeShows(m)          the Lounge: #arcade's talk without the raw cards
 //   waitingOn / liveNow /   the Arcade home's lists, from the same messages
@@ -299,6 +299,20 @@ export function sheetFor(name, args = '', roster = []) {
   out.bet = betWord || '';
   if (out.who === 'bot' && game.levels && !out.level) out.level = 'medium';
   return out;
+}
+
+// A command typed anywhere, for someone with the Arcade: { sheet } a game's
+// start sheet, { route } the Arcade itself (/games, /tournament), { economy }
+// a coin command to run in #arcade, or null (it runs as it always did).
+// "/tetris tournament <id>" (the market's Play) still opens the game.
+export function arcadeCommand(name, args = '', roster = []) {
+  if (name === 'games') return { route: { tab: 'home' } };
+  if (name === 'tournament') return { route: { tab: 'home', tourneys: true } };
+  if ((name === 'tetris' || name === 'minesweep') && /\btournament\b/i.test(String(args || ''))) return null;
+  const sheet = sheetFor(name, args, roster);
+  if (sheet) return { sheet };
+  if (ECONOMY.includes(name)) return { economy: name };
+  return null;
 }
 
 // ---------- a start sheet → the command's words ----------

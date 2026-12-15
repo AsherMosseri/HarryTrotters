@@ -6,6 +6,7 @@ import { COMMANDS, GROUPS } from '../../commands.js';
 import { CASINO_CARDS, CasinoBody, ECONOMY_CARDS } from './Casino.jsx';
 import { ARCADE_CARDS, ArcadeBody } from './Arcade.jsx';
 import { TourneyCard } from './Tourney.jsx';
+import { ShareBody } from '../arcade/ShareCard.jsx';
 import { CardActions, GiftUndo } from './CardActions.jsx';
 import { FIXABLE } from '../../../functions/shared/disputes.js';
 import { Die } from './Die.jsx';
@@ -523,8 +524,10 @@ export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onRep
   useHeightAfter(box, want === 'me', 3000);
   return (
     <div ref={box} className={`cmd-card cmd-card-${n}${kind ? ` cmd-${kind}` : ''}`} data-live={live || undefined} data-since={live ? since : undefined}>
-      <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />
-      {n === 'request' ? (
+      {n !== 'share' && <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />}
+      {n === 'share' ? (
+        <ShareBody m={m} />
+      ) : n === 'request' ? (
         <AskBody m={m} me={me} Name={PersonName} onAsk={onAsk} />
       ) : n === 'tourney' ? (
         <TourneyCard m={m} me={me} Name={PersonName} onTourney={onTourney} manager={manager} />

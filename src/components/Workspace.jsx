@@ -92,7 +92,11 @@ import TourWelcome from '../tour/TourWelcome.jsx';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf } from '../firstOpen.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
-import { closeGames, openGames } from './chat/GamesPicker.jsx';
+import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
+import ArcadePage from './arcade/ArcadePage.jsx';
+import { onArcadeGo } from './arcade/arcadeNav.js';
+import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, waitingOn } from '../../functions/shared/arcadeHome.js';
+import { withOldCooldowns } from '../../functions/shared/casino.js';
 import { isDemo } from '../data/store.js';
 import { RequestsDialog } from './Requests.jsx';
 import { ChannelRequestsDialog, RequestChannelDialog } from './ChannelRequests.jsx';
@@ -154,7 +158,7 @@ import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
-import { teamDay, teamMidnight, teamWeek } from '../../functions/shared/coins.js';
+import { AWARD_CAPS, maxBet, teamDay, teamMidnight, teamWeek, weeklyBoard } from '../../functions/shared/coins.js';
 import { GoalsCard, goalsToday } from './Goals.jsx';
 import { withDelay } from '../../functions/shared/matches.js';
 import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } from '../competitions.js';
@@ -619,6 +623,7 @@ const VIEWS = [
   ['board', 'Board'],
   ['table', 'Table'],
   ['chat', 'Chat'],
+  ['arcade', 'Arcade'],
   ['shifts', 'Shifts'],
   ['milestones', 'Milestones'],
   ['parts', 'Parts'],
@@ -635,7 +640,9 @@ const VIEWS = [
   ['outreach', 'Outreach'],
 ];
 // Tabs that came with 4.0 (controls.js useV4): hidden for anyone without it.
-const V4_TABS = ['judging', 'outreach'];
+// The Arcade (arcade/ArcadePage.jsx) is #arcade's own place: without 4.0,
+// #arcade stays the channel it always was.
+const V4_TABS = ['judging', 'outreach', 'arcade'];
 
 function matchesFilters(t, filters, me, view) {
   const q = filters.q.trim().toLowerCase();
@@ -824,6 +831,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const showPartsRef = useRef(() => {});
   // Phones get a slim top bar, a bottom tab bar, and sheets instead of the header's buttons.
   const phone = useMedia('(max-width: 760px)');
+  // The Arcade's Lounge sits beside the games only with room for both (iPad landscape, computers).
+  const arcadeWide = useMedia('(min-width: 1080px)');
   const showRobot = ROBOT_TAB_PEOPLE.includes(actor.name);
   const [profileDocs, setProfileDocs] = useState([]);
   // Asher's Controls (controls.js): tabs, channels, and features off for
@@ -884,7 +893,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   };
   // Tabs: Asher turns tabs off for everyone else (controls.tabsOff, and the
   // older settings.hiddenTabs); each person orders their own (profile.tabOrder).
-  const allViews = VIEWS.filter(([id]) => (id !== 'robot' || showRobot) && (id !== 'market' || controls.isOn('coins')) && (four || !V4_TABS.includes(id)));
+  const allViews = VIEWS.filter(
+    ([id]) =>
+      (id !== 'robot' || showRobot) &&
+      (id !== 'market' || controls.isOn('coins')) &&
+      (four || !V4_TABS.includes(id)) &&
+      // The Arcade is #arcade's: off with it (Controls) or with chat.
+      (id !== 'arcade' || (controls.channelOn('arcade') && controls.tabOn('chat'))),
+  );
   const hiddenTabs = [...new Set([...(controlsDoc.tabsOff || []), ...(settings.hiddenTabs || [])])];
   // Tabs Asher hid before Controls (settings.hiddenTabs) move into Controls,
   // so Controls and Edit tabs show and change the same list.
@@ -1376,7 +1392,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     };
   }, [channelDocs, privateDocs, dmDocs, rename, actor.name, actor.admin, controls]);
   const allConvs = useMemo(() => [...convs.channels, ...convs.dms, ...convs.teamDms, ...convs.teamPrivate], [convs]);
-  const currentConv = allConvs.find((c) => c.key === chatChannel) || convs.channels.find((c) => c.id === 'general') || convs.channels[0];
+  // 4.0's Arcade (arcade/ArcadePage.jsx): #arcade opens there, never as a
+  // channel in Chat. Off (Controls, or no 4.0): #arcade is the channel it was.
+  const arcadeConv = convs.channels.find((c) => c.key === 'arcade') || null;
+  const arcadeOn = four && !!arcadeConv && views.some(([id]) => id === 'arcade');
+  const currentConv =
+    allConvs.find((c) => c.key === chatChannel && !(arcadeOn && c.key === 'arcade')) || convs.channels.find((c) => c.id === 'general') || convs.channels.find((c) => c.key !== 'arcade') || convs.channels[0];
+  // The Arcade: what it was asked to open ({ n, tab, sheet, game, … }), and
+  // whether its Lounge is on screen (then #arcade is read).
+  const [arcadeAsk, setArcadeAsk] = useState({ n: 0 });
+  const [arcadeLounge, setArcadeLounge] = useState(false);
+  const openArcade = useCallback(
+    (route = {}) => {
+      setView('arcade');
+      setArcadeAsk((a) => ({ ...route, n: a.n + 1 }));
+    },
+    [setView],
+  );
   // #parts also shows inside the Parts tab; the conversation on screen is that or the Chat tab's.
   // (Not when the Chat tab is switched off in Controls: chat is hidden everywhere.)
   const partsConv = controls.tabOn('chat') ? convs.channels.find((c) => c.id === 'parts') : null;
@@ -1389,7 +1421,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Arriving in a conversation from the list or a notification: the text box
   // is ready (focus), or a message from search is shown (jump).
   const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
-  const shownConv = view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : null;
+  const shownConv =
+    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : null;
   // 4.0's list: each conversation's newest message, while Chat is open.
   const [lastMsgs, setLastMsgs] = useState({});
   const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
@@ -1408,7 +1441,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const liveKeys = useMemo(() => {
     const keys = [...convs.channels, ...convs.dms].map((c) => c.key);
     if (view === 'chat' && currentConv && !keys.includes(currentConv.key)) keys.push(currentConv.key);
-    const whole = (key) => !store.subscribeUnread || key === shownConv?.key || key === 'announcements';
+    const whole = (key) => !store.subscribeUnread || key === shownConv?.key || key === 'announcements' || (key === 'arcade' && view === 'arcade');
     return keys
       .map((key) => (whole(key) ? key : chatRead?.[key] != null ? `${key}>${chatRead[key]}` : ''))
       .filter(Boolean)
@@ -1654,7 +1687,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // A post that came with 4.0 is hidden without it (Message.jsx messageShows), so it isn't unread either.
       // Trotbot's #lab-log day cards never count (shared/chatList.js countsAsUnread).
       const fresh = (chat[c.key] || []).filter(
-        (m) => m.at > since && !sentByMe(m, actor, rename) && !m.deleted && !m.moved && (four || !v4Message(m, actor.name)) && countsAsUnread(m, c.key),
+        (m) =>
+          m.at > since &&
+          !sentByMe(m, actor, rename) &&
+          !m.deleted &&
+          !m.moved &&
+          (four || !v4Message(m, actor.name)) &&
+          countsAsUnread(m, c.key) &&
+          // The Arcade's Lounge: the game cards are in the Arcade's own lists, not unread talk.
+          !(arcadeOn && c.key === 'arcade' && !loungeShows(m)),
       );
       const pinged = (m) => (m.mentions || []).includes(actor.name) || m.everyone || (m.roles || []).some((r) => myRoles.includes(r));
       // Announcements and DMs always count as important (red), like a mention.
@@ -1666,9 +1707,30 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       out[c.key] = { count: fresh.length, mentions: important, muted, mention: forMe.at(-1) || null, pings: fresh.filter(pinged).length };
     }
     return out;
-  }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four]);
+  }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four, arcadeOn]);
+  // With the Arcade, #arcade counts on the Arcade (its Lounge and the games
+  // waiting on you), not on Chat.
+  const chatUnread = useMemo(() => {
+    if (!arcadeOn || !unread.arcade) return unread;
+    const { arcade: _arcade, ...rest } = unread;
+    return rest;
+  }, [unread, arcadeOn]);
   // Muted conversations don't count toward the Chat tab badge (mentions still do).
-  const unreadTotal = Object.values(unread).reduce((s, u) => s + (u.muted ? u.mentions : u.count), 0);
+  const unreadTotal = Object.values(chatUnread).reduce((s, u) => s + (u.muted ? u.mentions : u.count), 0);
+  // The Arcade's games still going (however far back in #arcade they are).
+  const [arcadeLive, setArcadeLive] = useState([]);
+  useEffect(() => {
+    if (!arcadeOn || !store.subscribeLiveGames) return setArcadeLive([]);
+    return store.subscribeLiveGames(setArcadeLive, () => {});
+  }, [arcadeOn, store]);
+  const arcadeWaiting = useMemo(() => {
+    if (!arcadeOn) return 0;
+    const by = new Map();
+    for (const m of [...arcadeLive, ...(chat.arcade || [])]) by.set(m.id, m);
+    return waitingOn([...by.values()].map((m) => renameMessage(m, rename)), actor.name).length;
+  }, [arcadeOn, arcadeLive, chat.arcade, rename, actor.name]);
+  const arcadeLoungeNew = unread.arcade ? (unread.arcade.muted ? unread.arcade.mentions : unread.arcade.count) : 0;
+  const arcadeCount = arcadeOn ? arcadeLoungeNew + arcadeWaiting : 0;
   // Newest unread announcement from someone else, shown as a banner on the board.
   const announcement = useMemo(() => {
     const since = chatRead?.announcements ?? Date.now();
@@ -1991,6 +2053,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .then((r) => (setServerSkew(r?.serverNow, sent), coinSync.current?.noteServer(r?.balance), r))
           .catch((e) => ({ note: noteFor(e, 'Trotbot couldn’t do that') }));
       },
+      // The Arcade's Share (functions/arcadeShare.js): a card in the Lounge, a channel or a DM.
+      arcadeShare: (req) =>
+        (store.arcadeShare ? store.arcadeShare(req, actor) : Promise.resolve({ note: { title: 'Not available yet.', body: '' } })).catch((e) => ({
+          note: noteFor(e, 'That didn’t go through'),
+        })),
+      // The Arcade's games still going, even ones older than the chat's last page.
+      subscribeLiveGames: (cb) => (store.subscribeLiveGames ? store.subscribeLiveGames(cb, () => {}) : () => {}),
       // What the server counts for someone (Coins screen: Compare with the server).
       coinCheck: (name) => store.coinCheck({ name }, actor, { walletOf: (n) => coinSync.current?.walletOf(n) }),
       // Tetris and Minesweeper: the funGame function starts and checks each game.
@@ -2725,8 +2794,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(() => store.subscribeAdOrders(actor.name, setAdOrders), [store, actor.name]);
   const [trackId, setTrackId] = useState(null);
   const [ordersOpen, setOrdersOpen] = useState(false);
+  // Links into the Arcade (old #arcade links too: notifications, the games
+  // page), when it's on: true when it took the link.
+  const arcadeLink = useRef(() => false);
+  arcadeLink.current = (target) => {
+    const r = arcadeOn ? arcadeRoute(target, true) : null;
+    if (!r) return false;
+    openArcade(r);
+    return true;
+  };
   const goTo = useCallback(
     (target) => {
+      if (arcadeLink.current(target)) return;
       const [kind, id] = (target || '').split(/:(.*)/s);
       if (kind === 'task') {
         if (liveTasks.current && !liveTasks.current.some((t) => t.id === id)) setToast({ text: 'That task was deleted.' });
@@ -2784,6 +2863,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       }
     },
     [setChatChannel, setView],
+  );
+  // A share card's button (arcade/ShareCard.jsx): its place in the Arcade
+  // (#arcade itself if the Arcade is off here).
+  useEffect(() => onArcadeGo((t) => arcadeLink.current(t) || goTo('chat:arcade')), [goTo]);
+  // /games, Pet City's door and the like (GamesPicker's openGames) open the Arcade.
+  useEffect(
+    () =>
+      arcadeOn
+        ? onOpenGames((o) => {
+            if (o?.close) return;
+            openArcade({ tab: 'home', ...(o?.game && GAME_BY_ID[o.game] && { sheet: o.game }), ...(o?.tab === 'tournaments' && { tourneys: true }) });
+          })
+        : undefined,
+    [arcadeOn, openArcade],
   );
   // Tapped a phone notification: it opens the site with ?open=…, or messages an open tab.
   useEffect(() => {
@@ -3130,6 +3223,32 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const walletOf = useCallback((name) => wallet(name, coinData), [coinData]);
   const myWallet = useMemo(() => walletOf(actor.name), [walletOf, actor.name]);
   const sync = useCoinSync(myWallet);
+  // The Arcade's header: my bank doc (the /daily streak and the /work, /beg
+  // and /rob waits, my old names' too), today's game limit left, my bet limit.
+  const myBankDoc = useMemo(() => {
+    if (!arcadeOn) return null;
+    const mine = Object.values(bank).filter((b) => b?.name && rename(b.name) === actor.name);
+    return mine.length ? withOldCooldowns(mine[0], mine.slice(1)) : {};
+  }, [arcadeOn, bank, rename, actor.name]);
+  const arcadeGameLeft = useMemo(
+    () => (arcadeOn ? gameLimitLeft(ledger.map((e) => (e?.person ? { ...e, person: rename(e.person) } : e)), actor.name, teamDay(coinMinute)) : 0),
+    [arcadeOn, ledger, rename, actor.name, coinMinute],
+  );
+  const arcadeWeek = useMemo(() => (arcadeOn ? { rows: weeklyBoard(coinData.bank, teamWeek(coinMinute)) } : null), [arcadeOn, coinData.bank, coinMinute]);
+  // Where a share can go: the Lounge first, then channels and DMs I can post in.
+  const sharePlaces = useMemo(
+    () =>
+      arcadeOn
+        ? [
+            { key: 'arcade', label: 'Lounge', icon: 'arcade' },
+            ...convs.channels
+              .filter((c) => c.key !== 'arcade' && c.key !== 'lab-log' && !c.announce && (!c.private || c.mine))
+              .map((c) => ({ key: c.key, label: `#${c.name}`, icon: c.private ? 'lock' : 'hash' })),
+            ...convs.dms.filter((d) => d.mine !== false).map((d) => ({ key: d.key, label: d.label || d.short || 'Message', icon: 'person' })),
+          ]
+        : [],
+    [arcadeOn, convs],
+  );
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');
@@ -3376,6 +3495,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setView(on.includes(tasksMode) ? tasksMode : on.includes('board') ? 'board' : 'table');
   };
   const openConv = (key, arrive = {}) => {
+    // #arcade is the Arcade (its Lounge, when it's a message to show).
+    if (arcadeOn && key === 'arcade') return openArcade({ tab: arrive.jump ? 'lounge' : 'home' });
     setChatChannel(key);
     setView('chat');
     setChatHome(false);
@@ -3408,6 +3529,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   };
   const tourCan = (v) => {
     const { page, sub } = parseView(v);
+    if (arcadeOn && (page === 'games' || page === 'arcade' || (page === 'chat' && sub === 'arcade'))) return true;
     if (page === 'chat' || page === 'games') {
       const key = page === 'games' ? 'arcade' : sub;
       if (key === 'list') return sidebarOn.includes('chat') && four;
@@ -3420,6 +3542,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   tourNav.current = (v) => {
     const { page, sub } = parseView(v);
     if (page !== 'games') closeGames();
+    // The Arcade's stops (and the old #arcade ones) open the Arcade.
+    if (arcadeOn && (page === 'games' || page === 'arcade' || (page === 'chat' && sub === 'arcade'))) return openArcade({ tab: 'home' });
     if (page === 'chat' || page === 'games') {
       // 'chat:list' is 4.0's list of chats (on a phone, the Chat page itself).
       const list = page === 'chat' && sub === 'list';
@@ -3597,9 +3721,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           setPage={openPage}
           convs={convs}
           currentConv={currentConv}
-          unread={unread}
+          unread={chatUnread}
           onOpenConv={openConv}
           four={four}
+          arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
           onNewDm={() => {
             setView('chat');
             setChatAsk({ type: 'dm', n: Date.now() });
@@ -4036,7 +4161,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       <AdsProvider value={ads.value}>
         <XpPop />
         <div
-          className={`app${view === 'chat' || view === 'robot' ? ' chat-mode' : ''}${chatConvFull ? ' c4-conv' : ''}${preview ? ' previewing' : ''}`}
+          className={`app${view === 'chat' || view === 'robot' ? ' chat-mode' : ''}${view === 'arcade' && arcadeOn ? ' arcade-mode' : ''}${chatConvFull ? ' c4-conv' : ''}${preview ? ' previewing' : ''}`}
           style={takeoverStyle(ads.value.takeover)}
         >
           {preview && <PreviewBar as={preview.as} onExit={onExitPreview} />}
@@ -4047,7 +4172,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           )}
           <AppBackdrop theme={activeTheme} />
           {/* Winter, Full: light snow over every screen (it never takes a tap). */}
-          {winter.deco.snowAll && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
+          {winter.deco.snowAll && !(view === 'arcade' && arcadeOn) && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
           {frame(
             <>
               {phone && !chatConvFull ? (
@@ -4435,6 +4560,105 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     focus={checklistFocus}
                     onOpenTask={setOpenId}
                   />
+                ) : view === 'arcade' ? (
+                  arcadeOn ? (
+                    <ArcadePage
+                      actor={actor}
+                      api={api}
+                      roster={roster}
+                      isManager={actor.admin}
+                      wide={arcadeWide}
+                      msgs={chat.arcade}
+                      live={arcadeLive}
+                      ask={arcadeAsk}
+                      onLoungeShown={setArcadeLounge}
+                      loungeUnread={arcadeLoungeNew}
+                      lounge={
+                        <ChatView
+                          key="lounge"
+                          lounge
+                          convs={convs}
+                          current={arcadeConv}
+                          setCurrent={(key) => (key === 'arcade' ? undefined : openConv(key))}
+                          noList
+                          onArcade={openArcade}
+                          onToast={setToast}
+                          messages={chat}
+                          unread={unread}
+                          readAt={chatRead || {}}
+                          actor={actor}
+                          isManager={actor.admin}
+                          roster={roster}
+                          tasks={tasks}
+                          api={api}
+                          teamEmoji={teamEmoji}
+                          stickers={stickers}
+                          typing={typingIn('arcade')}
+                          levelOf={levelOf}
+                          setLevel={setNotifyLevel}
+                          onPerson={openPerson}
+                          onOpenTask={setOpenId}
+                          onMakeTask={(m, c) =>
+                            setNewTask({
+                              status: 'todo',
+                              subteam: c.subteam || '',
+                              title: (m.text || m.poll?.question || 'Follow up on chat photo').replace(/\s+/g, ' ').slice(0, 90),
+                              description: `From ${c.label}, ${m.by}: ${m.text || m.poll?.question || '(photo)'}`,
+                            })
+                          }
+                        />
+                      }
+                      balance={myWallet.balance}
+                      limit={maxBet(myWallet.balance, coinCfg, controls.rules)}
+                      gameLeft={arcadeGameLeft}
+                      gameCap={AWARD_CAPS.game}
+                      myBank={myBankDoc}
+                      onShift={!!myShift}
+                      coinsOn={controls.isOn('coins')}
+                      jackpot={
+                        jackpot ? (
+                          <JackpotStrip jp={jackpot} me={actor.name} locked={buddy.mine || null} onBuy={(n) => api.play({ action: 'run', game: 'jackpot', args: [String(n)], conv: 'arcade' })} />
+                        ) : null
+                      }
+                      week={
+                        arcadeWeek && {
+                          ...arcadeWeek,
+                          strip: (
+                            <ArcadeWeekStrip
+                              bank={coinData.bank}
+                              cfg={coinCfg}
+                              me={actor.name}
+                              onOpen={() => {
+                                setCoinsTab('week');
+                                setCoinsOpen(true);
+                              }}
+                            />
+                          ),
+                        }
+                      }
+                      board={{
+                        rows: ledgerAll
+                          ? ranked
+                              .map((name) => ({ name, coins: walletOf(name).balance }))
+                              .sort((a, b) => b.coins - a.coins)
+                              .slice(0, 5)
+                          : null,
+                        load: loadEveryoneCoins,
+                      }}
+                      places={sharePlaces}
+                      onCoins={(tab) => {
+                        setCoinsTab(tab === 'week' ? 'week' : 'board');
+                        setCoinsOpen(true);
+                      }}
+                      onPerson={openPerson}
+                      onToast={(text, action) => setToast({ text, ...(action && { action }) })}
+                      onOpenConv={(key) => openConv(key, { focus: false })}
+                    />
+                  ) : (
+                    <main className="content">
+                      <p className="muted empty-note">The Arcade is off right now.</p>
+                    </main>
+                  )
                 ) : view === 'chat' && !currentConv ? (
                   <main className="content">
                     <p className="muted empty-note">No channels right now.</p>
@@ -4452,6 +4676,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     isManager={actor.admin}
                     currentConv={currentConv}
                     onOpen={(key, o = {}) => openConv(key, { focus: o.focus, jump: o.jumpId })}
+                    arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
@@ -4468,7 +4693,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     key={four ? `c4-${chatArrive.n}` : 'chat'}
                     convs={convs}
                     current={currentConv}
-                    setCurrent={setChatChannel}
+                    setCurrent={(key) => (arcadeOn && key === 'arcade' ? openArcade({ tab: 'home' }) : setChatChannel(key))}
+                    arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
+                    onArcade={arcadeOn ? openArcade : null}
                     noList={!phone}
                     onHome={chatConvFull ? () => setChatHome(true) : null}
                     last={chatLast}
@@ -4605,7 +4832,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       } catch {
                         /* storage unavailable */
                       }
-                      openConv('arcade');
+                      if (arcadeOn) openArcade({ tab: 'lounge' });
+                      else openConv('arcade');
                     }}
                   />
                 ) : view === 'learn' ? (
@@ -5565,7 +5793,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   }
                   openPhoneTab(v);
                 }}
-                badges={{ chat: unreadTotal }}
+                badges={{ chat: unreadTotal, arcade: arcadeCount }}
                 moreOn={phoneSheet === 'more'}
                 onMore={() => setPhoneSheet(phoneSheet === 'more' ? null : 'more')}
               />}
@@ -5574,7 +5802,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   views={phoneTabs}
                   view={phoneTab}
                   setView={openPhoneTab}
-                  badges={{ chat: unreadTotal }}
+                  badges={{ chat: unreadTotal, arcade: arcadeCount }}
                   onClose={closeSheet}
                   four={four}
                   onEditTabs={() => {
