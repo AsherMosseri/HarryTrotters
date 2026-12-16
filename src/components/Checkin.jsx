@@ -439,9 +439,11 @@ const WEEKDAYS = [1, 2, 3, 4, 5];
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clock12 = (hhmm) => {
   const [h, m] = (hhmm || '07:00').split(':').map(Number);
+  if (m === 0 && h === 0) return 'midnight';
+  if (m === 0 && h === 12) return 'noon';
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
-// "every school day at 12:00 AM" / "every weekday at 7:00 AM" / "Mon, Wed, Fri at 3:00 PM"
+// "every school day at midnight" / "every weekday at 7:00 AM" / "Mon, Wed, Fri at 3:00 PM"
 export function scheduleText(s) {
   if (s.mode === 'school') return `every school day at ${clock12(s.time)}`;
   const days = [...(s.days || [])].sort();

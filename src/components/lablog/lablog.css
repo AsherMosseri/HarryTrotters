@@ -92,7 +92,7 @@
 /* The list beside the filters (wider screens) */
 .llp-layout { display: block; }
 .llp-layout.wide { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
-.llp-side { position: sticky; top: 12px; }
+.llp-side { position: sticky; top: calc(var(--sat, 0px) + 12px); }
 .llp-list-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* A day: Trotbot's post */

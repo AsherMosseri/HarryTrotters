@@ -835,7 +835,7 @@ export function SeasonStrip({ stats }) {
   );
 }
 
-// "Lab check-in is asked every school day at 12:00 AM", with team
+// "Lab check-in is asked every school day at midnight", with team
 // management's quick skips: "Not today" and "Not tomorrow" (the next school
 // day), each undoable. Skipping today also takes back today's automatic
 // check-in if it was already asked. Undo asks it again from the start: the
@@ -1425,7 +1425,7 @@ function ShiftsFour(props) {
             <small> {streak.daily === 1 ? 'day' : 'days'}</small>
           </b>
           <em>
-            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'}
+            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'} in a row
           </em>
         </div>
         <div className="s4-tile" role="listitem">
@@ -1436,7 +1436,7 @@ function ShiftsFour(props) {
       </div>
 
       <p className="s4-team">
-        Team <b>{teamWeek.toFixed(1)} h</b>
+        Team this week <b>{teamWeek.toFixed(1)} h</b>
         <span className="muted"> · same time last week {teamLast.toFixed(1)} h</span>
       </p>
 
