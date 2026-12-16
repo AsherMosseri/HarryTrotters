@@ -52,7 +52,7 @@ eq(/const sent = trackWrite\(batch\.commit\(\)\)/.test(src), true, 'sendMessage 
 eq(/settleLeftover\(waitForPendingWrites\(db\)\)/.test(src), true, 'changes from an earlier visit are settled by Firestore');
 
 // ---------- demo mode has the same ones ----------
-const demoSrc = ['demoStore', 'demoLearn', 'demoLife', 'demoLoans', 'demoBuddy', 'demoEvents', 'demoPetPhotos']
+const demoSrc = ['demoStore', 'demoLearn', 'demoLife', 'demoLoans', 'demoBuddy', 'demoEvents', 'demoPetPhotos', 'demoLabPage']
   .map((f) => readFileSync(new URL(`../src/data/${f}.js`, import.meta.url), 'utf8'))
   .join('\n');
 const demoHas = (n) => new RegExp(`^\\s+(?:async )?${n}\\(`, 'm').test(demoSrc) || new RegExp(`^\\s+${n}[,:]`, 'm').test(demoSrc);
