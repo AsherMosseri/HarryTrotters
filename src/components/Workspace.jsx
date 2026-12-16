@@ -5617,6 +5617,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               list={competitions}
               today={compDay}
               isManager={!!actor.admin}
+              four={four}
+              results={settings?.pastResults || {}}
               api={api}
               onToast={(text) => setToast({ text })}
               onClose={() => setCompsOpen(false)}

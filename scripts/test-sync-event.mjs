@@ -26,8 +26,9 @@ const teams = (n) => [T, 100 + n, 200 + n, 300 + n].map((t, i) => ({ teamNumber:
 const sched = Array.from({ length: 40 }, (_, i) => ({ description: `Qualification ${i + 1}`, field: '1', tournamentLevel: 'QUALIFICATION', series: 0, matchNumber: i + 1, startTime: `2026-12-05T${String(9 + Math.floor(i / 6)).padStart(2, '0')}:${String((i % 6) * 10).padStart(2, '0')}:00`, teams: teams(i + 1) }));
 const results = sched.slice(0, 30).map((s) => ({ ...s, actualStartTime: s.startTime, scoreRedFinal: 100, scoreRedFoul: 5, scoreRedAuto: 30, scoreBlueFinal: 90, scoreBlueFoul: 0, scoreBlueAuto: 25 }));
 const parts = { MatchScores: results.map((r) => ({ matchLevel: 'QUALIFICATION', matchSeries: 0, matchNumber: r.matchNumber, alliances: [{ alliance: 'Red', autoPoints: 30, endgamePoints: 10 }, { alliance: 'Blue', autoPoints: 25, endGamePoints: 12 }] })) };
+let eventEnd = '';
 const ftcGet = async (path) => {
-  if (path.includes('/events?')) return { events: [{ code: 'X', name: 'Test', timezone: 'America/New_York' }] };
+  if (path.includes('/events?')) return { events: [{ code: 'X', name: 'Test', timezone: 'America/New_York', dateEnd: eventEnd }] };
   if (path.includes('/schedule/') && path.includes('qual')) return { schedule: sched };
   if (path.includes('/schedule/')) return null;
   if (path.includes('/matches/') && path.includes('qual')) return { matches: results };
@@ -60,5 +61,24 @@ store.set('matches/x-q6', { ...store.get('matches/x-q6'), ours: { auto: 1, teleo
 await fn('X', 2026, 'auth');
 eq([store.get('matches/x-q6').ours.total, store.get('matches/x-q6').result], [6, 'loss'], 'sync: a typed score wins');
 eq(store.get('eventMatches/X').matches.length, 40, 'sync: the whole event saved');
+
+// A past event (Pull results on Competitions): matches and the match log,
+// but competition mode, the Scout page and today's drive team stay put.
+const scoutWrites = () => [...store.keys()].filter((k) => k.startsWith('scoutTeams/')).map((k) => store.get(k).event);
+store.set('settings/team', { ...store.get('settings/team'), compEvent: { code: 'NOW', name: 'Now', tz: 'America/New_York' }, compRank: { rank: 3 } });
+const scoutBefore = JSON.stringify(scoutWrites());
+eventEnd = '2025-11-15T00:00:00';
+const rp = await fn('PAST', 2026, 'auth', { past: true });
+const st = store.get('settings/team');
+eq([rp.ok, rp.count, rp.logged], [true, 13, 10], 'past: matches and official scores logged');
+eq([st.compEvent.code, st.compRank.rank], ['NOW', 3], 'past: competition mode untouched');
+eq([st.pastResults.PAST.matches, st.pastResults.PAST.rank.rank, st.pastResults.PAST.name], [13, 1, 'Test'], 'past: our place kept on pastResults');
+const pq = store.get('matches/past-q3');
+const prun = store.get(`runs/${pq.ours.runId}`);
+eq([prun.drivers, prun.roles.coach, prun.event, prun.date], [[], '', 'PAST', teamDay(pq.time)], 'past: no drive team from today, dated the match day');
+eq(JSON.stringify(scoutWrites()), scoutBefore, 'past: Scout page places untouched');
+eventEnd = '2099-01-01T00:00:00';
+const rf = await fn('LATER', 2026, 'auth', { past: true });
+eq([!!rf.error, store.has('eventMatches/LATER')], [true, false], 'past: an event that isn’t over is refused');
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

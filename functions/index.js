@@ -3303,11 +3303,17 @@ export const ftcEvents = onCall(
       };
     }
 
-    if (action !== 'sync') throw new HttpsError('invalid-argument', 'Unknown action.');
+    if (action !== 'sync' && action !== 'past') throw new HttpsError('invalid-argument', 'Unknown action.');
     const event = String(req.data?.event || '')
       .trim()
       .toUpperCase();
     if (!/^[A-Z0-9]{2,20}$/.test(event)) throw new HttpsError('invalid-argument', 'Type the event code first (like USNYNYQ1).');
+    // A past event's results (4.0, Competitions): its matches, scores and our
+    // match log, without touching competition mode or the Scout page.
+    if (action === 'past') {
+      if (!(await v4For((await renamer())(member.get('name') || '')))) return { error: SOON };
+      return syncEvent(event, season, auth, { past: true });
+    }
     return syncEvent(event, season, auth);
   },
 );
@@ -3315,9 +3321,15 @@ export const ftcEvents = onCall(
 // Pull one event from FTC Events (the Pull button, and compAutoSync every
 // few minutes during competition mode): our matches, everyone's matches and
 // scores (with auto, teleop, endgame and penalty points), and the rankings.
-async function syncEvent(event, season, auth) {
+// past: an event that's over (Pull results on Competitions). Its matches,
+// scores and our match log are saved the same way, but competition mode,
+// the Scout page's places and today's drive team are left alone; our place
+// is kept on settings/team.pastResults[event].
+async function syncEvent(event, season, auth, { past = false } = {}) {
   const info = (await ftcGet(`/${season}/events?eventCode=${event}`, auth))?.events?.[0];
   if (!info) return { error: `FTC Events has no event ${event} in the ${season} season. Check the code.` };
+  if (past && String(info.dateEnd || '').slice(0, 10) >= teamDay(Date.now()))
+    return { error: `${String(info.name || event)} isn’t over yet. Use Pull from FTC Events on the pit screen during the event.` };
   const tz = String(info.timezone || '') || 'America/New_York';
   // Detailed scores split endgame out of teleop; they're optional (a
   // failure here never stops the rest).
@@ -3369,7 +3381,8 @@ async function syncEvent(event, season, auth) {
       const same = o && o.auto === official.auto && o.teleop === official.teleop && o.endgame === official.endgame && was.result === official.result;
       if (!same) {
         const runRef = o?.runId ? db.doc(`runs/${o.runId}`) : db.collection('runs').doc();
-        const crew = settingsNow.driveTeam || {};
+        // Today's drive team isn't who drove at a past event.
+        const crew = past ? {} : settingsNow.driveTeam || {};
         const drivers = (crew.drivers || []).filter(Boolean).slice(0, 4);
         const roles = { driver: crew.drivers?.[0] || '', operator: crew.drivers?.[1] || '', coach: crew.coach || '', human: crew.human || '' };
         const run = {
@@ -3408,11 +3421,14 @@ async function syncEvent(event, season, auth) {
     const t = eventMs(e.startTime, tz);
     if (n > 0 && t) times[n] = t;
   }
-  batch.set(
-    db.doc('settings/team'),
-    { compEvent: { code: event, name, tz }, compRank: rank, compSyncedAt: now, compSchedule: { event, times } },
-    { mergeFields: ['compEvent', 'compRank', 'compSyncedAt', 'compSchedule'] },
-  );
+  if (past)
+    batch.set(db.doc('settings/team'), { pastResults: { [event]: { name, rank: rank || null, matches: found.length, at: now } } }, { merge: true });
+  else
+    batch.set(
+      db.doc('settings/team'),
+      { compEvent: { code: event, name, tz }, compRank: rank, compSyncedAt: now, compSchedule: { event, times } },
+      { mergeFields: ['compEvent', 'compRank', 'compSyncedAt', 'compSchedule'] },
+    );
   // The whole event: every match (teams, time, score) on one doc...
   const all = [...(qual?.schedule || []), ...(playoff?.schedule || [])]
     .slice(0, 600)
@@ -3426,7 +3442,7 @@ async function syncEvent(event, season, auth) {
   if (!evWas || JSON.stringify(evWas.matches) !== JSON.stringify(all)) batch.set(evRef, { event, matches: all, syncedAt: now });
   // ...and everyone's place, onto the Scout page's teams (as its own pull does).
   const ranked = (rankings?.rankings || []).map((r) => ({ ...rankingFromApi(r), name: String(r.teamName || '').slice(0, 80) })).filter((r) => r.number);
-  if (ranked.length) {
+  if (ranked.length && !past) {
     const old = new Map((await db.collection('scoutTeams').get()).docs.map((d) => [d.id, d.data()]));
     for (const r of ranked.slice(0, 300)) {
       const was = old.get(String(r.number));

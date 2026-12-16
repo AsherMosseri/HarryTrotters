@@ -5197,6 +5197,13 @@ export const demoStore = {
   async ftcEvents(req) {
     await new Promise((r) => setTimeout(r, 400));
     if (req?.action === 'events') return { events: demoFtcEvents() };
+    // A past event's results: a made-up finish saved like the server does.
+    if (req?.action === 'past') {
+      const result = { name: req.event, rank: { rank: 7, wins: 4, losses: 1, ties: 0, played: 5, of: 24 }, matches: 5, at: Date.now() };
+      state.settings = { ...state.settings, pastResults: { ...(state.settings?.pastResults || {}), [req.event]: result } };
+      commit();
+      return { ok: true, name: req.event, count: 5, added: 5, logged: 5, scored: 5, rank: result.rank };
+    }
     return { notSetUp: true };
   },
   // Team stats: made-up seasons for the demo teams, shaped like FTCScout's

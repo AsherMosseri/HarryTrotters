@@ -25,7 +25,52 @@ import {
 // the team's registered events from FTC Events. They live on
 // settings/team.competitions (functions/shared/competitions.js has the rules).
 
-function CompCard({ c, today, isManager, onEdit }) {
+// "7th of 24 · 4–1" for a past event's pulled results.
+const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
+function resultText(r) {
+  if (!r) return '';
+  const rk = r.rank;
+  const place = rk?.rank ? `${ordinal(rk.rank)}${rk.of ? ` of ${rk.of}` : ''}` : '';
+  const record = rk?.played ? `${rk.wins}–${rk.losses}${rk.ties ? `–${rk.ties}` : ''}` : '';
+  const matches = `${r.matches} ${r.matches === 1 ? 'match' : 'matches'}`;
+  return [place, record, matches].filter(Boolean).join(' · ');
+}
+
+// Pull a past event's results from FTC Events (4.0, team management): its
+// matches and scores, and ours into the match log.
+function PastPull({ c, api, result }) {
+  const [state, setState] = useState({ busy: false, text: '', tone: '' });
+  const run = async () => {
+    setState({ busy: true, text: '', tone: '' });
+    try {
+      const r = await api.ftcEvents({ action: 'past', event: c.code });
+      if (r?.notSetUp) setState({ text: 'FTC Events isn’t connected yet: it needs the team’s API key.', tone: 'warn' });
+      else if (r?.error) setState({ text: r.error, tone: 'bad' });
+      else if (!r?.count) setState({ text: 'FTC Events has no matches for us at this event.', tone: 'warn' });
+      else
+        setState({
+          text: `Got ${r.count} ${r.count === 1 ? 'match' : 'matches'}${r.logged ? `, ${r.logged} added to the match log` : ''}.`,
+          tone: 'good',
+        });
+    } catch (e) {
+      setState({ text: e?.message || 'Couldn’t reach FTC Events.', tone: 'bad' });
+    }
+  };
+  return (
+    <span className="cm-pull">
+      <ServerButton className="btn small-btn" onClick={run} disabled={state.busy}>
+        <Icon name="signal" size={14} /> {state.busy ? 'Pulling…' : result ? 'Pull again' : 'Pull results'}
+      </ServerButton>
+      {state.text && (
+        <span className={`pm-sync-note cm-sync ${state.tone}`} role="status">
+          {state.text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function CompCard({ c, today, isManager, onEdit, four, api, result }) {
   const status = compStatus(c, today);
   const sub = compSub(c);
   const day = parseDay(c.start);
@@ -48,6 +93,9 @@ function CompCard({ c, today, isManager, onEdit }) {
           </span>
         )}
         {c.note && <span className="cm-note">{c.note}</span>}
+        {four && status === 'past' && result && <span className="cm-result">{resultText(result)}</span>}
+        {four && isManager && status === 'past' && c.code && <PastPull c={c} api={api} result={result} />}
+        {four && isManager && status === 'past' && !c.code && <span className="cm-note muted">Add its event code (Edit) to pull its results from FTC Events.</span>}
       </span>
       {isManager && (
         <button className="icon-btn small cm-edit" onClick={() => onEdit(c)} aria-label={`Edit ${c.name}`} title="Edit">
@@ -200,7 +248,7 @@ function FtcImport({ listRef, api, save }) {
   );
 }
 
-export default function CompetitionsDialog({ list, today, isManager, api, onToast, onClose }) {
+export default function CompetitionsDialog({ list, today, isManager, api, onToast, onClose, four = false, results = {} }) {
   const [editing, setEditing] = useState(null); // {} for a new one, or the competition
   useEscape(() => (editing ? setEditing(null) : onClose()));
   const listRef = useRef(list);
@@ -285,7 +333,7 @@ export default function CompetitionsDialog({ list, today, isManager, api, onToas
                   </summary>
                   <ul className="cm-list">
                     {past.map((c) => (
-                      <CompCard key={c.id} c={c} today={today} isManager={isManager} onEdit={setEditing} />
+                      <CompCard key={c.id} c={c} today={today} isManager={isManager} onEdit={setEditing} four={four} api={api} result={c.code ? results[c.code] : null} />
                     ))}
                   </ul>
                 </details>
