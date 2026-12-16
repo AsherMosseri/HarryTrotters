@@ -2,7 +2,8 @@
    (winter looks too): the cards are Trotbot's #lab-log day posts, richer. */
 
 .lablog-page { max-width: 1180px; }
-.llp-header { align-items: center; }
+.llp-header { align-items: center; flex-wrap: nowrap; gap: 12px; }
+.llp-header > div:first-child { min-width: 0; flex: 1; }
 .llp-header .btn { min-height: 44px; }
 
 /* You */
@@ -45,10 +46,15 @@
 .llp-filters.compact .llp-search { display: none; }
 .llp-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 650; color: var(--muted); min-width: 0; }
 .llp-field select, .llp-field input { min-height: 44px; font: inherit; font-size: 16px; color: var(--text); width: 100%; min-width: 0; }
+.llp-filters .llp-field select, .llp-filters .llp-field input, .llp-week-head select {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; color: var(--text);
+}
 .llp-search {
   flex-direction: row; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--border); color: var(--muted);
 }
+.lablog-page .sr-only, .llp-sheet .sr-only, .llp-dialog .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.llp-search svg { flex: none; }
 .llp-search input { border: 0; background: transparent; outline: none; padding: 0; }
 .llp-search:focus-within { border-color: var(--accent); }
 .llp-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -171,6 +177,10 @@
   .llp-header .llp-btn-label { display: none; }
   .llp-header h1 { font-size: 22px; }
   .llp-day { padding: 10px 10px 12px; }
+  .llp-foot { gap: 4px; }
+  .llp-reacts { gap: 2px; }
+  .llp-react { min-width: 36px; padding: 0 6px; }
+  .llp-comments-btn { padding: 0 10px; }
   .llp-dialog { width: 100%; }
 }
 :root[data-motion='off'] .llp-react { transition: none; }

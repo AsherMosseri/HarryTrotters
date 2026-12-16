@@ -237,7 +237,7 @@ export default function ChatHome({
           <FoldRow
             icon={<Icon name="lablog" size={18} />}
             title="Lab log"
-            note="everyone’s logs, with reactions and comments"
+            note="everyone’s logs and comments"
             count={list.labLog.muted ? 0 : labLog.count}
             onClick={labLog.onOpen}
             onMenu={() => setMenu(list.labLog)}
