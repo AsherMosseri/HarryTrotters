@@ -1,5 +1,5 @@
 import { Icon } from './shell/icons.jsx';
-import { useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS, SUBTEAM_COLORS, STATUSES } from '../config.js';
 import {
   MILESTONE_STATES,
@@ -69,8 +69,37 @@ function Timeline({ items, competitions = [], next, onOpen }) {
   const weeks = [];
   for (let i = 0; i < days; i += 7) weeks.push({ col: i, label: `Week of ${shortDate(dayList[i])}`, span: Math.min(7, days - i) });
 
+  // Open on today (a few days of the past showing), not on the first
+  // milestone months ago; Today jumps back.
+  const scroller = useRef(null);
+  const [wide, setWide] = useState(false);
+  const toToday = useCallback(
+    (smooth) => {
+      const el = scroller.current;
+      if (!el) return;
+      const label = el.querySelector('.tl-corner')?.offsetWidth || 0;
+      const dayW = (el.scrollWidth - label) / days;
+      el.scrollTo({ left: Math.max(0, (daysBetween(first, today) - 4) * dayW), behavior: smooth ? 'smooth' : 'auto' });
+    },
+    [days, first, today],
+  );
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    setWide(el.scrollWidth > el.clientWidth + 4);
+    toToday(false);
+  }, [toToday]);
+
   return (
-    <div className="tl-scroll">
+    <>
+    {wide && today >= first && today <= last && (
+      <div className="tl-tools">
+        <button type="button" className="btn small-btn" onClick={() => toToday(true)}>
+          Today
+        </button>
+      </div>
+    )}
+    <div className="tl-scroll" ref={scroller}>
       <div className="tl" style={{ '--days': days }}>
         <div className="tl-head">
           <div className="tl-corner">Milestone</div>
@@ -142,6 +171,7 @@ function Timeline({ items, competitions = [], next, onOpen }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
 

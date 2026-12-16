@@ -3661,3 +3661,5 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .gl-coins.paid { color: var(--st-done); }
 .gl-sub { margin: 8px 0 0; text-transform: uppercase; letter-spacing: 0.06em; }
 .gl-note { margin: 6px 0 0; }
+.tl-tools { display: flex; justify-content: flex-end; margin: -6px 0 8px; }
+.tl-tools .btn { min-height: 36px; }
