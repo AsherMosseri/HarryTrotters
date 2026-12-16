@@ -90,6 +90,7 @@ import { buddyBlocks, lockNote } from './shared/buddy.js';
 import { moveArcadeFunctions } from './moveArcade.js';
 import { arcadeShareFunctions } from './arcadeShare.js';
 import { labLogFunctions } from './labLogTools.js';
+import { wrappedFunctions } from './wrapped.js';
 import { LAB_CONV, commentNotes, validLogId } from './shared/labPage.js';
 import { apiFunction } from './api.js';
 import { checklistFunctions } from './checklists.js';
@@ -3551,6 +3552,9 @@ export const { arcadeShare } = arcadeShareFunctions({ db, renamer, personId, v4F
 // The Lab log page (4.0, functions/labLogTools.js): a log's reactions
 // message, and team management's nudge for a missing log.
 export const { labLogTools } = labLogFunctions({ db, renamer, personId, v4For, teamDay, notify });
+// Season Wrapped (4.0, functions/wrapped.js): team management opens it at the
+// end of the season; everyone watches their own and the team's, and shares a card.
+export const { wrapped } = wrappedFunctions({ db, renamer, personId, v4For, notify });
 
 export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   db,

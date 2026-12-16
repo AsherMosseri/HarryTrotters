@@ -125,7 +125,7 @@ export default function Today({
   // many judge interview practice runs there are (null: not shown).
   onTimer = null,
   interviewRuns = null,
-  // 4.0: what needs you now, { checkin, checkinAnswered, lablog, plan } (the
+  // 4.0: what needs you now, { checkin, checkinAnswered, lablog, plan, wrapped } (the
   // cards from NeedsNow.jsx and TaskList.jsx), and how many of today's goals
   // are done ({ done, total }, for the Goals row).
   needs = null,

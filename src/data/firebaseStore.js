@@ -2213,6 +2213,19 @@ export const firebaseStore = {
   async labLogTools(req) {
     return (await callable('labLogTools')(req)).data;
   },
+  // Season Wrapped (4.0, functions/wrapped.js): settings/wrapped says whether
+  // it's open (the server writes it), and every read and action goes through
+  // the wrapped function: { action: 'mine' | 'watched' | 'share' | 'preview' | 'open' | 'close', … }.
+  subscribeWrapped(cb) {
+    return onSnapshot(
+      doc(db, 'settings', 'wrapped'),
+      (snap) => cb(snap.data() || {}),
+      () => cb({}),
+    );
+  },
+  async wrapped(req) {
+    return (await callable('wrapped')(req)).data;
+  },
   // One log per person per day; the onLabLog function keeps #lab-log's post up to date.
   saveLabLog(id, log, actor) {
     return setDoc(doc(labLogsCol, id), { ...log, updatedAt: Date.now(), updatedBy: actor.name }, { merge: true });

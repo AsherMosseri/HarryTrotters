@@ -225,5 +225,28 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/controls\.labLog === 'off' && \/\^Lab log page\//.test(help), true, 'Help: lab log off: no Lab log page lines');
 }
 
+// Season Wrapped (4.0): nothing of it without 4.0, and nothing before it opens.
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const W = await import('../functions/shared/wrapped.js');
+  const win = { sid: '2026', from: '2026-09-12', to: '2027-04-20' };
+  eq(v4Message({ id: W.WRAPPED_POST('2026'), by: 'Trotbot', bot: true, four: true, cmd: { name: 'share', key: W.shareKey('2026'), ...W.newsCard(win) } }, ME), true, 'Wrapped: Trotbot’s post is hidden without 4.0');
+  eq(v4Message({ id: W.shareMsgId('2026', 'asher-mosseri'), by: OWNER, four: true, cmd: { name: 'share', key: W.shareKey('2026'), kind: 'wrapped' } }, ME), true, 'Wrapped: someone’s card is hidden without 4.0');
+  const hub = read('src/components/wrapped/WrappedHub.jsx');
+  eq(/const can = four && !!store\.subscribeWrapped;/.test(hub), true, 'Wrapped: not even read without 4.0');
+  eq(/const card = on && !watched \?/.test(hub), true, 'Wrapped: the Today card only while open, until watched');
+  const ws = read('src/components/Workspace.jsx');
+  eq(/wrapped=\{wrapped\.on \? \{ onOpen: wrapped\.show \} : null\}/.test(ws), true, 'Wrapped: the sidebar row only while open');
+  eq(/extra=\{wrapped\.on \? \[\{ id: 'wrapped'/.test(ws), true, 'Wrapped: the More tile only while open');
+  eq(/needs=\{\s*four\s*\?\s*\{\s*wrapped: wrapped\.card,/.test(ws), true, 'Wrapped: the Today card is one of 4.0’s Today cards');
+  eq(/if \(target === 'wrapped'\) return wrappedShow\.current\(\);/.test(ws), true, 'Wrapped: a notification’s link opens the story (and says it isn’t open when it isn’t)');
+  eq(/if \(!on\) return onToast\?\.\(/.test(hub), true, 'Wrapped: show() does nothing but a note when it isn’t open');
+  const help = read('src/components/Help.jsx');
+  eq(/Wrapped/.test(help), false, 'Wrapped: not in Help (the update log is the lead’s)');
+  const fn = read('functions/wrapped.js');
+  eq(/dms\/\$\{[^}]+\}\/messages/.test(fn.replace(/place\.col/g, '')), false, 'Wrapped: the server never reads DM messages for the numbers');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

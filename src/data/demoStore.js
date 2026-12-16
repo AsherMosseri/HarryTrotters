@@ -24,6 +24,7 @@ import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
 import { demoLabPage, seedLabPage } from './demoLabPage.js';
+import { demoWrapped } from './demoWrapped.js';
 import * as arcade from '../../functions/shared/arcade.js';
 import * as tourney from '../../functions/shared/tournament.js';
 import * as empireRules from '../../functions/shared/empire.js';
@@ -2529,8 +2530,11 @@ const demoNames = () => [...new Set([...ROSTER, ...(state.roles || []).filter((r
 
 // The Lab log page's reads and server calls (demoLabPage.js).
 const labPage = demoLabPage({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n), listen: (fn) => listen(fn) });
+// Season Wrapped (demoWrapped.js): a made-up season, and the wrapped calls.
+const wrappedCalls = demoWrapped({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n), roster: () => demoNames(), listen: (fn) => listen(fn) });
 export const demoStore = {
   ...labPage,
+  ...wrappedCalls,
   ...learn,
   mode: 'demo',
 

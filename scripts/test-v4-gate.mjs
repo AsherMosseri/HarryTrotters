@@ -393,5 +393,36 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
 }
 
+// ---------- Season Wrapped (4.0) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const W = await import('../functions/shared/wrapped.js');
+  const win = { sid: '2026', from: '2026-09-12', to: '2027-04-20' };
+  const me = { name: 'Mia Chen', empty: false, title: W.TITLES.fixer, lab: { ms: 3.6e6 * 40, streakWeeks: 3 }, work: { tasks: 9 }, comp: { scouted: 0 }, fun: {} };
+  const post = { id: W.WRAPPED_POST('2026'), by: 'Trotbot', bot: true, four: true, cmd: { name: 'share', key: W.shareKey('2026'), ...W.newsCard(win) } };
+  eq(v4Message(post, 'Mia Chen'), true, 'Trotbot’s Wrapped post is a 4.0 message');
+  eq(v4Message({ id: W.shareMsgId('2026', 'mia-chen'), by: 'Mia Chen', four: true, cmd: { name: 'share', key: W.shareKey('2026'), ...W.shareCard(me, win) } }, 'Mia Chen'), true, 'a shared Wrapped card is a 4.0 message');
+  eq(W.openNote(win).open, 'wrapped', 'the notification opens the story');
+  const idx = read('functions/index.js');
+  eq(/export const \{ wrapped \} = wrappedFunctions\(/.test(idx), true, 'server: the Wrapped function is there');
+  eq(/wrappedFunctions\(\{[^}]*v4For/.test(idx), true, 'server: it gets the 4.0 check');
+  const fn = read('functions/wrapped.js');
+  eq(/if \(!\(await v4For\(who\.me\)\)\) return note\(SOON\)/.test(fn), true, 'server: without 4.0 every Wrapped call says Coming soon');
+  eq(/if \(to && \(await v4For\(to\)\)\) notes\.push/.test(fn), true, 'server: only 4.0 people get the notification');
+  const ws = read('src/components/Workspace.jsx');
+  eq(/useWrapped\(\{ store, actor, four,/.test(ws), true, 'app: Wrapped gets the 4.0 switch');
+  eq(/wrapped=\{four && actor\.admin && store\.wrapped \?/.test(ws), true, 'app: the management section only with 4.0, for team management');
+  const hub = read('src/components/wrapped/WrappedHub.jsx');
+  eq(/const can = four && !!store\.subscribeWrapped/.test(hub), true, 'app: without 4.0, Wrapped isn’t even read');
+  eq(/const on = can && state\.open === true/.test(hub), true, 'app: nothing shows until it’s open');
+  const v4 = CHANGELOG.find((v) => v.version === '4.0.0');
+  eq(JSON.stringify(v4?.tour || []).includes('wrapped'), false, 'no tour step for Wrapped');
+  const rules = read('firestore.rules');
+  eq(/'names', 'managers', 'wrapped'\]/.test(rules), true, 'rules: settings/wrapped is the server’s to write');
+  eq(/match \/wrapped\//.test(rules), false, 'rules: no rule reaches the stored numbers (server only)');
+  eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

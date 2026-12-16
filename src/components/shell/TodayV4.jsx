@@ -455,6 +455,7 @@ export default function TodayV4({
 
       <div className="today-grid t4-grid">
         <div className="today-col t4-col">
+          {needs?.wrapped}
           <section className="t4-needs" data-tour="today-needs" aria-labelledby={caughtUp ? undefined : 't4-needs-head'} aria-label={caughtUp ? 'All caught up' : undefined}>
             {caughtUp ? (
               <CaughtUp me={actor.name} next={next} className="t4-caught" />
