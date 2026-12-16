@@ -3926,7 +3926,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0: one tab row with words, Mine · Team · Board · Milestones, and a
   // search icon at its end that opens the search field (Filter is inside it).
   const tasksSeg = (
-    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}`}>
+    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}${view === 'milestones' ? ' at-top' : ''}`}>
       <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
         {tasksTabs({ milestones: sidebarOn.includes('milestones') }).map(([id, label]) => {
           const on = id === 'milestones' ? view === 'milestones' : view !== 'milestones' && tasksTab === id;

@@ -7317,3 +7317,10 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .cm-result { font-size: 13.5px; font-weight: 650; color: var(--text); }
 .cm-pull { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
 .cm-pull .btn { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; }
+/* iPad and computer: the Mine / Team / Board / Milestones row clears the status
+   bar area like every page header (on a Home Screen iPad --sat includes the
+   band iPadOS blurs), and on Milestones, where it sits above the page title, the title doesn't clear it again. */
+@media (min-width: 761px) {
+  .shell .tk-seg-row.at-top { padding-top: max(6px, var(--sat)); }
+  .shell-main:has(.tk-seg-row.at-top) .ms-header { margin-top: 12px; }
+}
