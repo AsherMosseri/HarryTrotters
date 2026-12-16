@@ -29,6 +29,7 @@
 // - Opened before and closed: opening again shows the same numbers.
 // - Moves no coins. Off without 4.0 ("Coming soon.").
 
+import { randomBytes } from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { memberOk, isOwner } from './shared/team.js';
 import { SOON } from './shared/v4.js';
@@ -58,7 +59,7 @@ import {
 const note = (title, body = '') => ({ note: { title, body } });
 const DOC = 'settings/wrapped';
 
-export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock = () => Date.now(), token = () => Math.random().toString(36).slice(2) }) {
+export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock = () => Date.now(), token = () => randomBytes(9).toString('hex') }) {
   async function caller(req) {
     const uid = req.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
@@ -206,6 +207,42 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     return { ok: true, win: { sid: win.sid, from: win.from, to: win.to }, start, people: r.people, team: r.team, open: s.open === true };
   }
 
+  // The #general post and everyone's notification, once per season (also
+  // when a tap finds it already open but a first try stopped before this).
+  async function tellAll(w, who, now) {
+    const seasonRef = db.doc(`wrapped/${w.sid}`);
+    const post = db.doc(`channels/${WRAPPED_CONV}/messages/${WRAPPED_POST(w.sid)}`);
+    const tell = await db.runTransaction(async (tx) => {
+      const [p, season] = await Promise.all([tx.get(post), tx.get(seasonRef)]);
+      if (!season.exists || season.get('told') === true) return false;
+      // Made if it isn't there, or put back if something else took its id.
+      const ours = p.exists && p.get('bot') === true && p.get('cmd')?.key === shareKey(w.sid);
+      if (!ours)
+        tx.set(post, {
+          text: 'The season Wrapped is here! 🎁 Your season, slide by slide.',
+          by: 'Trotbot',
+          byUid: 'trotbot',
+          bot: true,
+          at: now,
+          four: true,
+          cmd: { name: 'share', key: shareKey(w.sid), ...newsCard(w) },
+          mentions: [],
+          taskIds: [],
+          replyTo: null,
+          photo: null,
+          reactions: {},
+        });
+      tx.update(seasonRef, { told: true });
+      return true;
+    });
+    if (tell) {
+      const people = [...new Set((await db.collection(`wrapped/${w.sid}/people`).select('name').get()).docs.map((d) => d.get('name')))];
+      const notes = [];
+      for (const to of people) if (to && (await v4For(to))) notes.push({ to, ...openNote(w), by: who.me });
+      await notify(notes);
+    }
+  }
+
   async function open(body, who) {
     if (!who.admin) return note('Only team management can do that.');
     const now = clock();
@@ -221,7 +258,10 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
       tx.set(ref, { ...s, lock, lockAt: now, lockBy: who.me }, { merge: false });
       return { took: true };
     });
-    if (took.already) return { ok: true, already: true, win: took.win };
+    if (took.already) {
+      await tellAll(took.win, who, now);
+      return { ok: true, already: true, win: took.win };
+    }
     if (took.busy) return { ok: true, already: true, busy: true, ...note('Opening now.', 'Someone on team management is opening it right now.') };
     // Opened before (then closed): the same numbers as then.
     const seasonRef = db.doc(`wrapped/${win.sid}`);
@@ -256,36 +296,12 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
       tx.set(ref, { open: true, sid: w.sid, from: w.from, to: w.to, openedAt: now, openedBy: who.me, closedAt: 0, lock: '', lockAt: 0 });
       return true;
     });
-    if (!opened) return { ok: true, already: true, win: winOf(await openState()) };
-    // The #general post and everyone's notification, once per season.
-    const post = db.doc(`channels/${WRAPPED_CONV}/messages/${WRAPPED_POST(w.sid)}`);
-    const tell = await db.runTransaction(async (tx) => {
-      const [p, season] = await Promise.all([tx.get(post), tx.get(seasonRef)]);
-      if (season.get('told') === true) return false;
-      if (!p.exists)
-        tx.set(post, {
-          text: 'The season Wrapped is here! 🎁 Your season, slide by slide.',
-          by: 'Trotbot',
-          byUid: 'trotbot',
-          bot: true,
-          at: now,
-          four: true,
-          cmd: { name: 'share', key: shareKey(w.sid), ...newsCard(w) },
-          mentions: [],
-          taskIds: [],
-          replyTo: null,
-          photo: null,
-          reactions: {},
-        });
-      tx.update(seasonRef, { told: true });
-      return true;
-    });
-    if (tell) {
-      const people = [...new Set((await db.collection(`wrapped/${w.sid}/people`).select('name').get()).docs.map((d) => d.get('name')))];
-      const notes = [];
-      for (const to of people) if (to && (await v4For(to))) notes.push({ to, ...openNote(w), by: who.me });
-      await notify(notes);
+    if (!opened) {
+      const s = await openState();
+      if (s.open === true) await tellAll(winOf(s), who, now);
+      return { ok: true, already: true, win: winOf(s) };
     }
+    await tellAll(w, who, now);
     return { ok: true, win: w };
   }
 
@@ -323,10 +339,8 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     const dmRef = place.dm ? db.doc(`dms/${place.dm}`) : null;
     return db.runTransaction(async (tx) => {
       const had = await tx.get(ref);
-      if (had.exists) {
-        if (had.get('cmd')?.key === shareKey(s.sid)) return { ok: true, already: true, id, conv };
-        return note('That didn’t go through.', 'Try again in a moment.');
-      }
+      // Already shared here (a message someone else put under its id is replaced).
+      if (had.exists && had.get('cmd')?.key === shareKey(s.sid) && had.get('by') === who.me) return { ok: true, already: true, id, conv };
       const at = clock();
       const text = `${card.line} 🎁`;
       tx.set(ref, { text, by: who.me, byUid: who.uid, at, cmd: { name: 'share', key: shareKey(s.sid), ...card }, mentions: [], taskIds: [], replyTo: null, reactions: {}, photo: null, four: true });

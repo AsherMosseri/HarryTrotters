@@ -616,7 +616,7 @@ export function hoursLines(ms, key = '') {
           : pick(['Every hour counted.', 'Quality over quantity.', 'Short visits, real work.'], key);
   return {
     big: hoursNum(ms),
-    days: days >= 1 ? `That’s ${days} whole days.` : `That’s ${Math.max(1, Math.round(h * 60))} minutes.`,
+    inDays: days >= 1 ? `That’s ${days} whole days.` : `That’s ${Math.max(1, Math.round(h * 60))} minutes.`,
     tease,
     compare: movies >= 2 ? `Or ${plural(movies, 'movie')} back to back.` : '',
   };

@@ -227,6 +227,7 @@ const order = ['intro', 'lab', 'work', 'comp', 'fun', 'team', 'end'];
 eq(slides.map((s) => order.indexOf(s.group)).every((g, i, l) => i === 0 || g >= l[i - 1]), true, 'Lab time, Work, Competition, Fun, then the team, then you');
 eq(new Set(slides.map((s) => s.kind)).size >= 12, true, `lots of different slide kinds (${new Set(slides.map((s) => s.kind)).size})`);
 const g = slides.find((s) => s.id === 'lab-guess');
+eq(slides.find((x) => x.id === 'lab-hours').days, 7, 'the hours slide keeps the number of days');
 eq(g.choices.includes(g.answer) && g.choices.length === 3 && new Set(g.choices).size === 3, true, 'three different guesses, one right');
 eq(W.guessChoices(18 * H, ASH), W.guessChoices(18 * H, ASH), 'the same guesses every time');
 const leoIds = W.slidesFor(r.people[LEO], r.team, win).map((s) => s.id);
@@ -242,7 +243,7 @@ ok(!/\brank|#\d|you were \d|top \d+%|out of \d+ people|\blast place|\bworst\b|\b
 ok(!/withMost":\[\{"name":"Asher/.test(JSON.stringify(W.slidesFor(m, r.team, win).filter((s) => s.group === 'team'))), 'team slides name nobody');
 eq(W.teamNumbers(r.team).every(([, v]) => v !== '0'), true, 'the season in numbers leaves out zeros');
 // Words.
-eq(W.hoursLines(112 * H, 'x').days, 'That’s 4.7 whole days.', '112 hours is 4.7 days');
+eq(W.hoursLines(112 * H, 'x').inDays, 'That’s 4.7 whole days.', '112 hours is 4.7 days');
 eq(W.hoursLines(112 * H, 'x').compare, 'Or 56 movies back to back.', 'and 56 movies');
 eq(W.hoursLines(112 * H, 'x').tease.length > 0, true, 'and a tease');
 eq(W.hoursNum(112.04 * H), '112', 'big hours without a decimal');
