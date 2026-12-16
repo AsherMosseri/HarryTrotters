@@ -37,6 +37,29 @@ import {
 } from '../../../functions/shared/labPage.js';
 import './lablog.css';
 
+// A date filter that looks the same everywhere: Safari draws an empty date
+// field as a blank box with its own minimum width, so the native field sits
+// invisibly on top of our own label ("Any day" or the date).
+function DateField({ label, value, min, max, onChange }) {
+  const ref = useRef(null);
+  const open = () => {
+    try {
+      ref.current?.showPicker?.();
+    } catch {
+      /* Not allowed here; the tap still reaches the field. */
+    }
+  };
+  return (
+    <label className="llp-field llp-date">
+      <span>{label}</span>
+      <span className={`llp-date-box${value ? ' set' : ''}`}>
+        <span className="llp-date-text">{value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Any day'}</span>
+        <input ref={ref} type="date" value={value} min={min || undefined} max={max || undefined} onClick={open} onChange={(e) => onChange(e.target.value)} aria-label={`${label} date`} />
+      </span>
+    </label>
+  );
+}
+
 // The Lab log (4.0): #lab-log's feed on its own page. You at the top (a log
 // you still owe, your streak, your last log), then one card per day, newest
 // first, like Trotbot's day posts in #lab-log with reactions and comments on
@@ -145,7 +168,7 @@ function LogEntry({ log, ctx, hours, full = false, onOpen }) {
           <Avatar name={log.person} size={full ? 34 : 28} />
         </button>
         <DisplayName as="button" name={log.person} className="name-btn" onClick={ctx.onPerson ? (e) => ctx.onPerson(log.person, e) : undefined} />
-        {hours ? <span className="chip lablog-hours">{hours} h</span> : null}
+        {hours ? <span className="chip lablog-hours">{hours}<span className="llp-unit">h</span></span> : null}
         {full && <span className="muted small">{dayLabel(log.day)}</span>}
         <span className="spacer" />
         {canEdit && (
@@ -253,7 +276,7 @@ function DayCard({ day, logs, ctx, onOpen }) {
             {total ? (
               <>
                 {' · '}
-                <span className="mono">{total} h</span> at the lab
+                <span className="mono">{total}</span> h at the lab
               </>
             ) : null}
           </span>
@@ -466,7 +489,7 @@ function Filters({ f, setF, roster, people, compact }) {
       <label className="llp-field llp-search">
         <span className="sr-only">Search notes and tasks</span>
         <Icon name="search" size={16} />
-        <input type="search" value={f.q} placeholder="Search notes and tasks" onChange={(e) => set({ q: e.target.value })} />
+        <input type="search" value={f.q} placeholder="Search logs" onChange={(e) => set({ q: e.target.value })} />
       </label>
       <label className="llp-field">
         <span>Person</span>
@@ -491,14 +514,8 @@ function Filters({ f, setF, roster, people, compact }) {
         </select>
       </label>
       <div className="llp-dates">
-        <label className="llp-field">
-          <span>From</span>
-          <input type="date" value={f.from} max={f.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-        </label>
-        <label className="llp-field">
-          <span>To</span>
-          <input type="date" value={f.to} min={f.from || undefined} onChange={(e) => set({ to: e.target.value })} />
-        </label>
+        <DateField label="From" value={f.from} max={f.to} onChange={(v) => set({ from: v })} />
+        <DateField label="To" value={f.to} min={f.from} onChange={(v) => set({ to: v })} />
       </div>
       {anyFilter(f) && (
         <button type="button" className="btn llp-clear" onClick={() => setF(EMPTY)}>
@@ -1021,7 +1038,7 @@ export default function LabLogPage({
           <label className="llp-field llp-search">
             <span className="sr-only">Search notes and tasks</span>
             <Icon name="search" size={16} />
-            <input type="search" value={f.q} placeholder="Search notes and tasks" onChange={(e) => setF({ ...f, q: e.target.value })} />
+            <input type="search" value={f.q} placeholder="Search logs" onChange={(e) => setF({ ...f, q: e.target.value })} />
           </label>
           <button type="button" className={`btn llp-filter-btn${filtersOpen ? ' on' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
             <Icon name="filter" size={16} /> Filters

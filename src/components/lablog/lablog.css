@@ -55,9 +55,23 @@
 }
 .lablog-page .sr-only, .llp-sheet .sr-only, .llp-dialog .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .llp-search svg { flex: none; }
-.llp-search input { border: 0; background: transparent; outline: none; padding: 0; }
+.llp-filters .llp-search input, .llp-filter-bar .llp-search input, .llp-search input {
+  flex: 1; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; padding: 0; -webkit-appearance: none; appearance: none;
+}
 .llp-search:focus-within { border-color: var(--accent); }
 .llp-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.llp-date-box {
+  position: relative; display: flex; align-items: center; min-height: 44px; min-width: 0; padding: 0 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 15px; font-weight: 500;
+}
+.llp-date-box.set { color: var(--text); font-weight: 600; }
+.llp-date-box:focus-within { border-color: var(--accent); }
+.llp-date-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.llp-filters .llp-date-box input {
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; min-width: 0; margin: 0; padding: 0;
+  opacity: 0; border: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.llp-unit { margin-left: 0.2em; }
 .llp-clear { min-height: 44px; }
 .llp-scope { margin: -4px 0 10px; }
 
@@ -90,13 +104,15 @@
 .llp-react {
   min-width: 40px; height: 32px; padding: 0 8px; border-radius: 999px; border: 1px solid transparent;
   background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font: inherit; cursor: pointer;
-  color: var(--text); opacity: 0.55;
+  color: var(--text);
 }
+.llp-react:not(.has):not(.mine) span { filter: grayscale(0.35); opacity: 0.8; }
 .llp-react span { font-size: 16px; line-height: 1; }
 .llp-react b { font-size: 13px; }
-.llp-react.has { opacity: 1; background: var(--surface-2); border-color: var(--border); }
-.llp-react.mine { opacity: 1; background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.llp-react:hover { opacity: 1; }
+.llp-react.has { background: var(--surface-2); border-color: var(--border); }
+.llp-react.mine { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.llp-react:hover { background: var(--surface-2); }
+.llp-react:hover span { filter: none; opacity: 1; }
 .llp-react:disabled { cursor: progress; }
 .llp-who { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .llp-comments-btn {
