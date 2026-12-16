@@ -179,6 +179,9 @@ export default function ChatView({
   lounge = false,
   arcade = null,
   onArcade = null,
+  // 4.0's Lab log page (lablog/LabLogPage.jsx): the chat list's Lab log row
+  // ({ count, onOpen }) in place of #lab-log, or null.
+  labLog = null,
 }) {
   // Asher's Controls: what's switched off isn't shown here at all.
   const controlsNow = useControls();
@@ -756,7 +759,7 @@ export default function ChatView({
   useEscape(() => setToolsOpen(false), toolsOpen);
   useEscape(() => setNotifyOpen(false), v4 && notifyOpen);
   // 4.0's back button: how many unread wait in the other chats.
-  const otherUnread = Object.entries(unread).reduce((n, [k, u]) => (k === conv.key || (arcade && k === 'arcade') ? n : n + (u.muted ? u.pings || 0 : u.count)), 0);
+  const otherUnread = Object.entries(unread).reduce((n, [k, u]) => (k === conv.key || (arcade && k === 'arcade') || (labLog && k === 'lab-log') ? n : n + (u.muted ? u.pings || 0 : u.count)), 0);
   // The newest message of each conversation for the list: the live window's
   // when it's newer than the one the list got (Workspace).
   const lastFor = useMemo(() => {
@@ -854,6 +857,7 @@ export default function ChatView({
       {v4 && !onHome && !lounge && (
         <ChatHome
           arcade={arcade}
+          labLog={labLog}
           convs={convs}
           unread={unread}
           last={lastFor}

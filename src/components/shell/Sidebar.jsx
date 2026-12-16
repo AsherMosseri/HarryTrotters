@@ -12,7 +12,7 @@ import horse from '../../assets/horse.webp';
 const GROUPS = [
   [null, ['today', 'tasks', 'milestones', 'shifts']],
   ['Build', ['parts', 'wishlist', 'robot', 'checklists', 'runs']],
-  ['Team', ['team', 'resources', 'learn', 'scout', 'judging', 'outreach', 'market']],
+  ['Team', ['team', 'lablog', 'resources', 'learn', 'scout', 'judging', 'outreach', 'market']],
 ];
 const LABELS = {
   today: 'Today',
@@ -25,6 +25,7 @@ const LABELS = {
   checklists: 'Checklists',
   runs: 'Match log',
   team: 'Roster',
+  lablog: 'Lab log',
   resources: 'Resources',
   market: 'Market',
   learn: 'Learn',
@@ -169,6 +170,8 @@ export default function Sidebar({
   four = false,
   // 4.0's Arcade: its own row under Chat ({ count, onOpen }), or null.
   arcade = null,
+  // Badges on page rows (4.0's Lab log: new comments for you), by page id.
+  counts = {},
 }) {
   const show = (id) => on.includes(id);
   const chatOn = show('chat');
@@ -210,6 +213,7 @@ export default function Sidebar({
             >
               <Icon name={id} size={20} />
               {id === 'team' && joining > 0 && <span className="sb-rail-badge">{joining}</span>}
+              {counts[id] > 0 && <span className="sb-rail-badge">{counts[id]}</span>}
             </button>
           ))}
           {chatOn && currentConv && (
@@ -280,8 +284,8 @@ export default function Sidebar({
                   icon={<Icon name={id} />}
                   label={LABELS[id]}
                   active={page === id}
-                  count={id === 'tasks' ? myOpen : id === 'team' ? joining : 0}
-                  strong={id === 'team' && joining > 0}
+                  count={id === 'tasks' ? myOpen : id === 'team' ? joining : counts[id] || 0}
+                  strong={(id === 'team' && joining > 0) || counts[id] > 0}
                   onClick={() => setPage(id)}
                 />
               ))}

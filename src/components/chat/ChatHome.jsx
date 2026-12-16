@@ -2,7 +2,8 @@
 // "Search all chats" bar; rows with a picture, the name, the last message, its
 // time, and a dot for unread or an @ when someone mentioned you; mentions and
 // unread first, then the most recent. #arcade folds into one row, #lab-log is
-// a bot row that never counts as unread, and channels nobody has posted in
+// a bot row that never counts as unread (with 4.0's Lab log page, a Lab log
+// row that opens the page instead), and channels nobody has posted in
 // lately fold under "Quiet channels". Press and hold a row (or right-click
 // it) to mute, fold or hide it, for you only.
 // Phones show it as the Chat page (a conversation opens over it); iPads and
@@ -146,6 +147,9 @@ export default function ChatHome({
   // 4.0's Arcade (arcade/ArcadePage.jsx): #arcade's row opens it instead, with
   // the Lounge's new messages and the games waiting on you. null: #arcade as before.
   arcade = null, // { count, onOpen }
+  // 4.0's Lab log page (lablog/LabLogPage.jsx): #lab-log's row opens it
+  // instead, with new comments for you. null: #lab-log as before.
+  labLog = null, // { count, onOpen }
 }) {
   const drafts = useDraftKeys();
   const [openQuiet, setOpenQuiet] = useState(false);
@@ -229,7 +233,17 @@ export default function ChatHome({
             onMenu={() => setMenu(list.arcade)}
           />
         )}
-        {list.labLog && (
+        {list.labLog && labLog && (
+          <FoldRow
+            icon={<Icon name="lablog" size={18} />}
+            title="Lab log"
+            note="everyone’s logs, with reactions and comments"
+            count={list.labLog.muted ? 0 : labLog.count}
+            onClick={labLog.onOpen}
+            onMenu={() => setMenu(list.labLog)}
+          />
+        )}
+        {list.labLog && !labLog && (
           <FoldRow
             icon="🤖"
             title="#lab-log"

@@ -95,6 +95,8 @@ import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../
 import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import ArcadePage from './arcade/ArcadePage.jsx';
 import { onArcadeGo } from './arcade/arcadeNav.js';
+import LabLogPage from './lablog/LabLogPage.jsx';
+import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
 import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
 import { isDemo } from '../data/store.js';
@@ -625,6 +627,7 @@ const VIEWS = [
   ['chat', 'Chat'],
   ['arcade', 'Arcade'],
   ['shifts', 'Shifts'],
+  ['lablog', 'Lab log'],
   ['milestones', 'Milestones'],
   ['parts', 'Parts'],
   ['wishlist', 'Wishlist'],
@@ -642,7 +645,8 @@ const VIEWS = [
 // Tabs that came with 4.0 (controls.js useV4): hidden for anyone without it.
 // The Arcade (arcade/ArcadePage.jsx) is #arcade's own place: without 4.0,
 // #arcade stays the channel it always was.
-const V4_TABS = ['judging', 'outreach', 'arcade'];
+// The Lab log (lablog/LabLogPage.jsx) is #lab-log's feed on its own page, the same way.
+const V4_TABS = ['judging', 'outreach', 'arcade', 'lablog'];
 
 function matchesFilters(t, filters, me, view) {
   const q = filters.q.trim().toLowerCase();
@@ -899,7 +903,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       (id !== 'market' || controls.isOn('coins')) &&
       (four || !V4_TABS.includes(id)) &&
       // The Arcade is #arcade's: off with it (Controls) or with chat.
-      (id !== 'arcade' || (controls.channelOn('arcade') && controls.tabOn('chat'))),
+      (id !== 'arcade' || (controls.channelOn('arcade') && controls.tabOn('chat'))) &&
+      // The Lab log: off with the lab log (Controls); the owner still sees it.
+      (id !== 'lablog' || controls.labLog !== 'off'),
   );
   const hiddenTabs = [...new Set([...(controlsDoc.tabsOff || []), ...(settings.hiddenTabs || [])])];
   // Tabs Asher hid before Controls (settings.hiddenTabs) move into Controls,
@@ -1396,8 +1402,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // channel in Chat. Off (Controls, or no 4.0): #arcade is the channel it was.
   const arcadeConv = convs.channels.find((c) => c.key === 'arcade') || null;
   const arcadeOn = four && !!arcadeConv && views.some(([id]) => id === 'arcade');
+  // 4.0's Lab log (lablog/LabLogPage.jsx): #lab-log's feed is a page, and
+  // #lab-log isn't a chat any more (its messages hold the page's reactions
+  // and comments). Without 4.0, or with the lab log off: #lab-log as it was.
+  const labConv = convs.channels.find((c) => c.key === 'lab-log') || null;
+  const labOn = four && views.some(([id]) => id === 'lablog');
+  const hiddenConv = (key) => (arcadeOn && key === 'arcade') || (labOn && key === 'lab-log');
   const currentConv =
-    allConvs.find((c) => c.key === chatChannel && !(arcadeOn && c.key === 'arcade')) || convs.channels.find((c) => c.id === 'general') || convs.channels.find((c) => c.key !== 'arcade') || convs.channels[0];
+    allConvs.find((c) => c.key === chatChannel && !hiddenConv(c.key)) || convs.channels.find((c) => c.id === 'general') || convs.channels.find((c) => !hiddenConv(c.key)) || convs.channels[0];
+  // The Lab log: what it was asked to open ({ n, tab, log }).
+  const [labAsk, setLabAsk] = useState({ n: 0 });
+  const openLabLog = useCallback(
+    (route = {}) => {
+      setView('lablog');
+      setLabAsk((a) => ({ ...route, n: a.n + 1 }));
+    },
+    [setView],
+  );
   // The Arcade: what it was asked to open ({ n, tab, sheet, game, … }), and
   // whether its Lounge is on screen (then #arcade is read).
   const [arcadeAsk, setArcadeAsk] = useState({ n: 0 });
@@ -1422,7 +1443,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // is ready (focus), or a message from search is shown (jump).
   const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
   const shownConv =
-    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : null;
+    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
   // 4.0's list: each conversation's newest message, while Chat is open.
   const [lastMsgs, setLastMsgs] = useState({});
   const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
@@ -1710,11 +1731,21 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   }, [chat, chatRead, actor, convs, levelOf, peopleInfo, rename, four, arcadeOn]);
   // With the Arcade, #arcade counts on the Arcade (its Lounge and the games
   // waiting on you), not on Chat.
+  // With the Lab log, #lab-log's comments count on the Lab log, not on Chat.
   const chatUnread = useMemo(() => {
-    if (!arcadeOn || !unread.arcade) return unread;
-    const { arcade: _arcade, ...rest } = unread;
-    return rest;
-  }, [unread, arcadeOn]);
+    if (!(arcadeOn && unread.arcade) && !(labOn && unread['lab-log'])) return unread;
+    const { arcade: _arcade, 'lab-log': _lab, ...rest } = unread;
+    return { ...rest, ...(!arcadeOn && _arcade && { arcade: _arcade }), ...(!labOn && _lab && { 'lab-log': _lab }) };
+  }, [unread, arcadeOn, labOn]);
+  // The Lab log's number: new comments on your logs and ones that mention you.
+  const labCount = useMemo(() => {
+    if (!labOn || levelOf(labConv || { key: 'lab-log' }).value === 'none') return 0;
+    const since = chatRead?.['lab-log'] ?? Date.now();
+    const pid = personId(actor.name);
+    return (chat['lab-log'] || []).filter(
+      (m) => m.at > since && isComment(m) && !m.deleted && !sentByMe(m, actor, rename) && ((m.mentions || []).map(rename).includes(actor.name) || logIsBy(m.labLog, pid)),
+    ).length;
+  }, [labOn, labConv, levelOf, chatRead, chat, actor, rename]);
   // Muted conversations don't count toward the Chat tab badge (mentions still do).
   const unreadTotal = Object.values(chatUnread).reduce((s, u) => s + (u.muted ? u.mentions : u.count), 0);
   // The Arcade's games still going (however far back in #arcade they are).
@@ -2056,6 +2087,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // The Arcade's Share (functions/arcadeShare.js): a card in the Lounge, a channel or a DM.
       arcadeShare: (req) =>
         (store.arcadeShare ? store.arcadeShare(req, actor) : Promise.resolve({ note: { title: 'Not available yet.', body: '' } })).catch((e) => ({
+          note: noteFor(e, 'That didn’t go through'),
+        })),
+      // The Lab log page's server calls (functions/labLogTools.js): a log's
+      // reactions message, and team management's nudge.
+      labLogTools: (req) =>
+        (store.labLogTools ? store.labLogTools(req, actor) : Promise.resolve({ note: { title: 'Not available yet.', body: '' } })).catch((e) => ({
           note: noteFor(e, 'That didn’t go through'),
         })),
       // The Arcade's games still going, even ones older than the chat's last page.
@@ -2703,7 +2740,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         end: Date.now(),
       });
     if (!at) setLabLog(null);
-    if (st.person !== actor.name) return setToast({ text: 'Saved to #lab-log.' });
+    if (st.person !== actor.name) return setToast({ text: four ? 'Saved to the Lab log.' : 'Saved to #lab-log.' });
     const all = [...(labLogs || []).filter((l) => l.id !== id), { ...saved, id }];
     const shiftsNow = ended ? namedShifts.map((x) => (x.id === st.shift.id ? { ...x, end: Date.now() } : x)) : namedShifts;
     const lines = payoffLines(actor.name, saved, all, shiftsNow, tasks || []);
@@ -2727,6 +2764,49 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       { done: [], blocked: [], chips: form.chips },
       { mode: 'missing', day, person: actor.name },
     );
+  // The Lab log page (lablog/LabLogPage.jsx): older logs, its reactions and
+  // comments (#lab-log messages, shared/labPage.js), and the nudge.
+  const renameLog = useCallback(
+    (l) => {
+      const out = l.person && rename(l.person) !== l.person ? { ...l, person: rename(l.person) } : l;
+      return Array.isArray(l.workedWith) && l.workedWith.some((n) => rename(n) !== n) ? { ...out, workedWith: l.workedWith.map(rename) } : out;
+    },
+    [rename],
+  );
+  const loadOlderLogs = useCallback(async (from, to) => ((await store.loadLabLogs?.(from, to)) || []).map(renameLog), [store, renameLog]);
+  const subscribeLabThreads = useCallback(
+    (ids, cb) => (store.subscribeLabThreads ? store.subscribeLabThreads(ids, cb, (e) => console.warn('lab log comments', e)) : (cb([]), () => {})),
+    [store],
+  );
+  const labApi = {
+    // The log's reactions message is the server's (made on the first reaction).
+    react: async (logId, emoji, on, hasEntry) => {
+      if (!hasEntry) {
+        const r = await api.labLogTools({ action: 'thread', id: logId });
+        if (r?.note) return r;
+      }
+      try {
+        await store.react('lab-log', entryMsgId(logId), emoji, actor, on);
+      } catch (e) {
+        return { note: noteFor(e, 'That didn’t go through') };
+      }
+      return { ok: true };
+    },
+    comment: async (logId, text) => {
+      const r = commentData({ logId, text, roster, mentionsOn: controls.isOn('mentions') });
+      if (r.error) return r;
+      await store.sendMessage('lab-log', r.data, actor, null, { onError: () => setToast({ text: 'Your comment didn’t go through.' }) });
+      return { ok: true };
+    },
+    editComment: async (m, text) => {
+      const r = commentData({ logId: m.labLog, text, roster, mentionsOn: controls.isOn('mentions') });
+      if (r.error) return r;
+      await store.editMessage('lab-log', m.id, { text: r.data.text, mentions: r.data.mentions });
+      return { ok: true };
+    },
+    removeComment: (m) => store.deleteMessage('lab-log', m),
+    nudge: (row) => api.labLogTools({ action: 'nudge', person: row.person, day: row.day }),
+  };
   // Ending a short shift: "Quick visit, nothing to log".
   const endQuickVisit = async (shift) => {
     await api.updateShift(shift.id, { note: shift.note || '', subteam: shift.subteam || '', taskIds: shift.taskIds || [], end: Date.now() });
@@ -2803,9 +2883,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     openArcade(r);
     return true;
   };
+  // Links into the Lab log (old #lab-log links too, and a comment's
+  // notification, which opens that log), when it's on.
+  const labLink = useRef(() => false);
+  labLink.current = (target) => {
+    const r = labOn ? labRoute(target, true) : null;
+    if (!r) return false;
+    openLabLog(r);
+    return true;
+  };
   const goTo = useCallback(
     (target) => {
       if (arcadeLink.current(target)) return;
+      if (labLink.current(target)) return;
       const [kind, id] = (target || '').split(/:(.*)/s);
       if (kind === 'task') {
         if (liveTasks.current && !liveTasks.current.some((t) => t.id === id)) setToast({ text: 'That task was deleted.' });
@@ -3497,6 +3587,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const openConv = (key, arrive = {}) => {
     // #arcade is the Arcade (its Lounge, when it's a message to show).
     if (arcadeOn && key === 'arcade') return openArcade({ tab: arrive.jump ? 'lounge' : 'home' });
+    // #lab-log is the Lab log.
+    if (labOn && key === 'lab-log') return openLabLog({ tab: 'days' });
     setChatChannel(key);
     setView('chat');
     setChatHome(false);
@@ -3530,6 +3622,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const tourCan = (v) => {
     const { page, sub } = parseView(v);
     if (arcadeOn && (page === 'games' || page === 'arcade' || (page === 'chat' && sub === 'arcade'))) return true;
+    if (labOn && (page === 'lablog' || (page === 'chat' && sub === 'lab-log'))) return true;
     if (page === 'chat' || page === 'games') {
       const key = page === 'games' ? 'arcade' : sub;
       if (key === 'list') return sidebarOn.includes('chat') && four;
@@ -3544,6 +3637,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (page !== 'games') closeGames();
     // The Arcade's stops (and the old #arcade ones) open the Arcade.
     if (arcadeOn && (page === 'games' || page === 'arcade' || (page === 'chat' && sub === 'arcade'))) return openArcade({ tab: 'home' });
+    // The Lab log's stop (and the old #lab-log one) open the Lab log.
+    if (labOn && (page === 'lablog' || (page === 'chat' && sub === 'lab-log'))) return openLabLog({ tab: 'days' });
     if (page === 'chat' || page === 'games') {
       // 'chat:list' is 4.0's list of chats (on a phone, the Chat page itself).
       const list = page === 'chat' && sub === 'list';
@@ -3725,6 +3820,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           onOpenConv={openConv}
           four={four}
           arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
+          counts={{ lablog: labCount }}
           onNewDm={() => {
             setView('chat');
             setChatAsk({ type: 'dm', n: Date.now() });
@@ -4659,6 +4755,37 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       <p className="muted empty-note">The Arcade is off right now.</p>
                     </main>
                   )
+                ) : view === 'lablog' && labOn ? (
+                  <LabLogPage
+                    actor={actor}
+                    isManager={!!actor.admin}
+                    live={labLogs || []}
+                    liveFrom={logsFrom}
+                    loadOlder={loadOlderLogs}
+                    subscribeThreads={subscribeLabThreads}
+                    shifts={namedShifts}
+                    tasks={tasks || []}
+                    roster={roster}
+                    milestones={milestones}
+                    rename={rename}
+                    exportApi={api}
+                    owed={catchUpMust.length ? [] : cardOwed}
+                    sameFor={sameFor}
+                    onLog={(day) => setLabLog({ mode: 'push', day, person: actor.name })}
+                    onSame={saveSame}
+                    onCatchUp={() => setCatchOpen(true)}
+                    onEdit={(l) => setLabLog({ mode: 'edit', day: l.day, person: l.person })}
+                    api={labApi}
+                    mode={controlsDoc.labLog || 'required'}
+                    reactionsOn={!!labConv && controls.isOn('reactions')}
+                    commentsOn={!!labConv}
+                    mentionsOn={controls.isOn('mentions')}
+                    editingOn={controls.isOn('editing')}
+                    ask={labAsk}
+                    onPerson={openPerson}
+                    onOpenTask={setOpenId}
+                    onToast={(text) => setToast({ text })}
+                  />
                 ) : view === 'chat' && !currentConv ? (
                   <main className="content">
                     <p className="muted empty-note">No channels right now.</p>
@@ -4677,6 +4804,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     currentConv={currentConv}
                     onOpen={(key, o = {}) => openConv(key, { focus: o.focus, jump: o.jumpId })}
                     arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
+                    labLog={labOn ? { count: labCount, onOpen: () => openLabLog({ tab: 'days' }) } : null}
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
@@ -4693,8 +4821,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     key={four ? `c4-${chatArrive.n}` : 'chat'}
                     convs={convs}
                     current={currentConv}
-                    setCurrent={(key) => (arcadeOn && key === 'arcade' ? openArcade({ tab: 'home' }) : setChatChannel(key))}
+                    setCurrent={(key) => (arcadeOn && key === 'arcade' ? openArcade({ tab: 'home' }) : labOn && key === 'lab-log' ? openLabLog({ tab: 'days' }) : setChatChannel(key))}
                     arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
+                    labLog={labOn ? { count: labCount, onOpen: () => openLabLog({ tab: 'days' }) } : null}
                     onArcade={arcadeOn ? openArcade : null}
                     noList={!phone}
                     onHome={chatConvFull ? () => setChatHome(true) : null}
@@ -5793,7 +5922,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   }
                   openPhoneTab(v);
                 }}
-                badges={{ chat: unreadTotal, arcade: arcadeCount }}
+                badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
                 moreOn={phoneSheet === 'more'}
                 onMore={() => setPhoneSheet(phoneSheet === 'more' ? null : 'more')}
               />}
@@ -5802,7 +5931,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   views={phoneTabs}
                   view={phoneTab}
                   setView={openPhoneTab}
-                  badges={{ chat: unreadTotal, arcade: arcadeCount }}
+                  badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
                   onClose={closeSheet}
                   four={four}
                   onEditTabs={() => {

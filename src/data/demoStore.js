@@ -23,6 +23,7 @@ import { DEMO_GRADES, DEMO_MANAGERS, DEMO_RENAMED, DEMO_ROSTER as ROSTER, demoRo
 import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
+import { demoLabPage, seedLabPage } from './demoLabPage.js';
 import * as arcade from '../../functions/shared/arcade.js';
 import * as tourney from '../../functions/shared/tournament.js';
 import * as empireRules from '../../functions/shared/empire.js';
@@ -949,6 +950,8 @@ if (!state.labSpotSeeded) {
 if (!state.scoutSeeded) seedScout();
 if (!state.scout2Seeded) seedScout2();
 if (!state.petsFamilySeeded) seedPetFamily();
+// The Lab log page (4.0, demoLabPage.js): weeks of logs, comments, reactions and missing logs.
+if (!state.labPageSeeded) seedLabPage(state, uid);
 // Someone new waiting for team management to let them in (Roster, Today).
 if (!state.joinSeeded) {
   state.joinRequests = [{ id: 'riley-chen', name: 'Riley Chen', at: Date.now() - 25 * 60000 }];
@@ -2524,7 +2527,10 @@ const demoLag = () => {
 // Who counts as on the team in the demo (the starting roster and anyone added).
 const demoNames = () => [...new Set([...ROSTER, ...(state.roles || []).filter((r) => r.name && !r.removed).map((r) => r.name)])];
 
+// The Lab log page's reads and server calls (demoLabPage.js).
+const labPage = demoLabPage({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n), listen: (fn) => listen(fn) });
 export const demoStore = {
+  ...labPage,
   ...learn,
   mode: 'demo',
 

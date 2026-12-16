@@ -55,6 +55,7 @@ export const SERVER_CALLS = [
   'ftcTools',
   'scoutPartners',
   'arcadeShare',
+  'labLogTools',
 ];
 export const COIN_WRITES = ['addCoinTx', 'deleteCoinTx'];
 export const FILE_CALLS = [

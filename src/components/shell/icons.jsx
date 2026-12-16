@@ -558,6 +558,13 @@ const PATHS = {
       <path d="M7.4 6.9h5.2M7.4 9.3h3.2" />
     </>
   ),
+  // The Lab log (4.0): a notebook with lines.
+  lablog: (
+    <>
+      <path d="M5 3h9.5A1.5 1.5 0 0 1 16 4.5v11a1.5 1.5 0 0 1-1.5 1.5H5z" />
+      <path d="M5 3v14M3.5 6.5H6M3.5 10H6M3.5 13.5H6M8.7 7h4.6M8.7 10h4.6M8.7 13h2.6" />
+    </>
+  ),
   // Outreach: a heart.
   outreach: <path d="M10 16.2s-6.2-3.6-6.2-8.2A3.3 3.3 0 0 1 10 6.3 3.3 3.3 0 0 1 16.2 8c0 4.6-6.2 8.2-6.2 8.2z" />,
   // The match timer: a stopwatch.

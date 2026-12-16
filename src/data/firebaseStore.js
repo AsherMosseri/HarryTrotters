@@ -2178,6 +2178,41 @@ export const firebaseStore = {
   subscribeLabLogs(sinceDay, cb, onError) {
     return onSnapshot(query(labLogsCol, where('day', '>=', sinceDay)), (snap) => cb(snap.docs.map(readDoc)), onError);
   },
+  // Older logs for the Lab log page (4.0): days from `from` up to (not
+  // including) `to`, once (the newest month stays live above).
+  async loadLabLogs(from, to) {
+    const snap = await getDocs(query(labLogsCol, where('day', '>=', from), where('day', '<', to)));
+    return snap.docs.map(readDoc);
+  },
+  // The Lab log page's reactions and comments (shared/labPage.js
+  // threadsOf): #lab-log's messages about these logs, live. 30 ids per
+  // query (Firestore's limit for "in").
+  subscribeLabThreads(logIds, cb, onError) {
+    const ids = [...new Set(logIds)].filter(Boolean);
+    if (!ids.length) {
+      cb([]);
+      return () => {};
+    }
+    const parts = new Map();
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += 30) chunks.push(ids.slice(i, i + 30));
+    const offs = chunks.map((chunk, i) =>
+      onSnapshot(
+        query(convCol('lab-log'), where('labLog', 'in', chunk)),
+        (snap) => {
+          parts.set(i, snap.docs.map(readDoc));
+          if (parts.size === chunks.length) cb([...parts.values()].flat());
+        },
+        onError,
+      ),
+    );
+    return () => offs.forEach((off) => off());
+  },
+  // The Lab log page's server calls (4.0, functions/labLogTools.js):
+  // { action: 'thread', id } or { action: 'nudge', person, day }.
+  async labLogTools(req) {
+    return (await callable('labLogTools')(req)).data;
+  },
   // One log per person per day; the onLabLog function keeps #lab-log's post up to date.
   saveLabLog(id, log, actor) {
     return setDoc(doc(labLogsCol, id), { ...log, updatedAt: Date.now(), updatedBy: actor.name }, { merge: true });

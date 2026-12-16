@@ -12,6 +12,7 @@ export const TAB_ICONS = {
   chat: 'chat',
   arcade: 'arcade',
   shifts: 'shifts',
+  lablog: 'lablog',
   milestones: 'milestones',
   parts: 'parts',
   wishlist: 'wishlist',
@@ -190,7 +191,7 @@ export function MoreSheet({ views, view, setView, badges = {}, onClose, four = f
 // rest (Market, Learn and anything new). Each group keeps your order from
 // Edit tabs; a tab you moved into the bar isn't repeated here.
 const MORE_GROUPS = [
-  ['team', 'Team', ['board', 'table', 'chat', 'shifts', 'milestones', 'checklists', 'team', 'robot', 'parts', 'wishlist', 'resources']],
+  ['team', 'Team', ['board', 'table', 'chat', 'shifts', 'lablog', 'milestones', 'checklists', 'team', 'robot', 'parts', 'wishlist', 'resources']],
   ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
   ['fun', 'Fun', ['arcade', 'market', 'learn']],
 ];
@@ -199,6 +200,7 @@ const TILE_COLORS = {
   board: '#2563eb', table: '#2563eb', chat: '#4f46e5', shifts: '#0f766e', milestones: '#c2410c', checklists: '#15803d', team: '#7c3aed',
   robot: '#475569', parts: '#b45309', wishlist: '#db2777', resources: '#0369a1', runs: '#1d4ed8', scout: '#0e7490', judging: '#a16207',
   outreach: '#be185d', market: '#9a6b00', learn: '#6d28d9', today: '#14284b', arcade: '#86198f',
+  lablog: '#155e75',
 };
 export const moreGroups = (ids) => {
   const known = new Set(MORE_GROUPS.flatMap((g) => g[2]));

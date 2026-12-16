@@ -89,6 +89,8 @@ import { nameFunctions } from './names.js';
 import { buddyBlocks, lockNote } from './shared/buddy.js';
 import { moveArcadeFunctions } from './moveArcade.js';
 import { arcadeShareFunctions } from './arcadeShare.js';
+import { labLogFunctions } from './labLogTools.js';
+import { LAB_CONV, commentNotes, validLogId } from './shared/labPage.js';
 import { apiFunction } from './api.js';
 import { checklistFunctions } from './checklists.js';
 import { wishlistFunctions } from './wishlist.js';
@@ -303,6 +305,10 @@ export const onChatMessage = onDocumentCreated('channels/{channelId}/messages/{m
   // A card moved into #arcade (moveToArcade) is old news: nobody is told again.
   if (!m || m.deleted || m.moved) return;
   const { channelId } = event.params;
+  // The Lab log page (4.0): a log's reactions message tells nobody, and a
+  // comment on a log tells its author and the people it names (labLogComment).
+  if (channelId === LAB_CONV && m.labEntry === true) return;
+  if (channelId === LAB_CONV && m.four === true && !m.bot && validLogId(m.labLog) && (await labLogComment(m))) return;
   const rename = await renamer();
   const level = await notifyLevels(rename);
   const sender = rename(m.by || '');
@@ -338,6 +344,32 @@ export const onChatMessage = onDocumentCreated('channels/{channelId}/messages/{m
   }
   await notify(notes);
 });
+
+// A comment on a lab log (4.0, shared/labPage.js commentNotes): its author
+// hears about it (unless #lab-log is set to Nothing), the people it names
+// hear they were, and anyone on All messages for #lab-log hears it too. The
+// link opens that log on the Lab log page. Nobody without 4.0 is told (they
+// don't see comments). false when the log isn't there (then it's told like
+// any message).
+async function labLogComment(m) {
+  const log = await db.doc(`labLogs/${m.labLog}`).get();
+  if (!log.exists) return false;
+  const rename = await renamer();
+  const level = await notifyLevels(rename);
+  const people = (await db.collection('people').get()).docs.map((p) => rename(p.get('name') || '')).filter(Boolean);
+  const notes = commentNotes({
+    m: { ...m, mentions: (m.mentions || []).map(rename) },
+    logId: m.labLog,
+    author: rename(log.get('person') || ''),
+    sender: rename(m.by || ''),
+    people,
+    level: (name) => level(name, LAB_CONV, 'mentions'),
+  });
+  const told = [];
+  for (const n of notes) if (await v4For(n.to)) told.push(n);
+  await notify(told);
+  return true;
+}
 
 // DMs go to the other people in the DM (unless they turned that DM off).
 export const onDmMessage = onDocumentCreated('dms/{dmId}/messages/{messageId}', async (event) => {
@@ -3500,6 +3532,9 @@ export const { moveToArcade } = moveArcadeFunctions({ db, owner: REQUESTS_TO, re
 // The Arcade's Share (4.0, functions/arcadeShare.js): a checked card about a
 // win, an invite, a tournament or a best, posted once per thing per place.
 export const { arcadeShare } = arcadeShareFunctions({ db, renamer, personId, v4For });
+// The Lab log page (4.0, functions/labLogTools.js): a log's reactions
+// message, and team management's nudge for a missing log.
+export const { labLogTools } = labLogFunctions({ db, renamer, personId, v4For, teamDay, notify });
 
 export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   db,

@@ -16,12 +16,14 @@
 import { personId } from './data/diff.js';
 import { hoursOf, msByPerson } from '../functions/shared/hours.js';
 
+import { LAB_LOG_START, MIN_SHIFT } from '../functions/shared/labPage.js';
+
 export const LAB_LOG_CHANNEL = 'lab-log';
 // Shifts shorter than this (a mis-tap, a quick stop) don't need a log: ending
-// one offers "Quick visit, nothing to log".
-export const MIN_SHIFT = 15 * 60000;
-// Logs are asked for shifts that ended after the lab log came out (version 2.70).
-export const LAB_LOG_START = Date.parse('2026-10-28T16:30:00Z');
+// one offers "Quick visit, nothing to log". Logs are asked for shifts that
+// ended after the lab log came out (version 2.70, LAB_LOG_START). Both live
+// in functions/shared/labPage.js, so the Lab log page and the server agree.
+export { LAB_LOG_START, MIN_SHIFT };
 
 const pad = (n) => String(n).padStart(2, '0');
 // The day a time falls on, on this device: 2026-10-28.
