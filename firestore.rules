@@ -97,8 +97,8 @@ service cloud.firestore {
       }
       allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
-      // (the Parts Empire board, through the empireBoard function) and settings/names are written by the server only.
-      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers'])
+      // (the Parts Empire board, through the empireBoard function), settings/names and settings/wrapped are written by the server only.
+      allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers', 'wrapped'])
         && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)));
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
