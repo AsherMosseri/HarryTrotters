@@ -170,6 +170,8 @@ export default function Sidebar({
   four = false,
   // 4.0's Arcade: its own row under Chat ({ count, onOpen }), or null.
   arcade = null,
+  // 4.0's Season Wrapped while it's open: a row under the Arcade ({ onOpen }), or null.
+  wrapped = null,
   // Badges on page rows (4.0's Lab log: new comments for you), by page id.
   counts = {},
 }) {
@@ -232,6 +234,11 @@ export default function Sidebar({
             <button className={`sb-rail-btn${page === 'arcade' ? ' active' : ''}`} onClick={arcade.onOpen} aria-label="Arcade" title="Arcade">
               <Icon name="arcade" size={20} />
               {arcade.count > 0 && <span className="sb-rail-badge">{arcade.count > 99 ? '99+' : arcade.count}</span>}
+            </button>
+          )}
+          {wrapped && (
+            <button className="sb-rail-btn" onClick={wrapped.onOpen} aria-label="Season Wrapped" title="Season Wrapped">
+              <Icon name="gift" size={20} />
             </button>
           )}
         </nav>
@@ -302,6 +309,7 @@ export default function Sidebar({
               {!title && arcade && (
                 <Row icon={<Icon name="arcade" />} label="Arcade" active={page === 'arcade'} count={arcade.count} strong={arcade.count > 0} onClick={arcade.onOpen} />
               )}
+              {!title && wrapped && <Row icon={<Icon name="gift" />} label="Season Wrapped" onClick={wrapped.onOpen} />}
             </div>
           );
         })}

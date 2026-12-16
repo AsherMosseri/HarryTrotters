@@ -96,6 +96,8 @@ import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import ArcadePage from './arcade/ArcadePage.jsx';
 import { onArcadeGo } from './arcade/arcadeNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
+import { useWrapped } from './wrapped/WrappedHub.jsx';
+import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
 import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
@@ -2892,8 +2894,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     openLabLog(r);
     return true;
   };
+  // Season Wrapped (a notification, Trotbot's post): your story, once it's open.
+  const wrappedShow = useRef(() => {});
   const goTo = useCallback(
     (target) => {
+      if (target === 'wrapped') return wrappedShow.current();
       if (arcadeLink.current(target)) return;
       if (labLink.current(target)) return;
       const [kind, id] = (target || '').split(/:(.*)/s);
@@ -3339,6 +3344,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         : [],
     [arcadeOn, convs],
   );
+  // Season Wrapped (4.0): your card can go to #general or a DM.
+  const wrappedPlaces = useMemo(
+    () =>
+      four
+        ? [
+            ...convs.channels.filter((c) => c.key === 'general').map((c) => ({ key: c.key, label: `#${c.name}`, icon: 'hash' })),
+            ...convs.dms.filter((d) => d.mine !== false).map((d) => ({ key: d.key, label: d.label || d.short || 'Message', icon: 'person' })),
+          ]
+        : [],
+    [four, convs],
+  );
+  const wrappedToast = useCallback((text) => setToast({ text }), []);
+  const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: wrappedToast });
+  wrappedShow.current = wrapped.show;
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');
@@ -3820,6 +3839,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           onOpenConv={openConv}
           four={four}
           arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
+          wrapped={wrapped.on ? { onOpen: wrapped.show } : null}
           counts={{ lablog: labCount }}
           onNewDm={() => {
             setView('chat');
@@ -4492,6 +4512,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     needs={
                       four
                         ? {
+                            wrapped: wrapped.card,
                             plan: weekPlanOn ? (
                               <WeekPlanCard
                                 onDone={(n) => {
@@ -5037,6 +5058,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     managers={managers}
                     rename={rename}
                     onPerson={openPerson}
+                    wrapped={four && actor.admin && store.wrapped ? <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} /> : null}
                   />
                 ) : (
                   <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
@@ -5907,6 +5929,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClose={() => setAdsPage(false)}
             />
           )}
+          {wrapped.node}
           {phone && (
             <>
               {!chatConvFull && <BottomNav
@@ -5933,6 +5956,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   setView={openPhoneTab}
                   four={four}
                   badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
+                  extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', color: '#be185d', onOpen: wrapped.show }] : []}
                   onClose={closeSheet}
                   onEditTabs={() => {
                     closeSheet();

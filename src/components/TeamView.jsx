@@ -373,7 +373,8 @@ function InactiveSection({ people, activity, onEdit, onPerson, onKeep }) {
   );
 }
 
-export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, isOwner, managers, rename, onPerson }) {
+// wrapped (4.0): team management's Season Wrapped section (wrapped/WrappedAdmin.jsx), or null.
+export default function TeamView({ roster, activity = new Map(), joinRequests = [], roles, tasks, api, isManager, isOwner, managers, rename, onPerson, wrapped = null }) {
   const [editing, setEditing] = useState(null);
   const today = todayISO();
 
@@ -429,6 +430,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
   return (
     <main className="content team">
       {isManager && joinRequests.length > 0 && <JoinRequests requests={joinRequests} api={api} />}
+      {isManager && wrapped}
       <section className="org">
         <div className="org-root">
           <b>{TEAM_NAME}</b>

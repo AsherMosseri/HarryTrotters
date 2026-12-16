@@ -1,6 +1,7 @@
 import { arcadeGo } from './arcadeNav.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import './arcade.css';
+import WrappedShare from '../wrapped/WrappedShare.jsx';
 
 // A share from the Arcade (functions/arcadeShare.js), in any chat: what was
 // shared, the note the person added, and a button to the right place in the
@@ -8,6 +9,8 @@ import './arcade.css';
 // The card is the server's, so what it says is what happened.
 export function ShareBody({ m }) {
   const c = m.cmd || {};
+  // Season Wrapped's cards (4.0) have their own look.
+  if (c.kind === 'wrapped') return <WrappedShare m={m} />;
   const left = c.until ? Math.max(0, c.until - Date.now()) : 0;
   return (
     <div className={`arc-share arc-share-${c.kind || 'result'}${c.win ? ' won' : ''}`}>

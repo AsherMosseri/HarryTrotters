@@ -1,0 +1,82 @@
+/* Season Wrapped (4.0): the bits that show outside the story (the Today
+   card, the More tile, team management's section on Roster and the card
+   shared in chat), and the colors and fonts the story uses too. */
+
+:root {
+  --wr-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --wr-hero: 'Bebas Neue', 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --wr-pixel: 'Press Start 2P', ui-monospace, monospace;
+  --wr-shade: 0;
+  --wr-gold: #ffd166;
+  --wr-card-a: #5b21b6;
+  --wr-card-b: #be185d;
+  --wr-card-c: #c2410c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --wr-shade: 0.22;
+    --wr-card-a: #3b0d8f;
+    --wr-card-b: #9d174d;
+    --wr-card-c: #9a3412;
+  }
+}
+:root[data-theme='dark'] {
+  --wr-shade: 0.22;
+  --wr-card-a: #3b0d8f;
+  --wr-card-b: #9d174d;
+  --wr-card-c: #9a3412;
+}
+
+/* ---------- the Today card ---------- */
+.wr-today { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 14px 14px; border-radius: 16px; color: #fff; background: linear-gradient(120deg, var(--wr-card-a), var(--wr-card-b) 60%, var(--wr-card-c)); box-shadow: var(--shadow); margin-bottom: 12px; }
+.wr-today::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 90% 20%, rgb(255 209 102 / 40%), transparent 40%), radial-gradient(circle at 10% 110%, rgb(76 201 240 / 35%), transparent 45%); pointer-events: none; }
+.wr-today-gift { position: relative; font-size: 40px; line-height: 1; }
+html[data-anim~='celebrate'] .wr-today-gift { animation: wr-giftshake 2.6s ease-in-out infinite; }
+@keyframes wr-giftshake { 0%, 70%, 100% { transform: none; } 75% { transform: rotate(-12deg) scale(1.1); } 80% { transform: rotate(10deg) scale(1.1); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(4deg); } }
+.wr-today-text { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wr-today-text b { font-family: var(--wr-display); font-size: 22px; line-height: 1.1; }
+.wr-today-text small { font-size: 14px; opacity: 0.95; }
+.wr-today .wr-today-go { position: relative; min-height: 44px; border-radius: 999px; border: 0; background: #fff; color: #4c1d95; font-weight: 800; padding: 8px 16px; }
+
+/* ---------- More tile and sidebar row ---------- */
+.more4-extra-wrapped .more4-icon { background: linear-gradient(135deg, #7c3aed, #db2777 60%, #ea580c) !important; }
+
+/* ---------- team management's section (Roster) ---------- */
+.wr-admin { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; margin: 0 0 16px; }
+.wr-admin-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wr-admin-head h2 { margin: 0; font-size: 18px; flex: 1; min-width: 0; }
+.wr-admin-state { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.wr-admin-state.open { background: #dcfce7; color: #166534; }
+.wr-admin p { margin: 8px 0; }
+.wr-admin-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
+.wr-admin-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.wr-admin-row .input { min-height: 44px; }
+.wr-admin .btn { min-height: 44px; }
+.wr-check { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.wr-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wr-check-head select { min-height: 44px; max-width: 100%; }
+.wr-check dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; margin: 10px 0 0; }
+.wr-check dl div { display: flex; flex-direction: column; min-width: 0; }
+.wr-check dt { font-size: 12px; color: var(--muted); }
+.wr-check dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .wr-admin-state.open { background: #14361f; color: #86efac; }
+}
+:root[data-theme='dark'] .wr-admin-state.open { background: #14361f; color: #86efac; }
+
+/* ---------- the card shared in chat ---------- */
+.wr-share { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; max-width: 360px; padding: 14px; border-radius: 18px; color: #fff; background: linear-gradient(150deg, var(--wr-card-a), var(--wr-card-b) 55%, var(--wr-card-c)); box-shadow: var(--shadow); }
+.wr-share::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 92% 10%, rgb(255 209 102 / 45%), transparent 35%); pointer-events: none; }
+.wr-share > * { position: relative; }
+.wr-share-top { display: flex; align-items: center; gap: 10px; }
+.wr-share-emoji { font-size: 40px; line-height: 1; }
+.wr-share-k { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--wr-gold); }
+.wr-share-line { display: block; font-family: var(--wr-display); font-size: 22px; line-height: 1.1; }
+.wr-share-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.wr-share-stats span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; background: rgb(255 255 255 / 16%); border-radius: 10px; padding: 6px 8px; min-width: 0; }
+.wr-share-stats b { font-family: var(--wr-hero); font-size: 24px; line-height: 1; }
+.wr-share-stats small { flex-basis: 100%; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.wr-share .btn.wr-share-btn { align-self: flex-start; min-height: 44px; border-radius: 999px; border: 0; background: #fff; color: #4c1d95; font-weight: 800; padding: 8px 18px; }
+.wr-share-dates { font-size: 13px; font-weight: 600; opacity: 0.92; }
+.wr-admin-head > span[aria-hidden] { font-size: 22px; }
+.wr-admin-said { font-weight: 600; }

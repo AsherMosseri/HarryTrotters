@@ -160,8 +160,10 @@ export function BottomNav({ views, view, setView, badges = {}, onMore, moreOn })
   );
 }
 
-export function MoreSheet({ views, view, setView, badges = {}, onClose, four = false, onEditTabs }) {
-  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} onClose={onClose} onEditTabs={onEditTabs} />;
+// extra (4.0): tiles for things that aren't tabs, at the start of Fun
+// ([{ id, label, icon, color, onOpen }], like Season Wrapped while it's open).
+export function MoreSheet({ views, view, setView, badges = {}, onClose, four = false, onEditTabs, extra = [] }) {
+  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} onClose={onClose} onEditTabs={onEditTabs} extra={extra} />;
   return (
     <Sheet title="More" onClose={onClose}>
       <div className="more-list">
@@ -207,15 +209,34 @@ export const moreGroups = (ids) => {
   return MORE_GROUPS.map(([key, title, list]) => [key, title, ids.filter((id) => (key === 'fun' ? list.includes(id) || !known.has(id) : list.includes(id)))]).filter((g) => g[2].length);
 };
 
-function MoreGrid({ views, view, setView, badges, onClose, onEditTabs }) {
+function MoreGrid({ views, view, setView, badges, onClose, onEditTabs, extra = [] }) {
   const rest = views.slice(PHONE_MAIN_COUNT);
   const label = Object.fromEntries(rest.map(([id, l]) => [id, tabLabel(id, l)]));
+  const groups = moreGroups(rest.map(([id]) => id));
+  if (extra.length && !groups.some((g) => g[0] === 'fun')) groups.push(['fun', 'Fun', []]);
   return (
     <Sheet title="More" onClose={onClose} className="more4">
-      {moreGroups(rest.map(([id]) => id)).map(([key, title, ids]) => (
+      {groups.map(([key, title, ids]) => (
         <section key={key} className="more4-group" aria-label={title}>
           <h3 className="more4-head">{title}</h3>
           <div className="more4-grid">
+            {key === 'fun' &&
+              extra.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  className={`more4-tile more4-extra-${x.id}`}
+                  onClick={() => {
+                    onClose();
+                    x.onOpen();
+                  }}
+                >
+                  <span className="more4-icon" style={{ background: x.color || '#475569' }}>
+                    <Icon name={x.icon || 'more'} size={24} />
+                  </span>
+                  <span className="more4-label">{x.label}</span>
+                </button>
+              ))}
             {ids.map((id) => (
               <button
                 key={id}
