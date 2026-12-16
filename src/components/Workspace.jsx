@@ -5931,9 +5931,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   views={phoneTabs}
                   view={phoneTab}
                   setView={openPhoneTab}
+                  four={four}
                   badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
                   onClose={closeSheet}
-                  four={four}
                   onEditTabs={() => {
                     closeSheet();
                     setEditTabs(true);

@@ -220,9 +220,18 @@ export function reactionsOf(entry, me = '') {
 export const reactionCount = (entry) => reactionsOf(entry).reduce((n, x) => n + x.count, 0);
 
 // People @named in a comment (whole names from the roster).
+// The longest name wins (@Grace Molina is Grace Molina, not Grace too).
 export function mentionsIn(text, roster = []) {
-  const t = String(text || '');
-  return [...new Set((Array.isArray(roster) ? roster : []).filter((n) => n && new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(t)))];
+  let t = String(text || '');
+  const out = [];
+  const names = [...new Set((Array.isArray(roster) ? roster : []).filter((n) => typeof n === 'string' && n))].sort((a, b) => b.length - a.length);
+  for (const n of names) {
+    const re = new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`, 'g');
+    if (!re.test(t)) continue;
+    out.push(n);
+    t = t.replace(re, ' ');
+  }
+  return out;
 }
 // A new comment on a log: { data } (the message to send to #lab-log) or { error }.
 export function commentData({ logId, text, roster = [], mentionsOn = true } = {}) {

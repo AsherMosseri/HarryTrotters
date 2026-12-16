@@ -195,5 +195,35 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/if \(!\(await v4For\(who\.me\)\)\) return note\(SOON\)/.test(share), true, 'server: sharing says Coming soon without 4.0');
 }
 
+// The Lab log page (4.0): without it #lab-log stays exactly as it is, and
+// with the lab log off nobody but the owner sees the page.
+{
+  const { readFileSync } = await import('node:fs');
+  const L = await import('../functions/shared/labPage.js');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const ws = read('src/components/Workspace.jsx');
+  const logId = '2026-12-15_asher-mosseri';
+  const comment = L.commentData({ logId, text: 'Nice work' }).data;
+  eq(v4Message({ id: 'c1', by: OWNER, ...comment }, ME), true, 'a comment on a log: hidden without 4.0');
+  const entry = { id: L.entryMsgId(logId), bot: true, labEntry: true, four: true, labLog: logId, text: '', reactions: {} };
+  eq(v4Message(entry, ME), true, 'a log’s reactions message: hidden without 4.0');
+  eq(['chat:lab-log', 'view:lablog', 'labpage:team', `labpage:log/${logId}`].map((t) => L.labRoute(t, false)), [null, null, null, null], 'old links go where they always went without the page');
+  eq(/const labOn = four && /.test(ws), true, 'Workspace: the Lab log page is on only with 4.0');
+  eq(/const V4_TABS = \[[^\]]*'lablog'/.test(ws), true, 'Workspace: Lab log is a 4.0 tab');
+  eq(/\(id !== 'lablog' \|\| controls\.labLog !== 'off'\)/.test(ws), true, 'Workspace: lab log off: no Lab log tab (the owner’s controls are all on)');
+  eq(/const r = labOn \? labRoute\(target, true\) : null;/.test(ws), true, 'Workspace: links go to the page only when it’s on');
+  eq((ws.match(/labLog=\{labOn \? \{/g) || []).length >= 2, true, 'Workspace: the Chats list row only when it’s on');
+  eq(/view === 'lablog' && labOn \?/.test(ws), true, 'Workspace: the page shows only when it’s on');
+  eq(/const hiddenConv = \(key\) => [^;]*\(labOn && key === 'lab-log'\)/.test(ws), true, 'Workspace: #lab-log hides only when the page is on');
+  const tools = read('functions/labLogTools.js');
+  eq(/if \(!\(await v4For\(who\.me\)\)\) return note\(SOON\)/.test(tools), true, 'server: Lab log calls say Coming soon without 4.0');
+  eq(/if \(!who\.owner && controls\.labLog === 'off'\) return note\(/.test(tools), true, 'server: lab log off: no Lab log calls (but the owner)');
+  const idx = read('functions/index.js');
+  eq(/for \(const n of notes\) if \(await v4For\(n\.to\)\) told\.push\(n\)/.test(idx), true, 'server: comment notifications only go to people with 4.0');
+  const help = read('src/components/Help.jsx');
+  eq(/\/\^Lab log page\/,/.test(help), true, 'Help: the Lab log page lines are 4.0 lines');
+  eq(/controls\.labLog === 'off' && \/\^Lab log page\//.test(help), true, 'Help: lab log off: no Lab log page lines');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

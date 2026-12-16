@@ -190,14 +190,14 @@ for (const s of four.tour) eq(!!s.icon && !!s.tile && s.tile.length <= 14, true,
 eq(new Set(four.tour.map((s) => s.id)).size, four.tour.length, '4.0 step ids are all different');
 eq(
   ids(four.tour),
-  ['coins', 'goals', 'today', 'winter', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'pets', 'winter-gear', 'cat-gear', 'candy', 'chat-list', 'chat-swipe', 'chat-notify', 'arcade', 'casino-week', 'jackpot', 'board-games', 'tournaments', 'cat-cup', 'empire', 'judging', 'outreach', 'match-timer', 'scout-match', 'scout-automap', 'scout-pit', 'scout-needs', 'scout-compare', 'scout-partner'],
+  ['coins', 'goals', 'today', 'winter', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'pets', 'winter-gear', 'cat-gear', 'candy', 'chat-list', 'chat-swipe', 'chat-notify', 'lablog-page', 'arcade', 'casino-week', 'jackpot', 'board-games', 'tournaments', 'cat-cup', 'empire', 'judging', 'outreach', 'match-timer', 'scout-match', 'scout-automap', 'scout-pit', 'scout-needs', 'scout-compare', 'scout-partner'],
   '4.0 steps in order, grouped by screen (Today, Tasks, Shifts, Market, Chat, the Arcade, the FTC tools, Scout)',
 );
 eq(T.tourSteps(four.tour, { four: false, gate: four.gate }).length, 0, 'the 4.0 tour never shows without 4.0');
 eq(T.tourSteps(four.tour, { four: true, gate: four.gate }).length, four.tour.length, 'with 4.0 and everything on: every step');
 eq(
   ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['coins']) })),
-  ['today', 'winter', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'chat-list', 'chat-swipe', 'chat-notify', 'arcade', 'board-games', 'tournaments', 'cat-cup', 'empire', 'judging', 'outreach', 'match-timer', 'scout-match', 'scout-automap', 'scout-pit', 'scout-needs', 'scout-compare', 'scout-partner'],
+  ['today', 'winter', 'lab-log', 'checkin-today', 'tasks-mine', 'quick-add', 'task-circle', 'auto-shifts', 'chat-list', 'chat-swipe', 'chat-notify', 'lablog-page', 'arcade', 'board-games', 'tournaments', 'cat-cup', 'empire', 'judging', 'outreach', 'match-timer', 'scout-match', 'scout-automap', 'scout-pit', 'scout-needs', 'scout-compare', 'scout-partner'],
   'coins off: the coin steps go',
 );
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['jackpot']) })).includes('jackpot'), false, 'jackpot off: no jackpot step');
@@ -206,6 +206,7 @@ eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['checkin
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !/^(chat|games|arcade)/.test(v) })).some((id) => ['arcade', 'board-games', 'tournaments', 'cat-cup', 'empire', 'casino-week', 'jackpot', 'chat-list', 'chat-swipe', 'chat-notify'].includes(id)), false, 'no chat (so no Arcade): no chat or Arcade steps');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => v !== 'arcade' })).some((id) => ['arcade', 'board-games', 'tournaments', 'cat-cup', 'empire', 'casino-week', 'jackpot'].includes(id)), false, 'Arcade off: no Arcade steps');
 eq(four.tour.filter((s) => /chat:arcade|^games$/.test(s.view)).map((s) => s.id), [], 'no step opens #arcade or the old games picker (they are in the Arcade)');
+eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => v !== 'lablog' })).includes('lablog-page'), false, 'Lab log off: no Lab log step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !['judging', 'outreach'].includes(v) })).some((id) => ['judging', 'outreach'].includes(id)), false, 'Judging and Outreach tabs off: no steps for them');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => v !== 'runs' })).includes('match-timer'), false, 'no Match log: no match timer step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, canView: (v) => !v.startsWith('scout') })).some((id) => id.startsWith('scout-')), false, 'Scout tab off: no Scout steps');

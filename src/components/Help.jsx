@@ -115,6 +115,7 @@ const SECTIONS = [
       'Tasks you touched today are already picked. Add a short line (the chips suggest what the team writes most), a photo, a voice note (hold to talk) and who you worked with. Same as last time fills in your last log.',
       'Under 15 minutes at the lab? Tap Quick visit, nothing to log. Each lab day gets one card in #lab-log with everyone’s logs.',
       'Faster lab log: after a shift, Today shows Log what you did, and the notification when your shift ends opens it too. It’s one screen: the tasks you worked on (tap how it went to switch between Made progress, Finished, Stuck and Just started), what you did, one optional line and who was there. Same as last time saves it in one tap. Missed a few? They’re one short list, with Same as on each.',
+      'Lab log page: Lab log (under Team in the sidebar, or More on a phone) has everyone’s logs, newest day first, one card per lab day. Tap a log for its photos and comments. React with 👏 💡 🔥 👀 ✅, or write a short comment (type @ to mention someone). You get a notification when someone comments on your log. Filter by person, area or dates, or search notes and tasks. Blockers lists open Stuck tasks, Photos has every photo, and Export for the notebook makes the notebook pages. The Lab log row in Chat opens it too.',
     ],
   ],
   [
@@ -310,6 +311,7 @@ const MANAGER_TIPS = [
   'Channel requests: when a teammate asks for a channel, a line shows on Today and a number shows on the ＋ next to Channels. Open it to Approve with one tap, Edit (rename it or change who’s invited) then approve, or Decline with a short note. Approving makes the channel, adds the invited people to a private one, posts the first message, and tells the person. Private channels you aren’t in are under Team messages (you can read them, not post).',
   'Team emoji: open the emoji picker and tap ＋ under Team emoji to add your own (:name:), or remove them. Stickers: open stickers and tap ＋.',
   'Lab log: ending your shift asks what you did, mostly with taps: the areas you worked in (required), which tasks, how each went (Finished can move it to Done, Stuck can mark it Blocked), then an optional line with suggestion chips, a photo, a voice note (hold to talk, up to 30 seconds) and who you worked with. Done is always at the bottom, and Same as last time fills in your previous log. A visit under 15 minutes just ends with “Quick visit, nothing to log”. It’s required, and #lab-log has one Trotbot card per lab day that fills in as people log. Edit yours from that card. If a shift ends without a log (you forgot to clock out), the app asks the next time you open it.',
+  'Lab log page, team management: the Team tab lists shifts in the last 14 days that have no log. Nudge sends that person one reminder (once a day for each log). The weekly summary adds up hours by area, tasks done, open blockers, photos and who logged, with Copy as text and Copy for the notebook. You can remove any comment.',
   'Shifts: Lab check-in asks everyone who’s going to the lab (lunch / after school). Lunch is split by middle and high school lunch using each person’s grade, which you set on the Roster (Edit). Repeat makes it ask by itself every school day (at 12:00 AM unless you change it), every weekday, or on the days you pick. Tap upcoming days to skip them, or use Not today / Not tomorrow on the Shifts tab (each with Undo). In #announcements, polls can be set so everyone has to answer.',
   'Shifts: a Yes on the lab check-in starts that person’s shift at the start of that lunch or after school and ends it at the end (plus up to 20 minutes if they stay later). Change the times in the check-in settings (Shift times).',
   'Lab location (Shifts tab): stand in the lab and tap Set the lab’s location here, or paste “lat, lng” from Apple or Google Maps. Then turn on Check location for shifts. Test my location shows how far you are and how sure the phone is. The check counts anyone within the distance you set (75 m to start), so nearby buildings count too. Shifts show “Not at the lab”, “Location unsure”, “Location off” or “Didn’t check in”; nothing shows when they were there. Only the person and team management see these.',
@@ -461,6 +463,7 @@ const V4_LINES = [
   /^Today at a glance:/,
   /^Lab check-in on Today:/,
   /^Faster lab log:/,
+  /^Lab log page/,
   /^Lab check-in shifts:/,
   /^Lab location check:/,
   /^Shift notifications \(bottom/,
@@ -520,14 +523,25 @@ const FOR_V4 = [
   [/^Games in #arcade, chess:/, inArcade],
   [/^Games in #arcade, board games:/, (line) => inArcade(line).replace('tap 🎲 Board games at the top of #arcade (or type /games) to see them all', 'the Board games shelf in the Arcade has them all')],
   [/^Tournaments: team management can start one/, (line) => inArcade(line).replace('from 🎲 Board games (or /tournament)', 'from the Tournaments card in the Arcade').replace('Sign up on the pinned card in the Arcade', 'Sign up on the Tournaments card in the Arcade')],
-  [/^Chats list:/, (line) => line.replace('#arcade folds into one row that says how many are new', 'the Arcade has its own row, with how many Lounge messages are new and how many games wait on you')],
+  [
+    /^Chats list:/,
+    (line) =>
+      line
+        .replace('#arcade folds into one row that says how many are new', 'the Arcade has its own row, with how many Lounge messages are new and how many games wait on you')
+        .replace('Trotbot’s #lab-log never counts as unread', 'the Lab log row opens the Lab log page'),
+  ],
+  // 4.0's Lab log page takes the place of #lab-log.
+  [/^Under 15 minutes at the lab\?/, (line) => line.replace('Each lab day gets one card in #lab-log with everyone’s logs.', 'Each lab day gets one card on the Lab log page with everyone’s logs.')],
+  [/^Lab log: ending your shift asks/, (line) => line.replace('#lab-log has one Trotbot card per lab day', 'the Lab log page has one card per lab day')],
   [/^Just for fun: Tetris and Minesweeper/, (line) => line.replace('Battleship is in #arcade', 'Battleship is in the Arcade')],
   [/^Pet battles:/, inArcade],
 ];
 const helpLine = (line, four) =>
   four ? FOR_V4.find(([re]) => re.test(line))?.[1](line) || line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line;
 const helpShows = (line, controls) =>
-  LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) && (controls.v4 || !V4_LINES.some((re) => re.test(line)));
+  LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) &&
+  (controls.v4 || !V4_LINES.some((re) => re.test(line))) &&
+  !(controls.labLog === 'off' && /^Lab log page/.test(line));
 
 // tour: { label, run } when a version's tour can be replayed ("Show me what's new").
 export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequests, tour = null }) {

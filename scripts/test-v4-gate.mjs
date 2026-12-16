@@ -371,5 +371,27 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
 }
 
+// ---------- the Lab log page (4.0) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const L = await import('../functions/shared/labPage.js');
+  const logId = '2026-12-15_mia-chen';
+  eq(v4Message({ id: 'c1', by: 'Asher Mosseri', ...L.commentData({ logId, text: 'hi' }).data }, 'Mia Chen'), true, 'a comment on a log is a 4.0 message');
+  eq(v4Message({ id: L.entryMsgId(logId), bot: true, labEntry: true, four: true, labLog: logId }, 'Mia Chen'), true, 'a log’s reactions message is a 4.0 message');
+  eq(L.labRoute('chat:lab-log', false), null, 'before: #lab-log links stay #lab-log');
+  eq(L.labRoute('chat:lab-log', true), { tab: 'days' }, 'with 4.0: #lab-log links open the Lab log page');
+  const v4 = CHANGELOG.find((v) => v.version === '4.0.0');
+  const step = (v4?.tour || []).find((t) => t.id === 'lablog-page');
+  eq([step?.view, step?.target], ['lablog', 'lablog-page'], 'the 4.0.0 tour has the Lab log page');
+  eq(CHANGELOG.filter((v) => v.version !== '4.0.0').some((v) => (v.tour || []).some((t) => t.view === 'lablog')), false, 'only 4.0.0 tours the Lab log page');
+  const idx = read('functions/index.js');
+  eq(/export const \{ labLogTools \} = labLogFunctions\(/.test(idx), true, 'server: the Lab log function is there');
+  eq(/labLogFunctions\(\{[^}]*v4For/.test(idx), true, 'server: it gets the 4.0 check');
+  const rules = read('firestore.rules');
+  eq(/labNudges/.test(rules), false, 'rules: nudges are the server’s alone (no rule lets the app near them)');
+  eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
