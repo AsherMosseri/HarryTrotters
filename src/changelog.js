@@ -18,6 +18,8 @@ export const CHANGELOG = [
       'Games open full screen, with Rematch, Share and Back when they end. Game notifications open the game in the Arcade.',
       'The Lounge is the Arcade’s chat, one tap away (beside the games on an iPad held sideways). Share a win, an invite, a tournament, a pet game best or your place on the weekly board, to the Lounge or any chat.',
       'The jackpot, the weekly board, the coin leaderboard and tournaments are cards in the Arcade, and Recent shows the latest results and shares.',
+      'Every game has a new Arcade look: casino tables, full-width game boards, a quiz-show trivia card, a heist vault and a pet battle arena, with big buttons for the main moves.',
+      'The Cat Cup and other tournaments show their bracket in the Arcade, with knocked-out players struck through.',
       'Seven board games in the Arcade: Checkers, Reversi, Dots and Boxes, Mancala, Five in a Row, Backgammon and Nine Men’s Morris. Play Trotbot or a teammate, or walk through the Arcade door in Pet City.',
       'Tournaments: sign up in the Arcade, follow the bracket, and play each match as a normal game.',
       'Parts Empire, a new property game for 2–4 players: roll around the lab, buy spaces, collect rent, trade and upgrade. Most net worth after 12 rounds wins.',
