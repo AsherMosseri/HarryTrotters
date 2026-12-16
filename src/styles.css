@@ -3691,3 +3691,17 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 .gl-note { margin: 6px 0 0; }
 .tl-tools { display: flex; justify-content: flex-end; margin: -6px 0 8px; }
 .tl-tools .btn { min-height: 36px; }
+.tl-label-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tl-dates { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-track { display: flex; align-items: center; }
+.tl-past-chip {
+  position: sticky; left: calc(var(--label) + 8px); z-index: 2; margin-left: 8px; height: 28px; padding: 0 10px; border-radius: 999px;
+  border: 1px dashed var(--border); background: var(--surface-2); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.tl-past-chip:hover { color: var(--text); border-style: solid; }
+.ms-all-done {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; padding: 12px 14px;
+  border: 1px dashed var(--border); border-radius: var(--radius, 14px); background: var(--surface);
+}
+.ms-all-done > span { flex: 1; min-width: 200px; }
+.ms-all-done .btn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }

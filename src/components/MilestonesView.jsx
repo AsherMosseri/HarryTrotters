@@ -73,16 +73,19 @@ function Timeline({ items, competitions = [], next, onOpen }) {
   // milestone months ago; Today jumps back.
   const scroller = useRef(null);
   const [wide, setWide] = useState(false);
-  const toToday = useCallback(
-    (smooth) => {
+  const toDay = useCallback(
+    (iso, smooth) => {
       const el = scroller.current;
       if (!el) return;
       const label = el.querySelector('.tl-corner')?.offsetWidth || 0;
       const dayW = (el.scrollWidth - label) / days;
-      el.scrollTo({ left: Math.max(0, (daysBetween(first, today) - 4) * dayW), behavior: smooth ? 'smooth' : 'auto' });
+      el.scrollTo({ left: Math.max(0, (daysBetween(first, iso) - 4) * dayW), behavior: smooth ? 'smooth' : 'auto' });
     },
-    [days, first, today],
+    [days, first],
   );
+  const toToday = useCallback((smooth) => toDay(today, smooth), [toDay, today]);
+  // Before the chart's opening view: a chip that jumps back to the bar.
+  const shownFrom = addDays(today, -4);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -131,10 +134,18 @@ function Timeline({ items, competitions = [], next, onOpen }) {
               <div className="tl-row" key={m.id}>
                 <button className="tl-label" onClick={() => onOpen(m.id)}>
                   <span className="dot" style={{ background: colorOf(m.subteam) }} />
-                  <span className="tl-title">{m.title || 'Untitled'}</span>
+                  <span className="tl-label-main">
+                    <span className="tl-title">{m.title || 'Untitled'}</span>
+                    <span className="tl-dates">{s === e ? shortDate(s) : `${shortDate(s)} – ${shortDate(e)}`}</span>
+                  </span>
                   <StatePill state={state} />
                 </button>
                 <div className="tl-track">
+                  {wide && e < shownFrom && (
+                    <button type="button" className="tl-past-chip" onClick={() => toDay(s, true)} title="Show it on the chart">
+                      ← {s === e ? shortDate(s) : `${shortDate(s)} – ${shortDate(e)}`}
+                    </button>
+                  )}
                   <button
                     className={`tl-bar state-${state}`}
                     style={{ left: `${pos(s)}%`, width: `${((daysBetween(s, e) + 1) / days) * 100}%`, '--c': colorOf(m.subteam) }}
@@ -496,9 +507,19 @@ export default function MilestonesView({ milestones, competitions = [], next = n
         </div>
       )}
 
-      {items.length ? (
-        <Timeline items={items} competitions={competitions} next={next} onOpen={setOpenId} />
-      ) : (
+      {items.length > 0 && <Timeline items={items} competitions={competitions} next={next} onOpen={setOpenId} />}
+      {items.length > 0 && items.every((i) => i.state === 'done') && (
+        <div className="ms-all-done">
+          <span>
+            <b>Every milestone is done.</b>{' '}
+            <span className="muted">{next ? `What’s next before ${next.name}?` : 'What’s next?'}</span>
+          </span>
+          <button className="btn" onClick={() => setCreating(true)}>
+            <PlusIcon /> Plan the next one
+          </button>
+        </div>
+      )}
+      {items.length ? null : (
         <div className="empty-card">
           <h2>No milestones yet</h2>
           <p className="muted">
