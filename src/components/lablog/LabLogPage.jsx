@@ -997,26 +997,27 @@ export default function LabLogPage({
       <section className="llp-you" aria-label="You">
         {owed?.length > 0 && <LabLogCard owed={owed} sameFor={sameFor} onLog={onLog} onSame={onSame} onCatchUp={onCatchUp} compact />}
         <div className="llp-you-row">
-          <div className="llp-streak">
-            <span className="llp-streak-num mono">{streak}</span>
-            <span className="small">
-              {streak === 1 ? 'lab day' : 'lab days'} logged in a row
-              <span className="muted tiny llp-streak-note">{streak ? 'Days you weren’t at the lab don’t count against it.' : 'Log your next lab day to start one.'}</span>
+          <div className={`llp-streak${streak ? ' on' : ''}`}>
+            <span className="llp-streak-badge" aria-hidden="true">
+              <span className="llp-streak-num mono">{streak}</span>
+            </span>
+            <span className="llp-streak-text">
+              <b>{streak ? `${streak === 1 ? 'lab day' : 'lab days'} logged in a row` : 'No streak yet'}</b>
+              <span className="muted tiny">{streak ? 'Days you weren’t at the lab don’t count.' : 'Log your next lab day to start one.'}</span>
             </span>
           </div>
           {mine && (
             <div className="llp-last">
-              <div className="llp-last-head">
+              <button type="button" className="llp-last-main" onClick={() => setOpenId(mine.id)}>
                 <span className="muted tiny">Your last log · {dayWords(mine.day)}</span>
-                <span className="spacer" />
-                <button type="button" className="link-btn small hit44" onClick={() => onEdit(mine)}>
-                  Edit
-                </button>
-              </div>
-              <button type="button" className="llp-last-body" onClick={() => setOpenId(mine.id)}>
-                {entryAreas(mine, tasks).map((a) => areaById[a]?.label).join(', ')}
-                {myHours ? ` · ${myHours} h` : ''}
-                {(mine.note || entryTasks(mine, tasks)[0]?.title) && <span className="muted"> · {mine.note || entryTasks(mine, tasks)[0]?.title}</span>}
+                <span className="llp-last-body">
+                  {entryAreas(mine, tasks).map((a) => areaById[a]?.label).join(', ')}
+                  {myHours ? ` · ${myHours} h` : ''}
+                  {(mine.note || entryTasks(mine, tasks)[0]?.title) && <span className="muted"> · {mine.note || entryTasks(mine, tasks)[0]?.title}</span>}
+                </span>
+              </button>
+              <button type="button" className="btn llp-last-edit" onClick={() => onEdit(mine)}>
+                Edit
               </button>
             </div>
           )}

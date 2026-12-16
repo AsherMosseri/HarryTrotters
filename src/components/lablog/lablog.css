@@ -9,21 +9,29 @@
 /* You */
 .llp-you { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
 .llp-you .nn-card { margin: 0; }
-.llp-you-row { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 10px; }
+.llp-you-row { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 10px; }
 .llp-streak, .llp-last {
-  display: flex; align-items: center; gap: 10px; min-width: 0;
-  padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 68px;
+  padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border);
 }
-.llp-streak-num { font-size: 28px; font-weight: 800; line-height: 1; color: var(--accent); }
-.llp-streak > span:last-child { display: flex; flex-direction: column; gap: 2px; font-weight: 650; }
-.llp-streak-note { font-weight: 400; }
-.llp-last { flex-direction: column; align-items: stretch; gap: 2px; }
-.llp-last-head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.llp-streak-badge {
+  flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.llp-streak.on .llp-streak-badge { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.llp-streak-num { font-size: 22px; font-weight: 800; line-height: 1; color: var(--muted); }
+.llp-streak.on .llp-streak-num { color: var(--accent); }
+.llp-streak-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.llp-streak-text b { font-size: 15px; font-weight: 700; line-height: 1.25; }
+.llp-last-main {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  border: 0; background: none; padding: 0; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+}
 .llp-last-body {
-  border: 0; background: none; padding: 0; text-align: left; font: inherit; color: var(--text);
-  font-weight: 600; cursor: pointer; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  overflow-wrap: anywhere; min-height: 24px;
+  font-weight: 650; font-size: 16px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
+.llp-last-body .muted { font-weight: 400; }
+.llp-last-edit { flex: none; min-height: 40px; padding: 0 16px; }
 @media (max-width: 560px) { .llp-you-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tabs and filters */
@@ -49,6 +57,12 @@
 .llp-filters .llp-field select, .llp-filters .llp-field input, .llp-week-head select {
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; color: var(--text);
 }
+.llp-filters .llp-field select, .llp-week-head select {
+  -webkit-appearance: none; appearance: none; padding: 0 36px 0 12px; font-weight: 600; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 12px 8px;
+}
+.llp-filters .llp-field select:focus-visible, .llp-week-head select:focus-visible { border-color: var(--accent); outline: none; }
 .llp-search {
   flex-direction: row; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--border); color: var(--muted);
@@ -190,7 +204,9 @@
 .llp-end .btn { min-height: 44px; }
 
 @media (max-width: 760px) {
-  .llp-header .llp-btn-label { display: none; }
+  .llp-header p { display: none; }
+  .llp-header { justify-content: flex-end; margin-bottom: 8px; }
+  .llp-header .btn { min-height: 40px; font-size: 14px; }
   .llp-header h1 { font-size: 22px; }
   .llp-day { padding: 10px 10px 12px; }
   .llp-foot { gap: 4px; }
