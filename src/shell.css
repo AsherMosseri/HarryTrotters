@@ -1201,6 +1201,8 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .shell .meta-count, .shell .card-count, .arc-timer, .cmd-countdown {
   font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; word-spacing: -0.3em;
 }
+/* Words next to a number ("of 11") keep normal spaces. */
+.mono small, .shell .stat b small, .shell td.num small, .shell .meta-count small, .shell .card-count small { word-spacing: normal; letter-spacing: 0; }
 .page-head h1, .shell .ms-header h1, .phone-title { font-family: inherit; font-weight: 780; letter-spacing: -0.028em; }
 .page-head h1, .shell .ms-header h1 { font-size: 30px; }
 .phone-title { font-size: 26px; }
