@@ -8,6 +8,8 @@
 .wr-grab:active { cursor: grabbing; }
 .wr-hint2 { margin: 6px 0 0; font-weight: 700; font-size: 16px; opacity: 0.85; min-height: 1.4em; text-wrap: balance; }
 .wr-hint2 .wr-hand { display: inline-block; }
+/* Under the emoji that grows as you tap it: room for it to grow. */
+.wr-hint2.wr-hint-low { margin-top: 44px; }
 .wr-hint2.on { opacity: 1; animation: wr-nudge 1.2s ease-in-out infinite; }
 .wr-hint2.on .wr-hand { animation: wr-tapme 0.9s ease-in-out infinite; }
 @keyframes wr-nudge { 0%, 100% { transform: none; } 15% { transform: translateX(-4px) rotate(-1deg); } 30% { transform: translateX(4px) rotate(1deg); } 45% { transform: none; } }

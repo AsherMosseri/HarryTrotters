@@ -1719,7 +1719,7 @@ function Emoji({ s, calm, fx, play, onWait, out }) {
           </Line>
         </>
       ) : (
-        <Hint on={r.hint}>Tap it, tap it, tap it!</Hint>
+        <Hint on={r.hint} className="wr-hint-low">Tap it, tap it, tap it!</Hint>
       )}
     </div>
   );
