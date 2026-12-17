@@ -1,8 +1,9 @@
 // Season Wrapped's effects: bursts of confetti, coins falling, Arcade pixels
 // and emoji rain on one canvas over the story, and little sounds made right
-// here in code (no music, no files). Sounds are off until you turn them on.
-// Nothing here runs with Reduce Motion or Animations off (the story asks
-// `calm` first).
+// here in code (no files), played in the same mix as the music (music.js).
+// None of the canvas effects run with Reduce Motion or Animations off (the
+// story asks `calm` first).
+import { music } from './music.js';
 
 const COLORS = ['#ff4d6d', '#ffb703', '#06d6a0', '#4cc9f0', '#7b61ff', '#f72585', '#ffd166'];
 const PIXEL = ['#00f5d4', '#f15bb5', '#fee440', '#9b5de5', '#00bbf9'];
@@ -129,18 +130,11 @@ export function makeFx(canvas) {
   };
 }
 
-// ---------- sounds (made in code; off by default) ----------
-let audio = null;
-const ac = () => {
-  if (!audio) {
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return null;
-    audio = new C();
-  }
-  if (audio.state === 'suspended') audio.resume().catch(() => {});
-  return audio;
-};
-function tone(c, { f = 440, to = f, t = 0, d = 0.12, type = 'sine', v = 0.08 }) {
+// ---------- sounds (made in code, in the same mix as the music) ----------
+// play(name, k): a little sound; k (0–1 or a note) for the ones that change
+// pitch. Quiet while the music is muted, paused or not playing (music.js).
+let noiseBuf = null;
+function tone(c, out, { f = 440, to = f, t = 0, d = 0.12, type = 'sine', v = 0.08 }) {
   const o = c.createOscillator();
   const g = c.createGain();
   const at = c.currentTime + t;
@@ -150,44 +144,88 @@ function tone(c, { f = 440, to = f, t = 0, d = 0.12, type = 'sine', v = 0.08 }) 
   g.gain.setValueAtTime(0.0001, at);
   g.gain.exponentialRampToValueAtTime(v, at + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, at + d);
-  o.connect(g).connect(c.destination);
+  o.connect(g).connect(out);
   o.start(at);
   o.stop(at + d + 0.02);
 }
+function hiss(c, out, { t = 0, d = 0.1, f = 3000, to = f, type = 'bandpass', v = 0.15, q = 1 }) {
+  if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  }
+  const at = c.currentTime + t;
+  const src = c.createBufferSource();
+  src.buffer = noiseBuf;
+  const fl = c.createBiquadFilter();
+  fl.type = type;
+  fl.Q.value = q;
+  fl.frequency.setValueAtTime(f, at);
+  if (to !== f) fl.frequency.exponentialRampToValueAtTime(to, at + d);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(v, at + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+  src.connect(fl).connect(g).connect(out);
+  src.start(at);
+  src.stop(at + d + 0.05);
+}
+const midi = (m) => 440 * 2 ** ((m - 69) / 12);
+const k01 = (k) => Math.max(0, Math.min(1, Number(k) || 0));
 const SOUNDS = {
-  tick: (c) => tone(c, { f: 880, d: 0.05, type: 'triangle', v: 0.04 }),
-  back: (c) => tone(c, { f: 660, to: 520, d: 0.08, type: 'triangle', v: 0.04 }),
-  pop: (c) => tone(c, { f: 300, to: 900, d: 0.12, type: 'sine', v: 0.09 }),
-  chime: (c) => [523, 659, 784, 1047].forEach((f, i) => tone(c, { f, t: i * 0.07, d: 0.35, type: 'sine', v: 0.06 })),
-  coin: (c) => {
-    tone(c, { f: 988, d: 0.08, type: 'square', v: 0.035 });
-    tone(c, { f: 1319, t: 0.08, d: 0.25, type: 'square', v: 0.035 });
+  tick: (c, o) => tone(c, o, { f: 880, d: 0.05, type: 'triangle', v: 0.04 }),
+  back: (c, o) => tone(c, o, { f: 660, to: 520, d: 0.08, type: 'triangle', v: 0.04 }),
+  pop: (c, o) => tone(c, o, { f: 300, to: 900, d: 0.12, type: 'sine', v: 0.1 }),
+  chime: (c, o) => [523, 659, 784, 1047].forEach((f, i) => tone(c, o, { f, t: i * 0.07, d: 0.35, type: 'sine', v: 0.07 })),
+  coin: (c, o) => {
+    tone(c, o, { f: 988, d: 0.08, type: 'square', v: 0.035 });
+    tone(c, o, { f: 1319, t: 0.08, d: 0.25, type: 'square', v: 0.035 });
   },
-  blip: (c) => [392, 523, 659].forEach((f, i) => tone(c, { f, t: i * 0.06, d: 0.07, type: 'square', v: 0.03 })),
-  wrong: (c) => tone(c, { f: 220, to: 160, d: 0.22, type: 'sawtooth', v: 0.03 }),
-  whoosh: (c) => tone(c, { f: 200, to: 1200, d: 0.25, type: 'sine', v: 0.03 }),
-  flip: (c) => [0, 0.05, 0.1, 0.15].forEach((t) => tone(c, { f: 1400, t, d: 0.03, type: 'square', v: 0.02 })),
+  blip: (c, o) => [392, 523, 659].forEach((f, i) => tone(c, o, { f, t: i * 0.06, d: 0.07, type: 'square', v: 0.03 })),
+  wrong: (c, o) => tone(c, o, { f: 220, to: 160, d: 0.22, type: 'sawtooth', v: 0.035 }),
+  whoosh: (c, o) => hiss(c, o, { d: 0.3, f: 400, to: 4000, v: 0.12 }),
+  flip: (c, o) => [0, 0.05, 0.1, 0.15].forEach((t) => tone(c, o, { f: 1400, t, d: 0.03, type: 'square', v: 0.02 })),
+  // Rising with k: charging, lighting days, stacking.
+  rise: (c, o, k) => tone(c, o, { f: 260 + k01(k) * 900, d: 0.07, type: 'triangle', v: 0.06 }),
+  // A note (MIDI number): the bars play a little tune.
+  note: (c, o, m) => tone(c, o, { f: midi(Number(m) || 72), d: 0.3, type: 'triangle', v: 0.08 }),
+  thunk: (c, o, k) => {
+    tone(c, o, { f: 220 + k01(k) * 160, to: 90, d: 0.12, type: 'sine', v: 0.16 });
+    hiss(c, o, { d: 0.05, f: 900, v: 0.06 });
+  },
+  rip: (c, o) => hiss(c, o, { d: 0.28, f: 900, to: 5000, v: 0.22, q: 3 }),
+  scratch: (c, o) => hiss(c, o, { d: 0.06, f: 5000, type: 'highpass', v: 0.06 }),
+  ping: (c, o) => tone(c, o, { f: 1500, to: 1400, d: 0.6, type: 'sine', v: 0.06 }),
+  clack: (c, o) => {
+    tone(c, o, { f: 140, to: 70, d: 0.12, type: 'square', v: 0.06 });
+    hiss(c, o, { d: 0.04, f: 2500, v: 0.08 });
+  },
+  five: (c, o) => {
+    hiss(c, o, { d: 0.12, f: 1500, v: 0.3, q: 0.8 });
+    tone(c, o, { f: 500, to: 1100, t: 0.05, d: 0.18, type: 'sine', v: 0.08 });
+  },
+  munch: (c, o) => [0, 0.12, 0.24].forEach((t) => hiss(c, o, { t, d: 0.07, f: 700, v: 0.16 })),
+  snap: (c, o, k) => {
+    tone(c, o, { f: 500 + k01(k) * 500, to: 1400 + k01(k) * 500, d: 0.1, type: 'square', v: 0.04 });
+    tone(c, o, { f: 1800, t: 0.06, d: 0.08, type: 'sine', v: 0.05 });
+  },
+  cheer: (c, o) => {
+    hiss(c, o, { d: 0.9, f: 1200, to: 2200, v: 0.1, q: 0.5 });
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(c, o, { f, t: i * 0.06, d: 0.4, type: 'triangle', v: 0.06 }));
+  },
+  power: (c, o) => {
+    [0, 4, 7, 12].forEach((n, i) => tone(c, o, { f: midi(50 + n), to: midi(62 + n), d: 0.9, t: i * 0.04, type: 'sawtooth', v: 0.035 }));
+    [74, 78, 81, 86].forEach((m, i) => tone(c, o, { f: midi(m), t: 0.7 + i * 0.08, d: 0.6, type: 'sine', v: 0.08 }));
+    hiss(c, o, { t: 0.7, d: 1.2, f: 5000, type: 'highpass', v: 0.12 });
+  },
+  vroom: (c, o, k) => tone(c, o, { f: 70 + k01(k) * 60, to: 110 + k01(k) * 80, d: 0.18, type: 'sawtooth', v: 0.035 }),
 };
-export const SOUND_KEY = 'wrapped-sound';
-export function soundOn() {
+export function play(name, k) {
+  const s = SOUNDS[name];
+  if (!s) return;
   try {
-    return localStorage.getItem(SOUND_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-export function setSoundOn(on) {
-  try {
-    localStorage.setItem(SOUND_KEY, on ? '1' : '0');
-  } catch {
-    /* private mode: it just won't stick */
-  }
-}
-export function play(name) {
-  if (!soundOn() || !SOUNDS[name]) return;
-  try {
-    const c = ac();
-    if (c) SOUNDS[name](c);
+    const m = music.sfx();
+    if (m) s(m.ctx, m.out, k);
   } catch {
     /* no sound here */
   }

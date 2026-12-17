@@ -1,9 +1,15 @@
 // Season Wrapped's story (4.0): full-screen slides, one stat each, each with
 // its own colors, layout and way in (functions/shared/wrapped.js slidesFor
-// picks them; slides.jsx draws them). Tap the right side (or swipe left) to go
-// on, the left side to go back, hold to pause, X to close. Sounds are off
-// until you turn them on. With Reduce Motion (or Animations off) the slides
-// just fade, and nothing bursts or rains.
+// picks them; slides.jsx and teamSlides.jsx draw them). Every slide has
+// something to do with your finger (hold, swipe, drag, tap); if you don't, a
+// hint shows and the slide finishes by itself. Tap the right side (or swipe
+// left) to go on, the left side to go back, hold to pause, X to close. Drags
+// on a slide's own interactive parts never move the story (only the very
+// edges always do). Original music plays throughout (music.js: on by
+// default, the speaker button mutes it, remembered on this device), changing
+// with each part; it pauses while held or in the background and stops when
+// the story closes. With Reduce Motion (or Animations off) the slides just
+// fade, nothing bursts, rains or pulses, and the music still plays.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
@@ -11,13 +17,26 @@ import { animOn } from '../../motion.js';
 import { useEscape } from '../../util.js';
 import { GROUPS, slidesFor, topStats } from '../../../functions/shared/wrapped.js';
 import { Floaters, SLIDES, SummaryCard } from './slides.jsx';
-import { makeFx, play, setSoundOn, soundOn } from './fx.js';
+import { TEAM_SLIDES } from './teamSlides.jsx';
+import { makeFx, play } from './fx.js';
+import { music } from './music.js';
 import { canvasBlob, drawWrappedImage, saveImage } from './wrappedImage.js';
 import './wrapped.css';
+import './wrappedPlay.css';
 
-// How long each kind stays before moving on by itself (ms).
-const STAY = { intro: 6500, count: 8000, heat: 8500, donut: 8000, bars: 8000, title: 9000, grid: 8500, scoreboard: 8000, pet: 8000, emoji: 8000 };
-const stayOf = (s) => STAY[s.kind] || 7000;
+// How long each kind stays before moving on by itself (ms), counted from
+// when its reveal is done (an interactive slide waits for that first).
+const STAY = { intro: 6500, count: 6500, heat: 6500, donut: 6500, bars: 6500, title: 7500, scoreboard: 6500, pet: 6500, emoji: 6500, drive: 4500, build: 5500, trivia: 4500, crew: 6500, mosaic: 9000 };
+const stayOf = (s) => STAY[s.kind] || 6000;
+const ALL = { ...SLIDES, ...TEAM_SLIDES };
+// The music for each part of the story (music.js), and the team part's build-up.
+const PART = { intro: 'intro', lab: 'lab', work: 'work', comp: 'comp', fun: 'fun', team: 'team', end: 'end' };
+const ENERGY = { drive: 1, build: 2, trivia: 1, crew: 2, mosaic: 2 };
+const TEAM_KINDS = new Set(Object.keys(TEAM_SLIDES));
+const noop = () => {};
+// The edges of the screen always move the story, even over a slide's own
+// interactive parts (draggable things never do).
+const EDGE = 0.09;
 // The ways a slide comes in, in turn.
 const WAYS = ['zoom', 'slide', 'wipe', 'flip', 'drop', 'spin', 'rise', 'circle'];
 const GROUP_LABEL = Object.fromEntries(GROUPS);
@@ -31,14 +50,14 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [sound, setSound] = useState(soundOn);
+  const [sound, setSound] = useState(() => !music.muted());
   const [lap, setLap] = useState(0);
   const calm = !animOn('move');
   const rootRef = useRef(null);
   const canvasRef = useRef(null);
   const [fx, setFx] = useState(null);
   const s = slides[Math.min(at, slides.length - 1)];
-  const Slide = SLIDES[s.kind];
+  const Slide = ALL[s.kind];
 
   // Seen once (the Today card goes away); never for a manager's preview.
   const seen = useRef(false);
@@ -48,6 +67,33 @@ export default function WrappedStory({ data, name, preview = false, places = [],
       onSeen?.();
     }
   }, [preview, onSeen]);
+
+  // The music: plays while the story is open, never after.
+  useEffect(() => {
+    music.start();
+    return () => music.stop();
+  }, []);
+  useEffect(() => {
+    music.setPart(PART[s.group] || 'intro');
+    if (ENERGY[s.kind] != null) music.setEnergy(ENERGY[s.kind]);
+  }, [s.group, s.kind]);
+  // Paused while held or in the background.
+  useEffect(() => {
+    if (held || hidden) music.pause();
+    else music.resume();
+  }, [held, hidden]);
+  // Things pulse on the beat (not when calm).
+  useEffect(() => {
+    if (calm) return undefined;
+    let flip = false;
+    return music.onBeat((b) => {
+      const el = rootRef.current;
+      if (!el) return;
+      flip = !flip;
+      el.dataset.beat = flip ? 'a' : 'b';
+      if (b.down) el.dataset.bar = el.dataset.bar === 'a' ? 'b' : 'a';
+    });
+  }, [calm]);
 
   // The effects canvas (not when calm).
   useEffect(() => {
@@ -74,6 +120,13 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   );
   const next = useCallback(() => go(1), [go]);
   const back = useCallback(() => go(-1), [go]);
+  // The Next button shows a moment after a slide comes in (so a quick second
+  // tap can't skip a slide before it starts waiting for you).
+  const [nextAt, setNextAt] = useState(-1);
+  useEffect(() => {
+    const t = setTimeout(() => setNextAt(at), 700);
+    return () => clearTimeout(t);
+  }, [at]);
   // The slide going out stays under the new one while it comes in.
   useEffect(() => {
     if (!prev) return undefined;
@@ -91,6 +144,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   useEffect(() => {
     rootRef.current?.focus({ preventScroll: true });
     const key = (e) => {
+      music.unlock();
       if (e.target.closest?.('input, textarea, select')) return;
       if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft') back();
@@ -106,7 +160,12 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   // Tap, hold and swipe.
   const press = useRef(null);
   const onDown = (e) => {
-    if (e.target.closest('button, a, input, .wr-sheet')) return;
+    // Any tap in the story can start the audio (browsers need a tap first).
+    music.unlock();
+    if (e.target.closest('button, a, input, .wr-sheet, .wr-grab')) return;
+    const w0 = rootRef.current?.clientWidth || window.innerWidth;
+    const edge = e.clientX < w0 * EDGE || e.clientX > w0 * (1 - EDGE);
+    if (e.target.closest('.wr-touch') && !edge) return;
     const timer = setTimeout(() => setHeld(true), 220);
     press.current = { x: e.clientX, y: e.clientY, timer, at: Date.now() };
   };
@@ -145,7 +204,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   const way = calm ? 'fade' : WAYS[at % WAYS.length];
   const onWait = useCallback((w) => setWaiting(w), []);
   const render = (slide, i, out) => {
-    const K = SLIDES[slide.kind];
+    const K = ALL[slide.kind];
     return (
       <section
         key={`${slide.id}-${out ? 'out' : lap}`}
@@ -163,7 +222,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
             setLap((l) => l + 1);
           }} />
         ) : K ? (
-          <K s={slide} me={me} team={team} win={win} name={name} fx={out ? null : fx} calm={calm} play={play} onDone={next} onWait={out ? undefined : onWait} />
+          <K s={slide} me={me} team={team} win={win} name={name} fx={out ? null : fx} calm={calm} play={out ? noop : play} music={music} out={out} onDone={out ? noop : next} onWait={out ? undefined : onWait} />
         ) : null}
       </section>
     );
@@ -189,6 +248,11 @@ export default function WrappedStory({ data, name, preview = false, places = [],
           {prev && prev.i !== at && slides[prev.i] && render(slides[prev.i], prev.i, true)}
           {Slide || s.kind === 'summary' ? render(s, at, false) : null}
         </div>
+        {TEAM_KINDS.has(s.kind) && nextAt === at && !waiting && !held && (
+          <button type="button" className="wr-next" onClick={next}>
+            Next <span aria-hidden="true">›</span>
+          </button>
+        )}
         <canvas ref={canvasRef} className="wr-fx" aria-hidden="true" />
         <div className="wr-top">
           <div className="wr-progress" aria-hidden="true">
@@ -211,14 +275,14 @@ export default function WrappedStory({ data, name, preview = false, places = [],
               type="button"
               className="wr-icon-btn"
               aria-pressed={sound}
-              aria-label={sound ? 'Sounds on' : 'Sounds off'}
-              title={sound ? 'Sounds on' : 'Sounds off'}
+              aria-label={sound ? 'Music on' : 'Music off'}
+              title={sound ? 'Music on' : 'Music off'}
               onClick={(e) => {
                 e.stopPropagation();
                 const on = !sound;
-                setSoundOn(on);
+                music.setMuted(!on);
                 setSound(on);
-                if (on) play('pop');
+                if (on) music.unlock();
               }}
             >
               <span aria-hidden="true">{sound ? '🔊' : '🔇'}</span>
