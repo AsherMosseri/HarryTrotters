@@ -40,6 +40,27 @@ const KINDS = {
   'Priya Mehta': { p: 0.55, start: 16, len: 2, sub: 'Assembly', tasks: 0.3, logs: 0.4, chat: 2, emoji: ['🌟', '😊'], scout: 0.2, arcade: 0.2, late: 0.6 },
 };
 const CHAT_LINES = ['on my way to the lab', 'who has the hex keys', 'robot is driving again', 'nice work today', 'pushed the new auto', 'cad is updated', 'pizza after?', 'we need more zip ties', 'battery 3 is charged', 'great match'];
+// Made-up lab log photos: little generated pictures (a robot, a gear, a
+// wheel or a wrench on a bright background), as image links demo mode can show.
+const TILE_BG = [['#f97316', '#be185d'], ['#0ea5e9', '#6d28d9'], ['#22c55e', '#0f766e'], ['#facc15', '#ea580c'], ['#ec4899', '#7c3aed'], ['#14b8a6', '#1d4ed8'], ['#f43f5e', '#9a3412'], ['#a3e635', '#15803d']];
+const TILE_ART = [
+  // a little robot
+  '<rect x="30" y="34" width="40" height="32" rx="6" fill="#fff"/><circle cx="42" cy="48" r="5" fill="#1e293b"/><circle cx="58" cy="48" r="5" fill="#1e293b"/><rect x="47" y="22" width="6" height="12" fill="#fff"/><circle cx="50" cy="20" r="5" fill="#fde047"/><circle cx="36" cy="72" r="7" fill="#1e293b"/><circle cx="64" cy="72" r="7" fill="#1e293b"/>',
+  // a gear
+  '<g fill="#fff" transform="translate(50 50)"><circle r="20"/><rect x="-5" y="-30" width="10" height="60" rx="2"/><rect x="-30" y="-5" width="60" height="10" rx="2"/><rect x="-5" y="-30" width="10" height="60" rx="2" transform="rotate(45)"/><rect x="-5" y="-30" width="10" height="60" rx="2" transform="rotate(-45)"/><circle r="8" fill="#1e293b"/></g>',
+  // a wheel
+  '<circle cx="50" cy="50" r="28" fill="#1e293b"/><circle cx="50" cy="50" r="14" fill="#fff"/><circle cx="50" cy="50" r="5" fill="#1e293b"/>',
+  // a wrench
+  '<g transform="rotate(-40 50 50)" fill="#fff"><rect x="44" y="30" width="12" height="46" rx="5"/><circle cx="50" cy="28" r="14"/><rect x="45" y="12" width="10" height="16" fill="#1e293b"/></g>',
+  // a laptop
+  '<rect x="26" y="30" width="48" height="32" rx="4" fill="#fff"/><rect x="31" y="35" width="38" height="22" fill="#1e293b"/><rect x="20" y="64" width="60" height="6" rx="3" fill="#fff"/>',
+];
+export function demoPhoto(i) {
+  const [a, b] = TILE_BG[i % TILE_BG.length];
+  const art = TILE_ART[Math.floor(i / TILE_BG.length) % TILE_ART.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${art}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
 const SUB_AREA = { Programming: 'coding', Assembly: 'assembly', Electrical: 'electrical', CAD: 'cad', Mechanical: 'mechanical' };
 const SATURDAY = 6;
 
@@ -71,11 +92,18 @@ export function seasonData(roster, win) {
   const competitions = [sats[Math.floor(sats.length * 0.55)], sats[Math.floor(sats.length * 0.85)]]
     .filter(Boolean)
     .filter((d, i, l) => l.indexOf(d) === i)
-    .map((start, i) => ({ id: `c-${start}`, name: i === 0 ? 'League Meet' : 'Regional Qualifier', start }));
+    .map((start, i) => ({ id: `c-${start}`, name: i === 0 ? 'League Meet' : 'Regional Qualifier', start, code: i === 0 ? 'DEMOLM' : 'DEMORQ' }));
+  // Our made-up finish at each (like Competitions' Pull results).
+  const results = { DEMOLM: { rank: { rank: 9, of: 22, wins: 3, losses: 2, ties: 0 } }, DEMORQ: { rank: { rank: 5, of: 28, wins: 4, losses: 1, ties: 0 } } };
   const compDays = new Set(competitions.map((c) => c.start));
   const teams = [4251, 5893, 7244, 8565, 9794, 11115, 12454, 14270, 16236, 18421, 19055, 20409, 21229, 23122, 24601];
   let n = 0;
   const id = () => `w${(n++).toString(36)}`;
+  let shots = 0;
+  const photo = () => {
+    const url = demoPhoto(shots++);
+    return { url, thumbUrl: url };
+  };
   days.forEach((day, i) => {
     const wd = new Date(`${day}T12:00:00Z`).getUTCDay();
     const mid = teamMidnight(day);
@@ -105,7 +133,7 @@ export function seasonData(roster, win) {
           person: name,
           day,
           areas: R() < 0.25 ? [SUB_AREA[k.sub] || 'general', 'general'] : [SUB_AREA[k.sub] || 'general'],
-          photos: R() < 0.35 ? (R() < 0.4 ? [{}, {}] : [{}]) : [],
+          photos: R() < 0.35 ? (R() < 0.4 ? [photo(), photo()] : [photo()]) : [],
           workedWith: others.length && R() < 0.5 ? [others[Math.floor(R() * others.length)]] : [],
         });
       }
@@ -168,7 +196,7 @@ export function seasonData(roster, win) {
     const done = tasks.filter((t) => t.assignees.includes(name)).length;
     coins[name] = Math.round(hours * 8 + done * 10);
   }
-  return { window: win, people: roster, shifts, tasks, logs, messages, arcade, resultOf, scout, runs, competitions, pets, petGames, coins };
+  return { window: win, people: roster, shifts, tasks, logs, messages, arcade, resultOf, scout, runs, competitions, results, pets, petGames, coins };
 }
 
 // The wrapped calls, like functions/wrapped.js. get(): the demo state;

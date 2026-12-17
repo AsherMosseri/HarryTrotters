@@ -100,7 +100,9 @@ for (const d of days) {
   await db.doc(`shifts/s${n++}`).set({ person: OWNER, start: at(d, 15), end: at(d, 18) });
 }
 await db.doc('tasks/t1').set({ title: 'Intake', status: 'done', assignees: [MIA], doneAt: at(days[3], 18), completedAt: at(days[3], 18) });
-await db.doc('labLogs/l1').set({ person: MIA, day: days[2], at: at(days[2], 19), areas: ['coding'], note: 'Auto', workedWith: [LEO] });
+await db.doc('labLogs/l1').set({ person: MIA, day: days[2], at: at(days[2], 19), areas: ['coding'], note: 'Auto', workedWith: [LEO], photos: [{ url: 'https://photos.test/auto.jpg', thumbUrl: 'https://photos.test/auto-small.jpg' }, { url: 'javascript:alert(1)' }] });
+await db.doc('labLogs/l2').set({ person: LEO, day: days[3], at: at(days[3], 19), areas: ['build'], note: 'Drive base', photos: [{ url: 'https://photos.test/base.jpg' }] });
+await db.doc('settings/team').set({ competitions: [{ name: 'Emu Qualifier', start: days[3], code: 'EMUQ1' }], pastResults: { EMUQ1: { rank: { rank: 3, of: 18, wins: 4, losses: 1, ties: 0 } } } });
 await db.doc('channels/general').set({ name: 'general' });
 await db.doc('privateChannels/pit').set({ name: 'pit', members: [MIA, LEO] });
 const msg = (conv, id, by, text, extra = {}) => db.doc(`channels/${conv}/messages/${id}`).set({ by, at: at(days[4], 18), text, ...extra });
@@ -140,6 +142,8 @@ eq(pm.fun.messages, 3, 'preview: her messages (2 in #general, 1 in a private cha
 eq(pm.fun.topEmoji, { e: '🎉', n: 3 }, 'preview: her emoji, never from the DM');
 eq(pv.people[LEO].fun.messages, 1, 'preview: private channel messages count only as their authors’ own');
 eq(pv.team.messages, 2, 'preview: the team’s messages are the public channels’');
+eq(pv.team.topEmoji, { e: '🎉', n: 3 }, 'preview: the team’s emoji is from public channels (the private 🔧 never counts)');
+eq(pv.team.emoji.some((x) => x.e === '🔧' || x.e === '😈'), false, 'preview: no private channel or DM emoji in the team’s');
 eq(title(await attempt('u-dan', { action: 'preview', start: '2099-01-01' })), 'The start can’t be in the future.', 'preview: a start in the future');
 eq(await stored(), [], 'preview: nothing stored');
 
@@ -163,6 +167,14 @@ eq([post.by, post.bot, post.four, post.cmd.name, post.cmd.kind, post.cmd.open], 
 eq(sent.map((x) => x.to).sort(), [OWNER, DAN, LEO, MIA].sort(), 'one notification each');
 eq(sent.every((x) => x.open === 'wrapped' && x.type === 'announcement'), true, 'the notifications open the story');
 eq(title(await attempt('u-owner', { action: 'open', start: START })), 'already', 'another tap later: already open');
+// The team doc: the crew (names, titles and emoji only), the photos, the events.
+const team = (await db.doc('wrapped/2026').get()).get('team');
+eq(team.crew.map((c) => c.name).sort(), [OWNER, LEO, MIA].sort(), 'team doc: everyone with a Wrapped in the crew');
+eq(team.crew.every((c) => Object.keys(c).sort().join() === 'emoji,name,title'), true, 'team doc: the crew has only name, title and emoji');
+eq(team.photoUrls, ['https://photos.test/base.jpg', 'https://photos.test/auto-small.jpg'], 'team doc: lab log photos, newest first, only links that work');
+eq(team.events.map((e) => [e.name, e.result?.rank, e.result?.of]), [['Emu Qualifier', 3, 18]], 'team doc: the event with our result');
+eq(team.topEmoji?.e, '🎉', 'team doc: the team emoji from public channels');
+eq([team.firstDay, typeof team.tasksByDay, typeof team.matchesByDay], [START, 'object', 'object'], 'team doc: what Drive the season needs');
 eq(sent.length, 4, 'and nobody is told twice');
 
 // ---------- mine, watched ----------

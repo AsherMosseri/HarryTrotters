@@ -228,6 +228,7 @@ export function petGameHighlight(doc) {
 //   pets: { name: { name, species, level, stage } } (their top pet)
 //   petGames: { name: { name, value, text } } (their favorite pet game)
 //   coins: { name: coins earned }
+//   results: settings/team.pastResults ({ [event code]: { rank: { rank, of, wins, losses, ties } } })
 // Returns { team, people: { [name]: stats } }.
 export function computeWrapped(input) {
   const w = input.window;
@@ -339,12 +340,15 @@ export function computeWrapped(input) {
   // Tasks finished (any assignee, once each), lab logs and their photos.
   const tasksBy = new Map(people.map((n) => [n, 0]));
   let teamTasks = 0;
+  const teamTaskDays = {};
   const taskFirst = new Map();
   for (const t of input.tasks || []) {
     if (t.status !== 'done' || t.deletedAt) continue;
     const at = timeOf(t.completedAt);
     if (!inWin(at)) continue;
     teamTasks++;
+    const td = teamDay(at);
+    teamTaskDays[td] = (teamTaskDays[td] || 0) + 1;
     for (const n of new Set(t.assignees || []))
       if (known.has(n)) {
         tasksBy.set(n, tasksBy.get(n) + 1);
@@ -359,6 +363,10 @@ export function computeWrapped(input) {
   const chat = new Map(people.map((n) => [n, { messages: 0, emoji: new Map(), photos: 0, reactions: 0, first: '' }]));
   let teamMessages = 0;
   let teamChatPhotos = 0;
+  // The team's emoji: only channels everyone can see (never a private
+  // channel, never a DM), like the other team totals.
+  const teamEmoji = new Map();
+  const bumpTeam = (e) => teamEmoji.set(e, (teamEmoji.get(e) || 0) + 1);
   for (const m of input.messages || []) {
     if (!m || m.deleted || !inWin(timeOf(m.at))) continue;
     // Reactions you gave (on anything that's still there).
@@ -370,6 +378,7 @@ export function computeWrapped(input) {
           c.reactions++;
           const k = emojisIn(e)[0];
           c.emoji.set(k, (c.emoji.get(k) || 0) + 1);
+          if (!m.priv) bumpTeam(k);
         }
     }
     if (m.bot || m.cmd || !known.has(m.by)) continue;
@@ -382,6 +391,7 @@ export function computeWrapped(input) {
     if (!m.priv) {
       teamMessages++;
       if (m.photo) teamChatPhotos++;
+      for (const e of emojisIn(m.text)) bumpTeam(e);
     }
   }
 
@@ -510,7 +520,6 @@ export function computeWrapped(input) {
     best: teamBest ? { total: total(teamBest), date: teamBest.date, label: teamBest.matchNumber || '', auto: Number(teamBest.auto) || 0, teleop: Number(teamBest.teleop) || 0, endgame: Number(teamBest.endgame) || 0 } : null,
     scouted: teamScouted,
     teamsScouted: teamTeams.size,
-    events: comps.filter((c) => (c.end || c.start) <= to).map((c) => ({ name: c.name, start: c.start })),
     busiest: busiestTeam ? { day: busiestTeam.day, people: busiestTeam.people, ms: Math.round(busiestTeam.ms) } : null,
     heat: teamHeat,
     months: Object.entries(teamMonths)
@@ -519,7 +528,62 @@ export function computeWrapped(input) {
     arcadeWins: people.reduce((t, n) => t + raw[n].fun.arcadeWins, 0),
     pets: people.filter((n) => raw[n].fun.pet).length,
   };
+  // For the team's interactive slides (Drive the season, trivia, the crew,
+  // the mosaic): days, the team's emoji, titles (no numbers) and photos.
+  const teamDayList = [...teamDays.keys()].sort();
+  team.firstDay = teamDayList[0] || from;
+  team.tasksByDay = teamTaskDays;
+  team.matchesByDay = {};
+  for (const r of matchRuns) team.matchesByDay[r.date] = (team.matchesByDay[r.date] || 0) + 1;
+  const taskTop = Object.entries(teamTaskDays).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0];
+  team.bestTaskDay = taskTop ? { day: taskTop[0], n: taskTop[1] } : null;
+  team.topMonth = team.months.reduce((b, x) => (!b || x.ms > b.ms ? x : b), null);
+  const emojiList = [...teamEmoji].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  team.topEmoji = emojiList[0] ? { e: emojiList[0][0], n: emojiList[0][1] } : null;
+  team.emoji = emojiList.slice(0, 5).map(([e, n]) => ({ e, n }));
+  const results = input.results && typeof input.results === 'object' ? input.results : {};
+  team.events = comps
+    .filter((c) => (c.end || c.start) <= to)
+    .map((c) => {
+      const r = c.code && results[c.code]?.rank;
+      const rank = r && Number(r.rank) > 0 ? { rank: Number(r.rank), of: Number(r.of) || 0, wins: Number(r.wins) || 0, losses: Number(r.losses) || 0, ties: Number(r.ties) || 0 } : null;
+      return { name: c.name, start: c.start, ...(rank && { result: rank }) };
+    });
+  // Everyone with a Wrapped, as name and title only (no numbers), in a
+  // shuffled order (the app shuffles again each time).
+  team.crew = shuffled(
+    people.filter((n) => !out[n].empty).map((n) => ({ name: n, title: out[n].title.name, emoji: out[n].title.emoji })),
+    `crew-${from}`,
+  );
+  team.photoUrls = photoList(logsInWin(input.logs, known, inDays));
   return { team, people: out };
+}
+
+// The season's lab log photos, newest first (only links the app can show).
+export const MOSAIC_MAX = 60;
+export const photoUrlOk = (u) => typeof u === 'string' && ((/^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 2000) || (/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(u) && u.length <= 4000));
+const logsInWin = (logs, known, inDays) => (logs || []).filter((l) => l && known.has(l.person) && inDays(l.day));
+export function photoList(logs) {
+  const out = [];
+  const sorted = [...logs].sort((a, b) => b.day.localeCompare(a.day) || timeOf(b.at) - timeOf(a.at));
+  for (const l of sorted)
+    for (const p of Array.isArray(l.photos) ? l.photos : []) {
+      const u = p && (p.thumbUrl || p.url);
+      if (photoUrlOk(u) && !out.includes(u)) out.push(u);
+      if (out.length >= MOSAIC_MAX) return out;
+    }
+  return out;
+}
+// A shuffle that's the same for the same key (no order of anything).
+export function shuffled(list, key) {
+  const a = [...list];
+  let h = seed(key) || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    const j = h % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 const isActive = (s) => s.lab.ms > 0 || s.work.tasks > 0 || s.work.logs > 0 || s.fun.messages > 0 || s.comp.scouted > 0 || s.comp.matchLogs > 0 || s.fun.arcadeWins > 0;
@@ -690,15 +754,99 @@ export function slidesFor(me, team, win) {
     if (F.messages > 0 || F.topEmoji) add({ id: 'fun-chat', group: 'fun', kind: 'emoji', messages: F.messages, emoji: F.topEmoji, list: F.emoji, reactions: F.reactions, line: messagesLines(F.messages) });
   } else add({ id: 'warm', group: 'intro', kind: 'warm' });
   if (team && team.people > 0) {
-    add({ id: 'team-intro', group: 'team', kind: 'team-hours', ms: team.ms, people: team.people, days: team.labDays, ...hoursLines(team.ms, 'team') });
-    add({ id: 'team-numbers', group: 'team', kind: 'grid', items: teamNumbers(team) });
-    if (team.busiest) add({ id: 'team-busiest', group: 'team', kind: 'busiest-team', ...team.busiest });
-    if (team.best) add({ id: 'team-best', group: 'team', kind: 'scoreboard', best: team.best, team: true });
+    add({ id: 'team-drive', group: 'team', kind: 'drive', ...driveFor(team, win) });
+    add({ id: 'team-build', group: 'team', kind: 'build', parts: robotParts(team) });
+    const questions = triviaFor(team, key);
+    if (questions.length) add({ id: 'team-trivia', group: 'team', kind: 'trivia', questions });
+    if (team.crew?.length) add({ id: 'team-crew', group: 'team', kind: 'crew', crew: team.crew });
+    add({ id: 'team-mosaic', group: 'team', kind: 'mosaic', photos: (team.photoUrls || []).filter(photoUrlOk).slice(0, MOSAIC_MAX), crew: (team.crew || []).map((c) => c.name) });
   }
   if (me && !me.empty) add({ id: 'title', group: 'end', kind: 'title', title: me.title });
   add({ id: 'summary', group: 'end', kind: 'summary' });
   return s;
 }
+
+// ---------- the team's slides ----------
+const ordinal = (n) => {
+  const t = n % 100;
+  return `${n}${t >= 11 && t <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+};
+export const resultText = (r) => (r && r.rank > 0 ? `Finished ${ordinal(r.rank)}${r.of > 0 ? ` of ${r.of}` : ''}${r.wins + r.losses + r.ties > 0 ? ` · ${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ''} record` : ''}` : '');
+const clampDay = (d, from, to) => (d < from ? from : d > to ? to : d);
+// Drive the season: the road from the first lab day to the day it opened,
+// the moments along it (by date), and the team's totals day by day for the
+// dashboard (they tick up as the robot drives).
+export function driveFor(team, win) {
+  const to = win?.to || team.firstDay;
+  const from = team.firstDay && team.firstDay <= to ? team.firstDay : win?.from || to;
+  const m = [];
+  const at = (day) => clampDay(day, from, to);
+  m.push({ id: 'first', day: from, icon: '🔑', title: 'Day one', line: `${weekdayText(from)}. The first lab day of the season.` });
+  for (const e of team.events || []) if (isDay(e.start)) m.push({ id: `event-${e.start}`, day: at(e.start), icon: '🏟️', title: e.name, line: resultText(e.result) || 'We showed up and competed. 💪' });
+  if (team.busiest?.people > 1) m.push({ id: 'packed', day: at(team.busiest.day), icon: '👥', title: 'Packed house', line: `${team.busiest.people} of us at the lab at once. Elbow room: none.` });
+  if (team.best) m.push({ id: 'best', day: at(team.best.date), icon: '🏆', title: 'Best match', line: `${team.best.total} points${team.best.label ? ` in ${team.best.label}` : ''}. What a match.` });
+  if (team.topMonth && team.months?.length > 1) m.push({ id: 'month', day: at(`${team.topMonth.month}-15`), icon: '📈', title: `${monthText(team.topMonth.month)} mode`, line: `Our biggest month: ${hoursNum(team.topMonth.ms)} hours together.` });
+  if (team.bestTaskDay?.n >= 2) m.push({ id: 'tasks', day: at(team.bestTaskDay.day), icon: '✅', title: 'Done-est day', line: `${team.bestTaskDay.n} tasks finished in one day.` });
+  m.push({ id: 'end', day: to, icon: '🎁', title: 'Wrapped!', line: 'And here we are. What a ride.' });
+  m.sort((a, b) => a.day.localeCompare(b.day) || (a.id === 'first' ? -1 : b.id === 'first' ? 1 : a.id === 'end' ? 1 : b.id === 'end' ? -1 : 0));
+  return { from, to, moments: m, heat: team.heat || {}, tasksByDay: team.tasksByDay || {}, matchesByDay: team.matchesByDay || {}, totals: { ms: team.ms, tasks: team.tasks, matches: team.matches } };
+}
+// Build the robot: each part unlocks one of the team's numbers.
+export function robotParts(team) {
+  const n = (v) => Number(v) || 0;
+  const fmt = (v) => n(v).toLocaleString('en-US');
+  const hoursText = (ms) => (ms / HOUR >= 100 ? Math.round(ms / HOUR).toLocaleString('en-US') : hoursNum(ms));
+  const part = (id, name, value, label, line, none) => ({ id, name, value: id === 'battery' ? hoursText(n(value)) : fmt(value), label, line: n(value) > 0 ? line : none });
+  return [
+    part('chassis', 'Chassis', team.labDays, team.labDays === 1 ? 'day at the lab' : 'days at the lab', 'Built on a lot of showing up.', 'Every robot starts with a frame.'),
+    part('wheels', 'Wheels', team.matches, team.matches === 1 ? 'match played' : 'matches played', 'Every match, rolled.', 'Ready to roll next season.'),
+    part('battery', 'Battery', team.ms, 'hours in the lab', 'Fully charged by all that lab time.', 'Charging up for next season.'),
+    part('arm', 'Arm', team.tasks, team.tasks === 1 ? 'task finished' : 'tasks finished', 'This arm moved the whole task board.', 'Reaching for next season.'),
+    part('claw', 'Claw', team.teamsScouted, team.teamsScouted === 1 ? 'team scouted' : 'teams scouted', 'Grabbed notes on every robot we saw.', 'Ready to grab some notes.'),
+    part('camera', 'Camera', team.photos, team.photos === 1 ? 'photo' : 'photos', 'Snap, snap, snap. The season, saved.', 'Lens cap still on. Next season!'),
+    part('sign', 'Number plate', team.logs, team.logs === 1 ? 'lab log' : 'lab logs', 'Every log is part of our story.', 'The story starts here.'),
+  ];
+}
+// Team trivia: up to three quick questions with believable wrong answers
+// (never the right one), the same for the same person each time.
+const FALLBACK_EMOJI = ['😂', '👍', '🔥', '🎉', '🤖', '💯', '🙌', '✅'];
+export function triviaFor(team, key = '') {
+  const qs = [];
+  const nums = (right, ups) => {
+    const out = [];
+    for (const k of ups) {
+      let v = Math.max(1, Math.round(right * k));
+      while (v === right || out.includes(v)) v += right >= 20 ? 5 : 1;
+      out.push(v);
+    }
+    return out;
+  };
+  // What day was the lab most packed? Other real lab days as the wrong ones.
+  if (team.busiest?.people > 1) {
+    const others = Object.keys(team.heat || {})
+      .filter((d) => d !== team.busiest.day)
+      .sort((a, b) => Math.abs(dayCount(a, team.busiest.day)) - Math.abs(dayCount(b, team.busiest.day)) || a.localeCompare(b));
+    const pickD = [others[Math.floor(others.length * 0.3)], others[Math.floor(others.length * 0.7)]].filter(Boolean);
+    if (new Set(pickD).size === 2) qs.push({ id: 'packed', q: 'What day was the lab the most packed?', answer: weekdayText(team.busiest.day), wrong: pickD.map(weekdayText), say: `${team.busiest.people} of us, all at once.` });
+  }
+  if (team.topEmoji) {
+    const wrong = [...(team.emoji || []).slice(1).map((x) => x.e), ...FALLBACK_EMOJI].filter((e, i, l) => e !== team.topEmoji.e && l.indexOf(e) === i).slice(0, 2);
+    qs.push({ id: 'emoji', q: 'What was the team’s most used emoji?', answer: team.topEmoji.e, wrong, say: `Used ${team.topEmoji.n.toLocaleString('en-US')} times in the team chat.`, big: true });
+  }
+  if (team.best?.total > 0) qs.push({ id: 'best', q: 'What was our best match score?', answer: String(team.best.total), wrong: nums(team.best.total, [0.78, 1.17]).map(String), say: `${team.best.total} points${team.best.label ? ` in ${team.best.label}` : ''}. 🏆` });
+  if (team.topMonth && team.months?.length >= 3) {
+    const wrong = team.months.filter((x) => x.month !== team.topMonth.month).sort((a, b) => b.ms - a.ms || a.month.localeCompare(b.month)).slice(0, 2).map((x) => monthText(x.month));
+    if (wrong.length === 2) qs.push({ id: 'month', q: 'Which month had the most lab hours?', answer: monthText(team.topMonth.month), wrong, say: `${hoursNum(team.topMonth.ms)} hours in ${monthText(team.topMonth.month)}.` });
+  }
+  const hours = Math.round(team.ms / HOUR);
+  if (hours >= 5) qs.push({ id: 'hours', q: 'About how many hours did we spend at the lab together?', answer: hours.toLocaleString('en-US'), wrong: nums(hours, [0.6, 1.45]).map((v) => v.toLocaleString('en-US')), say: 'That’s a lot of lab time. 🐴' });
+  if (team.tasks >= 3) qs.push({ id: 'tasks', q: 'How many tasks did the team finish?', answer: team.tasks.toLocaleString('en-US'), wrong: nums(team.tasks, [0.62, 1.4]).map((v) => v.toLocaleString('en-US')), say: 'Done, done and done. ✅' });
+  return qs.slice(0, 3).map((x) => {
+    const choices = [x.answer, ...x.wrong.filter((w) => w !== x.answer)].slice(0, 3);
+    return { id: x.id, q: x.q, say: x.say, big: !!x.big, answer: x.answer, choices: shuffled(choices, `${key}-${x.id}`) };
+  });
+}
+
 // The season in numbers (only what's there).
 export function teamNumbers(team) {
   return [

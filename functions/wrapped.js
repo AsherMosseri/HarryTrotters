@@ -16,6 +16,11 @@
 //                                     (read by everyone, so the app knows it's open; the
 //                                     rules keep the app from writing it)
 //   wrapped/{sid}                     { team, from, to, at, by, told }
+//                                     (team: the team's numbers, plus for the team's
+//                                     slides: everyone's name and title only (no
+//                                     numbers), the team's emoji from channels
+//                                     everyone can see, and the season's lab log
+//                                     photo links, newest first)
 //   wrapped/{sid}/people/{personId}   { ...stats, watchedAt }
 //
 // - The numbers are worked out here, once, when it opens (and fresh for each
@@ -150,6 +155,8 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
       scout: scout.docs.map((d) => d.data()).map((e) => ({ createdBy: fix(e.createdBy), createdAt: e.createdAt, team: e.team })),
       runs: runs.docs.map((d) => d.data()).map((r) => ({ ...r, createdBy: fix(r.createdBy), drivers: (r.drivers || []).map(fix) })),
       competitions: comps,
+      // Our finish at each past event (Competitions' Pull results), by code.
+      results: team.get('pastResults') && typeof team.get('pastResults') === 'object' ? team.get('pastResults') : {},
       pets: petsBy,
       petGames: gamesBy,
       coins: coinBy,

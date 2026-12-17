@@ -242,6 +242,87 @@ const words = JSON.stringify([slides, W.slidesFor(m, r.team, win), W.teamNumbers
 ok(!/\brank|#\d|you were \d|top \d+%|out of \d+ people|\blast place|\bworst\b|\bleast\b/i.test(words), 'no ranks or comparisons with others in any slide');
 ok(!/withMost":\[\{"name":"Asher/.test(JSON.stringify(W.slidesFor(m, r.team, win).filter((s) => s.group === 'team'))), 'team slides name nobody');
 eq(W.teamNumbers(r.team).every(([, v]) => v !== '0'), true, 'the season in numbers leaves out zeros');
+
+// ---------- the team part ----------
+// The team's emoji: only channels everyone can see (the private 🍕 never counts).
+eq(r.team.topEmoji, { e: '🎉', n: 3 }, 'the team’s emoji: 🎉 from the public channel');
+eq(r.team.emoji.some((x) => x.e === '🍕'), false, 'a private channel’s emoji never count toward the team');
+eq(r.team.emoji.some((x) => x.e === '😂' || x.e === '😈' || x.e === '🤖'), false, 'deleted messages and bots never count toward the team’s emoji');
+// Drive the season: from the first lab day to the day Wrapped opened.
+eq(r.team.firstDay, '2026-09-14', 'the team’s first lab day in the season');
+eq(r.team.tasksByDay, { '2026-09-15': 1, '2026-09-17': 1 }, 'tasks finished each day (deleted and not-done ones left out)');
+eq(r.team.matchesByDay, { '2026-11-14': 2 }, 'matches played each day');
+eq(r.team.bestTaskDay?.n, 1, 'the most tasks finished in one day');
+eq(r.team.topMonth?.month, '2026-09', 'the month with the most hours');
+const drive = W.driveFor(r.team, win);
+eq([drive.from, drive.to], ['2026-09-14', win.to], 'the road runs from the first lab day to the day Wrapped opened');
+eq(drive.moments[0].id, 'first', 'it starts at the first lab day');
+eq(drive.moments.at(-1).id, 'end', 'and ends on the day Wrapped opened');
+eq(drive.moments.map((x) => x.day).every((d, i, l) => i === 0 || d >= l[i - 1]), true, 'moments sit along the road by date');
+eq(drive.moments.some((x) => x.id === 'tasks'), false, 'no “most tasks in a day” for a single task');
+ok(drive.moments.some((x) => x.id.startsWith('event-')), 'each competition is on the road');
+eq([drive.totals.tasks, drive.totals.matches], [2, 2], 'the dashboard ends on the team’s totals');
+// Competition results come from Competitions’ results (pastResults).
+{
+  const withRes = W.computeWrapped({ ...input, competitions: [{ name: 'Qualifier One', start: '2026-11-14', code: 'QONE' }], results: { QONE: { rank: { rank: 4, of: 20, wins: 4, losses: 1, ties: 0 } } } });
+  eq(withRes.team.events[0].result, { rank: 4, of: 20, wins: 4, losses: 1, ties: 0 }, 'the team’s result at an event');
+  const mo = W.driveFor(withRes.team, win).moments.find((x) => x.id.startsWith('event-'));
+  ok(/4th of 20/.test(mo.line) && /4-1/.test(mo.line), `the road says how we did (${mo.line})`);
+  eq(W.computeWrapped({ ...input, results: { QONE: { rank: { rank: 4 } } } }).team.events[0].result, undefined, 'no result without the event’s code');
+}
+// Build the robot: seven parts, each a team number.
+const parts = W.robotParts(r.team);
+eq(parts.map((x) => x.id), ['chassis', 'wheels', 'battery', 'arm', 'claw', 'camera', 'sign'], 'seven robot parts');
+eq(parts.find((x) => x.id === 'battery').value, W.hoursNum(r.team.ms), 'the battery is the team’s hours');
+eq(parts.find((x) => x.id === 'wheels').value, '2', 'the wheels are matches played');
+eq(W.robotParts({ ...r.team, teamsScouted: 0 }).find((x) => x.id === 'claw').line, 'Ready to grab some notes.', 'a zero gets a kind line');
+eq(W.robotParts({ ...r.team, ms: 1234.4 * H }).find((x) => x.id === 'battery').value, '1,234', 'big hours with a comma');
+// Team trivia: three questions, believable wrong answers, never the right one twice.
+const quiz = W.triviaFor(r.team, ASH);
+eq(quiz.length, 3, 'three questions');
+for (const q of quiz) {
+  eq(q.choices.length, 3, `“${q.q}” has three choices`);
+  eq(new Set(q.choices).size, 3, `“${q.q}”: all different`);
+  eq(q.choices.filter((c) => c === q.answer).length, 1, `“${q.q}”: the right answer once`);
+}
+eq(JSON.stringify(W.triviaFor(r.team, ASH)), JSON.stringify(quiz), 'the same questions every time');
+for (const right of [1, 2, 3, 7, 19, 20, 21, 100, 120, 999]) {
+  const q = W.triviaFor({ ...r.team, busiest: null, topEmoji: null, best: { total: right }, months: [] }, 'k').find((x) => x.id === 'best');
+  eq(new Set(q.choices).size === 3 && q.choices.includes(String(right)), true, `best score ${right}: three different choices`);
+}
+eq(W.triviaFor({ ...r.team, busiest: null, topEmoji: null, best: null, months: [], ms: 0, tasks: 0 }, 'k'), [], 'no data, no trivia');
+// Tap your teammates: name, title and emoji only, never sorted, no numbers.
+eq(r.team.crew.length, 4, 'everyone with a Wrapped is in the crew');
+eq(r.team.crew.some((c) => c.name === NONE), false, 'someone with an empty Wrapped isn’t');
+eq(r.team.crew.every((c) => Object.keys(c).sort().join() === 'emoji,name,title'), true, 'the crew has only name, title and emoji');
+eq(r.team.crew.find((c) => c.name === ASH).title, a.title.name, 'with their title');
+{
+  const many = Array.from({ length: 12 }, (_, i) => `P${String(i).padStart(2, '0')}`);
+  const sh = W.shuffled(many, 'crew-x');
+  eq([...sh].sort(), many, 'a shuffle keeps everyone');
+  ok(sh.join() !== many.join() && sh.join() !== [...many].reverse().join(), 'and isn’t sorted');
+}
+// The mosaic: lab log photos, newest first, only links that work.
+{
+  const ph = (u) => ({ url: u });
+  const plogs = [
+    { person: ASH, day: '2026-09-20', at: 1, photos: [ph('https://x.test/a.jpg'), ph('javascript:alert(1)')] },
+    { person: MIA, day: '2026-10-02', at: 5, photos: [{ thumbUrl: 'https://x.test/b-small.jpg', url: 'https://x.test/b.jpg' }, ph('https://x.test/a.jpg')] },
+    { person: MIA, day: '2026-10-02', at: 9, photos: [ph('data:image/png;base64,iVBORw0KGgo=')] },
+    { person: ASH, day: '2026-07-01', photos: [ph('https://x.test/old.jpg')] },
+    { person: 'Stranger', day: '2026-10-03', photos: [ph('https://x.test/stranger.jpg')] },
+    { person: ASH, day: '2026-10-04', photos: [ph('http://x.test/plain.jpg'), ph('data:text/html,hi'), null, {}] },
+  ];
+  const pr = W.computeWrapped({ ...input, logs: plogs });
+  eq(pr.team.photoUrls, ['data:image/png;base64,iVBORw0KGgo=', 'https://x.test/b-small.jpg', 'https://x.test/a.jpg'], 'newest first, small pictures first, no repeats, only https or images, only in the season');
+  const lots = [{ person: ASH, day: '2026-09-20', photos: Array.from({ length: 80 }, (_, i) => ph(`https://x.test/${i}.jpg`)) }];
+  eq(W.photoList(lots).length, W.MOSAIC_MAX, `up to ${W.MOSAIC_MAX} photos`);
+  const mo = W.slidesFor(pr.people[ASH], pr.team, win).find((x) => x.kind === 'mosaic');
+  eq(mo.photos, pr.team.photoUrls, 'the mosaic slide shows them');
+}
+const teamKinds = slides.filter((x) => x.group === 'team').map((x) => x.kind);
+eq(teamKinds, ['drive', 'build', 'trivia', 'crew', 'mosaic'], 'the team part: drive, build, trivia, teammates, then the photo mosaic');
+ok(!/"(ms|hours|tasks|days|messages|logs)":/.test(JSON.stringify(slides.find((x) => x.kind === 'crew'))), 'the teammates slide has no one’s numbers');
 // Words.
 eq(W.hoursLines(112 * H, 'x').inDays, 'That’s 4.7 whole days.', '112 hours is 4.7 days');
 eq(W.hoursLines(112 * H, 'x').compare, 'Or 56 movies back to back.', 'and 56 movies');
