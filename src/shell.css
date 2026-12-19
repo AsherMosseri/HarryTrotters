@@ -1199,7 +1199,7 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .mono, .sb-count, .shell .column-head .count, .shell .status-count strong, .shell .stat b, .shell td.num,
 .shell .due, .shell .due-cell, .shell .shift-hours, .shift-elapsed, .chip.lablog-hours, .shell .checklist-count,
 .shell .meta-count, .shell .card-count, .arc-timer, .cmd-countdown {
-  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; word-spacing: -0.12em;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
 }
 /* Words next to a number ("of 11") keep normal spaces. */
 .mono small, .shell .stat b small, .shell td.num small, .shell .meta-count small, .shell .card-count small { word-spacing: normal; letter-spacing: 0; }
@@ -7291,7 +7291,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-tile b small { font-family: inherit; font-size: 13px; color: var(--muted); font-weight: 600; word-spacing: -0.15em; }
 .s4-tile em { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s4-team { margin: 0 0 20px; font-size: 14.5px; }
-.s4-team b { font-family: var(--mono); word-spacing: -0.12em; }
+.s4-team b { font-family: var(--mono); }
 
 /* At the lab now, Up next */
 .s4-now, .s4-plans { list-style: none; margin: 0; padding: 0; }
