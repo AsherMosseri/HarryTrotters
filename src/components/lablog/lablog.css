@@ -43,15 +43,19 @@
   display: inline-grid; place-items: center; background: var(--surface-2); color: var(--muted);
 }
 .plain-seg.on .llp-tab-count { background: var(--accent); color: #fff; }
-.llp-filter-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+/* The toolbar: tabs, then search and Filters, on one row when there's room. */
+.llp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 12px; }
+.llp-toolbar .llp-tabs { margin: 0; flex: 0 1 auto; }
+.llp-filter-bar { display: flex; gap: 8px; flex: 1 1 320px; min-width: 0; }
 .llp-filter-bar .llp-search { flex: 1; min-width: 0; }
 .llp-filter-btn { min-height: 44px; flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .llp-filter-btn.on { border-color: var(--accent); color: var(--accent); }
-.llp-filters { display: flex; flex-direction: column; gap: 10px; }
-.llp-filters.compact {
-  margin-bottom: 12px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
+/* The filters: one row of small fields, two on a phone. */
+.llp-filters {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: 10px;
+  margin: 0 0 12px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border);
 }
-.llp-filters.compact .llp-search { display: none; }
+@media (max-width: 760px) { .llp-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .llp-clear { grid-column: 1 / -1; } }
 .llp-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 650; color: var(--muted); min-width: 0; }
 .llp-field select, .llp-field input { min-height: 44px; font: inherit; font-size: 16px; color: var(--text); width: 100%; min-width: 0; }
 .llp-filters .llp-field select, .llp-filters .llp-field input, .llp-week-head select {
@@ -73,7 +77,6 @@
   flex: 1; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; padding: 0; -webkit-appearance: none; appearance: none;
 }
 .llp-search:focus-within { border-color: var(--accent); }
-.llp-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .llp-date-box {
   position: relative; display: flex; align-items: center; min-height: 44px; min-width: 0; padding: 0 10px;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 15px; font-weight: 500;
@@ -89,10 +92,8 @@
 .llp-clear { min-height: 44px; }
 .llp-scope { margin: -4px 0 10px; }
 
-/* The list beside the filters (wider screens) */
+/* The list: the page's whole width. */
 .llp-layout { display: block; }
-.llp-layout.wide { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
-.llp-side { position: sticky; top: calc(var(--sat, 0px) + 12px); }
 .llp-list-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* A day: Trotbot's post */
