@@ -51,6 +51,9 @@ html[data-anim~='celebrate'] .wr-today-gift { animation: wr-giftshake 2.6s ease-
 .wr-admin-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; }
 .wr-admin-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .wr-admin-row .input { min-height: 44px; }
+/* A date box keeps its own width (an empty one on iPad otherwise ran under the Preview button). */
+.wr-admin-row input[type="date"] { width: 190px; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
+.wr-admin-row input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
 .wr-admin .btn { min-height: 44px; }
 .wr-check { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
 .wr-check-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

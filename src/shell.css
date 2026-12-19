@@ -1010,7 +1010,7 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .shell .tasks-grid .col-title { width: 34%; min-width: 220px; }
 /* The title box takes the room the column has instead of setting its width. */
 .shell .tasks-grid .title-cell .draft { width: 0; }
-.tasks-grid .cell-select { max-width: none; }
+.tasks-grid .cell-select { max-width: 100%; width: auto; }
 /* iPad in portrait: the open count drops under the title so New task stays on the first row. */
 @media (max-width: 900px) {
   .page-head .page-sub { order: 10; flex-basis: 100%; margin-top: -4px; }
@@ -1199,7 +1199,7 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .mono, .sb-count, .shell .column-head .count, .shell .status-count strong, .shell .stat b, .shell td.num,
 .shell .due, .shell .due-cell, .shell .shift-hours, .shift-elapsed, .chip.lablog-hours, .shell .checklist-count,
 .shell .meta-count, .shell .card-count, .arc-timer, .cmd-countdown {
-  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; word-spacing: -0.3em;
+  font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; word-spacing: -0.12em;
 }
 /* Words next to a number ("of 11") keep normal spaces. */
 .mono small, .shell .stat b small, .shell td.num small, .shell .meta-count small, .shell .card-count small { word-spacing: normal; letter-spacing: 0; }
@@ -7291,7 +7291,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-tile b small { font-family: inherit; font-size: 13px; color: var(--muted); font-weight: 600; word-spacing: -0.15em; }
 .s4-tile em { font-style: normal; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s4-team { margin: 0 0 20px; font-size: 14.5px; }
-.s4-team b { font-family: var(--mono); word-spacing: -0.3em; }
+.s4-team b { font-family: var(--mono); word-spacing: -0.12em; }
 
 /* At the lab now, Up next */
 .s4-now, .s4-plans { list-style: none; margin: 0; padding: 0; }
@@ -7326,4 +7326,10 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 @media (min-width: 761px) {
   .shell .tk-seg-row.at-top { padding-top: max(6px, var(--sat)); position: sticky; top: 0; z-index: 6; background: var(--top); padding-bottom: 6px; }
   .shell-main:has(.tk-seg-row.at-top) .ms-header { margin-top: 12px; }
+}
+
+/* iPad and computer: Wishlist's category chips wrap onto a second row so every
+   category shows (sideways scrolling stays for phones). */
+@media (min-width: 761px) {
+  .shell .wish-cats.chip-scroll { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
 }

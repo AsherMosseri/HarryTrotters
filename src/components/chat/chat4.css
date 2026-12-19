@@ -224,6 +224,14 @@
   .chat4 .composer4:not(.has-text) .c4-send { display: none; }
   .chat4 .composer4.has-text .c4-camera { display: none; }
 }
+/* A narrow chat beside a page (the Arcade's lounge on an iPad): the same
+   trade as on a phone, so the box keeps room to type. */
+.chat4 .composer4 { container: c4box / inline-size; }
+@container c4box (max-width: 480px) {
+  .chat4 .composer4:not(.has-text) .c4-send { display: none; }
+  .chat4 .composer4.has-text .c4-camera { display: none; }
+  .chat4 .composer4 .composer-row > .icon-btn.hide-phone { display: none; }
+}
 .app.c4-conv .chat4 .composer { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
 /* With the keyboard up the home bar is hidden: the box sits right on the keyboard. */
 html.kb-open .app.c4-conv .chat4 .composer { padding-bottom: 8px; }
