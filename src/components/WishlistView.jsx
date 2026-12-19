@@ -3,6 +3,7 @@ import { SUBTEAMS } from '../config.js';
 import { relTime, useEscape, useLocalStorage, useMedia } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
+import { useV4 } from '../controls.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
 import {
@@ -241,6 +242,10 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
   });
   const [photo, setPhoto] = useState(wish.photo || null);
   const [uploading, setUploading] = useState(false);
+  // 4.0: the name, category and priority up front; the rest folds under
+  // "More details" (open when editing a wish that has any of it).
+  const four = useV4();
+  const [more, setMore] = useState(!!(wish.why || wish.url || wish.price || wish.qty > 1 || wish.subteam || wish.photo));
   const [error, setError] = useState('');
   const fileRef = useRef(null);
   const set = (patch) => {
@@ -281,10 +286,62 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
 
   const qtyN = parseInt(form.qty, 10) || 1;
   const priceN = parseFloat(String(form.price).replace(/[$,]/g, ''));
+  const priceRow = (
+    <div className="row gap wish-price-row">
+      <span className="money-input">
+        $
+        <input
+          id="wish-price"
+          className="input"
+          type="number"
+          min="0"
+          step="0.01"
+          inputMode="decimal"
+          value={form.price}
+          onChange={(e) => set({ price: e.target.value })}
+          placeholder="About"
+        />
+      </span>
+      <span className="muted">×</span>
+      <input
+        className="input qty"
+        type="number"
+        min="1"
+        inputMode="numeric"
+        value={form.qty}
+        onChange={(e) => set({ qty: e.target.value })}
+        aria-label="How many"
+      />
+      {Number.isFinite(priceN) && priceN > 0 && <span className="muted small nowrap">= {money(priceN * qtyN)}</span>}
+    </div>
+  );
+  const photoRow = (
+    <div className="row gap wish-photo-row">
+      {photo?.thumbUrl && <img className="wish-photo-preview" src={photo.thumbUrl} alt="" />}
+      <button type="button" className="btn small-btn" disabled={uploading} onClick={() => fileRef.current?.click()}>
+        {uploading ? 'Uploading…' : photo ? 'Change' : 'Add a photo'}
+      </button>
+      {photo && !uploading && (
+        <button type="button" className="link-btn" onClick={() => setPhoto(null)}>
+          Remove
+        </button>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+    </div>
+  );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={close}>
-        <form className="dialog wish-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+        <form className={`dialog wish-dialog${four ? ' wish-dialog4' : ''}`} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
           <div className="panel-head">
             <h2>{wish.id ? 'Edit wish' : 'Add a wish'}</h2>
             <span className="spacer" />
@@ -292,121 +349,159 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
               <CloseIcon />
             </button>
           </div>
-          <input
-            className="input big"
-            autoFocus={!wish.id}
-            value={form.name}
-            maxLength={LIMITS.name}
-            onChange={(e) => set({ name: e.target.value })}
-            placeholder="What do we want? e.g. Mecanum wheels"
-            aria-label="Name"
-          />
-          <div className="fields">
-            <label className="field-label" htmlFor="wish-cat">
-              Category
-            </label>
-            <select id="wish-cat" className="input" value={form.category} onChange={(e) => set({ category: e.target.value })}>
-              {cats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.icon} {c.name}
-                </option>
-              ))}
-            </select>
-            <span className="field-label">Priority</span>
-            <div className="segmented" role="group" aria-label="Priority">
-              {WISH_PRIORITIES.map((p) => (
-                <button type="button" key={p.id} className={`plain-seg${form.priority === p.id ? ' on' : ''}`} onClick={() => set({ priority: p.id })}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <label className="field-label" htmlFor="wish-why">
-              Why
-            </label>
-            <textarea
-              id="wish-why"
-              className="input"
-              rows={2}
-              maxLength={LIMITS.why}
-              value={form.why}
-              onChange={(e) => set({ why: e.target.value })}
-              placeholder="What it would help with (optional)"
-            />
-            <label className="field-label" htmlFor="wish-url">
-              Link
-            </label>
-            <input
-              id="wish-url"
-              className="input"
-              value={form.url}
-              onChange={(e) => set({ url: e.target.value })}
-              placeholder="Product page (optional)"
-              inputMode="url"
-              autoCapitalize="off"
-              autoCorrect="off"
-            />
-            <label className="field-label" htmlFor="wish-price">
-              Price
-            </label>
-            <div className="row gap wish-price-row">
-              <span className="money-input">
-                $
-                <input
-                  id="wish-price"
-                  className="input"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={form.price}
-                  onChange={(e) => set({ price: e.target.value })}
-                  placeholder="About"
-                />
-              </span>
-              <span className="muted">×</span>
+          {four ? (
+            <div className="wish-form4">
               <input
-                className="input qty"
-                type="number"
-                min="1"
-                inputMode="numeric"
-                value={form.qty}
-                onChange={(e) => set({ qty: e.target.value })}
-                aria-label="How many"
+                className="input big"
+                autoFocus={!wish.id}
+                value={form.name}
+                maxLength={LIMITS.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="What do we want? e.g. Mecanum wheels"
+                aria-label="What do we want?"
               />
-              {Number.isFinite(priceN) && priceN > 0 && <span className="muted small nowrap">= {money(priceN * qtyN)}</span>}
-            </div>
-            <label className="field-label" htmlFor="wish-sub">
-              Subteam
-            </label>
-            <select id="wish-sub" className="input" value={form.subteam} onChange={(e) => set({ subteam: e.target.value })}>
-              <option value="">None</option>
-              {SUBTEAMS.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <span className="field-label">Photo</span>
-            <div className="row gap wish-photo-row">
-              {photo?.thumbUrl && <img className="wish-photo-preview" src={photo.thumbUrl} alt="" />}
-              <button type="button" className="btn small-btn" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                {uploading ? 'Uploading…' : photo ? 'Change' : 'Add a photo'}
+              <div className="wish-pick">
+                <span className="wish-pick-label" id="wish-cat-label">
+                  Category
+                </span>
+                <div className="wish-cat-picks" role="radiogroup" aria-labelledby="wish-cat-label">
+                  {cats.map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      role="radio"
+                      aria-checked={form.category === c.id}
+                      className={`chip wish-cat-chip${form.category === c.id ? ' on' : ''}`}
+                      onClick={() => set({ category: c.id })}
+                    >
+                      <span aria-hidden="true">{c.icon}</span> {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="wish-pick">
+                <span className="wish-pick-label" id="wish-prio-label">
+                  How much do we need it?
+                </span>
+                <div className="segmented wish-prio" role="group" aria-labelledby="wish-prio-label">
+                  {WISH_PRIORITIES.map((p) => (
+                    <button type="button" key={p.id} aria-pressed={form.priority === p.id} className={`plain-seg${form.priority === p.id ? ' on' : ''}`} onClick={() => set({ priority: p.id })}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <button type="button" className="text-btn wish-more-btn" aria-expanded={more} onClick={() => setMore(!more)}>
+                <Icon name={more ? 'chevronUp' : 'chevronDown'} size={15} />
+                {more ? 'Fewer details' : 'More details: why, link, price, photo'}
               </button>
-              {photo && !uploading && (
-                <button type="button" className="link-btn" onClick={() => setPhoto(null)}>
-                  Remove
-                </button>
+              {more && (
+                <div className="wish-more">
+                  <label className="wish-pick">
+                    <span className="wish-pick-label">Why</span>
+                    <textarea className="input" rows={2} maxLength={LIMITS.why} value={form.why} onChange={(e) => set({ why: e.target.value })} placeholder="What it would help with" />
+                  </label>
+                  <label className="wish-pick">
+                    <span className="wish-pick-label">Link</span>
+                    <input className="input" value={form.url} onChange={(e) => set({ url: e.target.value })} placeholder="Product page" inputMode="url" autoCapitalize="off" autoCorrect="off" />
+                  </label>
+                  <div className="wish-pick">
+                    <label className="wish-pick-label" htmlFor="wish-price">
+                      Price each × how many
+                    </label>
+                    {priceRow}
+                  </div>
+                  <div className="wish-more-pair">
+                    <label className="wish-pick">
+                      <span className="wish-pick-label">Subteam</span>
+                      <select className="input" value={form.subteam} onChange={(e) => set({ subteam: e.target.value })}>
+                        <option value="">None</option>
+                        {SUBTEAMS.map((st) => (
+                          <option key={st}>{st}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="wish-pick">
+                      <span className="wish-pick-label">Photo</span>
+                      {photoRow}
+                    </div>
+                  </div>
+                </div>
               )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => {
-                  pick(e.target.files?.[0]);
-                  e.target.value = '';
-                }}
-              />
             </div>
-          </div>
+          ) : (
+            <>
+              <input
+                className="input big"
+                autoFocus={!wish.id}
+                value={form.name}
+                maxLength={LIMITS.name}
+                onChange={(e) => set({ name: e.target.value })}
+                placeholder="What do we want? e.g. Mecanum wheels"
+                aria-label="Name"
+              />
+              <div className="fields">
+                <label className="field-label" htmlFor="wish-cat">
+                  Category
+                </label>
+                <select id="wish-cat" className="input" value={form.category} onChange={(e) => set({ category: e.target.value })}>
+                  {cats.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.icon} {c.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="field-label">Priority</span>
+                <div className="segmented" role="group" aria-label="Priority">
+                  {WISH_PRIORITIES.map((p) => (
+                    <button type="button" key={p.id} className={`plain-seg${form.priority === p.id ? ' on' : ''}`} onClick={() => set({ priority: p.id })}>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="field-label" htmlFor="wish-why">
+                  Why
+                </label>
+                <textarea
+                  id="wish-why"
+                  className="input"
+                  rows={2}
+                  maxLength={LIMITS.why}
+                  value={form.why}
+                  onChange={(e) => set({ why: e.target.value })}
+                  placeholder="What it would help with (optional)"
+                />
+                <label className="field-label" htmlFor="wish-url">
+                  Link
+                </label>
+                <input
+                  id="wish-url"
+                  className="input"
+                  value={form.url}
+                  onChange={(e) => set({ url: e.target.value })}
+                  placeholder="Product page (optional)"
+                  inputMode="url"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                />
+                <label className="field-label" htmlFor="wish-price">
+                  Price
+                </label>
+                {priceRow}
+                <label className="field-label" htmlFor="wish-sub">
+                  Subteam
+                </label>
+                <select id="wish-sub" className="input" value={form.subteam} onChange={(e) => set({ subteam: e.target.value })}>
+                  <option value="">None</option>
+                  {SUBTEAMS.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                <span className="field-label">Photo</span>
+                {photoRow}
+              </div>
+            </>
+          )}
           {error && <p className="form-error">{error}</p>}
           <div className="row gap end">
             {wish.id && canEditWish(wish, actor) && (
