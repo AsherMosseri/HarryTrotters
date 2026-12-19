@@ -12,8 +12,7 @@
 //   play         a sound (fx.js; quiet while the music is muted)
 //   music        the music (music.js: peak(), for the big moments)
 //   out          this is the slide going out (show it finished, no clocks)
-//   onDone       the slide asked to go on (the guess, after its reveal)
-//   onWait(bool) the slide is waiting (its reveal isn't done): don't move on by itself
+//   onWait(bool) the slide is waiting (its reveal isn't done): Skip shows, not Next
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '../common.jsx';
 import { PetArt } from '../PetArt.jsx';
@@ -195,7 +194,7 @@ function Warm({ name, play }) {
 }
 
 // ---------- lab time ----------
-function Guess({ s, fx, play, onDone, onWait }) {
+function Guess({ s, fx, play, onWait }) {
   const [picked, setPicked] = useState(null);
   useEffect(() => onWait?.(picked == null), [picked, onWait]);
   useEffect(() => () => onWait?.(false), [onWait]);
@@ -208,7 +207,6 @@ function Guess({ s, fx, play, onDone, onWait }) {
       const r = e.currentTarget.getBoundingClientRect();
       fx?.burst({ x: r.left + r.width / 2, y: r.top + r.height / 2, n: 60 });
     } else play('wrong');
-    setTimeout(() => onDone?.(), 2200);
   };
   const right = picked === s.answer;
   return (
@@ -1524,10 +1522,9 @@ function Coins({ s, calm, play, onWait, out }) {
   const jar = useRef(null);
   const coinEls = useRef([]);
   const jarX = useRef(0.5);
-  const auto = useRef(false);
-  const touched = useRef(0);
+  const started = useRef(0);
   const [over, setOver] = useState(out);
-  const r = useReveal(onWait, { out, autoAt: 9000 });
+  const r = useReveal(onWait, { out });
   const grab = (i) => {
     const c = coins.current[i];
     if (!c || c.state !== 'fall') return;
@@ -1544,22 +1541,16 @@ function Coins({ s, calm, play, onWait, out }) {
   useEffect(() => {
     if (out) return undefined;
     let raf = 0;
-    const t0 = performance.now();
-    let last = t0;
+    let last = performance.now();
     const step = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      // The jar drives itself when nobody's touched it for a bit.
-      if (now - (touched.current || t0) > 2500) auto.current = true;
-      const falling = coins.current.filter((c) => c.state === 'fall');
-      if (auto.current && falling.length) {
-        const lowest = falling.reduce((a, b) => (b.y > a.y ? b : a));
-        jarX.current += (lowest.x - jarX.current) * Math.min(1, dt * 6);
-      }
       if (jar.current) jar.current.style.left = `${jarX.current * 100}%`;
+      // The coins start falling when you first touch the jar (no rush).
+      const t0 = started.current;
       coins.current.forEach((c, i) => {
         const el = coinEls.current[i];
-        if (c.state === 'wait' && now - t0 > c.at) c.state = 'fall';
+        if (c.state === 'wait' && t0 && now - t0 > c.at) c.state = 'fall';
         if (c.state === 'fall') {
           c.y += dt * (calm ? 0.45 : 0.6);
           if (c.y >= 0.8 && c.y < 0.92 && Math.abs(c.x - jarX.current) < 0.13) grab(i);
@@ -1589,18 +1580,13 @@ function Coins({ s, calm, play, onWait, out }) {
   };
   const down = (e) => {
     if (atEdge(e)) return;
-    touched.current = performance.now();
-    auto.current = false;
+    if (!started.current) started.current = performance.now();
     r.touch();
     const coin = e.target.closest?.('[data-coin]');
     if (coin) return grab(Number(coin.dataset.coin));
     move(e);
     drag(e, {
-      move: (dx, dy, ev) => {
-        touched.current = performance.now();
-        auto.current = false;
-        move(ev);
-      },
+      move: (dx, dy, ev) => move(ev),
     });
   };
   const shownCoins = over ? s.coins : Math.round((s.coins * caught) / COIN_N);
@@ -1632,7 +1618,7 @@ function Coins({ s, calm, play, onWait, out }) {
           </Line>
         </>
       ) : (
-        <Hint on={r.hint}>Move the jar to catch the coins</Hint>
+        <Hint on={r.hint}>Drag the jar to start, then catch the coins</Hint>
       )}
     </div>
   );

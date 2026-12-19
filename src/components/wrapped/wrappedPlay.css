@@ -17,6 +17,8 @@
 .wr-next { position: absolute; z-index: 6; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 18px); min-height: 48px; padding: 10px 22px; border: 0; border-radius: 999px; background: #fff; color: #4c1d95; font-weight: 800; font-size: 17px; box-shadow: 0 10px 24px rgb(0 0 0 / 30%); animation: wr-up 0.4s ease both; }
 .wr-next span { font-size: 22px; line-height: 0; }
 .wr-next:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+/* Skip (before you've done the slide's thing): there, but quieter than Next. */
+.wr-next.skip { background: rgb(255 255 255 / 22%); color: #fff; box-shadow: none; backdrop-filter: blur(6px); }
 
 /* ---------- the beat (music.js onBeat; never when calm) ---------- */
 .wr-pulse { display: inline-block; }
@@ -295,6 +297,10 @@
 .wr-q-choice:disabled:not(.is-right):not(.is-answer):not(.is-wrong) { opacity: 0.45; }
 .wr-q-choice:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .wr-q-say { margin: 0; min-height: 2.8em; font-weight: 700; font-size: 18px; text-wrap: balance; }
+/* The next question comes when you tap this (time to read the answer). */
+.wr-q-next { margin: 4px auto 0; min-height: 48px; padding: 10px 24px; border: 0; border-radius: 999px; background: #fff; color: #4c1d95; font: inherit; font-weight: 800; font-size: 17px; box-shadow: 0 10px 24px rgb(0 0 0 / 25%); animation: wr-up 0.35s ease both; }
+.wr-q-next span { font-size: 22px; line-height: 0; }
+.wr-q-next:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* ---------- Tap your teammates ---------- */
 .wr-crew { gap: 8px; max-width: 900px; }

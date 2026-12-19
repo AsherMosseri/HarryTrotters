@@ -558,7 +558,7 @@ function Build({ s, fx, calm, play, music, onWait, out }) {
 function Trivia({ s, fx, play, onWait, out }) {
   const qs = s.questions;
   const [qi, setQi] = useState(out ? qs.length : 0);
-  const [picked, setPicked] = useState(null); // a choice, or '' when time ran out
+  const [picked, setPicked] = useState(null); // the choice you tapped
   const [score, setScore] = useState(0);
   const [hint, setHint] = useState(false);
   const r = useReveal(onWait, { out, hintAt: 999999, autoAt: 90000 });
@@ -575,25 +575,22 @@ function Trivia({ s, fx, play, onWait, out }) {
       }
       return undefined;
     }
+    // No clock: take your time. A hint if you haven't picked yet.
     if (picked == null) {
       const h = setTimeout(() => setHint(true), 4500);
-      const a = setTimeout(() => {
-        setPicked('');
-        play('wrong');
-      }, 11000);
-      return () => {
-        clearTimeout(h);
-        clearTimeout(a);
-      };
+      return () => clearTimeout(h);
     }
-    const t = setTimeout(() => {
-      setPicked(null);
-      setHint(false);
-      setQi((i) => i + 1);
-    }, 1900);
-    return () => clearTimeout(t);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qi, picked, out]);
+  // The next question comes when you ask for it (time to read the answer).
+  const onward = (e) => {
+    e.stopPropagation();
+    play('tick');
+    setPicked(null);
+    setHint(false);
+    setQi((i) => i + 1);
+  };
   const choose = (c, e) => {
     e.stopPropagation();
     if (picked != null) return;
@@ -645,8 +642,13 @@ function Trivia({ s, fx, play, onWait, out }) {
           ))}
         </div>
         <p className="wr-q-say" aria-live="polite">
-          {picked == null ? '' : picked === q.answer ? `Yes! ${q.say}` : picked === '' ? `Time’s up! It was ${q.answer}. ${q.say}` : `So close! It was ${q.answer}. ${q.say}`}
+          {picked == null ? '' : picked === q.answer ? `Yes! ${q.say}` : `So close! It was ${q.answer}. ${q.say}`}
         </p>
+        {picked != null && (
+          <button type="button" className="wr-q-next" onClick={onward}>
+            {qi + 1 < qs.length ? 'Next question' : 'See your score'} <span aria-hidden="true">›</span>
+          </button>
+        )}
       </div>
       {picked == null && <Hint on={hint}>Tap an answer</Hint>}
     </div>

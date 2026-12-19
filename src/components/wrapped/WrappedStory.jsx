@@ -24,15 +24,14 @@ import { canvasBlob, drawWrappedImage, saveImage } from './wrappedImage.js';
 import './wrapped.css';
 import './wrappedPlay.css';
 
-// How long each kind stays before moving on by itself (ms), counted from
-// when its reveal is done (an interactive slide waits for that first).
-const STAY = { intro: 6500, count: 6500, heat: 6500, donut: 6500, bars: 6500, title: 7500, scoreboard: 6500, pet: 6500, emoji: 6500, drive: 4500, build: 5500, trivia: 4500, crew: 6500, mosaic: 9000 };
-const stayOf = (s) => STAY[s.kind] || 6000;
+// Nothing moves on by itself: each slide stays until you go on (Next, a tap
+// on the right, a swipe or the arrow keys). An interactive slide shows Skip
+// a few seconds in until you've done its thing, then Next.
+const SKIP_AFTER = 4000;
 const ALL = { ...SLIDES, ...TEAM_SLIDES };
 // The music for each part of the story (music.js), and the team part's build-up.
 const PART = { intro: 'intro', lab: 'lab', work: 'work', comp: 'comp', fun: 'fun', team: 'team', end: 'end' };
 const ENERGY = { drive: 1, build: 2, trivia: 1, crew: 2, mosaic: 2 };
-const TEAM_KINDS = new Set(Object.keys(TEAM_SLIDES));
 const noop = () => {};
 // The edges of the screen always move the story, even over a slide's own
 // interactive parts (draggable things never do).
@@ -123,9 +122,14 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   // The Next button shows a moment after a slide comes in (so a quick second
   // tap can't skip a slide before it starts waiting for you).
   const [nextAt, setNextAt] = useState(-1);
+  const [skipAt, setSkipAt] = useState(-1);
   useEffect(() => {
     const t = setTimeout(() => setNextAt(at), 700);
-    return () => clearTimeout(t);
+    const k = setTimeout(() => setSkipAt(at), SKIP_AFTER);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(k);
+    };
   }, [at]);
   // The slide going out stays under the new one while it comes in.
   useEffect(() => {
@@ -222,7 +226,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
             setLap((l) => l + 1);
           }} />
         ) : K ? (
-          <K s={slide} me={me} team={team} win={win} name={name} fx={out ? null : fx} calm={calm} play={out ? noop : play} music={music} out={out} onDone={out ? noop : next} onWait={out ? undefined : onWait} />
+          <K s={slide} me={me} team={team} win={win} name={name} fx={out ? null : fx} calm={calm} play={out ? noop : play} music={music} out={out} onWait={out ? undefined : onWait} />
         ) : null}
       </section>
     );
@@ -248,9 +252,9 @@ export default function WrappedStory({ data, name, preview = false, places = [],
           {prev && prev.i !== at && slides[prev.i] && render(slides[prev.i], prev.i, true)}
           {Slide || s.kind === 'summary' ? render(s, at, false) : null}
         </div>
-        {TEAM_KINDS.has(s.kind) && nextAt === at && !waiting && !held && (
-          <button type="button" className="wr-next" onClick={next}>
-            Next <span aria-hidden="true">›</span>
+        {!last && s.kind !== 'intro' && !held && (waiting ? skipAt === at : nextAt === at) && (
+          <button type="button" className={`wr-next${waiting ? ' skip' : ''}`} onClick={next}>
+            {waiting ? 'Skip' : 'Next'} <span aria-hidden="true">›</span>
           </button>
         )}
         <canvas ref={canvasRef} className="wr-fx" aria-hidden="true" />
@@ -258,10 +262,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
           <div className="wr-progress" aria-hidden="true">
             {slides.map((x, i) => (
               <span key={x.id} className={`wr-seg-bar${i < at ? ' done' : ''}${i === at ? ' now' : ''}`}>
-                {i === at && !last && (
-                  <i key={`${at}-${lap}`} style={{ '--dur': `${stayOf(x)}ms` }} onAnimationEnd={() => !waiting && next()} />
-                )}
-                {i === at && last && <i className="full" />}
+                {i === at && <i className="full" />}
               </span>
             ))}
           </div>

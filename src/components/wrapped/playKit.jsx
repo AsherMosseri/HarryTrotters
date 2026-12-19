@@ -1,10 +1,10 @@
 // Season Wrapped's hands-on bits, shared by every interactive slide
 // (slides.jsx, teamSlides.jsx):
-//   useReveal(onWait, { out, hintAt, autoAt, auto })
+//   useReveal(onWait, { out, hintAt })
 //       the slide's reveal: the story waits (onWait(true)) until it's done;
-//       a hint shows after hintAt ms without a touch, and after autoAt ms the
-//       slide finishes by itself (auto(), or straight to done). touch() says
-//       the person is busy (the clocks start over). The slide going out
+//       a hint shows after hintAt ms without a touch (it never finishes by
+//       itself; Skip is there instead). touch() says the person is busy (the
+//       hint clock starts over). The slide going out
 //       (out) is shown done, with no clocks.
 //   <Hint on>…</Hint>   the "what to do" line (it wiggles once the hint is due)
 //   drag(e, { move, up })  follow one finger (pointer capture) until it lifts:
@@ -20,15 +20,14 @@ export function useLatest(v) {
   return r;
 }
 
-export function useReveal(onWait, { out = false, hintAt = 2600, autoAt = 6500, auto } = {}) {
+// (autoAt and auto are no longer used: nothing finishes by itself.)
+export function useReveal(onWait, { out = false, hintAt = 2600 } = {}) {
   const [done, setDone] = useState(out);
   const [hint, setHint] = useState(false);
   const [poke, setPoke] = useState(0);
   const doneRef = useRef(out);
-  const autoRef = useLatest(auto);
   const waitRef = useLatest(onWait);
   const last = useRef(0);
-  const started = useRef(false);
   useEffect(() => {
     if (out) return undefined;
     if (!doneRef.current) waitRef.current?.(true);
@@ -44,18 +43,8 @@ export function useReveal(onWait, { out = false, hintAt = 2600, autoAt = 6500, a
   useEffect(() => {
     if (done || out) return undefined;
     const h = setTimeout(() => setHint(true), hintAt);
-    const a = setTimeout(() => {
-      if (doneRef.current) return;
-      if (autoRef.current && !started.current) {
-        started.current = true;
-        autoRef.current();
-      } else if (!autoRef.current) finish();
-    }, autoAt);
-    return () => {
-      clearTimeout(h);
-      clearTimeout(a);
-    };
-  }, [poke, done, out, hintAt, autoAt, autoRef, finish]);
+    return () => clearTimeout(h);
+  }, [poke, done, out, hintAt]);
   const touch = useCallback(() => {
     setHint(false);
     const now = Date.now();

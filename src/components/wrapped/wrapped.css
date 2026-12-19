@@ -365,7 +365,6 @@
 
 /* Reduce Motion or Animations off: fades only, nothing moves or bursts. */
 .wr-calm *, .wr-calm *::before, .wr-calm *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition: none !important; }
-.wr-calm .wr-seg-bar i { animation-duration: var(--dur) !important; }
 .wr-calm .wr-in-fade { animation: wr-fade 0.25s ease both !important; }
 .wr-calm .wr-fl { translate: none; }
 .wr-calm .wr-flip-back { display: none; }
