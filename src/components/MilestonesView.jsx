@@ -54,7 +54,7 @@ function OwnerPicker({ roster, value, onChange }) {
 // last milestone's end or the next competition, whichever is later. Every
 // competition day in that span gets a flag; each competition's first day a
 // dashed line.
-function Timeline({ items, competitions = [], next, onOpen }) {
+function Timeline({ items, competitions = [], next, onOpen, legend = null }) {
   const today = todayISO();
   const starts = items.map((i) => i.m.start).filter(Boolean);
   const ends = items.map((i) => i.m.end).filter(Boolean);
@@ -95,11 +95,15 @@ function Timeline({ items, competitions = [], next, onOpen }) {
 
   return (
     <>
-    {wide && today >= first && today <= last && (
-      <div className="tl-tools">
-        <button type="button" className="btn small-btn" onClick={() => toToday(true)}>
-          Today
-        </button>
+    {/* legend (4.0): the state counts, with Today on the same line instead of on its own. */}
+    {(legend || (wide && today >= first && today <= last)) && (
+      <div className={`tl-tools${legend ? ' with-legend' : ''}`}>
+        {legend}
+        {wide && today >= first && today <= last && (
+          <button type="button" className="btn small-btn" onClick={() => toToday(true)}>
+            Today
+          </button>
+        )}
       </div>
     )}
     <div className="tl-scroll" ref={scroller}>
@@ -462,6 +466,35 @@ export default function MilestonesView({ milestones, competitions = [], next = n
   }, [items]);
   const open = items.find((i) => i.m.id === openId);
   const left = next ? daysUntil(next, compDay || today) : null;
+  // 4.0: the chart is for what's still ahead; done milestones go in a short
+  // list under it, so a chart of only finished ones isn't empty weeks.
+  const four = useV4();
+  const ahead = items.filter((i) => i.state !== 'done');
+  const doneItems = items.filter((i) => i.state === 'done').reverse();
+  const allDone = items.length > 0 && !ahead.length;
+  const strip = (
+    <div className={`status-strip flush${four ? ' ms-legend' : ''}`}>
+      {Object.entries(MILESTONE_STATES).map(([id, s]) =>
+        counts[id] ? (
+          <span key={id} className="status-count" style={{ '--c': s.color }}>
+            <span className="dot" />
+            {s.label}
+            <strong>{counts[id]}</strong>
+          </span>
+        ) : null,
+      )}
+    </div>
+  );
+  const allDoneCard = allDone && (
+    <div className="ms-all-done">
+      <span>
+        <b>Every milestone is done.</b> <span className="muted">{next ? `What’s next before ${next.name}?` : 'What’s next?'}</span>
+      </span>
+      <button className="btn" onClick={() => setCreating(true)}>
+        <PlusIcon /> Plan the next one
+      </button>
+    </div>
+  );
 
   return (
     <main className="content milestones">
@@ -493,31 +526,18 @@ export default function MilestonesView({ milestones, competitions = [], next = n
 
       {suggestion && <SuggestCard key={suggestion.comp.id} s={suggestion} onAdd={onSuggest} onSkip={onSkip} />}
 
-      {items.length > 0 && (
-        <div className="status-strip flush">
-          {Object.entries(MILESTONE_STATES).map(([id, s]) =>
-            counts[id] ? (
-              <span key={id} className="status-count" style={{ '--c': s.color }}>
-                <span className="dot" />
-                {s.label}
-                <strong>{counts[id]}</strong>
-              </span>
-            ) : null,
-          )}
-        </div>
-      )}
-
-      {items.length > 0 && <Timeline items={items} competitions={competitions} next={next} onOpen={setOpenId} />}
-      {items.length > 0 && items.every((i) => i.state === 'done') && (
-        <div className="ms-all-done">
-          <span>
-            <b>Every milestone is done.</b>{' '}
-            <span className="muted">{next ? `What’s next before ${next.name}?` : 'What’s next?'}</span>
-          </span>
-          <button className="btn" onClick={() => setCreating(true)}>
-            <PlusIcon /> Plan the next one
-          </button>
-        </div>
+      {four ? (
+        <>
+          {allDoneCard}
+          {ahead.length > 0 && <Timeline items={ahead} competitions={competitions} next={next} onOpen={setOpenId} legend={strip} />}
+          {doneItems.length > 0 && <DoneList items={doneItems} onOpen={setOpenId} />}
+        </>
+      ) : (
+        <>
+          {items.length > 0 && strip}
+          {items.length > 0 && <Timeline items={items} competitions={competitions} next={next} onOpen={setOpenId} />}
+          {allDoneCard}
+        </>
       )}
       {items.length ? null : (
         <div className="empty-card">
@@ -557,6 +577,39 @@ export default function MilestonesView({ milestones, competitions = [], next = n
         />
       )}
     </main>
+  );
+}
+
+// 4.0: finished milestones, newest first, under the chart. Tap one to open it.
+function DoneList({ items, onOpen }) {
+  return (
+    <section className="ms-done" aria-labelledby="ms-done-head">
+      <h2 className="ms-done-head" id="ms-done-head">
+        Done <span className="muted">{items.length}</span>
+      </h2>
+      <ul className="ms-done-list">
+        {items.map(({ m }) => {
+          const s = m.start || m.end;
+          const e = m.end || s;
+          return (
+            <li key={m.id}>
+              <button type="button" className="ms-done-row" onClick={() => onOpen(m.id)}>
+                <span className="ms-done-check" aria-hidden="true">
+                  <Icon name="check" size={14} />
+                </span>
+                <span className="ms-done-main">
+                  <span className="ms-done-title">{m.title || 'Untitled'}</span>
+                  <span className="muted small">
+                    {s ? (s === e ? shortDate(s) : `${shortDate(s)} – ${shortDate(e)}`) : 'No dates'}
+                  </span>
+                </span>
+                <Icon name="chevron" size={16} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
