@@ -13,6 +13,8 @@ import { spanWords } from '../../functions/shared/autoshift.js';
 
 const firstName = (n) => (n || '').split(' ')[0];
 const slotLabel = Object.fromEntries(SLOTS.map((s) => [s.id, s.label]));
+// "at lunch", "after school", "at lunch and after school".
+const whenWords = (slots) => slots.map((s) => (s === 'lunch' ? 'at lunch' : s === 'after' ? 'after school' : (slotLabel[s] || s).toLowerCase())).join(' and ');
 
 // "11:50–12:35" for a Yes, from the shift times (auto shifts).
 function shiftTimes(slot, grade, times) {
@@ -25,9 +27,9 @@ function shiftTimes(slot, grade, times) {
 // checkin: today's check-in; mine: your answer (or null); usual: your usual
 // for it (shared/checkin.js usualFor, or null); onAnswer(answer) saves it.
 // atLab: you're on a shift and the location check found you there.
-// compact: 4.0's one-glance Today, one line with the one-tap answer
-// ("Lab today? Lunch 12:50–1:35, like usual [Yes, lunch]"), No lab today and
-// Other times under it.
+// compact: 4.0's one-glance Today: "Going to the lab today?", your usual
+// under it ("You usually go at lunch, 12:50–1:35"), and two answers, Yes and
+// No, with your usual one filled in. Other times under them.
 export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab = false, onAnswer, compact = false }) {
   const people = usePeople();
   const open = openSlots(checkin);
@@ -61,7 +63,7 @@ export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab
           <Icon name={yes.length ? 'check' : 'cross'} size={18} />
         </span>
         <span className="nn-done-main">
-          <b>{yes.length ? `In for ${yes.map((s) => slotLabel[s].toLowerCase()).join(' and ')}` : 'No lab today'}</b>
+          <b>{yes.length ? `Going ${whenWords(yes)}` : 'Not going today'}</b>
           <small>
             {atLab
               ? 'Checked in at the lab ✓'
@@ -78,31 +80,43 @@ export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab
 
   const allNo = () => answer(Object.fromEntries(open.map((s) => [s, false])), 'no');
   if (compact && mode !== 'other') {
+    // One question, two answers: Yes and No, side by side. Your usual answer
+    // is the filled button, and the line under the question says what your
+    // usual is (with the times), so "no lab" is never a statement about the
+    // lab, only your answer.
     const usualYes = open.filter((s) => usual?.[s]);
-    const times = usualYes.length === 1 ? ` ${shiftTimes(usualYes[0], grade, autoTimes)}` : '';
+    const times = usualYes.map((s) => shiftTimes(s, grade, autoTimes)).filter(Boolean).join(' and ');
+    const usuallyNo = !!usual && !words;
+    const only = open.length === 1 ? open[0] : null;
+    const note = words ? `You usually go ${whenWords(usualYes)}${times ? `, ${times}` : ''}` : usuallyNo ? 'You usually don’t go' : only ? `${slotLabel[only] || only} today` : 'Lunch or after school';
+    // Yes: your usual times, the one time asked, or pick them.
+    const yesLabel = words ? `Yes, ${words}` : only ? `Yes, ${(slotLabel[only] || only).toLowerCase()}` : 'Yes, pick times';
+    const sayYes = () => (words ? answer(usual, 'yes') : only ? answer({ [only]: true }, 'yes') : otherTimes());
+    const yesBtn = (
+      <button key="yes" type="button" className={`btn nn-ans${words ? ' primary' : ''}`} disabled={!!busy} onClick={sayYes}>
+        {busy === 'yes' ? 'Saving…' : yesLabel}
+      </button>
+    );
+    const noBtn = (
+      <button key="no" type="button" className={`btn nn-ans${words ? '' : ' primary'}`} disabled={!!busy} onClick={allNo}>
+        {busy === 'no' ? 'Saving…' : 'No'}
+      </button>
+    );
     return (
-      <section className="nn-card nn-ask nn-compact" data-tour="checkin-today" aria-label={by ? `Lab check-in from ${by}` : 'Lab check-in'}>
-        <div className="nn-line">
-          <span className="nn-line-text">
-            <b>Lab today?</b>
-            <small>
-              {words ? `${capFirst(words)}${times}, like usual` : 'No lab, like usual'}
-            </small>
-          </span>
-          <button type="button" className="btn primary nn-yes" disabled={!!busy} onClick={() => (words ? answer(usual, 'yes') : allNo())}>
-            {busy === 'yes' || busy === 'no' ? 'Saving…' : words ? `Yes, ${words}` : 'No lab today'}
-          </button>
+      <section className="nn-card nn-ask nn-compact nn-q" data-tour="checkin-today" aria-label={by ? `Lab check-in from ${by}` : 'Lab check-in'}>
+        <div className="nn-q-text">
+          <b>Going to the lab today?</b>
+          <small>{note}</small>
         </div>
-        <div className="nn-links">
-          {words && (
-            <button type="button" className="text-btn nn-link" disabled={!!busy} onClick={allNo}>
-              No lab today
-            </button>
-          )}
-          <button type="button" className="text-btn nn-link" disabled={!!busy} onClick={otherTimes}>
-            {words ? 'Other times' : 'I’m going: pick times'}
-          </button>
+        <div className="nn-q-answers" role="group" aria-label="Your answer">
+          {yesBtn}
+          {noBtn}
         </div>
+        {words && open.length > 1 && (
+          <button type="button" className="text-btn nn-link nn-q-other" disabled={!!busy} onClick={otherTimes}>
+            Other times
+          </button>
+        )}
       </section>
     );
   }

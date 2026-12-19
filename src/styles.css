@@ -781,6 +781,22 @@ button.wish-name:hover { color: var(--accent); }
 .wish-price-row .money-input { flex: 1 1 120px; }
 .wish-photo-row { align-items: center; flex-wrap: wrap; }
 .wish-photo-preview { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+/* 4.0's Add a wish: the name, a row of category chips and the priority; the
+   rest under More details. Labels sit above their fields. */
+.wish-dialog4 { width: min(560px, 100%); }
+.wish-form4 { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.wish-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wish-pick-label { font-size: 13px; font-weight: 650; color: var(--muted); }
+.wish-cat-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.wish-cat-chip { min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.wish-cat-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.wish-prio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wish-prio .plain-seg { min-height: 42px; padding: 0 8px; white-space: nowrap; }
+.wish-more-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; margin: -6px 0; font-size: 14.5px; }
+.wish-more { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wish-more-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 480px) { .wish-more-pair { grid-template-columns: minmax(0, 1fr); } }
+.wish-dialog4 .wish-photo-row { min-height: 44px; }
 .wish-voter-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
 .wish-voter-list li { padding: 9px 2px; border-bottom: 1px solid var(--border); font-weight: 600; }
 .wish-cats-dialog { width: min(560px, 100%); }
@@ -3705,3 +3721,22 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 }
 .ms-all-done > span { flex: 1; min-width: 200px; }
 .ms-all-done .btn { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+/* 4.0: the state counts and Today on one line above the chart. */
+.tl-tools.with-legend { justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.shell .status-strip.flush.ms-legend, .status-strip.flush.ms-legend { padding: 0; flex: 1 1 0; min-width: 0; }
+.tl-tools.with-legend { flex-wrap: nowrap; }
+.tl-tools.with-legend .btn { flex: none; min-height: 44px; }
+@media (max-width: 560px) { .status-strip.ms-legend { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); padding-right: 20px !important; } }
+/* 4.0: done milestones, a short list under the chart. */
+.ms-done { margin-top: 18px; }
+.ms-all-done + .ms-done { margin-top: 18px; }
+.ms-done-head { margin: 0 0 6px; font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.ms-done-head .muted { margin-left: 4px; }
+.ms-done-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius, 14px); background: var(--surface); overflow: hidden; }
+.ms-done-list li + li { border-top: 1px solid var(--border); }
+.ms-done-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ms-done-row:hover { background: var(--surface-2); }
+.ms-done-row > svg { flex: none; color: var(--muted); }
+.ms-done-check { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--st-done) 18%, transparent); color: var(--st-done); }
+.ms-done-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-done-title { font-weight: 650; overflow-wrap: anywhere; }

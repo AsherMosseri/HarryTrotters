@@ -13,10 +13,10 @@
 //   a few school days away. Since 3.3 a pet left with no food and no fun
 //   for a week dies (shared/petdeath.js has that rule).
 //
-// The mascot (the team's robot on Today) runs on the whole team's last seven
-// days: lab hours, tasks finished, lab logs, and teammates on a streak.
+// The mascot (the team's robot on Today) runs on the whole team's last five
+// school days: lab hours, tasks finished, lab logs, and teammates on a streak.
 
-import { teamDay } from './coins.js';
+import { nextMidnight, teamDay, teamMidnight } from './coins.js';
 import { addDay, shiftDays, streaksOf } from './streaks.js';
 import { isSchoolDay } from './school.js';
 import { sameName } from './team.js';
@@ -234,20 +234,46 @@ export function moodLine(name, st) {
   return line || (st.mood === 'happy' ? `${name} is happy${plump}` : `${name} is doing OK${plump}`);
 }
 
-// The mascot: how the team's last seven days went, against weekly goals.
+// The mascot: how the team's last five school days went, against goals for
+// five school days. Only school days count (shared/school.js), so a weekend
+// never drains it: Saturday, Sunday and Monday morning all judge the same 5
+// school days, and anything done on a weekend or a day off still helps. On a
+// break (5+ days in a row without school: Thanksgiving, winter and spring
+// break, summer) the robot is resting: it keeps the charge it had on the last
+// school day, still counts what the team does over the break, and asks for
+// nothing. On a school day it shows the better of this morning's charge and
+// today with the 4 school days before, so a quiet morning doesn't drain it.
+// Goals are for 5 school days; with fewer to look back on (the start of the
+// school year) they shrink to match.
 export const MASCOT_GOALS = { hours: 25, tasks: 6, logs: 10, streaks: 4 };
+export const MASCOT_SCHOOL_DAYS = 5;
+const BREAK_DAYS = 5;
 const WEIGHTS = { hours: 0.35, tasks: 0.25, logs: 0.2, streaks: 0.2 };
 const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : 0);
-export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], now = Date.now() } = {}) {
-  const from = now - 7 * DAY;
-  const fromDay = teamDay(from);
-  // Lab hours: each person's shifts merged (overlaps once), clipped to the window.
+// Whether today is part of a run of BREAK_DAYS or more days without school.
+// A weekend or a long weekend isn't a break.
+export function onSchoolBreak(today) {
+  if (isSchoolDay(today)) return false;
+  let run = 1;
+  for (let d = addDay(today, -1); run < BREAK_DAYS && !isSchoolDay(d); d = addDay(d, -1)) run++;
+  for (let d = addDay(today, 1); run < BREAK_DAYS && !isSchoolDay(d); d = addDay(d, 1)) run++;
+  return run >= BREAK_DAYS;
+}
+// The last n school days before today, newest first (a year back at most).
+function schoolDaysBefore(today, n) {
+  const out = [];
+  for (let d = addDay(today, -1), i = 0; out.length < n && i < 370; d = addDay(d, -1), i++) if (isSchoolDay(d)) out.push(d);
+  return out;
+}
+// Lab hours in [from, to): each person's shifts merged (overlaps once).
+function teamHours(shifts, from, to) {
   const byPerson = new Map();
   for (const s of shifts) {
     if (!s.person || !Number.isFinite(s.start)) continue;
-    const end = s.end ?? now;
-    if (end <= from) continue;
-    byPerson.set(s.person, [...(byPerson.get(s.person) || []), [Math.max(s.start, from), Math.min(end, now)]]);
+    const start = Math.max(s.start, from);
+    const end = Math.min(s.end ?? to, to);
+    if (end <= start) continue;
+    byPerson.set(s.person, [...(byPerson.get(s.person) || []), [start, end]]);
   }
   let ms = 0;
   for (const spans of byPerson.values()) {
@@ -256,23 +282,60 @@ export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], n
     for (const [s, e] of spans.slice(1)) {
       if (s <= ce) ce = Math.max(ce, e);
       else {
-        ms += Math.max(0, ce - cs);
+        ms += ce - cs;
         [cs, ce] = [s, e];
       }
     }
-    ms += Math.max(0, ce - cs);
+    ms += ce - cs;
   }
-  const have = {
-    hours: Math.round((ms / 3600000) * 10) / 10,
-    tasks: tasks.filter((t) => t.status === 'done' && !t.deletedAt && toMs(t.completedAt) >= from).length,
-    logs: logs.filter((l) => (l.day || '') >= fromDay && !l.quick).length,
-    streaks: roster.filter((n) => {
-      const st = streaksOf(n, shifts, now);
-      return st.daily >= 2 || st.weekly >= 3;
-    }).length,
+  return Math.round((ms / 3600000) * 10) / 10;
+}
+export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], now = Date.now() } = {}) {
+  const today = teamDay(now);
+  const school = isSchoolDay(today);
+  const back = schoolDaysBefore(today, MASCOT_SCHOOL_DAYS);
+  const onBreak = onSchoolBreak(today);
+  // How a stretch of time went. days: the school days in it (goals scale to
+  // them). streakAt: when to check streaks (anyone on one at any of them).
+  const measure = (from, to, days, streakAt) => {
+    const fromDay = teamDay(from);
+    const scale = days ? days / MASCOT_SCHOOL_DAYS : 1;
+    const have = {
+      hours: teamHours(shifts, from, to),
+      tasks: tasks.filter((t) => t.status === 'done' && !t.deletedAt && toMs(t.completedAt) >= from && toMs(t.completedAt) < to).length,
+      logs: logs.filter((l) => (l.day || '') >= fromDay && (l.day || '') <= teamDay(to - 1) && !l.quick).length,
+      streaks: roster.filter((n) =>
+        streakAt.some((t) => {
+          const st = streaksOf(n, shifts, t);
+          return st.daily >= 2 || st.weekly >= 3;
+        }),
+      ).length,
+    };
+    const goalOf = (k) => Math.max(1, Math.round(MASCOT_GOALS[k] * scale));
+    const parts = Object.keys(MASCOT_GOALS).map((k) => ({ key: k, have: have[k], goal: goalOf(k), pct: Math.min(1, have[k] / goalOf(k)) }));
+    const energy = Math.round(100 * parts.reduce((t, p) => t + p.pct * WEIGHTS[p.key], 0));
+    return { energy, parts, days };
   };
-  const parts = Object.keys(MASCOT_GOALS).map((k) => ({ key: k, have: have[k], goal: MASCOT_GOALS[k], pct: Math.min(1, have[k] / MASCOT_GOALS[k]) }));
-  const energy = Math.round(100 * parts.reduce((t, p) => t + p.pct * WEIGHTS[p.key], 0));
+  const startOf = (list) => teamMidnight(list[list.length - 1]);
+  const lastSchoolEnd = back.length ? [nextMidnight(back[0]) - 1] : [];
+  let best;
+  if (!back.length && !school) {
+    // Nothing to look back on (before the school year): the last 7 days.
+    best = measure(now - 7 * DAY, now, 0, [now]);
+  } else if (!school) {
+    // A weekend, a day off or a break: the last 5 school days, plus anything
+    // done since. Streaks as of the last school day still count, so a week
+    // off doesn't break anyone's weekly streak here.
+    best = measure(startOf(back), now, back.length, [now, ...lastSchoolEnd]);
+  } else {
+    // A school day: the better of the 5 school days before today (how it
+    // stood this morning) and today with the 4 before it (today so far).
+    const recent = [today, ...back.slice(0, MASCOT_SCHOOL_DAYS - 1)];
+    const withToday = measure(startOf(recent), now, recent.length, [now]);
+    const before = back.length ? measure(startOf(back), teamMidnight(today), back.length, lastSchoolEnd) : null;
+    best = before && before.energy > withToday.energy ? before : withToday;
+  }
+  const { energy, parts } = best;
   const mood = energy >= 70 ? 'happy' : energy >= 35 ? 'ok' : 'sad';
   // What would cheer it up most: the biggest gaps first.
   const tip = (p) => {
@@ -282,12 +345,15 @@ export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], n
     if (p.key === 'logs') return `${n} more lab ${n === 1 ? 'log' : 'logs'}`;
     return `${n} more ${n === 1 ? 'teammate' : 'teammates'} on a streak`;
   };
-  const tips = parts
-    .filter((p) => p.pct < 1)
-    .sort((a, b) => (1 - b.pct) * WEIGHTS[b.key] - (1 - a.pct) * WEIGHTS[a.key])
-    .slice(0, 3)
-    .map(tip);
-  return { energy, mood, parts, tips };
+  // Resting over a break: nothing to ask for.
+  const tips = onBreak
+    ? []
+    : parts
+        .filter((p) => p.pct < 1)
+        .sort((a, b) => (1 - b.pct) * WEIGHTS[b.key] - (1 - a.pct) * WEIGHTS[a.key])
+        .slice(0, 3)
+        .map(tip);
+  return { energy, mood, parts, tips, onBreak, schoolDays: best.days };
 }
 
 // ---------------------------------------------------------------------------

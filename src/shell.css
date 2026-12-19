@@ -6979,12 +6979,14 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 
 /* The check-in and the lab log, compact (NeedsNow.jsx). */
 .nn-compact { gap: 8px; padding: 12px 14px; }
-.nn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
-.nn-line-text { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.nn-line-text b { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
-.nn-line-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
-.nn-yes { flex: 0 1 auto; max-width: 100%; min-height: 48px; padding: 0 18px; border-radius: 12px; font-size: 16px; white-space: normal; text-align: center; justify-content: center; }
-.nn-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: -4px 0 -6px; }
+/* The check-in: the question, your usual under it, then Yes and No side by side. */
+.nn-q { gap: 10px; }
+.nn-q-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nn-q-text b { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; }
+.nn-q-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+.nn-q-answers { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+.nn-ans { min-height: 46px; padding: 0 14px; border-radius: 12px; font-size: 15.5px; white-space: normal; text-align: center; justify-content: center; line-height: 1.2; }
+.nn-q-other { align-self: flex-start; margin: -4px 0 -8px; min-height: 44px; }
 .nn-link { min-height: 40px; padding: 0; font-size: 14.5px; }
 .nn-compact .nn-title { font-size: 18px; }
 .nn-compact .nn-tall { min-height: 46px; }
@@ -7039,6 +7041,39 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-checkin .nn-done-main small { font-size: 13px; }
 .t4-checkin .nn-done-icon { width: 30px; height: 30px; }
 .t4-checkin .nn-done-main b { font-size: 15.5px; }
+
+/* The team robot (TeamRobot.jsx): the robot itself, one line, its battery and
+   the one thing that would help. The numbers fold open under it. */
+.robot-card { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 4px; padding: 12px 14px 4px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.robot-main { display: flex; align-items: center; gap: 12px; }
+.robot-art { flex: none; overflow: visible; }
+.robot-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.robot-text b { font-size: 15.5px; font-weight: 750; }
+.robot-fact { font-size: 14px; color: color-mix(in srgb, var(--text) 82%, var(--muted)); }
+.robot-battery { position: relative; display: block; height: 6px; margin: 3px 0 2px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.robot-battery > span { position: absolute; inset: 0; transform-origin: left center; border-radius: inherit; background: #f59e0b; }
+.robot-card.r-happy .robot-battery > span { background: var(--st-done); }
+.robot-card.r-sad .robot-battery > span { background: var(--danger); }
+.robot-card.r-rest .robot-battery > span { background: #60a5fa; }
+.robot-hint { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.robot-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; font-size: 13.5px; }
+.robot-details { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 12px; }
+.robot-line { margin: 0; font-size: 14px; font-weight: 600; }
+.robot-parts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 2px 16px; font-size: 13px; }
+.robot-parts li { display: flex; justify-content: space-between; gap: 6px; color: var(--muted); white-space: nowrap; }
+.robot-parts li.done { color: var(--st-done); }
+.robot-of { color: var(--muted); font-weight: 500; }
+.robot-note { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.robot-tips { margin: 0; padding-left: 18px; font-size: 13.5px; }
+/* A little life when motion is on: it bobs when happy, breathes when OK,
+   the antenna light blinks; asleep, its z's drift. Nothing moves otherwise. */
+:root[data-anim~='move'] .robot-art.r-happy .robot-body, :root[data-anim~='move'] .robot-art.r-happy .robot-arms { animation: robot-bob 1.8s ease-in-out infinite; }
+:root[data-anim~='move'] .robot-art.r-ok .robot-body { animation: robot-bob 3.2s ease-in-out infinite; }
+:root[data-anim~='move'] .robot-art .robot-light { animation: robot-blink 2.4s ease-in-out infinite; }
+:root[data-anim~='move'] .robot-art .robot-z { animation: robot-z 3s ease-in-out infinite; }
+@keyframes robot-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes robot-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes robot-z { 0%, 100% { opacity: 0.35; transform: translateY(1px); } 50% { opacity: 1; transform: translateY(-2px); } }
 
 /* ==========================================================================
    Shared helpers (UI fixes, 4.0 audit)

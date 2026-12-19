@@ -10,7 +10,7 @@ import { mascotState } from '../../../functions/shared/pets.js';
 import { readiness } from '../../readiness.js';
 import { useMarket } from '../../market.js';
 import { LabLogContext } from '../LabLog.jsx';
-import { MascotCard } from '../Pet.jsx';
+import { TeamRobotCard } from '../TeamRobot.jsx';
 import { ShoutOuts } from '../Market.jsx';
 import { ParkCardToday } from '../PetPark.jsx';
 import { BingoCard, RecapRow } from '../Life.jsx';
@@ -384,9 +384,6 @@ export default function TodayV4({
           <DoneThisWeek tasks={all} onOpen={onOpenTask} bare />
         </FoldRow>
       )}
-      <FoldRow label="Team robot" fact={F.robotFact(mascot)}>
-        <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
-      </FoldRow>
       {api && admin && <RecapRow row api={api} />}
       {noPhoto && <TodayRow label="Add your photo" onClick={onEditProfile} />}
     </ul>
@@ -489,6 +486,8 @@ export default function TodayV4({
             <h2 className="t4-head" id="t4-rest-head">
               Everything else
             </h2>
+            {/* The team robot first, as itself: its face shows how the team's school week went. */}
+            <TeamRobotCard m={mascot} />
             {rows}
           </section>
           {on.includes('checklists') && <PinnedChecklists pinned={pinned} checklists={checklists} matches={matches} settings={settings} api={api} onPage={onPage} />}

@@ -482,15 +482,12 @@ function LogSheet({ log, ctx, onClose, phone }) {
   );
 }
 
-function Filters({ f, setF, roster, people, compact }) {
+// The filters, under the bar: Person, Area and the dates in one row (two on
+// a phone), and Clear once something is set.
+function Filters({ f, setF, roster, people }) {
   const set = (patch) => setF({ ...f, ...patch });
   return (
-    <div className={`llp-filters${compact ? ' compact' : ''}`} role="search" aria-label="Filter logs">
-      <label className="llp-field llp-search">
-        <span className="sr-only">Search notes and tasks</span>
-        <Icon name="search" size={16} />
-        <input type="search" value={f.q} placeholder="Search logs" onChange={(e) => set({ q: e.target.value })} />
-      </label>
+    <div className="llp-filters" role="group" aria-label="Filter logs">
       <label className="llp-field">
         <span>Person</span>
         <select value={f.person} onChange={(e) => set({ person: e.target.value })}>
@@ -503,7 +500,7 @@ function Filters({ f, setF, roster, people, compact }) {
         </select>
       </label>
       <label className="llp-field">
-        <span>Area or subteam</span>
+        <span>Area</span>
         <select value={f.area} onChange={(e) => set({ area: e.target.value })}>
           <option value="">All areas</option>
           {AREAS.map((a) => (
@@ -513,13 +510,11 @@ function Filters({ f, setF, roster, people, compact }) {
           ))}
         </select>
       </label>
-      <div className="llp-dates">
-        <DateField label="From" value={f.from} max={f.to} onChange={(v) => set({ from: v })} />
-        <DateField label="To" value={f.to} min={f.from} onChange={(v) => set({ to: v })} />
-      </div>
+      <DateField label="From" value={f.from} max={f.to} onChange={(v) => set({ from: v })} />
+      <DateField label="To" value={f.to} min={f.from} onChange={(v) => set({ to: v })} />
       {anyFilter(f) && (
         <button type="button" className="btn llp-clear" onClick={() => setF(EMPTY)}>
-          Clear filters
+          Clear
         </button>
       )}
     </div>
@@ -720,10 +715,10 @@ export default function LabLogPage({
 }) {
   const people = usePeople();
   const phone = useMedia('(max-width: 760px)');
-  const wide = useMedia('(min-width: 1000px)');
   const [tab, setTab] = useState('days');
   const [f, setF] = useState(EMPTY);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = ['person', 'area', 'from', 'to'].filter((k) => f[k]).length;
   const [openId, setOpenId] = useState(null);
   const [viewer, setViewer] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -1024,42 +1019,38 @@ export default function LabLogPage({
         </div>
       </section>
 
-      <div className="segmented llp-tabs" role="tablist" aria-label="Lab log">
-        {tabs.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => setTab(id)}>
-            {label}
-            {id === 'blockers' && blockers.length > 0 && <span className="llp-tab-count mono">{blockers.length}</span>}
-            {id === 'team' && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
-          </button>
-        ))}
-      </div>
-
-      {shown !== 'team' && !wide && (
-        <div className="llp-filter-bar">
-          <label className="llp-field llp-search">
-            <span className="sr-only">Search notes and tasks</span>
-            <Icon name="search" size={16} />
-            <input type="search" value={f.q} placeholder="Search logs" onChange={(e) => setF({ ...f, q: e.target.value })} />
-          </label>
-          <button type="button" className={`btn llp-filter-btn${filtersOpen ? ' on' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-            <Icon name="filter" size={16} /> Filters
-            {['person', 'area', 'from', 'to'].filter((k) => f[k]).length > 0 && <span className="llp-tab-count mono">{['person', 'area', 'from', 'to'].filter((k) => f[k]).length}</span>}
-          </button>
+      {/* One row: the tabs, then search and a Filters button (the filters open
+          under it in one line), so the logs get the page's whole width. */}
+      <div className="llp-toolbar">
+        <div className="segmented llp-tabs" role="tablist" aria-label="Lab log">
+          {tabs.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => setTab(id)}>
+              {label}
+              {id === 'blockers' && blockers.length > 0 && <span className="llp-tab-count mono">{blockers.length}</span>}
+              {id === 'team' && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
+            </button>
+          ))}
         </div>
-      )}
-      {shown !== 'team' && !wide && filtersOpen && <Filters f={f} setF={setF} roster={roster} people={people} compact />}
+        {shown !== 'team' && (
+          <div className="llp-filter-bar">
+            <label className="llp-field llp-search">
+              <span className="sr-only">Search notes and tasks</span>
+              <Icon name="search" size={16} />
+              <input type="search" value={f.q} placeholder="Search logs" onChange={(e) => setF({ ...f, q: e.target.value })} />
+            </label>
+            <button type="button" className={`btn llp-filter-btn${filtersOpen ? ' on' : ''}`} aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+              <Icon name="filter" size={16} /> Filters
+              {filterCount > 0 && <span className="llp-tab-count mono">{filterCount}</span>}
+            </button>
+          </div>
+        )}
+      </div>
+      {shown !== 'team' && filtersOpen && <Filters f={f} setF={setF} roster={roster} people={people} />}
       {anyFilter(f) && shown !== 'team' && oldest > (f.from || '') && !done && (
         <p className="muted tiny llp-scope">Showing logs since {dayWords(oldest)}. Older ones load as you scroll.</p>
       )}
 
-      <div className={`llp-layout${wide && shown !== 'team' ? ' wide' : ''}`}>
-        {wide && shown !== 'team' && (
-          <aside className="llp-side">
-            <Filters f={f} setF={setF} roster={roster} people={people} />
-          </aside>
-        )}
-        {list}
-      </div>
+      <div className="llp-layout">{list}</div>
 
       {openLog && <LogSheet key={openLog.id} log={openLog} ctx={ctx} phone={phone} onClose={() => setOpenId(null)} mine={isMineOpen} />}
       {openId && !openLog && (loading || !done) && <p className="sr-only">Loading that log…</p>}
