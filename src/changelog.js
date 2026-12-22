@@ -136,7 +136,7 @@ export const CHANGELOG = [
       { id: 'jackpot', icon: '🎟️', tile: 'Jackpot', view: 'arcade', target: 'jackpot', feature: ['coins', 'jackpot'], title: 'Daily jackpot', text: 'Buy a few tickets a day. At 6 PM one ticket wins the whole pot.' },
       { id: 'board-games', icon: '♟️', tile: 'Board games', pic: true, view: 'arcade', target: 'board-games', title: 'Board games', text: 'Seven new board games. Play Trotbot or a teammate.' },
       { id: 'tournaments', icon: '🏆', tile: 'Tournaments', view: 'arcade', target: 'tournaments', title: 'Tournaments', text: 'Sign up in the Arcade and follow the bracket.' },
-      { id: 'cat-cup', icon: '⚔️', tile: 'Cat Cup', view: 'arcade', target: 'cat-cup', feature: 'petBattles', title: 'The Cat Cup', text: 'A pet battle tournament for cats. The winning cats get XP.' },
+      { id: 'cat-cup', icon: '⚔️', tile: 'Cat Cup', view: 'arcade', target: ['cat-cup', 'tournaments'], feature: 'petBattles', title: 'The Cat Cup', text: 'A pet battle tournament for cats. The winning cats get XP.' },
       { id: 'empire', icon: '🏭', tile: 'Parts Empire', view: 'arcade', target: 'game-empire', title: 'Parts Empire', text: 'Buy lab spaces, collect rent and trade. For 2 to 4 players.' },
       { id: 'judging', icon: '🎤', tile: 'Judging', view: 'judging', target: 'judging-practice', title: 'Judging interview practice', text: 'Practice the judges’ questions on a timer, and rate each answer from 1 to 5.' },
       { id: 'outreach', icon: '🤝', tile: 'Outreach', view: 'outreach', target: ['outreach-totals', 'outreach-log'], title: 'Outreach log', text: 'Log demos and visits with everyone’s hours. The season adds up for the portfolio.' },

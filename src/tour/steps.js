@@ -103,11 +103,11 @@ export function nextStep(count, i, dir, skipped = new Set()) {
   for (let j = i + dir; j >= 0 && j < count; j += dir) if (!skipped.has(j)) return j;
   return -1;
 }
-// The step dots: one per step that hasn't been skipped; which one is on.
-export function dotsFor(count, at, skipped = new Set()) {
-  const shown = [];
-  for (let j = 0; j < count; j++) if (!skipped.has(j)) shown.push(j);
-  return { total: shown.length, at: Math.max(0, shown.indexOf(at)) };
+// The step dots: one per step, which one is on. A step skipped on the way
+// (its element never showed up) keeps its dot and its number, so "N of M"
+// never changes under you mid-tour; the tour just goes past it.
+export function dotsFor(count, at) {
+  return { total: Math.max(0, count), at: Math.max(0, Math.min(count - 1, at)) };
 }
 
 // Where the card goes, next to the target (all in CSS pixels; the screen is
