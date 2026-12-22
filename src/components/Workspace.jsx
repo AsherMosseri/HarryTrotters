@@ -4535,7 +4535,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                                   onAnswer={(a) => api.answerCheckin(todayCheckin.id, a)}
                                 />
                               ) : null,
-                            // Answered: it's a row under Everything else (Change is still there).
+                            // Answered: a small box in Today's side column (Change is still there).
                             checkinAnswered: !!todayCheckin && answeredAll(todayCheckin, answerOf(todayCheckin, actor.name, rename)),
                             lablog:
                               cardOwed.length > 0 && !catchUpMust.length ? (

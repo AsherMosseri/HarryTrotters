@@ -106,7 +106,7 @@ export function robotLine(m) {
   return 'Low battery. It misses the team.';
 }
 
-// The card at the top of Everything else. m: mascotState(...).
+// The team robot box in Today's side column. m: mascotState(...).
 export function TeamRobotCard({ m }) {
   const [open, setOpen] = useState(false);
   const face = m.onBreak ? 'rest' : m.mood;

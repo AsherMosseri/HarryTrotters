@@ -7017,7 +7017,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-approve-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* The rows (TodayRow.jsx). */
-.t4-rest .t4-head { margin-bottom: 2px; }
 .t4-rows { list-style: none; margin: 0; padding: 0; }
 .t4-li { border-bottom: 1px solid var(--border); }
 .t4-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border: 0; background: none; padding: 7px 2px; font: inherit; font-size: 15px; line-height: 1.3; color: inherit; text-align: left; }
@@ -7035,12 +7034,30 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-fold .rd-card > .sec-head h2 { display: none; }
 .t4-fold .tk-week-list { margin: 0; }
 .t4-fold .nn-card { box-shadow: none; }
-/* The check-in once answered: a row (Change still opens the times). */
-.t4-checkin .nn-card { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 4px 2px; }
+/* The check-in once answered: a small box in the side column (Change still opens the times). */
+.t4-checkin .nn-card { padding: 10px 12px; box-shadow: none; }
 .t4-checkin .nn-done { gap: 10px; }
 .t4-checkin .nn-done-main small { font-size: 13px; }
 .t4-checkin .nn-done-icon { width: 30px; height: 30px; }
 .t4-checkin .nn-done-main b { font-size: 15.5px; }
+/* The side column's boxes under the team robot (TodayV4.jsx sideTiles), and
+   the box Done this week or Before the event opens under them. */
+.t4-side-tiles .t4-tile { min-height: 116px; }
+.t4-side-tiles .tt-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.tt-faces { display: flex; align-items: center; }
+.tt-faces > * + * { margin-left: -8px; }
+.tt-faces .avatar { box-shadow: 0 0 0 2px var(--surface); }
+.tt-faces-more { margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.tt-good .tt-art { color: var(--st-done); }
+.tt-warn .tt-art { color: #f0a020; }
+.tt-bad .tt-art { color: var(--danger); }
+.tt-fold.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.t4-box { padding: 4px 14px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.t4-box .today-sec > .sec-head { display: none; }
+.t4-box .rd-card > .sec-head { display: flex; justify-content: flex-end; border: 0; padding: 0; }
+.t4-box .rd-card > .sec-head h2 { display: none; }
+.t4-box .tk-week-list { margin: 0; }
+.t4-box .nn-card { box-shadow: none; }
 
 /* The team robot (TeamRobot.jsx): the robot itself, one line, its battery and
    the one thing that would help. The numbers fold open under it. */

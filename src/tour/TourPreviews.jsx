@@ -18,7 +18,7 @@ const PREVIEWS = {
         <span>days to League Meet 2</span>
       </div>
       <div className="tw-p-card">
-        <span>Lab today?</span>
+        <span>Going to the lab today?</span>
         <i className="tw-p-btn">Yes, lunch</i>
       </div>
       <div className="tw-p-line">
@@ -39,8 +39,8 @@ const PREVIEWS = {
   'checkin-today': () => (
     <div className="tw-p-card tall">
       <span>
-        <b>Lab today?</b>
-        <small className="tw-p-muted">Lunch, like usual</small>
+        <b>Going to the lab today?</b>
+        <small className="tw-p-muted">You usually go at lunch</small>
       </span>
       <i className="tw-p-btn">Yes, lunch</i>
     </div>

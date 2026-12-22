@@ -1,11 +1,11 @@
 // The lab check-in's notification and its one-tap answers (4.0).
 //
 // A new check-in tells everyone (index.js onCheckin). With 4.0 the
-// notification is personal: it says your usual answer ("Lab today? Lunch,
-// like usual?", shared/checkin.js usualAnswer, worked out from your own past
+// notification is personal: it asks "Going to the lab today?" with your usual
+// under it ("You usually go at lunch", shared/checkin.js usualAnswer, from your own past
 // answers on that weekday) and opens Today's check-in card. Where the phone
 // shows buttons on notifications (Android, computers; iPhone doesn't), it
-// has "Yes, lunch" and "No lab today". The service worker (public/sw.js)
+// has "Yes, lunch" and "No". The service worker (public/sw.js)
 // sends a button's tap here, to checkinAct, with a one-time token made for
 // that person and that check-in (no sign-in in a notification). Only a hash
 // of the token is kept (checkinActs/<hash>, server only), and it ends with
@@ -90,7 +90,7 @@ export function checkinFunctions({ db, renamer, v4For = async () => true, clock 
       const answer = actAnswer(c, usual, what, existing);
       if (!answer) return fail('Couldn’t answer from here');
       const words = usualWords(answer);
-      const reply = { ok: true, title: words ? `In for ${words}` : 'No lab today', body: 'Saved. You can change it on Today.' };
+      const reply = { ok: true, title: words ? `Going ${words.replace(/^lunch/, 'at lunch')}` : 'Not going today', body: 'Saved. You can change it on Today.' };
       if (existing && sameAnswer(c, existing, answer)) return { ...reply, same: true };
       tx.update(ref, new FieldPath('answers', person), { ...answer, at: now });
       return reply;

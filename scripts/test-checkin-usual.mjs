@@ -92,13 +92,14 @@ eq(sameAnswer(today, { lunch: true }, { lunch: true, after: false }), false, 'a 
 
 // ---------- the notification ----------
 eq(checkinNote({ id: 'c1', by: 'Asher Mosseri', question: 'Who’s going to the lab today?', four: false, usual }), { title: 'Lab check-in from Asher', body: 'Who’s going to the lab today?', open: 'view:shifts', actions: [] }, 'without 4.0: as before, even with a usual');
-eq(checkinNote({ id: 'c1', by: 'Asher Mosseri', question: '', four: true, usual: null }), { title: 'Lab check-in from Asher', body: 'Are you going to the lab today?', open: 'checkin:c1', actions: [] }, '4.0, no usual: the plain text, opens Today');
+eq(checkinNote({ id: 'c1', by: 'Asher Mosseri', question: '', four: true, usual: null }), { title: 'Going to the lab today?', body: 'From Asher. Tap to answer.', open: 'checkin:c1', actions: [] }, '4.0, no usual: asks what Today asks, opens Today');
 const n4 = checkinNote({ id: 'c1', by: 'Asher Mosseri', four: true, usual: { lunch: true, after: false } });
-eq([n4.title, n4.body, n4.open], ['Lab today? Lunch, like usual?', 'Tap to answer in one tap.', 'checkin:c1'], '4.0 with a usual: says it');
-eq(n4.actions, [{ id: 'yes', title: 'Yes, lunch' }, { id: 'no', title: 'No lab today' }], 'buttons: Yes, lunch and No lab today');
-eq(checkinNote({ id: 'c1', four: true, usual: { lunch: true, after: true } }).title, 'Lab today? Lunch and after school, like usual?', 'both times');
+eq([n4.title, n4.body, n4.open], ['Going to the lab today?', 'You usually go at lunch. Tap to answer.', 'checkin:c1'], '4.0 with a usual: the card’s question, and your usual under it');
+eq(n4.actions, [{ id: 'yes', title: 'Yes, lunch' }, { id: 'no', title: 'No' }], 'buttons: Yes, lunch and No (as on the card)');
+eq(checkinNote({ id: 'c1', four: true, usual: { lunch: true, after: true } }).body, 'You usually go at lunch and after school. Tap to answer.', 'both times');
+eq(checkinNote({ id: 'c1', four: true, usual: { lunch: false, after: true } }).body, 'You usually go after school. Tap to answer.', 'after school only');
 const nNo = checkinNote({ id: 'c1', four: true, usual: { lunch: false, after: false } });
-eq([nNo.title, nNo.actions.map((a) => a.id)], ['Lab today? No lab, like usual?', ['no']], 'usual is No: only the No button');
+eq([nNo.title, nNo.body, nNo.actions.map((a) => a.id)], ['Going to the lab today?', 'You usually don’t go. Tap to answer.', ['no']], 'usual is No: says so, only the No button');
 
 // ---------- auto shift notes ----------
 const MIN = 60000;

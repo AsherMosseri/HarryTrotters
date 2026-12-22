@@ -31,9 +31,10 @@ import NewYearLine from '../winter/NewYear.jsx';
 // countdown band, "Needs you now" (at most 3 big one-tap cards: the lab
 // check-in, the lab log after a shift, an overdue or due-today task with its
 // circle, a mention, team management's approvals or Monday plan) with the
-// quick-add line under them, then everything else as one-line rows that
-// each say one fact and open their page (or fold open in place). A card
-// that doesn't fit in the 3 becomes a row, so nothing is lost. People
+// quick-add line under them, then tiles (boxes): At a glance under the
+// cards, and beside them the team robot and the smaller boxes (at the lab,
+// done this week, the recap, your photo). A card that doesn't fit in the 3
+// becomes a row, so nothing is lost. People
 // without 4.0 get the Today from before (Today.jsx UsualToday).
 
 const first = (name = '') => String(name).split(' ')[0];
@@ -154,6 +155,7 @@ export default function TodayV4({
 }) {
   const lab = useContext(LabLogContext);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(null);
   const market = useMarket();
   const kit = useTaskKit();
   const all = tasks || [];
@@ -286,7 +288,7 @@ export default function TodayV4({
       {list.some((e) => e.row) && <ul className="t4-rows t4-top-rows">{list.filter((e) => e.row).map((e) => e.row)}</ul>}
     </>
   );
-  // One next thing to do (the Before-the-event row stays in Everything else).
+  // One next thing to do (Before the event stays a box in the side column).
   const next = fact
     ? { label: 'Your tasks', fact, onClick: () => onPage('tasks', 'mine') }
     : on.includes('tasks')
@@ -371,23 +373,76 @@ export default function TodayV4({
     city: <ParkCardToday key="city" tile onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />,
   };
 
-  // Everything else: one line each.
-  const rows = (
-    <ul className="t4-rows">
-      {needs?.checkin && needs.checkinAnswered && <li className="t4-li t4-checkin">{needs.checkin}</li>}
-      {caughtUp && readyRow}
-      {ready.show && tasks != null && readyLeft === 0 && <TodayRow label="Before the event" fact="Ready. Nothing left." tone="good" onClick={() => onPage('tasks', 'mine')} />}
-      {/* Only when someone else is there (your own shift is in the top bar). */}
-      {on.includes('shifts') && others.length > 0 && <TodayRow label="At the lab" fact={F.labFact(others, !!myShift)} tone="good" onClick={() => onPage('shifts')} />}
-      {on.includes('tasks') && doneList.length > 0 && (
-        <FoldRow label="Done this week" fact={F.doneFact(doneList.length)}>
-          <DoneThisWeek tasks={all} onOpen={onOpenTask} bare />
-        </FoldRow>
-      )}
-      {api && admin && <RecapRow row api={api} />}
-      {noPhoto && <TodayRow label="Add your photo" onClick={onEditProfile} />}
-    </ul>
-  );
+  // The side column's boxes (they were one-line rows under "Everything
+  // else"): the same tiles as At a glance. Done this week and Before the
+  // event open their list in a box under the tiles.
+  const toggleBox = (id) => setSideOpen((o) => (o === id ? null : id));
+  const readyTile = caughtUp && ready.show && tasks != null && readyLeft > 0;
+  const readyTone = ready.due?.overdue || ready.blocked?.length ? 'bad' : 'warn';
+  const sideTiles = [
+    readyTile && (
+      <Tile
+        key="ready"
+        label="Before the event"
+        className={`tt-fold tt-${readyTone}${sideOpen === 'ready' ? ' open' : ''}`}
+        num={readyLeft}
+        unit="left"
+        sub={F.readyFact(ready, on)}
+        ariaLabel={`Before the event: ${F.readyFact(ready, on)}. ${sideOpen === 'ready' ? 'Hide' : 'Show'} the list`}
+        onClick={() => toggleBox('ready')}
+      >
+        <Icon name="flag" size={26} />
+      </Tile>
+    ),
+    ready.show && tasks != null && readyLeft === 0 && (
+      <Tile key="ready" label="Before the event" className="tt-good" sub="Ready. Nothing left." ariaLabel="Before the event: ready, nothing left. Open your tasks" onClick={() => onPage('tasks', 'mine')}>
+        <Icon name="check" size={28} />
+      </Tile>
+    ),
+    // Only when someone else is there (your own shift is in the top bar).
+    on.includes('shifts') && others.length > 0 && (
+      <Tile key="lab" label="At the lab" className="tt-lab" sub={F.labFact(others, !!myShift)} ariaLabel={`At the lab: ${F.labFact(others, !!myShift)}. Open Shifts`} onClick={() => onPage('shifts')}>
+        <span className="tt-faces">
+          {atLab
+            .filter((s) => s.person !== actor.name)
+            .slice(0, 4)
+            .map((s) => (
+              <Avatar key={s.person} name={s.person} size={34} />
+            ))}
+          {others.length > 4 && <span className="tt-faces-more">+{others.length - 4}</span>}
+        </span>
+      </Tile>
+    ),
+    on.includes('tasks') && doneList.length > 0 && (
+      <Tile
+        key="done"
+        label="Done this week"
+        className={`tt-fold${sideOpen === 'done' ? ' open' : ''}`}
+        num={doneList.length}
+        sub={doneList.length === 1 ? 'task finished' : 'tasks finished'}
+        ariaLabel={`Done this week: ${F.doneFact(doneList.length)}. ${sideOpen === 'done' ? 'Hide' : 'Show'} the list`}
+        onClick={() => toggleBox('done')}
+      >
+        <Icon name="check" size={26} />
+      </Tile>
+    ),
+    api && admin && <RecapRow key="recap" tile api={api} />,
+    noPhoto && (
+      <Tile key="photo" label="Your photo" className="tt-photo" sub="Add your photo" ariaLabel="Add your photo" onClick={onEditProfile}>
+        <Icon name="camera" size={28} />
+      </Tile>
+    ),
+  ].filter(Boolean);
+  const sideBox =
+    sideOpen === 'ready' && readyTile ? (
+      <section className="t4-box" aria-label="Before the event">
+        <Readiness r={ready} on={on} eventDate={competition.start} isManager={admin} api={api} onShowTasks={onShowTasks} onShowParts={onShowParts} onPage={onPage} onOpenTask={onOpenTask} />
+      </section>
+    ) : sideOpen === 'done' && on.includes('tasks') && doneList.length > 0 ? (
+      <section className="t4-box" aria-label="Done this week">
+        <DoneThisWeek tasks={all} onOpen={onOpenTask} bare />
+      </section>
+    ) : null;
 
   // Winter (4.0, src/winter.js): the look's scene fills the top of the band
   // (sky, hills and its centerpiece), with snow falling in it on Medium and
@@ -482,14 +537,16 @@ export default function TodayV4({
         </div>
         <div className="today-col t4-col side">
           {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Leonard fri”" />}
-          <section className="t4-rest" aria-labelledby="t4-rest-head">
-            <h2 className="t4-head" id="t4-rest-head">
-              Everything else
-            </h2>
-            {/* The team robot first, as itself: its face shows how the team's school week went. */}
-            <TeamRobotCard m={mascot} />
-            {rows}
-          </section>
+          {/* The check-in once answered: its own small box (Change still opens the times). */}
+          {needs?.checkin && needs.checkinAnswered && <div className="t4-checkin">{needs.checkin}</div>}
+          {/* The team robot, as itself: its face shows how the team's school week went. */}
+          <TeamRobotCard m={mascot} />
+          {sideTiles.length > 0 && (
+            <section className="t4-tiles-wrap t4-side-tiles" aria-label="More at a glance">
+              <div className="t4-tiles">{sideTiles}</div>
+            </section>
+          )}
+          {sideBox}
           {on.includes('checklists') && <PinnedChecklists pinned={pinned} checklists={checklists} matches={matches} settings={settings} api={api} onPage={onPage} />}
         </div>
       </div>

@@ -155,9 +155,18 @@ export function RecapBody({ c, onPerson }) {
 
 // Team management on Today: what Sunday's recap will say, and posting it
 // early or skipping the week.
-// row: 4.0's Today, one line ("Recap · Sunday 6 PM in #general").
-export function RecapRow({ api, row = false }) {
+// row: one line ("Recap · Sunday 6 PM in #general"). tile: 4.0's Today, a box.
+export function RecapRow({ api, row = false, tile = false }) {
   const [open, setOpen] = useState(false);
+  if (tile)
+    return (
+      <>
+        <Tile label="Weekly recap" className="tt-recap" sub="Sunday 6 PM in #general" ariaLabel="Weekly recap: Sunday 6 PM in #general. Preview it" onClick={() => setOpen(true)}>
+          <Icon name="news" size={28} />
+        </Tile>
+        {open && <RecapDialog api={api} onClose={() => setOpen(false)} />}
+      </>
+    );
   if (row)
     return (
       <>

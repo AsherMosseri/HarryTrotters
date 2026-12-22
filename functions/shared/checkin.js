@@ -205,24 +205,25 @@ export function actAnswer(c, usual, act, existing = null) {
 }
 
 // The notification for a new check-in. Without 4.0 it's as before (opens
-// Shifts). With it, it says your usual and opens Today's card; where the
-// phone shows buttons on notifications, Yes (your usual) and No lab today
-// answer right there (through the checkinAct function).
+// Shifts). With it, it asks what Today's card asks ("Going to the lab
+// today?"), says your usual under it ("You usually go at lunch") and opens
+// the card; where the phone shows buttons on notifications, Yes (your
+// usual) and No answer right there (through the checkinAct function).
+export const CHECKIN_ASK = 'Going to the lab today?';
 export function checkinNote({ id, by, question, usual = null, four = false }) {
   const from = (by || 'Someone').split(' ')[0];
-  const plain = { title: `Lab check-in from ${from}`, body: question || 'Are you going to the lab today?' };
-  if (!four) return { ...plain, open: 'view:shifts', actions: [] };
+  if (!four) return { title: `Lab check-in from ${from}`, body: question || 'Are you going to the lab today?', open: 'view:shifts', actions: [] };
   const open = `checkin:${id}`;
-  if (!usual) return { ...plain, open, actions: [] };
+  if (!usual) return { title: CHECKIN_ASK, body: `From ${from}. Tap to answer.`, open, actions: [] };
   const words = usualWords(usual);
-  if (!words) return { title: 'Lab today? No lab, like usual?', body: 'Tap to answer in one tap.', open, actions: [{ id: 'no', title: 'No lab today' }] };
+  if (!words) return { title: CHECKIN_ASK, body: 'You usually don’t go. Tap to answer.', open, actions: [{ id: 'no', title: 'No' }] };
   return {
-    title: `Lab today? ${capFirst(words)}, like usual?`,
-    body: 'Tap to answer in one tap.',
+    title: CHECKIN_ASK,
+    body: `You usually go ${words.replace(/^lunch/, 'at lunch')}. Tap to answer.`,
     open,
     actions: [
       { id: 'yes', title: `Yes, ${words}` },
-      { id: 'no', title: 'No lab today' },
+      { id: 'no', title: 'No' },
     ],
   };
 }
