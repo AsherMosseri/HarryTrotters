@@ -503,7 +503,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
             </>
           )}
           {error && <p className="form-error">{error}</p>}
-          <div className="row gap end">
+          <div className="row gap end wish-save-bar">
             {wish.id && canEditWish(wish, actor) && (
               <button
                 type="button"

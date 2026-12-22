@@ -123,8 +123,9 @@ export function CheckinTodayCard({ checkin, mine, usual, grade, autoTimes, atLab
 
   return (
     <section className={`nn-card nn-ask${compact ? ' nn-compact' : ''}`} data-tour="checkin-today" aria-label="Lab check-in">
-      <p className="nn-kicker">Lab check-in · from {by || 'team management'}</p>
-      <h2 className="nn-title">{checkin.question || 'Going to the lab today?'}</h2>
+      {/* 4.0 (compact): Other times and Change keep the same question as the card. */}
+      {!compact && <p className="nn-kicker">Lab check-in · from {by || 'team management'}</p>}
+      <h2 className="nn-title">{compact ? 'Going to the lab today?' : checkin.question || 'Going to the lab today?'}</h2>
       {mode === 'other' ? (
         <div className="nn-other">
           <div className="nn-times" role="group" aria-label="Times">

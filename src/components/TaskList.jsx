@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { STATUSES } from '../config.js';
-import { dueInfo } from '../util.js';
+import { dueInfo, useMedia } from '../util.js';
 import { Avatar, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { andList, doneBy, dueChoices, mineGroups, parseQuickAdd, planLines, shortNames, teamGroups, undoDone } from '../../functions/shared/tasks.js';
@@ -208,7 +208,10 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false, group = '
 // when); tapping a chip fixes it. Add saves it; More details opens the full
 // form with all of it filled in. compact: Today's smaller version.
 // bar: 4.0 Tasks' bar stuck above the bottom nav, with More options (the full form) always there.
+// A phone's narrow box cuts the long hint off ("…@Le"): a shorter one there.
+const QA_SHORT = 'Add “Fix intake @Sam fri”';
 export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Leonard fri”', tour = false, bar = false }) {
+  const narrow = useMedia('(max-width: 480px)');
   const kit = useTaskKit();
   const people = usePeople();
   const [text, setText] = useState('');
@@ -280,7 +283,7 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
             setText(e.target.value);
             if (!e.target.value) setFix({});
           }}
-          placeholder={placeholder}
+          placeholder={narrow ? QA_SHORT : placeholder}
           aria-label="Quick add a task"
           enterKeyHint="done"
           autoCapitalize="sentences"
