@@ -66,6 +66,7 @@ export const CHANGELOG = [
       'Today shows tiles for your goals, your pet, team hours, robot batteries, Bingo and Pet City, each one tap away. When nothing needs you, it says All caught up, with your pet.',
       'The team robot is on Today: a little robot whose face shows how it’s doing, with one tip to cheer it up. Only school days count, so weekends and breaks don’t drain it, and over a break it rests and keeps its charge.',
       'Beside Needs you now, Today is all boxes: the team robot, then who’s at the lab, what got done this week (tap it for the list) and Add your photo, each in its own box like the rest of Today.',
+      'Kudos: tap a teammate, tap Kudos and write one line about what they did. They get a notification, and it stays on their profile for the team to see. One per teammate a day, and no coins attached. Whoever gave it, or team management, can take it back.',
       'Tasks has one row of tabs (Mine, Team, Board, Milestones) with search behind the magnifier. Quick add sits at the bottom, and More options opens the full form.',
       'Your coins show on Today, Market and You, so the other screens have room for their titles.',
       'Shifts has one card for your shift: start it, end it or fix when it started, all in one place. The lab check-in is one line (tap it to see who’s going), then your week, streak and season rank, who’s at the lab, what’s up next, and Hours and the log in one spot.',
