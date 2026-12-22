@@ -32,7 +32,7 @@ function CorsHelp() {
         the ftc-32313-tasks project, tap the Cloud Shell button (top right, the &gt;_ icon), then paste these two lines:
       </p>
       <pre className="code">
-        {`echo '[{"origin":["https://ashermosseri.github.io"],"method":["GET"],"maxAgeSeconds":3600}]' > cors.json
+        {`echo '[{"origin":["https://ashermosseri.github.io","https://harrytrotters.vercel.app"],"method":["GET"],"maxAgeSeconds":3600}]' > cors.json
 gcloud storage buckets update gs://ftc-32313-tasks.firebasestorage.app --cors-file=cors.json`}
       </pre>
       <p className="muted small">Then reload this page.</p>

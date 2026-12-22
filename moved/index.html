@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#14284b" />
+    <title>Harry Trotters moved</title>
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <!--
+      The old address (ashermosseri.github.io/HarryTrotters/) after the move.
+      deploy.yml publishes this page there instead of the app once MOVED is
+      'yes', with offline.json switched off (so the old offline copy clears
+      itself) and a version.json that makes open pages reload into this page.
+      In a browser tab it sends people on by itself, keeping where they were
+      going (?open=…, the /next/ copy). In the Home Screen app it doesn't (the
+      new address would open in a Safari view inside the old app): it says how
+      to add the new one instead.
+    -->
+    <style>
+      :root {
+        --bg: #f5f6fa;
+        --card: #ffffff;
+        --text: #14284b;
+        --muted: #55607a;
+        --accent: #2f6bff;
+        --accent-text: #ffffff;
+        --line: #dfe3ee;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1424;
+          --card: #17203a;
+          --text: #eef1f8;
+          --muted: #a7b0c8;
+          --accent: #6f9bff;
+          --accent-text: #0d1424;
+          --line: #2a3556;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+        background: var(--bg);
+        color: var(--text);
+        font: 17px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 440px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 28px 22px;
+        text-align: center;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+      }
+      h1 {
+        font-size: 24px;
+        margin: 14px 0 6px;
+      }
+      p {
+        margin: 8px 0;
+        color: var(--muted);
+      }
+      .addr {
+        color: var(--text);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .go {
+        display: block;
+        margin: 20px 0 6px;
+        padding: 14px 18px;
+        min-height: 48px;
+        border-radius: 14px;
+        background: var(--accent);
+        color: var(--accent-text);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      ol {
+        text-align: left;
+        margin: 14px 0 0;
+        padding-left: 22px;
+        color: var(--muted);
+      }
+      li {
+        margin: 6px 0;
+      }
+      .small {
+        font-size: 15px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="icon-192.png" alt="" />
+      <h1>The team app moved</h1>
+      <p>Harry Trotters is now at <span class="addr">harrytrotters.vercel.app</span></p>
+      <a class="go" id="go" href="https://harrytrotters.vercel.app/">Open the new address</a>
+      <p class="small" id="auto" hidden>Taking you there…</p>
+
+      <div id="home" hidden>
+        <p>You're using the app from your Home Screen. Add the new one:</p>
+        <ol class="small">
+          <li>Tap <b>Open the new address</b> above, or type <span class="addr">harrytrotters.vercel.app</span> in Safari.</li>
+          <li>Tap the Share button, then <b>Add to Home Screen</b>.</li>
+          <li>Open the new icon and sign in.</li>
+          <li>Delete this old icon (press and hold it, then <b>Remove App</b>).</li>
+        </ol>
+      </div>
+      <p class="small">On the new address you sign in once more and turn notifications back on. Your tasks, coins and pet are all there.</p>
+    </main>
+    <script>
+      (function () {
+        var NEW = 'https://harrytrotters.vercel.app';
+        // /HarryTrotters/next/?open=… becomes /next/?open=… on the new address.
+        var path = location.pathname.replace(/^\/HarryTrotters(?=\/|$)/i, '').replace(/index\.html$/, '') || '/';
+        // Any other old link (this page is also the 404 page): the app's start.
+        if (!/^\/(next\/)?$/.test(path)) path = '/';
+        var q = new URLSearchParams(location.search);
+        q.delete('v'); // the old app's update cache-buster
+        var qs = q.toString();
+        var target = NEW + path + (qs ? '?' + qs : '') + location.hash;
+        var go = document.getElementById('go');
+        go.href = target;
+        var standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+        if (standalone) {
+          document.getElementById('home').hidden = false;
+          // Leave the Home Screen app's window for Safari, where Add to Home Screen is.
+          go.target = '_blank';
+          go.rel = 'noopener';
+        } else {
+          document.getElementById('auto').hidden = false;
+          setTimeout(function () {
+            location.replace(target);
+          }, 2500);
+        }
+      })();
+    </script>
+  </body>
+</html>

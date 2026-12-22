@@ -42,6 +42,17 @@ on:
 permissions:
   contents: read
 
+# The move to the new address. Every deploy publishes the same build to both
+# addresses: the old one (GitHub Pages, ashermosseri.github.io/HarryTrotters/)
+# and the new one (Vercel, harrytrotters.vercel.app; the deploy job's last
+# steps, once the VERCEL_TOKEN secret is set). MOVED: 'yes' (launch day) turns
+# the old address into the "We moved" page (moved/index.html,
+# scripts/moved-site.mjs) and makes the new address required: a failed Vercel
+# publish fails the deploy. Until then the new address is for testing, and
+# it failing never stops the old one from shipping.
+env:
+  MOVED: 'no'
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -275,10 +286,21 @@ jobs:
           npm ci
           GITHUB_SHA=$(git rev-parse HEAD) VITE_NEXT=1 npm run build
           cp -r dist "$GITHUB_WORKSPACE/dist/next"
+      # The build as it is, for the new address (the deploy job publishes it to Vercel).
+      - if: steps.newest.outputs.ship == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: dist
+          retention-days: 1
+      # After the move the old address only says where the app went.
+      - name: The "We moved" page for the old address
+        if: steps.newest.outputs.ship == 'true' && env.MOVED == 'yes'
+        run: node scripts/moved-site.mjs dist pages
       - if: steps.newest.outputs.ship == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: ${{ env.MOVED == 'yes' && 'pages' || 'dist' }}
 
   deploy:
     needs: build
@@ -299,6 +321,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
     steps:
       # Runs can finish out of order (one waits for the server, a newer one
       # doesn't): never let an older run overwrite a newer live site.
@@ -312,3 +336,34 @@ jobs:
       - id: deployment
         if: steps.live.outputs.ship == 'true'
         uses: actions/deploy-pages@v5
+      # The new address: the same build on Vercel, in the project
+      # harrytrotters (made on the first run; its address is
+      # harrytrotters.vercel.app when that name was free). Nothing is built
+      # on Vercel: it serves this run's files as they are, so both addresses
+      # always have the same version (version.json "code"). Skipped until the
+      # VERCEL_TOKEN secret is set (a Vercel access token, Account Settings >
+      # Tokens). The token is never printed.
+      - if: steps.live.outputs.ship == 'true' && env.VERCEL_TOKEN != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: site
+          path: site
+      - name: Publish to the new address
+        if: steps.live.outputs.ship == 'true' && env.VERCEL_TOKEN != ''
+        continue-on-error: ${{ env.MOVED != 'yes' }}
+        run: |
+          V="npx -y vercel@68.0.0"
+          # version.json, offline.json and the worker: always fresh (updates, the kill switch).
+          node -e 'const f=["version.json","offline.json","sw.js"];const h=[{key:"Cache-Control",value:"no-store"}];require("fs").writeFileSync("site/vercel.json",JSON.stringify({headers:["","/next"].flatMap(d=>f.map(n=>({source:d+"/"+n,headers:h})))}))'
+          $V project create harrytrotters --token "$VERCEL_TOKEN" > /dev/null 2>&1 || true
+          $V link --yes --project harrytrotters --cwd site --token "$VERCEL_TOKEN" > /dev/null
+          $V deploy --prod --yes --cwd site --token "$VERCEL_TOKEN" > deployed.txt
+          echo "Published: $(tail -1 deployed.txt)"
+          want=$(node -e 'console.log(require("./site/version.json").code)')
+          for i in 1 2 3 4 5 6; do
+            got=$(curl -s "https://harrytrotters.vercel.app/version.json?t=$RANDOM" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s).code)}catch{console.log("")}})')
+            if [ "$got" = "$want" ]; then echo "harrytrotters.vercel.app has this build ($want)."; exit 0; fi
+            sleep 10
+          done
+          echo "harrytrotters.vercel.app doesn't have this build (it has '$got'): the name may belong to someone else, or the address needs a look in Vercel."
+          exit 1

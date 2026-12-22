@@ -55,7 +55,7 @@ quiet gcloud iam service-accounts add-iam-policy-binding "$SA" --role=roles/iam.
   --member="principalSet://iam.googleapis.com/projects/$PN/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"
 
 echo "5/5 Letting the site download Robot tab 3D files…"
-echo '[{"origin":["https://ashermosseri.github.io"],"method":["GET"],"maxAgeSeconds":3600}]' > /tmp/cors.json
+echo '[{"origin":["https://ashermosseri.github.io","https://harrytrotters.vercel.app"],"method":["GET"],"maxAgeSeconds":3600}]' > /tmp/cors.json
 gcloud storage buckets update gs://ftc-32313-tasks.firebasestorage.app --cors-file=/tmp/cors.json --quiet
 
 echo
