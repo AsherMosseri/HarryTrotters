@@ -3402,7 +3402,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const wrappedToast = useCallback((text) => setToast({ text }), []);
   const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: wrappedToast });
-  wrappedShow.current = wrapped.show;
+  wrappedShow.current = wrapped.open;
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');

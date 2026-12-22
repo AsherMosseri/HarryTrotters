@@ -5,6 +5,8 @@
 //   const wrapped = useWrapped({ store, actor, four, places, onToast })
 //   wrapped.on       open for everyone (and this person has 4.0)
 //   wrapped.show()   play your story (the Today card, More, the sidebar, a chat card)
+//   wrapped.open()   the same from a notification link: on a cold start it waits
+//                    for settings/wrapped (and 4.0) to load before it decides
 //   wrapped.card     the Today card, or null
 //   wrapped.node     the story while it plays (render it once, anywhere)
 //   wrapped.state    settings/wrapped, for team management's section
@@ -30,6 +32,8 @@ const markSeen = (sid, who) => {
     /* private window: the server remembers */
   }
 };
+// How long a notification link waits for Wrapped's state on a cold start.
+const WAIT_MS = 8000;
 const noteText = (r) => (r?.note ? [r.note.title, r.note.body].filter(Boolean).join(' ') : '');
 
 export function useWrapped({ store, actor, four, places = [], onToast }) {
@@ -37,8 +41,20 @@ export function useWrapped({ store, actor, four, places = [], onToast }) {
   const [mine, setMine] = useState(null); // { sid, me, team, win, watched }
   const [story, setStory] = useState(null); // { data, name, preview }
   const [watched, setWatched] = useState(false);
+  // Whether settings/wrapped has arrived since this subscription started.
+  const [loaded, setLoaded] = useState(false);
   const can = four && !!store.subscribeWrapped;
-  useEffect(() => (can ? store.subscribeWrapped(setState) : setState({})), [store, can]);
+  useEffect(() => {
+    setLoaded(false);
+    if (!can) {
+      setState({});
+      return undefined;
+    }
+    return store.subscribeWrapped((s) => {
+      setState(s);
+      setLoaded(true);
+    });
+  }, [store, can]);
   const on = can && state.open === true && !!state.sid;
   const sid = on ? state.sid : '';
 
@@ -76,6 +92,28 @@ export function useWrapped({ store, actor, four, places = [], onToast }) {
   const showRef = useRef(show);
   showRef.current = show;
   useEffect(() => onWrappedGo(() => showRef.current()), []);
+  // A tapped notification on a cold start: the link arrives before
+  // settings/wrapped (and whether 4.0 is on) has loaded, so wait for it, up to
+  // WAIT_MS, and only then say it isn't open.
+  const ready = on || (can && loaded);
+  const [waitUntil, setWaitUntil] = useState(0);
+  const open = useCallback(() => {
+    if (ready) return show();
+    setWaitUntil(Date.now() + WAIT_MS);
+  }, [ready, show]);
+  useEffect(() => {
+    if (!waitUntil) return undefined;
+    if (ready) {
+      setWaitUntil(0);
+      show();
+      return undefined;
+    }
+    const t = setTimeout(() => {
+      setWaitUntil(0);
+      onToast?.('Season Wrapped isn’t open right now.');
+    }, Math.max(0, waitUntil - Date.now()));
+    return () => clearTimeout(t);
+  }, [waitUntil, ready, show, onToast]);
 
   const onSeen = useCallback(() => {
     if (!sid) return;
@@ -100,7 +138,7 @@ export function useWrapped({ store, actor, four, places = [], onToast }) {
     </Suspense>
   ) : null;
   const card = on && !watched ? <WrappedTodayCard sid={sid} onOpen={show} /> : null;
-  return { on, show, card, node, state, play };
+  return { on, show, open, card, node, state, play };
 }
 
 // The card at the top of Today, until you've watched it once.
