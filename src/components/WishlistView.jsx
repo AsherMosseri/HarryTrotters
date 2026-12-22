@@ -383,7 +383,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                 <span className="wish-pick-label" id="wish-prio-label">
                   How much do we need it?
                 </span>
-                <div className="segmented wish-prio" role="group" aria-labelledby="wish-prio-label">
+                <div className="segmented wish-prio-pick" role="group" aria-labelledby="wish-prio-label">
                   {WISH_PRIORITIES.map((p) => (
                     <button type="button" key={p.id} aria-pressed={form.priority === p.id} className={`plain-seg${form.priority === p.id ? ' on' : ''}`} onClick={() => set({ priority: p.id })}>
                       {p.label}
