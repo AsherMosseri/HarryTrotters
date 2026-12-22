@@ -1315,10 +1315,18 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
     <main className="content today pit-mode">
       <header className={`pit pm-band${next?.alliance ? ` ${next.alliance}` : ''}`}>
         <div className="pit-main">
-          <p className="pit-date">
-            {new Date(now).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-            <span> · {event.name || event.code || competition?.name || 'Competition'}</span>
-          </p>
+          {/* The way back to the usual Today, at the top where it's seen (it
+              stays for the rest of the day on this device; the link at the
+              bottom does the same). */}
+          <div className="pm-top-row">
+            <p className="pit-date">
+              {new Date(now).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
+              <span> · {event.name || event.code || competition?.name || 'Competition'}</span>
+            </p>
+            <button type="button" className="pm-usual-top" onClick={onUsual}>
+              Usual Today
+            </button>
+          </div>
           {next ? (
             <>
               <div className="pm-next">

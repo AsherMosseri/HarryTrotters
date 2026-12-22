@@ -1436,8 +1436,8 @@ function ShiftsFour(props) {
       </div>
 
       <p className="s4-team">
-        Team this week <b>{teamWeek.toFixed(1)} h</b>
-        <span className="muted"> · same time last week {teamLast.toFixed(1)} h</span>
+        Team this week <b>{teamWeek.toFixed(1)}&nbsp;h</b>
+        <span className="muted"> · same time last week {teamLast.toFixed(1)}&nbsp;h</span>
       </p>
 
       <ShiftRequests requests={requests} shiftsById={savedById} isManager={isManager} me={me} rename={rename} api={api} />

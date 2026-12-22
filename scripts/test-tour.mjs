@@ -72,8 +72,8 @@ eq(T.nextStep(5, 4, -1, new Set([3, 2])), 1, 'and going back');
 eq(T.nextStep(5, 1, 1, new Set([2, 3, 4])), -1, 'all the rest missing: the end (never stuck)');
 eq(T.nextStep(3, -1, 1), 0, 'the first one from the start');
 eq(T.dotsFor(5, 0), { total: 5, at: 0 }, 'dots: five, first on');
-eq(T.dotsFor(5, 3, new Set([1])), { total: 4, at: 2 }, 'dots: a skipped step has no dot');
-eq(T.dotsFor(5, 1, new Set([1])), { total: 4, at: 0 }, 'dots: never negative');
+eq(T.dotsFor(5, 3), { total: 5, at: 3 }, 'dots: a skipped step keeps its dot, so the count never changes mid-tour');
+eq(T.dotsFor(5, -1), { total: 5, at: 0 }, 'dots: never negative');
 
 // ---------- which tour after an update (seen tracking stays versionGate.js) ----------
 const log = [
@@ -216,6 +216,8 @@ eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['winter'
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['coins']) })).includes('winter-gear'), false, 'coins off: no winter gear step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['coins']) })).includes('cat-gear'), false, 'coins off: no cat gear step');
 eq(ids(T.tourSteps(four.tour, { four: true, gate: four.gate, isOn: off(['petBattles']) })).includes('cat-cup'), false, 'pet battles off: no Cat Cup step');
+// The Cat Cup's own row is only there while a cup runs: the Tournaments card (always there) stands in, so the stop never drops out.
+eq(T.targetsOf(four.tour.find((s) => s.id === 'cat-cup')), ['cat-cup', 'tournaments'], 'Cat Cup falls back to the Tournaments card when no cup is running');
 eq(ids(T.tourSteps(four.tour, { four: false, gate: four.gate })).length, 0, 'no 4.0: no 4.0 steps, winter ones included');
 // Every target is on a real element somewhere in the app.
 const files = [];

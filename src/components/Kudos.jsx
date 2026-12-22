@@ -7,7 +7,10 @@ import { isTouch, useEscape } from '../util.js';
 import { AutoTextarea, Avatar, Overlay, nameLabel, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
-import { KUDOS_MAX, KUDOS_PLACEHOLDER, canRemove, kudosCount, kudosFor, kudosLine } from '../../functions/shared/kudos.js';
+import { KUDOS_MAX, KUDOS_PLACEHOLDER, canRemove, kudosCount, kudosFor, kudosId, kudosLine } from '../../functions/shared/kudos.js';
+import { teamDay } from '../../functions/shared/coins.js';
+import { sameName } from '../../functions/shared/team.js';
+import { serverNow } from '../serverTime.js';
 import './kudos.css';
 
 const firstOf = (people, name) => String(nameLabel(people, name) || name || '').split(' ')[0];
@@ -72,9 +75,10 @@ export function KudosDialog({ to, onSend, onClose }) {
               enterKeyHint="send"
               autoComplete="off"
               onKeyDown={(e) => {
+                // Enter alone sends; Shift+Enter does nothing (it's one line).
                 if (e.key === 'Enter' && !e.isComposing) {
                   e.preventDefault();
-                  send();
+                  if (!e.shiftKey) send();
                 }
               }}
               onChange={(e) => {
@@ -205,9 +209,26 @@ export function KudosSection({ name, actor, kudos, compact = false, onMore }) {
   );
 }
 
+// Did `me` give `to` kudos this team day? From the kudos the app already
+// reads (the same day and id as the server's, shared/kudos.js), so the button
+// can say so before anyone types. The server's check is still the real one
+// (it also counts kudos that were taken back).
+export function kudosGivenToday(list, me, to, now = serverNow()) {
+  const day = teamDay(now);
+  const id = kudosId(day, me, to);
+  return (list || []).some((k) => k && (k.id === id || (sameName(k.from, me) && sameName(k.to, to) && teamDay(k.at || 0) === day)));
+}
+
 // The Kudos button next to Message (never on your own profile).
 export function KudosButton({ name, actor, kudos, className = '' }) {
   if (!kudos?.give || name === actor.name) return null;
+  if (kudosGivenToday(kudos.list, actor.name, name)) {
+    return (
+      <button type="button" className={`btn kudos-btn kudos-btn-given ${className}`} disabled aria-label="Kudos given today. You can give them more tomorrow." title="Kudos given today. You can give them more tomorrow.">
+        <span aria-hidden="true">🙌</span> Given today
+      </button>
+    );
+  }
   return (
     <button type="button" className={`btn kudos-btn ${className}`} onClick={() => kudos.give(name)}>
       <span aria-hidden="true">🙌</span> Kudos

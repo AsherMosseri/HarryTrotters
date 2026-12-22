@@ -902,7 +902,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
   // moves. The card is never empty.
   const faded = phase === 'finding';
   const swapping = phase === 'placing';
-  const dots = dotsFor(count, shown, skipped);
+  const dots = dotsFor(count, shown);
   const last = shown >= 0 && nextStep(count, shown, 1, skipped) < 0;
   const first = shown >= 0 && nextStep(count, shown, -1, skipped) < 0;
   const cardClass = ['tour-card', phone ? 'docked' : 'float', ready ? '' : 'moving', faded ? 'faded' : '', swapping ? 'swapping' : '', step || finished ? '' : 'waiting', finished ? 'tour-finish' : '', fresh ? 'intro' : '', anchor === 'bottom' ? 'anchor-bottom' : '']

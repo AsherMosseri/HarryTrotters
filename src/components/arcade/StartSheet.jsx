@@ -96,6 +96,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
   const [s, setS] = useState(init);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null); // { title, body }
+  const [betTyped, setBetTyped] = useState(false);
   const ref = useRef(null);
   useEscape(onClose);
   useEffect(() => {
@@ -112,16 +113,21 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
   // just for fun, except rock-paper-scissors); tickets for the lottery and jackpot.
   const betShown = coinsOn && game.bet !== 'none' && !(vsBot && game.id !== 'rps') && !(game.shelf === 'solo' && s.who !== 'person') && !(game.id === 'empire' && vsBot);
   const tickets = game.bet === 'tickets';
-  const stake = tickets ? null : parseBet(String(s.bet || '').trim(), balance);
+  // A bet the game needs starts filled in (1 ticket, 10 coins), so Start works
+  // as it is; a typed one (a command, a rematch) or anything you type wins.
+  // The server still checks every bet, as before.
+  const betDefault = tickets ? '1' : game.bet === 'required' ? '10' : '';
+  const bet = betShown && !betTyped && !String(s.bet || '').trim() ? betDefault : s.bet;
+  const stake = tickets ? null : parseBet(String(bet || '').trim(), balance);
   const over = !tickets && stake != null && Number.isFinite(limit) && stake > limit;
   const shownOpts = game.opts.filter((o) => (!o.when || Object.entries(o.when).every(([k, v]) => s[k] === v)) && (!o.whoIs || o.whoIs === s.who));
   const start = async () => {
-    const a = argsFor(s);
+    const a = argsFor({ ...s, bet });
     if (a.error) return setProblem({ title: a.error });
     if (over) return setProblem({ title: `The most you can bet is ${coinsText(limit)}.` });
     setBusy(true);
     try {
-      const r = await onStart(s, a.args, sheetRuns(s) ? null : funLaunch(s));
+      const r = await onStart({ ...s, bet }, a.args, sheetRuns(s) ? null : funLaunch(s));
       if (r?.note) setProblem(r.note);
     } finally {
       setBusy(false);
@@ -198,9 +204,12 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                 <input
                   className="input arc-input arc-num"
                   inputMode={tickets ? 'numeric' : 'text'}
-                  value={s.bet}
-                  placeholder={tickets ? '1' : game.bet === 'optional' ? 'No bet' : '10'}
-                  onChange={(e) => set({ bet: e.target.value })}
+                  value={bet}
+                  placeholder={tickets ? 'How many' : game.bet === 'optional' ? 'No bet' : 'How much'}
+                  onChange={(e) => {
+                    setBetTyped(true);
+                    set({ bet: e.target.value });
+                  }}
                   aria-describedby="arc-bet-note"
                 />
                 <span id="arc-bet-note" className={`arc-bet-note${over ? ' bad' : ''}`}>
@@ -209,7 +218,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                   ) : (
                     <>
                       {Number.isFinite(limit) ? <>Your limit: {coinsText(limit)} · </> : null}You have <span className="arc-coin-text">{coinsText(balance)}</span>
-                      {stake != null && stake > 0 && String(s.bet).trim() !== String(stake) ? ` · That’s ${coinsText(stake)}` : ''}
+                      {stake != null && stake > 0 && String(bet).trim() !== String(stake) ? ` · That’s ${coinsText(stake)}` : ''}
                     </>
                   )}
                 </span>

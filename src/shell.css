@@ -1625,6 +1625,23 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .pm-leave-steps li.pm-leave-if { color: var(--muted); font-style: italic; }
 .pm-leave-mins { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .pm-leave-mins .mf-field { justify-content: flex-end; }
+/* Each row's labels start together at the top and its boxes line up under
+   them, however many lines a label takes ("Last match played and scored"). */
+@supports (grid-template-rows: subgrid) {
+  .pm-leave-mins .mf-field { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 4px; align-content: start; }
+  .pm-leave-mins .mf-field > span { align-self: start; }
+}
+/* Competition mode's way back to the usual Today, at the top of the band. */
+.pm-top-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 16px; }
+.pm-top-row .pit-date { min-width: 0; }
+.pm-usual-top {
+  flex: none; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid rgb(255 255 255 / 28%);
+  background: rgb(255 255 255 / 12%); color: #fff; font-size: 13px; font-weight: 650; white-space: nowrap; position: relative;
+}
+.pm-usual-top:hover { background: rgb(255 255 255 / 20%); }
+@media (pointer: coarse) {
+  .pm-usual-top::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+}
 
 /* Who's in a match, and the whole event (rankings, all matches) */
 .pm-sheet { max-width: 640px; margin: 0 auto; }
@@ -2577,6 +2594,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .lq-daily-main b { font-size: 16px; }
 
 .learn .lq-sec { margin-bottom: 12px; padding-bottom: 5px; border-bottom: 1.5px solid var(--text); }
+/* A heading under a row of cards (Just for fun) gets room above it. */
+.learn .lq-cards + .lq-sec { margin-top: 28px; }
 .learn .sec-head h2 { font-family: inherit; font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; }
 .lq-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .lq-card {
@@ -7102,10 +7121,19 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    ========================================================================== */
 .pill-nowrap { white-space: nowrap; flex: none; }
 .chip-scroll { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-/* More off the right edge (src/chipScroll.js marks it). */
+/* More off the right edge, or the left one once it's scrolled along
+   (src/chipScroll.js marks them): that edge fades out. */
 .chip-scroll[data-more] {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.chip-scroll[data-more-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px);
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+.chip-scroll[data-more][data-more-start] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
 .chip-scroll::-webkit-scrollbar { display: none; }
 .chip-scroll > * { flex: none; white-space: nowrap; }
@@ -7384,4 +7412,51 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    category shows (sideways scrolling stays for phones). */
 @media (min-width: 761px) {
   .shell .wish-cats.chip-scroll { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+}
+
+/* Touch (phones, iPads): small controls get a 44px tap area without looking
+   any bigger (4.0 audit P4). Icon buttons reach past their edges with an
+   invisible ::after; text links take extra padding that a negative margin
+   gives back, so nothing moves. The computer (a mouse) is unchanged. */
+@media (pointer: coarse) {
+  /* iPad sidebar: the shift timer, the bell, and Fold / Show the sidebar. */
+  .sb-top-tools > .icon-btn.shift-btn, .sb-top .inbox > .icon-btn.bell, .sb-fold { position: relative; }
+  .sb-top-tools > .icon-btn.shift-btn::after, .sb-top .inbox > .icon-btn.bell::after, .sb-fold::after { content: ''; position: absolute; inset: -6px; }
+  /* Today: take down a shout-out (28px drawn). */
+  .icon-btn.small.shout-x::after { inset: -8px; }
+  /* Text links: Judging's Change, Parts' From the wishlist, Match log's Call it
+     off, Milestones' Not now, a wish's link. */
+  .text-btn.jd-len-btn, .parts-grid .link-btn.tiny-link {
+    padding-top: 14px; padding-bottom: 14px; margin-top: -14px; margin-bottom: -14px;
+  }
+  /* The wish link sits between the status picker and the card foot: grow
+     downward over the foot's empty space, not up into the picker. */
+  .wish-meta > .wish-link { position: relative; z-index: 1; padding-top: 8px; padding-bottom: 17px; margin-top: -8px; margin-bottom: -17px; }
+  .guess-actions > .text-btn { min-height: 44px; padding-top: 0; padding-bottom: 0; margin-top: -8px; margin-bottom: -8px; }
+  .ms-suggest .row > .link-btn { min-height: 44px; padding-top: 0; padding-bottom: 0; margin-top: -7px; margin-bottom: -7px; }
+  /* Market's shelves (Pets, Candy, Perks…): 44px tall tabs. */
+  .mk-shelves > button { min-height: 44px; }
+}
+
+/* Segmented controls (Light / Dark / Auto, Nice to have / Want / Need, Bug /
+   Idea, All / Mentions / Off…): the picked option is always the clearest
+   one, everywhere: an accent tint and ring with full-strength text, never a
+   dimmer color than the options around it (4.0 audit P10). The ones with
+   their own colors (status, part status, priority, a match result) keep them. */
+.segmented button:is(.on, .active):not(.status-seg, .part-seg, .prio-urgent, .prio-high, .prio-medium, .prio-low, .res-win, .res-loss, .res-tie),
+.shell .segmented button:is(.on, .active):not(.status-seg, .part-seg, .prio-urgent, .prio-high, .prio-medium, .prio-low, .res-win, .res-loss, .res-tie) {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface)); color: var(--text); font-weight: 650;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+
+/* iPad Home Screen app (var(--sat) is the status bar): tall pop-ups (Log it,
+   the weekly recap, any centered dialog) start below the status bar, so their
+   top and Close aren't under the clock (4.0 audit P9). With no status bar
+   (a computer, Safari) max() keeps the old spacing. Phones are full screen
+   and already clear it. */
+@media (min-width: 761px) {
+  .panel-backdrop.center { padding-top: max(6vh, calc(var(--sat, 0px) + 10px)); }
+  .panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - max(6vh, calc(var(--sat, 0px) + 10px)) - 16px); }
+  .panel-backdrop.center.ll-backdrop { padding-top: max(4vh, calc(var(--sat, 0px) + 10px)); }
+  .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - max(4vh, calc(var(--sat, 0px) + 10px)) - 4vh)); }
 }

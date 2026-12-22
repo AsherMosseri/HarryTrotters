@@ -5,6 +5,12 @@
 .llp-header { align-items: center; flex-wrap: nowrap; gap: 12px; }
 .llp-header > div:first-child { min-width: 0; flex: 1; }
 .llp-header .btn { min-height: 44px; }
+/* iPad portrait (a narrow column beside the sidebar): the subtitle keeps its
+   width and Export goes under it, not a squeezed three-line column beside it. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .llp-header { flex-wrap: wrap; align-items: flex-end; }
+  .llp-header > div:first-child { flex: 1 1 320px; }
+}
 
 /* You */
 .llp-you { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -32,7 +38,7 @@
 }
 .llp-last-body .muted { font-weight: 400; }
 .llp-last-edit { flex: none; min-height: 40px; padding: 0 16px; }
-@media (max-width: 560px) { .llp-you-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .llp-you-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tabs and filters */
 .llp-tabs { margin: 0 0 12px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }

@@ -39,6 +39,11 @@
    thumb-sized (44px), so they line up. */
 .btn.kudos-btn { justify-content: center; }
 :is(.profile-actions, .pp-actions):has(> .kudos-btn) > .btn { min-height: 44px; }
+/* Already given today: says so, quietly (the server still checks). The row
+   wraps rather than squeeze Message on a narrow phone. */
+:is(.profile-actions, .pp-actions):has(> .kudos-btn-given) { flex-wrap: wrap; }
+:is(.profile-actions, .pp-actions):has(> .kudos-btn-given) > .btn { flex: 1 0 auto; justify-content: center; }
+.btn.kudos-btn.kudos-btn-given:disabled { opacity: 1; color: var(--muted); background: var(--surface-2); border-color: transparent; cursor: default; }
 
 /* The section on the full profile. */
 .kudos-head { display: flex; align-items: center; gap: 6px; }
