@@ -30,6 +30,7 @@ import { PopupAds } from './Ads.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
+import { KudosButton, KudosSection } from './Kudos.jsx';
 
 const STATUS_IDEAS = [
   ['🔧', 'At the lab'],
@@ -352,7 +353,8 @@ export function StreakLine({ streak }) {
 
 // activity: team management only (functions/shared/activity.js), so an
 // inactive teammate shows as that, quietly, to them and nobody else.
-export function ProfileCard({ name, actor, tasks, streak, activity = null, onClose, onMessage, onEdit, onFull }) {
+// kudos: 4.0's Kudos ({ list, give, remove, show }), null without it.
+export function ProfileCard({ name, actor, tasks, streak, activity = null, kudos = null, onClose, onMessage, onEdit, onFull }) {
   useEscape(onClose);
   const people = usePeople();
   const me = name === actor.name;
@@ -381,6 +383,7 @@ export function ProfileCard({ name, actor, tasks, streak, activity = null, onClo
                 View full profile <Icon name="chevron" size={14} />
               </button>
             )}
+            <KudosSection name={name} actor={actor} kudos={kudos} compact onMore={() => (kudos?.show ? kudos.show(name) : onFull?.())} />
             <div className="row gap profile-actions">
               {me ? (
                 <button className="btn primary grow" onClick={onEdit}>
@@ -391,6 +394,7 @@ export function ProfileCard({ name, actor, tasks, streak, activity = null, onClo
                   <button className="btn primary grow" onClick={onMessage}>
                     Message
                   </button>
+                  <KudosButton name={name} actor={actor} kudos={kudos} />
                   {actor.admin && (
                     <button className="btn" onClick={onEdit}>
                       Edit profile

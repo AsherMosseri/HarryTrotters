@@ -21,6 +21,7 @@ import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { ProfileCard, ProfileEditor } from './People.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import { KudosDialog } from './Kudos.jsx';
 import TabsEditor from './TabsEditor.jsx';
 import TableView from './TableView.jsx';
 import BoardView from './BoardView.jsx';
@@ -2097,6 +2098,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         (store.labLogTools ? store.labLogTools(req, actor) : Promise.resolve({ note: { title: 'Not available yet.', body: '' } })).catch((e) => ({
           note: noteFor(e, 'That didn’t go through'),
         })),
+      // Kudos (4.0, functions/kudos.js): { action: 'send', to, text } or { action: 'remove', id }.
+      kudos: (req) =>
+        (store.kudos ? store.kudos(req, actor) : Promise.resolve({ note: { title: 'Not available yet.', body: '' } })).catch((e) => ({
+          note: noteFor(e, 'That didn’t go through'),
+        })),
       // The Arcade's games still going, even ones older than the chat's last page.
       subscribeLiveGames: (cb) => (store.subscribeLiveGames ? store.subscribeLiveGames(cb, () => {}) : () => {}),
       // What the server counts for someone (Coins screen: Compare with the server).
@@ -2457,6 +2463,43 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const apiRef = useRef(api);
   apiRef.current = api;
+
+  // Kudos (4.0, Kudos.jsx): one line about what a teammate did, on their
+  // profile. Not even read without 4.0; no coins anywhere.
+  const [kudosList, setKudosList] = useState([]);
+  useEffect(() => (four && store.subscribeKudos ? store.subscribeKudos(setKudosList, (e) => console.warn('kudos', e)) : setKudosList([])), [store, four]);
+  const [kudosTo, setKudosTo] = useState(null);
+  // A kudos notification: your profile, at the Kudos section.
+  const [kudosFocus, setKudosFocus] = useState(null);
+  const kudos = useMemo(
+    () =>
+      four
+        ? {
+            list: kudosList,
+            focus: kudosFocus,
+            give: (name) => name !== actor.name && setKudosTo(name),
+            // The profile card's short version: the full profile, at Kudos.
+            show: (name) => {
+              openFrom('full', name, () => setProfileFor(name));
+              setProfileFor(null);
+              setKudosFocus({ name, at: Date.now() });
+              setFullProfileFor(name);
+            },
+            remove: async (k) => {
+              const r = await api.kudos({ action: 'remove', id: k.id });
+              setToast({ text: r?.note ? r.note.title : 'Kudos removed' });
+            },
+          }
+        : null,
+    [four, kudosList, kudosFocus, actor.name, api, openFrom],
+  );
+  const kudosOpen = useRef(() => {});
+  kudosOpen.current = () => {
+    if (!four) return;
+    setProfileFor(null);
+    setKudosFocus({ name: actor.name, at: Date.now() });
+    setFullProfileFor(actor.name);
+  };
 
   const filtered = useMemo(
     () => (tasks || []).filter((t) => matchesFilters(t, filters, actor.name, view)),
@@ -2899,6 +2942,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const goTo = useCallback(
     (target) => {
       if (target === 'wrapped') return wrappedShow.current();
+      // A kudos: your own profile, at the Kudos section ('kudos:<id>').
+      if (target === 'kudos' || String(target || '').startsWith('kudos:')) return kudosOpen.current();
       if (arcadeLink.current(target)) return;
       if (labLink.current(target)) return;
       const [kind, id] = (target || '').split(/:(.*)/s);
@@ -5494,6 +5539,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     tasks={tasks || []}
                     streak={streaksOf(profileFor, namedShifts)}
                     activity={actor.admin ? activity.get(profileFor) : null}
+                    kudos={kudos}
                     onClose={() => {
                       const n = profileFor;
                       setProfileFor(null);
@@ -5562,6 +5608,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     lastSeen={lastSeenOf(fullProfileFor)}
                     notes={notes}
                     api={api}
+                    kudos={kudos}
                     onPerson={(n) => {
                       const from = fullProfileFor;
                       openFrom('full', n, () => setFullProfileFor(from));
@@ -5591,6 +5638,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onClose={() => {
                       setFullProfileFor(null);
                       goBack('full', fullProfileFor);
+                    }}
+                  />
+                )}
+                {kudosTo && kudos && (
+                  <KudosDialog
+                    to={kudosTo}
+                    onClose={() => setKudosTo(null)}
+                    onSend={async (text) => {
+                      const r = await api.kudos({ action: 'send', to: kudosTo, text });
+                      if (r?.note) return r;
+                      const first = (peopleCtx.labelOf(kudosTo) || kudosTo).split(' ')[0];
+                      setKudosTo(null);
+                      setToast({ text: r?.already ? `You already gave ${first} kudos today` : `Kudos sent to ${first}` });
+                      return r;
                     }}
                   />
                 )}
@@ -5821,6 +5882,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               shiftsOn={views.some(([id]) => id === 'shifts')}
               shiftNotes={profiles.get(actor.name)?.notify?.shifts !== 'none'}
               setShiftNotes={(on) => api.saveProfile(actor.name, { notify: { shifts: on ? 'all' : 'none' } })}
+              kudosNotes={profiles.get(actor.name)?.notify?.kudos !== 'none'}
+              setKudosNotes={(on) => api.saveProfile(actor.name, { notify: { kudos: on ? 'all' : 'none' } })}
               onClose={() => {
                 setNotifyPage(false);
                 goBack('notifications');

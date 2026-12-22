@@ -85,6 +85,7 @@ import { addDay } from '../../functions/shared/streaks.js';
 import * as wishlist from '../../functions/shared/wishlist.js';
 import * as ftcLib from '../../functions/shared/ftc.js';
 import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
+import { demoKudos, seedKudos } from './demoKudos.js';
 
 const KEY = 'ftc32313-demo-v14';
 const listeners = new Set();
@@ -953,6 +954,8 @@ if (!state.scout2Seeded) seedScout2();
 if (!state.petsFamilySeeded) seedPetFamily();
 // The Lab log page (4.0, demoLabPage.js): weeks of logs, comments, reactions and missing logs.
 if (!state.labPageSeeded) seedLabPage(state, uid);
+// Kudos (4.0, demoKudos.js): a few made-up ones so the profiles aren't empty.
+if (!state.kudosSeeded) seedKudos(state);
 // Someone new waiting for team management to let them in (Roster, Today).
 if (!state.joinSeeded) {
   state.joinRequests = [{ id: 'riley-chen', name: 'Riley Chen', at: Date.now() - 25 * 60000 }];
@@ -2532,8 +2535,26 @@ const demoNames = () => [...new Set([...ROSTER, ...(state.roles || []).filter((r
 const labPage = demoLabPage({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n), listen: (fn) => listen(fn) });
 // Season Wrapped (demoWrapped.js): a made-up season, and the wrapped calls.
 const wrappedCalls = demoWrapped({ get: () => state, commit: () => commit(), uid, v4For: (n) => demoV4For(n), roster: () => demoNames(), listen: (fn) => listen(fn) });
+// Kudos (4.0, demoKudos.js): the same checks as functions/kudos.js.
+const demoRenameNow = (n) => {
+  const renames = { ...DEMO_RENAMED, ...(state.renames || {}) };
+  let x = n;
+  for (let i = 0; i < 10 && renames[x] && renames[x] !== x; i++) x = renames[x];
+  return x;
+};
+const kudosCalls = demoKudos({
+  get: () => state,
+  commit: () => commit(),
+  uid,
+  v4For: (n) => demoV4For(n),
+  listen: (fn) => listen(fn),
+  lag: () => demoLag(),
+  team: () => ({ rename: demoRenameNow, roles: demoNames().map((name) => ({ name })), people: [], managers: [OWNER, ...(state.managers || DEMO_MANAGERS)] }),
+  notifyOn: (n) => (state.profiles || []).find((p) => p.name === n)?.notify?.kudos !== 'none',
+});
 export const demoStore = {
   ...labPage,
+  ...kudosCalls,
   ...wrappedCalls,
   ...learn,
   mode: 'demo',
