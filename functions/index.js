@@ -95,6 +95,7 @@ import { LAB_CONV, commentNotes, validLogId } from './shared/labPage.js';
 import { apiFunction } from './api.js';
 import { checklistFunctions } from './checklists.js';
 import { wishlistFunctions } from './wishlist.js';
+import { kudosFunctions } from './kudos.js';
 import { refreshTeams, teamStatsFunctions } from './teamStats.js';
 import { coinsText } from './shared/coinText.js';
 import { autoShiftFunctions } from './autoshift.js';
@@ -3555,6 +3556,18 @@ export const { labLogTools } = labLogFunctions({ db, renamer, personId, v4For, t
 // Season Wrapped (4.0, functions/wrapped.js): team management opens it at the
 // end of the season; everyone watches their own and the team's, and shares a card.
 export const { wrapped } = wrappedFunctions({ db, renamer, personId, v4For, notify });
+// Kudos (4.0, functions/kudos.js): one line about what a teammate did, on
+// their profile, with a notification. No coins. Only this writes kudos.
+export const { kudos } = kudosFunctions({
+  db,
+  renamer,
+  personId,
+  v4For,
+  teamDay,
+  notify,
+  managers: teamManagers,
+  notifyOn: async (name, rename) => (await notifyLevels(rename))(name, 'kudos', 'all') !== 'none',
+});
 
 export const { coinRequest, expireCoinRequests } = coinRequestFunctions({
   db,

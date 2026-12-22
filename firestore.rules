@@ -390,6 +390,11 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if false;
     }
+    // Kudos (4.0, functions/kudos.js): the team reads them; only the server writes.
+    match /kudos/{id} {
+      allow read: if isMember();
+      allow write: if false;
+    }
     // Daily and weekly goals (functions/goals.js): yours, and team management.
     // A doc not written yet reads as missing (today's starts empty).
     match /goals/{id} {

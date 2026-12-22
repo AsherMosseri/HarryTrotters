@@ -220,6 +220,8 @@ const partsCol = collection(db, 'parts');
 // Robot wishlist (functions/shared/wishlist.js); its categories are in settings/wishlist.
 const wishesCol = collection(db, 'wishes');
 const wishCatsDoc = doc(db, 'settings', 'wishlist');
+// Kudos (4.0, functions/shared/kudos.js): the team reads them, only the kudos function writes.
+const kudosCol = collection(db, 'kudos');
 const checklistsCol = collection(db, 'checklists');
 const resourcesCol = collection(db, 'resources');
 const diagramsCol = collection(db, 'diagrams');
@@ -1051,6 +1053,14 @@ export const firebaseStore = {
   // people tapping +1 at once don't overwrite each other.
   subscribeWishes(cb, onError) {
     return onSnapshot(wishesCol, (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  // Kudos (4.0): the newest 300, newest first. Only the server writes them.
+  subscribeKudos(cb, onError) {
+    return onSnapshot(query(kudosCol, orderBy('at', 'desc'), limit(300)), (snap) => cb(snap.docs.map(readDoc)), onError);
+  },
+  // functions/kudos.js: { action: 'send', to, text } or { action: 'remove', id } → { ok, id } or { note }.
+  async kudos(req) {
+    return (await callable('kudos')(req)).data;
   },
   subscribeWishCategories(cb, onError) {
     return onSnapshot(wishCatsDoc, (snap) => cb(snap.exists() ? snap.data().categories || null : null), onError);

@@ -248,5 +248,21 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/dms\/\$\{[^}]+\}\/messages/.test(fn.replace(/place\.col/g, '')), false, 'Wrapped: the server never reads DM messages for the numbers');
 }
 
+// Kudos (4.0): nothing of it without 4.0: not read, no button, no section, no Help line.
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const ws = read('src/components/Workspace.jsx');
+  eq(/four && store\.subscribeKudos \?/.test(ws), true, 'Kudos: not even read without 4.0');
+  eq(/const kudos = useMemo\(\s*\(\) =>\s*four\s*\?/.test(ws), true, 'Kudos: the profile’s button and section get nothing without 4.0');
+  eq(/\{kudosTo && kudos && \(/.test(ws), true, 'Kudos: the dialog only with 4.0');
+  eq(/kudosOpen\.current = \(\) => \{\s*if \(!four\) return;/.test(ws), true, 'Kudos: a kudos link does nothing without 4.0');
+  const ui = read('src/components/Kudos.jsx');
+  eq(/if \(!kudos\) return null;/.test(ui), true, 'Kudos: no section without it');
+  eq(/if \(!kudos\?\.give \|\| name === actor\.name\) return null;/.test(ui), true, 'Kudos: no button without it (or on your own profile)');
+  const help = read('src/components/Help.jsx');
+  eq(/\/\^Kudos:\/,/.test(help), true, 'Kudos: the Help line is a 4.0 line');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

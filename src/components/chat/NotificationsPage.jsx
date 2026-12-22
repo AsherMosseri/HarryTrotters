@@ -1,5 +1,5 @@
 // 4.0's one Notifications page (Me → Notifications): this device's phone
-// notifications, shift notifications, and every channel and direct message
+// notifications, shift notifications, Kudos, and every channel and direct message
 // with its own All / Mentions / Off switch, in one list. Each switch is the
 // same setting as that chat's "…" → Notifications, so both always agree.
 import { useState } from 'react';
@@ -44,7 +44,7 @@ function LevelRow({ conv, actor, levelOf, setLevel }) {
   );
 }
 
-export default function NotificationsPage({ actor, convs, levelOf, setLevel, pushStatus, onEnablePush, onDisablePush, shiftsOn, shiftNotes, setShiftNotes, onClose }) {
+export default function NotificationsPage({ actor, convs, levelOf, setLevel, pushStatus, onEnablePush, onDisablePush, shiftsOn, shiftNotes, setShiftNotes, kudosNotes = true, setKudosNotes, onClose }) {
   useEscape(onClose);
   const [busy, setBusy] = useState(false);
   const run = (fn) => async () => {
@@ -83,6 +83,20 @@ export default function NotificationsPage({ actor, convs, levelOf, setLevel, pus
                   </span>
                   <span className="switch">
                     <input type="checkbox" checked={shiftNotes} onChange={(e) => setShiftNotes(e.target.checked)} />
+                    <span />
+                  </span>
+                </label>
+              </section>
+            )}
+            {setKudosNotes && (
+              <section className="n4-sec">
+                <label className="shift-notes-toggle n4-toggle n4-switch-row">
+                  <span className="grow">
+                    Kudos
+                    <span className="muted small block">When a teammate gives you kudos. They still show on your profile.</span>
+                  </span>
+                  <span className="switch">
+                    <input type="checkbox" checked={kudosNotes} onChange={(e) => setKudosNotes(e.target.checked)} />
                     <span />
                   </span>
                 </label>

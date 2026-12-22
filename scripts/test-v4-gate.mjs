@@ -424,5 +424,24 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
 }
 
+// ---------- Kudos (4.0) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const K = await import('../functions/shared/kudos.js');
+  const team = { roles: [{ name: 'Mia Chen' }, { name: 'Leonard Brandt' }] };
+  eq(K.sendCheck({ me: 'Mia Chen', to: 'Leonard Brandt', text: 'Nice work', four: has4({}, false), team }).error, SOON, 'kudos before launch, not the owner: Coming soon');
+  eq(K.sendCheck({ me: 'Mia Chen', to: 'Leonard Brandt', text: 'Nice work', four: has4({ v4Live: true }, false), team }).to, 'Leonard Brandt', 'kudos after launch: anyone');
+  const idx = read('functions/index.js');
+  eq(/export const \{ kudos \} = kudosFunctions\(/.test(idx), true, 'server: the kudos function is there');
+  eq(/kudosFunctions\(\{[^}]*v4For/.test(idx), true, 'server: it gets the 4.0 check');
+  const fn = read('functions/kudos.js');
+  eq(/if \(!\(await v4For\(who\.me\)\)\) return note\(SOON\)/.test(fn), true, 'server: without 4.0 every kudos call says Coming soon');
+  eq(/await v4For\(r\.kudos\.to\)/.test(fn), true, 'server: only 4.0 people get the notification');
+  const rules = read('firestore.rules');
+  eq(/match \/kudos\/\{id\} \{\s*allow read: if isMember\(\);\s*allow write: if false;/.test(rules), true, 'rules: kudos are the server’s to write');
+  eq(rules.length < 79000, true, `rules stay under 79,000 characters (${rules.length})`);
+}
+
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

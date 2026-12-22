@@ -15,6 +15,7 @@ import { PetCard } from './Pet.jsx';
 import { PetSticker, usePetPhoto } from './PetPhoto.jsx';
 import { PetExtras } from './PetFamily.jsx';
 import { useMarket } from '../market.js';
+import { KudosButton, KudosSection } from './Kudos.jsx';
 
 // Hours are added up the same way as the Shifts page (shared/hours.js).
 const fmtHours = (ms) => hoursOf(ms).toFixed(1);
@@ -38,6 +39,8 @@ export default function ProfilePage({
   onEdit,
   onOpenTask,
   onClose,
+  // 4.0's Kudos ({ list, give, remove, focus }), null without it.
+  kudos = null,
 }) {
   useEscape(onClose);
   const people = usePeople();
@@ -48,6 +51,10 @@ export default function ProfilePage({
   const realPet = usePetPhoto(name);
   const phone = useMedia('(max-width: 760px)');
   const [tab, setTab] = useState('about');
+  // A kudos notification opens your profile at the Kudos section (on About).
+  useEffect(() => {
+    if (kudos?.focus?.name === name) setTab('about');
+  }, [kudos?.focus, name]);
   const [note, setNote] = useState(notes[name] || '');
   useEffect(() => setNote(notes[name] || ''), [name, notes]);
   const me = name === actor.name;
@@ -139,6 +146,7 @@ export default function ProfilePage({
                     Message
                   </button>
                 )}
+                <KudosButton name={name} actor={actor} kudos={kudos} />
                 {(me || actor.admin) && (
                   <button className="btn" onClick={onEdit}>
                     Edit profile
@@ -228,6 +236,7 @@ export default function ProfilePage({
                       <p className="about-text">{profile.about}</p>
                     </section>
                   )}
+                  <KudosSection name={name} actor={actor} kudos={kudos} />
                   <section className="profile-section">
                     <h3>Team</h3>
                     {(info.title || info.grade) && (

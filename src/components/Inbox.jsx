@@ -27,6 +27,8 @@ const ICONS = {
   wish: 'wishlist',
   // Gambling buddy (CoinStats.jsx).
   buddy: 'lock',
+  // A teammate gave you kudos (4.0, Kudos.jsx).
+  kudos: 'sparkle',
 };
 
 function BellIcon() {
