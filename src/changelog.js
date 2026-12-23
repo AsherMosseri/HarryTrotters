@@ -13,6 +13,7 @@ export const CHANGELOG = [
       'Candy shop in the Market: spend coins on real gum, candy and chocolate. Your order shows “Waiting for Asher” until it’s handed over.',
       'Daily and weekly goals on Today and in Jackson coins: finish them for coins.',
       'The Arcade is its own place now, in the sidebar and More (or on your tab bar), instead of the #arcade channel. Your coins, today’s game limit, and Daily, Work, Beg and Rob are at the top.',
+      'Daily bonus, Work, Beg and Rob are drawn tiles with a timer ring for when each is ready again. Daily bonus opens a streak calendar: tap today to stamp it, and see what each day ahead pays. Beg is a robot with a tin cup, Work shows the job you did, and Rob tells you the odds before you try.',
       'Waiting on you shows every game where it’s your move, and Live now shows games you can join or watch.',
       'Every game starts from a sheet: pick who to play, your bet and the options, then tap Start. Typing a game command anywhere opens the same sheet.',
       'Games open full screen, with Rematch, Share and Back when they end. Game notifications open the game in the Arcade.',
