@@ -5,3 +5,6 @@ dist
 functions/location.json
 shots/
 dist-mine/
+
+# Firebase emulator secrets (never commit)
+functions/.secret.local
