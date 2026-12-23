@@ -91,6 +91,7 @@ export const CHANGELOG = [
       'Scout: the match counts follow Ours, Partner or All and match what each team’s page says, and going back from a team keeps your place in the list and your search.',
       'Before your phone asks for your location, the app says why: so your shift can count your hours.',
       'Undo at the bottom of the screen after pinning, hiding a link preview, changing a task’s status, people or due date, moving a board card, changing a part, battery, request or wish, Mark all read, dismissing the announcement, moving Scout picks, and removing your picture or banner.',
+      'Signing in on a new phone or computer: type your full name and password, with no team code. The team code is only for your first password, a new one after a reset, or someone new.',
       'Changing your display name asks first, since you get 3 changes a day.',
       'Tasks: long names fit, shared tasks show “+1”, late tasks say “3d late” under the title, and there’s no stray “—” when a task has no due date.',
       'Team this week compares with the same time last week, and “Before the event” says what’s left: tasks, parts and checklists.',
