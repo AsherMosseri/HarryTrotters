@@ -13,7 +13,7 @@ import {
   rouletteColor,
 } from '../../../functions/shared/casino.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
-import { useControls } from '../../controls.js';
+import { useControls, useV4 } from '../../controls.js';
 import { serverNow } from '../../serverTime.js';
 import { celebrate } from '../../motion.js';
 import { Icon } from '../shell/icons.jsx';
@@ -25,6 +25,7 @@ import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled, exactCoins } from '../../coinFormat.js';
 import { LOCKED_GAMES, useBuddyLock } from '../../buddy.js';
 import { useArcade } from '../arcade/arcadeMode.js';
+import { CardArt, CardWeek } from '../arcade/CoinActs.jsx';
 
 // The Jackson coins economy and casino cards (the play function rolls; these
 // show it). Live games (blackjack, crash, mines, high-low) have buttons for
@@ -1008,6 +1009,24 @@ function Jackpot({ m, c, me, onBuy, locked }) {
 
 // The strip under #arcade's top bar (4.0): today's pot, your tickets, the
 // draw time and the last winner, with Buy. jp: JackpotContext's value.
+// The Arcade's booth (4.0) also shows today's tickets as stubs, yours torn
+// off; one you just bought (the server's pot doc says so) pops in.
+function TicketStubs({ mine, of }) {
+  const seen = useRef(mine);
+  const fresh = mine > seen.current ? mine : 0;
+  useEffect(() => {
+    seen.current = mine;
+  }, [mine]);
+  return (
+    <span className="coinact-tix" aria-hidden="true">
+      {Array.from({ length: Math.min(of, 10) }, (_, i) => (
+        <i key={i < mine && fresh === i + 1 ? `${i}-${mine}` : i} className={`${i < mine ? 'on' : ''}${fresh === i + 1 ? ' new' : ''}`}>
+          {i < mine ? '✓' : ''}
+        </i>
+      ))}
+    </span>
+  );
+}
 export function JackpotStrip({ jp, me, onBuy, locked }) {
   const cfg = jp?.cfg || { price: 5, perDay: 5 };
   const pot = jp?.pot && !jp.pot.drawn ? jp.pot : null;
@@ -1054,6 +1073,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
             </span>
             {lastText && <span>Last: {lastText}</span>}
           </span>
+          <TicketStubs mine={mine} of={cfg.perDay} />
           {buy}
           {mv.error && (
             <span className="jp-strip-err casino-error tiny" role="alert">
@@ -1145,8 +1165,11 @@ function Podium({ top, Name }) {
   );
 }
 
-function Economy({ c, by, Name }) {
+function Economy({ c, by, at, Name }) {
   const f = useCoinFormat();
+  // 4.0: the daily card stamps the streak's days on a little calendar, and
+  // begging and work show the robot and the job (arcade/CoinActs.jsx).
+  const four = useV4();
   switch (c.name) {
     case 'daily':
       return (
@@ -1154,11 +1177,15 @@ function Economy({ c, by, Name }) {
           <Plus n={c.amount} />
           <div className="cz-streak">
             Daily coins · streak <b className="mono">{c.streak}</b>
-            <span className="cz-week" aria-hidden="true">
-              {Array.from({ length: 7 }, (_, i) => (
-                <i key={i} className={i < Math.min(c.streak, 7) ? 'on' : ''} />
-              ))}
-            </span>
+            {four ? (
+              <CardWeek streak={c.streak} at={at} />
+            ) : (
+              <span className="cz-week" aria-hidden="true">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <i key={i} className={i < Math.min(c.streak, 7) ? 'on' : ''} />
+                ))}
+              </span>
+            )}
           </div>
           <div className="muted tiny">
             {c.limit
@@ -1169,7 +1196,7 @@ function Economy({ c, by, Name }) {
       );
     case 'work':
       return (
-        <Econ icon="wrench" tone="blue" title="Work">
+        <Econ icon="wrench" tone="blue" title="Work" art={four && c.icon ? <CardArt id="work" icon={c.icon} /> : null}>
           <Plus n={c.amount} />
           <div>
             You {c.job}. <span className="muted">{c.joke}</span>
@@ -1180,7 +1207,7 @@ function Economy({ c, by, Name }) {
       );
     case 'beg':
       return c.amount ? (
-        <Econ icon="hand" tone="green" title="Begging">
+        <Econ icon="hand" tone="green" title="Begging" art={four ? <CardArt id="beg" /> : null}>
           <Plus n={c.amount} />
           <div>
             {c.who[0].toUpperCase() + c.who.slice(1)} {c.verb} <CoinNum n={c.amount} /> coin{c.amount > 1 ? 's' : ''}. <span className="muted">{c.joke}</span>
@@ -1188,7 +1215,7 @@ function Economy({ c, by, Name }) {
           <CapNote on={c.capped} />
         </Econ>
       ) : (
-        <Econ icon="hand" tone="muted" title="Begging">
+        <Econ icon="hand" tone="muted" title="Begging" art={four ? <CardArt id="beg" /> : null}>
           <div className="cmd-big cz-big">Nothing.</div>
           <div className="muted">{c.rude}</div>
         </Econ>
@@ -1351,7 +1378,7 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
   useEffect(() => {
     if (c.name === 'crash' && c.status === 'playing' && mine && fresh(m)) mv.peek('warm');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (ECONOMY_CARDS.includes(c.name)) return <Economy c={c} by={m.by} Name={Name} />;
+  if (ECONOMY_CARDS.includes(c.name)) return <Economy c={c} by={m.by} at={m.at} Name={Name} />;
   const locked = lock && LOCKED_GAMES.includes(c.name) ? lock : null;
   const props = { m: c === m.cmd ? m : { ...m, cmd: c }, c, mine, mv, locked };
   const body = {

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
+import { Avatar, DisplayName, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useControls } from '../../controls.js';
 import { useMarket } from '../../market.js';
 import { renameMessage } from '../../people.js';
-import { relTime, useEscape } from '../../util.js';
+import { relTime } from '../../util.js';
 import { CoinNum } from '../CoinNum.jsx';
 import { openGame } from '../games/launch.js';
 import { PetGamesHost } from '../petgames/PetGamesCard.jsx';
@@ -13,14 +13,11 @@ import { TourneyForm } from '../chat/Tourney.jsx';
 import { EmpireBoardEditor } from '../chat/EmpireBoard.jsx';
 import { QUICK_REACTIONS } from '../chat/Message.jsx';
 import {
-  ECONOMY_LABEL,
   GAMES,
   GAME_BY_ID,
   PET_GAMES,
   PET_SHARE,
-  ROB_ODDS,
   SHELVES,
-  coinButtons,
   isCatCup,
   liveNow,
   petBests,
@@ -30,16 +27,16 @@ import {
   tourneysOf,
   waitingOn,
 } from '../../../functions/shared/arcadeHome.js';
-import { COOLDOWN } from '../../../functions/shared/casino.js';
+import { ECONOMY as ACTS } from '../../../functions/shared/casino.js';
 import { LABEL as GAME_LABEL } from '../../../functions/shared/arcade.js';
 import { BEAT_NAMES } from '../../../functions/shared/beatGames.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
-import { teamDay } from '../../../functions/shared/coins.js';
 import { GameArt, ArcadeMark } from './art.jsx';
 import StartSheet from './StartSheet.jsx';
 import ShareSheet from './ShareSheet.jsx';
 import ArcadeGame from './ArcadeGame.jsx';
 import { ArcadeMode } from './arcadeMode.js';
+import { BegSheet, CoinTiles, DailySheet, RobSheet, WorkSheet } from './CoinActs.jsx';
 import './play.css';
 import './arcade.css';
 
@@ -62,10 +59,6 @@ const leftText = (until) => {
   const min = Math.ceil(ms / 60000);
   return min < 60 ? `${min} min left` : `${Math.round(min / 60)} h left`;
 };
-const waitText = (ms) => {
-  const min = Math.ceil(ms / 60000);
-  return min < 60 ? `in ${min} min` : `in ${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim();
-};
 const betOf = (c) => Number(c?.game?.bet ?? c?.bet) || 0;
 // The other player on a card (for "who" in a row).
 const otherOf = (m, me) => {
@@ -85,71 +78,6 @@ function Section({ title, note, children, className = '', tour, action }) {
       </div>
       {children}
     </section>
-  );
-}
-
-// Rob: pick who, with the odds said plainly first.
-function RobSheet({ roster, me, onRob, onClose }) {
-  const [who, setWho] = useState('');
-  const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(null);
-  useEscape(onClose);
-  const k = q.trim().toLowerCase();
-  const names = roster.filter((n) => n !== me && (!k || n.toLowerCase().includes(k))).slice(0, 40);
-  const go = async () => {
-    setBusy(true);
-    const r = await onRob(who);
-    setBusy(false);
-    if (r?.note) setProblem(r.note);
-  };
-  return (
-    <Overlay>
-      <div className="panel-backdrop center arc-backdrop" onClick={onClose}>
-        <div className="arc arc-sheet" role="dialog" aria-modal="true" aria-labelledby="arc-rob-title" onClick={(e) => e.stopPropagation()}>
-          <div className="arc-sheet-head">
-            <span className="arc-tile-art shelf-casino" aria-hidden="true">
-              🦹
-            </span>
-            <span className="grow">
-              <h2 id="arc-rob-title">Rob a teammate</h2>
-              <p className="arc-sheet-line">
-                {ROB_ODDS.chance}% of the time you get away with {ROB_ODDS.take}. Otherwise you pay them a fine: {ROB_ODDS.fine}. Once every 3 hours.
-              </p>
-            </span>
-            <button type="button" className="icon-btn arc-icon-btn" onClick={onClose} aria-label="Close">
-              <CloseIcon />
-            </button>
-          </div>
-          <div className="arc-sheet-body">
-            <input className="input arc-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the team" aria-label="Search the team" />
-            <div className="arc-people-list" role="radiogroup" aria-label="Who">
-              {names.map((n) => (
-                <button type="button" key={n} role="radio" aria-checked={who === n} className={`arc-person${who === n ? ' on' : ''}`} onClick={() => setWho(n)}>
-                  <Avatar name={n} size={28} />
-                  <span className="grow">{n}</span>
-                  {who === n && <Icon name="check" size={18} />}
-                </button>
-              ))}
-            </div>
-            {problem && (
-              <div className="arc-problem" role="alert">
-                <b>{problem.title}</b>
-                {problem.body && <span>{problem.body}</span>}
-              </div>
-            )}
-          </div>
-          <div className="arc-sheet-foot">
-            <button type="button" className="btn arc-btn-quiet" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="button" className="btn primary arc-btn-go" disabled={!who || busy} onClick={go}>
-              {busy ? 'Trying…' : who ? `Rob ${first(who)}` : 'Pick someone'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </Overlay>
   );
 }
 
@@ -224,6 +152,7 @@ export default function ArcadePage({
   onPerson,
   onToast,
   onOpenConv,
+  onShifts,
 }) {
   const me = actor.name;
   const controls = useControls();
@@ -233,11 +162,12 @@ export default function ArcadePage({
   const [sheet, setSheet] = useState(null);
   const [gameId, setGameId] = useState(null);
   const [share, setShare] = useState(null);
-  const [rob, setRob] = useState(false);
+  const [act, setAct] = useState(null); // a coin action's sheet: { game, watchId }
+  const actOpen = useRef(false);
+  actOpen.current = !!act;
   const [petOpen, setPetOpen] = useState(null);
   const [tourneyForm, setTourneyForm] = useState(false);
   const [empireEdit, setEmpireEdit] = useState(false);
-  const [busy, setBusy] = useState('');
   const [pending, setPending] = useState(null); // { id, at }: a coin command's card, for its toast
   const homeRef = useRef(null);
   const loungeShown = wide || tab === 'lounge';
@@ -259,12 +189,6 @@ export default function ArcadePage({
   const liveList = useMemo(() => liveNow(msgs, me), [msgs, me]);
   const tourneys = useMemo(() => tourneysOf(msgs).slice(0, 4), [msgs]);
   const recent = useMemo(() => recentOf(msgs, me, 15), [msgs, me]);
-  const now = Date.now();
-  const btns = useMemo(
-    () => coinButtons(myBank || {}, { day: teamDay(now), yesterday: teamDay(now - 86400000), now, onShift, cooldown: COOLDOWN }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [myBank, onShift, Math.floor(now / 30000)],
-  );
   // A game opened full screen that isn't in the lists yet (a share's Join).
   const [extra, setExtra] = useState(null);
   useEffect(() => {
@@ -291,7 +215,10 @@ export default function ArcadePage({
     if (ask.pet) setPetOpen({ game: ask.pet });
     if (ask.week) onCoins('week');
     if (ask.tourneys) setTimeout(() => homeRef.current?.querySelector('[data-tour="tournaments"]')?.scrollIntoView({ block: 'start' }), 50);
-    if (ask.ran) setPending({ id: ask.id || '', at: Date.now(), game: ask.ran });
+    // A coin command typed anywhere: its sheet shows the result (the toast
+    // without a card id, or with coins off).
+    if (ask.ran && ask.id && coinsOn && ACTS.includes(ask.ran)) setAct({ game: ask.ran, watchId: ask.id, n: ask.n });
+    else if (ask.ran) setPending({ id: ask.id || '', at: Date.now(), game: ask.ran });
     wantNotify.current = !!ask.notify;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask]);
@@ -324,21 +251,21 @@ export default function ArcadePage({
     return () => clearTimeout(t);
   }, [pending, byId, me, onToast]);
 
-  // quiet: the note shows where it was asked (Rob's sheet), not as a toast.
-  const runCoin = async (game, args = [], quiet = false) => {
-    setBusy(game);
-    try {
-      const r = await api.play({ action: 'run', game, args, conv: 'arcade' });
-      if (r?.note) {
-        if (!quiet) onToast([r.note.title, r.note.body].filter(Boolean).join(' '));
-        return r;
-      }
-      setPending({ id: r?.id || '', at: Date.now(), game });
-      return r;
-    } finally {
-      setBusy('');
+  // The coin actions' sheets (CoinActs.jsx) send the same command the
+  // buttons did and show the answer themselves. Closed before it came: the
+  // answer is a toast, as before.
+  const runAct = async (game, args = []) => {
+    const r = await api.play({ action: 'run', game, args, conv: 'arcade' });
+    if (!actOpen.current) {
+      if (r?.note) onToast([r.note.title, r.note.body].filter(Boolean).join(' '));
+      else setPending({ id: r?.id || '', at: Date.now(), game });
     }
+    return r;
   };
+  const watchCard = useCallback((id, cb) => api.subscribeMessage('arcade', id, cb), [api]);
+  const cardOf = (id) => byId.get(id) || null;
+  const openAct = (game) => setAct({ game, watchId: '', n: Date.now() });
+  const leaveAct = (id) => setPending({ id, at: Date.now() });
   const startGame = async (s, args, launch) => {
     if (launch) {
       setSheet(null);
@@ -396,28 +323,7 @@ export default function ArcadePage({
           </div>
         </div>
       )}
-      {coinsOn && (
-        <div className="arc-coin-btns" role="group" aria-label="Coin commands">
-          <button type="button" className="arc-coin-btn" disabled={!btns.daily.ready || busy === 'daily'} onClick={() => runCoin('daily')}>
-            <b>{ECONOMY_LABEL.daily}</b>
-            <span>{btns.daily.done ? 'Done today' : `Day ${btns.daily.streak} streak`}</span>
-          </button>
-          {btns.work.onShift && (
-            <button type="button" className="arc-coin-btn" disabled={!btns.work.ready || busy === 'work'} onClick={() => runCoin('work')}>
-              <b>{ECONOMY_LABEL.work}</b>
-              <span>{btns.work.ready ? 'Ready' : waitText(btns.work.wait)}</span>
-            </button>
-          )}
-          <button type="button" className="arc-coin-btn" disabled={!btns.beg.ready || busy === 'beg'} onClick={() => runCoin('beg')}>
-            <b>{ECONOMY_LABEL.beg}</b>
-            <span>{btns.beg.ready ? 'Ready' : waitText(btns.beg.wait)}</span>
-          </button>
-          <button type="button" className="arc-coin-btn" disabled={!btns.rob.ready} onClick={() => setRob(true)}>
-            <b>{ECONOMY_LABEL.rob}</b>
-            <span>{btns.rob.ready ? `${ROB_ODDS.chance}% odds` : waitText(btns.rob.wait)}</span>
-          </button>
-        </div>
-      )}
+      {coinsOn && <CoinTiles myBank={myBank} onShift={onShift} onOpen={(game) => openAct(game)} />}
     </header>
   );
 
@@ -767,18 +673,29 @@ export default function ArcadePage({
         />
       )}
       {share && <ShareSheet what={share} places={places} onShare={doShare} onClose={() => setShare(null)} />}
-      {rob && (
-        <RobSheet
-          roster={roster}
-          me={me}
-          onClose={() => setRob(false)}
-          onRob={async (who) => {
-            const r = await runCoin('rob', [`@${who}`], true);
-            if (!r?.note) setRob(false);
-            return r;
-          }}
-        />
-      )}
+      {act &&
+        (() => {
+          const Sheet = { daily: DailySheet, work: WorkSheet, beg: BegSheet, rob: RobSheet }[act.game];
+          return Sheet ? (
+            <Sheet
+              key={`${act.game}-${act.n}`}
+              roster={roster}
+              me={me}
+              myBank={myBank}
+              onShift={onShift}
+              run={runAct}
+              cardOf={cardOf}
+              watch={watchCard}
+              watchId={act.watchId}
+              onLeave={leaveAct}
+              onShifts={() => {
+                setAct(null);
+                onShifts?.();
+              }}
+              onClose={() => setAct(null)}
+            />
+          ) : null;
+        })()}
       <PetGamesHost actor={actor} open={petOpen} onClose={() => setPetOpen(null)} />
       {empireEdit && <EmpireBoardEditor api={api} onClose={() => setEmpireEdit(false)} />}
     </main>
