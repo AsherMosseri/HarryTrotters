@@ -1,0 +1,274 @@
+/* The Arcade's coin actions (4.0, arcade/CoinActs.jsx): the Daily bonus,
+   Work, Beg and Rob tiles in the header and their sheets. They use the
+   Arcade's tokens (arcade.css .arc), so they're dark in light mode too, like
+   the rest of the Arcade. Nothing moves unless Moving things is on
+   (data-anim 'move', which Animations off and Reduce Motion turn off):
+   without it each screen is the same, standing still. Every animation that
+   shows a result is under 1.5 s and a tap skips it (the sheet drops its
+   reveal class, so it jumps to the end). */
+
+/* ---------- the tiles ---------- */
+.coinact-tiles-wrap { container-type: inline-size; }
+.coinact-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 560px) { .coinact-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.coinact-tile {
+  position: relative; display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 64px;
+  padding: 8px 8px 8px 8px; border-radius: 16px; border: 1px solid var(--arc-line);
+  background: var(--arc-surface); color: var(--arc-text); text-align: left; cursor: pointer;
+}
+.coinact-tile.is-ready {
+  border-color: var(--arc-coin);
+  background: linear-gradient(135deg, rgb(255 203 69 / 10%), transparent 60%), var(--arc-surface-2);
+}
+@media (hover: hover) { .coinact-tile:hover { border-color: var(--arc-c); } .coinact-tile.is-ready:hover { border-color: #ffe08a; } }
+:root[data-anim~='move'] .coinact-tile:active { transform: scale(0.97); }
+.coinact-tile-art {
+  position: relative; flex: none; width: 46px; height: 46px; border-radius: 13px;
+  display: grid; place-items: center; background: var(--arc-bg);
+}
+.coinact-tile.is-waiting .coinact-tile-art { border-radius: 50%; }
+.coinact-tile.is-waiting .coinact-art { opacity: 0.75; }
+.coinact-tile-art .coinact-ring { position: absolute; inset: 0; }
+.coinact-tile-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.coinact-tile-text b { font-size: 15px; line-height: 1.25; }
+.coinact-tile-state { font-size: 13px; color: var(--arc-muted); line-height: 1.3; overflow-wrap: anywhere; }
+.coinact-tile.is-ready .coinact-tile-state { color: var(--arc-coin); font-weight: 700; }
+.coinact-flame {
+  position: absolute; right: -5px; bottom: -5px; display: inline-flex; align-items: center; gap: 1px;
+  min-width: 22px; height: 20px; padding: 0 5px 0 3px; border-radius: 999px;
+  background: var(--arc-a); color: var(--arc-ink); font-size: 12px; font-weight: 800; box-shadow: 0 0 0 2px var(--arc-surface);
+}
+.coinact-art { display: block; }
+
+/* A cooldown ring (tiles, the job card, the robot's cup, Rob). */
+.coinact-ring-track { stroke: var(--arc-line); }
+.coinact-ring-fill { stroke: var(--arc-b); }
+
+/* ---------- the sheets ---------- */
+.coinact-sheet-wide { width: min(640px, 100%); }
+.coinact-head-art { width: 52px; height: 52px; background: var(--arc-bg); }
+.coinact-body { position: relative; }
+.coinact-foot .coinact-go { min-width: 140px; justify-content: center; }
+.coinact-said { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 15px; }
+.coinact-said.quiet { color: var(--arc-muted); font-size: 14px; }
+.coinact-result {
+  padding: 12px 14px; border-radius: 16px; border: 1px solid rgb(255 203 69 / 45%);
+  background: radial-gradient(400px 120px at 50% 0, rgb(255 203 69 / 14%), transparent 70%), var(--arc-surface-2);
+}
+.coinact-result.none { border-color: var(--arc-line); background: var(--arc-surface-2); }
+.coinact-result.lose { border-color: var(--arc-bad); background: radial-gradient(400px 120px at 50% 0, rgb(255 138 138 / 14%), transparent 70%), var(--arc-surface-2); }
+.coinact-result-line { color: var(--arc-text); line-height: 1.4; overflow-wrap: anywhere; }
+.coinact-joke { color: var(--arc-muted); }
+.coinact-pay { display: inline-flex; align-items: center; gap: 4px; font-size: 32px; font-weight: 900; line-height: 1.1; color: var(--arc-coin); }
+.coinact-pay.lose { color: var(--arc-bad); }
+.coinact-nothing { font-size: 26px; font-weight: 900; color: var(--arc-muted); }
+.coinact-verdict { font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; }
+.coinact-verdict.away { background: rgb(108 240 154 / 16%); color: var(--arc-good); }
+.coinact-verdict.caught { background: rgb(255 138 138 / 16%); color: var(--arc-bad); }
+.coinact-problem { text-align: left; }
+
+/* ---------- Daily bonus ---------- */
+.coinact-streak-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.coinact-streak-count { display: inline-flex; align-items: center; gap: 6px; color: var(--arc-coin); font-weight: 700; font-size: 14px; }
+.coinact-streak-count b { font-size: 26px; line-height: 1; }
+.coinact-streak-count span { color: var(--arc-text); }
+.coinact-streak-count.none { color: var(--arc-muted); }
+.coinact-streak-month { font-size: 13px; font-weight: 700; color: var(--arc-muted); }
+.coinact-kind { margin: 0; padding: 10px 12px; border-radius: 12px; background: rgb(63 227 210 / 10%); border: 1px solid rgb(63 227 210 / 40%); font-size: 14px; line-height: 1.4; }
+.coinact-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.coinact-month { display: none; flex-direction: column; gap: 5px; }
+.coinact-month-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.coinact-month-wd span { text-align: center; font-size: 12px; font-weight: 700; color: var(--arc-muted); }
+@media (min-width: 761px) {
+  .coinact-week { display: none; }
+  .coinact-month { display: flex; }
+}
+/* Short iPad screens (on its side, 1000x695): smaller squares, so the result fits. */
+@media (min-width: 761px) and (max-height: 760px) {
+  html:root .coinact-month .coinact-sq { min-height: 40px; }
+  .coinact-month { gap: 4px; }
+  .coinact-month-row { gap: 4px; }
+}
+.coinact-sq {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0;
+  min-height: 80px; padding: 6px 2px 4px; border-radius: 12px; border: 1px solid var(--arc-line); background: var(--arc-bg); color: var(--arc-text);
+  font: inherit;
+}
+.coinact-month .coinact-sq { min-height: 50px; padding: 3px 2px; gap: 0; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 4px; }
+.coinact-month .coinact-sq-wd { display: none; }
+.coinact-sq.k-out { border-color: transparent; background: transparent; }
+.coinact-sq-wd { font-size: 11px; font-weight: 800; color: var(--arc-muted); letter-spacing: 0.04em; }
+.coinact-sq-num { font-size: 16px; font-weight: 800; line-height: 1.2; }
+.coinact-month .coinact-sq-num { font-size: 14px; }
+.coinact-sq-pay { font-size: 12px; font-weight: 800; color: var(--arc-coin); padding: 1px 6px; border-radius: 999px; background: rgb(255 203 69 / 12%); }
+.coinact-month .coinact-sq-pay { font-size: 11px; padding: 0 4px; }
+.coinact-sq-blank { color: var(--arc-muted); background: none; }
+.coinact-stamp { display: block; width: 32px; height: 32px; color: var(--arc-a); transform: rotate(-12deg); }
+.coinact-month .coinact-stamp { width: 24px; height: 24px; }
+.coinact-sq.k-stamped { background: rgb(255 90 168 / 10%); border-color: rgb(255 90 168 / 55%); }
+.coinact-sq.k-past { color: var(--arc-muted); }
+.coinact-sq.k-future .coinact-sq-num { color: var(--arc-muted); }
+.coinact-sq.k-next { border: 2px dashed var(--arc-b); }
+.coinact-sq.k-next .coinact-sq-pay { color: var(--arc-b); background: rgb(63 227 210 / 12%); }
+.coinact-sq.is-today { border-width: 2px; }
+.coinact-sq.is-today .coinact-sq-wd, .coinact-sq.is-today .coinact-sq-num { color: var(--arc-coin); }
+.coinact-sq.k-stamped.is-today { border-color: var(--arc-coin); }
+button.coinact-sq.k-today {
+  cursor: pointer; border-color: var(--arc-coin);
+  background: linear-gradient(180deg, rgb(255 203 69 / 22%), rgb(255 203 69 / 6%)), var(--arc-bg);
+  box-shadow: 0 0 0 1px rgb(255 203 69 / 35%), 0 6px 18px rgb(255 203 69 / 18%);
+}
+.calm-chat button.coinact-sq.k-today { box-shadow: none; }
+button.coinact-sq.k-today .coinact-sq-pay { background: var(--arc-coin); color: var(--arc-ink); }
+.coinact-month button.coinact-sq.k-today { min-height: 50px; }
+.coinact-sq-hover {
+  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+  border-radius: 50%; border: 2.5px dashed var(--arc-a); opacity: 0.6;
+}
+.coinact-countdown { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--arc-muted); text-align: center; }
+.coinact-countdown b { color: var(--arc-text); }
+
+/* A burst of coins (hidden unless Moving things is on). */
+.coinact-burst { display: none; position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.coinact-burst i {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle at 35% 35%, #ffe7a0, var(--arc-coin) 55%, #c88a0c);
+  box-shadow: 0 0 0 1.5px #a86e00;
+}
+
+/* ---------- Work ---------- */
+.coinact-job {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px 14px;
+  padding: 14px; border-radius: 16px; background: var(--arc-surface-2); border: 1px solid var(--arc-line);
+}
+.coinact-job.is-off { border-style: dashed; }
+.coinact-job-icon { position: relative; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--arc-bg); color: var(--arc-muted); }
+.coinact-job-ring { position: absolute; inset: 0; }
+.coinact-job-emoji { font-size: 32px; line-height: 1; }
+.coinact-job-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.coinact-job-text b { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.coinact-job-text span { font-size: 14px; color: var(--arc-muted); line-height: 1.4; }
+.coinact-bar { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: var(--arc-bg); border: 1px solid var(--arc-line); overflow: hidden; }
+.coinact-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--arc-b), var(--arc-c)); }
+.coinact-job.is-idle .coinact-bar { display: none; }
+.coinact-job.is-working .coinact-bar i { width: 40%; }
+.coinact-job.is-reveal .coinact-bar i, .coinact-job.is-done .coinact-bar i { width: 100%; }
+.coinact-job .coinact-result { grid-column: 1 / -1; }
+.coinact-gear { display: block; }
+
+/* ---------- Beg ---------- */
+.coinact-scene {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+  padding: 10px 8px 8px; border-radius: 18px; border: 1px solid var(--arc-line); color: var(--arc-text); font: inherit;
+  background: radial-gradient(260px 160px at 50% 70%, rgb(157 140 255 / 18%), transparent 70%), var(--arc-bg);
+  cursor: pointer;
+}
+.coinact-scene:disabled { cursor: default; opacity: 1; }
+.coinact-scene .coinact-burst { top: 62%; left: 72%; }
+.coinact-bot { display: block; width: min(250px, 72vw); height: auto; overflow: visible; }
+.coinact-scene-hint { min-height: 20px; font-size: 14px; font-weight: 600; color: var(--arc-muted); }
+.coinact-bot .coinact-bot-head, .coinact-bot .coinact-bot-cuparm, .coinact-bot .coinact-bot-antenna, .coinact-bot .coinact-bot-antenna-ball { transform-box: view-box; }
+.coinact-bot .coinact-bot-head { transform-origin: 105px 90px; }
+.coinact-bot .coinact-bot-cuparm { transform-origin: 146px 108px; }
+.coinact-bot.is-none .coinact-bot-antenna, .coinact-bot.is-none .coinact-bot-antenna-ball { transform-origin: 105px 38px; transform: rotate(28deg); }
+.coinact-bot.is-none .coinact-bot-light { opacity: 0.35; }
+
+/* ---------- Rob ---------- */
+.coinact-rob-scene { height: 132px; padding: 6px 8px 0; border-radius: 16px; border: 1px solid var(--arc-line); background: linear-gradient(180deg, #1a1534, #0e0b1f); overflow: hidden; }
+.coinact-rob-scene svg { display: block; }
+.coinact-rob-scene .coinact-sneak, .coinact-rob-scene .coinact-bars, .coinact-rob-scene .coinact-loot g { transform-box: view-box; }
+.coinact-rob-scene.is-sneak .coinact-sneak { transform: translateX(70px); }
+.coinact-rob-scene.is-away .coinact-sneak { transform: translateX(0); }
+.coinact-rob-scene.is-away .coinact-safe circle { stroke: var(--arc-good); }
+.coinact-wait-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--arc-bg); border: 1px solid var(--arc-line); font-size: 14px; }
+.coinact-odds { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--arc-bg); border: 1px solid var(--arc-line); font-size: 14px; line-height: 1.4; }
+.coinact-odds b { display: inline-block; min-width: 42px; font-family: var(--mono); font-size: 15px; }
+.coinact-odds .good { color: var(--arc-good); }
+.coinact-odds .bad { color: var(--arc-bad); }
+.coinact-odds-small { color: var(--arc-muted); font-size: 13px; }
+
+/* ---------- motion (Moving things on) ---------- */
+:root[data-anim~='move'] .coinact-burst { display: block; }
+:root[data-anim~='move'] .coinact-burst i { animation: coinact-burst 0.8s cubic-bezier(0.15, 0.7, 0.3, 1) calc(0.22s + var(--t, 0s)) both; }
+@keyframes coinact-burst {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(0.4); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); }
+}
+:root[data-anim~='move'] .coinact-result.pop { animation: coinact-pop 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) 0.3s both; }
+@keyframes coinact-pop { from { opacity: 0; transform: translateY(8px) scale(0.94); } }
+/* Daily: the stamp waits over today, then slams down. */
+:root[data-anim~='move'] .coinact-sq-hover { animation: coinact-hover 0.7s ease-in-out infinite alternate; }
+@keyframes coinact-hover { from { transform: translateY(-4px) scale(1.15); opacity: 0.35; } to { transform: translateY(2px) scale(0.95); opacity: 0.8; } }
+:root[data-anim~='move'] .coinact-stamp.slam { animation: coinact-slam 0.42s cubic-bezier(0.3, 0.7, 0.4, 1.3) both; }
+@keyframes coinact-slam {
+  0% { opacity: 0; transform: scale(2.8) rotate(-34deg); }
+  60% { opacity: 1; transform: scale(0.88) rotate(-10deg); }
+  100% { transform: scale(1) rotate(-12deg); }
+}
+:root[data-anim~='move'] .coinact-sq.is-today:has(.slam) { animation: coinact-thud 0.3s ease-out 0.24s both; }
+@keyframes coinact-thud { 40% { transform: translateY(3px) scale(0.96); } }
+/* Work: the gear turns while it works; the bar runs, then fills. */
+:root[data-anim~='move'] .coinact-gear.spin g { animation: coinact-spin 1.1s linear infinite; transform-origin: 24px 24px; }
+@keyframes coinact-spin { to { transform: rotate(360deg); } }
+:root[data-anim~='move'] .coinact-job.is-working .coinact-bar i { animation: coinact-run 1s ease-in-out infinite; }
+@keyframes coinact-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+:root[data-anim~='move'] .coinact-job.is-reveal .coinact-bar i { animation: coinact-fill 0.6s ease-out both; }
+@keyframes coinact-fill { from { width: 40%; } }
+:root[data-anim~='move'] .coinact-job.is-reveal .coinact-job-emoji { animation: coinact-popin 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+@keyframes coinact-popin { from { transform: scale(0.3) rotate(-20deg); opacity: 0; } }
+/* Beg: the cup rattles while it waits; coins drop in, or the head shakes no. */
+:root[data-anim~='move'] .coinact-scene.is-working .coinact-bot-cuparm { animation: coinact-rattle 0.16s ease-in-out infinite alternate; }
+@keyframes coinact-rattle { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+:root[data-anim~='move'] .coinact-scene.is-working .coinact-bot-head { animation: coinact-bob 0.5s ease-in-out infinite alternate; }
+@keyframes coinact-bob { to { transform: translateY(-3px) rotate(-3deg); } }
+:root[data-anim~='move'] .coinact-scene.is-reveal .coinact-drop { animation: coinact-drop 0.45s cubic-bezier(0.5, 0, 0.8, 0.6) calc(var(--i) * 0.12s) both; }
+@keyframes coinact-drop { 0% { transform: translateY(-80px); opacity: 0; } 20% { opacity: 1; } 85% { transform: translateY(2px); } 100% { transform: translateY(0); } }
+:root[data-anim~='move'] .coinact-scene.is-reveal .coinact-bot.is-got .coinact-bot-head { animation: coinact-happy 0.5s ease-in-out 0.5s 2 alternate; }
+@keyframes coinact-happy { to { transform: translateY(-5px); } }
+:root[data-anim~='move'] .coinact-scene.is-reveal .coinact-bot.is-none .coinact-bot-head { animation: coinact-no 0.7s ease-in-out both; }
+@keyframes coinact-no { 20% { transform: rotate(-7deg); } 40% { transform: rotate(6deg); } 60% { transform: rotate(-5deg); } 80% { transform: rotate(3deg); } }
+:root[data-anim~='move'] .coinact-scene.is-reveal .coinact-bot-puff circle { animation: coinact-puff 0.9s ease-out both; }
+@keyframes coinact-puff { from { transform: translateY(8px); opacity: 0; } 40% { opacity: 1; } }
+/* Rob: tiptoeing up to the safe; then away with the coins, or the bars come down. */
+:root[data-anim~='move'] .coinact-rob-scene.is-sneak .coinact-sneak { animation: coinact-tiptoe 1.2s ease-in-out infinite alternate; }
+@keyframes coinact-tiptoe { 0% { transform: translateX(0); } 25% { transform: translateX(25px) translateY(-4px); } 50% { transform: translateX(50px); } 75% { transform: translateX(75px) translateY(-4px); } 100% { transform: translateX(100px); } }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-away .coinact-sneak { animation: coinact-dash 0.7s cubic-bezier(0.4, 0, 0.6, 1) both; }
+@keyframes coinact-dash { 0% { transform: translateX(100px); } 35% { transform: translateX(70px) translateY(-10px); } 70% { transform: translateX(25px); } 85% { transform: translateX(10px) translateY(-5px); } 100% { transform: translateX(0); } }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-away .coinact-loot g { animation: coinact-popin 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-away .coinact-loot g:nth-child(2) { animation-delay: 0.12s; }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-away .coinact-loot g:nth-child(3) { animation-delay: 0.24s; }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-caught .coinact-bars { animation: coinact-bars 0.45s cubic-bezier(0.5, 0, 0.7, 1.4) both; }
+@keyframes coinact-bars { from { transform: translateY(-110px); } }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-caught .coinact-siren circle { animation: coinact-siren 0.3s steps(1) 4; }
+:root[data-anim~='move'] .coinact-rob-scene.ph-reveal.is-caught .coinact-siren .blue { animation-delay: 0.15s; }
+@keyframes coinact-siren { 50% { opacity: 0.25; } }
+
+/* ---------- on a chat card (4.0, chat/Casino.jsx) ----------
+   The app's own tokens (the chat around it), so it reads in light and dark. */
+.coinact-card-week { display: inline-flex; gap: 3px; }
+.coinact-card-sq {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  width: 26px; height: 34px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+}
+.coinact-card-wd { font-size: 9px; font-weight: 800; line-height: 1; }
+.coinact-card-pay { font-size: 10px; font-weight: 800; line-height: 1; font-family: var(--mono); }
+.coinact-card-sq.k-stamped { color: #fff; border-color: transparent; background: linear-gradient(160deg, #ff7ab8, #e0408a); }
+.coinact-card-sq.k-stamped .coinact-card-wd { color: rgb(255 255 255 / 85%); }
+.coinact-card-sq.k-next { border: 1.5px dashed #e8a317; color: var(--text); }
+.coinact-card-art { background: linear-gradient(160deg, #2a2350, #120f24); }
+.cz-econ.green .coinact-card-art, .cz-econ.muted .coinact-card-art { background: linear-gradient(160deg, #2a2350, #120f24); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 2px 6px rgb(0 0 0 / 20%); }
+.coinact-card-emoji { font-size: 24px; line-height: 1; }
+
+/* The jackpot booth's tickets (4.0, the Arcade): one stub per ticket you can
+   buy today, yours torn off and gold. */
+.coinact-tix { display: flex; gap: 6px; flex-wrap: wrap; }
+.coinact-tix i {
+  position: relative; width: 30px; height: 20px; border-radius: 4px; display: grid; place-items: center;
+  border: 1.5px dashed rgb(157 140 255 / 65%); color: var(--arc-ink, #120f24); font-style: normal; font-size: 12px; font-weight: 900;
+}
+.coinact-tix i::before, .coinact-tix i::after { content: ''; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #1e1547; } /* the booth behind it */
+.coinact-tix i::before { left: -4px; }
+.coinact-tix i::after { right: -4px; }
+.coinact-tix i.on { border: 0; background: var(--arc-coin, #ffcb45); }
+:root[data-anim~='move'] .coinact-tix i.new { animation: coinact-popin 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }

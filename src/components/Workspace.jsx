@@ -4815,6 +4815,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       onPerson={openPerson}
                       onToast={(text, action) => setToast({ text, ...(action && { action }) })}
                       onOpenConv={(key) => openConv(key, { focus: false })}
+                      onShifts={() => setView('shifts')}
                     />
                   ) : (
                     <main className="content">
