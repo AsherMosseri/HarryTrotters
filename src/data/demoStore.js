@@ -18,6 +18,7 @@ import { readSettings, shareChange, sharingSummary } from '../../functions/share
 import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
+import { NAME_FAIL, rosterMatch } from '../../functions/shared/signin.js';
 import { REQUESTS_TO } from '../config.js';
 import { DEMO_GRADES, DEMO_MANAGERS, DEMO_RENAMED, DEMO_ROSTER as ROSTER, demoRoles } from './demoRoster.js';
 import { deliver } from '../adOrders.js';
@@ -2620,6 +2621,15 @@ export const demoStore = {
     if (action === 'status' && !name) return { member: null, ...(localStorage.getItem('demo-removed') === '1' && { removed: true }) };
     if (action === 'status')
       return { hasPassword: name === 'Asher Mosseri', thisDevice: new URLSearchParams(location.search).get('demo')?.startsWith('newapp') === true };
+    // Name and password, no team code (only Asher "has" a password here):
+    // one answer for every failure, like the server.
+    if (action === 'signInName') {
+      const who = rosterMatch(name, demoNames());
+      if (who !== 'Asher Mosseri' || password !== 'trotters1') return { error: NAME_FAIL };
+      sessionStorage.setItem('demo-signed-in', '1');
+      localStorage.removeItem('demo-removed');
+      return { ok: true, member: { name: who, admin: true, via: 'password' } };
+    }
     if (action === 'signIn' && password !== 'trotters1') return { error: 'That password isn’t right.' };
     if (action === 'signIn' || action === 'create') {
       sessionStorage.setItem('demo-signed-in', '1');

@@ -274,7 +274,7 @@ const SECTIONS = [
   [
     'Your account',
     [
-      'Sign in with your name and your own password; each device stays signed in. Change it from your menu → Change password. Forgot it? Ask Asher to reset it.',
+      'Sign in with your name and your own password; each device stays signed in. On a new device, type your full name and password (the team code is only for your first password, a new one after a reset, or someone new). Change it from your menu → Change password. Forgot it? Ask Asher to reset it.',
       'Switch user (in your menu) signs this device out so someone else can use it. Signing back in needs your password.',
       'New to the team? After you set up your name, team management lets you in; the app opens by itself as soon as they do.',
       'Appearance (in your menu: your name at the bottom of the sidebar, or your picture on a phone) picks light, dark, or automatic, a color theme, Calm chat, Animations, and Coin numbers (1,234, 1234, or 1.2k) for this device.',
