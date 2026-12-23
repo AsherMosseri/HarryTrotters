@@ -272,3 +272,8 @@ button.coinact-sq.k-today .coinact-sq-pay { background: var(--arc-coin); color: 
 .coinact-tix i::after { right: -4px; }
 .coinact-tix i.on { border: 0; background: var(--arc-coin, #ffcb45); }
 :root[data-anim~='move'] .coinact-tix i.new { animation: coinact-popin 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.5) both; }
+/* Rob: the exact rules behind a small "How it works". */
+.coinact-how { margin: 0 0 10px; }
+.coinact-how > summary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; cursor: pointer; color: var(--arc-muted); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; list-style: none; }
+.coinact-how > summary::-webkit-details-marker { display: none; }
+.coinact-how[open] > summary { color: inherit; }

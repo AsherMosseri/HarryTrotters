@@ -838,7 +838,7 @@ export function RobSheet({ roster, me, myBank, onShift, run, cardOf, watch, watc
     <ActSheet
       id="rob"
       title="Rob a teammate"
-      line={`${ROB_ODDS.chance}% of the time you get away with ${ROB_ODDS.take}. Otherwise you pay them a fine: ${ROB_ODDS.fine}. Once every 3 hours.`}
+      line="About 1 in 3 chance to steal up to 100 coins. If you’re caught, you pay them up to 60."
       onClose={onClose}
       onTapBody={act.phase === 'reveal' ? act.skip : undefined}
       foot={
@@ -888,6 +888,19 @@ export function RobSheet({ roster, me, myBank, onShift, run, cardOf, watch, watc
               <span>The lab is watching you. Try again in {clockText(wait)}.</span>
             </div>
           )}
+          {/* The exact rules (shared/casino.js rob), for whoever wants them. */}
+          <details className="coinact-how">
+            <summary>How it works</summary>
+            <div className="coinact-odds">
+              <div>
+                <b className="good">{ROB_ODDS.chance}%</b> you get away with {ROB_ODDS.take}.
+              </div>
+              <div>
+                <b className="bad">{100 - ROB_ODDS.chance}%</b> you’re caught and pay them {ROB_ODDS.fine}.
+              </div>
+              <div className="coinact-odds-small">Once every 3 hours. You need at least 20 coins to try, and they need at least 30.</div>
+            </div>
+          </details>
           <input className="input arc-input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the team" aria-label="Search the team" />
           <div className="arc-people-list" role="radiogroup" aria-label="Who">
             {names.map((n) => (
@@ -908,17 +921,6 @@ export function RobSheet({ roster, me, myBank, onShift, run, cardOf, watch, watc
               </button>
             ))}
           </div>
-          {who && (
-            <div className="coinact-odds" aria-live="polite">
-              <div>
-                <b className="good">{ROB_ODDS.chance}%</b> you get away with 10–25% of {first(who)}’s coins, up to 100.
-              </div>
-              <div>
-                <b className="bad">{100 - ROB_ODDS.chance}%</b> you’re caught and pay {first(who)} 10–20% of yours, 5 to 60 coins.
-              </div>
-              <div className="coinact-odds-small">You need at least 20 coins to try, and they need at least 30.</div>
-            </div>
-          )}
         </>
       )}
       <Problem note={act.problem} />
