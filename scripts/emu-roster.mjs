@@ -246,7 +246,7 @@ ok((await adb.doc(`people/${mb.d.uid}`).get()).get('name') === 'Kim Oda', 'membe
 // The same member on another device, with the password (no code needed for that).
 const mb2 = await device();
 r = await mb2.account({ action: 'status', name: 'kim oda' });
-ok(r.hasPassword === true && r.thisDevice === false, 'member: status on a new device');
+ok(r.hasPassword === true && r.thisDevice === false, 'member: status on a new device (no team code: asks for the password)');
 r = await mb2.account({ action: 'signIn', name: 'Kim Oda', password: 'secret-pass' });
 ok(r.ok === true && r.member.admin === false, 'member: signs in on another device with the password');
 r = await mb2.account({ action: 'status' });
@@ -268,7 +268,10 @@ ok((await adb.doc('accounts/ana-ruiz').get()).exists && !(await adb.doc('account
 // Removed: waits for team management again.
 const rm0 = await device();
 r = await rm0.account({ action: 'status', name: 'Lee Park' });
-ok(r.removed === true, 'removed: status says so');
+ok(r.hidden === true && !('removed' in r), 'removed: status without the team code says nothing about it', JSON.stringify(r));
+await rm0.names(CODE);
+r = await rm0.account({ action: 'status', name: 'Lee Park' });
+ok(r.removed === true, 'removed: status with the team code says so');
 const rm = await setUp('Lee Park');
 ok(rm.r.ok === true && rm.r.member.pending === true && rm.r.member.admin === false, 'removed: has to be let back in', JSON.stringify(rm.r));
 // A manager can't be someone else's way in.
@@ -288,8 +291,10 @@ r = await mb3.account({ action: 'signIn', name: 'Kim Oda', password: 'secret-pas
 ok(r.ok === true && r.member.admin === true, 'a new device right after: team management at once (no stale list)', JSON.stringify(r));
 ok(await mb.d.write('settings/team', { emuNote: 2 }), 'Kim can now write team settings');
 ok((await adb.doc(`members/${mb.d.uid}`).get()).get('name') === 'Kim Oda' && (await adb.doc(`people/${mb.d.uid}`).get()).get('name') === 'Kim Oda', 'Kim’s name is the same');
-r = await (await device()).account({ action: 'status', name: 'Kim Oda' });
-ok(r.hasPassword === true, 'her password is still under her name');
+const withCode = await device();
+await withCode.names(CODE);
+r = await withCode.account({ action: 'status', name: 'Kim Oda' });
+ok(r.hasPassword === true && !r.hidden, 'her password is still under her name');
 r = await o.d.call('setManager', { name: 'Kim Oda', on: false });
 ok(r.ok === true && !(await listNow()).includes('Kim Oda') && (await listNow()).includes('Rosa Vega'), 'the owner turns it off again: Kim out, Rosa kept', JSON.stringify(r));
 ok((await adminOf(mb.d)) === false && (await adminOf(mb2)) === false && (await adminOf(mb3)) === false, 'Kim’s devices lose the powers');
