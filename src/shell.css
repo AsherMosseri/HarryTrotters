@@ -3236,6 +3236,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 :root[data-anim~='move'] .wait-dot { animation: wait-pulse 1.6s ease-in-out infinite; }
 @keyframes wait-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.3; transform: scale(0.75); } }
 .gate-notice { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); font-size: 14px; }
+/* Sign in: "or" between name and password and the team code. */
+.gate-card .name-signin-or { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.gate-card .name-signin-back { text-align: left; }
+.gate-card .name-signin-or::before, .gate-card .name-signin-or::after { content: ''; flex: 1; height: 1px; background: var(--hairline); }
 
 /* Roster: waiting to join (team management only). */
 .join-reqs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }

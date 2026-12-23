@@ -48,8 +48,9 @@ import * as fun from './shared/funGames.js';
 import * as mines from './shared/minesweeper.js';
 import { newSeed, secureRandom } from './shared/rng.js';
 import { OWNER, PASSWORD_MIN, SUBTEAMS, cleanName, isManagerName, isOwner, knownName, memberOk, nameKey, onTeam, sameName } from './shared/team.js';
-import { managersFrom } from './shared/roster.js';
+import { managersFrom, signInList } from './shared/roster.js';
 import { signInFunctions } from './signin.js';
+import { PW_LOCK_MS, PW_TRIES, nameTry, rosterMatch } from './shared/signin.js';
 import { managerFunctions } from './managers.js';
 import {
   TEAM_NUMBER,
@@ -980,8 +981,23 @@ export const { setManager, activeMode } = managerFunctions({
 // joinRequests/{personId} { name, at } lists it for them.
 const accountRef = (name) => db.doc(`accounts/${personId(name)}`);
 const hashOf = (password, salt) => scryptSync(String(password), salt, 64).toString('hex');
-const LOCK_AFTER = 6;
-const LOCK_MS = 10 * 60000;
+const LOCK_AFTER = PW_TRIES;
+const LOCK_MS = PW_LOCK_MS;
+// A stand-in account for names with no password (or not on the team), so
+// signing in by name always does the same hashing (made on first use).
+let standIn = null;
+const standInAccount = () => {
+  if (!standIn) {
+    const salt = randomBytes(16).toString('hex');
+    standIn = { salt, hash: hashOf(randomBytes(32).toString('hex'), salt) };
+  }
+  return standIn;
+};
+const sameHash = (password, acc) => {
+  const given = Buffer.from(hashOf(password, acc.salt), 'hex');
+  const right = Buffer.from(acc.hash, 'hex');
+  return given.length === right.length && timingSafeEqual(given, right);
+};
 // Wrong passwords lock the device that typed them, not the name: an outsider
 // (anyone can sign in anonymously, and names are public) can only lock
 // themselves out. signInTries/{uid} (server only: no rule) counts them.
@@ -1200,6 +1216,9 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
   const signedIn = memberOk(memberSnap.data());
   const before = memberSnap.exists ? { name: me, pending: memberSnap.get('pending') === true } : null;
   const fail = (message) => ({ error: message });
+  // This device entered the right team code (signInNames left codeOk), so it
+  // has the team's names already.
+  const hasCode = async () => (await db.doc(`codeOk/${uid}`).get()).exists;
 
   // Does this name have a password yet? (The sign-in screen asks.)
   if (action === 'status') {
@@ -1210,6 +1229,11 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
       const gone = await db.doc(`signedOut/${uid}`).get();
       return { member: null, ...(gone.get('reason') === 'removed' && { removed: true }) };
     }
+    // Only for a device with the team code, or one signed in as that name:
+    // anyone else would learn who's on the team (and who has a password).
+    // They get the same answer for every name, and the screen asks for the
+    // password (signIn then answers like signInName below).
+    if (!sameName(me, name) && !(await hasCode())) return { hasPassword: true, thisDevice: false, hidden: true };
     const acc = await accountRef(name).get();
     // A removed name isn't "this device" even on a device still signed in as
     // them from before: it needs the team code, and then waits to be let back in.
@@ -1228,10 +1252,12 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
     // Names compare as the same person (any capitals, spaces, old names): the
     // ticket has the name as typed, and a 2.75 device the name it joined with.
     const viaTicket = ticket.exists && sameName(resolve(ticket.get('name') || ''), name) && now - (ticket.get('at') || 0) < 10 * 60000;
+    // Without the team code: the same answer for every name (who was removed
+    // is only for this person's own device to hear).
+    if (!sameName(me, name) && !viaTicket) return fail('Enter the team code to set up this name on a new device.');
     // Taken off the Roster: no password from an old signed-in device; with the
     // team code they ask to join again and wait for team management.
     if (!viaTicket && isRemoved(name, team)) return fail('Team management has to let you back in before you can use the app.');
-    if (!sameName(me, name) && !viaTicket) return fail('Enter the team code to set up this name on a new device.');
     return db.runTransaction(async (tx) => {
       const acc = await tx.get(accountRef(name));
       if (acc.get('hash')) return fail('That name already has a password. Sign in with it.');
@@ -1240,6 +1266,47 @@ export const account = onCall({ maxInstances: 5, invoker: 'public' }, async (req
       if (ticket.exists) tx.delete(ticketRef);
       return { ok: true };
     }).then(async (r) => (r.ok ? { ok: true, member: await signDeviceIn(uid, name, team, before) } : r));
+  }
+
+  // Signing in with name and password, no team code (shared/signin.js): for
+  // someone on the team who already has a password. It never says whether a
+  // name is on the team or has a password: every failure is NAME_FAIL, the
+  // password is always hashed, and every failure counts against this device
+  // and against everyone's hourly limit for this way in. Never makes a
+  // password, never gives names, never leaves codeOk. signIn from a device
+  // without the team code (one that remembers a name) comes here too, so
+  // typing names there tells nothing either.
+  const byName =
+    action === 'signInName' || (action === 'signIn' && !!name && !sameName(me, name) && !(await hasCode()));
+  if (byName) {
+    if (!typed) return fail('Type your name.');
+    if (!password) return fail('Type your password.');
+    // Only people on the team now (not removed, not waiting to be let in).
+    const onRoster = rosterMatch(typed, signInList({ people: team.people, roles: team.roles, rename, managers: team.managers }), rename.aliases);
+    const who = onRoster && sameName(onRoster, name) ? name : '';
+    const ref = accountRef(who || (nameKey(typed) ? typed : 'no-one'));
+    const acc = await ref.get();
+    const real = who && acc.get('hash') && acc.get('salt') ? { salt: acc.get('salt'), hash: acc.get('hash') } : null;
+    const right = sameHash(password, real || standInAccount()) && !!real;
+    const gateRef = db.doc('signInGate/nameTries');
+    // The limits, the count and the answer in one transaction, so tries sent
+    // all at once can't get past the limits.
+    const out = await db.runTransaction(async (tx) => {
+      const [d, g] = await tx.getAll(triesRef(uid), gateRef);
+      const r = nameTry({ device: d.data(), gate: g.data(), right }, now);
+      if (r.device) {
+        tx.set(triesRef(uid), r.device);
+        tx.set(gateRef, r.gate);
+        // The name's own count (Asher's account list): never locks it.
+        if (real) tx.update(ref, { fails: FieldValue.increment(1), lastFailAt: now });
+      }
+      if (r.ok && d.exists) tx.delete(triesRef(uid));
+      return r;
+    });
+    if (out.paused && out.gate) logger.warn('signInName: paused for everyone for an hour (too many wrong tries)');
+    if (!out.ok) return fail(out.error);
+    await ref.update({ fails: 0, lockedUntil: 0, lastSignIn: now });
+    return { ok: true, member: await signDeviceIn(uid, who, team, before) };
   }
 
   if (action === 'signIn') {

@@ -427,9 +427,12 @@ export function WaitingScreen({ name, onLeave }) {
   );
 }
 
-// Signing in. On a new device: the team code first, then the team's names
-// from the server (signInNames; they aren't in the app's code), then your
-// password. A device that knows who it was (current: its members doc, or
+// Signing in. On a new device: your name and password (account signInName:
+// for someone on the team who already has one; the server never says which
+// part was wrong), or the team code, then the team's names from the server
+// (signInNames; they aren't in the app's code), then your password. The
+// team code is for a first password (or a new one after a reset) and for
+// someone new. A device that knows who it was (current: its members doc, or
 // remembered: the name it last signed in with) goes straight to the password,
 // with a way to switch to someone else (the team code again). A name with no
 // password yet gets one now: right away on a device that was already signed
@@ -456,6 +459,10 @@ export function SignInScreen({ rename, account, signInNames, saveTicket, current
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const askCode = someoneElse && !names;
+  // A new device starts with name and password; the team code is one tap away.
+  const [useCode, setUseCode] = useState(false);
+  const [nameIn, setNameIn] = useState('');
+  const [pwIn, setPwIn] = useState('');
 
   // Which step: sign in, or make a first password (once a name is picked).
   // A new name starts with empty boxes: the password typed for someone else
@@ -533,17 +540,105 @@ export function SignInScreen({ rename, account, signInNames, saveTicket, current
     }
   };
 
-  const toSomeoneElse = () => {
+  const toSomeoneElse = (code = false) => {
     setSomeoneElse(true);
+    setUseCode(code);
     setPicked('');
     setErr('');
   };
+
+  // Name and password, no team code.
+  const signInByName = async (e) => {
+    e.preventDefault();
+    if (!nameIn.trim() || !pwIn || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await account({ action: 'signInName', name: nameIn, password: pwIn });
+      if (r?.error) throw new Error(r.error);
+      onSignedIn(r.member);
+    } catch (ex) {
+      setErr(ex?.message || String(ex));
+      setBusy(false);
+    }
+  };
+  const backToKnown = known && (
+    <button
+      type="button"
+      className="link-btn"
+      onClick={() => {
+        setSomeoneElse(false);
+        setPicked(known);
+        setErr('');
+      }}
+    >
+      Back to {known.split(' ')[0]}
+    </button>
+  );
+
+  if (askCode && !useCode)
+    return (
+      <Shell>
+        <h1>Sign in</h1>
+        <p className="muted">Already have a password? Type your full name and your password.</p>
+        {notice && (
+          <p className="gate-notice" role="status">
+            {notice}
+          </p>
+        )}
+        <form className="join-form name-signin-form" onSubmit={signInByName}>
+          <input
+            className="input"
+            type="text"
+            name="username"
+            autoComplete="username"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={60}
+            value={nameIn}
+            onChange={(e) => setNameIn(e.target.value)}
+            placeholder="Your full name"
+            aria-label="Your full name"
+            autoFocus
+          />
+          <input
+            className="input"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            autoCapitalize="none"
+            value={pwIn}
+            onChange={(e) => setPwIn(e.target.value)}
+            placeholder="Password"
+            aria-label="Password"
+          />
+          <button className="btn primary" disabled={busy || !nameIn.trim() || !pwIn}>
+            {busy ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+        {err && (
+          <p className="form-error" role="alert">
+            {err}
+          </p>
+        )}
+        <p className="muted small">Forgot your password? Ask Asher to reset it, then use the team code to make a new one.</p>
+        <div className="name-signin-or" aria-hidden="true">
+          <span>or</span>
+        </div>
+        <p className="muted small">First time signing in, or new to the team?</p>
+        <button type="button" className="btn" onClick={() => toSomeoneElse(true)}>
+          Use the team code
+        </button>
+        {backToKnown}
+      </Shell>
+    );
 
   if (askCode)
     return (
       <Shell>
         <h1>Sign in</h1>
-        <p className="muted">New on this device? Enter the team code, then pick your name. You only need the code the first time.</p>
+        <p className="muted">First time, or new to the team? Enter the team code, then pick your name. You only need the code the first time.</p>
         {notice && (
           <p className="gate-notice" role="status">
             {notice}
@@ -567,19 +662,10 @@ export function SignInScreen({ rename, account, signInNames, saveTicket, current
         </form>
         {err && <p className="form-error">{err}</p>}
         <p className="muted small">Don’t have the code? Ask a teammate or team management.</p>
-        {known && (
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => {
-              setSomeoneElse(false);
-              setPicked(known);
-              setErr('');
-            }}
-          >
-            Back to {known.split(' ')[0]}
-          </button>
-        )}
+        <button type="button" className="link-btn name-signin-back" onClick={() => toSomeoneElse(false)}>
+          Already have a password? Sign in with your name
+        </button>
+        {backToKnown}
       </Shell>
     );
 
@@ -676,9 +762,18 @@ export function SignInScreen({ rename, account, signInNames, saveTicket, current
         </button>
       </form>
       {err && <p className="form-error">{err}</p>}
-      {step?.hasPassword && <p className="muted small">Forgot your password? Ask Asher to reset it.</p>}
+      {step?.hasPassword && !step.hidden && <p className="muted small">Forgot your password? Ask Asher to reset it.</p>}
+      {/* The server didn't say whether this name has a password (no team code on this device yet). */}
+      {step?.hidden && (
+        <p className="muted small">
+          No password yet, or forgot it?{' '}
+          <button type="button" className="link-btn small" onClick={() => toSomeoneElse(true)}>
+            Use the team code
+          </button>
+        </p>
+      )}
       {!someoneElse && (
-        <button type="button" className="link-btn" onClick={toSomeoneElse}>
+        <button type="button" className="link-btn" onClick={() => toSomeoneElse(false)}>
           Not {known.split(' ')[0]}? Sign in as someone else
         </button>
       )}
