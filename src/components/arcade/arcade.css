@@ -295,7 +295,7 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 /* The tab bar under the Arcade is the Arcade's dark (it was the light page
    color under a dark page), without the snow, its labels in the Arcade's text
    colors. (The Arcade's tokens are on .arc, inside the page: the values here.) */
-:root .app.arcade-mode .bottom-nav { --nav-bg: #120f24; background: var(--nav-bg); border-top-color: #3b3372; padding-top: 2px; color-scheme: dark; }
+:root .app.arcade-mode .bottom-nav { --nav-bg: #120f24; --nav-ring: #120f24; background: var(--nav-bg); border-top-color: #3b3372; padding-top: 2px; color-scheme: dark; }
 :root .app.arcade-mode .bottom-nav button { color: #bdb6e3; }
 :root .app.arcade-mode .bottom-nav button.on { color: #f5f3ff; }
 .app.arcade-mode .app-scroll { overflow: hidden; overflow: clip; }

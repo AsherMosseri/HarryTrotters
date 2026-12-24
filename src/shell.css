@@ -29,7 +29,8 @@
 .sb-team-name small { font-size: 12px; color: var(--muted); }
 .sb-top-tools { margin-left: auto; display: flex; align-items: center; gap: 0; }
 .sb-top-tools .icon-btn { width: 34px; height: 34px; }
-.sidebar .inbox-pop { left: -150px; right: auto; }
+.sidebar .inbox-pop, .sidebar .shift-pop { left: -150px; right: auto; }
+.sidebar .shift-pill { padding: 4px 9px; font-size: 13px; }
 
 .sb-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 8px 14px; overscroll-behavior: contain; }
 .sb-group + .sb-group { margin-top: 18px; }
@@ -366,7 +367,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .panel-head .link-btn.danger:hover { color: var(--danger); }
 .panel-head .status-select { background: transparent; border-color: transparent; padding-left: 4px; font-size: 15px; }
 /* Menus and notifications */
-.me-menu, .inbox-pop { border-radius: 12px; }
+.me-menu, .inbox-pop, .shift-pop { border-radius: 12px; }
 .me-list button { font-weight: 500; }
 .theme-menu h4 { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
 .inbox-icon { background: none; color: var(--muted); }
@@ -517,7 +518,8 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .sidebar.rail .sb-foot { width: 100%; display: flex; justify-content: center; padding-left: 0; padding-right: 0; }
 .sidebar.rail .sb-foot .me-chip { width: auto; padding: 5px; }
 .sidebar.rail .sb-foot .me-chip .user-name, .sidebar.rail .sb-foot .me-chip .me-more { display: none; }
-.sidebar.rail .inbox-pop { left: 0; top: 0; transform: translateX(46px); }
+.sidebar.rail .inbox-pop, .sidebar.rail .shift-pop { left: 0; top: 0; transform: translateX(46px); }
+.sidebar.rail .shift-pill { padding: 4px 6px; font-size: 11px; }
 
 /* Your menu: you, a few things, Appearance, and Switch user. */
 .me-menu { gap: 4px; padding: 6px; width: 280px; }
@@ -538,6 +540,10 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .dialog.appearance .theme-menu { display: flex; flex-direction: column; gap: 12px; }
 .sidebar:not(.rail) .sb-foot { display: flex; align-items: center; gap: 2px; }
 .sidebar:not(.rail) .sb-foot .me-wrap { flex: 1; min-width: 0; }
+.sb-shift-row { flex: none; padding: 8px 8px 0; }
+.sb-shift-row .shift-wrap { display: block; }
+.sb-shift-row .shift-pill { width: 100%; justify-content: flex-start; padding: 7px 12px; font-size: 14px; border-radius: 9px; }
+.sidebar .shift-pop { left: 0; right: auto; }
 
 /* Sidebar top: the team name gets the room; while you're on a shift, the
    timer is its own row under it. Pop-ups open toward the page, never off
@@ -546,7 +552,10 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .sb-team { flex: 1 1 auto; }
 .sidebar .inbox-pop { left: auto; right: auto; }
 .sidebar .sb-top-tools .inbox-pop { left: -120px; }
-.sidebar.rail .inbox-pop { left: 0; top: 0; transform: translateX(50px); }
+.sidebar.rail .shift-pop, .sidebar.rail .inbox-pop { left: 0; top: 0; transform: translateX(50px); }
+.sidebar.rail .sb-rail-tools .shift-pill { padding: 4px 5px; font-size: 11px; }
+.shift-pill-label { display: none; }
+.sb-shift-row .shift-pill-label { display: inline; flex: 1; text-align: left; font-weight: 600; }
 .sb-row .deco, .sb-row .avatar-wrap { flex: none; }
 /* The board fits the screen; a long column scrolls inside itself. */
 .shell .column-body { overscroll-behavior: contain; }
@@ -739,7 +748,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .sb-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 7px; background: #fff; color: #14284b; font-family: var(--font-display); font-style: normal; font-weight: 700; font-size: 18px; letter-spacing: 0; padding: 0; }
 .sb-team-name b { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: 0.01em; }
 /* Pop-ups that open from the sidebar use the page's colors, not the sidebar's. */
-.sidebar :is(.inbox-pop, .me-menu) { color: var(--text); }
+.sidebar :is(.inbox-pop, .shift-pop, .me-menu) { color: var(--text); }
 
 /* Headings: condensed, with some weight. */
 .page-head h1, .today-head h1, .shell .ms-header h1, .phone-title, .gate-card h1, .splash-mark h1, .dialog.welcome h2 {
@@ -3748,8 +3757,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .offline-tag-wrap.compact .offline-tag-note { left: calc(100% + 8px); top: 0; }
 /* A full phone header (coins, a shift): the cloud alone, so the page title
    isn't cut short. */
-.phone-top:has(.coin-pill) .offline-tag-word { display: none; }
-.phone-top:has(.coin-pill) .offline-tag { padding: 4px 6px; }
+.phone-top:has(.coin-pill, .shift-pill) .offline-tag-word { display: none; }
+.phone-top:has(.coin-pill, .shift-pill) .offline-tag { padding: 4px 6px; }
 /* The phone's header: the note centers under the label, inside the screen. */
 .phone-top .offline-tag-note { left: 50%; transform: translateX(-50%); }
 
@@ -4335,6 +4344,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
   font-size: 13px; font-weight: 650; line-height: 1; box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 .coin-pill:hover { background: var(--surface-2); }
+.phone-top:has(.shift-pill) .phone-title { font-size: 22px; }
 .coin-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .coin-pill .count-up { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .coin-slot {
@@ -4351,7 +4361,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .dialog.ask.pet-request textarea.input { width: 100%; font-size: 16px; resize: vertical; min-height: 72px; font-family: inherit; }
 .pet-request-count { align-self: flex-end; }
 .pet-request-note { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
-@media (max-width: 374px) { .phone-top .phone-title { font-size: 24px; } }
+@media (max-width: 374px) { .phone-top .phone-title { font-size: 24px; } .phone-top:has(.shift-pill) .phone-title { font-size: 21px; } }
 /* Headers with buttons on their right leave room (the pill is up to ~90px wide, 16px from the edge). */
 .app-scroll:has(> .coin-slot) .page-head { padding-right: 112px; }
 .app-scroll:has(> .coin-slot) .ms-header, .app-scroll:has(> .coin-slot) .mk-head { padding-right: 84px; }
@@ -4538,7 +4548,7 @@ html.kb-open .report-note { min-height: 56px; }
 .cz-body > * { min-width: 0; }
 
 /* Coins and numbers. */
-.cz-coin-mark { --jc: 15px; vertical-align: -0.16em; margin-left: 0.2em; }
+.cz-coin-mark { --jc: 15px; margin-left: 0.2em; }
 .cz-amt { display: inline-flex; align-items: center; white-space: nowrap; }
 :is(.cmd-money, .cmd-arcade) .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .cz-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
@@ -5560,6 +5570,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='10']) { --coin-room: 142px; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='11']) { --coin-room: 150px; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='12']) { --coin-room: 158px; }
+.phone-top:has(.shift-pill):has(.coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13'])) .phone-title { font-size: 20px; }
+.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) { padding: 0 7px 0 5px; gap: 4px; font-size: 11.5px; }
+.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) .count-up { letter-spacing: -0.06em; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='13']) { --coin-room: 166px; }
 .app-scroll:has(> .coin-slot) .page-head,
 .app-scroll:has(> .coin-slot) .chat-head,
@@ -6141,7 +6154,7 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Phone tab bar: a theme's own page color at the bottom (it was a white bar on a
    tinted page), with its hairline on top. */
-:root[data-palette] .bottom-nav { --nav-bg: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-palette] .bottom-nav { --nav-bg: color-mix(in srgb, var(--page-end) 90%, transparent); --nav-ring: var(--page-end); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* With a picture or emoji pattern behind the app, the tab bar is solid page
    color, so its gray labels stay readable (a picture showing through made them faint). */
 :root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { --nav-bg: var(--page-end); }
@@ -7204,6 +7217,13 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-qa-bar { position: sticky; bottom: 0; z-index: 4; margin-inline: -16px; margin-bottom: -24px; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--page-end, var(--bg)) 14px); }
 .phone-shell .tk-qa-bar { padding-bottom: 8px; }
 /* A short list: the bar still sits at the bottom of the screen. */
+/* The header's shift pill under 400px wide (4.0): an icon and the time. */
+.shift-pill-icon { display: none; }
+@media (max-width: 399px) {
+  .v4-head .shift-pill { padding: 5px 9px; gap: 4px; font-size: 13.5px; }
+  .v4-head .shift-pill .shift-live { display: none; }
+  .v4-head .shift-pill .shift-pill-icon { display: inline-block; color: var(--st-done); }
+}
 .content:has(> .tk-qa-bar) { display: flex; flex-direction: column; }
 .content > .tk-qa-bar { margin-top: auto; padding-top: 16px; }
 .shell:not(.phone-shell) .tk-qa-bar { margin-inline: -28px; margin-bottom: -32px; padding-inline: 28px; padding-bottom: 14px; }
@@ -7344,9 +7364,10 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-card .stay-later { margin-top: 8px; }
 .s4-not-going { margin-top: 6px; min-height: 40px; padding: 0; }
 
-/* A running shift (the top bar's clock is gone): a green dot on the Shifts
-   tab, wherever it is (tab bar, More, sidebar). Under a count, the count wins. */
-.bn-live { position: absolute; top: -1px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--surface); }
+/* A running shift: a green dot on the Shifts tab, wherever it is (tab bar,
+   More, sidebar). Under a count, the count wins. Its ring is the bar's own
+   solid color (--nav-ring), so it doesn't show a light ring on a dark bar. */
+.bn-live { position: absolute; top: -1px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--nav-ring, var(--surface)); }
 .more4-live { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--surface); }
 .more-live { flex: none; }
 .sb-live { flex: none; margin-left: auto; }
@@ -7420,9 +7441,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    invisible ::after; text links take extra padding that a negative margin
    gives back, so nothing moves. The computer (a mouse) is unchanged. */
 @media (pointer: coarse) {
-  /* iPad sidebar: the bell, and Fold / Show the sidebar. */
-  .sb-top .inbox > .icon-btn.bell, .sb-fold { position: relative; }
-  .sb-top .inbox > .icon-btn.bell::after, .sb-fold::after { content: ''; position: absolute; inset: -6px; }
+  /* iPad sidebar: the shift timer, the bell, and Fold / Show the sidebar. */
+  .sb-top-tools > .icon-btn.shift-btn, .sb-top .inbox > .icon-btn.bell, .sb-fold { position: relative; }
+  .sb-top-tools > .icon-btn.shift-btn::after, .sb-top .inbox > .icon-btn.bell::after, .sb-fold::after { content: ''; position: absolute; inset: -6px; }
   /* Today: take down a shout-out (28px drawn). */
   .icon-btn.small.shout-x::after { inset: -8px; }
   /* Text links: Judging's Change, Parts' From the wishlist, Match log's Call it
@@ -7520,16 +7541,24 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 :root .seg.seg-icons[role='tablist'] > button { padding: 0 10px; }
 /* Tasks' row (Mine, Team, Board, Milestones, then search) on a phone: in line
    with the page's cards (16px, not the computer's 28px), and the iOS tab size
-   (13px), so the four parts come out equal on an iPhone 13. Milestones' dot
-   sits in the tab's top corner, above the word. The narrowest phones let
-   Milestones take its word's width instead of cutting it. */
+   (13px). Milestones' dot sits in the tab's top corner, above the word. Each
+   word keeps 6px inside its part (Milestones touched the open tab's edge on
+   an iPhone 13): the others share what's left equally, a few px narrower. */
 @media (max-width: 760px) {
   .shell .tk-seg-row { padding-inline: 16px; gap: 6px; }
-  :root .tk-seg[role='tablist'] { grid-auto-columns: minmax(0, 1fr); }
-  :root .tk-seg[role='tablist'] > button { padding: 0 4px; font-size: 13px; }
+  /* (As specific as the shared phone rule above, and after it.) */
+  :root .tk-seg.seg[role='tablist'] { grid-auto-columns: minmax(max-content, 1fr); }
+  :root .tk-seg.seg[role='tablist'] > :is(button, [role='tab']) { padding: 0 6px; font-size: 13px; }
   .tk-search-btn { width: 40px; height: 40px; }
 }
-@media (max-width: 374px) {
-  :root .tk-seg[role='tablist'] { grid-auto-columns: minmax(max-content, 1fr); }
-}
 :root .tk-seg .tk-ms-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; margin: 0; }
+/* A tab row in a toolbar, on the line with worded buttons or a search box
+   (Robot's View / Pins / Sandbox / Compare beside Upload and Delete version,
+   the Lab log's tabs beside its search and Filters): each tab sized to its
+   word, as before the shared style, so the toolbar keeps its one line (Delete
+   version doesn't drop to a second line, the 3D view keeps its height) and
+   the search keeps its room. On a phone the row takes its own line, full
+   width with equal parts, like the rest. */
+@media (min-width: 761px) {
+  :root :is(.robot-toolbar, .llp-toolbar) > :is(.seg, .segmented)[role='tablist'] { width: auto; grid-auto-columns: max-content; }
+}
