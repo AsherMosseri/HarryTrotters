@@ -125,6 +125,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
 
   // The on-screen pedals: any finger on one holds it (two thumbs work).
   const pedal = (which) => ({
+    'data-hold': '', // its touch starts no long-press (gameHold.js)
     onPointerDown: (e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);

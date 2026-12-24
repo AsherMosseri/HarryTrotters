@@ -102,6 +102,32 @@ ok(/<OfflineTitleTag\b/.test(read('src/components/shell/Sidebar.jsx')), 'iPad an
 const tagSrc = read('src/components/shell/ConnectionPill.jsx');
 ok(/aria-expanded/.test(tagSrc) && /syncParts\(/.test(tagSrc) && /status !== 'offline'/.test(tagSrc), 'the label: only while offline, and a tap shows what is waiting');
 
+// ---------- 7. no frost while typing ----------
+ok(/html\.kb-open:is\(\[data-deco='medium'\], \[data-deco='full'\]\) \.app-scroll \{ background-image: none; \}/.test(read('src/components/winter/winter.css')), 'winter: the page\u2019s frost hides while the keyboard is up');
+
+// ---------- 8. no text selection in games ----------
+// Holding a game button (Rally's Gas, Tetris's arrows) brought up iOS's
+// magnifier, and Tetris's screen highlighted "Marathon". Whole game screens
+// don't select text or show the long-press menu (boxes to type in still
+// do), and a hold button's touch can't start iOS's long-press at all.
+const allCss = css.map(read).join('\n');
+const SCREENS = ['.fun-dialog', '.fun-backdrop', '.pg-dialog', '.arc-game'];
+const noSel = rules(allCss).find((r) => SCREENS.every((x) => r.sel.includes(x)) && /-webkit-user-select: none/.test(r.body) && /-webkit-touch-callout: none/.test(r.body));
+ok(!!noSel, 'game screens (Tetris and Minesweeper, the pet games, the Arcade game screen): no text selection, no long-press menu');
+const typeBack = rules(allCss).find((r) => SCREENS.every((x) => r.sel.includes(x)) && /:is\(input, textarea/.test(r.sel) && /user-select: text/.test(r.body));
+ok(!!typeBack, 'boxes to type in on those screens still select text');
+const { holdTouch } = await import('../src/gameHold.js');
+const touch = (hold) => {
+  let stopped = false;
+  holdTouch({ target: { closest: (sel) => (hold && sel === '[data-hold]' ? {} : null) }, preventDefault: () => (stopped = true) });
+  return stopped;
+};
+eq(touch(true), true, 'a hold button: its touch starts no long-press (magnifier, menu)');
+eq(touch(false), false, 'anything else: touches as usual (taps, scrolling)');
+ok(/installGameHold\(\)/.test(main), 'main.jsx installs it (gameHold.js)');
+const holds = [['src/components/petgames/RallyGame.jsx', 'Rally: Gas and Brake'], ['src/components/games/TetrisPlay.jsx', 'Tetris: the arrows, turn and drop']];
+for (const [f, what] of holds) ok(/'data-hold': ''/.test(read(f)), `${what} are hold buttons (data-hold)`);
+
 // ---------- 3. the keyboard waits for a tap ----------
 // A box takes focus on its own (and on a phone or iPad brings the keyboard
 // up) only where the tap that showed it was a tap to type. Everywhere else

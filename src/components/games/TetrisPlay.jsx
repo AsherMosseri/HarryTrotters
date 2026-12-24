@@ -400,7 +400,9 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
   };
 
   // Hold-to-repeat buttons.
+  // data-hold: their touch starts no long-press (gameHold.js).
   const hold = (on, off) => ({
+    'data-hold': '',
     onPointerDown: (e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -411,6 +413,7 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
     onContextMenu: (e) => e.preventDefault(),
   });
   const tap = (code) => ({
+    'data-hold': '',
     onPointerDown: (e) => {
       e.preventDefault();
       press(code);

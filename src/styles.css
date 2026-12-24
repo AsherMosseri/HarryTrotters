@@ -3120,6 +3120,16 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .scene-meter { width: 100%; height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .scene-meter span { display: block; height: 100%; background: linear-gradient(90deg, var(--ad-a, var(--accent)), var(--ad-b, var(--accent))); transition: width 0.12s; }
 .scene-hold-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Game screens: no text selection and no long-press menu anywhere on them
+   (holding Rally's Gas brought up the magnifier; Tetris highlighted
+   "Marathon"). Tetris and Minesweeper, the pet games, the Arcade's game
+   screen and the same games opened from chat. Boxes to type in (Type race, Hangman's Solve it) still select. */
+.fun-backdrop, .fun-dialog, .panel-backdrop:has(> .pg-dialog), .pg-dialog, .arc-game, .gv-backdrop, .game-sheet {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+:is(.fun-dialog, .fun-backdrop, .pg-dialog, .arc-game, .game-sheet) :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
 .scene-lane { position: relative; width: 100%; height: 190px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--ad-a, var(--accent)) 14%, transparent), color-mix(in srgb, var(--ad-b, var(--accent)) 14%, transparent)); }
 .scene-catch-item { position: absolute; left: 0; border: 0; background: none; font-size: 36px; line-height: 1; padding: 6px; cursor: pointer; touch-action: manipulation; animation: scene-float 3.4s linear forwards; }
 .scene-lane.fast .scene-catch-item { animation-duration: 2.2s; }
