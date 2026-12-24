@@ -10,19 +10,24 @@ import './components/shell/sheets4.css';
 import './components/winter/winter-assets.css';
 import './components/winter/winter.css';
 import { installEmojiKeyFix } from './emojiKeyFix.js';
-import { installKeyboardFit, installNoPageZoom } from './keyboard.js';
+import { installKeyboardFit, installNoPageZoom, installNoSideways } from './keyboard.js';
 import { installAnim } from './motion.js';
 import { registerOffline } from './offline.js';
 import { installStatusBand } from './statusBand.js';
 import { installChipScroll } from './chipScroll.js';
+import { installOpenAtTop } from './openAtTop.js';
+import { installNoAutofill } from './autofill.js';
 
 installEmojiKeyFix();
 installKeyboardFit();
 installNoPageZoom();
+installNoSideways();
 installAnim();
 registerOffline();
 installStatusBand();
 installChipScroll();
+installOpenAtTop();
+installNoAutofill();
 
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadOnceForNewVersion()) e.preventDefault();

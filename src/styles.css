@@ -155,6 +155,16 @@ a { color: var(--accent); }
 }
 .input:focus, .search:focus, .draft:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .input.big { font-size: 18px; font-weight: 600; }
+/* Date and time boxes: iOS Safari sizes them to the date or time written in
+   them and won't let them shrink below that, so in a row or a grid they
+   pushed the form wider than the screen (Ask at, a run's Date, Outreach's
+   Date, a pet event's days) and the whole page slid sideways. Here they're
+   plain boxes, as wide as their place and never wider, with the date at the
+   start like any text. */
+input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'] {
+  min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none;
+}
+input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'])::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
 
 /* ---------- gate screens ---------- */
 .gate { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }
@@ -187,6 +197,12 @@ a { color: var(--accent); }
 #root:has(> .app > .app-scroll) { overflow: hidden; }
 /* Pop-ups render outside .app-scroll, at the end of <body> (see Overlay in common.jsx). */
 .app.chat-mode .app-scroll { overflow: hidden; overflow: clip; } /* clip: nothing (not even iOS showing the message box) can scroll it and leave the header cut off */
+/* Pages and pop-ups scroll up and down only: nothing in them can drag the
+   page sideways (a too-wide date box once slid whole forms, header and all).
+   Rows meant to swipe sideways (chips, tabs, a timeline) scroll inside
+   themselves; the bracket and the board editor pop-ups scroll both ways on purpose. */
+#root, .app-scroll, .panel-backdrop.center, .panel-backdrop.center > .dialog:not(.tn-bracket, .em-edit), .sheet, .panel-scroll, .arc-sheet, .dg-side,
+.ll-body, .rm-body, .gv-body, .pf-style-body, .coins-body, .ads-body, .submit-ad-body, .c4-home, .pj-sheet-body, .llp-dialog, .lablog-dialog { overflow-x: hidden; }
 .demo-banner { background: #fef3c7; color: #78350f; text-align: center; padding: 12px 16px 6px; font-size: 13px; } /* top: clear of .status-bar-band */
 .demo-banner a { color: inherit; font-weight: 700; }
 /* Demo only: pretend there's no connection (3.2.8). */
@@ -594,7 +610,7 @@ button.brand:active .logo-mark { transform: rotate(-12deg) scale(0.95); }
 .team-heading-row .team-heading { margin: 0; }
 div.org-member { cursor: default; }
 .date-edit { max-width: 200px; margin-top: 6px; }
-.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.people-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 12px; }
 .person-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px;
   box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
@@ -840,7 +856,7 @@ button.wish-name:hover { color: var(--accent); }
 }
 
 /* ---------- checklists ---------- */
-.checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.checklist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 14px; align-items: start; }
 .checklist-card {
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
@@ -2170,7 +2186,7 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .res-diagram-side h2, .res-section h2 { margin: 0; font-size: 17px; }
 .res-diagram-side p { margin: 0; }
 .dg-preview { width: 100%; height: 100%; display: block; pointer-events: none; }
-.res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.res-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; align-items: start; }
 .res-section { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .res-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .res-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -2688,7 +2704,7 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .ad-card-mini .ad-cta { min-height: 30px; padding: 5px 12px; font-size: 12.5px; }
 .ad-card-mini .ad-sticker { width: 46px; height: 46px; font-size: 7.5px; }
 .ad-card-wide .ad-brand { font-size: 17px; }
-.page-ads { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 12px 16px 0; flex: none; }
+.page-ads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; padding: 12px 16px 0; flex: none; }
 .page-ads-bottom { padding: 0 16px 16px; }
 .popup-ads { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
 .inbox-pop .popup-ads { margin: 6px 10px; }
@@ -3104,6 +3120,16 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .scene-meter { width: 100%; height: 12px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
 .scene-meter span { display: block; height: 100%; background: linear-gradient(90deg, var(--ad-a, var(--accent)), var(--ad-b, var(--accent))); transition: width 0.12s; }
 .scene-hold-btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* Game screens: no text selection and no long-press menu anywhere on them
+   (holding Rally's Gas brought up the magnifier; Tetris highlighted
+   "Marathon"). Tetris and Minesweeper, the pet games, the Arcade's game
+   screen and the same games opened from chat. Boxes to type in (Type race, Hangman's Solve it) still select. */
+.fun-backdrop, .fun-dialog, .panel-backdrop:has(> .pg-dialog), .pg-dialog, .arc-game, .gv-backdrop, .game-sheet {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+:is(.fun-dialog, .fun-backdrop, .pg-dialog, .arc-game, .game-sheet) :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
 .scene-lane { position: relative; width: 100%; height: 190px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--ad-a, var(--accent)) 14%, transparent), color-mix(in srgb, var(--ad-b, var(--accent)) 14%, transparent)); }
 .scene-catch-item { position: absolute; left: 0; border: 0; background: none; font-size: 36px; line-height: 1; padding: 6px; cursor: pointer; touch-action: manipulation; animation: scene-float 3.4s linear forwards; }
 .scene-lane.fast .scene-catch-item { animation-duration: 2.2s; }
@@ -3194,6 +3220,16 @@ html.kb-open .ad-banner-bottom { display: none; }
 html.kb-open .panel,
 html.kb-open .sheet { padding-bottom: 12px; }
 html.kb-open .toast { bottom: auto; top: calc(var(--vvt) + var(--vvh) - 64px); }
+/* While typing, a button row pinned to the bottom of a pop-up scrolls with the
+   form instead: pinned, it covered the box being typed in (Roulette's Number
+   behind Start), the form showed through the strip under it (Add a wish), and
+   its home-bar padding made an empty band over the keyboard (the keyboard
+   covers the home bar). The row is right after the last box. */
+html.kb-open :is(.wish-dialog > .wish-save-bar, .run-dialog > .dialog-actions, .arc-sheet-foot, .s2-foot, .sc-form:not(.editing) .sc-f-foot, .report-actions, .fb-new-foot) {
+  position: static; padding-bottom: 12px;
+}
+/* A sheet's title stays pinned at its top: a box scrolled into view stops below it. */
+html:is(.kb-open, .kb-bar) .arc-sheet { scroll-padding-top: 84px; }
 /* Things fixed to the top or bottom of the page measure from the page, not from
    what's visible: iOS pans the view (--vvt) and the keyboard covers the bottom
    (--vvb), so they add those. Both are 0 (unset) when there's no keyboard. */

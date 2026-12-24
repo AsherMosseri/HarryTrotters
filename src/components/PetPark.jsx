@@ -443,7 +443,7 @@ function EventForm({ ev, onClose, onToast }) {
               <div key={i} className="ev-tier-row">
                 <input className="input mk-num mono" type="number" inputMode="decimal" min={0} value={t.hours} onChange={setTier(i, 'hours')} aria-label={`Tier ${i + 1} hours`} />
                 <span className="muted small">h</span>
-                <input className="input" maxLength={24} value={t.label} onChange={setTier(i, 'label')} placeholder="Name" aria-label={`Tier ${i + 1} name`} />
+                <input className="input" maxLength={24} value={t.label} onChange={setTier(i, 'label')} placeholder="Title" aria-label={`Tier ${i + 1} title`} />
                 <select className="input" value={t.gear} onChange={setTier(i, 'gear')} aria-label={`Tier ${i + 1} reward`}>
                   <option value="">No gear</option>
                   {EVENT_GEAR.map((g) => (

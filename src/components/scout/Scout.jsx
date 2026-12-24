@@ -22,6 +22,7 @@ import { AddTeam, PullBar, ScoreBadge, fmt, useScout } from './parts.jsx';
 import { useV4 } from '../../controls.js';
 import Scout2 from './Scout2.jsx';
 import { SharedLine, useSharing } from './SharedLine.jsx';
+import { PageTitle } from '../shell/ConnectionPill.jsx';
 
 // Scout (plan item D5): every team at the event, a fast form for scouting a
 // match from the stands, and the pick list for alliance selection. The teams
@@ -88,7 +89,7 @@ function ScoutClassic({ actor, settings, matches, api, rename, onMakeTask = null
     <main className="content scout">
       <header className="sc-head">
         <div>
-          <h1 className="sc-title">Scout</h1>
+          <PageTitle className="sc-title">Scout</PageTitle>
           <p className="muted small">
             {event ? (
               <>

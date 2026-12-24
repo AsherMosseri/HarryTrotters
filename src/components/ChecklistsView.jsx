@@ -9,6 +9,7 @@ import { Sheet } from './PhoneChrome.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useFlip } from '../motion.js';
 import { STATUSES } from '../config.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // The Checklists tab (3.3): lists with sections, items you tap to edit, drag
 // (by the handle, finger or mouse) within and between lists, a person, note,
@@ -959,7 +960,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
     <main className="content checklists">
       <div className="ms-header">
         <div>
-          <h1>Competition checklists</h1>
+          <PageTitle>Competition checklists</PageTitle>
         </div>
         <span className="spacer" />
         <button className="btn primary" onClick={newList}>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ADDABLE,
   DEV_H,
@@ -359,6 +359,12 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   useEffect(() => {
     if (sel) setPanel(null);
   }, [sel]);
+  // The panel under the drawing (Versions, Port list, a part's settings, How
+  // to edit) shows one thing at a time in the same scroll box: each opens at its top.
+  const sideRef = useRef(null);
+  useLayoutEffect(() => {
+    if (sideRef.current) sideRef.current.scrollTop = 0;
+  }, [panel, sel?.kind, sel?.id]);
 
   const { parts, wires } = diagram;
   const selPart = sel?.kind === 'part' ? parts.find((p) => p.id === sel.id) : null;
@@ -736,7 +742,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
             </div>
             {pending && <div className="dg-hint">Now tap the port to plug it into · Esc to cancel</div>}
           </div>
-          <aside className="dg-side">
+          <aside className="dg-side" ref={sideRef}>
             {panel === 'ports' ? (
               <>
                 <h3>Port list</h3>
@@ -834,8 +840,8 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
                     value={selPart.label || ''}
                     maxLength={40}
                     onChange={(e) => patchPart(selPart.id, { label: e.target.value }, `label-${selPart.id}`)}
-                    placeholder="Name"
-                    aria-label="Name"
+                    placeholder="Label"
+                    aria-label="Label"
                   />
                 ) : (
                   <p className="dg-name">{selPart.label || selPart.text}</p>

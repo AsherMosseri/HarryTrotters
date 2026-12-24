@@ -4,7 +4,7 @@ import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
 import { copyText, download } from './NotebookExport.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { todayISO } from '../milestones.js';
 import { presetRange } from '../notebook.js';
 import { TEAM_NAME, TEAM_NICKNAME } from '../config.js';
@@ -21,6 +21,7 @@ import {
   outreachTotals,
 } from '../../functions/shared/ftc.js';
 import './ftc.css';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // The outreach log (4.0): every demo, mentoring visit, workshop and sponsor
 // visit with who went and for how long, the season's totals, and plain text
@@ -103,7 +104,7 @@ function EventDialog({ event, roster, actor, api, onSave, onClose }) {
           <div className="or-form">
             <label className="or-field wide">
               <span className="field-label">What was it?</span>
-              <input className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" required autoFocus={isNew} />
+              <input className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" required autoFocus={isNew && !isTouch} />
             </label>
             <label className="or-field">
               <span className="field-label">Date</span>
@@ -324,7 +325,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
     <main className="content outreach">
       <div className="ms-header">
         <div>
-          <h1>Outreach</h1>
+          <PageTitle>Outreach</PageTitle>
           <p className="muted small">Every demo, visit and workshop, who went, and the season’s totals for the portfolio.</p>
         </div>
         <span className="spacer" />

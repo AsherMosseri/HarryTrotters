@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { RobotScene } from '../robot/scene.js';
 import { loadModel, diffModels } from '../robot/model.js';
-import { relTime, useEscape } from '../util.js';
+import { relTime, useEscape, isTouch } from '../util.js';
 import { AutoTextarea, CloseIcon, Overlay, PlusIcon, StatusDot } from './common.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 
@@ -116,11 +116,11 @@ function UploadDialog({ onClose, onUpload }) {
             </p>
           )}
           <div className="fields">
-            <label className="field-label" htmlFor="rv-name">
-              Name
+            <label className="field-label" htmlFor="rv-title">
+              Version
             </label>
             <input
-              id="rv-name"
+              id="rv-title"
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -182,7 +182,7 @@ function PinDialog({ draft, partName, tasks, parts, onClose, onSave }) {
           <textarea
             className="input description"
             rows={3}
-            autoFocus
+            autoFocus={!isTouch}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="What's the note? e.g. this bracket cracked, check clearance here…"
@@ -523,7 +523,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
         <button className="btn" onClick={() => setUploading(true)}>
           <PlusIcon /> Upload version
         </button>
-        <div className="segmented mode-switch">
+        <div className="segmented mode-switch" role="tablist" aria-label="Robot view">
           {[
             ['view', 'View'],
             ['pin', 'Pins'],
@@ -532,6 +532,8 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
           ].map(([id, label]) => (
             <button
               key={id}
+              role="tab"
+              aria-selected={mode === id}
               className={`plain-seg${mode === id ? ' on' : ''}`}
               onClick={() => setMode(id)}
               disabled={!model || (id === 'compare' && versions.length < 2)}

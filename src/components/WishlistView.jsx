@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS } from '../config.js';
-import { relTime, useEscape, useLocalStorage, useMedia } from '../util.js';
+import { relTime, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
@@ -34,6 +34,7 @@ import {
   wishTotal,
   wishTotals,
 } from '../../functions/shared/wishlist.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // Build → Wishlist (functions/shared/wishlist.js has the rules): things the
 // team would like for the robot, in categories, with a +1 from everyone
@@ -353,7 +354,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
             <div className="wish-form4">
               <input
                 className="input big"
-                autoFocus={!wish.id}
+                autoFocus={!wish.id && !isTouch}
                 value={form.name}
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}
@@ -433,12 +434,12 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
             <>
               <input
                 className="input big"
-                autoFocus={!wish.id}
+                autoFocus={!wish.id && !isTouch}
                 value={form.name}
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}
                 placeholder="What do we want? e.g. Mecanum wheels"
-                aria-label="Name"
+                aria-label="What do we want?"
               />
               <div className="fields">
                 <label className="field-label" htmlFor="wish-cat">
@@ -758,7 +759,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
     <main className="content wishlist">
       <div className="ms-header">
         <div>
-          <h1>Wishlist</h1>
+          <PageTitle>Wishlist</PageTitle>
           <p className="muted">
             {totals.open} {totals.open === 1 ? 'wish' : 'wishes'} · Approved, not bought yet <b className="money">{money(totals.approved)}</b>
           </p>

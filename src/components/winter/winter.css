@@ -85,6 +85,10 @@
 /* Chat and Robot fill the screen with their own header and buttons in that
    corner: no corner marks there. */
 :root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll { background-image: none; }
+/* While typing (keyboard.js: html.kb-open) the page is only as tall as what's
+   above the keyboard, so the bottom corner's frost rose up behind the text
+   being read (Guess the score's rules, Call it off): no frost then. */
+html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-image: none; }
 /* The sidebar (iPad and computer) stays plain: frost there sat behind the icons. */
 
 /* ---------- Full: a drift of snow along the top of the bottom bar ---------- */

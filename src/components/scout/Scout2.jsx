@@ -24,6 +24,7 @@ import { PartnerApps } from './PartnerApps.jsx';
 import { SharedLine, useSharing } from './SharedLine.jsx';
 import { Compare, TeamPage } from './TeamPage.jsx';
 import './scout2.css';
+import { PageTitle } from '../shell/ConnectionPill.jsx';
 
 const TABS = [
   ['teams', 'Teams', 'team'],
@@ -233,7 +234,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     <main className="content scout s2">
       <header className="sc-head s2-head">
         <div>
-          <h1 className="sc-title">Scout</h1>
+          <PageTitle className="sc-title">Scout</PageTitle>
           {list && (
             <p className="muted small">
               {event ? (

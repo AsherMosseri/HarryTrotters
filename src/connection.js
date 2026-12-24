@@ -9,16 +9,20 @@ const isDemo = typeof location !== 'undefined' && new URLSearchParams(location.s
 // setServerReachable), which also catches Wi-Fi that's connected but dead.
 // Demo mode never feeds either one; it pretends to be offline with
 // ?demo&offline or the switch on the demo banner (simulateOffline).
-const BACK_SHOWN = 4000;
+// The Offline label beside the page title waits this long before it shows,
+// so a short drop (a tunnel, Wi-Fi handing over) never shows at all; back
+// online, it just goes. What the app does (isOnline) changes at once.
+export const OFFLINE_SHOWN_AFTER = 3000;
 
 let realOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
 let simulated = isDemo && new URLSearchParams(location.search).has('offline');
 let browserOnline = realOnline && !simulated;
 let serverReachable = true;
 let online = browserOnline;
-// 'online', 'offline', or 'back' (the few seconds after the connection returns).
+// What the label shows: 'online' (nothing) or 'offline'. Opened with no
+// connection, it shows at once.
 let status = online ? 'online' : 'offline';
-let backTimer = null;
+let offTimer = null;
 const subs = new Set();
 let snap = null;
 const notify = () => {
@@ -35,28 +39,17 @@ function update() {
     return;
   }
   online = next;
-  clearTimeout(backTimer);
+  clearTimeout(offTimer);
   if (online) {
-    // Only say "Back online" if the app was actually offline for a moment.
-    status = 'back';
-    holdBack();
+    status = 'online';
   } else {
-    status = 'offline';
-    sentSome = count > 0;
+    offTimer = setTimeout(() => {
+      if (online) return;
+      status = 'offline';
+      notify();
+    }, OFFLINE_SHOWN_AFTER);
   }
   notify();
-}
-
-// "Back online" stays while changes are still sending, then a few seconds
-// more ("sent").
-function holdBack() {
-  clearTimeout(backTimer);
-  backTimer = setTimeout(() => {
-    if (count > 0) return;
-    status = 'online';
-    sentSome = false;
-    notify();
-  }, BACK_SHOWN);
 }
 
 if (typeof window !== 'undefined') {
@@ -91,7 +84,7 @@ const subscribe = (f) => {
   subs.add(f);
   return () => subs.delete(f);
 };
-// 'online' | 'offline' | 'back'
+// 'online' | 'offline' (the label's, after its wait)
 export const useConnection = () => useSyncExternalStore(subscribe, () => status);
 // For the buttons of things that need the server (coins, games, buying): true
 // when they can't work right now, on the browser's own word, the same test
@@ -120,8 +113,6 @@ function readUnsent() {
 }
 let count = readUnsent();
 let leftover = count;
-// Some changes waited while offline (for "Back online · sent").
-let sentSome = count > 0;
 function adjust(d) {
   const next = Math.max(0, readUnsent() + d);
   memoryCount = next;
@@ -135,10 +126,7 @@ function adjust(d) {
 }
 function changed(next) {
   if (next === count) return;
-  if (next > 0 && status !== 'online') sentSome = true;
   count = next;
-  // The last one went while "Back online" showed: keep it up a little longer.
-  if (!count && status === 'back') holdBack();
   notify();
 }
 if (typeof window !== 'undefined')
@@ -162,17 +150,17 @@ export function settleLeftover(drained) {
   drained.then(done, done);
 }
 
-// { status, pending, sent }: pending = changes waiting to send; sent = some
-// waited and have gone since (for "Back online · sent").
+// { status, pending }: status = what the label shows ('online' or
+// 'offline'); pending = changes waiting to send.
 export const pendingCount = () => count;
-export const useSync = () => useSyncExternalStore(subscribe, () => (snap ||= { status, pending: count, sent: sentSome }));
+export const syncSnapshot = () => (snap ||= { status, pending: count });
+export const useSync = () => useSyncExternalStore(subscribe, syncSnapshot);
 
-// What the offline strip says, as [what, more] (more can be ''), or null
-// when there's nothing to say. syncText: the two in one line.
-export function syncParts({ status: s, pending, sent }) {
+// What the Offline label says when tapped, as [what, more], or null when
+// there's nothing to say. syncText: the two in one line.
+export function syncParts({ status: s, pending }) {
   const changes = `${pending} change${pending === 1 ? '' : 's'}`;
   if (s === 'offline') return ['Offline', pending ? `${changes} waiting to send` : 'changes send when you’re back'];
-  if (s === 'back') return ['Back online', pending ? `sending ${changes}…` : sent ? 'sent' : ''];
   return null;
 }
 export const syncText = (sync) => syncParts(sync)?.filter(Boolean).join(' · ') || '';

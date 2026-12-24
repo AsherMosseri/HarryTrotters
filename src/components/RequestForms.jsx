@@ -13,7 +13,7 @@ import { coinStyled } from '../coinFormat.js';
 // The Ask button's amount follows Appearance, Coin numbers.
 const coinText = (n) => `${coinStyled(n)} 🪙`;
 import { REQUESTS_TO } from '../config.js';
-import { firstName, useEscape } from '../util.js';
+import { firstName, useEscape, isTouch } from '../util.js';
 import { useControls, useV4 } from '../controls.js';
 import { feedbackWords } from '../../functions/shared/feedback.js';
 
@@ -104,7 +104,7 @@ function IdeaForm({ ask, api, onClose }) {
   return (
     <AskDialog title={four ? 'Send feedback' : 'Request a feature'} className="req-idea" onClose={onClose}>
       <p className="muted small">Everyone can 👍 it in {feedbackWords(four).title}, and you get a notification when it’s planned or added.</p>
-      <RequestBox onSend={send} autoFocus initial={ask.text || ''} />
+      <RequestBox onSend={send} autoFocus={!isTouch} initial={ask.text || ''} />
     </AskDialog>
   );
 }
@@ -125,7 +125,7 @@ function StyleForm({ ask, api, onClose }) {
   const [kind, setKind] = useState(() => styleKindOf(ask.text));
   return (
     <AskDialog title="Request a style" className="req-style" onClose={onClose}>
-      <StyleRequest id="style-request-ask" kind={kind} setKind={setKind} onSend={api.addRequest} initialText={(ask.text || '').slice(0, 300)} autoFocus />
+      <StyleRequest id="style-request-ask" kind={kind} setKind={setKind} onSend={api.addRequest} initialText={(ask.text || '').slice(0, 300)} autoFocus={!isTouch} />
     </AskDialog>
   );
 }
@@ -159,7 +159,7 @@ function CoinsForm({ ask, api, roster, actor, onClose }) {
       <form className="req-coins-form" onSubmit={send}>
         <label className="ask-field">
           <span className="small muted">Who?</span>
-          <select className="input" value={to} onChange={(e) => setTo(e.target.value)} autoFocus>
+          <select className="input" value={to} onChange={(e) => setTo(e.target.value)} autoFocus={!isTouch}>
             <option value="">Pick a teammate</option>
             {people.map((p) => (
               <option key={p} value={p}>

@@ -25,6 +25,7 @@ import ServerButton from './ServerButton.jsx';
 import { useNeedsConnection } from '../connection.js';
 import { CandyShelf, YourCandy, candyOwed } from './CandyShop.jsx';
 import { useV4 } from '../controls.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -87,7 +88,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
     <main className="content market">
       <header className="mk-head">
         <div>
-          <h1 className="mk-title">Market</h1>
+          <PageTitle className="mk-title">Market</PageTitle>
           <p className="muted small">Spend your Jackson coins. Nothing here buys anything that’s free in the app.</p>
         </div>
         <button className="mk-balance" onClick={onOpenCoins} title="Your coins">
@@ -353,7 +354,7 @@ function PerkEditor({ perk, onClose, onToast }) {
             </button>
           </div>
           <div className="fields">
-            <label className="field-label">Name</label>
+            <label className="field-label">Perk</label>
             <input className="input" maxLength={60} value={f.name} onChange={set('name')} placeholder="Pick the lab music" />
             <label className="field-label">About</label>
             <input className="input" maxLength={200} value={f.desc} onChange={set('desc')} placeholder="What they get" />
@@ -900,7 +901,7 @@ function TournamentForm({ form, setForm, onToast }) {
             </button>
           ))}
         </div>
-        <label className="field-label">Name</label>
+        <label className="field-label">Title</label>
         <input className="input" maxLength={60} value={form.title} placeholder={`${g.name} tournament`} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <label className="field-label">Entry</label>
         <div className="mk-entry">

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { STATUSES, SUBTEAMS, PRIORITIES } from '../config.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { dueChoices } from '../../functions/shared/tasks.js';
 import { todayISO } from '../milestones.js';
 
@@ -42,7 +42,7 @@ export default function NewTaskDialog({ initial, roster, milestones = [], me, fo
           </div>
           <input
             className="input big"
-            autoFocus
+            autoFocus={!isTouch}
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
             placeholder="What needs to get done?"

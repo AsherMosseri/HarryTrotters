@@ -255,10 +255,10 @@ function CandyEditor({ item, onClose, onToast }) {
             </button>
           </div>
           <div className="fields">
-            <label className="field-label" htmlFor="cy-name">
-              Name
+            <label className="field-label" htmlFor="cy-title">
+              Candy
             </label>
-            <input id="cy-name" className="input" maxLength={60} value={f.name} onChange={set('name')} placeholder="Small candy" />
+            <input id="cy-title" className="input" maxLength={60} value={f.name} onChange={set('name')} placeholder="Small candy" />
             <label className="field-label" htmlFor="cy-emoji">
               Emoji
             </label>

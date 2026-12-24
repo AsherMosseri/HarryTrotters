@@ -53,16 +53,22 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
   // A win is celebrated only when the game ends while it's on screen (not
   // every time a finished game is opened).
   const sawLive = useRef(false);
+  // Focus comes here once, when the game opens. The Arcade hands over a new
+  // onBack every time it redraws, and running this again each time pulled
+  // focus out of Type race's (and Hangman's Solve it) box mid-word, closing
+  // the keyboard; the newest onBack is read when Escape is pressed instead.
+  const backRef = useRef(onBack);
+  backRef.current = onBack;
   useEffect(() => {
     const back = document.activeElement;
     ref.current?.focus({ preventScroll: true });
-    const onKey = (e) => e.key === 'Escape' && !document.querySelector('.ask-backdrop, .arc-sheet') && onBack();
+    const onKey = (e) => e.key === 'Escape' && !document.querySelector('.ask-backdrop, .arc-sheet') && backRef.current();
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
       back?.focus?.({ preventScroll: true });
     };
-  }, [onBack]);
+  }, []);
   const c = m?.cmd;
   const conv = 'arcade';
   const g = c?.game || {};

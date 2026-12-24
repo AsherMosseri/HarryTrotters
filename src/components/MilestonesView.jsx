@@ -13,11 +13,12 @@ import {
   todayISO,
 } from '../milestones.js';
 import { Avatar, AvatarStack, CloseIcon, DraftInput, Overlay, PlusIcon, StatusDot } from './common.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { compDates, daysUntil, lastDay } from '../competitions.js';
 import { useV4 } from '../controls.js';
 import { TaskRow as KitRow, useTaskKit } from './TaskList.jsx';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const colorOf = (subteam) => SUBTEAM_COLORS[subteam] || 'var(--accent)';
 
@@ -220,7 +221,7 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
           </div>
           <input
             className="input big"
-            autoFocus
+            autoFocus={!isTouch}
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
             placeholder="e.g. CAD the new intake"
@@ -500,7 +501,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
     <main className="content milestones">
       <div className="ms-header">
         <div>
-          <h1>Milestones</h1>
+          <PageTitle>Milestones</PageTitle>
           <p className="muted ms-comp">
             {next ? (
               <>

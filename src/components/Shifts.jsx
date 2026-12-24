@@ -18,6 +18,7 @@ import { CHECKS_PER_SHIFT, locBadge } from '../../functions/shared/labspot.js';
 import { LabCheckLine, LabSpotDialog } from './LabCheck.jsx';
 import { RowMenu } from './shell/RowMenu.jsx';
 import { useV4 } from '../controls.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const MIN = 60000;
 const HOUR = 60 * MIN;
@@ -1600,7 +1601,7 @@ function ShiftsFour(props) {
   return (
     <main className="content shifts s4">
       <div className="ms-header s4-head">
-        <h1>Shifts</h1>
+        <PageTitle>Shifts</PageTitle>
         <span className="spacer" />
         {isManager && (
           <RowMenu
@@ -1867,7 +1868,7 @@ export default function ShiftsView({
     <main className="content shifts">
       <div className="ms-header">
         <div>
-          <h1>Shifts</h1>
+          <PageTitle>Shifts</PageTitle>
         </div>
         <span className="spacer" />
         {isManager && (

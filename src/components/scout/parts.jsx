@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { CloseIcon, Overlay } from '../common.jsx';
-import { useEscape } from '../../util.js';
+import { useEscape, isTouch } from '../../util.js';
 import { teamNumberOf } from '../../../functions/shared/scout.js';
 
 // Small pieces the Scout pages share (Scout.jsx, and Scout 2.0 in Scout2.jsx).
@@ -123,7 +123,7 @@ export function AddTeam({ teams, event, api, onClose }) {
           </div>
           <label className="mf-field">
             <span>Team number</span>
-            <input className="input mono" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))} inputMode="numeric" placeholder="12345" autoFocus onKeyDown={(e) => e.key === 'Enter' && save()} />
+            <input className="input mono" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))} inputMode="numeric" placeholder="12345" autoFocus={!isTouch} onKeyDown={(e) => e.key === 'Enter' && save()} />
           </label>
           <label className="mf-field">
             <span>Name (optional)</span>

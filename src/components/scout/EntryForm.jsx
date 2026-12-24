@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { sortMatches } from '../../../functions/shared/matches.js';
 import { NOTE_MAX, RATINGS, TAGS, cleanEntry, entryHasContent, matchLabelOf, nextMatchLabel, teamNumberOf } from '../../../functions/shared/scout.js';
+import { isTouch } from '../../util.js';
 
 // The scouting form: big taps, nothing to wait for. Used for a new look (it
 // clears itself after saving, keeping the match) and to fix an old one.
@@ -47,8 +48,8 @@ export function EntryForm({ teams, matches, initial, editing = false, onSave, on
     setRatings({});
     setTags([]);
     setNote('');
-    // Back to the team box for the next one.
-    setTimeout(() => teamBox.current?.focus({ preventScroll: true }), 0);
+    // Back to the team box for the next one (on a phone the keyboard waits for a tap).
+    if (!isTouch) setTimeout(() => teamBox.current?.focus({ preventScroll: true }), 0);
     window.scrollTo?.({ top: 0 });
   };
   const step = (by) => {

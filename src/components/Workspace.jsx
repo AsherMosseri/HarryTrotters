@@ -16,7 +16,7 @@ import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
-import { preparePhoto, useEscape, useLocalStorage, useMedia } from '../util.js';
+import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { ProfileCard, ProfileEditor } from './People.jsx';
@@ -46,7 +46,7 @@ import ChatView from './ChatView.jsx';
 import { ChatHomePage } from './chat/ChatHome.jsx';
 import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
-import ConnectionPill, { DemoOfflineSwitch } from './shell/ConnectionPill.jsx';
+import { DemoOfflineSwitch, OfflineTag, PageTitle } from './shell/ConnectionPill.jsx';
 import { isOnline, noteFor } from '../connection.js';
 import Today from './shell/Today.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -384,7 +384,7 @@ function PasswordDialog({ account, onClose }) {
             </>
           ) : (
             <>
-              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus />
+              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus={!isTouch} />
               <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
               <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
               {again && pw !== again && <p className="form-error">The two new passwords don’t match.</p>}
@@ -954,6 +954,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useLayoutEffect(() => {
     if (shownView.current === view) return;
     shownView.current = view;
+    // Every page shares this one scroll box: a new page opens at its top, not
+    // as far down as the last page was scrolled.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
     if (animOn('pages'))
       scrollRef.current?.animate(
         [
@@ -4077,7 +4080,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const pageHead =
     phone || !['board', 'table', 'team', 'robot'].includes(view) ? null : (
       <header className="page-head">
-        <h1>{pageTitle}</h1>
+        <PageTitle>{pageTitle}</PageTitle>
         {taskView && (
           <p className="page-sub">
             {tasks ? `${tasks.filter((t) => t.status !== 'done').length} open` : ''}
@@ -4347,6 +4350,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           ? 'Match log'
                           : views.find(([id]) => id === view)?.[1] || 'Today'}
                   </h1>
+                  <OfflineTag />
                   <span className="spacer" />
                   {/* 4.0: no + here (quick add at the bottom has More options). */}
                   {taskView && !four && (
@@ -4361,8 +4365,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     <Avatar name={actor.name} size={34} own />
                     {newRequests > 0 && <span className="bell-badge">{newRequests > 9 ? '9+' : newRequests}</span>}
                   </button>
-                  {/* Floats just under the header, over the page, so nothing jumps when it comes and goes. */}
-                  <ConnectionPill className="conn-phone" />
                 </header>
               ) : null}
               {isOwner && shutdown?.on && (

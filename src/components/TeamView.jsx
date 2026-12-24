@@ -16,7 +16,7 @@ import { Overlay, PlusIcon } from './common.jsx';
 import { personId } from '../data/diff.js';
 import { todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, PlainName } from './common.jsx';
-import { relTime, useEscape } from '../util.js';
+import { relTime, useEscape, isTouch } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
@@ -143,14 +143,14 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           {(person.isNew || canRename) && (
             <>
               {canRename && (
-                <label className="field-label" htmlFor="p-name">
+                <label className="field-label" htmlFor="p-who">
                   Name
                 </label>
               )}
               <input
-                id="p-name"
+                id="p-who"
                 className="input big"
-                autoFocus={person.isNew}
+                autoFocus={person.isNew && !isTouch}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Full name"
@@ -163,11 +163,11 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           )}
           {nameError && <p className="form-error">{nameError}</p>}
           <div className="fields">
-            <label className="field-label" htmlFor="p-title">
+            <label className="field-label" htmlFor="p-role">
               Role
             </label>
             <input
-              id="p-title"
+              id="p-role"
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}

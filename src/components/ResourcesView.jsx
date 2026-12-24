@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { BUILTIN_RESOURCES, LINK_KINDS, guessKind, kindOf } from '../resources.js';
-import { fullTime } from '../util.js';
+import { fullTime, isTouch } from '../util.js';
 import ElectricalEditor, { DiagramPreview } from './ElectricalEditor.jsx';
 import { useFeature } from '../controls.js';
 import { Icon } from './shell/icons.jsx';
 import { PlusIcon } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const host = (url) => {
   try {
@@ -43,14 +44,14 @@ function LinkForm({ initial, onSave, onCancel }) {
         onChange={(e) => setUrl(e.target.value)}
         placeholder="Paste a link (Onshape, GitHub, Google Drive…)"
         aria-label="Link"
-        autoFocus
+        autoFocus={!isTouch}
       />
       <input
         className="input"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Name, like “Robot CAD”"
-        aria-label="Name"
+        placeholder="Title, like “Robot CAD”"
+        aria-label="Title"
         maxLength={120}
       />
       <input
@@ -101,7 +102,7 @@ export default function ResourcesView({ resources, diagram, actor, isManager, ca
     <main className="content resources">
       <div className="ms-header">
         <div>
-          <h1>Resources</h1>
+          <PageTitle>Resources</PageTitle>
         </div>
       </div>
 
