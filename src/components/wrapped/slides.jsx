@@ -20,6 +20,7 @@ import { HOUR } from '../../../functions/shared/hours.js';
 import { addDay, weekStart } from '../../../functions/shared/streaks.js';
 import { dayText, hoursNum, monthText, rangeText, seed, weekdayText } from '../../../functions/shared/wrapped.js';
 import { Hint, atEdge, drag, useReveal } from './playKit.jsx';
+import { Coin } from '../Coin.jsx';
 
 const first = (n) => String(n || '').split(' ')[0];
 const plural = (n, one, many = `${one}s`) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? one : many}`;
@@ -1595,7 +1596,7 @@ function Coins({ s, calm, play, onWait, out }) {
       <Kicker>Jackson coins earned</Kicker>
       <div className="wr-coin-total">
         <span className="wr-coin" aria-hidden="true">
-          🪙
+          <Coin size={48} />
         </span>
         {exact ? over ? <Count to={s.coins} calm={calm} ms={700} className="wr-mid" /> : <span className="wr-mid">{shownCoins.toLocaleString('en-US')}</span> : <span className="wr-mid">{s.text}</span>}
       </div>

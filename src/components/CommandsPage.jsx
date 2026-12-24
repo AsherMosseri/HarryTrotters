@@ -6,6 +6,7 @@ import { ALWAYS_ON, COIN_GROUPS, whereFor } from '../../functions/shared/command
 import { ICON as ARCADE_ICON, LABEL as ARCADE_LABEL } from '../../functions/shared/arcade.js';
 import { useEscape } from '../util.js';
 import { useCoinFormat } from './CoinNum.jsx';
+import { Coin } from './Coin.jsx';
 
 // Asher's 🤖 Commands page: turn slash commands on and off, pick the channels
 // each group works in, and see how the casino is doing. Saved to
@@ -64,7 +65,12 @@ export function houseNumbers(bank) {
 export default function CommandsPage({ cfg = {}, channels, bank, lottery, onSave, onClose }) {
   // Coin amounts follow Coin numbers (Appearance).
   const f = useCoinFormat();
-  const coins = (n) => `${f.n(n)} 🪙`;
+  // With the gold J coin after them (the one coin picture).
+  const coins = (n) => (
+    <>
+      {f.n(n)} <Coin size={15} />
+    </>
+  );
   const signed = f.signed;
   useEscape(onClose);
   const [tab, setTab] = useState('on');
@@ -191,7 +197,7 @@ export default function CommandsPage({ cfg = {}, channels, bank, lottery, onSave
                 <div className="cmd-house">
                   <div>
                     <span className="muted small">House profit</span>
-                    <b className={`cmd-big ${h.house >= 0 ? 'pos' : 'neg'}`}>{signed(h.house)} 🪙</b>
+                    <b className={`cmd-big ${h.house >= 0 ? 'pos' : 'neg'}`}>{signed(h.house)} <Coin size={15} /></b>
                   </div>
                   <div>
                     <span className="muted small">Games played</span>
@@ -208,7 +214,7 @@ export default function CommandsPage({ cfg = {}, channels, bank, lottery, onSave
                 </div>
                 <div className="muted small">
                   /work and /beg (and, before 3.0, /daily and game prizes) have handed out {coins(Math.max(0, h.economy))} so far.
-                  {lottery?.pot ? ` The lottery pot is ${coins(lottery.pot)}.` : ''}
+                  {lottery?.pot ? <> The lottery pot is {coins(lottery.pot)}.</> : ''}
                 </div>
                 <h4>By game</h4>
                 {h.games.length ? (

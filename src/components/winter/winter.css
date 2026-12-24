@@ -57,19 +57,28 @@
 
 /* ---------- Medium and Full: frost on the sidebar's edge and the page corners ---------- */
 /* The page: frost (or the look's corner mark) sits in the scroll area's own
-   background, behind every card, so text is never on top of it. */
+   background, behind every card. The frost is a thin fern in the page's
+   margin (right edge at the top, left edge at the bottom), fading in and out
+   at its ends: it was a 180px tangle of fine branches out of each corner, cut
+   off by the header and behind the words at the top and bottom of pages
+   (Judging, Learn, Market). In the margin nothing is ever on top of it. */
 :root[data-deco='medium'], :root[data-deco='full'] {
-  --ws-corner-tr: var(--ws-frost-tr-light); --ws-corner-bl: var(--ws-frost-bl-light); --ws-corner-size: 180px;
+  --ws-corner-tr: var(--ws-fern-tr-light); --ws-corner-bl: var(--ws-fern-bl-light);
+  --ws-corner-size: var(--ws-fern-size); --ws-fern-size: 16px 220px;
+}
+/* iPad and computer: wider margins (28px), a bigger fern. */
+@media (min-width: 761px) {
+  :root[data-deco='medium'], :root[data-deco='full'] { --ws-fern-size: 24px 330px; }
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-frost-tr-dark); --ws-corner-bl: var(--ws-frost-bl-dark); }
+  :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
 }
-:root[data-deco][data-theme='dark'] { --ws-corner-tr: var(--ws-frost-tr-dark); --ws-corner-bl: var(--ws-frost-bl-dark); }
+:root[data-deco][data-theme='dark'] { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
 /* Each holiday's own corner mark (top right), with frost in the other corner. */
-:root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px; }
-:root[data-deco][data-season='kwanzaa'] { --ws-corner-tr: var(--ws-kwanzaa); --ws-corner-size: 110px; }
-:root[data-deco][data-season='newyear'] { --ws-corner-tr: var(--ws-newyear); --ws-corner-size: 132px; }
-:root[data-deco][data-season='hanukkah'] { --ws-corner-tr: var(--ws-hanukkah-light); --ws-corner-size: 132px; }
+:root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px 132px; }
+:root[data-deco][data-season='kwanzaa'] { --ws-corner-tr: var(--ws-kwanzaa); --ws-corner-size: 110px 110px; }
+:root[data-deco][data-season='newyear'] { --ws-corner-tr: var(--ws-newyear); --ws-corner-size: 132px 132px; }
+:root[data-deco][data-season='hanukkah'] { --ws-corner-tr: var(--ws-hanukkah-light); --ws-corner-size: 132px 132px; }
 @media (prefers-color-scheme: dark) {
   :root[data-deco][data-season='hanukkah']:not([data-theme='light']) { --ws-corner-tr: var(--ws-hanukkah-dark); }
 }
@@ -78,7 +87,7 @@
   background-image: var(--ws-corner-tr), var(--ws-corner-bl);
   background-repeat: no-repeat, no-repeat;
   background-position: right top, left bottom;
-  background-size: var(--ws-corner-size) var(--ws-corner-size), 180px 180px;
+  background-size: var(--ws-corner-size), var(--ws-fern-size);
   background-attachment: scroll, scroll;
 }
 :root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
@@ -91,16 +100,26 @@
 html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-image: none; }
 /* The sidebar (iPad and computer) stays plain: frost there sat behind the icons. */
 
-/* ---------- Full: a drift of snow along the top of the bottom bar ---------- */
+/* ---------- Full: a drift of snow along the top of the bottom bar ----------
+   The drift is part of the bar: drawn inside its top 12px (the bar is that
+   much taller, and see-through there between the drifts), in the bar's own
+   color (--nav-bg, shell.css) with a light crest. It sat 11px above the bar,
+   white on a blue bar (a hard line), over the bottom of the page, so the last
+   line of a page and Learn's Skip bar ran under it. */
+:root[data-deco='full'] .bottom-nav {
+  padding-top: 14px; border-top-color: transparent;
+  background: linear-gradient(to bottom, transparent 12px, var(--nav-bg) 12px);
+}
 :root[data-deco='full'] .bottom-nav::before {
-  content: ''; position: absolute; left: 0; right: 0; top: -11px; height: 14px; pointer-events: none;
-  background: var(--ws-drift-light) left bottom / 160px 14px repeat-x;
-  filter: drop-shadow(0 -1px 1px rgb(30 60 110 / 10%));
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, #fff 75%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px);
+  -webkit-mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
+  mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-deco='full']:not([data-theme='light']) .bottom-nav::before { background-image: var(--ws-drift-dark); filter: none; }
+  :root[data-deco='full']:not([data-theme='light']) .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
 }
-:root[data-deco='full'][data-theme='dark'] .bottom-nav::before { background-image: var(--ws-drift-dark); filter: none; }
+:root[data-deco='full'][data-theme='dark'] .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
 
 /* ---------- the theme menu: the season's looks ---------- */
 .season-tiles .st-pic { position: relative; display: block; }

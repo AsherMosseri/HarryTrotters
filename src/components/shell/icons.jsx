@@ -1,3 +1,5 @@
+import { Coin } from '../Coin.jsx';
+
 // Line icons for the app's frame (sidebar, page headers). One stroke weight,
 // drawn on a 20px grid, colored by the text around them.
 const PATHS = {
@@ -476,12 +478,6 @@ const PATHS = {
       <path d="M6.8 15H12a2.5 2.5 0 0 0 0-5H8a2.5 2.5 0 0 1 0-5h5.2" />
     </>
   ),
-  coin: (
-    <>
-      <circle cx="10" cy="10" r="7" />
-      <path d="M12.3 7.6c-.4-.7-1.2-1.1-2.3-1.1-1.4 0-2.3.7-2.3 1.7 0 2.4 4.8 1.2 4.8 3.7 0 1-1 1.8-2.5 1.8-1.1 0-2-.5-2.4-1.2M10 5v1.5M10 13.7v1.3" />
-    </>
-  ),
   // Loans: the bank (a roof on columns).
   bank: <path d="M3 7.5 10 3.5l7 4M4 8h12M5.5 8v6.5M8.5 8v6.5M11.5 8v6.5M14.5 8v6.5M3 16.5h14" />,
   cross: <path d="m5.5 5.5 9 9M14.5 5.5l-9 9" />,
@@ -577,6 +573,9 @@ const PATHS = {
 };
 
 export function Icon({ name, size = 18, className = '' }) {
+  // A coin is always the gold J coin (one coin picture everywhere), a touch
+  // smaller than the box so it sits like the line icons beside it.
+  if (name === 'coin') return <Coin size={Math.round(size * 0.9)} className={className} />;
   return (
     <svg
       className={`icon ${className}`}

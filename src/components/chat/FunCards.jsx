@@ -5,6 +5,7 @@ import { Icon } from '../shell/icons.jsx';
 import { openGame } from '../games/launch.js';
 import { Invite, Result, Versus, Who } from './Arcade.jsx';
 import { useArcade } from '../arcade/arcadeMode.js';
+import { Coin } from '../Coin.jsx';
 
 // Cards for the newer #arcade games: Tetris and Minesweeper races (each
 // player plays on the game screen; the card keeps score), and a posted Tetris
@@ -40,7 +41,7 @@ export function FunShare({ c, by, Name }) {
         </div>
       )}
       <div className="fun-row">
-        {c.paid > 0 && <span className="chip mono">+{c.paid} 🪙</span>}
+        {c.paid > 0 && <span className="chip mono">+{c.paid} <Coin size={14} /></span>}
         <button className="btn small" onClick={() => openGame({ game, conv: 'arcade' })}>
           <Icon name="play" /> Play {fun.GAME_LABEL[game]}
         </button>

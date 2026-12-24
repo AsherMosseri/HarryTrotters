@@ -12,13 +12,10 @@ import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { coinStyled } from '../coinFormat.js';
 import { BuddyLocksAdmin, CoinStats } from './CoinStats.jsx';
 import { SeasonHall, WeeklyBoard, lastSeason } from './CoinSeason.jsx';
+import { Coin } from './Coin.jsx';
 
-// A Jackson coin: a little gold coin with a J.
-export const Coin = ({ size = 16 }) => (
-  <span className="jcoin" style={{ '--jc': `${size}px` }} aria-hidden="true">
-    J
-  </span>
-);
+// A Jackson coin: a little gold coin with a J (Coin.jsx).
+export { Coin };
 // The number follows Appearance → Coin numbers (coinFormat.js); `exact`
 // always writes it in full with commas (what was just sent or paid). A number
 // longer than max characters (16 by default: a huge balance with commas runs

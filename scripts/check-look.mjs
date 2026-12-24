@@ -8,8 +8,9 @@
 //   --vp phone,ipad,desk iPhone 13 (390x844 as a Home Screen app, with its
 //                        status bar and home indicator areas), iPad on its side
 //                        (1180x820), computer (1440x900); also small (iPhone SE)
-//   --scheme dark        light (default) or dark
+//   --scheme dark        light (default), dark, or light,dark
 //   --look off           the Winter look (default) or off
+//   --level full         the Winter look's level: medium (default), subtle or full
 //   --only buttons,tabs  just some of the checks (buttons, tabs, bar, gutter, frost)
 //   --shots DIR          a screenshot per page
 //   --verbose            every button checked, not just the ones that fail
@@ -49,8 +50,9 @@ const opt = (name, def) => {
 const PORT = Number(opt('port', 5640));
 const BASE = `http://localhost:${PORT}`;
 const VPS = opt('vp', 'phone,ipad,desk').split(',');
-const SCHEME = opt('scheme', 'light');
+const SCHEMES = opt('scheme', 'light').split(',');
 const LOOK = opt('look', 'winter');
+const LEVEL = opt('level', 'medium');
 const ONLY = opt('only', 'buttons,tabs,bar,gutter,frost').split(',');
 const SHOTS = opt('shots', '');
 const VERBOSE = argv.includes('--verbose');
@@ -167,7 +169,7 @@ const measureTabs = (page) =>
   page.evaluate(() => {
     const bad = [];
     let n = 0;
-    for (const row of document.querySelectorAll('.seg-tabs, .segmented[role=tablist]')) {
+    for (const row of document.querySelectorAll('.seg-tabs, .segmented[role=tablist], .seg[role=tablist]')) {
       if (!row.offsetParent) continue;
       const rr = row.getBoundingClientRect();
       if (rr.width < 40 || rr.bottom < 0 || rr.top > innerHeight) continue;
@@ -175,6 +177,8 @@ const measureTabs = (page) =>
       const bs = [...row.children].filter((b) => b.offsetParent && b.matches('button, [role=tab]'));
       const name = `${String(row.className).split(/\s+/).slice(0, 3).join('.')} (${bs.map((b) => b.innerText.trim().split('\n')[0]).join(' / ')})`;
       const ws = bs.map((b) => b.getBoundingClientRect().width);
+      // More tabs than fit: they keep their words whole and the row scrolls.
+      if (row.scrollWidth > row.clientWidth + 2) continue;
       if (Math.max(...ws) - Math.min(...ws) > 2) bad.push(`${name}: parts not equal (${ws.map(Math.round).join(', ')}px)`);
       const parent = row.parentElement;
       const pr = parent.getBoundingClientRect();
@@ -185,7 +189,10 @@ const measureTabs = (page) =>
         const q = x.getBoundingClientRect();
         return q.bottom <= rr.top + 1 || q.top >= rr.bottom - 1;
       });
-      if (alone && rr.width < pw - 2) bad.push(`${name}: ${Math.round(rr.width)} of ${Math.round(pw)}px wide`);
+      // Up to 560px, 720px for four, the row for five or more (past that two
+      // tabs read as banners); .seg-fit is sized to its words.
+      const cap = bs.length >= 5 ? Infinity : bs.length === 4 ? 720 : 560;
+      if (alone && !row.matches('.seg-fit') && rr.width < Math.min(pw, cap) - 2) bad.push(`${name}: ${Math.round(rr.width)} of ${Math.round(pw)}px wide`);
       const on = bs.find((b) => b.getAttribute('aria-selected') === 'true' || b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true');
       if (on) {
         const q = on.getBoundingClientRect();
@@ -193,7 +200,7 @@ const measureTabs = (page) =>
         const bottom = rr.bottom - q.bottom;
         if (Math.abs(top - bottom) > 1.5) bad.push(`${name}: the open tab has ${Math.round(top)}px above, ${Math.round(bottom)}px below`);
         // A dot or count inside a tab sits apart from its word.
-        for (const d of on.parentElement.querySelectorAll('.dot, .tab-dot, .seg-dot, .ms-dot')) {
+        for (const d of on.parentElement.querySelectorAll('.dot, .tab-dot, .seg-dot, .ms-dot, .tk-ms-dot')) {
           const dq = d.getBoundingClientRect();
           const word = d.parentElement;
           for (const t of word.childNodes) {
@@ -209,7 +216,7 @@ const measureTabs = (page) =>
     // The pages' own old tab rows that should be the shared style now.
     for (const row of document.querySelectorAll('[role=tablist]')) {
       if (!row.offsetParent || row.closest('.bottom-nav, .sidebar, .more4, .sheet-head')) continue;
-      if (row.matches('.seg-tabs, .segmented, .chips, .chip-row, .tabs-scroll') || row.querySelector('.chip')) continue;
+      if (row.matches('.seg-tabs, .segmented, .seg, .chips, .chip-row, .tabs-scroll') || row.querySelector('.chip')) continue;
       const rr = row.getBoundingClientRect();
       if (rr.width < 40 || rr.bottom < 0 || rr.top > innerHeight) continue;
       // (Recorded, not failed: some rows are a different kind of control.)
@@ -233,17 +240,56 @@ const measureBar = (page) =>
     sc.scrollTop = sc.scrollHeight;
     // The last thing drawn in the page (deepest bottom edge).
     let last = null;
+    const sr = sc.getBoundingClientRect();
     for (const el of sc.querySelectorAll('*')) {
       const s = getComputedStyle(el);
       if (s.position === 'fixed' || s.visibility === 'hidden' || !el.offsetParent) continue;
+      // Things you read or tap (text, pictures, controls), not the boxes around them.
+      const own = [...el.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim()) || el.matches('img, svg, canvas, button, input, select, textarea, video');
+      if (!own) continue;
       const q = el.getBoundingClientRect();
       if (q.height < 4 || q.width < 4) continue;
+      // Inside a box of its own that scrolls (a chat's messages): that box's business.
+      if (q.bottom > sr.bottom + 1) continue;
       if (!last || q.bottom > last.bottom) last = { bottom: q.bottom, name: `${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/)[0]}` };
     }
     const icons = [...bar.querySelectorAll('.bn-label')].map((l) => l.getBoundingClientRect().bottom);
     const under = icons.length ? br.bottom - Math.max(...icons) : 0;
     const barBg = getComputedStyle(bar).backgroundColor;
-    return { clear: Math.round(clear), last, under: Math.round(under), barTop: Math.round(br.top), barBg, snowUp };
+    // The page's own color just above the bar, at its left margin: the first
+    // ancestor there with a solid background (the page's own, or the Arcade's).
+    // rgb(), rgba() or color(srgb 0-1 ...) (what color-mix() computes to) as [r, g, b, a].
+    const rgb = (c) => {
+      const m = /color\(srgb ([^)]+)\)/.exec(c);
+      if (m) {
+        const [r, g, b, a = 1] = m[1].split(/[ /]+/).filter(Boolean).map(Number);
+        return [r * 255, g * 255, b * 255, a];
+      }
+      return (/rgba?\(([^)]+)\)/.exec(c)?.[1] || '').split(/[ ,/]+/).filter(Boolean).map(Number);
+    };
+    let el = document.elementFromPoint(3, clear - 3);
+    let pageBg = null;
+    for (; el && el !== document.documentElement; el = el.parentElement) {
+      const c = rgb(getComputedStyle(el).backgroundColor);
+      if (c.length >= 3 && (c[3] ?? 1) > 0.6 && !el.matches('.app-scroll')) { pageBg = c; break; }
+    }
+    const root = getComputedStyle(document.documentElement);
+    const probe = document.createElement('i');
+    probe.style.color = root.getPropertyValue('--page-end').trim() || 'white';
+    document.body.append(probe);
+    const pageEnd = rgb(getComputedStyle(probe).color);
+    probe.remove();
+    const bg = pageBg || pageEnd;
+    // The bar's own color: --nav-bg (with the snow, its background is a gradient).
+    const bp = document.createElement('i');
+    bp.style.color = 'var(--nav-bg, transparent)';
+    bar.append(bp);
+    const navBg = getComputedStyle(bp).color;
+    bp.remove();
+    const b = rgb(navBg !== 'rgba(0, 0, 0, 0)' ? navBg : barBg);
+    const diff = b.length < 3 || bg.length < 3 ? 999 : Math.round(Math.abs(b[0] - bg[0]) + Math.abs(b[1] - bg[1]) + Math.abs(b[2] - bg[2]));
+    const covered = !!document.querySelector('.panel-backdrop, .app.chat-mode');
+    return { clear: Math.round(clear), last, under: Math.round(under), barTop: Math.round(br.top), barBg, snowUp, diff, pageBg: bg, covered };
   });
 
 // Scrolling boxes with numbers at their right edge: the scroll bar's room.
@@ -256,7 +302,8 @@ const measureGutter = (page) =>
       const r = el.getBoundingClientRect();
       if (r.width < 120 || r.height < 60) continue;
       // Classic scroll bars take room (offsetWidth > clientWidth); overlay ones
-      // (phones, Mac) draw over the last ~12px unless the box leaves room.
+      // (phones, Mac: up to ~15px while it's being dragged) draw over the
+      // right edge unless the box leaves room.
       const room = s.scrollbarGutter.includes('stable') || el.offsetWidth - el.clientWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth) > 2;
       const pad = parseFloat(s.paddingRight);
       if (room || pad >= 10) continue;
@@ -265,7 +312,7 @@ const measureGutter = (page) =>
         const q = t.getBoundingClientRect();
         if (!q.width || q.bottom < r.top || q.top > r.bottom) continue;
         if (!/\d/.test(t.innerText || '')) continue;
-        if (q.right > edge - 12) {
+        if (q.right > edge - 16) {
           bad.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/).slice(0, 2).join('.')}: "${t.innerText.trim().slice(0, 12)}" ends ${Math.round(edge - q.right)}px from the scroll bar's edge`);
           break;
         }
@@ -407,6 +454,8 @@ async function checkHere(page, vp, where) {
     if (m) {
       check(!m.last || m.last.bottom <= m.clear + 1, `${vp} ${where}: the page's last thing scrolls up clear of the tab bar${m.snowUp ? ' and its snow' : ''} (${m.last ? `${m.last.name} ends at ${Math.round(m.last.bottom)}, bar from ${m.clear}` : 'nothing'})`);
       const room = Math.max(SAFE[vp]?.bottom || 0, 4);
+      // (Not under a pop-up, nor in a chat, whose message box sits on the bar.)
+      if (!m.covered) check(m.diff <= 40, `${vp} ${where}: the tab bar is the page's own color (${m.barBg} on rgb(${m.pageBg.slice(0, 3).join(', ')}), off by ${m.diff})`);
       check(m.under <= room + 6, `${vp} ${where}: under the tab bar's icons, about the home indicator's room (${m.under}px, ${room}px needed)`);
     }
   }
@@ -425,14 +474,16 @@ const PLACES = [
   { name: 'Appearance', tab: 'Today', phone: true, steps: ['.me-btn', 'button:has-text("Appearance")'] },
   { name: 'Jackson coins Stats', tab: 'Today', steps: ['.coin-pill', '[role=tab]:has-text("Stats")'] },
   { name: 'Jackson coins Everyone', tab: 'Today', steps: ['.coin-pill', '[role=tab]:has-text("Everyone")'] },
+  // Owner only (the demo's user is the owner).
+  { name: 'Controls Commands Casino', tab: 'Today', phone: true, steps: ['.me-btn', 'button:text-is("Controls")', 'button:has-text("Commands")', '[role=tab]:has-text("Casino"), button:text-is("Casino")'] },
 ];
 
 const browser = await chromium.launch();
-for (const vp of VPS) {
+for (const [vp, SCHEME] of VPS.flatMap((v) => SCHEMES.map((c) => [v, c]))) {
   const phone = vp === 'phone' || vp === 'small';
   const ctx = await browser.newContext({ ...SIZES[vp], colorScheme: SCHEME });
   await ctx.addInitScript(
-    ({ look }) => {
+    ({ look, level }) => {
       if (sessionStorage.getItem('seeded')) return;
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('welcome-seen-v1', 'true');
@@ -443,9 +494,9 @@ for (const vp of VPS) {
       const d = new Date();
       const season = String(d.getMonth() >= 10 ? d.getFullYear() : d.getFullYear() - 1);
       localStorage.setItem('look-picker', JSON.stringify({ first: true, season }));
-      localStorage.setItem('season-look', JSON.stringify({ look: look === 'winter' ? 'winter' : 'off', level: 'medium', season }));
+      localStorage.setItem('season-look', JSON.stringify({ look: look === 'winter' ? 'winter' : 'off', level, season }));
     },
-    { look: LOOK },
+    { look: LOOK, level: LEVEL },
   );
   const page = await ctx.newPage();
   if (SAFE[vp])
@@ -463,7 +514,7 @@ for (const vp of VPS) {
   // The demo banner isn't part of the app.
   await page.addStyleTag({ content: '.demo-banner{display:none!important}' });
   const list = [...new Set(await tabs(page, phone))];
-  console.log(`${vp}: ${list.length} tabs`);
+  console.log(`${vp} ${SCHEME}: ${list.length} tabs`);
   for (const [i, label] of list.entries()) {
     if (i) await open(page, phone, label);
     await sleep(900);

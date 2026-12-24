@@ -22,6 +22,7 @@ import { BoardCard, BoardView } from './Boards.jsx';
 import { EmpireCard, EmpireView } from './Empire.jsx';
 import { BOARD_GAMES } from '../../../functions/shared/boards.js';
 import { useArcade } from '../arcade/arcadeMode.js';
+import { Coin } from '../Coin.jsx';
 
 // Multiplayer game cards in #arcade (the play function runs the games; see
 // functions/shared/arcade.js). Buttons send moves; timers ask the server to
@@ -617,7 +618,7 @@ function Hangman({ g, me, act, Name }) {
                 by <Who name={g.solver} Name={Name} />
               </>
             ) : null}
-            ! 2 🪙 per letter found, +5 for the last one.
+            ! 2 <Coin size={14} /> per letter found, +5 for the last one.
           </div>
         ) : (
           <div className="arc-result">💀 Out of guesses. It was {word}.</div>

@@ -7,8 +7,15 @@ import { serverNow } from '../../serverTime.js';
 import { coinStyled, withExact } from '../../coinFormat.js';
 import { useV4 } from '../../controls.js';
 import { feedbackWords } from '../../../functions/shared/feedback.js';
-// Amounts on request cards follow Appearance → Coin numbers ("25 🪙", "1.2m 🪙").
-const coinText = (n) => `${coinStyled(n)} 🪙`;
+import { Coin } from '../Coin.jsx';
+// Amounts on request cards follow Appearance → Coin numbers ("25", "1.2m"),
+// with the gold J coin after them; in a pop-up's title (plain text) the word.
+const coinAmt = (n) => (
+  <>
+    {coinStyled(n)} <Coin size={15} />
+  </>
+);
+const coinText = (n) => `${coinStyled(n)} ${Number(n) === 1 ? 'coin' : 'coins'}`;
 
 // /request cards in chat (src/requestCommand.js).
 //   kind 'idea':  a feature request someone sent; 👍 and Open read the live
@@ -100,7 +107,7 @@ function Coins({ c, me, onAsk }) {
   };
   const timeLeft = open && a.expiresAt ? left(a.expiresAt - now) : '';
   const done = {
-    paid: <>✅ {me === a.to ? 'You' : first(a.to)} paid {coinText(a.amount)}{c.paidAt ? ` at ${at(c.paidAt)}` : ''}</>,
+    paid: <>✅ {me === a.to ? 'You' : first(a.to)} paid {coinAmt(a.amount)}{c.paidAt ? ` at ${at(c.paidAt)}` : ''}</>,
     declined: <>{me === a.to ? 'You' : first(a.to)} declined.</>,
     cancelled: <>{me === a.from ? 'You' : first(a.from)} canceled it.</>,
     expired: <>Nobody paid in 24 hours. It closed.</>,
@@ -113,14 +120,14 @@ function Coins({ c, me, onAsk }) {
           <Avatar name={a.to} size={28} />
         </span>
         <span>
-          <b>{first(a.from)}</b> asks <b>{first(a.to)}</b> for <b className="ask-amount">{coinText(a.amount)}</b>
+          <b>{first(a.from)}</b> asks <b>{first(a.to)}</b> for <b className="ask-amount">{coinAmt(a.amount)}</b>
           {a.reason ? <span className="ask-reason">: {a.reason}</span> : null}
         </span>
       </div>
       {open && me === a.to && (
         <div className="casino-buttons ask-buttons">
           <button className="btn primary" disabled={busy} onClick={pay}>
-            Pay {coinText(a.amount)}
+            Pay {coinAmt(a.amount)}
           </button>
           <button className="btn" disabled={busy} onClick={() => act('decline')}>
             Decline
@@ -229,7 +236,7 @@ function GroupCoins({ c, me, onAsk }) {
           <Avatar name={a.from} size={28} />
         </span>
         <span>
-          <b>{first(a.from)}</b> asks <b className="grp-label">{a.label || c.group?.label}</b> for <b className="ask-amount">{coinText(a.amount)}</b> each
+          <b>{first(a.from)}</b> asks <b className="grp-label">{a.label || c.group?.label}</b> for <b className="ask-amount">{coinAmt(a.amount)}</b> each
           {a.reason ? <span className="ask-reason">: {a.reason}</span> : null}
         </span>
       </div>
@@ -271,7 +278,7 @@ function GroupCoins({ c, me, onAsk }) {
       {mine && mine.status === 'open' && open && (
         <div className="casino-buttons ask-buttons">
           <button className="btn primary" disabled={busy} onClick={pay}>
-            Pay {coinText(a.amount)}
+            Pay {coinAmt(a.amount)}
           </button>
           <button className="btn" disabled={busy} onClick={() => act('decline')}>
             Decline
@@ -283,7 +290,7 @@ function GroupCoins({ c, me, onAsk }) {
         <div className={`ask-done muted small${mine.status === 'paid' ? ' paid' : ''}`}>
           {mine.status === 'paid' ? (
             <>
-              ✅ You paid {coinText(a.amount)}
+              ✅ You paid {coinAmt(a.amount)}
               {mine.paidAt ? ` at ${at(mine.paidAt)}` : ''}
             </>
           ) : mine.status === 'declined' ? (

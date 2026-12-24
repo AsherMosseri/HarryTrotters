@@ -278,7 +278,7 @@ function ThemeMenu({
   }, [onClose]);
   return (
     <div className={`theme-menu${inline ? ' inline' : ''}`} role="dialog" aria-label="Theme">
-      <div className="segmented">
+      <div className="segmented seg-tabs">
         {[
           ['light', 'Light'],
           ['dark', 'Dark'],
@@ -299,7 +299,7 @@ function ThemeMenu({
           </div>
           {season.look && (
             <div className="season-level">
-              <div className="segmented" role="radiogroup" aria-label="Decoration">
+              <div className="segmented seg-tabs" role="radiogroup" aria-label="Decoration">
                 {LEVELS.map((lv) => (
                   <button key={lv.id} role="radio" aria-checked={season.level === lv.id} className={season.level === lv.id ? 'active' : ''} onClick={() => season.pickLevel(lv.id)}>
                     {lv.label}
@@ -4154,8 +4154,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           </button>
           {coinsOn && (
             <button className="me4-tile" onClick={go('coins', () => setCoinsOpen(true))}>
-              <span className="me4-ic" style={{ background: '#9a6b00' }}>
-                <Icon name="coin" size={20} />
+              <span className="me4-ic me4-ic-coin">
+                <Icon name="coin" size={26} />
               </span>
               <b>Jackson coins</b>
               <span className="me-coins">

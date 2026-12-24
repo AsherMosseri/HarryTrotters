@@ -428,7 +428,13 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .phone-title { font-size: 28px; font-weight: 760; letter-spacing: -0.024em; margin: 0; }
 .phone-top .icon-btn { color: var(--text); }
 /* Tab bar: line icons; the current tab in the accent color, no pill. */
-.bottom-nav { border-top-color: var(--hairline); background: color-mix(in srgb, var(--surface) 94%, transparent); padding: 2px 4px max(4px, env(safe-area-inset-bottom)); }
+/* --nav-bg: the bar's color, also the snow on top of it (winter.css), so the two
+   are one piece. Under the labels: the home indicator's room, less the 10px
+   that sat empty below it (the indicator is a thin bar near the very bottom). */
+.bottom-nav {
+  --nav-bg: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-top-color: var(--hairline); background: var(--nav-bg); padding: 2px 4px max(6px, calc(env(safe-area-inset-bottom) - 10px));
+}
 .bottom-nav button { font-size: 11px; font-weight: 600; padding: 7px 0 3px; border-radius: 0; gap: 2px; }
 .bottom-nav button.on { background: transparent; color: var(--accent); }
 .bn-icon { display: grid; place-items: center; }
@@ -832,7 +838,9 @@ a, .link-btn { color: var(--link); }
 .tt-line { height: 4px; width: 80%; border-radius: 2px; background: color-mix(in srgb, var(--text) 22%, transparent); }
 .tt-line.short { width: 50%; }
 .tt-btn { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 9px; border-radius: 3px; }
+/* Theme names in normal case; a long one ("Cotton candy · Edit") takes two lines. */
 .tt-label { font-size: 13px; font-weight: 600; padding: 0 2px; }
+.theme-tile .tt-label { line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .swatch.custom { display: grid; place-items: center; }
 .swatch.custom:not(.on) { background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444) !important; }
 .swatch.custom svg { color: #fff; filter: drop-shadow(0 0 1px rgb(0 0 0 / 70%)); }
@@ -1679,8 +1687,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mf-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .mf-field { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .mf-field.small { flex: 0 1 120px; }
+/* Form labels in normal case (they were small caps): easier to read, and the
+   same as the app's other forms. */
 .mf-field > span, .mf-label {
-  font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted);
+  font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--muted);
 }
 .mf-label { flex-basis: 100%; }
 .mf-field .input { height: 44px; font-size: 16px; }
@@ -3525,7 +3535,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .sc-step:active { background: var(--border); }
 .sc-team-in .input { height: 52px; font-size: 20px; font-weight: 700; }
 .sc-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.sc-chips-l { font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-right: 2px; }
+.sc-chips-l { font-size: 13.5px; font-weight: 600; color: var(--muted); margin-right: 2px; }
 .sc-chip {
   min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
   color: var(--text); font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
@@ -4528,7 +4538,7 @@ html.kb-open .report-note { min-height: 56px; }
 .cz-body > * { min-width: 0; }
 
 /* Coins and numbers. */
-.cz-coin-mark { flex: none; display: inline-block; vertical-align: -0.16em; margin-left: 0.2em; filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 30%)); }
+.cz-coin-mark { --jc: 15px; vertical-align: -0.16em; margin-left: 0.2em; }
 .cz-amt { display: inline-flex; align-items: center; white-space: nowrap; }
 :is(.cmd-money, .cmd-arcade) .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .cz-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
@@ -4856,7 +4866,7 @@ html.kb-open .report-note { min-height: 56px; }
 .cz-econ-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cz-big { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
 .cz-big .mono { font-weight: 700; }
-.cz-big .cz-coin-mark { width: 20px; height: 20px; }
+.cz-big .cz-coin-mark { --jc: 20px; }
 .cz-streak { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .cz-week { display: inline-flex; gap: 4px; }
 .cz-week i { width: 11px; height: 11px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
@@ -5760,7 +5770,7 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .poll-own .grow { overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* ---------- Checklists 3.3: handles, sections, item badges, details, history, run mode ---------- */
-.cl-filter { display: flex; gap: 6px; margin: -4px 0 14px; }
+.cl-filter { margin: -4px 0 14px; }
 .shell .cl-card .check-add .input { padding-left: 64px; }
 .cl-card header { gap: 6px; }
 .shell .cl-card header .checklist-title { flex: 1; min-width: 0; margin: 0 0 0 -4px; padding-left: 4px; }
@@ -6131,10 +6141,10 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Phone tab bar: a theme's own page color at the bottom (it was a white bar on a
    tinted page), with its hairline on top. */
-:root[data-palette] .bottom-nav { background: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-palette] .bottom-nav { --nav-bg: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* With a picture or emoji pattern behind the app, the tab bar is solid page
    color, so its gray labels stay readable (a picture showing through made them faint). */
-:root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { background: var(--page-end); }
+:root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { --nav-bg: var(--page-end); }
 
 /* Full-screen pop-ups on a phone: the same background as the page (they
    restarted the colors in their own box), and their sticky title bar is the top color. */
@@ -7244,7 +7254,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .t4-tile:active { transform: scale(0.98); }
-.tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Only Today's tiles: the Appearance tiles' names share the class name, and
+   this made them small caps cut off ("COTTON C..."). */
+.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tt-art { flex: 1; display: flex; align-items: center; width: 100%; min-height: 40px; color: var(--accent); }
 .tt-num { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tt-num small { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
@@ -7453,8 +7465,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* ==========================================================================
    One tab style: every row of tabs (a .seg or .segmented with role=tablist,
    or .seg-tabs for a toggle that isn't tablist-shaped, like the Wishlist's By
-   category / List). It fills its row (up to 560px: past that two tabs read as
-   banners), the parts are equal, and the open one sits on a 3px track with
+   category / List). It fills its row (up to 560px, 720px for four tabs: past
+   that two tabs read as banners), the parts are equal, and the open one sits on a 3px track with
    the same room all round. Pages had each sized theirs (fit-content, flex:
    none, a min-width here and there), so some came out squished, with the open
    one's outline touching its neighbors (Judging, Lab log, Wishlist, Tasks).
@@ -7477,19 +7489,31 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--muted); white-space: nowrap; text-align: center;
 }
 :root :is(.seg, .segmented)[role='tablist'] > :is(button, [role='tab']):hover, :root .seg-tabs > button:hover { color: var(--text); background: transparent; }
-:root :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']), :root .seg-tabs > button:is(.on, [aria-pressed='true']) {
+:root :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']), :root .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) {
   background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 6%);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
-  :root:not([data-theme='light']) .seg-tabs > button:is(.on, [aria-pressed='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+  :root:not([data-theme='light']) .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
 }
 :root[data-theme='dark'] :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
-:root[data-theme='dark'] .seg-tabs > button:is(.on, [aria-pressed='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+:root[data-theme='dark'] .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
 :root :is(.seg, .segmented)[role='tablist'] > button:disabled { opacity: 0.45; }
 @media (max-width: 760px) {
   :root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs { --tab-h: 40px; }
+  /* A phone: always equal parts. A long name ("Scout a match") takes two
+     lines and a count drops under its word rather than widen its part. */
+  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs), :root .seg-tabs { grid-auto-columns: minmax(0, 1fr); }
+  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs) > :is(button, [role='tab']), :root .seg-tabs > button {
+    flex-wrap: wrap; row-gap: 0; column-gap: 4px; padding: 2px 4px; white-space: normal; line-height: 1.15; font-size: 13.5px;
+  }
 }
+/* Rows with more tabs than fit (Market's shelves, the coins tabs, Controls'
+   sections) keep their words whole and scroll sideways; equal when they fit. */
+/* Four tabs get more room before the cap (Scout's "Scout a match" fits in an
+   equal part), five or more fill the row. */
+:root :is(.seg, .segmented)[role='tablist']:has(> :nth-child(4)) { max-width: 720px; }
+:root :is(.seg, .segmented)[role='tablist']:has(> :nth-child(5)) { max-width: none; }
 /* Scouting a match and the Scout page: big targets, used in a hurry. */
 :root .s2-phases, :root .sc-tabs { --tab-h: 44px; }
 /* Small icon toggles (Board / Table on a phone): just the icons, still equal. */
