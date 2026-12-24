@@ -26,6 +26,16 @@
 // The key is status-band2: the colors saved under status-band: were the
 // gray-navy wash the top had before (shell.css), so a first launch after the
 // change doesn't pin that gray for a whole visit.
+//
+// A first visit (nothing saved; index.html marks the strip data-first): the
+// strip's color is from before the theme loaded, so nothing is pinned to it.
+// The header follows the page's own top, there's no Appearance note, and the
+// strip takes the theme's color once it settles, except in a Home Screen app
+// (iPadOS would blur the top), where it waits for the next launch.
+//
+// The theme-color meta tag (Android's status bar, Safari's tab bar) follows
+// the header's color whenever the theme settles or light/dark changes: that
+// tag doesn't blur anything.
 
 import { contrast } from './themeMath.js';
 
@@ -51,7 +61,10 @@ export function installStatusBand() {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const band = document.querySelector('.status-bar-band');
-  const pinned = band?.style.backgroundColor || '';
+  const first = !!band?.hasAttribute('data-first');
+  const pinned = first ? '' : band?.style.backgroundColor || '';
+  const meta = document.querySelector('meta[name=theme-color]');
+  const homeScreen = !!(window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
   const probe = document.createElement('div');
   probe.className = 'status-band-probe';
   probe.setAttribute('aria-hidden', 'true');
@@ -63,22 +76,31 @@ export function installStatusBand() {
   let timer = 0;
   const settle = () => {
     const live = getComputedStyle(probe).backgroundColor;
+    // Plain rgb() where it can be (a color-mix reads as 'color(srgb …)'),
+    // which the theme-color meta tag takes everywhere too.
+    const solid = rgb(live);
     try {
-      // Saved as plain rgb() where it can be (a color-mix reads as 'color(srgb …)'),
-      // which the theme-color meta tag (index.html) takes everywhere too.
-      const solid = rgb(live);
       if (live && live !== 'rgba(0, 0, 0, 0)' && live !== 'transparent') localStorage.setItem(keyFor(), solid ? `rgb(${solid.join(', ')})` : live);
     } catch {
       // Private mode or storage full: the strip just keeps its CSS color.
     }
-    if (!pinned) return;
+    if (!pinned) {
+      // A first visit: the strip and the browser's top come along with the theme.
+      if (solid && band && !homeScreen) band.style.backgroundColor = `rgb(${solid.join(', ')})`;
+      if (solid) meta?.setAttribute('content', `rgb(${solid.join(', ')})`);
+      return;
+    }
     const p = rgb(pinned);
     const t = rgb(getComputedStyle(ink).color);
     const readable = !p || !t || contrast(p, t) >= 4.5;
     if (readable && root.style.getPropertyValue('--band') !== pinned) root.style.setProperty('--band', pinned);
     if (!readable && root.style.getPropertyValue('--band')) root.style.removeProperty('--band');
-    const old = readable && !!rgb(live) && rgb(live).join() !== p?.join();
+    const old = readable && !!solid && solid.join() !== p?.join();
     if (old !== root.hasAttribute('data-band-old')) root.toggleAttribute('data-band-old', old);
+    // The browser's top: the header's color (the pinned one, or the new one
+    // once the pinned one stopped reading).
+    const head = readable ? p : solid;
+    if (head) meta?.setAttribute('content', `rgb(${head.join(', ')})`);
   };
   const save = () => {
     clearTimeout(timer);
