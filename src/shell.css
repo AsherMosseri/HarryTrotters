@@ -3745,6 +3745,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .offline-tag-note b { font-weight: 650; }
 .offline-tag-note span { color: var(--muted); font-size: 12.5px; }
 .offline-tag-wrap.compact .offline-tag-note { left: calc(100% + 8px); top: 0; }
+/* A full phone header (coins, a shift): the cloud alone, so the page title
+   isn't cut short. */
+.phone-top:has(.coin-pill, .shift-pill) .offline-tag-word { display: none; }
+.phone-top:has(.coin-pill, .shift-pill) .offline-tag { padding: 4px 6px; }
 /* The phone's header: the note centers under the label, inside the screen. */
 .phone-top .offline-tag-note { left: 50%; transform: translateX(-50%); }
 

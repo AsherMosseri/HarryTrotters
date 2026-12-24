@@ -36,7 +36,7 @@ export function OfflineTag({ compact = false }) {
         type="button"
         className="offline-tag"
         aria-expanded={open}
-        aria-label={compact ? `Offline: ${more}` : undefined}
+        aria-label={`Offline: ${more}`}
         title={compact ? `Offline · ${more}` : undefined}
         onClick={(e) => {
           e.stopPropagation();
@@ -44,7 +44,7 @@ export function OfflineTag({ compact = false }) {
         }}
       >
         <Icon name="cloudOff" size={compact ? 16 : 13} />
-        {!compact && <span>Offline</span>}
+        {!compact && <span className="offline-tag-word">Offline</span>}
         {compact && sync.pending > 0 && <span className="offline-tag-count">{sync.pending > 99 ? '99+' : sync.pending}</span>}
       </button>
       {open && (
