@@ -49,8 +49,8 @@ function LinkForm({ initial, onSave, onCancel }) {
         className="input"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Name, like “Robot CAD”"
-        aria-label="Name"
+        placeholder="Title, like “Robot CAD”"
+        aria-label="Title"
         maxLength={120}
       />
       <input

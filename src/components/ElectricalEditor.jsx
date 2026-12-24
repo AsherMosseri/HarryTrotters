@@ -840,8 +840,8 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
                     value={selPart.label || ''}
                     maxLength={40}
                     onChange={(e) => patchPart(selPart.id, { label: e.target.value }, `label-${selPart.id}`)}
-                    placeholder="Name"
-                    aria-label="Name"
+                    placeholder="Label"
+                    aria-label="Label"
                   />
                 ) : (
                   <p className="dg-name">{selPart.label || selPart.text}</p>

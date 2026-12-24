@@ -714,6 +714,8 @@ export function SignInScreen({ rename, account, signInNames, saveTicket, current
             value={other}
             onChange={(e) => setOther(e.target.value)}
             placeholder="Your full name"
+            // Their own name: AutoFill may help here (autofill.js turns it off elsewhere).
+            autoComplete="name"
             maxLength={60}
             autoFocus
           />

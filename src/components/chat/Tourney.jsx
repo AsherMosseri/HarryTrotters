@@ -433,7 +433,7 @@ export function TourneyForm({ create, coinsOn = true, maxFee = LIMITS.fee }) {
     <form className="tn-form" onSubmit={submit}>
       <b>Start a tournament</b>
       <label className="tn-field">
-        <span className="small">Name</span>
+        <span className="small">Title</span>
         <input className="input" value={name} maxLength={LIMITS.name} placeholder={cup ? 'Cat Cup' : 'December Checkers Cup'} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="tn-field">

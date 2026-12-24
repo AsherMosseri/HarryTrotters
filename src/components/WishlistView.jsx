@@ -438,7 +438,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}
                 placeholder="What do we want? e.g. Mecanum wheels"
-                aria-label="Name"
+                aria-label="What do we want?"
               />
               <div className="fields">
                 <label className="field-label" htmlFor="wish-cat">

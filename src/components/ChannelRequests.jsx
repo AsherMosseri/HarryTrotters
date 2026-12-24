@@ -87,7 +87,7 @@ export function PeoplePicker({ names, value, onChange, max = MAX_INVITEES }) {
 // numbers, dashes).
 function NameInput({ id, value, onChange, autoFocus }) {
   return (
-    <div className="cr-name">
+    <div className="cr-title">
       <span aria-hidden="true">#</span>
       <input
         id={id}
@@ -210,10 +210,10 @@ export function RequestChannelDialog({ roster, actor, channels, requests, onSend
               <Icon name="check" size={16} /> Sent. Team management will look at #{sent}.
             </p>
           )}
-          <label className="field-label" htmlFor="cr-name">
-            Name
+          <label className="field-label" htmlFor="cr-title">
+            Channel
           </label>
-          <NameInput id="cr-name" value={name} onChange={(v) => (setSent(''), setName(v))} autoFocus />
+          <NameInput id="cr-title" value={name} onChange={(v) => (setSent(''), setName(v))} autoFocus />
           {ns.error ? <p className="form-error cr-hint">{ns.error}</p> : <p className="muted small cr-hint">{ns.ok || 'Lowercase letters, numbers, and dashes, like build-log.'}</p>}
           <label className="field-label" htmlFor="cr-purpose">
             What is it for?
@@ -322,7 +322,7 @@ function RequestCard({ r, roster, taken, onDecide }) {
       {editing && (
         <div className="cr-edit">
           <label className="field-label" htmlFor={`cr-edit-${r.id}`}>
-            Name
+            Channel
           </label>
           <NameInput id={`cr-edit-${r.id}`} value={name} onChange={setName} autoFocus />
           {ns.error ? <p className="form-error cr-hint">{ns.error}</p> : <p className="muted small cr-hint">{ns.ok}</p>}

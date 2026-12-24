@@ -143,12 +143,12 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           {(person.isNew || canRename) && (
             <>
               {canRename && (
-                <label className="field-label" htmlFor="p-name">
+                <label className="field-label" htmlFor="p-who">
                   Name
                 </label>
               )}
               <input
-                id="p-name"
+                id="p-who"
                 className="input big"
                 autoFocus={person.isNew && !isTouch}
                 value={name}
@@ -163,11 +163,11 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           )}
           {nameError && <p className="form-error">{nameError}</p>}
           <div className="fields">
-            <label className="field-label" htmlFor="p-title">
+            <label className="field-label" htmlFor="p-who">
               Role
             </label>
             <input
-              id="p-title"
+              id="p-who"
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}

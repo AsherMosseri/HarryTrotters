@@ -268,11 +268,11 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
               <span className="cr-banner-go">Review</span>
             </button>
           )}
-          <label className="field-label" htmlFor="ch-name">
-            Name
+          <label className="field-label" htmlFor="ch-title">
+            Channel
           </label>
           <input
-            id="ch-name"
+            id="ch-title"
             className="input"
             autoFocus={!isTouch}
             value={name}

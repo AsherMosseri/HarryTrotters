@@ -53,6 +53,44 @@ ok(/installOpenAtTop\(\)/.test(main), 'main.jsx installs the tab rule (openAtTop
 const dg = read('src/components/ElectricalEditor.jsx');
 ok(/sideRef\.current\.scrollTop = 0/.test(dg) && /<aside className="dg-side" ref=\{sideRef\}/.test(dg), 'Electrical diagram: the panel under the drawing opens at its top');
 
+// ---------- 4. no contact AutoFill on the team's own fields ----------
+// Every box gets autocomplete="off" unless it says what it's for (a
+// person's own sign-in: username, current-password, new-password, name).
+// Safari's contact AutoFill also goes by the words around a box ("name"),
+// and ignores "off" there, so boxes for things (a battery, a tournament, a
+// channel) don't say "name" in their label, placeholder or id.
+const { quietAutofill } = await import('../src/autofill.js');
+const fake = (tag, attrs = {}) => ({ tagName: tag, attrs: { ...attrs }, hasAttribute(k) { return k in this.attrs; }, getAttribute(k) { return this.attrs[k] ?? null; }, setAttribute(k, v) { this.attrs[k] = String(v); } });
+const plain = fake('INPUT', { type: 'text' });
+quietAutofill(plain);
+eq(plain.attrs.autocomplete, 'off', 'a box that says nothing: autocomplete off');
+const pw = fake('INPUT', { type: 'password', autocomplete: 'current-password' });
+quietAutofill(pw);
+eq(pw.attrs.autocomplete, 'current-password', 'signing in: the password keeps current-password');
+const user = fake('INPUT', { autocomplete: 'username' });
+quietAutofill(user);
+eq(user.attrs.autocomplete, 'username', 'signing in: the name keeps username');
+const ta = fake('TEXTAREA');
+quietAutofill(ta);
+eq(ta.attrs.autocomplete, 'off', 'a text area: autocomplete off');
+const num = fake('INPUT', { type: 'number' });
+quietAutofill(num);
+eq(num.attrs.autocomplete, 'off', 'a number box (interview minutes): autocomplete off');
+ok(/installNoAutofill\(\)/.test(main), 'main.jsx turns AutoFill off on every box as it appears (autofill.js)');
+const WORDS = [
+  ['src/components/Batteries.jsx', '<span>Number or name</span>', 'Add a battery'],
+  ['src/components/Market.jsx', '<label className="field-label">Name</label>', 'Market: New tournament, a perk'],
+  ['src/components/chat/Tourney.jsx', '<span className="small">Name</span>', 'Start a tournament'],
+  ['src/components/ResourcesView.jsx', 'aria-label="Name"', 'Add a link'],
+  ['src/components/ElectricalEditor.jsx', 'placeholder="Name"', 'a part on the diagram'],
+  ['src/components/WishlistView.jsx', 'aria-label="Name"', 'Add a wish'],
+  ['src/components/PetPark.jsx', 'placeholder="Name"', 'a pet event tier'],
+  ['src/components/PetPark.jsx', 'name`}', 'a pet event tier'],
+];
+for (const [file, text, where] of WORDS) ok(!read(file).includes(text), `${where}: the box doesn't say "name" (Safari offers contacts for it)`);
+const nameIds = jsx.flatMap((f) => [...read(f).matchAll(/\bid="([\w-]*name[\w-]*)"/g)].map((m) => `${f}: ${m[1]}`));
+eq(nameIds, [], 'no box id has "name" in it');
+
 // ---------- 3. the keyboard waits for a tap ----------
 // A box takes focus on its own (and on a phone or iPad brings the keyboard
 // up) only where the tap that showed it was a tap to type. Everywhere else

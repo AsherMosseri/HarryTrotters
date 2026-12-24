@@ -269,6 +269,12 @@ for (const vp of VPS) {
       const text = el && ((/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/.test(el.type || '')) || el.isContentEditable);
       return text ? `${el.tagName.toLowerCase()}${el.type ? `[${el.type}]` : ''}` : '';
     });
+    const loud = await page.evaluate(() =>
+      [...document.querySelectorAll('.panel-backdrop input, .panel-backdrop textarea, .app-scroll input, .app-scroll textarea, .sheet input, .sheet textarea')]
+        .filter((el) => el.offsetParent && !['off', 'username', 'current-password', 'new-password', 'name'].includes(el.getAttribute('autocomplete')))
+        .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('aria-label') || el.placeholder || el.type} (${el.getAttribute('autocomplete')})`),
+    );
+    check(!loud.length, `${vp} ${f.name}: every box has contact AutoFill off${loud.length ? ` (${loud.slice(0, 3).join(', ')})` : ''}`);
     check(!typing, `${vp} ${f.name}: no box takes focus by itself (the keyboard waits for a tap)${typing ? ` (${typing} has focus)` : ''}`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-form-${f.name.replace(/\W+/g, '_')}.png` });
     await page.keyboard.press('Escape');

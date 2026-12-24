@@ -116,11 +116,11 @@ function UploadDialog({ onClose, onUpload }) {
             </p>
           )}
           <div className="fields">
-            <label className="field-label" htmlFor="rv-name">
-              Name
+            <label className="field-label" htmlFor="rv-title">
+              Version
             </label>
             <input
-              id="rv-name"
+              id="rv-title"
               className="input"
               value={name}
               onChange={(e) => setName(e.target.value)}

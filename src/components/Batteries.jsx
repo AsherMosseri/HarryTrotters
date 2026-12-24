@@ -277,7 +277,7 @@ function BatteryForm({ battery, batteries, api, onClose }) {
             </button>
           </div>
           <label className="mf-field">
-            <span>Number or name</span>
+            <span>Number or label</span>
             <input className="input mono" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} autoFocus={!isTouch} />
           </label>
           {clash && <p className="bat-warn small">There’s already a battery with that number.</p>}

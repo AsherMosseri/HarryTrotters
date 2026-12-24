@@ -81,7 +81,7 @@ function CompCard({ c, today, isManager, onEdit, four, api, result }) {
         <b>{day.getDate()}</b>
       </span>
       <span className="cm-main">
-        <span className="cm-name">{c.name}</span>
+        <span className="cm-title">{c.name}</span>
         <span className="cm-when">
           {compDates(c)}
           {whenText(c, today) && <span className={`cm-left ${status}`}>{whenText(c, today)}</span>}
@@ -121,11 +121,11 @@ function CompForm({ initial, onSave, onCancel, onDelete }) {
     >
       <h3 className="cm-form-title">{initial.id ? 'Edit competition' : 'New competition'}</h3>
       <div className="fields">
-        <label className="field-label" htmlFor="cm-name">
-          Name
+        <label className="field-label" htmlFor="cm-title">
+          Competition
         </label>
         <input
-          id="cm-name"
+          id="cm-title"
           className="input"
           autoFocus={!initial.id && !isTouch}
           value={f.name}

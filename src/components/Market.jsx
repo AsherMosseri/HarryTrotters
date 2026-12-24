@@ -353,7 +353,7 @@ function PerkEditor({ perk, onClose, onToast }) {
             </button>
           </div>
           <div className="fields">
-            <label className="field-label">Name</label>
+            <label className="field-label">Perk</label>
             <input className="input" maxLength={60} value={f.name} onChange={set('name')} placeholder="Pick the lab music" />
             <label className="field-label">About</label>
             <input className="input" maxLength={200} value={f.desc} onChange={set('desc')} placeholder="What they get" />
@@ -900,7 +900,7 @@ function TournamentForm({ form, setForm, onToast }) {
             </button>
           ))}
         </div>
-        <label className="field-label">Name</label>
+        <label className="field-label">Title</label>
         <input className="input" maxLength={60} value={form.title} placeholder={`${g.name} tournament`} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <label className="field-label">Entry</label>
         <div className="mk-entry">
