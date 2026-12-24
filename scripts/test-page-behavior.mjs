@@ -38,8 +38,11 @@ ok(/export function installNoSideways\(/.test(read('src/keyboard.js')) && /insta
 const { tabScrollTarget } = await import('../src/openAtTop.js');
 // A tab row at the top of the page (most of them): back to the very top.
 eq(tabScrollTarget({ scrollTop: 900, natural: 60, viewHeight: 700 }), 0, 'a tab row near the top: the new tab opens at the top');
-// A pinned (sticky) tab row: back to the top too.
-eq(tabScrollTarget({ scrollTop: 900, natural: 900, viewHeight: 700, sticky: true }), 0, 'a pinned tab row: the new tab opens at the top');
+// A pinned (sticky) tab row partway down (Scout's phases): the row lands at
+// the top with the new tab right under it, not the page's top.
+eq(tabScrollTarget({ scrollTop: 900, natural: 508, viewHeight: 487, sticky: true }), 508, 'a pinned tab row scrolled past: it lands at the top, its tab right under it');
+eq(tabScrollTarget({ scrollTop: 300, natural: 508, viewHeight: 487, sticky: true }), 300, 'a pinned tab row not reached yet: nothing moves');
+eq(tabScrollTarget({ scrollTop: 900, natural: 40, viewHeight: 700, sticky: true }), 0, 'a pinned tab row near the page top: the page top, heading and all');
 // A tab row further down a long page, scrolled past it: the row comes up to the top, not the page's top.
 eq(tabScrollTarget({ scrollTop: 1500, natural: 1200, viewHeight: 700 }), 1192, 'a tab row lower on the page, scrolled past: it comes to the top');
 // …and when the row and what's under it are already on screen, nothing moves.
@@ -77,6 +80,17 @@ const num = fake('INPUT', { type: 'number' });
 quietAutofill(num);
 eq(num.attrs.autocomplete, 'off', 'a number box (interview minutes): autocomplete off');
 ok(/installNoAutofill\(\)/.test(main), 'main.jsx turns AutoFill off on every box as it appears (autofill.js)');
+// Only ids and labels changed for AutoFill: the classes the styles use stay.
+const shellCss = read('src/shell.css');
+for (const [f, cls] of [['ChannelRequests.jsx', 'cr-name'], ['Competitions.jsx', 'cm-name']])
+  ok(read(`src/components/${f}`).includes(`className="${cls}"`) && shellCss.includes(`.${cls}`), `${f}: still uses its styled class .${cls}`);
+// Each box has its own id, so each label points to its own box.
+{
+  const team = read('src/components/TeamView.jsx');
+  const ids = [...team.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  eq(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'the person dialog: no two boxes share an id');
+  ok(/htmlFor="p-role"[\s\S]{0,80}Role/.test(team) && !/p-role[^"]*name|name[^"]*p-role/.test(team), 'the person dialog: Role has its own label and id (no "name" in it)');
+}
 const WORDS = [
   ['src/components/Batteries.jsx', '<span>Number or name</span>', 'Add a battery'],
   ['src/components/Market.jsx', '<label className="field-label">Name</label>', 'Market: New tournament, a perk'],
@@ -99,6 +113,12 @@ ok(!/ConnectionPill\b(?! from)/.test(read('src/components/Workspace.jsx').replac
 const ws2 = read('src/components/Workspace.jsx');
 ok(/<\/h1>\s*<OfflineTag \/>/.test(ws2), 'phone: the Offline label sits right after the page title');
 ok(/<OfflineTitleTag\b/.test(read('src/components/shell/Sidebar.jsx')), 'iPad and computer: the label goes beside the page title (or stays in the sidebar on a page without one)');
+// It's drawn by React as part of each page's title (PageTitle). Put inside a
+// title from outside (a portal), it was wiped out when the title's words
+// changed (Roster to Robot), and going back online then took the app down.
+ok(!/createPortal/.test(read('src/components/shell/ConnectionPill.jsx')), 'the label is never put inside a title from outside (a portal)');
+for (const f of ['Workspace.jsx', 'PartsView.jsx', 'ChecklistsView.jsx', 'MilestonesView.jsx', 'lablog/LabLogPage.jsx', 'Market.jsx', 'scout/Scout2.jsx', 'arcade/ArcadePage.jsx', 'Judging.jsx', 'Outreach.jsx', 'WishlistView.jsx', 'RunsView.jsx', 'ResourcesView.jsx', 'Shifts.jsx', 'learn/Learn.jsx'])
+  ok(/<PageTitle[ >]/.test(read(`src/components/${f}`)) && !/<h1>[^<{]+<\/h1>/.test(read(`src/components/${f}`).replace(/<h1 id=[^\n]*/g, '')), `${f}: its page title is a PageTitle (with the label)`);
 const tagSrc = read('src/components/shell/ConnectionPill.jsx');
 ok(/aria-expanded/.test(tagSrc) && /syncParts\(/.test(tagSrc) && /status !== 'offline'/.test(tagSrc), 'the label: only while offline, and a tap shows what is waiting');
 
@@ -124,9 +144,27 @@ const touch = (hold) => {
 };
 eq(touch(true), true, 'a hold button: its touch starts no long-press (magnifier, menu)');
 eq(touch(false), false, 'anything else: touches as usual (taps, scrolling)');
-ok(/installGameHold\(\)/.test(main), 'main.jsx installs it (gameHold.js)');
+ok(!/installGameHold|addEventListener\('touchstart'/.test(main) && !/document\.addEventListener/.test(read('src/gameHold.js')), 'no page-wide touch listener (it made every scroll wait on it)');
 const holds = [['src/components/petgames/RallyGame.jsx', 'Rally: Gas and Brake'], ['src/components/games/TetrisPlay.jsx', 'Tetris: the arrows, turn and drop']];
-for (const [f, what] of holds) ok(/'data-hold': ''/.test(read(f)), `${what} are hold buttons (data-hold)`);
+for (const [f, what] of holds) ok(/'data-hold': '',[^\n]*\n\s*ref: holdButton,/.test(read(f)), `${what} are hold buttons (data-hold, with the touch guard on each)`);
+const { holdButton } = await import('../src/gameHold.js');
+{
+  const added = [];
+  const el = { addEventListener: (t, f, o) => added.push([t, f, o]), removeEventListener: (t, f) => added.splice(added.findIndex((a) => a[0] === t && a[1] === f), 1) };
+  const undo = holdButton(el);
+  eq(added.length === 1 && added[0][0] === 'touchstart' && added[0][1] === holdTouch && added[0][2]?.passive === false, true, 'a hold button gets its own non-passive touch guard');
+  undo();
+  eq(added.length, 0, 'and loses it when it goes');
+}
+
+// Pages don't drag sideways, so nothing may be wider than the screen: card
+// grids shrink their columns to fit a 320 px phone (Checklists' menu button
+// was cut off).
+{
+  const all = ['src/styles.css', 'src/shell.css'].map(read).join('\n');
+  const wide = [...all.matchAll(/repeat\(auto-fi(?:ll|t), minmax\((\d+)px, 1fr\)\)/g)].filter((m) => +m[1] > 250).map((m) => m[0]);
+  eq(wide, [], 'card grids: no column wider than a 320 px phone’s page');
+}
 
 // ---------- 3. the keyboard waits for a tap ----------
 // A box takes focus on its own (and on a phone or iPad brings the keyboard

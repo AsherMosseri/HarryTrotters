@@ -8,6 +8,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { undoable } from '../undo.js';
 // The vendor list is shared with the Wishlist's Add to Parts (it guesses the vendor from the link).
 import { VENDORS } from '../../functions/shared/wishlist.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 const statusById = Object.fromEntries(PART_STATUSES.map((s) => [s.id, s]));
 const money = (n) => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 export const partTotal = (p) => (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
@@ -252,7 +253,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
     <main className="content parts">
       <div className="ms-header">
         <div>
-          <h1>Parts &amp; orders</h1>
+          <PageTitle>Parts &amp; orders</PageTitle>
           <p className="muted">
             Spent <b className="money">{money(totals.ordered + totals.arrived)}</b> · Still to buy{' '}
             <b className="money">{money(totals.needed)}</b>

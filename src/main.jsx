@@ -17,7 +17,6 @@ import { installStatusBand } from './statusBand.js';
 import { installChipScroll } from './chipScroll.js';
 import { installOpenAtTop } from './openAtTop.js';
 import { installNoAutofill } from './autofill.js';
-import { installGameHold } from './gameHold.js';
 
 installEmojiKeyFix();
 installKeyboardFit();
@@ -29,7 +28,6 @@ installStatusBand();
 installChipScroll();
 installOpenAtTop();
 installNoAutofill();
-installGameHold();
 
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadOnceForNewVersion()) e.preventDefault();

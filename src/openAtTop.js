@@ -9,13 +9,16 @@
 // scrollTop: where it is now; natural: where the tab row sits in the box's
 // content (from its top); viewHeight: how tall the box is on screen; sticky:
 // the row is pinned to the top as you scroll.
-// A row near the top of the page (most of them), or a pinned one: back to the
-// very top, so the page's heading shows too. A row further down a long page:
-// if it was scrolled past, it comes up to the top; if it's on screen, nothing
-// moves.
+// A row near the top of the page (most of them, pinned or not): back to the
+// very top, so the page's heading shows too. A pinned row (Scout's Auto / TeleOp /
+// Endgame, partway down the match): it lands at the top with what's under it
+// right below, not the page's top (that scrolled the counters away). A row
+// further down a long page: if it was scrolled past, it comes up to the top;
+// if it's on screen, nothing moves.
 export function tabScrollTarget({ scrollTop, natural, viewHeight, sticky = false }) {
   if (scrollTop <= 0) return 0;
-  if (sticky || natural < viewHeight / 2) return 0;
+  if (natural < viewHeight / 2) return 0;
+  if (sticky) return Math.max(0, Math.min(scrollTop, natural));
   return scrollTop > natural - 8 ? Math.max(0, natural - 8) : scrollTop;
 }
 
@@ -37,9 +40,10 @@ function scrollBox(el) {
   return null;
 }
 
+// The pinned (sticky) element holding the row, if any.
 function pinned(el, box) {
-  for (let a = el; a && a !== box; a = a.parentElement) if (getComputedStyle(a).position === 'sticky') return true;
-  return false;
+  for (let a = el; a && a !== box; a = a.parentElement) if (getComputedStyle(a).position === 'sticky') return a;
+  return null;
 }
 
 export function installOpenAtTop() {
@@ -53,8 +57,14 @@ export function installOpenAtTop() {
       const box = scrollBox(tab);
       if (!box || box.scrollTop <= 0) return;
       const row = tab.closest('[role="tablist"]') || tab;
-      const sticky = pinned(row, box);
+      const stuck = pinned(row, box);
+      // Where the row sits in the page when it isn't pinned (a pinned row
+      // measures where it's stuck): unpinned for the moment of measuring.
+      const was = stuck?.style.position;
+      if (stuck) stuck.style.position = 'static';
       const natural = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      if (stuck) stuck.style.position = was;
+      const sticky = !!stuck;
       const start = box.scrollTop;
       // Once the new tab is drawn (React draws a tap's change before the next frame).
       requestAnimationFrame(() => {

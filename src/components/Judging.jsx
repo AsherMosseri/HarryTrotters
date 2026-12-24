@@ -19,6 +19,7 @@ import {
   weakest,
 } from '../../functions/shared/ftc.js';
 import './ftc.css';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // Judging (4.0): practice for the judges' interview. A question bank anyone
 // can read (team management adds, edits, orders and removes questions and
@@ -526,7 +527,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
     <main className="content judging">
       <div className="ms-header">
         <div>
-          <h1>Judging</h1>
+          <PageTitle>Judging</PageTitle>
           <p className="muted small">Practice the judges’ interview: the questions, who answers each, and timed runs.</p>
         </div>
         <span className="spacer" />

@@ -46,7 +46,7 @@ import ChatView from './ChatView.jsx';
 import { ChatHomePage } from './chat/ChatHome.jsx';
 import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
-import { DemoOfflineSwitch, OfflineTag } from './shell/ConnectionPill.jsx';
+import { DemoOfflineSwitch, OfflineTag, PageTitle } from './shell/ConnectionPill.jsx';
 import { isOnline, noteFor } from '../connection.js';
 import Today from './shell/Today.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -4080,7 +4080,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const pageHead =
     phone || !['board', 'table', 'team', 'robot'].includes(view) ? null : (
       <header className="page-head">
-        <h1>{pageTitle}</h1>
+        <PageTitle>{pageTitle}</PageTitle>
         {taskView && (
           <p className="page-sub">
             {tasks ? `${tasks.filter((t) => t.status !== 'done').length} open` : ''}

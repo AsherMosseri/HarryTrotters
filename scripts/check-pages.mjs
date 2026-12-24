@@ -9,7 +9,8 @@
 //
 //   --port 5640        where the app is served (demo mode, ?demo)
 //   --vp phone,ipad,desk   iPhone 13 (390x664 in Safari), iPad on its side
-//                      (1180x820), computer (1440x900)
+//                      (1180x820), computer (1440x900); also small, the
+//                      narrowest phone (iPhone SE, 320 px wide)
 //   --wide-dates       give every date and time box a 440px minimum width the
 //                      way the browser's own styles would (iOS Safari won't
 //                      shrink them below their own text): the page must still
@@ -18,7 +19,9 @@
 //   --scheme dark      light (default) or dark
 //   --shots DIR        a screenshot per page
 //
-// Exit code 1 if any page can be dragged sideways or opens scrolled down.
+// Exit code 1 if any page can be dragged sideways, has something sticking out
+// past its right edge where it can't be reached (pages don't drag sideways,
+// so that's clipped), or opens scrolled down.
 import { createRequire } from 'module';
 import { mkdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -51,6 +54,8 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const { chromium, devices } = playwright();
 const SIZES = {
   phone: { ...devices['iPhone 13'] },
+  // The narrowest phone (320 px wide): --vp small.
+  small: { ...devices['iPhone SE'] },
   ipad: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: false, deviceScaleFactor: 2 },
   desk: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
 };
@@ -82,6 +87,43 @@ const measure = (page) =>
       if (r.width < 2 || r.height < 2) continue;
       const name = `${el.tagName.toLowerCase()}.${String(el.className || '').trim().split(/\s+/).slice(0, 3).join('.')}`;
       bad.push(`${name} ${el.scrollWidth}>${el.clientWidth}`);
+    }
+    // Clipped: a page, sheet or dialog doesn't drag sideways (overflow-x
+    // hidden), so anything sticking out past its right edge can't be reached
+    // at all. Reports what sticks out (its outermost part) and by how much.
+    const LOCKED = '.app-scroll, .sheet, .panel-scroll, .arc-sheet, .panel-backdrop.center > .dialog';
+    for (const box of document.querySelectorAll(LOCKED)) {
+      const bs = getComputedStyle(box);
+      if (bs.overflowX !== 'hidden' || !box.offsetParent && bs.position !== 'fixed') continue;
+      const br = box.getBoundingClientRect();
+      if (br.width < 2 || br.height < 2) continue;
+      const edge = br.left + box.clientLeft + box.clientWidth;
+      const out = new Set();
+      for (const el of box.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        if (r.width <= 1 || r.height <= 1 || r.right <= edge + 1) continue;
+        // Off screen up or down, or hidden: not seen anyway.
+        if (r.bottom < br.top || r.top > br.bottom) continue;
+        const s = getComputedStyle(el);
+        if (s.visibility === 'hidden' || s.position === 'fixed' || +s.opacity === 0) continue;
+        // Inside a row that swipes or clips on its own: that row is what counts.
+        let inner = false;
+        for (let a = el.parentElement; a && a !== box; a = a.parentElement) {
+          const as = getComputedStyle(a);
+          if (as.overflowX !== 'visible' || as.position === 'fixed') {
+            inner = true;
+            break;
+          }
+        }
+        if (inner) continue;
+        if (out.has(el.parentElement)) {
+          out.add(el);
+          continue;
+        }
+        out.add(el);
+        const name = `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className ?? '').trim().split(/\s+/).slice(0, 2).join('.')}`;
+        bad.push(`clipped: ${name} sticks out ${Math.round(r.right - edge)}px past ${String(box.className).split(' ')[0]}`);
+      }
     }
     // Date and time boxes: all of each on screen.
     for (const el of document.querySelectorAll('input[type=date], input[type=time], input[type=datetime-local]')) {
@@ -166,7 +208,7 @@ const FORMS = [
 
 const browser = await chromium.launch();
 for (const vp of VPS) {
-  const phone = vp === 'phone';
+  const phone = vp === 'phone' || vp === 'small';
   const ctx = await browser.newContext({ ...SIZES[vp], colorScheme: SCHEME });
   await ctx.addInitScript(
     ({ look, wide }) => {

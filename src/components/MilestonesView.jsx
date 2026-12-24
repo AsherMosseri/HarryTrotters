@@ -18,6 +18,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { compDates, daysUntil, lastDay } from '../competitions.js';
 import { useV4 } from '../controls.js';
 import { TaskRow as KitRow, useTaskKit } from './TaskList.jsx';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const colorOf = (subteam) => SUBTEAM_COLORS[subteam] || 'var(--accent)';
 
@@ -500,7 +501,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
     <main className="content milestones">
       <div className="ms-header">
         <div>
-          <h1>Milestones</h1>
+          <PageTitle>Milestones</PageTitle>
           <p className="muted ms-comp">
             {next ? (
               <>

@@ -81,7 +81,7 @@ function CompCard({ c, today, isManager, onEdit, four, api, result }) {
         <b>{day.getDate()}</b>
       </span>
       <span className="cm-main">
-        <span className="cm-title">{c.name}</span>
+        <span className="cm-name">{c.name}</span>
         <span className="cm-when">
           {compDates(c)}
           {whenText(c, today) && <span className={`cm-left ${status}`}>{whenText(c, today)}</span>}

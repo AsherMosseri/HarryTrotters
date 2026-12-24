@@ -10,6 +10,7 @@ import { sortMatches } from '../../functions/shared/matches.js';
 import { BatteriesSection } from './Batteries.jsx';
 import { winnerLine } from '../../functions/shared/predict.js';
 import { RUN_ROLES, driversOf, roleCounts, rolesFromTeam, rolesOf } from '../driveRoles.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const PERIODS = [
   { key: 'auto', label: 'Auto' },
@@ -450,7 +451,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
     <main className="content runs">
       <div className="ms-header">
         <div>
-          <h1>Practice &amp; match log</h1>
+          <PageTitle>Practice &amp; match log</PageTitle>
         </div>
         <span className="spacer" />
         {onTimer && (

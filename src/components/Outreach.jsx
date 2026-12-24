@@ -21,6 +21,7 @@ import {
   outreachTotals,
 } from '../../functions/shared/ftc.js';
 import './ftc.css';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // The outreach log (4.0): every demo, mentoring visit, workshop and sponsor
 // visit with who went and for how long, the season's totals, and plain text
@@ -324,7 +325,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
     <main className="content outreach">
       <div className="ms-header">
         <div>
-          <h1>Outreach</h1>
+          <PageTitle>Outreach</PageTitle>
           <p className="muted small">Every demo, visit and workshop, who went, and the season’s totals for the portfolio.</p>
         </div>
         <span className="spacer" />

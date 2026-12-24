@@ -200,7 +200,7 @@ export default function Sidebar({
           </button>
         </div>
         <div className="sb-rail-tools">
-          <OfflineTitleTag view={page} compact />
+          <OfflineTitleTag compact />
           {shiftRow}
           {topRight}
         </div>
@@ -277,7 +277,7 @@ export default function Sidebar({
       {/* Offline: beside the page's title, or here on a page without one.
           Under the top band, so the band stays the chat header's height and
           their dividing lines meet. */}
-      <OfflineTitleTag view={page} />
+      <OfflineTitleTag />
       {shiftRow && <div className="sb-shift-row">{shiftRow}</div>}
       <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
         {GROUPS.map(([title, ids]) => {

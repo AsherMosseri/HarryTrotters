@@ -6,6 +6,7 @@ import { useFeature } from '../controls.js';
 import { Icon } from './shell/icons.jsx';
 import { PlusIcon } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 const host = (url) => {
   try {
@@ -101,7 +102,7 @@ export default function ResourcesView({ resources, diagram, actor, isManager, ca
     <main className="content resources">
       <div className="ms-header">
         <div>
-          <h1>Resources</h1>
+          <PageTitle>Resources</PageTitle>
         </div>
       </div>
 

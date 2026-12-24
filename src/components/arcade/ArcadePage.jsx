@@ -39,6 +39,7 @@ import { ArcadeMode } from './arcadeMode.js';
 import { BegSheet, CoinTiles, DailySheet, RobSheet, WorkSheet } from './CoinActs.jsx';
 import './play.css';
 import './arcade.css';
+import { PageTitle } from '../shell/ConnectionPill.jsx';
 
 
 const first = (n) => (n === 'Trotbot' ? 'Trotbot' : String(n || '').split(' ')[0]);
@@ -305,7 +306,7 @@ export default function ArcadePage({
     <header className="arc-head">
       <div className="arc-brand">
         <ArcadeMark size={30} />
-        <h1>Arcade</h1>
+        <PageTitle>Arcade</PageTitle>
       </div>
       {coinsOn && (
         <div className="arc-stats">

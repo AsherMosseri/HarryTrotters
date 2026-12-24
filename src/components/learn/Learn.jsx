@@ -12,6 +12,7 @@ import AutoPlanner from './AutoPlanner.jsx';
 import { openGame } from '../games/launch.js';
 import { AFTER_GRADE, AFTER_NEW, useTapGuard } from './tapGuard.js';
 import { CodeFix, CodeView, GearVisual, HubPuzzle, PartCard, PersonChoice, RuleCard, SpotScene, Timeline, WhoCard, Citation, isTrueFalse } from './Visuals.jsx';
+import { PageTitle } from '../shell/ConnectionPill.jsx';
 
 export const GAMES = [
   { key: 'parts', name: 'Name that part', icon: 'parts', blurb: 'goBILDA and REV parts, from a photo or what they do.' },
@@ -431,7 +432,7 @@ export default function LearnView({ api, isManager, onOpenDaily, dailyToday }) {
     <main className="content learn">
       <div className="ms-header">
         <div>
-          <h1>Learn</h1>
+          <PageTitle>Learn</PageTitle>
         </div>
       </div>
       <section className="lq-band">

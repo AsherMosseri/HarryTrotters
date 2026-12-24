@@ -163,11 +163,11 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           )}
           {nameError && <p className="form-error">{nameError}</p>}
           <div className="fields">
-            <label className="field-label" htmlFor="p-who">
+            <label className="field-label" htmlFor="p-role">
               Role
             </label>
             <input
-              id="p-who"
+              id="p-role"
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}

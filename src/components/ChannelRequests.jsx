@@ -87,7 +87,7 @@ export function PeoplePicker({ names, value, onChange, max = MAX_INVITEES }) {
 // numbers, dashes).
 function NameInput({ id, value, onChange, autoFocus }) {
   return (
-    <div className="cr-title">
+    <div className="cr-name">
       <span aria-hidden="true">#</span>
       <input
         id={id}

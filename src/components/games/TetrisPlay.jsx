@@ -4,6 +4,7 @@ import { clockText } from '../../../functions/shared/minesweeper.js';
 import { Icon } from '../shell/icons.jsx';
 import { animOn } from '../../motion.js';
 import { confirmDialog } from '../Dialogs.jsx';
+import { holdButton } from '../../gameHold.js';
 
 // Tetris on this device: the same rules the server replays
 // (functions/shared/tetris.js). Every input that does something is saved as
@@ -403,6 +404,7 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
   // data-hold: their touch starts no long-press (gameHold.js).
   const hold = (on, off) => ({
     'data-hold': '',
+    ref: holdButton,
     onPointerDown: (e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -414,6 +416,7 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
   });
   const tap = (code) => ({
     'data-hold': '',
+    ref: holdButton,
     onPointerDown: (e) => {
       e.preventDefault();
       press(code);

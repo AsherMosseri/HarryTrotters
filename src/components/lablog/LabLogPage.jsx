@@ -36,6 +36,7 @@ import {
   weekWords,
 } from '../../../functions/shared/labPage.js';
 import './lablog.css';
+import { PageTitle } from '../shell/ConnectionPill.jsx';
 
 // A date filter that looks the same everywhere: Safari draws an empty date
 // field as a blank box with its own minimum width, so the native field sits
@@ -980,7 +981,7 @@ export default function LabLogPage({
     <main className="content lablog-page" data-tour="lablog-page">
       <div className="ms-header llp-header">
         <div>
-          <h1>Lab log</h1>
+          <PageTitle>Lab log</PageTitle>
           <p className="muted small">What everyone did at the lab, day by day.</p>
         </div>
         <span className="spacer" />

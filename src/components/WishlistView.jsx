@@ -34,6 +34,7 @@ import {
   wishTotal,
   wishTotals,
 } from '../../functions/shared/wishlist.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // Build → Wishlist (functions/shared/wishlist.js has the rules): things the
 // team would like for the robot, in categories, with a +1 from everyone
@@ -758,7 +759,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
     <main className="content wishlist">
       <div className="ms-header">
         <div>
-          <h1>Wishlist</h1>
+          <PageTitle>Wishlist</PageTitle>
           <p className="muted">
             {totals.open} {totals.open === 1 ? 'wish' : 'wishes'} · Approved, not bought yet <b className="money">{money(totals.approved)}</b>
           </p>

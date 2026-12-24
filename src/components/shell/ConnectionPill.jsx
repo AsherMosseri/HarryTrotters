@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isSimulatedOffline, simulateOffline, syncParts, useNeedsConnection, useSync } from '../../connection.js';
 import { Icon } from './icons.jsx';
+import { useMedia } from '../../util.js';
 
 // Offline: a small label beside the page title (it was a floating pill that
 // covered what was under it, like the Lab log's Export button). It shows only
@@ -57,28 +57,44 @@ export function OfflineTag({ compact = false }) {
   );
 }
 
-// iPad and computer: the label goes beside the page's own title (each page
-// draws its own); on a page without one (Today, Tasks, Chat) it stays where
-// it's drawn, in the sidebar.
-const TITLE = '.app-scroll h1:not(.phone-title)';
-export function OfflineTitleTag({ view, compact = false }) {
-  const { status } = useSync();
-  const [title, setTitle] = useState(null);
+// iPad and computer: the label goes beside the page's own title, drawn by
+// the page as part of its title (PageTitle). On a page without one (Today,
+// Chat) it stays in the sidebar (OfflineTitleTag). It's drawn by React like
+// the rest of the title: it was once put inside the title from outside, and
+// when a title's words changed (Roster to Robot) React wiped it out, then
+// fell over taking it away (a white screen).
+// Phone: the page titles are in the phone's top bar, which draws its own.
+const shown = new Set();
+const listeners = new Set();
+const tell = () => listeners.forEach((f) => f());
+const listen = (f) => (listeners.add(f), () => listeners.delete(f));
+const hasTitle = () => shown.size > 0;
+const PHONE = '(max-width: 760px)';
+
+export function PageTitle({ children, ...props }) {
+  const phone = useMedia(PHONE);
   useLayoutEffect(() => {
-    if (status !== 'offline') return setTitle(null);
-    const find = () => {
-      const h = [...document.querySelectorAll(TITLE)].find((el) => el.offsetParent) || null;
-      setTitle((t) => (t === h ? t : h));
+    if (phone) return;
+    const me = {};
+    shown.add(me);
+    tell();
+    return () => {
+      shown.delete(me);
+      tell();
     };
-    find();
-    // A page draws its title a moment after it opens.
-    const watch = new MutationObserver(find);
-    watch.observe(document.querySelector('.app') || document.body, { childList: true, subtree: true });
-    return () => watch.disconnect();
-  }, [status, view]);
-  if (status !== 'offline') return null;
-  if (title?.isConnected) return createPortal(<OfflineTag />, title);
-  return <OfflineTag compact={compact} />;
+  }, [phone]);
+  return (
+    <h1 {...props}>
+      {children}
+      {!phone && <OfflineTag />}
+    </h1>
+  );
+}
+
+// The sidebar's label: only when the page shows no title of its own.
+export function OfflineTitleTag({ compact = false }) {
+  const titled = useSyncExternalStore(listen, hasTitle, hasTitle);
+  return titled ? null : <OfflineTag compact={compact} />;
 }
 
 // Demo mode: pretend there's no connection (the demo banner), to show and

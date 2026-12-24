@@ -9,6 +9,7 @@ import { Icon } from '../shell/icons.jsx';
 import { ModeChip } from './ModePicker.jsx';
 import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
 import { isTouch } from '../../util.js';
+import { holdButton } from '../../gameHold.js';
 
 // Pet Rally (3.2): your pet drives a little car over hills, bumps, bridges
 // and jumps to the flag. Gas and Brake (on screen, or the arrow keys) drive
@@ -126,6 +127,7 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
   // The on-screen pedals: any finger on one holds it (two thumbs work).
   const pedal = (which) => ({
     'data-hold': '', // its touch starts no long-press (gameHold.js)
+    ref: holdButton,
     onPointerDown: (e) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);

@@ -25,6 +25,7 @@ import ServerButton from './ServerButton.jsx';
 import { useNeedsConnection } from '../connection.js';
 import { CandyShelf, YourCandy, candyOwed } from './CandyShop.jsx';
 import { useV4 } from '../controls.js';
+import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -87,7 +88,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
     <main className="content market">
       <header className="mk-head">
         <div>
-          <h1 className="mk-title">Market</h1>
+          <PageTitle className="mk-title">Market</PageTitle>
           <p className="muted small">Spend your Jackson coins. Nothing here buys anything that’s free in the app.</p>
         </div>
         <button className="mk-balance" onClick={onOpenCoins} title="Your coins">
