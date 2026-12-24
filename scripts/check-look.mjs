@@ -464,7 +464,7 @@ async function checkHere(page, vp, where) {
   }
 }
 
-// Places that aren't a page or its tabs: pop-ups and states Asher saw.
+// Places that aren't a page or its tabs: pop-ups and states named in the report of what looked off.
 // tab: where to start; steps: what to tap (each the first match).
 const btn = (text) => `button:text-is("${text}")`;
 const PLACES = [
