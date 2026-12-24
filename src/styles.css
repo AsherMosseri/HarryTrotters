@@ -3194,6 +3194,16 @@ html.kb-open .ad-banner-bottom { display: none; }
 html.kb-open .panel,
 html.kb-open .sheet { padding-bottom: 12px; }
 html.kb-open .toast { bottom: auto; top: calc(var(--vvt) + var(--vvh) - 64px); }
+/* While typing, a button row pinned to the bottom of a pop-up scrolls with the
+   form instead: pinned, it covered the box being typed in (Roulette's Number
+   behind Start), the form showed through the strip under it (Add a wish), and
+   its home-bar padding made an empty band over the keyboard (the keyboard
+   covers the home bar). The row is right after the last box. */
+html.kb-open :is(.wish-dialog > .wish-save-bar, .run-dialog > .dialog-actions, .arc-sheet-foot, .s2-foot, .sc-form:not(.editing) .sc-f-foot, .report-actions, .fb-new-foot) {
+  position: static; padding-bottom: 12px;
+}
+/* A sheet's title stays pinned at its top: a box scrolled into view stops below it. */
+html:is(.kb-open, .kb-bar) .arc-sheet { scroll-padding-top: 84px; }
 /* Things fixed to the top or bottom of the page measure from the page, not from
    what's visible: iOS pans the view (--vvt) and the keyboard covers the bottom
    (--vvb), so they add those. Both are 0 (unset) when there's no keyboard. */

@@ -48,6 +48,15 @@ const MAX_SHARE = 0.65;
 // is changing, without a box focused, the visible area isn't trusted.
 const SETTLE = 1500;
 
+// Where the visible area starts, measured from where the app's fixed layer
+// (#root, pop-ups) is drawn. iOS says how far it panned the view
+// (visualViewport.offsetTop), but whether fixed things stay put while it pans
+// (what the spec says) or are already drawn where the view starts (what the
+// iPhone reports looked like: the app pushed down by the pan, a gray gap on
+// top, the boxes and Send under the keyboard) differs. A fixed probe at the
+// very top says where fixed things really are; only the rest is moved.
+export const visibleTop = (offsetTop, fixedTop) => Math.max(0, Math.round((offsetTop || 0) - (fixedTop || 0)));
+
 const typingIn = (el) => !!el && ((TYPING.test(el.tagName) && !NOT_TEXT.test(el.type || '')) || el.isContentEditable);
 
 // The element with focus, looking inside any shadow root.
@@ -73,6 +82,14 @@ export function installKeyboardFit() {
   // versions shrink window.innerHeight with the keyboard but not the page; a
   // Home Screen app has no browser bars, so the page's own height is the truth there.
   const pageHeight = () => Math.max(window.innerHeight, standalone ? root.clientHeight : 0);
+
+  // An empty fixed box at the top (visibleTop above).
+  const probe = document.createElement('div');
+  probe.className = 'kb-fixed-probe';
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none';
+  document.body.append(probe);
+  const fixedTop = () => (probe.isConnected ? probe.getBoundingClientRect().top : 0);
 
   let open = false; // a full keyboard is up
   let bar = false; // only the iPad suggestion bar
@@ -182,7 +199,7 @@ export function installKeyboardFit() {
     // the message box above it (html.kb-bar, --kb-bar).
     bar = !open && sane && covered > BAR_MIN && covered <= BAR_MAX && recent;
 
-    const top = Math.max(0, Math.round(vv.offsetTop));
+    const top = visibleTop(vv.offsetTop, fixedTop());
     if (open) {
       setVar('--vvh', 'h', `${Math.round(vv.height)}px`);
       setVar('--vvt', 't', `${top}px`);
