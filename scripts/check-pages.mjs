@@ -15,6 +15,7 @@
 //                      shrink them below their own text): the page must still
 //                      not move sideways (iOS-only behavior, simulated)
 //   --look full        the winter look's decoration level (subtle, medium, full)
+//   --scheme dark      light (default) or dark
 //   --shots DIR        a screenshot per page
 //
 // Exit code 1 if any page can be dragged sideways or opens scrolled down.
@@ -43,6 +44,7 @@ const BASE = `http://localhost:${PORT}`;
 const VPS = opt('vp', 'phone,ipad,desk').split(',');
 const WIDE_DATES = argv.includes('--wide-dates');
 const LOOK = opt('look', 'medium');
+const SCHEME = opt('scheme', 'light');
 const SHOTS = opt('shots', '');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -165,7 +167,7 @@ const FORMS = [
 const browser = await chromium.launch();
 for (const vp of VPS) {
   const phone = vp === 'phone';
-  const ctx = await browser.newContext({ ...SIZES[vp], colorScheme: 'light' });
+  const ctx = await browser.newContext({ ...SIZES[vp], colorScheme: SCHEME });
   await ctx.addInitScript(
     ({ look, wide }) => {
       if (!sessionStorage.getItem('seeded')) {
@@ -210,13 +212,14 @@ for (const vp of VPS) {
     const m = await measure(page);
     check(!m.bad.length, `${vp} ${label}: nothing drags sideways${m.bad.length ? ` (${m.bad.join(', ')})` : ''}`);
     check(m.top === 0, `${vp} ${label}: opens at the top (was ${down}px down before, now ${m.top}px)`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-${label.replace(/\W+/g, '_')}.png` });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-${SCHEME}-${label.replace(/\W+/g, '_')}.png` });
     // Its tabs (a row of tabs or chips): each one opens at the top too.
     const rows = await page.locator('.app-scroll [role="tablist"]').count();
     for (let r = 0; r < Math.min(rows, 2); r++) {
       const row = page.locator('.app-scroll [role="tablist"]').nth(r);
       if (!(await row.isVisible().catch(() => false))) continue;
       const idx = await row.evaluate((el) => {
+        document.querySelectorAll('[data-check-tab]').forEach((x) => x.removeAttribute('data-check-tab'));
         const bs = [...el.querySelectorAll('[role="tab"], button')].filter((b) => !b.disabled && b.offsetParent);
         const isOpen = (b) => b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true' || b.hasAttribute('aria-current') || /(^|\s)(on|active|selected|current)(\s|$)/.test(b.className);
         const i = bs.findIndex((b) => !isOpen(b));
@@ -275,8 +278,9 @@ for (const vp of VPS) {
         .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute('aria-label') || el.placeholder || el.type} (${el.getAttribute('autocomplete')})`),
     );
     check(!loud.length, `${vp} ${f.name}: every box has contact AutoFill off${loud.length ? ` (${loud.slice(0, 3).join(', ')})` : ''}`);
-    check(!typing, `${vp} ${f.name}: no box takes focus by itself (the keyboard waits for a tap)${typing ? ` (${typing} has focus)` : ''}`);
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-form-${f.name.replace(/\W+/g, '_')}.png` });
+    // A computer keeps the cursor in the first box (no keyboard to pop up).
+    if (vp !== 'desk') check(!typing, `${vp} ${f.name}: no box takes focus by itself (the keyboard waits for a tap)${typing ? ` (${typing} has focus)` : ''}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-${SCHEME}-form-${f.name.replace(/\W+/g, '_')}.png` });
     await page.keyboard.press('Escape');
     await sleep(300);
     for (let i = 0; i < 3 && (await page.locator('.panel-backdrop').count()); i++) {
@@ -302,7 +306,7 @@ for (const vp of VPS) {
       await sleep(400);
       const top = await page.evaluate(() => Math.round(document.querySelector('.dg-side').scrollTop));
       check(down > 0 && top === 0, `${vp} electrical diagram: Port list opens at its top (How to edit was ${down}px down, now ${top}px)`);
-      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-diagram-ports.png` });
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-${SCHEME}-diagram-ports.png` });
       await page.locator('.dg-close').click().catch(() => {});
       await sleep(400);
     }
