@@ -5,7 +5,6 @@ import { Switch } from './Ads.jsx';
 import { FEATURE_GROUPS, LAB_LOG_MODES, offCount } from '../controls.js';
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
-import { V4_LAUNCH, autoLaunchAhead } from '../../functions/shared/v4.js';
 import { undoable } from '../undo.js';
 import { useGifSearch } from './chat/Pickers.jsx';
 import { GIPHY_API_KEY } from '../config.js';
@@ -88,7 +87,7 @@ export default function ControlsPage({
               <CloseIcon />
             </button>
           </div>
-          {launch4 && <FourSection live={doc.v4Live === true} auto={autoLaunchAhead(doc, Date.now())} launch={launch4} onSave={onSave} />}
+          {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} />}
           <div className="ads-pause">
             <div className="grow">
               <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for ${doc.applyToMe ? 'everyone, you too' : 'everyone but you'}` : 'Everything is on'}</b>
@@ -622,7 +621,7 @@ function GifLookup() {
 // launches it here. Launching can start a new coin season first (everyone
 // starts at 100); if that reset doesn't go through, 4.0 doesn't launch.
 // Turning it back off changes no coins.
-function FourSection({ live, auto = false, launch, onSave }) {
+function FourSection({ live, launch, onSave }) {
   const [asking, setAsking] = useState(false);
   const [reset, setReset] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -665,9 +664,9 @@ function FourSection({ live, auto = false, launch, onSave }) {
           ? 'Everyone has the new coin rules, board games, the candy shop, goals, auto shifts and the rest.'
           : 'Until you launch it, everyone else has the app and coin rules from before 4.0. Nothing of theirs is lost either way.'}
       </p>
-      {!live && auto && (
+      {!live && (
         <p className="small" role="note">
-          It launches by itself {V4_LAUNCH.text}, with a new coin season (everyone starts at 100, open loans closed). Launch it sooner here if you like.
+          It doesn’t launch by itself. It waits until you press Launch 4.0 here.
         </p>
       )}
       {live ? (

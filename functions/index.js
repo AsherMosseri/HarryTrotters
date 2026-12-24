@@ -105,7 +105,6 @@ import { coinSeasonFunctions } from './coinSeason.js';
 import { usageFunctions } from './usage.js';
 import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
-import { launchFunctions } from './launch.js';
 import { v4Functions } from './v4.js';
 import { newRequestTitle, requestNews } from './shared/feedback.js';
 import { renameFunctions } from './renames.js';
@@ -1647,8 +1646,8 @@ export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
 // The weekly casino board's Monday post (functions/weekly.js).
 const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE, v4State: () => v4.state() });
 export const { weeklyCasino } = weekly;
-// 4.0 launches by itself (shared/v4.js V4_LAUNCH).
-export const { launch4 } = launchFunctions({ db, timeZone: TIME_ZONE, clear: () => v4.clear(), resetSeason: () => seasons.launchReset() });
+// 4.0 never launches by itself: only the owner's Launch 4.0 in Controls
+// turns it on (Asher, Dec 23: "Yes, wait for me").
 
 // Compare my balance with the server's (Coins screen).
 export const { coinCheck } = coinCheckFunctions({ db, coinData, freshCoins, bankRef, cacheAge: () => Date.now() - coinCache.at });

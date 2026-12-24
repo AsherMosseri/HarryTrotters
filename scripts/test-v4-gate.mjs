@@ -18,8 +18,8 @@ import * as L from '../functions/shared/loans.js';
 import { askMove, startAsk, startGroupAsk } from '../functions/shared/coinRequests.js';
 import { careAfter, petEdit, speciesFor, PET_ITEMS, SPECIES } from '../functions/shared/pets.js';
 import { BOARD_GAMES } from '../functions/shared/boards.js';
-import { SOON, V4_COMMANDS, V4_GAMES, V4_LAUNCH, autoLaunchAhead, autoLaunchDue, has4, v4Message, weekCounts } from '../functions/shared/v4.js';
-import { launchFunctions } from '../functions/launch.js';
+import * as v4shared from '../functions/shared/v4.js';
+import { SOON, V4_COMMANDS, V4_GAMES, has4, v4Message, weekCounts } from '../functions/shared/v4.js';
 import { v4Functions } from '../functions/v4.js';
 import { CHANGELOG } from '../src/changelog.js';
 import { cmpVersion, isNewer, mergeLog, newSince, publicLog, topVersion, visibleLog } from '../src/versionGate.js';
@@ -174,67 +174,17 @@ eq(weekCounts({ live: true, at: 0 }, mon), true, 'live with no launch time: coun
   eq(reads <= 3, true, 'reads are cached');
 }
 
-// 4.0 launches by itself: Monday, January 4, 2027 at 7:45 AM New York time.
+// 4.0 never launches by itself (Asher, Dec 23: "Yes, wait for me"): no
+// scheduled launch, no automatic coin reset. Only Launch 4.0 in Controls.
 {
-  const at = V4_LAUNCH.at;
-  const ny = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at);
-  eq(ny, 'Monday, January 4, 2027 at 7:45 AM', 'the launch time is 7:45 AM in New York on Jan 4');
-  eq(autoLaunchDue({}, at - 60000), false, 'not a minute early');
-  eq(autoLaunchDue({}, at), true, 'at 7:45 it launches');
-  eq(autoLaunchDue({ v4Live: true, v4LiveAt: at - 9e6 }, at), false, 'already launched by hand: nothing');
-  eq(autoLaunchDue({ v4Live: false, v4LiveAt: at + 1000 }, at + 2000), false, 'launched, then turned back off: stays off');
-  eq(autoLaunchDue({}, at + 8 * 86400000), false, 'never after the week it was for');
-  eq(autoLaunchAhead({}, at - 86400000), true, 'Controls says it’s coming');
-  eq(autoLaunchAhead({ v4Live: true, v4LiveAt: 1 }, at - 86400000), false, 'not once it’s on');
-  // The scheduled run: the coin reset first, then one transaction, launched once.
-  const fake = (season) => {
-    const st = { doc: { off: ['x'] }, season, writes: 0, cleared: 0, resets: 0 };
-    const db = {
-      doc: (path) => ({ get: async () => ({ data: () => (path === 'settings/coinSeason' ? st.season : st.doc) }) }),
-      runTransaction: async (fn) => fn({ get: async () => ({ data: () => st.doc }), set: (_r, d) => ((st.writes += 1), (st.doc = { ...st.doc, ...d })) }),
-    };
-    return { st, db };
-  };
-  {
-    const { st, db } = fake({ n: 1, from: 1 });
-    const resetSeason = async () => ((st.resets += 1), (st.season = { n: 2, from: at + 3000 }), { ok: true, n: 2 });
-    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', clear: () => (st.cleared += 1), resetSeason });
-    eq((await runLaunch(at - 1000)).skipped, true, 'a run before 7:45 does nothing');
-    eq(st.resets, 0, 'and resets nothing');
-    const r = await runLaunch(at + 5000);
-    eq([r.launched, r.season?.n], [true, 2], 'the first run after 7:45 starts the new coin season, then launches');
-    eq([st.doc.v4Live, st.doc.v4LiveAt, st.doc.off], [true, at + 5000, ['x']], 'it writes what Launch 4.0 writes and keeps the rest');
-    eq((await runLaunch(at + 300000)).skipped, true, 'the next run finds it on');
-    eq([st.writes, st.cleared, st.resets], [1, 1, 1], 'one reset and one write in all');
-  }
-  {
-    // The reset didn't go through (too much going on): 4.0 waits, the next run tries again.
-    const { st, db } = fake({ n: 1, from: 1 });
-    let fail = true;
-    const resetSeason = async () => (fail ? { note: { title: 'Too much is going on to reset right now.' } } : ((st.resets += 1), (st.season = { n: 2, from: at + 300000 }), { ok: true, n: 2 }));
-    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
-    const r = await runLaunch(at + 1000);
-    eq([r.waiting, st.doc.v4Live, st.writes], [true, undefined, 0], 'a failed reset: no launch yet');
-    fail = false;
-    eq((await runLaunch(at + 300000)).launched, true, '5 minutes later it resets and launches');
-    eq(st.resets, 1, 'reset once');
-  }
-  {
-    // Reset done but the launch write was lost: the retry doesn't reset again.
-    const { st, db } = fake({ n: 2, from: at + 2000 });
-    const resetSeason = async () => ((st.resets += 1), { ok: true, n: 3 });
-    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
-    eq((await runLaunch(at + 300000)).launched, true, 'a season from after 7:45 is this launch’s: launch without another reset');
-    eq(st.resets, 0, 'no second reset');
-  }
-  {
-    // Launched by hand before 7:45 (with or without a reset): nothing at all.
-    const { st, db } = fake({ n: 1, from: 1 });
-    st.doc = { v4Live: true, v4LiveAt: at - 9e6 };
-    const resetSeason = async () => ((st.resets += 1), { ok: true });
-    const { runLaunch } = launchFunctions({ db, timeZone: 'America/New_York', resetSeason });
-    eq([(await runLaunch(at + 1000)).skipped, st.resets], [true, 0], 'already on: no reset, no write');
-  }
+  const { readFileSync, existsSync } = await import('node:fs');
+  const idx = readFileSync(new URL('../functions/index.js', import.meta.url), 'utf8');
+  eq(/export const \{ launch4 \}/.test(idx) || /launchFunctions/.test(idx), false, 'the server has no scheduled 4.0 launch');
+  eq(existsSync(new URL('../functions/launch.js', import.meta.url)), false, 'functions/launch.js is gone');
+  eq(['V4_LAUNCH', 'autoLaunchDue', 'autoLaunchAhead'].filter((k) => k in v4shared), [], 'shared/v4.js has no launch time');
+  const ctl = readFileSync(new URL('../src/components/ControlsPage.jsx', import.meta.url), 'utf8');
+  eq(/launches by itself/.test(ctl), false, 'Controls no longer says it launches by itself');
+  eq(/doesn’t launch by itself/.test(ctl), true, 'Controls says it waits for the owner');
 }
 
 // ---------- the version log ----------
