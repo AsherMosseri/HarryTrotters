@@ -969,11 +969,11 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
       </div>
 
       {sorted.length > 0 && (
-        <div className="cl-filter" role="tablist" aria-label="Show">
-          <button role="tab" aria-selected={!mine} className={`chip${!mine ? ' on' : ''}`} onClick={() => setMine(false)}>
+        <div className="seg cl-filter" role="tablist" aria-label="Show">
+          <button role="tab" aria-selected={!mine} className={!mine ? 'on' : ''} onClick={() => setMine(false)}>
             All items
           </button>
-          <button role="tab" aria-selected={mine} className={`chip${mine ? ' on' : ''}`} onClick={() => setMine(true)}>
+          <button role="tab" aria-selected={mine} className={mine ? 'on' : ''} onClick={() => setMine(true)}>
             Mine{mineLeft ? ` · ${mineLeft}` : ''}
           </button>
         </div>

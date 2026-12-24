@@ -65,7 +65,7 @@
 .arc-page:not(.wide) .arc-lounge { border-left: 0; }
 
 /* Phone: Games and Lounge tabs. */
-.arc-tabs { flex: none; display: flex; gap: 6px; padding: 8px 16px; background: var(--arc-bg); border-bottom: 1px solid var(--arc-line); }
+.arc-tabs { flex: none; display: block; padding: 8px 16px; background: var(--arc-bg); border-bottom: 1px solid var(--arc-line); }
 .arc-tab {
   flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border: 1px solid var(--arc-line); border-radius: 12px; background: var(--arc-surface); color: var(--arc-muted); font-weight: 700; font-size: 15px;
@@ -75,6 +75,11 @@
 .shell:not(.phone-shell) .content.arc-page > .arc-tabs { padding-top: max(8px, var(--sat)); }
 .shell:not(.phone-shell) .content.arc-page.wide .arc-home { padding-top: max(20px, var(--sat)); }
 .arc-tab.on { background: var(--arc-surface-2); color: var(--arc-text); border-color: var(--arc-c); }
+/* Games / Lounge in the shared tab style (full width, equal parts, the open
+   one on a track), in the arcade's dark colors. */
+:root .arc-tabs > .arc-seg { max-width: none; background: var(--arc-surface); }
+:root .arc-seg[role='tablist'] > .arc-tab { border: 0; color: var(--arc-muted); font-size: 15px; font-weight: 700; }
+:root .arc-seg[role='tablist'] > .arc-tab.on { background: var(--arc-surface-2); color: var(--arc-text); box-shadow: inset 0 0 0 1px var(--arc-c); }
 .arc-tab-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--arc-a); color: var(--arc-ink); font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; }
 
 /* ---------- header ---------- */
