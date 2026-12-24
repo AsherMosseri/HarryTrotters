@@ -34,16 +34,18 @@ const LABELS = {
   outreach: 'Outreach',
 };
 
-function Row({ icon, label, active, count, strong, onClick, extra, draft }) {
+function Row({ icon, label, active, count, strong, onClick, extra, draft, live }) {
   return (
     <div className={`sb-row-wrap${active ? ' active' : ''}`}>
       <button
         className={`sb-row${active ? ' active' : ''}${strong ? ' strong' : ''}`}
         onClick={onClick}
         aria-current={active ? 'page' : undefined}
+        aria-label={live ? `${label}, ${live}` : undefined}
       >
         {icon}
         <span className="sb-label">{label}</span>
+        {live && <span className="shift-live sb-live" aria-hidden="true" title={live} />}
         {draft && (
           <span className="sb-draft" title="Unsent draft" role="img" aria-label="Unsent draft">
             <Icon name="edit" size={13} />
@@ -55,6 +57,8 @@ function Row({ icon, label, active, count, strong, onClick, extra, draft }) {
     </div>
   );
 }
+
+const LIVE = { shifts: 'you’re on shift' };
 
 // How many recent DMs the sidebar lists before "Show all" (unread ones and
 // the one on screen always show).
@@ -160,7 +164,9 @@ export default function Sidebar({
   actor,
   dmsOn,
   topRight,
-  shiftRow, // while you're on a shift: the timer, on its own row under the team name
+  // Pages with something running for you, marked with a green dot ({ shifts:
+  // true } while you're on a shift: the top bar's clock is gone).
+  live = null,
   me,
   onLogo,
   rail, // folded to a narrow strip of icons (more room for the page)
@@ -201,7 +207,6 @@ export default function Sidebar({
         </div>
         <div className="sb-rail-tools">
           <OfflineTitleTag compact />
-          {shiftRow}
           {topRight}
         </div>
         <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
@@ -210,12 +215,13 @@ export default function Sidebar({
               key={id}
               className={`sb-rail-btn${page === id ? ' active' : ''}`}
               onClick={() => setPage(id)}
-              aria-label={LABELS[id]}
+              aria-label={live?.[id] ? `${LABELS[id]}, ${LIVE[id]}` : LABELS[id]}
               title={LABELS[id]}
             >
               <Icon name={id} size={20} />
               {id === 'team' && joining > 0 && <span className="sb-rail-badge">{joining}</span>}
               {counts[id] > 0 && <span className="sb-rail-badge">{counts[id]}</span>}
+              {live?.[id] && !(counts[id] > 0) && <span className="shift-live sb-rail-live" aria-hidden="true" />}
             </button>
           ))}
           {chatOn && currentConv && (
@@ -278,7 +284,6 @@ export default function Sidebar({
           Under the top band, so the band stays the chat header's height and
           their dividing lines meet. */}
       <OfflineTitleTag />
-      {shiftRow && <div className="sb-shift-row">{shiftRow}</div>}
       <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
         {GROUPS.map(([title, ids]) => {
           const shown = ids.filter(show);
@@ -294,6 +299,7 @@ export default function Sidebar({
                   active={page === id}
                   count={id === 'tasks' ? myOpen : id === 'team' ? joining : counts[id] || 0}
                   strong={(id === 'team' && joining > 0) || counts[id] > 0}
+                  live={live?.[id] ? LIVE[id] : null}
                   onClick={() => setPage(id)}
                 />
               ))}

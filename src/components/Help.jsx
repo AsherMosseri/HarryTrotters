@@ -93,8 +93,9 @@ const SECTIONS = [
   [
     'Shifts',
     [
-      'Tap the clock next to the bell to clock in. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.',
-      'Tapped it by mistake? Tap Undo, or Cancel shift in the first 15 minutes.',
+      'Clock in with Start shift at the top of the Shifts tab (Started earlier? picks when). While you’re on shift, the Shifts tab has a green dot, and its card shows your time with End; tap the pencil to fix your start time (−15 min, −30 min, −1 h, or pick a time).',
+      'Tapped it by mistake? Tap Undo, or in the first 2 minutes End reads Cancel shift: one tap takes the shift back, with no log and no hours.',
+      'An auto shift (from the lab check-in) shows when it ends, with Stay later (+10 or +20 min), and Not going after all in its first 15 minutes.',
       'Shifts tab: who’s at the lab now, the schedule (tap I’m in or Can’t), everyone’s hours, and the log of past shifts.',
       'You get a reminder after 4 hours on shift and an hour before a shift you said you’d come to. A shift left running past midnight ends at the last time you used the app (marked auto-ended).',
       'Edit your own past shifts: delete one, or make it shorter, and it saves right away. Making one longer, or adding a shift you forgot to clock, goes to team management to approve first (it shows “waiting for approval” until then). Every change is written down.',

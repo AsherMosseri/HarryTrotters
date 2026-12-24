@@ -399,7 +399,7 @@ export default function TodayV4({
         <Icon name="check" size={28} />
       </Tile>
     ),
-    // Only when someone else is there (your own shift is in the top bar).
+    // Only when someone else is there (your own shift is on the Shifts tab: its card and the tab's green dot).
     on.includes('shifts') && others.length > 0 && (
       <Tile key="lab" label="At the lab" className="tt-lab" sub={F.labFact(others, !!myShift)} ariaLabel={`At the lab: ${F.labFact(others, !!myShift)}. Open Shifts`} onClick={() => onPage('shifts')}>
         <span className="tt-faces">
