@@ -20,6 +20,20 @@ const walk = (dir) =>
 const jsx = walk('src').filter((p) => /\.(jsx|js)$/.test(p));
 const css = walk('src').filter((p) => p.endsWith('.css'));
 
+// ---------- 1. nothing drags sideways ----------
+const styles = read('src/styles.css');
+// Rules (selector → body) from a CSS file.
+const rules = (text) => [...text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim(), body: m[2] }));
+const dateRule = rules(styles).find((r) => /input\[type='date'\]/.test(r.sel) && /input\[type='time'\]/.test(r.sel) && /input\[type='datetime-local'\]/.test(r.sel));
+ok(!!dateRule, 'styles.css: one rule for every date and time box');
+for (const decl of ['min-width: 0', 'max-width: 100%', '-webkit-appearance: none', 'appearance: none'])
+  ok(!!dateRule && dateRule.body.includes(decl), `date and time boxes: ${decl} (iOS sizes them to their own text and won't shrink them)`);
+const lock = rules(styles).find((r) => /overflow-x: hidden/.test(r.body) && /\.app-scroll\b/.test(r.sel));
+ok(!!lock, 'styles.css: pages and pop-ups scroll up and down only (overflow-x: hidden)');
+for (const box of ['.app-scroll', '.panel-backdrop.center > .dialog', '.sheet', '.panel-scroll', '.arc-sheet', '.dg-side'])
+  ok(!!lock && lock.sel.split(',').map((x) => x.trim()).some((x) => x === box || x.startsWith(`${box}:not(`)), `locked to up and down: ${box}`);
+ok(/export function installNoSideways\(/.test(read('src/keyboard.js')) && /installNoSideways\(\)/.test(read('src/main.jsx')), 'keyboard.js puts back a page iOS slid sideways to show a box (installNoSideways)');
+
 // ---------- 2. every page and tab opens at the top ----------
 const { tabScrollTarget } = await import('../src/openAtTop.js');
 // A tab row at the top of the page (most of them): back to the very top.

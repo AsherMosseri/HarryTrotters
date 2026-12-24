@@ -279,3 +279,20 @@ export function installNoPageZoom() {
   document.addEventListener('gesturestart', stop, { passive: false });
   document.addEventListener('gesturechange', stop, { passive: false });
 }
+
+// Pages and pop-ups scroll up and down only (styles.css hides their sideways
+// overflow), but iOS still slides a box sideways on its own to show a field
+// that sticks out, and leaves it there with its left side cut off. Put it back.
+const UP_AND_DOWN = '#root, .app-scroll, .panel-backdrop.center, .panel-backdrop.center > .dialog, .sheet, .panel-scroll, .arc-sheet, .dg-side, .ll-body, .rm-body, .gv-body, .pf-style-body, .coins-body, .ads-body, .submit-ad-body, .c4-home, .pj-sheet-body, .llp-dialog, .lablog-dialog';
+export function installNoSideways() {
+  if (typeof document === 'undefined') return;
+  document.addEventListener(
+    'scroll',
+    (e) => {
+      const el = e.target;
+      if (!(el instanceof Element) || !el.scrollLeft || !el.matches(UP_AND_DOWN)) return;
+      if (getComputedStyle(el).overflowX === 'hidden') el.scrollLeft = 0;
+    },
+    { capture: true, passive: true },
+  );
+}

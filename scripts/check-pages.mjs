@@ -10,9 +10,10 @@
 //   --port 5640        where the app is served (demo mode, ?demo)
 //   --vp phone,ipad,desk   iPhone 13 (390x664 in Safari), iPad on its side
 //                      (1180x820), computer (1440x900)
-//   --wide-dates       make every date and time box 440px wide first, the way
-//                      iOS Safari sizes them to their own text: the page must
-//                      still not move sideways (iOS-only behavior, simulated)
+//   --wide-dates       give every date and time box a 440px minimum width the
+//                      way the browser's own styles would (iOS Safari won't
+//                      shrink them below their own text): the page must still
+//                      not move sideways (iOS-only behavior, simulated)
 //   --look full        the winter look's decoration level (subtle, medium, full)
 //   --shots DIR        a screenshot per page
 //
@@ -80,6 +81,12 @@ const measure = (page) =>
       const name = `${el.tagName.toLowerCase()}.${String(el.className || '').trim().split(/\s+/).slice(0, 3).join('.')}`;
       bad.push(`${name} ${el.scrollWidth}>${el.clientWidth}`);
     }
+    // Date and time boxes: all of each on screen.
+    for (const el of document.querySelectorAll('input[type=date], input[type=time], input[type=datetime-local]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !el.offsetParent) continue;
+      if (r.left < -1 || r.right > W + 1) bad.push(`${el.type} box ${Math.round(r.left)}..${Math.round(r.right)} of ${W}`);
+    }
     const sc = document.querySelector('.app-scroll');
     return { bad, top: sc ? Math.round(sc.scrollTop) : 0 };
   });
@@ -141,6 +148,20 @@ const scrollDown = (page) =>
     return sc ? sc.scrollTop : 0;
   });
 
+const btn = (text) => `button:text-is("${text}")`;
+const FORMS = [
+  { name: 'Lab check-in settings', tab: 'Shifts', steps: ['button[aria-label="Manage shifts"], .s4-manage button', '[role=menuitem]:has-text("Lab check-in")', btn('Every school day')] },
+  { name: 'Match log Edit run', tab: 'Match log', steps: ['tr[class], table tbody tr'] },
+  { name: 'Match log Add a battery', tab: 'Match log', steps: [btn('Add a battery')] },
+  { name: 'Outreach Log an event', tab: 'Outreach', steps: [btn('Log an event')] },
+  { name: 'Market New event', tab: 'Market', steps: ['[data-tour=shelf-pets]', 'button.text-btn:has-text("New event")'] },
+  { name: 'Market New tournament', tab: 'Market', steps: ['[data-tour=shelf-games]', btn('New tournament')] },
+  { name: 'Parts Add part', tab: 'Parts', steps: ['.content.parts button.primary, button:has-text("Add part")'] },
+  { name: 'Roster Add a person', tab: 'Roster', steps: ['button:has-text("Add a person"), button:has-text("Add person")'] },
+  { name: 'Milestones New milestone', tab: 'Milestones', steps: ['button:has-text("Add milestone"), button:has-text("New milestone")'] },
+  { name: 'Wishlist Add a wish', tab: 'Wishlist', steps: [btn('Add a wish')] },
+];
+
 const browser = await chromium.launch();
 for (const vp of VPS) {
   const phone = vp === 'phone';
@@ -159,11 +180,14 @@ for (const vp of VPS) {
         localStorage.setItem('look-picker', JSON.stringify({ first: true, season }));
         localStorage.setItem('season-look', JSON.stringify({ look: 'winter', level: look, season }));
       }
+      // iOS gives date and time boxes a minimum width of their own (the
+      // browser's, so any min-width the app sets wins over it): first in
+      // the page and with no weight, like the browser's own styles.
       if (wide)
         document.addEventListener('DOMContentLoaded', () => {
           const s = document.createElement('style');
-          s.textContent = 'input[type=date],input[type=time],input[type=datetime-local]{width:440px}';
-          document.head.append(s);
+          s.textContent = ':where(input[type=date],input[type=time],input[type=datetime-local]){min-width:440px}';
+          document.head.prepend(s);
         });
     },
     { look: LOOK, wide: WIDE_DATES },
@@ -218,6 +242,40 @@ for (const vp of VPS) {
       });
       const want = before.natural < before.view / 2 ? 0 : null;
       check(want === null ? after <= Math.max(0, before.natural) : after === 0, `${vp} ${label}, tab "${name.split('\n')[0].trim()}": opens at the top (was ${before.down}px down, now ${after}px)`);
+    }
+  }
+  // The forms with date and time boxes Asher saw slide sideways, and a few
+  // that popped the keyboard up on open: none slides, and nothing has focus
+  // that would bring the keyboard up before a box is tapped.
+  for (const f of FORMS) {
+    await open(page, phone, f.tab);
+    await sleep(800);
+    await dismiss(page);
+    let ok = true;
+    for (const sel of f.steps) {
+      const loc = page.locator(sel).first();
+      await loc.scrollIntoViewIfNeeded({ timeout: 4000 }).catch(() => {});
+      await loc.click({ timeout: 5000 }).catch(() => (ok = false));
+      await sleep(600);
+    }
+    if (!ok) {
+      check(false, `${vp} ${f.name}: opened`);
+      continue;
+    }
+    const m = await measure(page);
+    check(!m.bad.length, `${vp} ${f.name}: nothing drags sideways${m.bad.length ? ` (${m.bad.join(', ')})` : ''}`);
+    const typing = await page.evaluate(() => {
+      const el = document.activeElement;
+      const text = el && ((/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(button|checkbox|radio|range|color|file|submit|reset|image)$/.test(el.type || '')) || el.isContentEditable);
+      return text ? `${el.tagName.toLowerCase()}${el.type ? `[${el.type}]` : ''}` : '';
+    });
+    check(!typing, `${vp} ${f.name}: no box takes focus by itself (the keyboard waits for a tap)${typing ? ` (${typing} has focus)` : ''}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-form-${f.name.replace(/\W+/g, '_')}.png` });
+    await page.keyboard.press('Escape');
+    await sleep(300);
+    for (let i = 0; i < 3 && (await page.locator('.panel-backdrop').count()); i++) {
+      await page.locator('.panel-backdrop [aria-label="Close"], .panel-backdrop button:text-is("Cancel")').first().click({ timeout: 2000 }).catch(() => {});
+      await sleep(300);
     }
   }
   // The electrical diagram's panel under the drawing (Versions, Port list): each opens at its top.
