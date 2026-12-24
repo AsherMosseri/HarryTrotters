@@ -4,7 +4,7 @@ import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
 import { copyText, download } from './NotebookExport.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { todayISO } from '../milestones.js';
 import { presetRange } from '../notebook.js';
 import { TEAM_NAME, TEAM_NICKNAME } from '../config.js';
@@ -103,7 +103,7 @@ function EventDialog({ event, roster, actor, api, onSave, onClose }) {
           <div className="or-form">
             <label className="or-field wide">
               <span className="field-label">What was it?</span>
-              <input className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" required autoFocus={isNew} />
+              <input className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" required autoFocus={isNew && !isTouch} />
             </label>
             <label className="or-field">
               <span className="field-label">Date</span>

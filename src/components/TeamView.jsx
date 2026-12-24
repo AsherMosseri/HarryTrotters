@@ -16,7 +16,7 @@ import { Overlay, PlusIcon } from './common.jsx';
 import { personId } from '../data/diff.js';
 import { todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, PlainName } from './common.jsx';
-import { relTime, useEscape } from '../util.js';
+import { relTime, useEscape, isTouch } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
@@ -150,7 +150,7 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
               <input
                 id="p-name"
                 className="input big"
-                autoFocus={person.isNew}
+                autoFocus={person.isNew && !isTouch}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Full name"

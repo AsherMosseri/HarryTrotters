@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS } from '../config.js';
-import { relTime, useEscape, useLocalStorage, useMedia } from '../util.js';
+import { relTime, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
@@ -353,7 +353,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
             <div className="wish-form4">
               <input
                 className="input big"
-                autoFocus={!wish.id}
+                autoFocus={!wish.id && !isTouch}
                 value={form.name}
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}
@@ -433,7 +433,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
             <>
               <input
                 className="input big"
-                autoFocus={!wish.id}
+                autoFocus={!wish.id && !isTouch}
                 value={form.name}
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}

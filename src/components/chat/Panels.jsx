@@ -274,7 +274,7 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
           <input
             id="ch-name"
             className="input"
-            autoFocus={!channel || !isTouch}
+            autoFocus={!isTouch}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="like build-log or outreach"

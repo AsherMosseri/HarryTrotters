@@ -885,7 +885,9 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
   const [sure, setSure] = useState(false);
   const num = useRef(null);
   useEffect(() => {
-    if (!match) num.current?.focus();
+    // A new match: the cursor waits in its number on a computer; on a phone
+    // the keyboard waits for a tap.
+    if (!match && !isTouch) num.current?.focus();
   }, [match]);
   const set = (p) => setF((x) => ({ ...x, ...p }));
   const day = zoneDay(match?.time ? match.was || match.time : Date.now(), tz);

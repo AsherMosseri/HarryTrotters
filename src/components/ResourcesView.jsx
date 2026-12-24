@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BUILTIN_RESOURCES, LINK_KINDS, guessKind, kindOf } from '../resources.js';
-import { fullTime } from '../util.js';
+import { fullTime, isTouch } from '../util.js';
 import ElectricalEditor, { DiagramPreview } from './ElectricalEditor.jsx';
 import { useFeature } from '../controls.js';
 import { Icon } from './shell/icons.jsx';
@@ -43,7 +43,7 @@ function LinkForm({ initial, onSave, onCancel }) {
         onChange={(e) => setUrl(e.target.value)}
         placeholder="Paste a link (Onshape, GitHub, Google Drive…)"
         aria-label="Link"
-        autoFocus
+        autoFocus={!isTouch}
       />
       <input
         className="input"

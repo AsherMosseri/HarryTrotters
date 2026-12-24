@@ -13,7 +13,7 @@ import {
   todayISO,
 } from '../milestones.js';
 import { Avatar, AvatarStack, CloseIcon, DraftInput, Overlay, PlusIcon, StatusDot } from './common.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { compDates, daysUntil, lastDay } from '../competitions.js';
 import { useV4 } from '../controls.js';
@@ -220,7 +220,7 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
           </div>
           <input
             className="input big"
-            autoFocus
+            autoFocus={!isTouch}
             value={form.title}
             onChange={(e) => set({ title: e.target.value })}
             placeholder="e.g. CAD the new intake"

@@ -1,7 +1,7 @@
 import { createContext, useContext, useState } from 'react';
 import { SPECIES, speciesFor as adoptable } from '../../functions/shared/pets.js';
 import { useV4 } from '../controls.js';
-import { firstName } from '../util.js';
+import { firstName, isTouch } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { feedbackWords } from '../../functions/shared/feedback.js';
 
@@ -123,7 +123,7 @@ export function RequestPetDialog({ ctx, onClose, initial = '' }) {
             <>
               <label className="ask-field">
                 <span className="small muted">Which animal?</span>
-                <input className="input" value={animal} maxLength={40} autoFocus placeholder="An axolotl, a capybara…" onChange={(e) => setAnimal(e.target.value)} />
+                <input className="input" value={animal} maxLength={40} autoFocus={!isTouch} placeholder="An axolotl, a capybara…" onChange={(e) => setAnimal(e.target.value)} />
               </label>
               <label className="ask-field">
                 <span className="small muted">Anything we should know? (optional)</span>

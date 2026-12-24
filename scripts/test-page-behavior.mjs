@@ -53,4 +53,50 @@ ok(/installOpenAtTop\(\)/.test(main), 'main.jsx installs the tab rule (openAtTop
 const dg = read('src/components/ElectricalEditor.jsx');
 ok(/sideRef\.current\.scrollTop = 0/.test(dg) && /<aside className="dg-side" ref=\{sideRef\}/.test(dg), 'Electrical diagram: the panel under the drawing opens at its top');
 
+// ---------- 3. the keyboard waits for a tap ----------
+// A box takes focus on its own (and on a phone or iPad brings the keyboard
+// up) only where the tap that showed it was a tap to type. Everywhere else
+// it's autoFocus={!isTouch}: a computer still gets the cursor in the box.
+// Each kept one, and why (a marker from the lines just before it):
+const KEEP = [
+  ['src/components/Requests.jsx', 'placeholder="Reply…"', 'Reply was tapped: a box to type the reply'],
+  ['src/components/QuickLog.jsx', 'placeholder="Find a task"', 'Pick a task was tapped: a search box'],
+  ['src/components/lablog/LabLogPage.jsx', 'label="Save"', 'Edit on a comment was tapped: the comment to change'],
+  ['src/components/LabLog.jsx', 'What was it? (a few words)', '"Something else" was tapped: a few words to say what'],
+  ['src/components/Workspace.jsx', 'The person tapped search to type', 'Search was tapped'],
+  ['src/components/chat/Panels.jsx', 'placeholder="Search for words"', 'Search was tapped'],
+  ['src/components/Gate.jsx', 'placeholder="Your full name"', 'Signing in: the screen is just this one box'],
+  ['src/components/Gate.jsx', 'placeholder="Team code"', 'Signing in: the screen is just this one box'],
+  ['src/components/Gate.jsx', "placeholder={creating ? 'New password' : 'Password'}", 'Signing in: the password after the name'],
+];
+const autoFocusBad = [];
+const kept = new Set();
+for (const file of jsx) {
+  const lines = read(file).split('\n');
+  lines.forEach((line, i) => {
+    // The attribute in JSX (not a prop being read or passed on: autoFocus={autoFocus}).
+    const m = /(?:^|\s)autoFocus(=\{((?:[^{}]|\{[^}]*\})*)\})?(?=\s|\/?>|$)/.exec(line);
+    if (!m || /^\s*\/\//.test(line) || /\bfunction\b/.test(line) || /autoFocus = /.test(line) || m[2] === 'autoFocus') return;
+    if (m[2] && /!isTouch\b/.test(m[2]) && !/\|\|/.test(m[2])) return;
+    const near = lines.slice(Math.max(0, i - 12), i + 1).join('\n');
+    const k = KEEP.find(([f, marker]) => f === file && near.includes(marker));
+    if (k) return kept.add(k);
+    // A button (no keyboard) is fine, and so are the two boxes that already
+    // keep the keyboard down on touch screens themselves.
+    const tag = lines.slice(Math.max(0, i - 40), i + 1).reverse().map((l) => /<(\w+)/.exec(l)?.[1]).find(Boolean);
+    if (tag === 'button' || tag === 'NameInput' || tag === 'Composer') return;
+    autoFocusBad.push(`${file}:${i + 1}`);
+  });
+}
+eq(autoFocusBad, [], 'no box takes focus on open on a phone or iPad (autoFocus={!isTouch}), except the kept ones');
+eq(kept.size, KEEP.length, 'every kept one is still there (else take it off the list)');
+// Focus set from code on open: the same rule.
+ok(/if \(!match && !isTouch\) num\.current\?\.focus\(\)/.test(read('src/components/shell/PitScreen.jsx')), 'Pit screen: a new match form leaves the keyboard down on a phone');
+ok(/if \(!isTouch\) setTimeout\(\(\) => teamBox\.current\?\.focus/.test(read('src/components/scout/EntryForm.jsx')), 'Scouting: after Save, the keyboard stays down on a phone');
+// The Arcade's Type race and Hangman: the game screen takes focus once when
+// it opens. It ran again on every redraw (the Arcade hands it a new onBack
+// each time), pulling focus out of the typing box and closing the keyboard mid-word.
+const ag = read('src/components/arcade/ArcadeGame.jsx');
+ok(!/\}, \[onBack\]\);/.test(ag) && /const backRef = useRef\(onBack\);/.test(ag), 'Arcade game screen: takes focus once, not again on every redraw');
+
 done();

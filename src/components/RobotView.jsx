@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { RobotScene } from '../robot/scene.js';
 import { loadModel, diffModels } from '../robot/model.js';
-import { relTime, useEscape } from '../util.js';
+import { relTime, useEscape, isTouch } from '../util.js';
 import { AutoTextarea, CloseIcon, Overlay, PlusIcon, StatusDot } from './common.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 
@@ -182,7 +182,7 @@ function PinDialog({ draft, partName, tasks, parts, onClose, onSave }) {
           <textarea
             className="input description"
             rows={3}
-            autoFocus
+            autoFocus={!isTouch}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="What's the note? e.g. this bracket cracked, check clearance here…"

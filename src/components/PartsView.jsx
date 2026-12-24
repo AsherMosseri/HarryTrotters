@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { SUBTEAMS } from '../config.js';
 import { PART_STATUSES } from '../data/diff.js';
-import { relTime, useEscape } from '../util.js';
+import { relTime, useEscape, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
@@ -84,7 +84,7 @@ function PartDialog({ part, tasks, onClose, onSave, onDelete }) {
           </div>
           <input
             className="input big"
-            autoFocus={!part.id}
+            autoFocus={!part.id && !isTouch}
             value={form.name}
             onChange={(e) => set({ name: e.target.value })}
             placeholder="e.g. 312 RPM motor"

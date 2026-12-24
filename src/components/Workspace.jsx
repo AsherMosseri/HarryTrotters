@@ -16,7 +16,7 @@ import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
-import { preparePhoto, useEscape, useLocalStorage, useMedia } from '../util.js';
+import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { ProfileCard, ProfileEditor } from './People.jsx';
@@ -384,7 +384,7 @@ function PasswordDialog({ account, onClose }) {
             </>
           ) : (
             <>
-              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus />
+              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus={!isTouch} />
               <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
               <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
               {again && pw !== again && <p className="form-error">The two new passwords don’t match.</p>}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
-import { firstName, relTime, useEscape } from '../util.js';
+import { firstName, relTime, useEscape, isTouch } from '../util.js';
 import { nextMatch, sortMatches } from '../../functions/shared/matches.js';
 import {
   BATTERY_COLORS,
@@ -278,7 +278,7 @@ function BatteryForm({ battery, batteries, api, onClose }) {
           </div>
           <label className="mf-field">
             <span>Number or name</span>
-            <input className="input mono" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} autoFocus />
+            <input className="input mono" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} autoFocus={!isTouch} />
           </label>
           {clash && <p className="bat-warn small">There’s already a battery with that number.</p>}
           <div>

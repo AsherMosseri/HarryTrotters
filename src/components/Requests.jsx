@@ -411,7 +411,7 @@ function NewFeedback({ api, onClose, onSent }) {
             maxLength={2000}
             placeholder={type === 'bug' ? 'What happened? What did you expect?' : type === 'change' ? 'What would you change, and how?' : 'I wish the app could…'}
             aria-label="Your feedback"
-            autoFocus
+            autoFocus={!isTouch}
           />
           <TypePicker value={type} onChange={setType} />
           {type === 'bug' && (

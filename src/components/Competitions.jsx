@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
-import { useEscape } from '../util.js';
+import { useEscape, isTouch } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
 import ServerButton from './ServerButton.jsx';
 import { parseDay } from '../milestones.js';
@@ -127,7 +127,7 @@ function CompForm({ initial, onSave, onCancel, onDelete }) {
         <input
           id="cm-name"
           className="input"
-          autoFocus={!initial.id}
+          autoFocus={!initial.id && !isTouch}
           value={f.name}
           maxLength={COMP_LIMITS.name}
           onChange={(e) => set({ name: e.target.value })}
