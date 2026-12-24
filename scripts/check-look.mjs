@@ -11,7 +11,7 @@
 //   --scheme dark        light (default), dark, or light,dark
 //   --look off           the Winter look (default) or off
 //   --level full         the Winter look's level: medium (default), subtle or full
-//   --only buttons,tabs  just some of the checks (buttons, tabs, bar, gutter, frost)
+//   --only buttons,tabs  just some of the checks (buttons, tabs, bar, gutter, frost, coins)
 //   --shots DIR          a screenshot per page
 //   --verbose            every button checked, not just the ones that fail
 //
@@ -25,6 +25,7 @@
 //            the home indicator's room
 //   gutter   a scrolling table or list never has numbers under its scroll bar
 //   frost    the winter frost is never behind text or a control
+//   coins    a coin in a line of words sits at the middle of its capitals
 //
 // Exit code 1 if anything fails.
 import { createRequire } from 'module';
@@ -53,7 +54,7 @@ const VPS = opt('vp', 'phone,ipad,desk').split(',');
 const SCHEMES = opt('scheme', 'light').split(',');
 const LOOK = opt('look', 'winter');
 const LEVEL = opt('level', 'medium');
-const ONLY = opt('only', 'buttons,tabs,bar,gutter,frost').split(',');
+const ONLY = opt('only', 'buttons,tabs,bar,gutter,frost,coins').split(',');
 const SHOTS = opt('shots', '');
 const VERBOSE = argv.includes('--verbose');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -179,7 +180,30 @@ const measureTabs = (page) =>
       const ws = bs.map((b) => b.getBoundingClientRect().width);
       // More tabs than fit: they keep their words whole and the row scrolls.
       if (row.scrollWidth > row.clientWidth + 2) continue;
-      if (Math.max(...ws) - Math.min(...ws) > 2) bad.push(`${name}: parts not equal (${ws.map(Math.round).join(', ')}px)`);
+      // Every word keeps some room inside its tab (Milestones touched the
+      // open tab's edge on an iPhone 13).
+      for (const b of bs) {
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const t = r.getBoundingClientRect();
+        const q = b.getBoundingClientRect();
+        if (t.width && Math.min(t.left - q.left, q.right - t.right) < 3.5) bad.push(`${name}: "${b.innerText.trim().split('\n')[0]}" is ${Math.round(Math.min(t.left - q.left, q.right - t.right))}px from its tab's edge`);
+      }
+      // A toolbar's tab row (iPad and computer): each tab sized to its word.
+      const toolbar = innerWidth > 760 && row.matches('.robot-toolbar > *, .llp-toolbar > *');
+      // Equal, except a part that's only as wide as its word needs (with its
+      // padding): a long word (Tasks' Milestones on a phone) keeps its room
+      // and the others share the rest equally.
+      const needOf = (b) => {
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const st = getComputedStyle(b);
+        return r.getBoundingClientRect().width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+      };
+      const rest = bs.filter((b) => b.getBoundingClientRect().width > needOf(b) + 2).map((b) => b.getBoundingClientRect().width);
+      const atWord = bs.length - rest.length;
+      if (!toolbar && (rest.length ? Math.max(...rest) - Math.min(...rest) > 2 || (atWord && Math.min(...ws) < Math.max(...rest) - 2) : false))
+        bad.push(`${name}: parts not equal (${ws.map(Math.round).join(', ')}px)`);
       const parent = row.parentElement;
       const pr = parent.getBoundingClientRect();
       const ps = getComputedStyle(parent);
@@ -192,7 +216,40 @@ const measureTabs = (page) =>
       // Up to 560px, 720px for four, the row for five or more (past that two
       // tabs read as banners); .seg-fit is sized to its words.
       const cap = bs.length >= 5 ? Infinity : bs.length === 4 ? 720 : 560;
-      if (alone && !row.matches('.seg-fit') && rr.width < Math.min(pw, cap) - 2) bad.push(`${name}: ${Math.round(rr.width)} of ${Math.round(pw)}px wide`);
+      // A toolbar's tab row (iPad and computer) stays sized to its words on a
+      // tab where the search beside it hides (the Lab log's Team).
+      const fit = row.matches('.seg-fit') || toolbar;
+      // Robot's toolbar (version, Upload, the tabs, Delete version) keeps one
+      // line on iPad and computer, as it had before the shared tab style.
+      if (toolbar && row.parentElement.matches('.robot-toolbar')) {
+        const tops = [...row.parentElement.children].filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect());
+        const lines = new Set(tops.map((q) => Math.round((q.top + q.bottom) / 2 / 12))).size;
+        if (lines > 1) bad.push(`${name}: Robot's toolbar takes ${lines} lines`);
+      }
+      if (alone && !fit && rr.width < Math.min(pw, cap) - 2) bad.push(`${name}: ${Math.round(rr.width)} of ${Math.round(pw)}px wide`);
+      // Sharing its line with a worded button (a toolbar: Robot's View / Pins
+      // / Sandbox / Compare beside Delete version): sized to its words, so the
+      // button keeps its one line. (An icon button or a search box beside it
+      // is fine: Tasks' row and its search.)
+      const beside = [...parent.children].filter((x) => {
+        if (!x.offsetParent || x === row) return false;
+        const q = x.getBoundingClientRect();
+        return !(q.bottom <= rr.top + 1 || q.top >= rr.bottom - 1) && [...(x.matches('button') ? [x] : x.querySelectorAll('button'))].some((b) => b.offsetParent && b.innerText.trim());
+      });
+      if (beside.length) {
+        // Equal parts: each as wide as the longest word (a toolbar's: each its own).
+        const need = bs.map((b) => {
+          const r = document.createRange();
+          r.selectNodeContents(b);
+          const st = getComputedStyle(b);
+          return r.getBoundingClientRect().width + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight);
+        });
+        const rs = getComputedStyle(row);
+        const natural = (toolbar ? need.reduce((a, b) => a + b, 0) : Math.max(...need) * bs.length) + (parseFloat(rs.columnGap) || 0) * (bs.length - 1) + parseFloat(rs.paddingLeft) + parseFloat(rs.paddingRight);
+        if (rr.width > natural + 24) bad.push(`${name}: stretched to ${Math.round(rr.width)}px (its words need ${Math.round(natural)}px) beside ${beside.map((b) => `"${b.innerText.trim().split('\n')[0]}"`).join(', ')}`);
+        for (const b of beside.flatMap((x) => (x.matches('button') ? [x] : [...x.querySelectorAll('button')])))
+          if (b.offsetParent && b.innerText.trim() && b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).lineHeight || '20') * 1.7 + 16) bad.push(`${name}: "${b.innerText.trim()}" beside it wraps`);
+      }
       const on = bs.find((b) => b.getAttribute('aria-selected') === 'true' || b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true');
       if (on) {
         const q = on.getBoundingClientRect();
@@ -293,6 +350,33 @@ const measureBar = (page) =>
   });
 
 // Scrolling boxes with numbers at their right edge: the scroll bar's room.
+// A coin in a line of words (not in a flex or grid row, which centers it
+// anyway): its middle at the middle of the words' capitals and numbers.
+const measureCoins = (page) =>
+  page.evaluate(() => {
+    const bad = [];
+    let n = 0;
+    for (const c of document.querySelectorAll('.jcoin')) {
+      if (!c.offsetParent) continue;
+      const q = c.getBoundingClientRect();
+      if (q.bottom < 0 || q.top > innerHeight || q.width < 6) continue;
+      const parent = c.parentElement;
+      if (/flex|grid/.test(getComputedStyle(parent).display)) continue;
+      const words = [...parent.childNodes].find((t) => t.nodeType === 3 && t.textContent.trim());
+      if (!words) continue;
+      n++;
+      const z = document.createElement('span');
+      z.style.cssText = 'display:inline-block;width:0;height:0';
+      parent.insertBefore(z, c);
+      const base = z.getBoundingClientRect().bottom;
+      z.remove();
+      const capMid = base - (0.727 * parseFloat(getComputedStyle(parent).fontSize)) / 2;
+      const off = (q.top + q.bottom) / 2 - capMid;
+      if (Math.abs(off) > 2) bad.push(`"${parent.innerText.trim().slice(0, 30)}": the coin sits ${Math.round(Math.abs(off))}px ${off > 0 ? 'low' : 'high'}`);
+    }
+    return { n, bad };
+  });
+
 const measureGutter = (page) =>
   page.evaluate(() => {
     const bad = [];
@@ -443,6 +527,10 @@ async function checkHere(page, vp, where) {
     const real = m.bad.filter((b) => !b.startsWith('note:'));
     check(!real.length, `${vp} ${where}: tab rows full width with equal parts (${m.n} rows)${real.length ? `\n    ${real.join('\n    ')}` : ''}`);
     for (const note of m.bad.filter((b) => b.startsWith('note:'))) if (VERBOSE) console.log('   ', note);
+  }
+  if (ONLY.includes('coins')) {
+    const m = await measureCoins(page);
+    if (m.n) check(!m.bad.length, `${vp} ${where}: coins sit on the line with the words (${m.n})${m.bad.length ? `\n    ${[...new Set(m.bad)].slice(0, 6).join('\n    ')}` : ''}`);
   }
   if (ONLY.includes('gutter')) {
     const bad = await measureGutter(page);
