@@ -126,8 +126,14 @@ a { color: var(--accent); }
 .end { justify-content: flex-end; }
 
 /* ---------- buttons & inputs ---------- */
+/* One button style: the words and icon are always centered, whatever width a
+   page gives the button (flex: 1 in a row, full width on a phone, a minimum
+   width). Without justify-content a stretched button kept its words at the
+   left (Skip this week and Post now on the weekly recap, End on the Shifts
+   card), and each page had patched its own. A button fits its words unless a
+   page makes it fill its row. */
 .btn {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
   min-height: 38px; padding: 0 14px;
   border: 1px solid var(--border); border-radius: 10px;
   background: var(--surface); font-weight: 600; white-space: nowrap;
@@ -242,6 +248,7 @@ input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']):
   max-width: 170px;
 }
 .chip {
+  justify-content: center; text-align: center;
   min-height: 38px; padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); font-weight: 600; white-space: nowrap;
 }
@@ -740,9 +747,10 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-cat.on { background: var(--c); border-color: var(--c); color: #fff; }
 .wish-cat.on strong { opacity: 0.9; }
 .wish-cat-icon { font-size: 14px; line-height: 1; }
-.wish-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
-.wish-filters .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
-.wish-filters .segmented { flex: none; }
+.wish-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
+.wish-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wish-search-row .wish-search { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; margin: 0; }
+.wish-filters .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: none; }
 .wish-filter-btn { white-space: nowrap; }
 /* Sort and filter: one sheet instead of a row of selects. */
 .dialog.wish-filter-sheet { width: min(440px, calc(100vw - 24px)); }

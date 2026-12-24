@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS } from '../config.js';
-import { relTime, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
+import { relTime, useEscape, useLocalStorage, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
@@ -731,7 +731,6 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
   }, [focus?.at, wishes]);
 
   // Phones: search on its own line, the rest in one row that scrolls sideways.
-  const phone = useMedia('(max-width: 760px)');
   const searchBox = (
     <input className="search wish-search" type="search" placeholder="Search wishes…" value={f.q} onChange={(e) => set({ q: e.target.value })} aria-label="Search wishes" />
   );
@@ -787,7 +786,6 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         ))}
       </div>
 
-      {phone && searchBox}
       {filterSheet && (
         <Overlay>
           <div className="panel-backdrop center" onClick={() => setFilterSheet(false)}>
@@ -866,24 +864,27 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         </Overlay>
       )}
       <div className="wish-filters">
-        {!phone && searchBox}
-        <div className="segmented" role="group" aria-label="Layout">
-          <button className={`plain-seg${layout === 'group' ? ' on' : ''}`} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
+        {/* Search with Filter beside it (sort and the filters live in one sheet). */}
+        <div className="wish-search-row">
+          {searchBox}
+          <button className={`chip wish-filter-btn${sheetCount ? ' on' : ''}`} onClick={() => setFilterSheet(true)} aria-haspopup="dialog">
+            <Icon name="filter" size={15} /> Filter{sheetCount ? ` · ${sheetCount}` : ''}
+          </button>
+          {anyFilter ? (
+            <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
+              Clear
+            </button>
+          ) : null}
+        </div>
+        {/* The layout: the shared tab style, full width with equal parts. */}
+        <div className="seg-tabs wish-layout" role="group" aria-label="Layout">
+          <button className={layout === 'group' ? 'on' : ''} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
             By category
           </button>
-          <button className={`plain-seg${layout === 'list' ? ' on' : ''}`} onClick={() => setLayout('list')} aria-pressed={layout === 'list'}>
+          <button className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')} aria-pressed={layout === 'list'}>
             List
           </button>
         </div>
-        {/* Sort and the filters live in one sheet, so the bar stays one short row. */}
-        <button className={`chip wish-filter-btn${sheetCount ? ' on' : ''}`} onClick={() => setFilterSheet(true)} aria-haspopup="dialog">
-          <Icon name="filter" size={15} /> Filter{sheetCount ? ` · ${sheetCount}` : ''}
-        </button>
-        {anyFilter ? (
-          <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
-            Clear
-          </button>
-        ) : null}
       </div>
 
       {!wishes.length ? (

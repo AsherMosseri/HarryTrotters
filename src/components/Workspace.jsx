@@ -3914,7 +3914,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const phoneTab = tasksBoth && view === 'table' ? 'board' : four && view === 'milestones' && phoneTabs.some(([id]) => id === 'board' || id === 'table') ? phoneTabs.find(([id]) => id === 'board' || id === 'table')[0] : view;
   const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
-    <div className={`seg${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
+    <div className={`seg seg-fit${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
       {[
         ['board', 'Board'],
         ['table', 'Table'],
@@ -3994,7 +3994,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClick={() => (id === 'milestones' ? setView('milestones') : (setTasksTab(id), view === 'milestones' && openPage('tasks', id)))}
             >
               {label}
-              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" aria-label="(a suggestion)" />}
+              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
             </button>
           );
         })}
@@ -4010,6 +4010,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {!taskSearch && (tasksTab === 'board' ? filters.q || filterCount : listFilters.q || listFilterCount) ? <span className="tk-search-dot" aria-hidden="true" /> : null}
         </button>
       )}
+      {/* Milestones has no search: the same room, so the tab row keeps its width across tabs. */}
+      {view === 'milestones' && <span className="tk-search-btn tk-search-room" aria-hidden="true" />}
     </div>
   );
   // 4.0: the search field the tab row's search icon opens, with Filter inside it

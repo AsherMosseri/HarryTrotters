@@ -7176,7 +7176,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-seg-row { gap: 8px; }
 .tk-seg { flex: 1 1 auto; min-width: 0; max-width: 560px; }
 .tk-seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; white-space: nowrap; position: relative; }
-.tk-seg .tk-ms-dot { top: 7px; right: 5px; }
+/* On Milestones (no search there) the search button's room stays, so the tab row doesn't change width. */
+.tk-search-room { display: block; visibility: hidden; }
 .tk-search-btn { position: relative; flex: none; width: 44px; height: 44px; border-radius: 12px; }
 .tk-search-btn.on { background: var(--surface-2); }
 .tk-search-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -7311,7 +7312,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .s4-card-title { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s4-time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.s4-end { flex: none; min-height: 44px; min-width: 76px; }
+/* End fits its word (a 76px minimum left "End" floating in a too-wide button), with room to tap. */
+.s4-end { flex: none; min-height: 44px; padding: 0 18px; }
 .s4-card-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .s4-started { display: inline-flex; align-items: center; gap: 2px; }
 .s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
@@ -7328,7 +7330,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-cancel-note { margin: 8px 0 0; }
 /* An auto shift: Stay later and Not going after all, under the times. */
 .s4-card .stay-later { margin-top: 8px; }
-.s4-not-going { display: block; margin-top: 6px; min-height: 40px; padding: 0; }
+.s4-not-going { margin-top: 6px; min-height: 40px; padding: 0; }
 
 /* A running shift (the top bar's clock is gone): a green dot on the Shifts
    tab, wherever it is (tab bar, More, sidebar). Under a count, the count wins. */
@@ -7447,3 +7449,63 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   .panel-backdrop.center.ll-backdrop { padding-top: max(4vh, calc(var(--sat, 0px) + 10px)); }
   .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - max(4vh, calc(var(--sat, 0px) + 10px)) - 4vh)); }
 }
+
+/* ==========================================================================
+   One tab style: every row of tabs (a .seg or .segmented with role=tablist,
+   or .seg-tabs for a toggle that isn't tablist-shaped, like the Wishlist's By
+   category / List). It fills its row (up to 560px: past that two tabs read as
+   banners), the parts are equal, and the open one sits on a 3px track with
+   the same room all round. Pages had each sized theirs (fit-content, flex:
+   none, a min-width here and there), so some came out squished, with the open
+   one's outline touching its neighbors (Judging, Lab log, Wishlist, Tasks).
+   A row with more than fits takes its words' widths and scrolls sideways
+   instead of cutting them (minmax(max-content, 1fr): equal whenever they fit).
+   .seg-fit: sized to its words (a small toggle in a toolbar), still equal parts.
+   ========================================================================== */
+:root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); align-items: stretch;
+  gap: 2px; padding: 3px; margin-inline: 0; width: 100%; max-width: 560px; box-sizing: border-box;
+  border: 0; border-radius: 11px; background: var(--surface-2); box-shadow: none;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-wrap: nowrap;
+}
+:root :is(.seg, .segmented)[role='tablist']::-webkit-scrollbar, :root .seg-tabs::-webkit-scrollbar { display: none; }
+:root :is(.seg, .segmented)[role='tablist'].seg-fit { width: auto; justify-self: start; }
+:root :is(.seg, .segmented)[role='tablist'] > :is(button, [role='tab']), :root .seg-tabs > button {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  flex: none; min-width: 0; min-height: var(--tab-h, 36px); margin: 0; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--muted); white-space: nowrap; text-align: center;
+}
+:root :is(.seg, .segmented)[role='tablist'] > :is(button, [role='tab']):hover, :root .seg-tabs > button:hover { color: var(--text); background: transparent; }
+:root :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']), :root .seg-tabs > button:is(.on, [aria-pressed='true']) {
+  background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 6%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
+  :root:not([data-theme='light']) .seg-tabs > button:is(.on, [aria-pressed='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+}
+:root[data-theme='dark'] :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
+:root[data-theme='dark'] .seg-tabs > button:is(.on, [aria-pressed='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+:root :is(.seg, .segmented)[role='tablist'] > button:disabled { opacity: 0.45; }
+@media (max-width: 760px) {
+  :root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs { --tab-h: 40px; }
+}
+/* Scouting a match and the Scout page: big targets, used in a hurry. */
+:root .s2-phases, :root .sc-tabs { --tab-h: 44px; }
+/* Small icon toggles (Board / Table on a phone): just the icons, still equal. */
+:root .seg.seg-icons[role='tablist'] > button { padding: 0 10px; }
+/* Tasks' row (Mine, Team, Board, Milestones, then search) on a phone: in line
+   with the page's cards (16px, not the computer's 28px), and the iOS tab size
+   (13px), so the four parts come out equal on an iPhone 13. Milestones' dot
+   sits in the tab's top corner, above the word. The narrowest phones let
+   Milestones take its word's width instead of cutting it. */
+@media (max-width: 760px) {
+  .shell .tk-seg-row { padding-inline: 16px; gap: 6px; }
+  :root .tk-seg[role='tablist'] { grid-auto-columns: minmax(0, 1fr); }
+  :root .tk-seg[role='tablist'] > button { padding: 0 4px; font-size: 13px; }
+  .tk-search-btn { width: 40px; height: 40px; }
+}
+@media (max-width: 374px) {
+  :root .tk-seg[role='tablist'] { grid-auto-columns: minmax(max-content, 1fr); }
+}
+:root .tk-seg .tk-ms-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; margin: 0; }
