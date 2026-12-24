@@ -253,12 +253,13 @@ async function band(browser, vp, scheme) {
   check(!m.old, `${vp} ${scheme} first visit: no "shows from the next launch" note`);
   check(same(color(m.strip), top), `${vp} ${scheme} first visit: the strip came along with the theme (${m.strip})`);
   check(same(color(m.meta), top), `${vp} ${scheme} first visit: the theme-color tag is the page's top (${m.meta})`);
+  await shot(page, `band-first-${vp}-${scheme}`);
   // The next launch: the saved color, from the first paint.
   await page.reload();
   await page.locator('.app').waitFor();
   const early = await page.evaluate(() => ({ strip: document.querySelector('.status-bar-band').style.backgroundColor, band: document.documentElement.style.getPropertyValue('--band') }));
   check(same(color(early.strip), top) && same(color(early.band), top), `${vp} ${scheme} next launch: strip and header pinned to the theme's top from the start (${early.strip})`);
-  await shot(page, `band-${vp}-${scheme}`);
+  await shot(page, `band-next-${vp}-${scheme}`);
   await ctx.close();
 }
 

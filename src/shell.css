@@ -7522,9 +7522,11 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 :root :is(.seg, .segmented)[role='tablist'] > button:disabled { opacity: 0.45; }
 @media (max-width: 760px) {
   :root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs { --tab-h: 40px; }
-  /* A phone: always equal parts. A long name ("Scout a match") takes two
-     lines and a count drops under its word rather than widen its part. */
-  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs), :root .seg-tabs { grid-auto-columns: minmax(0, 1fr); }
+  /* A phone: equal parts. A long name ("Scout a match") takes two lines and
+     a count drops under its word rather than widen its part; a single word
+     too long for an equal part (Endgame on an iPhone SE) gets its own width
+     (min-content), never runs into the part's edge. */
+  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs), :root .seg-tabs { grid-auto-columns: minmax(min-content, 1fr); }
   :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs) > :is(button, [role='tab']), :root .seg-tabs > button {
     flex-wrap: wrap; row-gap: 0; column-gap: 4px; padding: 2px 4px; white-space: normal; line-height: 1.15; font-size: 13.5px;
   }
@@ -7537,6 +7539,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 :root :is(.seg, .segmented)[role='tablist']:has(> :nth-child(5)) { max-width: none; }
 /* Scouting a match and the Scout page: big targets, used in a hurry. */
 :root .s2-phases, :root .sc-tabs { --tab-h: 44px; }
+/* Scout's phases: the shared columns (its own four fixed ones squeezed
+   Endgame against its edges on an iPhone SE). */
+:root .s2-phases[role='tablist'] { grid-template-columns: none; }
 /* Small icon toggles (Board / Table on a phone): just the icons, still equal. */
 :root .seg.seg-icons[role='tablist'] > button { padding: 0 10px; }
 /* Tasks' row (Mine, Team, Board, Milestones, then search) on a phone: in line
