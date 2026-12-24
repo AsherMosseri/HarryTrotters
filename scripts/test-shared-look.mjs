@@ -80,7 +80,7 @@ check(/\.jcoin::before \{ content: 'J'; \}/.test(styles), "the coin's J is drawn
 
 // ---------- 2. Frost: a fern in the page's margin ----------
 const winter = read('src/components/winter/winter.css');
-check(/--ws-corner-tr: var\(--ws-fern-tr-light\)/.test(winter) && /--ws-fern-size: 16px 220px/.test(winter) && /--ws-fern-size: 24px 330px/.test(winter), 'the frost is a thin fern sized to the page margin (16px phone, 24px wider), not a 180px corner');
+check(/--ws-corner-tr: var\(--ws-fern-tr-light\)/.test(winter) && /--ws-fern-size: 16px 220px/.test(winter), 'the frost is a thin fern in the page margin (16px), not a 180px corner');
 check(!/--ws-frost-(tr|bl)-(light|dark):/.test(read('src/components/winter/winter-assets.css')), 'the old corner frost images are gone');
 
 // ---------- 3. The bottom bar ----------

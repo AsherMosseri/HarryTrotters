@@ -66,10 +66,6 @@
   --ws-corner-tr: var(--ws-fern-tr-light); --ws-corner-bl: var(--ws-fern-bl-light);
   --ws-corner-size: var(--ws-fern-size); --ws-fern-size: 16px 220px;
 }
-/* iPad and computer: wider margins (28px), a bigger fern. */
-@media (min-width: 761px) {
-  :root[data-deco='medium'], :root[data-deco='full'] { --ws-fern-size: 24px 330px; }
-}
 @media (prefers-color-scheme: dark) {
   :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
 }
@@ -92,8 +88,10 @@
 }
 :root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
 /* Chat and Robot fill the screen with their own header and buttons in that
-   corner: no corner marks there. */
+   corner: no corner marks there. Nor on the Board, whose columns (and a
+   phone's status chips) run sideways through the margins. */
 :root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll { background-image: none; }
+:root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board) { background-image: none; }
 /* While typing (keyboard.js: html.kb-open) the page is only as tall as what's
    above the keyboard, so the bottom corner's frost rose up behind the text
    being read (Guess the score's rules, Call it off): no frost then. */

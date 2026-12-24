@@ -346,7 +346,9 @@ const measureFrost = (page) =>
       boxes.push({ x, y, w, h });
     });
     const bad = [];
-    const hit = (q, b) => q.left < b.x + b.w && q.right > b.x && q.top < b.y + b.h && q.bottom > b.y;
+    // A button's box may reach 7px into the margin (a drag handle's or a ⋯'s
+    // padding; what's drawn sits in its middle); words not at all.
+    const hit = (q, b, tol) => q.left < b.x + b.w - tol && q.right > b.x + tol && q.top < b.y + b.h && q.bottom > b.y;
     for (const el of sc.querySelectorAll('button, a, input, select, textarea, h1, h2, h3, p, span, b, li, label, td')) {
       if (!el.offsetParent) continue;
       const q = el.getBoundingClientRect();
@@ -363,8 +365,9 @@ const measureFrost = (page) =>
         }
       }
       if (covered) continue;
+      const tol = el.matches('button, a') ? 7 : 0;
       for (const b of boxes)
-        if (hit(q, b)) {
+        if (hit(q, b, tol)) {
           bad.push(`"${(el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30)}" over the frost`);
           break;
         }
