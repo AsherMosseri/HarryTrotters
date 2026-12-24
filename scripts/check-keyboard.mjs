@@ -14,6 +14,8 @@
 //   npx vite --port 5640 --strictPort &
 //   node scripts/check-keyboard.mjs [--port 5640] [--only coins,wish] [--pan] [--shots DIR]
 //
+//   --kb N   the keyboard's height (default 336; 380 adds the bar iOS puts
+//            over it in Safari, Done and the arrows)
 //   --pan    iOS pans the view up to show the box (the box sits low on the screen)
 //   --follow with --pan: what's fixed on screen (the app, pop-ups) is already
 //            drawn where the panned view starts, the way the reports from the
@@ -51,7 +53,7 @@ const FOLLOW = argv.includes('--follow');
 const SHOTS = opt('shots', '');
 const SCHEME = opt('scheme', 'light');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const KB = 336;
+const KB = Number(opt('kb', 336));
 
 const { chromium, devices } = playwright();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,6 +75,7 @@ const CASES = [
   { id: 'wish', view: 'wishlist', open: [btn('Add a wish')], box: '.wish-dialog input.input', last: true },
   { id: 'roulette', view: 'arcade', open: ['[data-tour=game-roulette]', btn('A number')], box: '.arc-sheet input', sheet: true },
   { id: 'chess', view: 'arcade', open: ['[data-tour=game-chess]'], box: '.arc-sheet input[type=search]', list: '.arc-people-list', sheet: true },
+  { id: 'share', view: 'arcade', open: ['[data-tour=game-typerace]', '.arc-sheet-foot button.primary', '.arc-share-top'], box: '.arc-sheet input[type=search]', list: '.arc-places', sheet: true },
   { id: 'battery', view: 'runs', open: [btn('Add a battery')], box: '.bat-form input.input' },
   { id: 'guess', view: 'runs', open: [], box: '.guess-form input', page: true },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },
