@@ -164,8 +164,9 @@ export default function Sidebar({
   actor,
   dmsOn,
   topRight,
+  shiftRow, // without 4.0, while you're on a shift: the timer, on its own row under the team name
   // Pages with something running for you, marked with a green dot ({ shifts:
-  // true } while you're on a shift: the top bar's clock is gone).
+  // true } while you're on a shift; 4.0 has no clock in the top bar).
   live = null,
   me,
   onLogo,
@@ -207,6 +208,7 @@ export default function Sidebar({
         </div>
         <div className="sb-rail-tools">
           <OfflineTitleTag compact />
+          {shiftRow}
           {topRight}
         </div>
         <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
@@ -284,6 +286,7 @@ export default function Sidebar({
           Under the top band, so the band stays the chat header's height and
           their dividing lines meet. */}
       <OfflineTitleTag />
+      {shiftRow && <div className="sb-shift-row">{shiftRow}</div>}
       <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
         {GROUPS.map(([title, ids]) => {
           const shown = ids.filter(show);

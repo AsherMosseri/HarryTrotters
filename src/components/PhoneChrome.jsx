@@ -130,8 +130,8 @@ export function Sheet({ title, onClose, children, className = '' }) {
 }
 
 // live: tabs with something running for you, marked with a green dot (your
-// shift on Shifts: the top bar's clock is gone, so this is how a running shift
-// shows from any page). { shifts: true }
+// shift on Shifts: in 4.0 the top bar has no clock, so this is how a running
+// shift shows from any page). { shifts: true }
 const LIVE_LABELS = { shifts: 'you’re on shift' };
 const LiveDot = ({ className }) => <span className={`shift-live ${className}`} aria-hidden="true" />;
 

@@ -89,6 +89,168 @@ function TaskPicks({ tasks, value, onChange }) {
   );
 }
 
+// The ⏱ in the top bar: one tap starts a shift; while running it shows the
+// time, and tapping opens this panel to fix the start, add notes, or end it.
+// An auto shift (from the lab check-in, shared/autoshift.js) shows when it
+// ends, with Stay later (+10 / +20 min, never past latestEnd) and, in its
+// first 15 minutes, "Not going after all". labCheck: the lab location check
+// ({ check, checking, onCheck }) when it's on.
+export function ShiftButton({ shift, open, setOpen, myTasks, onStart, onUpdate, onEnd, onCancel, onNotGoing, onOpenTab, labCheck }) {
+  const now = useNow(shift ? 15000 : 60000);
+  // Auto shifts came with 4.0: without it, one that's already going can only
+  // be ended (no Stay later, no Not going after all).
+  const four = useV4();
+  const box = useRef(null);
+  const [note, setNote] = useState('');
+  const [subteam, setSubteam] = useState('');
+  const [taskIds, setTaskIds] = useState([]);
+  const [at, setAt] = useState('');
+  const shiftId = shift?.id;
+  useEffect(() => {
+    setNote(shift?.note || '');
+    setSubteam(shift?.subteam || '');
+    setTaskIds(shift?.taskIds || []);
+    // Only when a different shift starts, not on every save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shiftId]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => !box.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [open, setOpen]);
+
+  if (!shift)
+    return (
+      <button className="icon-btn shift-btn" title="Start a shift now" aria-label="Start a shift now" onClick={() => onStart()}>
+        <Icon name="shifts" size={20} />
+      </button>
+    );
+  const details = { note: note.trim(), subteam, taskIds };
+  const moveStart = (start) => start < now && onUpdate({ start });
+  return (
+    <div className="shift-wrap" ref={box}>
+      <button
+        className={`shift-pill${open ? ' active' : ''}`}
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-label={`On shift for ${timer(now - shift.start)}`}
+        title="Your shift"
+      >
+        <span className="shift-live" aria-hidden="true" />
+        {/* 4.0 under 400px wide: an icon and the time (the label hides). */}
+        <Icon name="shifts" size={15} className="shift-pill-icon" />
+        <span className="shift-pill-label">On shift</span>
+        {timer(now - shift.start)}
+      </button>
+      {open && (
+        <div className="shift-pop" role="dialog" aria-label="Your shift">
+          <div className="shift-pop-head">
+            <b>{shift.auto ? `${autoLabel(shift)} · ends ${clock(shift.plannedEnd)}` : `On shift since ${clock(shift.start)}`}</b>
+            <span className="muted small">
+              {shift.auto ? `Since ${clock(shift.start)} · ` : ''}
+              {timer(now - shift.start)} so far
+            </span>
+          </div>
+          {labCheck && <LabCheckLine {...labCheck} />}
+          {shift.auto ? (
+            four && <StayLater shift={shift} now={now} onPick={(at) => onUpdate({ plannedEnd: at })} />
+          ) : (
+            <div className="shift-earlier">
+              <span className="muted small">Started earlier?</span>
+              {[15, 30, 60].map((m) => (
+                <button
+                  key={m}
+                  className="chip"
+                  onClick={() => {
+                    setAt('');
+                    moveStart(shift.start - m * MIN);
+                  }}
+                >
+                  −{m < 60 ? `${m} min` : '1 h'}
+                </button>
+              ))}
+              {/* Shows when the shift started (not "--:--"); change it to move the start. */}
+              <label className="shift-time-field">
+                <span className="muted small">Started at</span>
+                <input
+                  type="time"
+                  className="input shift-time"
+                  value={at || hhmmOf(shift.start)}
+                  onChange={(e) => {
+                    setAt(e.target.value);
+                    if (e.target.value) moveStart(startFromTime(e.target.value, now));
+                  }}
+                />
+              </label>
+            </div>
+          )}
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={500}
+            placeholder="What are you working on?"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onBlur={() => note.trim() !== (shift.note || '') && onUpdate({ note: note.trim() })}
+          />
+          <select
+            className="input"
+            value={subteam}
+            aria-label="Subteam"
+            onChange={(e) => {
+              setSubteam(e.target.value);
+              onUpdate({ subteam: e.target.value });
+            }}
+          >
+            <option value="">Subteam (optional)</option>
+            {SUBTEAMS.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+          <TaskPicks
+            tasks={myTasks}
+            value={taskIds}
+            onChange={(ids) => {
+              setTaskIds(ids);
+              onUpdate({ taskIds: ids });
+            }}
+          />
+          <button
+            className="btn primary big-btn"
+            onClick={() => {
+              // With the lab log, ending asks what you did first (onEnd).
+              if (onEnd) onEnd(details);
+              else onUpdate({ ...details, end: Date.now() });
+              setOpen(false);
+            }}
+          >
+            {shift.auto ? 'End now' : 'End shift now'}
+          </button>
+          <div className="row gap">
+            {onOpenTab && (
+              <button className="link-btn small" onClick={onOpenTab}>
+                Open Shifts tab
+              </button>
+            )}
+            <span className="spacer" />
+            {now - shift.start < CANCEL_WITHIN && (four || !shift.auto) && (
+              <button className="link-btn small danger" onClick={shift.auto && onNotGoing ? onNotGoing : onCancel}>
+                {shift.auto ? 'Not going after all' : 'Cancel shift'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Stay later on an auto shift: +10 or +20 minutes past the time's end (never
 // past latestEnd, the rules check it too), or back to the usual end.
 export function StayLater({ shift, now, onPick }) {
@@ -1084,8 +1246,8 @@ function EarlierPicks({ base, now, onPick, label = 'Started at' }) {
 }
 
 // Your shift: on shift (End, where you are, when it started ✎), an auto
-// shift, or Start shift with "Started earlier" inside. This card is the one
-// place for your own shift (the top bar's clock is gone): in its first 2
+// shift, or Start shift with "Started earlier" inside. In 4.0 this card is the
+// one place for your own shift (no clock in the top bar): in its first 2
 // minutes End is Cancel shift (CANCEL_END); an auto shift has Stay later and,
 // in its first 15 minutes, Not going after all.
 function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, onNotGoing, onMoveStart, onStayLater }) {
@@ -1097,10 +1259,23 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
   // every 5.
   const soon = !!mine && Date.now() - mine.start < CANCEL_WITHIN + MIN;
   const now = Math.max(pageNow, useNow(soon ? 5000 : 60000));
+  // The card's main button changes under your finger (Start shift → Cancel
+  // shift → End at 2 minutes, Cancel shift → Start shift): focus follows to
+  // the new one instead of dropping to the page (a keyboard or screen reader
+  // would start over at the top).
+  const mainBtn = useRef(null);
+  const hadFocus = useRef(false);
+  if (mainBtn.current && typeof document !== 'undefined' && document.activeElement === mainBtn.current) hadFocus.current = true;
+  useEffect(() => {
+    const el = mainBtn.current;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (hadFocus.current && el && lost) el.focus();
+    hadFocus.current = false;
+  });
   if (!mine)
     return (
       <section className="s4-card idle" aria-label="Your shift">
-        <button type="button" className="btn primary big-btn s4-start" data-tour="shift-btn" onClick={() => onStart()}>
+        <button type="button" ref={mainBtn} className="btn primary big-btn s4-start" data-tour="shift-btn" onClick={() => onStart()}>
           <Icon name="shifts" size={18} /> Start shift
         </button>
         {earlier ? (
@@ -1140,11 +1315,11 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
           )}
         </b>
         {canCancel ? (
-          <button type="button" className="btn s4-end s4-cancel" data-tour="shift-btn" onClick={onCancel}>
+          <button type="button" ref={mainBtn} className="btn s4-end s4-cancel" data-tour="shift-btn" onClick={onCancel}>
             Cancel shift
           </button>
         ) : (
-          <button type="button" className="btn primary s4-end" data-tour="shift-btn" onClick={onEnd}>
+          <button type="button" ref={mainBtn} className="btn primary s4-end" data-tour="shift-btn" onClick={onEnd}>
             End
           </button>
         )}
@@ -1516,7 +1691,9 @@ export default function ShiftsView({
   api,
   rename,
   onStartMine,
-  // Your shift's End (the lab log first), Cancel shift and an auto shift's Not going after all.
+  // Without 4.0: the top bar's shift pop-up (End, Cancel shift, notes).
+  onOpenMine,
+  // 4.0's shift card: End (the lab log first), Cancel shift and an auto shift's Not going after all.
   onEndMine = null,
   onCancelMine = null,
   onNotGoingMine = null,
@@ -1754,7 +1931,7 @@ export default function ShiftsView({
           </button>
         )}
         {mine ? (
-          <button className="btn primary" onClick={onEndMine} data-tour="shift-btn">
+          <button className="btn primary" onClick={onOpenMine} data-tour="shift-btn">
             End my shift
           </button>
         ) : (
@@ -1855,7 +2032,7 @@ export default function ShiftsView({
                   </div>
                   <span className="shift-elapsed">{timer(now - s.start)}</span>
                   {s.person === me ? (
-                    <button className="btn small-btn" onClick={onEndMine}>
+                    <button className="btn small-btn" onClick={onOpenMine}>
                       End
                     </button>
                   ) : (

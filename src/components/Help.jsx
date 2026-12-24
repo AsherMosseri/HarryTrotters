@@ -480,6 +480,7 @@ const V4_LINES = [
   /^Tournaments: team management can start one/,
   /^Shifts: a Yes on the lab check-in starts/,
   /^Lab location \(Shifts tab\)/,
+  /^An auto shift \(from the lab check-in\) shows when it ends/,
   /^Match timer:/,
   /^Map the auto:/,
   /^Pit scouting: the Pit tab/,
@@ -500,6 +501,9 @@ const V4_LINES = [
   /^Winter looks \(December/,
 ];
 const BEFORE_V4 = [
+  // 4.0 moved your shift from the clock in the top bar to the Shifts tab's card.
+  [/^Clock in with Start shift at the top of the Shifts tab/, 'Tap the clock next to the bell to clock in. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.'],
+  [/^Tapped it by mistake\? Tap Undo, or in the first 2 minutes/, 'Tapped it by mistake? Tap Undo, or Cancel shift in the first 15 minutes.'],
   [/^Scout a match, by phase:/, 'Scout a match: pick the match and the team, tap 1 to 5 for Auto, TeleOp, Endgame, Reliability and Drive / defense, tap any tags that fit and add one line. Save and next clears the form and keeps the match. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own notes in a team’s page.'],
   [/^A team’s page starts with about how many points/, 'A team’s page shows our averages, the tags that come up most, every note with who wrote it, and a team notes box for everyone.'],
   [/^Tap Aa \(＋ → Text formatting\)/, 'Tap Aa for text styles: bold, italic, bold italic, underline, strikethrough, big/medium/small headings, small gray text, quotes, lists, code, and ||spoilers|| (hidden until tapped). You can also type them: **bold**, *italic*, ***bold italic***, __underline__, ~~strike~~, # Big, ## Medium, ### Small, -# small text, > quote.'],
