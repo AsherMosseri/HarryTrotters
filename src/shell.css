@@ -6362,17 +6362,12 @@ html.kb-open .pm-event .explain:not(.open) { display: none; }
   .content.today .pit-main { padding-right: 0; }
 }
 
-/* The top band (and the phone header) in the theme's own color: the
-   sidebar's deep shade in dark mode, a light wash of it in light mode, instead
-   of the plain page color. Shows on the strip from the next launch
-   (statusBand.js pins the strip's color for a visit). */
-:root[data-palette]:not([data-demo]) {
-  --band-live: color-mix(in srgb, var(--sb1, #14284b) 22%, var(--page-top));
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette]:not([data-demo]):not([data-theme='light']) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
-}
-:root[data-palette][data-theme='dark']:not([data-demo]) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
+/* The top band (and the phone header) is the page's own top color, light or
+   dark, in every theme (--band-live: var(--page-top), "Themes line up"). It
+   used to be a wash of the sidebar's navy over the page (22% in light mode),
+   which read as a muddy gray band (#B3BECD on Winter) above an icy page, then
+   faded into it. Shows on the strip from the next launch (statusBand.js pins
+   the strip's color for a visit). */
 :root[data-palette]:not([data-demo]) { --top: var(--band, var(--band-live)); }
 /* Phone: the countdown's words wrap before the robot instead of running under it. */
 @media (max-width: 760px) {

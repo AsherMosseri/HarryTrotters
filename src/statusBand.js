@@ -22,6 +22,10 @@
 // to read (light/dark switched during the visit), the top takes the new color
 // at once instead: the strip is only 11px, the header's text matters more.
 // data-band-old marks the in-between time, for a note in Appearance.
+//
+// The key is status-band2: the colors saved under status-band: were the
+// gray-navy wash the top had before (shell.css), so a first launch after the
+// change doesn't pin that gray for a whole visit.
 
 import { contrast } from './themeMath.js';
 
@@ -29,7 +33,7 @@ const keyFor = () => {
   const root = document.documentElement;
   const theme = root.getAttribute('data-theme');
   const dark = theme ? theme === 'dark' : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  return `status-band:${root.hasAttribute('data-demo') ? 'demo' : 'app'}:${dark ? 'dark' : 'light'}`;
+  return `status-band2:${root.hasAttribute('data-demo') ? 'demo' : 'app'}:${dark ? 'dark' : 'light'}`;
 };
 
 // A computed color ('rgb(…)', or 'color(srgb …)' for a color-mix) → [r, g, b],
@@ -60,7 +64,10 @@ export function installStatusBand() {
   const settle = () => {
     const live = getComputedStyle(probe).backgroundColor;
     try {
-      if (live && live !== 'rgba(0, 0, 0, 0)' && live !== 'transparent') localStorage.setItem(keyFor(), live);
+      // Saved as plain rgb() where it can be (a color-mix reads as 'color(srgb …)'),
+      // which the theme-color meta tag (index.html) takes everywhere too.
+      const solid = rgb(live);
+      if (live && live !== 'rgba(0, 0, 0, 0)' && live !== 'transparent') localStorage.setItem(keyFor(), solid ? `rgb(${solid.join(', ')})` : live);
     } catch {
       // Private mode or storage full: the strip just keeps its CSS color.
     }
