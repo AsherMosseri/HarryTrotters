@@ -954,6 +954,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useLayoutEffect(() => {
     if (shownView.current === view) return;
     shownView.current = view;
+    // Every page shares this one scroll box: a new page opens at its top, not
+    // as far down as the last page was scrolled.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
     if (animOn('pages'))
       scrollRef.current?.animate(
         [

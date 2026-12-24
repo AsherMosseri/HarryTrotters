@@ -15,6 +15,7 @@ import { installAnim } from './motion.js';
 import { registerOffline } from './offline.js';
 import { installStatusBand } from './statusBand.js';
 import { installChipScroll } from './chipScroll.js';
+import { installOpenAtTop } from './openAtTop.js';
 
 installEmojiKeyFix();
 installKeyboardFit();
@@ -23,6 +24,7 @@ installAnim();
 registerOffline();
 installStatusBand();
 installChipScroll();
+installOpenAtTop();
 
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadOnceForNewVersion()) e.preventDefault();
