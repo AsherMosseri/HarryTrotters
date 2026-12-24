@@ -778,9 +778,9 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
           ) : (
             <div className="editor-grid">
               <div className="editor-form">
-                <div className="segmented editor-tabs">
+                <div className="segmented editor-tabs" role="tablist" aria-label="Edit your profile">
                   {[['profile', 'Profile'], ['style', 'Style'], ...(isOn('status') ? [['status', 'Status']] : [])].map(([id, label]) => (
-                    <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
+                    <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>
                       {label}
                     </button>
                   ))}

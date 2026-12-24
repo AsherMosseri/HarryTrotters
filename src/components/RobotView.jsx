@@ -523,7 +523,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
         <button className="btn" onClick={() => setUploading(true)}>
           <PlusIcon /> Upload version
         </button>
-        <div className="segmented mode-switch">
+        <div className="segmented mode-switch" role="tablist" aria-label="Robot view">
           {[
             ['view', 'View'],
             ['pin', 'Pins'],
@@ -532,6 +532,8 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
           ].map(([id, label]) => (
             <button
               key={id}
+              role="tab"
+              aria-selected={mode === id}
               className={`plain-seg${mode === id ? ' on' : ''}`}
               onClick={() => setMode(id)}
               disabled={!model || (id === 'compare' && versions.length < 2)}
