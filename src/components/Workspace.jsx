@@ -46,7 +46,7 @@ import ChatView from './ChatView.jsx';
 import { ChatHomePage } from './chat/ChatHome.jsx';
 import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
-import ConnectionPill, { DemoOfflineSwitch } from './shell/ConnectionPill.jsx';
+import { DemoOfflineSwitch, OfflineTag } from './shell/ConnectionPill.jsx';
 import { isOnline, noteFor } from '../connection.js';
 import Today from './shell/Today.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -4350,6 +4350,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           ? 'Match log'
                           : views.find(([id]) => id === view)?.[1] || 'Today'}
                   </h1>
+                  <OfflineTag />
                   <span className="spacer" />
                   {/* 4.0: no + here (quick add at the bottom has More options). */}
                   {taskView && !four && (
@@ -4364,8 +4365,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     <Avatar name={actor.name} size={34} own />
                     {newRequests > 0 && <span className="bell-badge">{newRequests > 9 ? '9+' : newRequests}</span>}
                   </button>
-                  {/* Floats just under the header, over the page, so nothing jumps when it comes and goes. */}
-                  <ConnectionPill className="conn-phone" />
                 </header>
               ) : null}
               {isOwner && shutdown?.on && (

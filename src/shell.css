@@ -3721,42 +3721,32 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
   .sc-trow .sc-score { display: none; }
   .sc-take { padding: 0 12px; font-size: 15px; min-height: 48px; }
 }
-/* ---------- Offline (3.0 D3) ----------
-   A calm pill when the app can't reach the server: in the sidebar under the
-   team name, a slim row under the phone's title bar, and just the icon in the
-   folded sidebar. "Back online" shows for a few seconds. No motion. */
-.conn-pill {
-  display: flex; align-items: center; gap: 7px; flex: none; margin: 6px 10px 0; padding: 6px 11px; border-radius: 999px;
-  font-size: 13px; font-weight: 600; line-height: 1.2; background: var(--surface-2); color: var(--text); border: 1px solid var(--hairline);
+/* Offline: a small label beside the page title (it was a floating pill that
+   covered the page under it). A tap opens a note under it: what's waiting
+   to save. Folded sidebar: the icon alone, with the number waiting. */
+.offline-tag-wrap { position: relative; display: inline-flex; flex: none; vertical-align: middle; margin-left: 10px; letter-spacing: normal; text-transform: none; }
+.phone-top .offline-tag-wrap { margin-left: 8px; }
+.offline-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--hairline);
+  background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1.2; cursor: pointer; white-space: nowrap;
 }
-.conn-pill .icon { flex: none; }
-.conn-pill.off .icon { color: var(--muted); }
-.conn-pill.back { color: #15803d; background: color-mix(in srgb, #22c55e 12%, var(--surface-2)); border-color: color-mix(in srgb, #22c55e 30%, transparent); }
-.conn-pill.compact { margin: 0 0 4px; width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 10px; }
-.conn-pill .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.conn-pill.conn-phone {
-  position: absolute; z-index: 30; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); margin: 0;
-  font-size: 12.5px; padding: 4px 11px; max-width: calc(100% - 24px); box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
-}
-/* 3.2.8: "Offline · 3 changes waiting to send": one line on a phone (cut
-   short on a very narrow one), two in the sidebar. */
-.conn-pill .conn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conn-pill .conn-text b { font-weight: inherit; }
-.conn-pill:not(.conn-phone):not(.compact) { align-items: flex-start; border-radius: 12px; }
-.conn-pill:not(.conn-phone):not(.compact) .icon { margin-top: 1px; }
-.conn-pill:not(.conn-phone) .conn-text { display: grid; gap: 1px; white-space: normal; }
-.conn-pill:not(.conn-phone) .conn-dot { display: none; }
-.conn-pill:not(.conn-phone) .conn-more { font-weight: 500; font-size: 12.5px; color: var(--muted); }
-.conn-pill.back:not(.conn-phone) .conn-more { color: inherit; opacity: 0.85; }
-.conn-pill.compact { position: relative; }
-.conn-pill .conn-count {
+.offline-tag[aria-expanded='true'] { color: var(--text); border-color: var(--border); }
+.offline-tag-wrap.compact { margin: 0 0 4px; }
+.offline-tag-wrap.compact .offline-tag { position: relative; width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 10px; }
+.offline-tag-count {
   position: absolute; top: -5px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
   line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; background: var(--text); color: var(--surface);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .conn-pill.back { color: #4ade80; }
+.offline-tag-note {
+  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: max-content; max-width: min(260px, calc(100vw - 32px));
+  display: grid; gap: 3px; padding: 9px 12px; border-radius: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--hairline);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 16%); font-size: 13px; font-weight: 500; line-height: 1.35; white-space: normal;
 }
-:root[data-theme='dark'] .conn-pill.back { color: #4ade80; }
+.offline-tag-note b { font-weight: 650; }
+.offline-tag-note span { color: var(--muted); font-size: 12.5px; }
+.offline-tag-wrap.compact .offline-tag-note { left: calc(100% + 8px); top: 0; }
+/* The phone's header: the note centers under the label, inside the screen. */
+.phone-top .offline-tag-note { left: 50%; transform: translateX(-50%); }
 
 /* Shifts: a calmer top. Title and the two buttons, a quiet check-in line, and
    smaller figures (the notebook export lives with the Hours list). */

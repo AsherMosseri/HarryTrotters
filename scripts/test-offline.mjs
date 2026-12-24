@@ -150,14 +150,36 @@ await tick();
 eq(net.pendingCount(), 0, 'turned down by the server: not waiting any more');
 eq(localStorage.getItem('offline-unsent'), null, 'cleared');
 
-// ---------- what the strip says ----------
+// ---------- when the Offline label shows ----------
+// A short drop (a tunnel, a lift, Wi-Fi handing over) never shows: the
+// label waits a few seconds, then shows if it's still offline. Back online,
+// it just goes (no "Back online" pop-up).
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+eq(net.OFFLINE_SHOWN_AFTER >= 2000 && net.OFFLINE_SHOWN_AFTER <= 5000, true, 'the label waits a few seconds (2 to 5) before saying Offline');
+const shown = () => net.syncSnapshot().status;
+eq(shown(), 'online', 'online: no label');
+net.setServerReachable(false);
+eq(net.isOnline(), false, 'the app knows at once it can\u2019t reach the server');
+eq(shown(), 'online', 'just dropped: no label yet');
+await wait(net.OFFLINE_SHOWN_AFTER / 2);
+net.setServerReachable(true);
+eq(shown(), 'online', 'a short drop: never shown');
+await wait(net.OFFLINE_SHOWN_AFTER);
+eq(shown(), 'online', 'a short drop: still nothing afterwards');
+net.setServerReachable(false);
+await wait(net.OFFLINE_SHOWN_AFTER + 50);
+eq(shown(), 'offline', 'still offline after the wait: Offline shows');
+net.setServerReachable(true);
+eq(shown(), 'online', 'back online: the label just goes, at once (no Back online)');
+await wait(50);
+eq(shown(), 'online', 'and stays gone');
+
+// ---------- what the label says ----------
 eq(net.syncText({ status: 'online', pending: 3, sent: true }), '', 'online: nothing');
 eq(net.syncText({ status: 'offline', pending: 0, sent: false }), 'Offline · changes send when you’re back', 'offline, nothing waiting');
 eq(net.syncText({ status: 'offline', pending: 1, sent: true }), 'Offline · 1 change waiting to send', 'offline, one');
 eq(net.syncText({ status: 'offline', pending: 3, sent: true }), 'Offline · 3 changes waiting to send', 'offline, three');
-eq(net.syncText({ status: 'back', pending: 2, sent: true }), 'Back online · sending 2 changes…', 'back, still sending');
-eq(net.syncText({ status: 'back', pending: 0, sent: true }), 'Back online · sent', 'back, all sent');
-eq(net.syncText({ status: 'back', pending: 0, sent: false }), 'Back online', 'back, nothing was waiting');
+
 eq(net.noteFor(net.needsInternet(), 'x').title, 'Needs a connection', 'server calls offline: "Needs a connection"');
 
 console.log(`\n${passes} passed, ${failures} failed`);

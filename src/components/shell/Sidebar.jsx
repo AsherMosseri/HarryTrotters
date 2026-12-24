@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { Avatar } from '../common.jsx';
 import { useDraftKeys } from '../../drafts.js';
-import ConnectionPill from './ConnectionPill.jsx';
+import { OfflineTitleTag } from './ConnectionPill.jsx';
 import { TEAM_NAME, TEAM_NICKNAME } from '../../config.js';
 import horse from '../../assets/horse.webp';
 
@@ -200,7 +200,7 @@ export default function Sidebar({
           </button>
         </div>
         <div className="sb-rail-tools">
-          <ConnectionPill compact />
+          <OfflineTitleTag view={page} compact />
           {shiftRow}
           {topRight}
         </div>
@@ -274,9 +274,10 @@ export default function Sidebar({
         </button>
         <span className="sb-top-tools">{topRight}</span>
       </div>
-      {/* Under the top band, so the band stays the chat header's height and
+      {/* Offline: beside the page's title, or here on a page without one.
+          Under the top band, so the band stays the chat header's height and
           their dividing lines meet. */}
-      <ConnectionPill />
+      <OfflineTitleTag view={page} />
       {shiftRow && <div className="sb-shift-row">{shiftRow}</div>}
       <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
         {GROUPS.map(([title, ids]) => {

@@ -91,6 +91,17 @@ for (const [file, text, where] of WORDS) ok(!read(file).includes(text), `${where
 const nameIds = jsx.flatMap((f) => [...read(f).matchAll(/\bid="([\w-]*name[\w-]*)"/g)].map((m) => `${f}: ${m[1]}`));
 eq(nameIds, [], 'no box id has "name" in it');
 
+// ---------- 6. Offline: a small label beside the page title ----------
+// No floating pills (the phone's covered the Lab log's Export button). The
+// label waits a few seconds (connection.js, tested in test-offline.mjs),
+// and tapping it says what's waiting to save.
+ok(!/ConnectionPill\b(?! from)/.test(read('src/components/Workspace.jsx').replace(/import[^\n]*\n/g, '')) && !/<ConnectionPill/.test(read('src/components/shell/Sidebar.jsx')), 'no floating Offline / Back online pill (phone header, sidebar)');
+const ws2 = read('src/components/Workspace.jsx');
+ok(/<\/h1>\s*<OfflineTag \/>/.test(ws2), 'phone: the Offline label sits right after the page title');
+ok(/<OfflineTitleTag\b/.test(read('src/components/shell/Sidebar.jsx')), 'iPad and computer: the label goes beside the page title (or stays in the sidebar on a page without one)');
+const tagSrc = read('src/components/shell/ConnectionPill.jsx');
+ok(/aria-expanded/.test(tagSrc) && /syncParts\(/.test(tagSrc) && /status !== 'offline'/.test(tagSrc), 'the label: only while offline, and a tap shows what is waiting');
+
 // ---------- 3. the keyboard waits for a tap ----------
 // A box takes focus on its own (and on a phone or iPad brings the keyboard
 // up) only where the tap that showed it was a tap to type. Everywhere else
