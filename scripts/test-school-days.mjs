@@ -293,6 +293,52 @@ const P = 'Rory Vale';
   reset();
 }
 
+{
+  // Before the first school year the app knows (Aug 26, 2026) the plain
+  // calendar decides, as it always did: a summer 2026 week with no shift
+  // breaks a weekly streak. Otherwise a run would reach back into the
+  // summer, get an earlier start, and its milestone keys would pay again.
+  reset();
+  const summer = ['2026-06-02', '2026-06-09', '2026-07-21'].map((d) => shift(P, d));
+  const fall = days('2026-08-31', '2026-12-18').filter((d) => new Date(`${d}T12:00:00Z`).getUTCDay() === 2).map((d) => shift(P, d));
+  const st = streakStarts(P, [...summer, ...fall], at('2026-12-18', 18));
+  eq([st.weekly, st.weeklyStart], [16, '2026-08-31'], 'summer 2026 weeks don’t join the fall streak (start stays Aug 31)');
+  eq(weekCanBreak('2026-07-27'), true, 'a summer 2026 week (before the calendar) can break a weekly streak');
+  eq(weekCanBreak('2027-07-26'), false, 'summer 2027 (between known years) can’t');
+  // Same starts as the old rule for every run that ended before winter break,
+  // so no milestone already paid gets a new key.
+  const mon = (d) => addDay(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const oldWeeklyStart = (set, today) => {
+    const weeks = new Set([...set].map(mon));
+    let w = weeks.has(mon(today)) ? mon(today) : addDay(mon(today), -7);
+    if (!weeks.has(w)) return '';
+    while (weeks.has(addDay(w, -7))) w = addDay(w, -7);
+    return w;
+  };
+  // The old daily rule: school days with a shift, back to a missed school day.
+  const oldDailyStart = (set, today) => {
+    let start = set.has(today) && isSchoolDay(today) ? today : '';
+    for (let d = addDay(today, -1), i = 0; i < 400; d = addDay(d, -1), i++) {
+      if (!isSchoolDay(d)) continue;
+      if (!set.has(d)) break;
+      start = d;
+    }
+    return start;
+  };
+  let seed = 11;
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let moved = 0;
+  for (let k = 0; k < 60; k++) {
+    const list = days('2026-04-01', '2026-12-18').filter(() => rand() < 0.25);
+    for (const today of ['2026-09-15', '2026-10-20', '2026-11-30', '2026-12-18']) {
+      const past = list.filter((d) => d <= today);
+      const st = streakStarts(P, past.map((d) => shift(P, d)), at(today, 20));
+      if (st.weeklyStart !== oldWeeklyStart(new Set(past), today) || st.dailyStart !== oldDailyStart(new Set(past), today)) moved++;
+    }
+  }
+  eq(moved, 0, 'daily and weekly starts up to winter break are the same as the old rule’s (no milestone key changes)');
+}
+
 // ---------- the lab log ----------
 const N = 30 * 60000;
 {

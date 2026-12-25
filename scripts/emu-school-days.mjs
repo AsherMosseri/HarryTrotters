@@ -14,8 +14,9 @@
 // - lab log nudges (functions/labLogTools.js): a shift from before the break
 //   can still be nudged on the first day back, and a nudge on a day off has
 //   no buzz (quiet)
-// - the rules: team management can save settings/team.teamDays, a teammate
-//   can't, and a bad shape is refused
+// - the rules: team management can save settings/team.teamDays, one day at a
+//   time, from today on; a day already past can't be added or taken out; a
+//   teammate can't, and a bad shape is refused
 // Names are made up. Run inside:
 //   timeout 600 npx firebase-tools@15.39.0 emulators:exec --only firestore,auth,functions --project demo-fixc "node scripts/emu-school-days.mjs"
 import { createRequire } from 'node:module';
@@ -27,6 +28,7 @@ import { labLogFunctions } from '../functions/labLogTools.js';
 import { v4Functions } from '../functions/v4.js';
 import { dueSoonNotes } from '../functions/dueSoon.js';
 import { teamDay, teamMidnight } from '../functions/shared/coins.js';
+import { addDay } from '../functions/shared/streaks.js';
 import { setTeamDays } from '../functions/shared/school.js';
 import { forgetTeamDays } from '../functions/teamDays.js';
 
@@ -188,11 +190,22 @@ const setTeam = async (teamDays) => {
   };
   await db.doc('settings/team').set({});
   await db.doc(`members/${user.uid}`).set({ name: SAM, via: 'password' });
-  eq(await tryWrite({ teamDays: { meet: ['2027-01-09'], off: [] } }), 'permission-denied', 'a teammate can’t set team days');
+  // Days around the real today (the rules go by the server's clock).
+  const today = teamDay(Date.now());
+  const day = (n) => addDay(today, n);
+  const td = (meet, off) => ({ teamDays: { meet, off, by: MGR, at: Date.now() } });
+  eq(await tryWrite(td([day(15)], [])), 'permission-denied', 'a teammate can’t set team days');
   await db.doc(`members/${user.uid}`).set({ name: MGR, via: 'password', admin: true });
-  eq(await tryWrite({ teamDays: { meet: ['2027-01-09'], off: ['2027-01-08'], by: MGR, at: Date.now() } }), 'ok', 'team management can');
+  eq(await tryWrite(td([day(15)], [])), 'ok', 'team management can add a day coming up');
+  eq(await tryWrite(td([day(15)], [day(14)])), 'ok', 'and another, one at a time');
+  eq(await tryWrite(td([day(15)], [day(14), day(0)])), 'ok', 'today is fine');
+  eq(await tryWrite(td([day(15)], [day(14), day(0), day(-5)])), 'permission-denied', 'a day already past can’t be added (streak milestones were paid by it)');
+  eq(await tryWrite(td([day(15), day(20), day(21)], [day(14), day(0)])), 'permission-denied', 'two days at once are refused');
+  await db.doc('settings/team').set({ teamDays: { meet: [day(-6), day(15)], off: [day(14), day(0)] } });
+  eq(await tryWrite(td([day(15)], [day(14), day(0)])), 'permission-denied', 'a day already past can’t be taken out (streaks counted it)');
+  eq(await tryWrite(td([day(-6)], [day(14), day(0)])), 'ok', 'a day coming up can be taken out');
   eq(await tryWrite({ teamDays: { meet: 'soon' } }), 'permission-denied', 'a bad shape is refused');
-  eq(await tryWrite({ teamDays: { meet: [], off: [], extra: 1 } }), 'permission-denied', 'extra keys are refused');
+  eq(await tryWrite({ teamDays: { meet: [day(-6)], off: [day(14), day(0)], extra: 1 } }), 'permission-denied', 'extra keys are refused');
   eq(await tryWrite({ shiftGoal: 40 }), 'ok', 'other team settings still save with team days there');
 }
 

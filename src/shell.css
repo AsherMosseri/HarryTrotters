@@ -7578,3 +7578,4 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .team-days .td-kind.meet { color: var(--accent); }
 .team-days .td-kind.off { color: var(--muted); }
 .team-days .td-past-head { margin: 14px 0 6px; font-weight: 600; }
+.team-days .td-err { color: var(--red); margin: 0 0 10px; }

@@ -8,9 +8,9 @@ import { cleanTeamDays, isSchoolDay } from '../../functions/shared/school.js';
 // (functions/shared/school.js); here team management adds a day off the
 // team meets anyway (a meet day) or a school day it doesn't (an off day).
 // Saved as settings/team.teamDays = { meet, off, by, at }; the firestore
-// rules let only team management write it. Days already past stay as they
-// are (they can't be removed here), so a change never reaches back and
-// breaks anyone's streak.
+// rules let only team management write it, one day per save, and keep days
+// already past as they were (none added or taken out): a change never
+// reaches back to break anyone's streak or re-pay a streak milestone.
 const dayWords = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
 export function teamDayRows(td, today) {
@@ -23,14 +23,21 @@ export function teamDayRows(td, today) {
 export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose }) {
   const [day, setDay] = useState('');
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const rows = teamDayRows(teamDays, today);
   const upcoming = rows.filter((r) => !r.past);
   const past = rows.filter((r) => r.past).slice(-5);
   const kindFor = (d) => (isSchoolDay(d) ? 'off' : 'meet');
   const save = async (next) => {
     setBusy(true);
+    setErr('');
     try {
       await onSave({ ...cleanTeamDays(next), by: actor.name, at: Date.now() });
+      return true;
+    } catch {
+      // The rules keep days already past as they were (firestore.rules validTeamDays).
+      setErr('Couldn’t save that. Days already past stay as they were.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -41,7 +48,7 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
     const kind = kindFor(day);
     const meet = c.meet.filter((d) => d !== day);
     const off = c.off.filter((d) => d !== day);
-    save(kind === 'meet' ? { meet: [...meet, day], off } : { meet, off: [...off, day] }).then(() => setDay(''));
+    save(kind === 'meet' ? { meet: [...meet, day], off } : { meet, off: [...off, day] }).then((ok) => ok && setDay(''));
   };
   const remove = (d) => save({ meet: c.meet.filter((x) => x !== d), off: c.off.filter((x) => x !== d) });
   const taken = rows.some((r) => r.day === day);
@@ -74,6 +81,11 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
                   ? `${dayWords(day)} is a school day. Marked off, nobody is counted missing.`
                   : `${dayWords(day)} has no school. Marked, it’s a team day: coming counts, missing it never breaks a streak.`}
           </p>
+          {err && (
+            <p className="small td-err" role="alert">
+              {err}
+            </p>
+          )}
           {upcoming.length > 0 ? (
             <ul className="td-list">
               {upcoming.map((r) => (

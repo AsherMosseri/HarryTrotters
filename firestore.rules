@@ -97,10 +97,26 @@ service cloud.firestore {
       }
       // settings/team.teamDays (4.0's Team days, functions/shared/school.js): days the
       // team meets on a day off and school days it doesn't, team management only.
+      // A day already past can't be added or taken out: streaks (and the
+      // milestone coins they paid) were counted by the days as they were.
+      // One day changes per save, from yesterday on (request.time is UTC;
+      // New York's today is never more than a day behind it).
+      function dayOf(t) {
+        return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+      }
+      function fromNowOn(now, before) {
+        let added = now.removeAll(before);
+        let gone = before.removeAll(now);
+        let since = dayOf(request.time - duration.value(1, 'd'));
+        return added.size() <= 1 && gone.size() <= 1
+          && (added.size() == 0 || added[0] >= since) && (gone.size() == 0 || gone[0] >= since);
+      }
       function validTeamDays(t) {
+        let before = resource == null ? {} : resource.data.get('teamDays', {});
         return t is map && t.keys().hasOnly(['meet', 'off', 'by', 'at'])
           && t.get('meet', []) is list && t.get('meet', []).size() <= 120
-          && t.get('off', []) is list && t.get('off', []).size() <= 120;
+          && t.get('off', []) is list && t.get('off', []).size() <= 120
+          && fromNowOn(t.get('meet', []), before.get('meet', [])) && fromNowOn(t.get('off', []), before.get('off', []));
       }
       allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire

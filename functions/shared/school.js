@@ -181,10 +181,13 @@ export const nextTeamDay = (day) =>
     return null;
   });
 // A week (any day in it; weeks start on Monday): can missing it break a
-// weekly streak (does it have a school day not marked off)?
+// weekly streak (does it have a school day not marked off)? Weeks before the
+// first school year we have go by the plain calendar, as they always did:
+// streaks from then keep the starts (and milestone keys) they had.
 export const weekCanBreak = (day) =>
   cached('W', mondayOf(day), () => {
     const mon = mondayOf(day);
+    if (years.length && addDay(mon, 6) < years[0].first) return true;
     for (let i = 0; i < 7; i++) if (canBreak(addDay(mon, i))) return true;
     return false;
   });
