@@ -127,6 +127,12 @@ export const CHANGELOG = [
       'One gold coin everywhere, lined up with the words around it.',
       'Form labels are in normal letters instead of all capitals.',
       'The scroll bar no longer covers numbers in Jackson coins.',
+      'Weekends, school breaks and days off never count against you: streaks, lab log days in a row, missing logs, goals, bingo and your pet all skip them.',
+      'Due dates stay put, but nothing turns overdue over a weekend or break, and there are no due reminders on days off. The last school day before a break sends one note for everything due when you’re back.',
+      'The weekly recap stays quiet over an empty break and compares your first week back with your last week of school.',
+      'The lab log’s week list skips empty break weeks, and the Monday plan only shows on school days.',
+      'The 2027-28 school calendar is in.',
+      'Team management can mark a day the team meets even though school is off, or a school day the team is off (Shifts → Manage → Team days).',
     ],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
