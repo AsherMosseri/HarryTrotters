@@ -119,6 +119,14 @@ export const CHANGELOG = [
       'Small buttons like Cancel reply and Remove photo are easier to tap.',
       'Closing the emoji picker in Edit profile no longer closes the whole editor.',
       'Clearer words: “clocked in”, “Decline”, “canceled”, and the right app name in the iPhone notification tip.',
+      'The top bar and the phone’s status bar are the same color as the top of the page, with no gray band.',
+      'The winter frost is a thin fern in the page’s margin, so it never sits behind words or buttons.',
+      'The bottom bar is one piece in the page’s color, dark on the Arcade, and nothing hides under it.',
+      'No more clock in the top bar: your shift lives on the Shifts page, with a green dot on Shifts while you’re on one. Tapped Start by mistake? Cancel shift takes it back for the first 2 minutes.',
+      'Buttons have their words centered, and tab rows are split into equal parts.',
+      'One gold coin everywhere, lined up with the words around it.',
+      'Form labels are in normal letters instead of all capitals.',
+      'The scroll bar no longer covers numbers in Jackson coins.',
     ],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
