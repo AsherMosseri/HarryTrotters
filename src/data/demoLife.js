@@ -4,7 +4,7 @@
 import { AWARD_CAPS, teamDay } from '../../functions/shared/coins.js';
 import { addDay } from '../../functions/shared/streaks.js';
 import { bingoAwards, bingoCard, bingoWeek, dailyAnswersIn } from '../../functions/shared/bingo.js';
-import { buildRecap, recapWeek } from '../../functions/shared/recap.js';
+import { buildRecap, recapQuiet, recapWeek } from '../../functions/shared/recap.js';
 import { cleanScore, guessProblem, isLive, matchRoundId, predictKey, ROUND_TTL, runTotal, settle } from '../../functions/shared/predict.js';
 import { streakAwards } from '../../functions/shared/streakRewards.js';
 import { DEMO_ROSTER as ROSTER } from './demoRoster.js';
@@ -254,7 +254,10 @@ export function demoLife({ get, commit, uid }) {
     const week = recapWeek(now);
     const s = S();
     const state = (s.recaps || {})[week] || null;
-    if (req.action === 'preview') return { recap: buildRecap(recapData(now), now, week), state };
+    if (req.action === 'preview') {
+      const data = recapData(now);
+      return { recap: buildRecap(data, now, week), state, quiet: recapQuiet(data, week) };
+    }
     if (req.action === 'post') return postRecap(now, actor.name);
     if (req.action === 'skip' || req.action === 'unskip') {
       if (state?.status === 'posted') return { status: 'posted' };

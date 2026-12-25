@@ -14,7 +14,8 @@ import { AWARD_CAPS, teamDay } from './shared/coins.js';
 import { addDay } from './shared/streaks.js';
 import { memberOk, nameKey } from './shared/team.js';
 import { bingoAwards, bingoCard, bingoWeek, dailyAnswersIn } from './shared/bingo.js';
-import { buildRecap, recapWeek } from './shared/recap.js';
+import { buildRecap, compareWeek, recapQuiet, recapWeek } from './shared/recap.js';
+import { loadTeamDays } from './teamDays.js';
 import { recapCompetition } from './shared/competitions.js';
 import { cleanScore, guessProblem, isLive, matchRoundId, predictKey, ROUND_TTL, runTotal, settle } from './shared/predict.js';
 import { streakAwards } from './shared/streakRewards.js';
@@ -74,6 +75,8 @@ export function lifeFunctions({ db, renamer }) {
 
   // One person's card for a week, from the database.
   async function bingoFor(name, rename, week, now) {
+    // Short weeks ask for fewer days on the day squares (shared/bingo.js).
+    await loadTeamDays(db);
     const from = Date.parse(`${addDay(week, -1)}T00:00:00Z`); // a day early: covers New York's offset
     const to = Date.parse(`${addDay(week, 8)}T00:00:00Z`);
     const aliases = rename.aliases(name).slice(0, 30);
@@ -384,6 +387,9 @@ export function lifeFunctions({ db, renamer }) {
       .filter((e) => e.kind === 'delete' && rename(e.by || '') === name && Number.isFinite(e.before?.start))
       .map((e) => ({ start: e.before.start, end: e.before.end ?? e.before.start, person: name }));
     const shifts = [...snap.docs.map((d) => ({ ...d.data(), person: name })), ...deleted];
+    // Days and weeks off never break a streak (shared/streaks.js); team
+    // management's meet days can add to one.
+    await loadTeamDays(db);
     for (const a of streakAwards(name, shifts, now)) await awardWhole(name, a, 'streak', rename, now);
   });
 
@@ -391,7 +397,9 @@ export function lifeFunctions({ db, renamer }) {
 
   async function recapData(now) {
     const rename = await renamer();
-    const lastWeek = addDay(recapWeek(now), -7);
+    await loadTeamDays(db);
+    // From the week it compares with (after a break, the last school week).
+    const lastWeek = compareWeek(recapWeek(now));
     const [shifts, tasks, logs, runs, people, team] = await Promise.all([
       db.collection('shifts').get(),
       db.collection('tasks').get(),
@@ -413,13 +421,17 @@ export function lifeFunctions({ db, renamer }) {
   }
 
   // Posts the week's recap in #general, unless it's already posted or
-  // skipped. by: who asked (Trotbot on Sunday evening).
-  async function postRecap(now, by) {
+  // skipped. by: who asked (Trotbot on Sunday evening). On Sunday a break
+  // week with nothing in it (shared/recap.js recapQuiet) posts nothing and
+  // writes nothing; team management can still post it by hand.
+  async function postRecap(now, by, { quietBreaks = false } = {}) {
     const week = recapWeek(now);
     const stateRef = db.doc(`recaps/${week}`);
     const state = (await stateRef.get()).data();
     if (state?.status === 'posted' || state?.status === 'skipped') return { status: state.status };
-    const recap = buildRecap(await recapData(now), now, week);
+    const data = await recapData(now);
+    if (quietBreaks && recapQuiet(data, week)) return { status: 'break' };
+    const recap = buildRecap(data, now, week);
     const msgRef = db.doc(`channels/general/messages/recap-${week}`);
     return db.runTransaction(async (tx) => {
       const again = (await tx.get(stateRef)).data();
@@ -444,7 +456,7 @@ export function lifeFunctions({ db, renamer }) {
 
   // Sundays at 6 PM (New York).
   const weeklyRecap = onSchedule({ schedule: '0 18 * * 0', timeZone: TIME_ZONE }, async () => {
-    const r = await postRecap(clock.now(), 'Trotbot');
+    const r = await postRecap(clock.now(), 'Trotbot', { quietBreaks: true });
     logger.info('weekly recap', r.status);
   });
 
@@ -458,7 +470,9 @@ export function lifeFunctions({ db, renamer }) {
     const { action } = req.data || {};
     if (action === 'preview') {
       const state = (await stateRef.get()).data() || null;
-      return { recap: buildRecap(await recapData(now), now, week), state };
+      const data = await recapData(now);
+      // quiet: a break week with nothing in it, so nothing posts on Sunday.
+      return { recap: buildRecap(data, now, week), state, quiet: recapQuiet(data, week) };
     }
     if (action === 'post') return postRecap(now, me.name);
     if (action === 'skip' || action === 'unskip')

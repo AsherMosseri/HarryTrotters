@@ -70,6 +70,8 @@ import {
 } from './shared/matches.js';
 import { rankingFromApi, teamFromApi } from './shared/scout.js';
 import { asksOn, scheduledCheckinFields } from './shared/checkin.js';
+import { dueReminderDays } from './shared/tasks.js';
+import { loadTeamDays } from './teamDays.js';
 import { inactiveSet, teamActivity } from './shared/activity.js';
 import { marketFunctions } from './market.js';
 import { coinCheckFunctions } from './coincheck.js';
@@ -729,6 +731,8 @@ export const shiftChecks = onSchedule({ schedule: 'every 15 minutes', timeZone: 
 export const scheduledCheckin = onSchedule({ schedule: 'every 15 minutes', timeZone: TIME_ZONE }, async () => {
   const s = (await db.doc('settings/team').get()).get('checkinSchedule');
   if (!s?.on || !(s.slots || []).length || !/^\d\d:\d\d$/.test(s.time || '')) return;
+  // "Every school day" follows team management's meet and off days too.
+  await loadTeamDays(db);
   const today = localDate(0);
   if (!asksOn(s, today)) return;
   const at = zonedMs(today, s.time);
@@ -766,12 +770,19 @@ function localDate(days) {
   return new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: TIME_ZONE });
 }
 
-// Every morning at 7:30 (New York time): what's due tomorrow, one
-// notification per person. Also clears inbox items older than 30 days.
+// Every morning at 7:30 (New York time): what's due soon, one notification
+// per person. On a school day (a team day, shared/school.js) that's
+// tomorrow, and on the last team day before a weekend, a day off or a break,
+// everything due up to the next team day (shared/tasks.js dueReminderDays).
+// On days the team doesn't meet nobody is reminded. Due dates never move.
+// Also clears inbox items older than 30 days (every day).
 export const dueTomorrow = onSchedule({ schedule: '30 7 * * *', timeZone: TIME_ZONE }, async () => {
   const rename = await renamer();
+  await loadTeamDays(db);
+  const today = localDate(0);
   const tomorrow = localDate(1);
-  const tasks = await db.collection('tasks').where('dueDate', '==', tomorrow).get();
+  const days = dueReminderDays(today);
+  const tasks = days.length ? await db.collection('tasks').where('dueDate', 'in', days).get() : { docs: [] };
   const perPerson = new Map();
   for (const t of tasks.docs) {
     const task = t.data();
@@ -779,15 +790,20 @@ export const dueTomorrow = onSchedule({ schedule: '30 7 * * *', timeZone: TIME_Z
     for (const name of new Set((task.assignees || []).map(rename)))
       perPerson.set(name, [...(perPerson.get(name) || []), { id: t.id, ...task }]);
   }
+  const when = (day) => (day === tomorrow ? 'tomorrow' : formatDate(day));
   await notify(
-    [...perPerson].map(([to, list]) => ({
-      to,
-      type: 'due',
-      title: list.length === 1 ? 'Due tomorrow' : `${list.length} tasks due tomorrow`,
-      body: clip(list.map((t) => t.title || 'Untitled task').join(' · ')),
-      open: list.length === 1 ? `task:${list[0].id}` : 'view:board',
-      tag: `due-${tomorrow}`,
-    })),
+    [...perPerson].map(([to, list]) => {
+      const last = list.map((t) => t.dueDate).sort().pop();
+      const one = list.length === 1;
+      return {
+        to,
+        type: 'due',
+        title: one ? `Due ${when(last)}` : last === tomorrow ? `${list.length} tasks due tomorrow` : `${list.length} tasks due by ${formatDate(last)}`,
+        body: clip(list.map((t) => (days.length > 1 && t.dueDate !== tomorrow ? `${t.title || 'Untitled task'} (${formatDate(t.dueDate)})` : t.title || 'Untitled task')).join(' · ')),
+        open: one ? `task:${list[0].id}` : 'view:board',
+        tag: `due-${tomorrow}`,
+      };
+    }),
   );
 
   const cutoff = Date.now() - 30 * 86400000;
