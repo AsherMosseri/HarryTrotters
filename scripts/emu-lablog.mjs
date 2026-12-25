@@ -9,7 +9,7 @@
 //   Tue, Dec 15") that opens the log form for that day's shift; at most once
 //   a day per log, also with a double tap and two managers at once; again
 //   the next day; refused when they logged, had no shift long enough, it was
-//   more than 14 days ago, it's you, or the lab log is off
+//   older than the missing-logs window (two school weeks), it's you, or the lab log is off
 // - the rules: the app can't read or write labNudges, can't post or edit a
 //   reactions message, can react on one, and can post and edit its own comments
 // Run inside: npx firebase-tools@15.39.0 emulators:exec --only firestore,auth --project demo-lablog "node scripts/emu-lablog.mjs"

@@ -70,7 +70,7 @@ import {
 } from './shared/matches.js';
 import { rankingFromApi, teamFromApi } from './shared/scout.js';
 import { asksOn, scheduledCheckinFields } from './shared/checkin.js';
-import { dueReminderDays } from './shared/tasks.js';
+import { dueSoonNotes } from './dueSoon.js';
 import { loadTeamDays } from './teamDays.js';
 import { inactiveSet, teamActivity } from './shared/activity.js';
 import { marketFunctions } from './market.js';
@@ -777,34 +777,7 @@ function localDate(days) {
 // On days the team doesn't meet nobody is reminded. Due dates never move.
 // Also clears inbox items older than 30 days (every day).
 export const dueTomorrow = onSchedule({ schedule: '30 7 * * *', timeZone: TIME_ZONE }, async () => {
-  const rename = await renamer();
-  await loadTeamDays(db);
-  const today = localDate(0);
-  const tomorrow = localDate(1);
-  const days = dueReminderDays(today);
-  const tasks = days.length ? await db.collection('tasks').where('dueDate', 'in', days).get() : { docs: [] };
-  const perPerson = new Map();
-  for (const t of tasks.docs) {
-    const task = t.data();
-    if (task.deletedAt || task.status === 'done') continue;
-    for (const name of new Set((task.assignees || []).map(rename)))
-      perPerson.set(name, [...(perPerson.get(name) || []), { id: t.id, ...task }]);
-  }
-  const when = (day) => (day === tomorrow ? 'tomorrow' : formatDate(day));
-  await notify(
-    [...perPerson].map(([to, list]) => {
-      const last = list.map((t) => t.dueDate).sort().pop();
-      const one = list.length === 1;
-      return {
-        to,
-        type: 'due',
-        title: one ? `Due ${when(last)}` : last === tomorrow ? `${list.length} tasks due tomorrow` : `${list.length} tasks due by ${formatDate(last)}`,
-        body: clip(list.map((t) => (days.length > 1 && t.dueDate !== tomorrow ? `${t.title || 'Untitled task'} (${formatDate(t.dueDate)})` : t.title || 'Untitled task')).join(' · ')),
-        open: one ? `task:${list[0].id}` : 'view:board',
-        tag: `due-${tomorrow}`,
-      };
-    }),
-  );
+  await notify(await dueSoonNotes({ db, rename: await renamer() }));
 
   const cutoff = Date.now() - 30 * 86400000;
   for (const inbox of await db.collection('inbox').listDocuments()) {
