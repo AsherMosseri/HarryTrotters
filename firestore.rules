@@ -95,21 +95,22 @@ service cloud.firestore {
           && d.get('question', '') is string && d.get('question', '').size() <= 300
           && d.get('people', []) is list && d.get('people', []).size() <= 100;
       }
-      // teamDays (4.0): one day a save, none before UTC yesterday (streaks used them).
+      // teamDays: 1 change a save, UTC yesterday to +400 days, 200 a list; past days made streaks.
+      function ymd(t) { return t.year() * 10000 + t.month() * 100 + t.day(); }
       function oneDay(a, b) {
         let c = a.removeAll(b).concat(b.removeAll(a));
-        let y = request.time - duration.value(1, 'd');
-        return c.size() == 0 || (c.size() == 1 && int(c[0].replace('-', '')) >= y.year() * 10000 + y.month() * 100 + y.day());
+        let n = c.size() == 1 ? int(c[0].replace('-', '')) : 0;
+        return a.size() <= 200 && (c.size() == 0 || n >= ymd(request.time - duration.value(1, 'd')) && n <= ymd(request.time + duration.value(400, 'd')));
       }
-      function daysOk(t, b) {
+      function daysOk(t) {
+        let b = resource == null ? {} : resource.data.get('teamDays', {});
         return t.keys().hasOnly(['meet', 'off', 'by', 'at']) && oneDay(t.get('meet', []), b.get('meet', [])) && oneDay(t.get('off', []), b.get('off', []));
       }
       allow read: if isMember();
-      // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
-      // (the Parts Empire board, through the empireBoard function), settings/names and settings/wrapped are written by the server only.
+      // Server only: coinSeason (coin reset), usage, partsEmpire (empireBoard), names, wrapped.
       allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers', 'wrapped'])
-        && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)))
-        && (id != 'team' || daysOk(request.resource.data.get('teamDays', {}), resource == null ? {} : resource.data.get('teamDays', {})));
+        && (id != 'team' || (request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0))
+          && daysOk(request.resource.data.get('teamDays', {}))));
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])

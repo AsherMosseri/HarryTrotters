@@ -15,8 +15,9 @@
 //   can still be nudged on the first day back, and a nudge on a day off has
 //   no buzz (quiet)
 // - the rules: team management can save settings/team.teamDays, one day at a
-//   time, from today on; a day already past can't be added or taken out; a
-//   teammate can't, and a bad shape is refused
+//   time, from today to 400 days ahead, 200 days a list at most; a day
+//   already past can't be added or taken out; a teammate can't, and a bad
+//   shape is refused
 // Names are made up. Run inside:
 //   timeout 600 npx firebase-tools@15.39.0 emulators:exec --only firestore,auth,functions --project demo-fixc "node scripts/emu-school-days.mjs"
 import { createRequire } from 'node:module';
@@ -204,8 +205,18 @@ const setTeam = async (teamDays) => {
   await db.doc('settings/team').set({ teamDays: { meet: [day(-6), day(15)], off: [day(14), day(0)] } });
   eq(await tryWrite(td([day(15)], [day(14), day(0)])), 'permission-denied', 'a day already past can’t be taken out (streaks counted it)');
   eq(await tryWrite(td([day(-6)], [day(14), day(0)])), 'ok', 'a day coming up can be taken out');
+  // A year or so ahead at most (no 9999-12-31), and 200 days in a list at most.
+  // (The rules count from UTC today, which can be a day past New York's.)
+  eq(await tryWrite(td([day(-6), day(402)], [day(14), day(0)])), 'permission-denied', 'a day more than 400 days ahead is refused');
+  eq(await tryWrite(td([day(-6), '9999-12-31'], [day(14), day(0)])), 'permission-denied', 'so is 9999-12-31');
+  eq(await tryWrite(td([day(-6), day(398)], [day(14), day(0)])), 'ok', 'a day 398 days ahead is fine');
+  const many = Array.from({ length: 200 }, (_, i) => day(20 + i)).sort();
+  await db.doc('settings/team').set({ teamDays: { meet: [day(-6)], off: many } });
+  eq(await tryWrite(td([day(-6)], [...many, day(250)].sort())), 'permission-denied', 'a 201st day in a list is refused');
+  eq(await tryWrite(td([day(-6), day(5)], many)), 'ok', 'the other list still takes one');
+  eq(await tryWrite(td([day(-6), day(5)], many.slice(1))), 'ok', 'and a day coming up can still be taken out of a full list');
   eq(await tryWrite({ teamDays: { meet: 'soon' } }), 'permission-denied', 'a bad shape is refused');
-  eq(await tryWrite({ teamDays: { meet: [day(-6)], off: [day(14), day(0)], extra: 1 } }), 'permission-denied', 'extra keys are refused');
+  eq(await tryWrite({ teamDays: { meet: [day(-6), day(5)], off: many.slice(1), extra: 1 } }), 'permission-denied', 'extra keys are refused');
   eq(await tryWrite({ shiftGoal: 40 }), 'ok', 'other team settings still save with team days there');
 }
 

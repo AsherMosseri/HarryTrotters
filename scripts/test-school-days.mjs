@@ -541,6 +541,21 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
   eq(moving(keysByLevel(seen)), [], 'a weekly run longer than two years keeps one key per level (no 110-week window)');
 }
 {
+  // cap.mjs: a run whose start depends on a day marked off keeps its key
+  // however many days are stored after it, junk included.
+  reset();
+  const sh = days('2026-08-26', '2026-10-09').filter((d) => isSchoolDay(d) && d !== '2026-09-01').map((d) => shift(P, d));
+  const now = at('2026-10-09', 19);
+  setTeamDays({ meet: [], off: ['2026-09-01'] });
+  const before = streakAwards(P, sh, now).map((a) => a.key);
+  const more = days('2027-09-01', '2028-02-01');
+  setTeamDays({ meet: ['9999-12-31'], off: ['2026-09-01', ...more] });
+  eq(teamDaysOf().off.length, more.length + 1, 'every stored day is kept (no newest-120 cut)');
+  eq(streakAwards(P, sh, now).map((a) => a.key), before, 'the run keeps its key with 150+ more days stored');
+  eq(cleanTeamDays({ off: ['2026-09-01', ...more] }).off.length, more.length + 1, 'cleanTeamDays drops nothing');
+  reset();
+}
+{
   // cmp.mjs: the same keys as the old rule (shared/streaks.js and
   // streakRewards.js before this batch) up to winter break.
   reset();

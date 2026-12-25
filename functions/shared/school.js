@@ -136,14 +136,16 @@ export function isSchoolDay(day) {
 // ---------- team management's days ----------
 // { meet: [days], off: [days] } as saved (settings/team.teamDays): days
 // only, sorted, no repeats, and a day in one list at most (meet wins).
-export const TEAM_DAYS_MAX = 120;
+// Nothing stored is ever dropped here: a day that fell out would change
+// past streaks (and re-key their milestones). The firestore rules bound the
+// lists instead (TEAM_DAYS_MAX each, days at most TEAM_DAYS_AHEAD ahead).
+export const TEAM_DAYS_MAX = 200;
+export const TEAM_DAYS_AHEAD = 400;
 export function cleanTeamDays(td) {
   const list = (x) => [...new Set((Array.isArray(x) ? x : []).filter((d) => typeof d === 'string' && DAY_RE.test(d)))].sort();
-  const meet = list(td?.meet).slice(-TEAM_DAYS_MAX);
-  const off = list(td?.off)
-    .filter((d) => !meet.includes(d))
-    .slice(-TEAM_DAYS_MAX);
-  return { meet, off };
+  const meet = list(td?.meet);
+  const inMeet = new Set(meet);
+  return { meet, off: list(td?.off).filter((d) => !inMeet.has(d)) };
 }
 // The app calls this when settings/team loads or changes; the server before
 // it counts (functions/teamDays.js). null clears them.

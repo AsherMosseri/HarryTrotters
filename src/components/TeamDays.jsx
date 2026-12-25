@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CloseIcon, Overlay } from './common.jsx';
 import { parseDay } from '../milestones.js';
-import { cleanTeamDays, isSchoolDay } from '../../functions/shared/school.js';
+import { TEAM_DAYS_MAX, TEAM_DAYS_AHEAD, cleanTeamDays, isSchoolDay } from '../../functions/shared/school.js';
+import { addDay } from '../../functions/shared/streaks.js';
 
 // Team days (4.0, team management, Shifts → Manage): change a day for the
 // team. Weekends, breaks and days off never count against anyone
@@ -44,7 +45,7 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
   };
   const c = cleanTeamDays(teamDays);
   const add = () => {
-    if (!day || day < today) return;
+    if (!day || day < today || tooFar || full) return;
     const kind = kindFor(day);
     const meet = c.meet.filter((d) => d !== day);
     const off = c.off.filter((d) => d !== day);
@@ -52,6 +53,12 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
   };
   const remove = (d) => save({ meet: c.meet.filter((x) => x !== d), off: c.off.filter((x) => x !== d) });
   const taken = rows.some((r) => r.day === day);
+  // The rules' bounds (firestore.rules daysOk): days up to TEAM_DAYS_AHEAD
+  // ahead, and TEAM_DAYS_MAX in each list. Days already past are never
+  // dropped to make room: they decided streaks.
+  const last = addDay(today, TEAM_DAYS_AHEAD);
+  const tooFar = !!day && day > last;
+  const full = !!day && (kindFor(day) === 'off' ? c.off : c.meet).length >= TEAM_DAYS_MAX;
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -67,8 +74,8 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
             Weekends, school breaks and days off never count against anyone: streaks, overdue tasks, reminders and the weekly recap skip them. Change a day for the team here.
           </p>
           <div className="row gap td-add">
-            <input type="date" className="input" min={today} value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
-            <button className="btn primary" disabled={!day || day < today || taken || busy} onClick={add}>
+            <input type="date" className="input" min={today} max={last} value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
+            <button className="btn primary" disabled={!day || day < today || taken || tooFar || full || busy} onClick={add}>
               {day && kindFor(day) === 'off' ? 'Team’s off' : 'Team meets'}
             </button>
           </div>
@@ -77,9 +84,13 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
               ? 'Pick a day off the team meets anyway, or a school day it doesn’t.'
               : taken
                 ? 'That day is already on the list.'
-                : kindFor(day) === 'off'
-                  ? `${dayWords(day)} is a school day. Marked off, nobody is counted missing.`
-                  : `${dayWords(day)} has no school. Marked, it’s a team day: coming counts, missing it never breaks a streak.`}
+                : tooFar
+                  ? `Pick a day by ${dayWords(last)}.`
+                  : full
+                    ? `The list is full (${TEAM_DAYS_MAX} days).`
+                    : kindFor(day) === 'off'
+                      ? `${dayWords(day)} is a school day. Marked off, nobody is counted missing.`
+                      : `${dayWords(day)} has no school. Marked, it’s a team day: coming counts, missing it never breaks a streak.`}
           </p>
           {err && (
             <p className="small td-err" role="alert">
