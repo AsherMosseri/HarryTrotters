@@ -17,6 +17,7 @@ import { coinRules, overMax } from '../functions/shared/coins.js';
 import { amountTip, looksLikeAmount, parseAmount } from '../functions/shared/amount.js';
 import { loanOff, runLoan } from './loanCommand.js';
 import { coinsText } from '../functions/shared/coinText.js';
+import { isOverdue } from '../functions/shared/school.js';
 
 export const GROUPS = [
   ['basics', 'Basics'],
@@ -613,7 +614,7 @@ export async function runCommand({ cmd, args }, ctx) {
         .filter((t) => t.status !== 'done' && (t.assignees || []).includes(me))
         .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
       if (!mine.length) return { note: { title: 'No open tasks', body: 'Nothing assigned to you right now. Try /task to make one.' } };
-      const late = mine.filter((t) => t.dueDate && t.dueDate < today).length;
+      const late = mine.filter((t) => isOverdue(t.dueDate, today)).length;
       return {
         note: {
           title: `Your ${mine.length} open task${mine.length > 1 ? 's' : ''}${late ? ` (${late} late)` : ''}`,

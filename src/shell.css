@@ -7567,3 +7567,14 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 @media (min-width: 761px) {
   :root :is(.robot-toolbar, .llp-toolbar) > :is(.seg, .segmented)[role='tablist'] { width: auto; grid-auto-columns: max-content; }
 }
+
+/* Team days (Shifts → Manage, 4.0): team management's meet and off days. */
+.team-days .td-add { align-items: center; margin-top: 10px; }
+.team-days .td-add .input { flex: 1; min-width: 0; }
+.team-days .td-hint { margin: 6px 0 10px; }
+.team-days .td-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.team-days .td-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.team-days .td-kind { font-size: 0.85em; font-weight: 600; }
+.team-days .td-kind.meet { color: var(--accent); }
+.team-days .td-kind.off { color: var(--muted); }
+.team-days .td-past-head { margin: 14px 0 6px; font-weight: 600; }

@@ -30,11 +30,14 @@ import {
   photosOf,
   reactionsOf,
   threadsOf,
+  activeWeeks,
   weekChoices,
   weekSummary,
   weekText,
   weekWords,
 } from '../../../functions/shared/labPage.js';
+import { addDay, weekStart } from '../../../functions/shared/streaks.js';
+import { isTeamDay } from '../../../functions/shared/school.js';
 import './lablog.css';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
 
@@ -530,7 +533,9 @@ function MissingLogs({ rows, mode, me, onNudge, nudged }) {
     <section className="chart-card llp-missing" aria-label={title} data-tour="lablog-missing">
       <h2>{title}</h2>
       <p className="muted small">
-        {mode === 'optional' ? 'Shifts in the last 14 days without a log. Logs are optional right now.' : 'Shifts in the last 14 days without a log.'}
+        {mode === 'optional' ? 'Shifts in the last two school weeks without a log. Logs are optional right now.' : 'Shifts in the last two school weeks without a log.'}
+        {/* On a day off a nudge waits in their inbox (functions/labLogTools.js). */}
+        {!isTeamDay(dayOf(Date.now())) && ' No school today, so a nudge goes to their inbox without a buzz.'}
       </p>
       {!rows.length ? (
         <p className="muted small">Everyone’s logged. Nice.</p>
@@ -578,6 +583,7 @@ function MissingLogs({ rows, mode, me, onNudge, nudged }) {
 // Team management: one week, with Copy buttons.
 function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook }) {
   const top = Math.max(1, ...s.areas.map((a) => a.hours));
+  const thisMon = weekStart(dayOf(Date.now()));
   return (
     <section className="chart-card llp-week" aria-label="Weekly summary" data-tour="lablog-week">
       <div className="llp-week-head">
@@ -585,9 +591,10 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook })
         <label className="llp-field llp-week-pick">
           <span className="sr-only">Week</span>
           <select value={mon} onChange={(e) => setMon(e.target.value)}>
-            {weeks.map((w, i) => (
+            {/* Break weeks with nothing in them aren't listed (shared/labPage.js weekChoices). */}
+            {weeks.map((w) => (
               <option key={w} value={w}>
-                {i === 0 ? `This week (${weekWords(w)})` : i === 1 ? `Last week (${weekWords(w)})` : weekWords(w)}
+                {w === thisMon ? `This week (${weekWords(w)})` : w === addDay(thisMon, -7) ? `Last week (${weekWords(w)})` : weekWords(w)}
               </option>
             ))}
           </select>
@@ -849,7 +856,9 @@ export default function LabLogPage({
   const today = dayOf(Date.now());
   const missing = useMemo(() => (isManager ? missingLogs({ shifts, logs: all, personId }) : []), [isManager, shifts, all]);
   const [nudged, setNudged] = useState(() => readNudged(today));
-  const weeks = useMemo(() => weekChoices(Date.now()), []);
+  // Weeks with team days, and break weeks that had lab time or logs.
+  const active = useMemo(() => activeWeeks({ shifts, logs: all }), [shifts, all]);
+  const weeks = useMemo(() => weekChoices(Date.now(), { has: (w) => active.has(w) }), [active]);
   const [mon, setMon] = useState(weeks[0]);
   useEffect(() => {
     if (shown === 'team') setWant(mon);

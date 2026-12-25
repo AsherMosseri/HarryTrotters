@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createEscapeStack } from './escapeStack.js';
+import { isOverdue } from '../functions/shared/school.js';
 
 export function initials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -51,6 +52,8 @@ export function fullTime(ms) {
   return new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 function startOfToday() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -65,6 +68,9 @@ export function dueInfo(dueDate, status) {
   const days = Math.round((due - startOfToday()) / 86400000);
   const short = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   if (status === 'done') return { label: short, tone: 'muted' };
+  // Past its day over a weekend, a day off or a break: still due, not late,
+  // until the next school day (shared/school.js isOverdue). Due dates never move.
+  if (days < 0 && !isOverdue(dueDate, localDay(startOfToday()))) return { label: `Due ${short}`, tone: 'soon', title: `Due ${short}. Overdue if it’s still open on the next school day.` };
   if (days < 0) return { label: days === -1 ? 'Yesterday' : `${-days}d late`, tone: 'overdue', title: `Was due ${short}` };
   if (days === 0) return { label: 'Today', tone: 'soon' };
   if (days === 1) return { label: 'Tomorrow', tone: 'soon' };

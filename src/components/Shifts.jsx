@@ -19,6 +19,7 @@ import { LabCheckLine, LabSpotDialog } from './LabCheck.jsx';
 import { RowMenu } from './shell/RowMenu.jsx';
 import { useV4 } from '../controls.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import TeamDaysDialog from './TeamDays.jsx';
 
 const MIN = 60000;
 const HOUR = 60 * MIN;
@@ -1471,7 +1472,7 @@ function ShiftsFour(props) {
             <small> h</small>
           </b>
         </div>
-        <div className="s4-tile" role="listitem" title="School days in a row with a shift (days without school don’t break it), and weeks in a row">
+        <div className="s4-tile" role="listitem" title="School days in a row with a shift, and weeks in a row (days and weeks without school don’t break them)">
           <span>Streak</span>
           <b>
             {streak.daily}
@@ -1664,6 +1665,8 @@ function ShiftsFour(props) {
               { label: 'Lab check-in', icon: 'check', run: () => setDialog('checkin') },
               { label: 'Lab location', icon: 'pin', run: () => setDialog('labspot') },
               { label: goal ? `Season goal · ${goal} h` : 'Season goal', icon: 'target', run: () => setDialog('goal') },
+              // Days the team meets on a day off, or doesn't on a school day (4.0).
+              ...(four ? [{ label: 'Team days', icon: 'milestones', run: () => setDialog('teamdays') }] : []),
               ...exportsMenu,
             ]}
           />
@@ -1724,6 +1727,8 @@ export default function ShiftsView({
   myShift = null,
   // Notifications about your shifts on (profile notify.shifts isn't 'none').
   shiftNotes = true,
+  // Team management's meet and off days (settings/team.teamDays, 4.0).
+  teamDays = null,
 }) {
   const now = useNow(30000);
   const isManager = actor.admin;
@@ -1896,6 +1901,9 @@ export default function ShiftsView({
           }}
         />
       )}
+      {dialog === 'teamdays' && four && isManager && (
+        <TeamDaysDialog teamDays={teamDays} today={teamDay(Date.now())} actor={actor} onClose={() => setDialog(null)} onSave={(td) => api.saveSettings({ teamDays: td })} />
+      )}
       {dialog === 'goal' && (
         <GoalDialog
           goal={goal}
@@ -1994,7 +2002,7 @@ export default function ShiftsView({
             {goal ? <small> of {goal}</small> : null}
           </b>
         </div>
-        <div className="stat" title="School days in a row with a shift (days without school don’t break it), and weeks in a row">
+        <div className="stat" title="School days in a row with a shift, and weeks in a row (days and weeks without school don’t break them)">
           <span>Your streaks</span>
           <b>
             {streak.daily}

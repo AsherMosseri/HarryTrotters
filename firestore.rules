@@ -95,11 +95,19 @@ service cloud.firestore {
           && d.get('question', '') is string && d.get('question', '').size() <= 300
           && d.get('people', []) is list && d.get('people', []).size() <= 100;
       }
+      // settings/team.teamDays (4.0's Team days, functions/shared/school.js): days the
+      // team meets on a day off and school days it doesn't, team management only.
+      function validTeamDays(t) {
+        return t is map && t.keys().hasOnly(['meet', 'off', 'by', 'at'])
+          && t.get('meet', []) is list && t.get('meet', []).size() <= 120
+          && t.get('off', []) is list && t.get('off', []).size() <= 120;
+      }
       allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
       // (the Parts Empire board, through the empireBoard function), settings/names and settings/wrapped are written by the server only.
       allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers', 'wrapped'])
-        && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)));
+        && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)))
+        && (id != 'team' || !('teamDays' in request.resource.data) || validTeamDays(request.resource.data.teamDays));
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])

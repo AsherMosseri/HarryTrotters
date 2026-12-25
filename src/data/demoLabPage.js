@@ -5,8 +5,7 @@
 import { personId } from './diff.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
 import { teamDay } from '../../functions/shared/coins.js';
-import { addDay } from '../../functions/shared/streaks.js';
-import { LAB_CONV, LAB_LOG_START, MIN_SHIFT, MISSING_DAYS, entryMsgId, isDay, logLink, nudgeLine, validLogId } from '../../functions/shared/labPage.js';
+import { LAB_CONV, LAB_LOG_START, MIN_SHIFT, entryMsgId, isDay, logLink, missingFrom, nudgeLine, validLogId } from '../../functions/shared/labPage.js';
 import { SOON } from '../../functions/shared/v4.js';
 
 const H = 3600000;
@@ -221,7 +220,7 @@ export function demoLabPage({ get, commit, uid, v4For, listen }) {
         if (!isDay(day) || !person) return note('Who, and which day?');
         const now = Date.now();
         const today = teamDay(now);
-        if (day > today || day < addDay(today, -(MISSING_DAYS - 1))) return note('Too long ago.', 'Nudges are for the last two weeks.');
+        if (day > today || day < missingFrom(today)) return note('Too long ago.', 'Nudges are for the last two school weeks.');
         if (person === me) return note('That’s you.', 'Log it from the top of the Lab log.');
         const logId = `${day}_${personId(person)}`;
         if ((state.labLogs || []).some((l) => l.id === logId)) return note('Already logged.', 'They logged that day.');

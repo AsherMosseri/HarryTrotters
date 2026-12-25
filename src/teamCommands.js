@@ -1,6 +1,8 @@
 // What the team slash commands (/task, /overdue, /match…) read out of what you
 // typed, and the numbers they show. No React or Firebase in here.
 
+import { isOverdue } from '../functions/shared/school.js';
+
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const SHORT = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -71,11 +73,12 @@ export function parseTask(text, roster, me, now = Date.now()) {
   return { title: words.join(' ').replace(/\s+/g, ' ').trim().slice(0, 140), assignees: [...new Set(assignees)], dueDate, priority };
 }
 
-// Open tasks past their due date, latest first.
+// Open tasks past their due date, latest first. Nothing turns overdue over a
+// weekend, a day off or a break (shared/school.js isOverdue).
 export function overdueTasks(tasks, now = Date.now()) {
   const today = todayISO(now);
   return (tasks || [])
-    .filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < today)
+    .filter((t) => t.status !== 'done' && isOverdue(t.dueDate, today))
     .map((t) => ({ id: t.id, title: t.title || 'Untitled', late: daysBetween(t.dueDate, today), who: t.assignees || [] }))
     .sort((a, b) => b.late - a.late);
 }

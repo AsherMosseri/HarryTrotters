@@ -21,6 +21,7 @@ import Readiness from './Readiness.jsx';
 import { FoldRow, Tile, TodayRow } from './TodayRow.jsx';
 import { CaughtUp, PetFace } from './CaughtUp.jsx';
 import * as F from '../../../functions/shared/today.js';
+import { isOverdue } from '../../../functions/shared/school.js';
 import { seasonYear } from '../../../functions/shared/winter.js';
 import { useWinter } from '../../winter.js';
 import SeasonScene, { sceneVars } from '../winter/Scenes.jsx';
@@ -42,12 +43,14 @@ const first = (name = '') => String(name).split(' ')[0];
 const moodWord = (st) => (st.needs?.length ? st.needs.slice(0, 2).join(' and ').replace(/^./, (c) => c.toUpperCase()) : st.mood === 'happy' ? 'Happy' : st.mood === 'ok' ? 'Doing OK' : 'Sad');
 
 function TaskCard({ task, overdue, dueToday, today, onOpen }) {
-  const late = task.dueDate < today;
+  // Past its day but not overdue yet: school's out (shared/school.js isOverdue).
+  const late = isOverdue(task.dueDate, today);
+  const past = !late && task.dueDate < today;
   const others = overdue + dueToday - 1;
   return (
-    <section className={`nn-card t4-task${late ? ' late' : ''}`} aria-label={late ? 'Overdue task' : 'Task due today'}>
+    <section className={`nn-card t4-task${late ? ' late' : ''}`} aria-label={late ? 'Overdue task' : past ? 'Task due' : 'Task due today'}>
       <p className="nn-kicker">
-        {late ? 'Overdue' : 'Due today'}
+        {late ? 'Overdue' : past ? `Due ${F.shortDay(task.dueDate)}` : 'Due today'}
         {others > 0 ? ` · ${others} more in Your tasks` : ''}
       </p>
       <ul className="tk-list">

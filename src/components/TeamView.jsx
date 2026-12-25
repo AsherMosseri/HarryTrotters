@@ -21,6 +21,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { lastLabText } from '../../functions/shared/activity.js';
 import { OWNER } from '../../functions/shared/team.js';
+import { isOverdue } from '../../functions/shared/school.js';
 
 // Team Management sits under the team name with the subteams below it;
 // Secretary is a support role that hangs off to the side of Team Management.
@@ -391,7 +392,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
         subteams: role.subteams || [],
         responsibilities: role.responsibilities || [],
         open: mine.length,
-        overdue: mine.filter((t) => t.dueDate && t.dueDate < today).length,
+        overdue: mine.filter((t) => isOverdue(t.dueDate, today)).length,
       };
     });
   }, [roster, roles, tasks, today]);
