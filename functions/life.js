@@ -76,7 +76,10 @@ export function lifeFunctions({ db, renamer }) {
   // One person's card for a week, from the database.
   async function bingoFor(name, rename, week, now) {
     // Short weeks ask for fewer days on the day squares (shared/bingo.js).
-    await loadTeamDays(db);
+    // Without team days read, a card could pay by another calendar: "try
+    // again" (the app asks again; the nightly sweep logs it and tries the
+    // next night, and last week's card still pays through Tuesday).
+    if (!(await loadTeamDays(db))) throw new HttpsError('unavailable', 'Bingo is catching up. Try again in a minute.');
     const from = Date.parse(`${addDay(week, -1)}T00:00:00Z`); // a day early: covers New York's offset
     const to = Date.parse(`${addDay(week, 8)}T00:00:00Z`);
     const aliases = rename.aliases(name).slice(0, 30);
@@ -388,8 +391,10 @@ export function lifeFunctions({ db, renamer }) {
       .map((e) => ({ start: e.before.start, end: e.before.end ?? e.before.start, person: name }));
     const shifts = [...snap.docs.map((d) => ({ ...d.data(), person: name })), ...deleted];
     // Days and weeks off never break a streak (shared/streaks.js); team
-    // management's meet days can add to one.
-    await loadTeamDays(db);
+    // management's meet days can add to one. Without team days read, the
+    // run's start (and its milestone's one-time key) could differ: skip, and
+    // the next shift that ends checks again and pays then.
+    if (!(await loadTeamDays(db))) return logger.warn('streak milestones skipped: no team days yet', name);
     for (const a of streakAwards(name, shifts, now)) await awardWhole(name, a, 'streak', rename, now);
   });
 

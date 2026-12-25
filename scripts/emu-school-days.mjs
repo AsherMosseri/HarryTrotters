@@ -97,6 +97,49 @@ const setTeam = async (teamDays) => {
   await clearCollection('shifts');
 }
 
+// ---------- a failed settings/team read never pays with another calendar ----------
+// Kai's run starts on a Saturday team management made a meet day. If the
+// server can't read team days it must not pay that run under the school
+// calendar's start (another key): with no good copy yet it pays nothing
+// (the next shift end pays), and with one it keeps using that.
+{
+  const KAI = 'Kai Moss';
+  const down = new Proxy(db, {
+    get(t, k) {
+      if (k === 'doc') return (path) => (path === 'settings/team' ? { get: async () => Promise.reject(new Error('settings are down')) } : t.doc(path));
+      const v = t[k];
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  await setTeam({ meet: ['2026-10-10'], off: [] });
+  forgetTeamDays(true);
+  const days = ['2026-10-10', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16'];
+  for (const d of days) await db.collection('shifts').doc(`kai-${d}`).set({ person: KAI, start: at(d, 15), end: at(d, 17) });
+  lifeClock.now = () => at('2026-10-16', 18);
+  const last = { person: KAI, start: at('2026-10-16', 15), end: at('2026-10-16', 17) };
+  const event = { data: { before: { data: () => ({ ...last, end: null }) }, after: { data: () => last } } };
+  const kaiKeys = async () => (await db.collection('awardKeys').get()).docs.map((d) => d.id).filter((id) => id.includes('kai-moss')).sort();
+  await lifeFunctions({ db: down, renamer }).onShiftEnded.run(event);
+  eq(await kaiKeys(), [], 'team days unreadable and never read: no streak coins this time');
+  await db.doc('members/u-kai').set({ name: KAI, via: 'password' });
+  let r;
+  try {
+    r = await lifeFunctions({ db: down, renamer }).claimBingo.run({ auth: { uid: 'u-kai' }, data: {} });
+  } catch (e) {
+    r = { threw: e.code };
+  }
+  eq(r?.threw, 'unavailable', 'bingo answers "try again" instead of paying with another calendar');
+  await lifeFunctions({ db, renamer }).onShiftEnded.run(event);
+  eq(await kaiKeys(), ['streak-daily-5-kai-moss-2026-10-10'], 'read fine: the 5-day milestone pays, keyed from the meet Saturday');
+  forgetTeamDays();
+  await lifeFunctions({ db: down, renamer }).onShiftEnded.run(event);
+  eq(await kaiKeys(), ['streak-daily-5-kai-moss-2026-10-10'], 'unreadable again: the last good copy is used, no second key (no -10-12)');
+  r = await lifeFunctions({ db: down, renamer }).claimBingo.run({ auth: { uid: 'u-kai' }, data: {} }).catch((e) => ({ threw: e.code }));
+  eq(!!r?.squares, true, 'and bingo answers from the last good copy');
+  await setTeam(null);
+  await clearCollection('shifts');
+}
+
 // ---------- the Sunday recap over breaks ----------
 {
   const life = lifeFunctions({ db, renamer });
