@@ -87,7 +87,7 @@ export function installStatusBand() {
     if (!pinned) {
       // A first visit: the strip and the browser's top come along with the theme.
       if (solid && band && !homeScreen) band.style.backgroundColor = `rgb(${solid.join(', ')})`;
-      if (solid) meta?.setAttribute('content', `rgb(${solid.join(', ')})`);
+      if (solid && !homeScreen) meta?.setAttribute('content', `rgb(${solid.join(', ')})`);
       return;
     }
     const p = rgb(pinned);

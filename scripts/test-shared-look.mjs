@@ -35,7 +35,7 @@ check(!!key && band.includes(`\`${key}:\${`), `index.html and statusBand.js read
 check(key !== 'status-band', 'the strip colors saved before (the gray) are not read again');
 // A first visit (nothing saved): the color before the theme loads isn't pinned
 // on the header, and the strip follows the theme where that's safe.
-check(/if \(saved\) root\.style\.setProperty\('--band'/.test(html) && /else band\.setAttribute\('data-first', ''\)/.test(html), 'a first visit pins nothing on the header (its color is from before the theme)');
+check(/if \(saved \|\| home\) root\.style\.setProperty\('--band'/.test(html) && /if \(!saved\) band\.setAttribute\('data-first', ''\)/.test(html), 'a first visit pins nothing on the header (its color is from before the theme), except a first Home Screen launch, which matches the strip');
 check(/const first = !!band\?\.hasAttribute\('data-first'\)/.test(band) && /!homeScreen\) band\.style\.backgroundColor/.test(band), 'a first visit: the strip follows the theme, except in a Home Screen app');
 check(/meta\?\.setAttribute\('content'/.test(band), 'the theme-color tag follows the header when the theme settles or light/dark changes');
 

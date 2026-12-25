@@ -1253,6 +1253,9 @@ function EarlierPicks({ base, now, onPick, label = 'Started at' }) {
 function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, onNotGoing, onMoveStart, onStayLater }) {
   const [editing, setEditing] = useState(false);
   const [earlier, setEarlier] = useState(false);
+  // A cancel the rules refused (a device clock running slow): the card offers
+  // End for that shift instead, as the refusal's toast says.
+  const [refusedId, setRefusedId] = useState(null);
   const four = useV4();
   // The page's clock ticks every 30 seconds: close to a change (Cancel shift
   // turning back into End, Not going after all going away) this card checks
@@ -1299,7 +1302,10 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
     );
   const lab = labCheck ? <LabBit {...labCheck} /> : null;
   // A shift you started by hand, tapped by mistake: Cancel shift for 2 minutes.
-  const canCancel = !mine.auto && !!onCancel && now - mine.start < CANCEL_END;
+  const canCancel = !mine.auto && !!onCancel && now - mine.start < CANCEL_END && refusedId !== mine.id;
+  const cancel = async () => {
+    if ((await onCancel()) === false) setRefusedId(mine.id);
+  };
   const notGoing = mine.auto && four && !!onNotGoing && now - mine.start < CANCEL_WITHIN;
   return (
     <section className={`s4-card on${mine.auto ? ' auto' : ''}`} aria-label="Your shift">
@@ -1315,7 +1321,7 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
           )}
         </b>
         {canCancel ? (
-          <button type="button" ref={mainBtn} className="btn s4-end s4-cancel" data-tour="shift-btn" onClick={onCancel}>
+          <button type="button" ref={mainBtn} className="btn s4-end s4-cancel" data-tour="shift-btn" onClick={cancel}>
             Cancel shift
           </button>
         ) : (

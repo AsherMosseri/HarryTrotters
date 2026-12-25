@@ -85,8 +85,12 @@
           // the theme's top, so the header isn't held to it; it takes the
           // page's own top as the theme lands, and statusBand.js brings the
           // strip along where that's safe (data-first).
-          if (saved) root.style.setProperty('--band', band.style.backgroundColor);
-          else band.setAttribute('data-first', '');
+          // A first launch from the Home Screen is the exception: the strip
+          // can't change there, so the header keeps the strip's color too for
+          // that one launch (no seam), and the next launch has the saved one.
+          var home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+          if (saved || home) root.style.setProperty('--band', band.style.backgroundColor);
+          if (!saved) band.setAttribute('data-first', '');
         } catch (e) {}
       })();
     </script>
