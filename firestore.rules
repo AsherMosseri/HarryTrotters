@@ -95,35 +95,21 @@ service cloud.firestore {
           && d.get('question', '') is string && d.get('question', '').size() <= 300
           && d.get('people', []) is list && d.get('people', []).size() <= 100;
       }
-      // settings/team.teamDays (4.0's Team days, functions/shared/school.js): days the
-      // team meets on a day off and school days it doesn't, team management only.
-      // A day already past can't be added or taken out: streaks (and the
-      // milestone coins they paid) were counted by the days as they were.
-      // One day changes per save, from yesterday on (request.time is UTC;
-      // New York's today is never more than a day behind it).
-      function dayOf(t) {
-        return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+      // teamDays (4.0): one day a save, none before UTC yesterday (streaks used them).
+      function oneDay(a, b) {
+        let c = a.removeAll(b).concat(b.removeAll(a));
+        let y = request.time - duration.value(1, 'd');
+        return c.size() == 0 || (c.size() == 1 && int(c[0].replace('-', '')) >= y.year() * 10000 + y.month() * 100 + y.day());
       }
-      function fromNowOn(now, before) {
-        let added = now.removeAll(before);
-        let gone = before.removeAll(now);
-        let since = dayOf(request.time - duration.value(1, 'd'));
-        return added.size() <= 1 && gone.size() <= 1
-          && (added.size() == 0 || added[0] >= since) && (gone.size() == 0 || gone[0] >= since);
-      }
-      function validTeamDays(t) {
-        let before = resource == null ? {} : resource.data.get('teamDays', {});
-        return t is map && t.keys().hasOnly(['meet', 'off', 'by', 'at'])
-          && t.get('meet', []) is list && t.get('meet', []).size() <= 120
-          && t.get('off', []) is list && t.get('off', []).size() <= 120
-          && fromNowOn(t.get('meet', []), before.get('meet', [])) && fromNowOn(t.get('off', []), before.get('off', []));
+      function daysOk(t, b) {
+        return t.keys().hasOnly(['meet', 'off', 'by', 'at']) && oneDay(t.get('meet', []), b.get('meet', [])) && oneDay(t.get('off', []), b.get('off', []));
       }
       allow read: if isMember();
       // settings/coinSeason (the coin reset), settings/usage, settings/partsEmpire
       // (the Parts Empire board, through the empireBoard function), settings/names and settings/wrapped are written by the server only.
       allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers', 'wrapped'])
         && (id != 'team' || request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0)))
-        && (id != 'team' || !('teamDays' in request.resource.data) || validTeamDays(request.resource.data.teamDays));
+        && (id != 'team' || daysOk(request.resource.data.get('teamDays', {}), resource == null ? {} : resource.data.get('teamDays', {})));
       // settings/wishlist: the wishlist's categories, team management only.
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
