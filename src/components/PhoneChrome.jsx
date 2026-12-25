@@ -129,20 +129,34 @@ export function Sheet({ title, onClose, children, className = '' }) {
   );
 }
 
-export function BottomNav({ views, view, setView, badges = {}, onMore, moreOn }) {
+// live: tabs with something running for you, marked with a green dot (your
+// shift on Shifts: in 4.0 the top bar has no clock, so this is how a running
+// shift shows from any page). { shifts: true }
+const LIVE_LABELS = { shifts: 'you’re on shift' };
+const LiveDot = ({ className }) => <span className={`shift-live ${className}`} aria-hidden="true" />;
+
+export function BottomNav({ views, view, setView, badges = {}, live = {}, onMore, moreOn }) {
   // Your first four tabs (Edit tabs sets the order); the rest are under More.
   // Five or fewer all fit, so there's no More then.
   const main = views.length <= PHONE_MAIN_COUNT + 1 ? views : views.slice(0, PHONE_MAIN_COUNT);
   const inMore = !main.some(([id]) => id === view);
   // Unread chat under More still shows: a count on More itself.
   const moreBadge = views.filter((v) => !main.includes(v)).reduce((n, [id]) => n + (badges[id] || 0), 0);
+  // A running shift with Shifts under More: the dot is on More.
+  const moreLive = views.some((v) => !main.includes(v) && live?.[v[0]]);
   return (
     <nav className="bottom-nav" aria-label="Tabs">
       {main.map(([id, label]) => (
-        <button key={id} className={view === id ? 'on' : ''} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
+        <button
+          key={id}
+          className={view === id ? 'on' : ''}
+          aria-current={view === id ? 'page' : undefined}
+          aria-label={live?.[id] ? `${tabLabel(id, label)}, ${LIVE_LABELS[id] || 'running'}` : undefined}
+          onClick={() => setView(id)}
+        >
           <span className="bn-icon" aria-hidden="true">
             <Icon name={TAB_ICONS[id]} size={24} />
-            {badges[id] ? <span className="bn-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : null}
+            {badges[id] ? <span className="bn-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : live?.[id] ? <LiveDot className="bn-live" /> : null}
           </span>
           <span className="bn-label">{tabLabel(id, label)}</span>
         </button>
@@ -151,7 +165,7 @@ export function BottomNav({ views, view, setView, badges = {}, onMore, moreOn })
         <button className={inMore || moreOn ? 'on' : ''} onClick={onMore}>
           <span className="bn-icon" aria-hidden="true">
             <Icon name="more" size={24} />
-            {moreBadge ? <span className="bn-badge">{moreBadge > 99 ? '99+' : moreBadge}</span> : null}
+            {moreBadge ? <span className="bn-badge">{moreBadge > 99 ? '99+' : moreBadge}</span> : moreLive ? <LiveDot className="bn-live" /> : null}
           </span>
           <span className="bn-label">More</span>
         </button>
@@ -162,8 +176,8 @@ export function BottomNav({ views, view, setView, badges = {}, onMore, moreOn })
 
 // extra (4.0): tiles for things that aren't tabs, at the start of Fun
 // ([{ id, label, icon, color, onOpen }], like Season Wrapped while it's open).
-export function MoreSheet({ views, view, setView, badges = {}, onClose, four = false, onEditTabs, extra = [] }) {
-  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} onClose={onClose} onEditTabs={onEditTabs} extra={extra} />;
+export function MoreSheet({ views, view, setView, badges = {}, live = {}, onClose, four = false, onEditTabs, extra = [] }) {
+  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} live={live} onClose={onClose} onEditTabs={onEditTabs} extra={extra} />;
   return (
     <Sheet title="More" onClose={onClose}>
       <div className="more-list">
@@ -178,6 +192,7 @@ export function MoreSheet({ views, view, setView, badges = {}, onClose, four = f
           >
             <Icon name={TAB_ICONS[id]} size={22} />
             <span className="grow">{tabLabel(id, label)}</span>
+            {live?.[id] && <LiveDot className="more-live" />}
             {badges[id] ? <span className="more-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : null}
             <Icon name="chevron" size={16} className="more-chev" />
           </button>
@@ -209,7 +224,7 @@ export const moreGroups = (ids) => {
   return MORE_GROUPS.map(([key, title, list]) => [key, title, ids.filter((id) => (key === 'fun' ? list.includes(id) || !known.has(id) : list.includes(id)))]).filter((g) => g[2].length);
 };
 
-function MoreGrid({ views, view, setView, badges, onClose, onEditTabs, extra = [] }) {
+function MoreGrid({ views, view, setView, badges, live = {}, onClose, onEditTabs, extra = [] }) {
   const rest = views.slice(PHONE_MAIN_COUNT);
   const label = Object.fromEntries(rest.map(([id, l]) => [id, tabLabel(id, l)]));
   const groups = moreGroups(rest.map(([id]) => id));
@@ -243,6 +258,7 @@ function MoreGrid({ views, view, setView, badges, onClose, onEditTabs, extra = [
                 type="button"
                 className={`more4-tile${view === id ? ' on' : ''}`}
                 aria-current={view === id ? 'page' : undefined}
+                aria-label={live?.[id] ? `${label[id]}, ${LIVE_LABELS[id] || 'running'}` : undefined}
                 onClick={() => {
                   setView(id);
                   onClose();
@@ -250,7 +266,7 @@ function MoreGrid({ views, view, setView, badges, onClose, onEditTabs, extra = [
               >
                 <span className="more4-icon" style={{ background: TILE_COLORS[id] || '#475569' }}>
                   <Icon name={TAB_ICONS[id] || 'more'} size={24} />
-                  {badges[id] ? <span className="more4-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : null}
+                  {badges[id] ? <span className="more4-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : live?.[id] ? <LiveDot className="more4-live" /> : null}
                 </span>
                 <span className="more4-label">{label[id]}</span>
               </button>

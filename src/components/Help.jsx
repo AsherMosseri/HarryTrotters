@@ -93,8 +93,9 @@ const SECTIONS = [
   [
     'Shifts',
     [
-      'Tap the clock next to the bell to clock in. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.',
-      'Tapped it by mistake? Tap Undo, or Cancel shift in the first 15 minutes.',
+      'Clock in with Start shift at the top of the Shifts tab (Started earlier? picks when). While you’re on shift, the Shifts tab has a green dot, and its card shows your time with End; tap the pencil to fix your start time (−15 min, −30 min, −1 h, or pick a time).',
+      'Tapped it by mistake? Tap Undo, or in the first 2 minutes End reads Cancel shift: one tap takes the shift back, with no log and no hours.',
+      'An auto shift (from the lab check-in) shows when it ends, with Stay later (+10 or +20 min), and Not going after all in its first 15 minutes.',
       'Shifts tab: who’s at the lab now, the schedule (tap I’m in or Can’t), everyone’s hours, and the log of past shifts.',
       'You get a reminder after 4 hours on shift and an hour before a shift you said you’d come to. A shift left running past midnight ends at the last time you used the app (marked auto-ended).',
       'Edit your own past shifts: delete one, or make it shorter, and it saves right away. Making one longer, or adding a shift you forgot to clock, goes to team management to approve first (it shows “waiting for approval” until then). Every change is written down.',
@@ -479,6 +480,7 @@ const V4_LINES = [
   /^Tournaments: team management can start one/,
   /^Shifts: a Yes on the lab check-in starts/,
   /^Lab location \(Shifts tab\)/,
+  /^An auto shift \(from the lab check-in\) shows when it ends/,
   /^Match timer:/,
   /^Map the auto:/,
   /^Pit scouting: the Pit tab/,
@@ -499,6 +501,9 @@ const V4_LINES = [
   /^Winter looks \(December/,
 ];
 const BEFORE_V4 = [
+  // 4.0 moved your shift from the clock in the top bar to the Shifts tab's card.
+  [/^Clock in with Start shift at the top of the Shifts tab/, 'Tap the clock next to the bell to clock in. It shows a timer while you’re on shift; tap it to say what you’re working on, fix your start time (−15 min, −30 min, −1 h, or pick a time), or End shift now.'],
+  [/^Tapped it by mistake\? Tap Undo, or in the first 2 minutes/, 'Tapped it by mistake? Tap Undo, or Cancel shift in the first 15 minutes.'],
   [/^Scout a match, by phase:/, 'Scout a match: pick the match and the team, tap 1 to 5 for Auto, TeleOp, Endgame, Reliability and Drive / defense, tap any tags that fit and add one line. Save and next clears the form and keeps the match. It saves even with bad Wi-Fi and reaches the server when you’re back online. You can fix or delete your own notes in a team’s page.'],
   [/^A team’s page starts with about how many points/, 'A team’s page shows our averages, the tags that come up most, every note with who wrote it, and a team notes box for everyone.'],
   [/^Tap Aa \(＋ → Text formatting\)/, 'Tap Aa for text styles: bold, italic, bold italic, underline, strikethrough, big/medium/small headings, small gray text, quotes, lists, code, and ||spoilers|| (hidden until tapped). You can also type them: **bold**, *italic*, ***bold italic***, __underline__, ~~strike~~, # Big, ## Medium, ### Small, -# small text, > quote.'],

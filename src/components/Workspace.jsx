@@ -278,7 +278,7 @@ function ThemeMenu({
   }, [onClose]);
   return (
     <div className={`theme-menu${inline ? ' inline' : ''}`} role="dialog" aria-label="Theme">
-      <div className="segmented">
+      <div className="segmented seg-tabs">
         {[
           ['light', 'Light'],
           ['dark', 'Dark'],
@@ -299,7 +299,7 @@ function ThemeMenu({
           </div>
           {season.look && (
             <div className="season-level">
-              <div className="segmented" role="radiogroup" aria-label="Decoration">
+              <div className="segmented seg-tabs" role="radiogroup" aria-label="Decoration">
                 {LEVELS.map((lv) => (
                   <button key={lv.id} role="radio" aria-checked={season.level === lv.id} className={season.level === lv.id ? 'active' : ''} onClick={() => season.pickLevel(lv.id)}>
                     {lv.label}
@@ -1190,6 +1190,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const liveShifts = useRef(shifts);
   liveShifts.current = shifts;
   const [shiftPlans, setShiftPlans] = useState([]);
+  // Without 4.0: the top bar's shift pop-up is open.
   const [shiftPanel, setShiftPanel] = useState(false);
   // The coin pill waits until everything the balance is counted from has
   // arrived once, so it never shows a 0 and then jumps.
@@ -2586,11 +2587,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (shownConv) out.push(`chat:${shownConv.key}`);
     if (view === 'board' || view === 'table') out.push('view:board');
     if (showRequests) out.push(...requests.map((r) => `requests:${r.id}`));
-    if (view === 'shifts') out.push('view:shifts');
+    // 4.0: the Shifts tab has your shift's card ("Still at the lab?" and "Tap to check in" are answered there).
+    if (view === 'shifts') out.push('view:shifts', ...(four ? ['shift:end', 'shift:check'] : []));
     if (view === 'wishlist') out.push(...wishes.map((w) => `wish:${w.id}`));
     if (shiftPanel) out.push('shift:end', 'shift:check');
     return out;
-  }, [pageVisible, openId, view, shownConv, showRequests, requests, shiftPanel, wishes]);
+  }, [pageVisible, openId, view, shownConv, showRequests, requests, shiftPanel, wishes, four]);
   useEffect(() => {
     if (!seenTarget.length) return;
     const ids = inbox.filter((n) => !n.read && seenTarget.includes(n.open)).map((n) => n.id);
@@ -2865,15 +2867,74 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const startMyShift = useCallback(
     // at: when it started (4.0's "Started earlier?" on Shifts), else now.
     async (extra = {}, at = Date.now()) => {
-      if (liveMyShift.current) return setShiftPanel(true);
+      // Already on one: 4.0, your shift's card on the Shifts tab; without
+      // 4.0, the top bar's pop-up.
+      if (liveMyShift.current) return four ? setView('shifts') : setShiftPanel(true);
       await api.startShifts([actor.name], at, extra);
       setToast({
         text: 'Shift started',
         action: { label: 'Undo', run: () => liveMyShift.current && api.deleteShift(liveMyShift.current.id) },
       });
     },
-    [api, actor.name],
+    [api, actor.name, setView, four],
   );
+  // 4.0: your shift's End, Cancel shift and Not going after all live on the
+  // Shifts tab's card (the clock in the top bar and its pop-up are gone).
+  // Without 4.0 the top bar's pop-up has them (shiftButton below).
+  // End asks for the lab log first (it ends the shift when saved), unless the
+  // lab log is switched off. Returns false when it ended the shift right away.
+  const endMyShift = () => {
+    const s = liveMyShift.current;
+    if (!s) return false;
+    if (controls.labLog === 'off') {
+      api.updateShift(s.id, { end: Date.now() });
+      return false;
+    }
+    setLabLog({ mode: 'end', day: dayOf(s.start), person: actor.name, shift: s });
+    return true;
+  };
+  // Cancel shift (its first 2 minutes on the card): deleted, as if it never
+  // started, the same call the top bar's pop-up made. No log, no hours.
+  // The rules allow it for 15 minutes by the server's clock: a device clock
+  // far behind can pass the card's check and still be refused. Then the shift
+  // stays (the store puts it back) and the toast says why, never "canceled".
+  const deleteMine = (s) =>
+    store.deleteShift(s.id).then(
+      () => true,
+      (e) => {
+        console.error(e);
+        setToast({
+          text:
+            e?.code === 'permission-denied'
+              ? 'Couldn’t cancel: the shift is past the 15 minutes it can be taken back (check this device’s clock). End it instead.'
+              : e?.message || 'Couldn’t cancel the shift. Try again.',
+        });
+        return false;
+      },
+    );
+  const cancelMyShift = async () => {
+    const s = liveMyShift.current;
+    if (!s) return false;
+    if (!(await deleteMine(s))) return false;
+    setToast({ text: 'Shift canceled' });
+    return true;
+  };
+  // An auto shift cancelled: the check-in answer for that time becomes No
+  // too (it's never started again either way: functions/autoshift.js).
+  const notGoingMyShift = async () => {
+    const s = liveMyShift.current;
+    if (!s) return false;
+    if (!(await deleteMine(s))) return false;
+    const c = checkins.find((x) => x.id === s.checkinId) || checkins.find((x) => x.date === s.day);
+    const was = c && answerOf(c, actor.name, rename);
+    if (c && was?.[s.auto] === true) {
+      const { at: _at, ...kept } = was;
+      // ok(): its own toast if the answer didn't save (the shift is gone either way).
+      if (!(await ok(store.answerCheckin(c.id, actor.name, { ...kept, [s.auto]: false })))) return true;
+      setToast({ text: 'Shift canceled. Your check-in answer is now No.' });
+    } else setToast({ text: 'Shift canceled' });
+    return true;
+  };
 
   // Casino reports (Disputes.jsx): only the owner (Asher, REQUESTS_TO) sees
   // every report and decides; everyone else, other team managers too, sees
@@ -3001,7 +3062,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           wantLabCheck.current = true;
           setLabWant((n) => n + 1);
         }
-        if (liveMyShift.current) setShiftPanel(true);
+        // Without 4.0: the top bar's pop-up when the shift is still running.
+        if (!liveLab.current.four && liveMyShift.current) setShiftPanel(true);
         else setView('shifts');
       }
     },
@@ -3044,7 +3106,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const setF = (patch) => setFilters({ ...EMPTY_FILTERS, ...filters, ...patch });
   const anyFilter = filters.q || filters.person || filters.subteam || filters.priority || filters.statuses.length || filters.hideDone || filters.dueBefore;
 
-  const shiftButton = (
+  // Without 4.0: the ⏱ in the top bar and its pop-up, as before. 4.0 has your
+  // shift's card on the Shifts tab instead (the top bar's clock is gone there).
+  const shiftButton = four ? null : (
     <ShiftButton
       shift={myShift}
       open={shiftPanel}
@@ -3467,7 +3531,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       subteamOf: (conv) => convs.channels.find((c) => c.id === conv)?.subteam || '',
       myShift: () => liveMyShift.current,
       startShift: () => startMyShift(),
-      endShift: () => setShiftPanel(true),
+      // Without 4.0: the top bar's pop-up ('panel': its End shift ends it).
+      endShift: () => (four ? endMyShift() : (setShiftPanel(true), 'panel')),
       // For the team commands (/hours, /streak, /milestone, /nextmatch, /roster…).
       shifts: namedShifts,
       milestones,
@@ -3912,6 +3977,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             </>
           }
           shiftRow={myShift && shiftButton}
+          live={myShift ? { shifts: true } : null}
           me={meChip}
           onLogo={() => controls.isOn('catParty') && setCat(true)}
           rail={sidebarRail || autoRail}
@@ -3927,7 +3993,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const phoneTab = tasksBoth && view === 'table' ? 'board' : four && view === 'milestones' && phoneTabs.some(([id]) => id === 'board' || id === 'table') ? phoneTabs.find(([id]) => id === 'board' || id === 'table')[0] : view;
   const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
-    <div className={`seg${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
+    <div className={`seg seg-fit${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
       {[
         ['board', 'Board'],
         ['table', 'Table'],
@@ -4007,7 +4073,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClick={() => (id === 'milestones' ? setView('milestones') : (setTasksTab(id), view === 'milestones' && openPage('tasks', id)))}
             >
               {label}
-              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" aria-label="(a suggestion)" />}
+              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
             </button>
           );
         })}
@@ -4023,6 +4089,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {!taskSearch && (tasksTab === 'board' ? filters.q || filterCount : listFilters.q || listFilterCount) ? <span className="tk-search-dot" aria-hidden="true" /> : null}
         </button>
       )}
+      {/* Milestones has no search: the same room, so the tab row keeps its width across tabs. */}
+      {view === 'milestones' && <span className="tk-search-btn tk-search-room" aria-hidden="true" />}
     </div>
   );
   // 4.0: the search field the tab row's search icon opens, with Filter inside it
@@ -4165,8 +4233,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           </button>
           {coinsOn && (
             <button className="me4-tile" onClick={go('coins', () => setCoinsOpen(true))}>
-              <span className="me4-ic" style={{ background: '#9a6b00' }}>
-                <Icon name="coin" size={20} />
+              <span className="me4-ic me4-ic-coin">
+                <Icon name="coin" size={26} />
               </span>
               <b>Jackson coins</b>
               <span className="me-coins">
@@ -4550,7 +4618,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onShowParts={showParts}
                     parts={parts}
                     onStartShift={startMyShift}
-                    onOpenShift={() => setShiftPanel(true)}
+                    onOpenShift={() => (four ? setView('shifts') : setShiftPanel(true))}
                     labCheck={labCheck}
                     onPerson={openPerson}
                     onEditProfile={() => setEditProfileFor(actor.name)}
@@ -4981,14 +5049,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     rename={rename}
                     onStartMine={startMyShift}
                     onOpenMine={() => setShiftPanel(true)}
-                    // 4.0's End on the shift card: the lab log first (it ends the shift when saved), like the header pill.
-                    onEndMine={
-                      !myShift
-                        ? null
-                        : controls.labLog === 'off'
-                          ? () => api.updateShift(myShift.id, { end: Date.now() })
-                          : () => setLabLog({ mode: 'end', day: dayOf(myShift.start), person: actor.name, shift: myShift })
-                    }
+                    // 4.0's shift card: End (the lab log first), Cancel shift in its
+                    // first 2 minutes, and an auto shift's Stay later and Not going after all.
+                    onEndMine={myShift ? endMyShift : null}
+                    onCancelMine={cancelMyShift}
+                    onNotGoingMine={notGoingMyShift}
                     onOpenTask={setOpenId}
                     checkins={upcomingCheckins}
                     inactive={inactive}
@@ -6001,6 +6066,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {phone && (
             <>
               {!chatConvFull && <BottomNav
+                live={myShift ? { shifts: true } : undefined}
                 views={phoneTabs}
                 view={phoneTab}
                 setView={(v) => {
@@ -6024,6 +6090,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   setView={openPhoneTab}
                   four={four}
                   badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
+                  live={myShift ? { shifts: true } : undefined}
                   extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', color: '#be185d', onOpen: wrapped.show }] : []}
                   onClose={closeSheet}
                   onEditTabs={() => {

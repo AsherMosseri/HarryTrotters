@@ -10,12 +10,11 @@ import { parseAmount } from '../../functions/shared/amount.js';
 import { coinsText } from '../../functions/shared/coinText.js';
 import { EXPIRES, REASON_MAX } from '../../functions/shared/coinRequests.js';
 import { coinStyled } from '../coinFormat.js';
-// The Ask button's amount follows Appearance, Coin numbers.
-const coinText = (n) => `${coinStyled(n)} 🪙`;
 import { REQUESTS_TO } from '../config.js';
 import { firstName, useEscape, isTouch } from '../util.js';
 import { useControls, useV4 } from '../controls.js';
 import { feedbackWords } from '../../functions/shared/feedback.js';
+import { Coin } from './Coin.jsx';
 
 // /request's forms (src/requestCommand.js decides which one opens). Each one
 // is the app's existing form for that kind of request, filled in with what
@@ -202,7 +201,16 @@ function CoinsForm({ ask, api, roster, actor, onClose }) {
             Cancel
           </button>
           <button className="btn primary" disabled={!ready}>
-            {busy ? 'Asking…' : whole ? `Ask for ${coinText(n)}` : 'Ask'}
+            {/* The amount follows Appearance, Coin numbers, with the gold J coin. */}
+            {busy ? (
+              'Asking…'
+            ) : whole ? (
+              <>
+                Ask for {coinStyled(n)} <Coin size={15} />
+              </>
+            ) : (
+              'Ask'
+            )}
           </button>
         </div>
       </form>

@@ -67,7 +67,7 @@
 .s2-who-ask { margin: 0; font-weight: 650; }
 .s2-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .s2-side { display: flex; flex-direction: column; gap: 8px; }
-.s2-side-l { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+.s2-side-l { font-size: 13.5px; font-weight: 750; }
 .s2-side.red .s2-side-l { color: #d93036; }
 .s2-side.blue .s2-side-l { color: #3358d4; }
 .s2-team-btn {

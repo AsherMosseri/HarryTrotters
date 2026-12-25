@@ -126,8 +126,14 @@ a { color: var(--accent); }
 .end { justify-content: flex-end; }
 
 /* ---------- buttons & inputs ---------- */
+/* One button style: the words and icon are always centered, whatever width a
+   page gives the button (flex: 1 in a row, full width on a phone, a minimum
+   width). Without justify-content a stretched button kept its words at the
+   left (Skip this week and Post now on the weekly recap, End on the Shifts
+   card), and each page had patched its own. A button fits its words unless a
+   page makes it fill its row. */
 .btn {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
   min-height: 38px; padding: 0 14px;
   border: 1px solid var(--border); border-radius: 10px;
   background: var(--surface); font-weight: 600; white-space: nowrap;
@@ -242,6 +248,7 @@ input:is([type='date'], [type='time'], [type='datetime-local'], [type='month']):
   max-width: 170px;
 }
 .chip {
+  justify-content: center; text-align: center;
   min-height: 38px; padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--surface); font-weight: 600; white-space: nowrap;
 }
@@ -740,9 +747,10 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-cat.on { background: var(--c); border-color: var(--c); color: #fff; }
 .wish-cat.on strong { opacity: 0.9; }
 .wish-cat-icon { font-size: 14px; line-height: 1; }
-.wish-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
-.wish-filters .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
-.wish-filters .segmented { flex: none; }
+.wish-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
+.wish-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wish-search-row .wish-search { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; margin: 0; }
+.wish-filters .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; flex: none; }
 .wish-filter-btn { white-space: nowrap; }
 /* Sort and filter: one sheet instead of a row of selects. */
 .dialog.wish-filter-sheet { width: min(440px, calc(100vw - 24px)); }
@@ -1779,14 +1787,6 @@ h3.md-h { font-size: 16.5px; }
 .request-reply { margin: 0; padding: 6px 10px; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 8px 8px 0; font-size: 14px; white-space: pre-wrap; }
 .request-reply-edit { display: flex; flex-direction: column; gap: 6px; }
 .request-reply-edit textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
-.request-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.vote-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 13px; color: var(--text); min-width: 44px; }
-.vote-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.vote-btn.down.on { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-color: var(--danger); color: var(--danger); }
-.request-status-select { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
-.request-empty { text-align: center; padding: 16px; }
-
-/* ---------- shifts ---------- */
 .shift-btn { font-size: 18px; }
 .shift-wrap { position: relative; }
 .shift-pill {
@@ -1795,9 +1795,9 @@ h3.md-h { font-size: 16.5px; }
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .shift-pill.active { box-shadow: inset 0 0 0 2px var(--st-done); }
-.shift-live { width: 8px; height: 8px; border-radius: 50%; background: var(--st-done); animation: shift-blink 2s ease-in-out infinite; }
-@keyframes shift-blink { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .shift-live { animation: none; } }
+.request-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.vote-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 13px; color: var(--text); min-width: 44px; }
+.vote-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .shift-pop {
   position: absolute; right: -8px; top: calc(100% + 6px); z-index: 40; width: min(340px, calc(100vw - 24px));
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
@@ -1805,6 +1805,14 @@ h3.md-h { font-size: 16.5px; }
 }
 .shift-pop-head { display: flex; flex-direction: column; }
 .shift-pop textarea { resize: vertical; min-height: 54px; font: inherit; }
+.vote-btn.down.on { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); border-color: var(--danger); color: var(--danger); }
+.request-status-select { font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
+.request-empty { text-align: center; padding: 16px; }
+
+/* ---------- shifts ---------- */
+.shift-live { width: 8px; height: 8px; border-radius: 50%; background: var(--st-done); animation: shift-blink 2s ease-in-out infinite; }
+@keyframes shift-blink { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .shift-live { animation: none; } }
 .shift-earlier { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .shift-time { width: auto; padding: 3px 8px; min-height: 30px; font-size: 13px; }
 .shift-time-field { display: inline-flex; align-items: center; gap: 6px; }
@@ -1891,6 +1899,8 @@ h3.md-h { font-size: 16.5px; }
 .labspot-switch input { margin-top: 4px; width: 18px; height: 18px; }
 @media (max-width: 420px) {
   .ci-time-row { grid-template-columns: 1fr 1fr; }
+  /* The page behind dims, like other pop-ups (a tap there closes it). */
+  .shift-pop { position: fixed; left: 8px; right: 8px; top: 58px; width: auto; box-shadow: var(--shadow-lg), 0 0 0 100vmax rgb(10 12 20 / 35%); }
   .ci-time-row > span.small { grid-column: 1 / -1; }
   .ci-time-row > span.muted { display: none; }
   .ci-time-row .input { max-width: none; }
@@ -1899,8 +1909,6 @@ h3.md-h { font-size: 16.5px; }
 @media (max-width: 760px) {
   .shift-grid { grid-template-columns: 1fr; }
   .shift-board li { grid-template-columns: 22px 24px minmax(0, 1fr) 52px 62px; padding-right: 8px; }
-  /* The page behind dims, like other pop-ups (a tap there closes it). */
-  .shift-pop { position: fixed; left: 8px; right: 8px; top: 58px; width: auto; box-shadow: var(--shadow-lg), 0 0 0 100vmax rgb(10 12 20 / 35%); }
 }
 
 /* ---------- parts tab with #parts chat ---------- */
@@ -2845,11 +2853,21 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 
 /* ---------- Jackson coins (Coins.jsx) ---------- */
 .jcoin {
-  display: inline-grid; place-items: center; flex: none; width: var(--jc); height: var(--jc); border-radius: 50%;
-  font-size: calc(var(--jc) * 0.58); font-weight: 900; line-height: 1; color: #7a4b00; font-family: Georgia, 'Times New Roman', serif;
+  --jc: 16px;
+  display: inline-block; position: relative; flex: none; width: var(--jc); height: var(--jc); border-radius: 50%;
+  font-weight: 900; line-height: 1; color: #7a4b00; font-family: Georgia, 'Times New Roman', serif;
   background: radial-gradient(circle at 32% 28%, #fff6c4, #ffd34d 38%, #e8a317 72%, #b97a06);
-  box-shadow: inset 0 0 0 calc(var(--jc) * 0.08) #c88a0c, 0 1px 2px rgb(0 0 0 / 25%); vertical-align: -0.18em; text-shadow: 0 1px 0 rgb(255 255 255 / 50%);
+  box-shadow: inset 0 0 0 calc(var(--jc) * 0.08) #c88a0c, 0 1px 2px rgb(0 0 0 / 25%); text-shadow: 0 1px 0 rgb(255 255 255 / 50%);
+  /* Next to words, the coin's middle sits at the middle of the capitals and
+     numbers (about 0.36em up, in the words' own size: the coin keeps the
+     font size around it, only its J is smaller), whatever the two sizes. A
+     15px coin by 20px numbers sat below the line when the J's own baseline
+     decided it. */
+  vertical-align: calc(0.36em - var(--jc) / 2);
 }
+/* The J itself (Coin.jsx): not text, so it isn't copied or read out. Out of
+   the flow, so the coin's bottom edge (not the J) lines it up. */
+.jcoin::before { content: 'J'; position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--jc) * 0.58); }
 .jcoins { display: inline-flex; align-items: center; gap: 0.3em; font-weight: 800; font-variant-numeric: tabular-nums; }
 .me-coins { margin-left: auto; font-size: 13px; }
 .me-list button:has(.me-coins) { display: flex; align-items: center; gap: 6px; }
@@ -2871,6 +2889,12 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .coins-tabs, .coins-range { display: flex; }
 .coins-tabs button, .coins-range button { flex: 1; }
 .coins-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
+/* Room for the scroll bar: phones, iPads and Macs draw it over the last few
+   pixels, which were the numbers (coins Stats and Everyone, the Commands
+   Casino table). The extra room on the right sits in the pop-up's own margin
+   (the negative margin), so the content doesn't move; stable keeps a classic
+   scroll bar from pushing it either. */
+.coins-body, .ads-body { scrollbar-gutter: stable; padding-right: 12px; margin-right: -10px; }
 .coins-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .coins-history li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
 .coins-history li:last-child { border-bottom: 0; }

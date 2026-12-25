@@ -238,7 +238,7 @@ html:root:root .arc .arc-play .cz-actions > .btn.primary { background: var(--arc
 .arc .arcm-booth .cz-ticket.closed { filter: none; opacity: 1; }
 .arc .arcm-booth .cz-ticket.closed .cz-big { color: var(--arc-muted); }
 .arcm-pot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-family: var(--mono); font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--arc-coin); }
-.arcm-pot .cz-coin-mark { width: 26px; height: 26px; }
+.arcm-pot .cz-coin-mark { --jc: 26px; }
 .arcm-pot-k { font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--arc-muted); }
 .arcm-booth-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--arc-muted); }
 .arcm-booth-facts > span { display: inline-flex; align-items: center; gap: 5px; }

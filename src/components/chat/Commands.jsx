@@ -22,6 +22,7 @@ import { daysBetween, todayISO } from '../../teamCommands.js';
 import { serverNow } from '../../serverTime.js';
 import { CoinNum } from '../CoinNum.jsx';
 import { isLive } from '../../../functions/shared/arcade.js';
+import { Coin } from '../Coin.jsx';
 
 // What slash commands look like in chat (commands.js does the work): the
 // Trotbot card on a command's message, and the notes only you can see.
@@ -244,7 +245,7 @@ function Body({ c, by, onPerson, fresh }) {
                 <b>{c.open ?? 0}</b> open
               </span>
               <span>
-                <CoinNum as="b" n={c.coins ?? 0} /> 🪙
+                <CoinNum as="b" n={c.coins ?? 0} /> <Coin size={14} />
               </span>
             </div>
             {c.onShift && <div className="small cmd-onshift">At the lab right now</div>}
@@ -295,7 +296,7 @@ function Body({ c, by, onPerson, fresh }) {
       return (
         <div className="cmd-flip">
           <span className={`cmd-coin ${c.side}`} aria-hidden="true">
-            🪙
+            <Coin size={36} />
           </span>
           <b>{c.side === 'edge' ? 'It landed on its EDGE. 1 in 1,000.' : c.side === 'heads' ? 'Heads' : 'Tails'}</b>
         </div>

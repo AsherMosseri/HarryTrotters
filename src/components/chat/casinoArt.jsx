@@ -4,23 +4,15 @@
 // CSS (shell.css, "Casino cards"): transform and opacity only, with fixed
 // keyframes, and only under Animations → Moving things.
 import { rouletteColor } from '../../../functions/shared/casino.js';
+import { Coin } from '../Coin.jsx';
 
-// The Jackson coin as a small drawing (no letters inside, so a result reads
-// "Got 9 back (+4)" to screen readers and in copied text).
-export function CoinMark({ size = 15, className = '' }) {
-  return (
-    <svg className={`cz-coin-mark ${className}`} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
-      <circle cx="10" cy="10" r="9.2" fill="#c88a0c" />
-      <circle cx="10" cy="10" r="7.6" fill="url(#cz-gold)" />
-      <path
-        d="M11.9 5.6v6.1c0 1.7-1.1 2.8-2.8 2.8-1.2 0-2.1-.6-2.5-1.6"
-        fill="none"
-        stroke="#7a4b00"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+// The Jackson coin after an amount: the app's one gold J coin (Coin.jsx), its J
+// drawn by CSS, so a result still reads "Got 9 back (+4)" to screen readers and
+// in copied text. It was its own drawing, whose gold came from page-wide SVG
+// gradients that only the casino put on the page, so on the Arcade page it
+// showed as a flat brown disc. Sized by CSS (.cz-coin-mark) unless size is given.
+export function CoinMark({ size = null, className = '' }) {
+  return <Coin size={size} className={`cz-coin-mark${className ? ` ${className}` : ''}`} />;
 }
 
 // Shared gradients and patterns, put on the page once (outside React, so

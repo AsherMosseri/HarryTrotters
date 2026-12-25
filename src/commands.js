@@ -630,8 +630,13 @@ export async function runCommand({ cmd, args }, ctx) {
       if (/^who\b/i.test(args)) return card({ who: true, people: ctx.onShift() });
       const mine = ctx.myShift();
       if (mine) {
-        ctx.endShift();
-        return { note: { title: 'Wrapping up your shift', body: 'Fill in what you worked on and tap End shift.' } };
+        // 4.0: the lab log opens to say what you did (it ends the shift when
+        // saved), or with the lab log off the shift just ends. Without 4.0:
+        // the top bar's shift pop-up opens ('panel').
+        const how = ctx.endShift();
+        if (how === 'panel') return { note: { title: 'Wrapping up your shift', body: 'Fill in what you worked on and tap End shift.' } };
+        const logging = how !== false;
+        return { note: { title: logging ? 'Wrapping up your shift' : 'Shift ended', body: logging ? 'Fill in what you worked on and tap Done.' : '' } };
       }
       await ctx.startShift();
       return card({ in: true, at: Date.now(), others: ctx.onShift().filter((p) => p.name !== me) });

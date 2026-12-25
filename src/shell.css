@@ -429,7 +429,13 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .phone-title { font-size: 28px; font-weight: 760; letter-spacing: -0.024em; margin: 0; }
 .phone-top .icon-btn { color: var(--text); }
 /* Tab bar: line icons; the current tab in the accent color, no pill. */
-.bottom-nav { border-top-color: var(--hairline); background: color-mix(in srgb, var(--surface) 94%, transparent); padding: 2px 4px max(4px, env(safe-area-inset-bottom)); }
+/* --nav-bg: the bar's color, also the snow on top of it (winter.css), so the two
+   are one piece. Under the labels: the home indicator's room, less the 10px
+   that sat empty below it (the indicator is a thin bar near the very bottom). */
+.bottom-nav {
+  --nav-bg: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-top-color: var(--hairline); background: var(--nav-bg); padding: 2px 4px max(6px, calc(env(safe-area-inset-bottom) - 10px));
+}
 .bottom-nav button { font-size: 11px; font-weight: 600; padding: 7px 0 3px; border-radius: 0; gap: 2px; }
 .bottom-nav button.on { background: transparent; color: var(--accent); }
 .bn-icon { display: grid; place-items: center; }
@@ -534,16 +540,16 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .dialog.appearance .theme-menu { display: flex; flex-direction: column; gap: 12px; }
 .sidebar:not(.rail) .sb-foot { display: flex; align-items: center; gap: 2px; }
 .sidebar:not(.rail) .sb-foot .me-wrap { flex: 1; min-width: 0; }
+.sb-shift-row { flex: none; padding: 8px 8px 0; }
+.sb-shift-row .shift-wrap { display: block; }
+.sb-shift-row .shift-pill { width: 100%; justify-content: flex-start; padding: 7px 12px; font-size: 14px; border-radius: 9px; }
+.sidebar .shift-pop { left: 0; right: auto; }
 
 /* Sidebar top: the team name gets the room; while you're on a shift, the
    timer is its own row under it. Pop-ups open toward the page, never off
    the left edge. */
 .sb-top { flex-wrap: wrap; }
 .sb-team { flex: 1 1 auto; }
-.sb-shift-row { flex: none; padding: 8px 8px 0; }
-.sb-shift-row .shift-wrap { display: block; }
-.sb-shift-row .shift-pill { width: 100%; justify-content: flex-start; padding: 7px 12px; font-size: 14px; border-radius: 9px; }
-.sidebar .shift-pop { left: 0; right: auto; }
 .sidebar .inbox-pop { left: auto; right: auto; }
 .sidebar .sb-top-tools .inbox-pop { left: -120px; }
 .sidebar.rail .shift-pop, .sidebar.rail .inbox-pop { left: 0; top: 0; transform: translateX(50px); }
@@ -841,7 +847,9 @@ a, .link-btn { color: var(--link); }
 .tt-line { height: 4px; width: 80%; border-radius: 2px; background: color-mix(in srgb, var(--text) 22%, transparent); }
 .tt-line.short { width: 50%; }
 .tt-btn { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 9px; border-radius: 3px; }
+/* Theme names in normal case; a long one ("Cotton candy · Edit") takes two lines. */
 .tt-label { font-size: 13px; font-weight: 600; padding: 0 2px; }
+.theme-tile .tt-label { line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .swatch.custom { display: grid; place-items: center; }
 .swatch.custom:not(.on) { background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #6366f1, #d946ef, #ef4444) !important; }
 .swatch.custom svg { color: #fff; filter: drop-shadow(0 0 1px rgb(0 0 0 / 70%)); }
@@ -1688,8 +1696,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .mf-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .mf-field { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .mf-field.small { flex: 0 1 120px; }
+/* Form labels in normal case (they were small caps): easier to read, and the
+   same as the app's other forms. */
 .mf-field > span, .mf-label {
-  font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted);
+  font-size: 13.5px; font-weight: 600; line-height: 1.3; color: var(--muted);
 }
 .mf-label { flex-basis: 100%; }
 .mf-field .input { height: 44px; font-size: 16px; }
@@ -3534,7 +3544,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .sc-step:active { background: var(--border); }
 .sc-team-in .input { height: 52px; font-size: 20px; font-weight: 700; }
 .sc-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.sc-chips-l { font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-right: 2px; }
+.sc-chips-l { font-size: 13.5px; font-weight: 600; color: var(--muted); margin-right: 2px; }
 .sc-chip {
   min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
   color: var(--text); font: inherit; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
@@ -4334,6 +4344,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
   font-size: 13px; font-weight: 650; line-height: 1; box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
 }
 .coin-pill:hover { background: var(--surface-2); }
+.phone-top:has(.shift-pill) .phone-title { font-size: 22px; }
 .coin-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .coin-pill .count-up { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .coin-slot {
@@ -4344,7 +4355,6 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .coin-slot .coin-pill { pointer-events: auto; margin-top: max(10px, calc(var(--sat) + 8px)); }
 .phone-top .coin-pill { height: 32px; padding: 0 9px 0 6px; gap: 5px; font-size: 12.5px; }
 /* Crowded bar (on a shift, or a small phone): the page title steps down so it isn't cut off. */
-.phone-top:has(.shift-pill) .phone-title { font-size: 22px; }
 /* "Request a pet": a quiet link under the pets, and its small dialog. */
 .pet-request-line { margin: 12px 0 0; }
 .pet-request-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -4538,7 +4548,7 @@ html.kb-open .report-note { min-height: 56px; }
 .cz-body > * { min-width: 0; }
 
 /* Coins and numbers. */
-.cz-coin-mark { flex: none; display: inline-block; vertical-align: -0.16em; margin-left: 0.2em; filter: drop-shadow(0 0.5px 0.5px rgb(0 0 0 / 30%)); }
+.cz-coin-mark { --jc: 15px; margin-left: 0.2em; }
 .cz-amt { display: inline-flex; align-items: center; white-space: nowrap; }
 :is(.cmd-money, .cmd-arcade) .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .cz-label { font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
@@ -4866,7 +4876,7 @@ html.kb-open .report-note { min-height: 56px; }
 .cz-econ-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cz-big { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
 .cz-big .mono { font-weight: 700; }
-.cz-big .cz-coin-mark { width: 20px; height: 20px; }
+.cz-big .cz-coin-mark { --jc: 20px; }
 .cz-streak { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .cz-week { display: inline-flex; gap: 4px; }
 .cz-week i { width: 11px; height: 11px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
@@ -5560,6 +5570,9 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='10']) { --coin-room: 142px; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='11']) { --coin-room: 150px; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='12']) { --coin-room: 158px; }
+.phone-top:has(.shift-pill):has(.coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13'])) .phone-title { font-size: 20px; }
+.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) { padding: 0 7px 0 5px; gap: 4px; font-size: 11.5px; }
+.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) .count-up { letter-spacing: -0.06em; }
 .app-scroll:has(> .coin-slot .coin-pill[data-chars='13']) { --coin-room: 166px; }
 .app-scroll:has(> .coin-slot) .page-head,
 .app-scroll:has(> .coin-slot) .chat-head,
@@ -5570,9 +5583,6 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .app-scroll:has(> .coin-slot) .content.chat.embedded .chat-head { padding-right: 20px; }
 /* A phone bar with a shift running and a long balance (12,345 and up): the pill
    and the title tighten up so more of the title shows. */
-.phone-top:has(.shift-pill):has(.coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13'])) .phone-title { font-size: 20px; }
-.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) { padding: 0 7px 0 5px; gap: 4px; font-size: 11.5px; }
-.phone-top:has(.shift-pill) .coin-pill:is([data-chars='6'], [data-chars='7'], [data-chars='8'], [data-chars='9'], [data-chars='10'], [data-chars='11'], [data-chars='12'], [data-chars='13']) .count-up { letter-spacing: -0.06em; }
 /* Numbers in the pill and bet pills never wrap or squeeze. */
 .coin-pill .count-up, .cz-betpill .cz-amt, .cz-amt .mono, .jcoins { white-space: nowrap; }
 .cz-betpill { white-space: nowrap; flex: none; }
@@ -5773,7 +5783,7 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .poll-own .grow { overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* ---------- Checklists 3.3: handles, sections, item badges, details, history, run mode ---------- */
-.cl-filter { display: flex; gap: 6px; margin: -4px 0 14px; }
+.cl-filter { margin: -4px 0 14px; }
 .shell .cl-card .check-add .input { padding-left: 64px; }
 .cl-card header { gap: 6px; }
 .shell .cl-card header .checklist-title { flex: 1; min-width: 0; margin: 0 0 0 -4px; padding-left: 4px; }
@@ -6144,10 +6154,10 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Phone tab bar: a theme's own page color at the bottom (it was a white bar on a
    tinted page), with its hairline on top. */
-:root[data-palette] .bottom-nav { background: color-mix(in srgb, var(--page-end) 90%, transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-palette] .bottom-nav { --nav-bg: color-mix(in srgb, var(--page-end) 90%, transparent); --nav-ring: var(--page-end); backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* With a picture or emoji pattern behind the app, the tab bar is solid page
    color, so its gray labels stay readable (a picture showing through made them faint). */
-:root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { background: var(--page-end); }
+:root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { --nav-bg: var(--page-end); }
 
 /* Full-screen pop-ups on a phone: the same background as the page (they
    restarted the colors in their own box), and their sticky title bar is the top color. */
@@ -6362,17 +6372,12 @@ html.kb-open .pm-event .explain:not(.open) { display: none; }
   .content.today .pit-main { padding-right: 0; }
 }
 
-/* The top band (and the phone header) in the theme's own color: the
-   sidebar's deep shade in dark mode, a light wash of it in light mode, instead
-   of the plain page color. Shows on the strip from the next launch
-   (statusBand.js pins the strip's color for a visit). */
-:root[data-palette]:not([data-demo]) {
-  --band-live: color-mix(in srgb, var(--sb1, #14284b) 22%, var(--page-top));
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-palette]:not([data-demo]):not([data-theme='light']) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
-}
-:root[data-palette][data-theme='dark']:not([data-demo]) { --band-live: color-mix(in srgb, var(--sb1, #14284b) 72%, #03050a); }
+/* The top band (and the phone header) is the page's own top color, light or
+   dark, in every theme (--band-live: var(--page-top), "Themes line up"). It
+   used to be a wash of the sidebar's navy over the page (22% in light mode),
+   which read as a muddy gray band (#B3BECD on Winter) above an icy page, then
+   faded into it. Shows on the strip from the next launch (statusBand.js pins
+   the strip's color for a visit). */
 :root[data-palette]:not([data-demo]) { --top: var(--band, var(--band-live)); }
 /* Phone: the countdown's words wrap before the robot instead of running under it. */
 @media (max-width: 760px) {
@@ -7194,7 +7199,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-seg-row { gap: 8px; }
 .tk-seg { flex: 1 1 auto; min-width: 0; max-width: 560px; }
 .tk-seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; white-space: nowrap; position: relative; }
-.tk-seg .tk-ms-dot { top: 7px; right: 5px; }
+/* On Milestones (no search there) the search button's room stays, so the tab row doesn't change width. */
+.tk-search-room { display: block; visibility: hidden; }
 .tk-search-btn { position: relative; flex: none; width: 44px; height: 44px; border-radius: 12px; }
 .tk-search-btn.on { background: var(--surface-2); }
 .tk-search-dot { position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -7211,12 +7217,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-qa-bar { position: sticky; bottom: 0; z-index: 4; margin-inline: -16px; margin-bottom: -24px; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--page-end, var(--bg)) 14px); }
 .phone-shell .tk-qa-bar { padding-bottom: 8px; }
 /* A short list: the bar still sits at the bottom of the screen. */
-.content:has(> .tk-qa-bar) { display: flex; flex-direction: column; }
-.content > .tk-qa-bar { margin-top: auto; padding-top: 16px; }
-.shell:not(.phone-shell) .tk-qa-bar { margin-inline: -28px; margin-bottom: -32px; padding-inline: 28px; padding-bottom: 14px; }
-.tk-qa-bar .qa { margin: 0; max-width: 760px; }
-.tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
-.qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
 /* The header's shift pill under 400px wide (4.0): an icon and the time. */
 .shift-pill-icon { display: none; }
 @media (max-width: 399px) {
@@ -7224,6 +7224,12 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   .v4-head .shift-pill .shift-live { display: none; }
   .v4-head .shift-pill .shift-pill-icon { display: inline-block; color: var(--st-done); }
 }
+.content:has(> .tk-qa-bar) { display: flex; flex-direction: column; }
+.content > .tk-qa-bar { margin-top: auto; padding-top: 16px; }
+.shell:not(.phone-shell) .tk-qa-bar { margin-inline: -28px; margin-bottom: -32px; padding-inline: 28px; padding-bottom: 14px; }
+.tk-qa-bar .qa { margin: 0; max-width: 760px; }
+.tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
+.qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
 
 /* "All caught up" (shell/CaughtUp.jsx): your pet and one next thing to do. */
 .caught-up { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius, 14px); border: 1px solid var(--border); background: color-mix(in srgb, var(--st-done) 7%, var(--surface)); }
@@ -7268,7 +7274,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .t4-tile:active { transform: scale(0.98); }
-.tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Only Today's tiles: the Appearance tiles' names share the class name, and
+   this made them small caps cut off ("COTTON C..."). */
+.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tt-art { flex: 1; display: flex; align-items: center; width: 100%; min-height: 40px; color: var(--accent); }
 .tt-num { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tt-num small { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
@@ -7336,7 +7344,8 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .s4-card-title { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s4-time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.s4-end { flex: none; min-height: 44px; min-width: 76px; }
+/* End fits its word (a 76px minimum left "End" floating in a too-wide button), with room to tap. */
+.s4-end { flex: none; min-height: 44px; padding: 0 18px; }
 .s4-card-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .s4-started { display: inline-flex; align-items: center; gap: 2px; }
 .s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
@@ -7348,6 +7357,21 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .s4-earlier-btn { align-self: center; min-height: 40px; }
 .s4-earlier-q { margin: 8px 0 0; }
+/* The first 2 minutes: End is Cancel shift (a tap by mistake taken back). */
+.s4-cancel { color: var(--danger-text, var(--danger)); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.s4-cancel-note { margin: 8px 0 0; }
+/* An auto shift: Stay later and Not going after all, under the times. */
+.s4-card .stay-later { margin-top: 8px; }
+.s4-not-going { margin-top: 6px; min-height: 40px; padding: 0; }
+
+/* A running shift: a green dot on the Shifts tab, wherever it is (tab bar,
+   More, sidebar). Under a count, the count wins. Its ring is the bar's own
+   solid color (--nav-ring), so it doesn't show a light ring on a dark bar. */
+.bn-live { position: absolute; top: -1px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--nav-ring, var(--surface)); }
+.more4-live { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--surface); }
+.more-live { flex: none; }
+.sb-live { flex: none; margin-left: auto; }
+.sb-rail-live { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--sidebar-solid, #14284b); }
 
 /* The check-in line */
 .s4-checkins { padding: 4px 0 2px; border-top: 1px solid var(--hairline, var(--border)); border-bottom: 1px solid var(--hairline, var(--border)); }
@@ -7457,4 +7481,89 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   .panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - max(6vh, calc(var(--sat, 0px) + 10px)) - 16px); }
   .panel-backdrop.center.ll-backdrop { padding-top: max(4vh, calc(var(--sat, 0px) + 10px)); }
   .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - max(4vh, calc(var(--sat, 0px) + 10px)) - 4vh)); }
+}
+
+/* ==========================================================================
+   One tab style: every row of tabs (a .seg or .segmented with role=tablist,
+   or .seg-tabs for a toggle that isn't tablist-shaped, like the Wishlist's By
+   category / List). It fills its row (up to 560px, 720px for four tabs: past
+   that two tabs read as banners), the parts are equal, and the open one sits on a 3px track with
+   the same room all round. Pages had each sized theirs (fit-content, flex:
+   none, a min-width here and there), so some came out squished, with the open
+   one's outline touching its neighbors (Judging, Lab log, Wishlist, Tasks).
+   A row with more than fits takes its words' widths and scrolls sideways
+   instead of cutting them (minmax(max-content, 1fr): equal whenever they fit).
+   .seg-fit: sized to its words (a small toggle in a toolbar), still equal parts.
+   ========================================================================== */
+:root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); align-items: stretch;
+  gap: 2px; padding: 3px; margin-inline: 0; width: 100%; max-width: 560px; box-sizing: border-box;
+  border: 0; border-radius: 11px; background: var(--surface-2); box-shadow: none;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-wrap: nowrap;
+}
+:root :is(.seg, .segmented)[role='tablist']::-webkit-scrollbar, :root .seg-tabs::-webkit-scrollbar { display: none; }
+:root :is(.seg, .segmented)[role='tablist'].seg-fit { width: auto; justify-self: start; }
+:root :is(.seg, .segmented)[role='tablist'] > :is(button, [role='tab']), :root .seg-tabs > button {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  flex: none; min-width: 0; min-height: var(--tab-h, 36px); margin: 0; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; box-shadow: none;
+  font-size: 14px; font-weight: 600; line-height: 1.2; color: var(--muted); white-space: nowrap; text-align: center;
+}
+:root :is(.seg, .segmented)[role='tablist'] > :is(button, [role='tab']):hover, :root .seg-tabs > button:hover { color: var(--text); background: transparent; }
+:root :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']), :root .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) {
+  background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 10%), 0 0 0 0.5px rgb(0 0 0 / 6%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
+  :root:not([data-theme='light']) .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+}
+:root[data-theme='dark'] :is(.seg, .segmented)[role='tablist'] > :is(button.on, button.active, [aria-selected='true']),
+:root[data-theme='dark'] .seg-tabs > button:is(.on, .active, [aria-pressed='true'], [aria-checked='true']) { background: color-mix(in srgb, var(--text) 14%, var(--surface)); box-shadow: none; }
+:root :is(.seg, .segmented)[role='tablist'] > button:disabled { opacity: 0.45; }
+@media (max-width: 760px) {
+  :root :is(.seg, .segmented)[role='tablist'], :root .seg-tabs { --tab-h: 40px; }
+  /* A phone: equal parts. A long name ("Scout a match") takes two lines and
+     a count drops under its word rather than widen its part; a single word
+     too long for an equal part (Endgame on an iPhone SE) gets its own width
+     (min-content), never runs into the part's edge. */
+  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs), :root .seg-tabs { grid-auto-columns: minmax(min-content, 1fr); }
+  :root :is(.seg, .segmented)[role='tablist']:not(.chip-scroll, .ads-tabs) > :is(button, [role='tab']), :root .seg-tabs > button {
+    flex-wrap: wrap; row-gap: 0; column-gap: 4px; padding: 2px 4px; white-space: normal; line-height: 1.15; font-size: 13.5px;
+  }
+}
+/* Rows with more tabs than fit (Market's shelves, the coins tabs, Controls'
+   sections) keep their words whole and scroll sideways; equal when they fit. */
+/* Four tabs get more room before the cap (Scout's "Scout a match" fits in an
+   equal part), five or more fill the row. */
+:root :is(.seg, .segmented)[role='tablist']:has(> :nth-child(4)) { max-width: 720px; }
+:root :is(.seg, .segmented)[role='tablist']:has(> :nth-child(5)) { max-width: none; }
+/* Scouting a match and the Scout page: big targets, used in a hurry. */
+:root .s2-phases, :root .sc-tabs { --tab-h: 44px; }
+/* Scout's phases: the shared columns (its own four fixed ones squeezed
+   Endgame against its edges on an iPhone SE). */
+:root .s2-phases[role='tablist'] { grid-template-columns: none; }
+/* Small icon toggles (Board / Table on a phone): just the icons, still equal. */
+:root .seg.seg-icons[role='tablist'] > button { padding: 0 10px; }
+/* Tasks' row (Mine, Team, Board, Milestones, then search) on a phone: in line
+   with the page's cards (16px, not the computer's 28px), and the iOS tab size
+   (13px). Milestones' dot sits in the tab's top corner, above the word. Each
+   word keeps 6px inside its part (Milestones touched the open tab's edge on
+   an iPhone 13): the others share what's left equally, a few px narrower. */
+@media (max-width: 760px) {
+  .shell .tk-seg-row { padding-inline: 16px; gap: 6px; }
+  /* (As specific as the shared phone rule above, and after it.) */
+  :root .tk-seg.seg[role='tablist'] { grid-auto-columns: minmax(max-content, 1fr); }
+  :root .tk-seg.seg[role='tablist'] > :is(button, [role='tab']) { padding: 0 6px; font-size: 13px; }
+  .tk-search-btn { width: 40px; height: 40px; }
+}
+:root .tk-seg .tk-ms-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; margin: 0; }
+/* A tab row in a toolbar, on the line with worded buttons or a search box
+   (Robot's View / Pins / Sandbox / Compare beside Upload and Delete version,
+   the Lab log's tabs beside its search and Filters): each tab sized to its
+   word, as before the shared style, so the toolbar keeps its one line (Delete
+   version doesn't drop to a second line, the 3D view keeps its height) and
+   the search keeps its room. On a phone the row takes its own line, full
+   width with equal parts, like the rest. */
+@media (min-width: 761px) {
+  :root :is(.robot-toolbar, .llp-toolbar) > :is(.seg, .segmented)[role='tablist'] { width: auto; grid-auto-columns: max-content; }
 }

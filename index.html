@@ -69,12 +69,28 @@
           var root = document.documentElement;
           var theme = root.getAttribute('data-theme');
           var dark = theme ? theme === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-          var saved = localStorage.getItem('status-band:' + (root.hasAttribute('data-demo') ? 'demo' : 'app') + ':' + (dark ? 'dark' : 'light'));
+          // (status-band2: the colors saved under status-band: were the gray-navy
+          // wash the top used to have, so they're not read again.)
+          var saved = localStorage.getItem('status-band2:' + (root.hasAttribute('data-demo') ? 'demo' : 'app') + ':' + (dark ? 'dark' : 'light'));
           band.style.backgroundColor = saved || getComputedStyle(band).backgroundColor;
+          // The browser's own top (Android's status bar, Safari's tab bar)
+          // in the same color (statusBand.js keeps it up to date).
+          var meta = document.querySelector('meta[name=theme-color]');
+          if (meta) meta.setAttribute('content', band.style.backgroundColor);
           // The header and the other things touching the strip take this
           // same color (--band, read by styles.css), so they line up with it
           // for the whole visit, even after a theme change (statusBand.js).
-          root.style.setProperty('--band', band.style.backgroundColor);
+          // Nothing saved yet (a first visit): the color now is from before
+          // the theme loads (the plain page, white or the dark surface), not
+          // the theme's top, so the header isn't held to it; it takes the
+          // page's own top as the theme lands, and statusBand.js brings the
+          // strip along where that's safe (data-first).
+          // A first launch from the Home Screen is the exception: the strip
+          // can't change there, so the header keeps the strip's color too for
+          // that one launch (no seam), and the next launch has the saved one.
+          var home = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+          if (saved || home) root.style.setProperty('--band', band.style.backgroundColor);
+          if (!saved) band.setAttribute('data-first', '');
         } catch (e) {}
       })();
     </script>

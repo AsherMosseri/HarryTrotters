@@ -626,15 +626,18 @@ export default function ArcadePage({
   return (
     <main className={`content arc arc-page${wide ? ' wide' : ''}`} data-tour="arcade-home">
       {!wide && (
-        <div className="arc-tabs" role="tablist" aria-label="Arcade">
-          <button type="button" role="tab" aria-selected={tab === 'home'} className={`arc-tab${tab === 'home' ? ' on' : ''}`} onClick={() => setTab('home')}>
-            Games
-            {waiting.length > 0 && <span className="arc-tab-count">{waiting.length}</span>}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'lounge'} className={`arc-tab${tab === 'lounge' ? ' on' : ''}`} onClick={() => setTab('lounge')} data-tour="arcade-lounge">
-            Lounge
-            {loungeUnread > 0 && <span className="arc-tab-count">{loungeUnread > 99 ? '99+' : loungeUnread}</span>}
-          </button>
+        <div className="arc-tabs">
+          {/* The shared tab style (shell.css), in the arcade's colors. */}
+          <div className="seg arc-seg" role="tablist" aria-label="Arcade">
+            <button type="button" role="tab" aria-selected={tab === 'home'} className={`arc-tab${tab === 'home' ? ' on' : ''}`} onClick={() => setTab('home')}>
+              Games
+              {waiting.length > 0 && <span className="arc-tab-count">{waiting.length}</span>}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'lounge'} className={`arc-tab${tab === 'lounge' ? ' on' : ''}`} onClick={() => setTab('lounge')} data-tour="arcade-lounge">
+              Lounge
+              {loungeUnread > 0 && <span className="arc-tab-count">{loungeUnread > 99 ? '99+' : loungeUnread}</span>}
+            </button>
+          </div>
         </div>
       )}
       {(wide || tab === 'home') && home}

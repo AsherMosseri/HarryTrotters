@@ -23,6 +23,10 @@ import { PageTitle } from './shell/ConnectionPill.jsx';
 const MIN = 60000;
 const HOUR = 60 * MIN;
 const CANCEL_WITHIN = 15 * MIN; // matches firestore.rules
+// Your shift card's End reads "Cancel shift" this long after it started: a
+// tap by mistake undone in one tap (deleted, no log, no hours). Well inside
+// the rules' 15 minutes, so the delete is always allowed.
+export const CANCEL_END = 2 * MIN;
 
 // Re-renders every `every` ms so running timers tick.
 export function useNow(every = 30000) {
@@ -1242,14 +1246,39 @@ function EarlierPicks({ base, now, onPick, label = 'Started at' }) {
 }
 
 // Your shift: on shift (End, where you are, when it started ✎), an auto
-// shift, or Start shift with "Started earlier" inside.
-function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
+// shift, or Start shift with "Started earlier" inside. In 4.0 this card is the
+// one place for your own shift (no clock in the top bar): in its first 2
+// minutes End is Cancel shift (CANCEL_END); an auto shift has Stay later and,
+// in its first 15 minutes, Not going after all.
+function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, onNotGoing, onMoveStart, onStayLater }) {
   const [editing, setEditing] = useState(false);
   const [earlier, setEarlier] = useState(false);
+  // A cancel the rules refused (a device clock running slow): the card offers
+  // End for that shift instead, as the refusal's toast says.
+  const [refusedId, setRefusedId] = useState(null);
+  const four = useV4();
+  // The page's clock ticks every 30 seconds: close to a change (Cancel shift
+  // turning back into End, Not going after all going away) this card checks
+  // every 5.
+  const soon = !!mine && Date.now() - mine.start < CANCEL_WITHIN + MIN;
+  const now = Math.max(pageNow, useNow(soon ? 5000 : 60000));
+  // The card's main button changes under your finger (Start shift → Cancel
+  // shift → End at 2 minutes, Cancel shift → Start shift): focus follows to
+  // the new one instead of dropping to the page (a keyboard or screen reader
+  // would start over at the top).
+  const mainBtn = useRef(null);
+  const hadFocus = useRef(false);
+  if (mainBtn.current && typeof document !== 'undefined' && document.activeElement === mainBtn.current) hadFocus.current = true;
+  useEffect(() => {
+    const el = mainBtn.current;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (hadFocus.current && el && lost) el.focus();
+    hadFocus.current = false;
+  });
   if (!mine)
     return (
       <section className="s4-card idle" aria-label="Your shift">
-        <button type="button" className="btn primary big-btn s4-start" data-tour="shift-btn" onClick={() => onStart()}>
+        <button type="button" ref={mainBtn} className="btn primary big-btn s4-start" data-tour="shift-btn" onClick={() => onStart()}>
           <Icon name="shifts" size={18} /> Start shift
         </button>
         {earlier ? (
@@ -1272,6 +1301,12 @@ function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
       </section>
     );
   const lab = labCheck ? <LabBit {...labCheck} /> : null;
+  // A shift you started by hand, tapped by mistake: Cancel shift for 2 minutes.
+  const canCancel = !mine.auto && !!onCancel && now - mine.start < CANCEL_END && refusedId !== mine.id;
+  const cancel = async () => {
+    if ((await onCancel()) === false) setRefusedId(mine.id);
+  };
+  const notGoing = mine.auto && four && !!onNotGoing && now - mine.start < CANCEL_WITHIN;
   return (
     <section className={`s4-card on${mine.auto ? ' auto' : ''}`} aria-label="Your shift">
       <div className="s4-card-top">
@@ -1285,9 +1320,15 @@ function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
             </>
           )}
         </b>
-        <button type="button" className="btn primary s4-end" data-tour="shift-btn" onClick={onEnd}>
-          End
-        </button>
+        {canCancel ? (
+          <button type="button" ref={mainBtn} className="btn s4-end s4-cancel" data-tour="shift-btn" onClick={cancel}>
+            Cancel shift
+          </button>
+        ) : (
+          <button type="button" ref={mainBtn} className="btn primary s4-end" data-tour="shift-btn" onClick={onEnd}>
+            End
+          </button>
+        )}
       </div>
       <div className="s4-card-sub">
         {lab}
@@ -1305,6 +1346,7 @@ function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
           </span>
         )}
       </div>
+      {canCancel && <p className="muted small s4-cancel-note">Tapped Start by mistake? Cancel shift takes it back: no log, no hours.</p>}
       {editing && !mine.auto && (
         <EarlierPicks
           base={mine.start}
@@ -1313,6 +1355,12 @@ function MyShiftCard({ mine, now, labCheck, onStart, onEnd, onMoveStart }) {
             if (at < now) onMoveStart(at);
           }}
         />
+      )}
+      {mine.auto && four && onStayLater && <StayLater shift={mine} now={now} onPick={onStayLater} />}
+      {notGoing && (
+        <button type="button" className="link-btn small danger s4-not-going" onClick={onNotGoing}>
+          Not going after all
+        </button>
       )}
     </section>
   );
@@ -1336,8 +1384,9 @@ function ShiftsFour(props) {
     checkinSchedule,
     labCheck,
     onStartMine,
-    onOpenMine,
     onEndMine,
+    onCancelMine,
+    onNotGoingMine,
     upcoming,
     plans,
     totals,
@@ -1382,8 +1431,11 @@ function ShiftsFour(props) {
         now={now}
         labCheck={labCheck && mine ? labCheck : null}
         onStart={onStartMine}
-        onEnd={onEndMine || onOpenMine}
+        onEnd={onEndMine}
+        onCancel={onCancelMine}
+        onNotGoing={onNotGoingMine}
         onMoveStart={(start) => api.updateShift(mine.id, { start })}
+        onStayLater={(at) => api.updateShift(mine.id, { plannedEnd: at })}
       />
 
       {(checkins.length > 0 || (isManager && checkinSchedule?.on)) && (
@@ -1645,9 +1697,12 @@ export default function ShiftsView({
   api,
   rename,
   onStartMine,
+  // Without 4.0: the top bar's shift pop-up (End, Cancel shift, notes).
   onOpenMine,
-  // 4.0: End on the Shifts card (the lab log first, like the header pill's End).
+  // 4.0's shift card: End (the lab log first), Cancel shift and an auto shift's Not going after all.
   onEndMine = null,
+  onCancelMine = null,
+  onNotGoingMine = null,
   onOpenTask,
   checkins = [],
   // Inactive members (functions/shared/activity.js): off the hours board and
@@ -1857,7 +1912,7 @@ export default function ShiftsView({
     return (
       <ShiftsFour
         {...{ all, running, mine, now, me, isManager, actor, api, rename, roster, inactive, gradeOf, autoTimes, checkins, checkinSchedule }}
-        {...{ labCheck, onStartMine, onOpenMine, onEndMine, upcoming, plans, totals, barMax, hoursPeriod, setHoursPeriod, goal, myWeek, myAll }}
+        {...{ labCheck, onStartMine, onEndMine, onCancelMine, onNotGoingMine, upcoming, plans, totals, barMax, hoursPeriod, setHoursPeriod, goal, myWeek, myAll }}
         {...{ seasonTotals, streak, stats, requests, savedById, edits, shiftNotes, badgeOf, tasksById, setDialog, onOpenTask, pendingFor }}
         {...{ log, period, setPeriod, who, setWho, sub, setSub, moreLog, setMoreLog, downloadAll: () => downloadCsv([...all].sort((x, y) => x.start - y.start), tasksById) }}
       >
