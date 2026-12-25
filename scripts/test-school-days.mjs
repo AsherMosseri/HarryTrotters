@@ -618,4 +618,18 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
   eq([diff, example], [0, ''], 'milestone keys match the old rule every day up to winter break');
 }
 
+{
+  // Reminder: the next school year must be in SCHOOL_YEARS before the last
+  // one listed ends, or summer days already past would change and re-key
+  // streaks (see the comment above SCHOOL_YEARS). Fails from 60 days before.
+  const last = SCHOOL_YEARS[SCHOOL_YEARS.length - 1].last;
+  const warn = new Date(`${last}T12:00:00Z`);
+  warn.setUTCDate(warn.getUTCDate() - 60);
+  const today = new Date().toISOString().slice(0, 10);
+  ok(
+    today < warn.toISOString().slice(0, 10),
+    `the next school year after ${SCHOOL_YEARS[SCHOOL_YEARS.length - 1].name} is added to functions/shared/school.js before ${last}`
+  );
+}
+
 done();

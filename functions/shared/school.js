@@ -36,11 +36,14 @@ const range = (from, to) => {
 // early dismissals (still school days, kept here so the list reads like the
 // school's calendar).
 //
-// Add each new school year here before its first day. Before the first year
-// listed and after the last one, plain weekdays decide (see afterYears and
-// weekCanBreak below); changing days that are already past would move where
-// someone's streak started, and a streak milestone is paid once per start.
-// For the same reason, never edit a year whose days have begun.
+// Add each new school year here BEFORE THE LAST DAY OF THE YEAR BEFORE IT
+// (2028-29 before Jun 2 2028). After the last year listed, plain weekdays
+// count, so the summer after it counts as school until the next year is
+// added; adding it later would turn summer days already past into days off,
+// which moves where someone's streak started, and a streak milestone is paid
+// once per start. npm test fails from 60 days before that deadline as a
+// reminder. Before the first year listed plain weekdays decide too (see
+// afterYears and weekCanBreak below). Never edit a year whose days have begun.
 export const SCHOOL_YEARS = [
   {
     name: '2026-27',
