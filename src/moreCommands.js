@@ -576,7 +576,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
         return info(`${first(who)}’s streaks`, {
           person: who,
           rows: [
-            ['School days in a row', `${st.daily}${st.today ? '' : ' (today not yet)'}`],
+            ['Days in a row', `${st.daily}${st.today ? '' : ' (today not yet)'}`],
             ['Weeks in a row', `${st.weekly}${st.thisWeek ? '' : ' (this week not yet)'}`],
           ],
           lines: ['A school day counts with any shift that day; a week with any shift that week.'],

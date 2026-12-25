@@ -309,9 +309,9 @@ export default function ProfilePage({
                       </b>
                       <span>open tasks</span>
                     </div>
-                    <div title="School days in a row with a shift. Days without school don’t break it.">
+                    <div title="Days in a row with a shift. Weekends and breaks never break your streak, and a shift on one still counts.">
                       <b>{streak.daily}</b>
-                      <span>school-day streak</span>
+                      <span>day streak</span>
                     </div>
                     <div title="Weeks in a row with at least one shift. Weeks with no school don’t break it.">
                       <b>{streak.weekly}</b>
