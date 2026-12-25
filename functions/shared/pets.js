@@ -18,7 +18,7 @@
 
 import { nextMidnight, teamDay, teamMidnight } from './coins.js';
 import { addDay, shiftDays, streaksOf } from './streaks.js';
-import { canAdd, canBreak, isTeamDay } from './school.js';
+import { canBreak, isSchoolDay, isTeamDay } from './school.js';
 import { sameName } from './team.js';
 
 // food: what it likes best (on its card and in "Pet items"; any item still
@@ -127,8 +127,9 @@ export function careAfter(pet, item, now = Date.now(), { extra = false, v4 = tru
 // Growth: xp from lab time since adoption (shifts under current names; a
 // shift running when the pet was adopted counts from then).
 export const XP_PER_QUARTER = 1;
-// A day at the lab that adds to a school-day streak (shared/school.js canAdd:
-// a school day, or a day team management said the team meets).
+// A school day at the lab. Only the school calendar (shared/school.js
+// isSchoolDay), not team management's meet days: pet levels decide pet
+// battles, and the calendar work doesn't change any odds.
 export const XP_PER_SCHOOL_DAY = 4;
 const DAY_CAP_MIN = 600;
 export function petXp(person, shifts = [], adoptedAt = 0, now = Date.now()) {
@@ -157,7 +158,7 @@ export function petXp(person, shifts = [], adoptedAt = 0, now = Date.now()) {
     ms += ce - cs;
     const minutes = Math.min(Math.max(0, ms / 60000), DAY_CAP_MIN);
     xp += Math.floor(minutes / 15) * XP_PER_QUARTER;
-    if (minutes >= 15 && canAdd(day)) xp += XP_PER_SCHOOL_DAY;
+    if (minutes >= 15 && isSchoolDay(day)) xp += XP_PER_SCHOOL_DAY;
   }
   return xp;
 }
