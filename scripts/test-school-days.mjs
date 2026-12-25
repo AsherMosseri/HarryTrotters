@@ -35,7 +35,7 @@ import {
   cleanTeamDays,
 } from '../functions/shared/school.js';
 import { streaksOf, addDay } from '../functions/shared/streaks.js';
-import { streakStarts, streakAwards } from '../functions/shared/streakRewards.js';
+import { streakStarts, streakAwards, DAILY_MILESTONES, WEEKLY_MILESTONES } from '../functions/shared/streakRewards.js';
 import { logStreak, weekChoices, missingLogs, missingFrom } from '../functions/shared/labPage.js';
 import { dueGroup, mineGroups, teamGroups, planDue, dueReminderDays } from '../functions/shared/tasks.js';
 import { needsTask, tasksFact } from '../functions/shared/today.js';
@@ -497,6 +497,96 @@ const N = 30 * 60000;
   eq(nextSchoolDay('2026-12-17'), '2026-12-22', '"Not tomorrow" goes to the next team day');
   reset();
   eq(nextSchoolDay('2026-12-18'), '2027-01-04', 'and over the break');
+}
+
+// ---------- review round 1: milestone keys never move ----------
+// One key per milestone level for a run that hasn't broken, however long it
+// runs (review-c drift.mjs), whatever team management stores (cap.mjs), and
+// the same keys as the old rule up to winter break (cmp.mjs).
+const keysByLevel = (list) => {
+  const m = new Map();
+  for (const a of list) {
+    const lv = `${a.kind}-${a.n}`;
+    m.set(lv, new Set([...(m.get(lv) || []), a.key]));
+  }
+  return m;
+};
+const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `${lv}: ${[...ks].join(', ')}`);
+{
+  // Three-plus years of perfect attendance (every weekday from the first
+  // day of 2026-27 into 2029): checked every day, one key per level.
+  reset();
+  const all = days('2026-08-26', '2029-12-31').filter((d) => ![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
+  const sh = all.map((d) => shift(P, d));
+  const seen = [];
+  let i = 0;
+  for (const today of days('2026-08-26', '2029-12-31')) {
+    while (i < sh.length && all[i] <= today) i++;
+    seen.push(...streakAwards(P, sh.slice(0, i), at(today, 20)));
+  }
+  const m = keysByLevel(seen);
+  eq(moving(m), [], 'perfect attendance for three-plus years: one key per milestone level');
+  eq(m.has('weekly-40') && m.has('daily-100'), true, 'and it reaches the top levels');
+}
+{
+  // drift.mjs: one shift in every week that can break, from Sep 2025.
+  reset();
+  const sh = [];
+  for (let w = '2025-09-01'; w <= '2030-12-30'; w = addDay(w, 7)) if (weekCanBreak(w)) sh.push(shift(P, addDay(w, 2)));
+  const seen = [];
+  for (let w = '2026-09-02'; w <= '2030-12-31'; w = addDay(w, 7)) {
+    const now = at(w, 20);
+    seen.push(...streakAwards(P, sh.filter((s) => s.start <= now), now).filter((a) => a.kind === 'weekly'));
+  }
+  eq(moving(keysByLevel(seen)), [], 'a weekly run longer than two years keeps one key per level (no 110-week window)');
+}
+{
+  // cmp.mjs: the same keys as the old rule (shared/streaks.js and
+  // streakRewards.js before this batch) up to winter break.
+  reset();
+  const mon = (d) => addDay(d, -((new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const best = (list, n) => [...list].reverse().find(([x]) => n >= x) || null;
+  const oldKeys = (set, today) => {
+    let daily = set.has(today) && isSchoolDay(today) ? 1 : 0;
+    let dStart = daily ? today : '';
+    for (let d = addDay(today, -1), i = 0; i < 800; d = addDay(d, -1), i++) {
+      if (!isSchoolDay(d)) continue;
+      if (!set.has(d)) break;
+      daily++;
+      dStart = d;
+    }
+    const weeks = new Set([...set].map(mon));
+    let weekly = weeks.has(mon(today)) ? 1 : 0;
+    for (let w = addDay(mon(today), -7); weeks.has(w); w = addDay(w, -7)) weekly++;
+    let w = mon(today);
+    if (!weeks.has(w)) w = addDay(w, -7);
+    while (weeks.has(addDay(w, -7))) w = addDay(w, -7);
+    const out = [];
+    const d = best(DAILY_MILESTONES, daily);
+    if (d) out.push(`streak-daily-${d[0]}-rory-vale-${dStart}`);
+    const k = best(WEEKLY_MILESTONES, weekly);
+    if (k) out.push(`streak-weekly-${k[0]}-rory-vale-${w}`);
+    return out;
+  };
+  let seed = 1;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  let diff = 0;
+  let example = '';
+  for (let trial = 0; trial < 12; trial++) {
+    const p = 0.4 + rnd() * 0.55;
+    const list = days('2025-08-01', '2026-12-20').filter(() => rnd() < p);
+    for (const today of days('2026-08-20', '2026-12-20')) {
+      const past = list.filter((d) => d <= today);
+      const a = streakAwards(P, past.map((d) => shift(P, d)), at(today, 20)).map((x) => x.key);
+      const b = oldKeys(new Set(past), today);
+      if (a.join() !== b.join()) {
+        diff++;
+        example ||= `${today}: ${a.join()} | old: ${b.join()}`;
+        break;
+      }
+    }
+  }
+  eq([diff, example], [0, ''], 'milestone keys match the old rule every day up to winter break');
 }
 
 done();

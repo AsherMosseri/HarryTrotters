@@ -42,11 +42,16 @@ export function shiftDays(name, shifts, now = Date.now()) {
 // The run of days behind a daily streak, newest first: the days it counted
 // (canAdd days with a shift), walking back from today and skipping days that
 // can't break it, until a day that can (canBreak) had no shift. Today counts
-// only once it has a shift. About two school years back at most.
+// only once it has a shift. The walk has no calendar window: it ends where
+// the run breaks or, at the latest, at the person's first shift (nothing
+// before it can add), so a long run's first day, and with it the one-time key
+// of each streak milestone (streakRewards.js), never moves while it lasts.
 export function dailyRun(days, today) {
   const out = [];
+  if (!days.size) return out;
+  const first = [...days].reduce((a, b) => (b < a ? b : a));
   if (canAdd(today) && days.has(today)) out.push(today);
-  for (let d = addDay(today, -1), i = 0; i < 800; d = addDay(d, -1), i++) {
+  for (let d = addDay(today, -1); d >= first; d = addDay(d, -1)) {
     if (days.has(d)) {
       if (canAdd(d)) out.push(d);
     } else if (canBreak(d)) break;
@@ -56,13 +61,15 @@ export function dailyRun(days, today) {
 
 // The weeks behind a weekly streak (Mondays), newest first: weeks with a
 // shift, skipping weeks that can't break it (no school), until one that can
-// had none. This week counts only once it has a shift.
+// had none. This week counts only once it has a shift. Like dailyRun, no
+// calendar window: it ends where the run breaks or at the first shift's week.
 export function weeklyRun(days, today) {
   const weeks = new Set([...days].map(weekStart));
   const thisWeek = weekStart(today);
   const out = weeks.has(thisWeek) ? [thisWeek] : [];
-  // Back about two school years at most.
-  for (let w = addDay(thisWeek, -7), i = 0; i < 110; w = addDay(w, -7), i++) {
+  if (!weeks.size) return out;
+  const first = [...weeks].reduce((a, b) => (b < a ? b : a));
+  for (let w = addDay(thisWeek, -7); w >= first; w = addDay(w, -7)) {
     if (weeks.has(w)) out.push(w);
     else if (weekCanBreak(w)) break;
   }
