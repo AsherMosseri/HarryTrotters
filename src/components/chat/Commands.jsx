@@ -23,6 +23,7 @@ import { serverNow } from '../../serverTime.js';
 import { CoinNum } from '../CoinNum.jsx';
 import { isLive } from '../../../functions/shared/arcade.js';
 import { Coin } from '../Coin.jsx';
+import { isOverdue } from '../../../functions/shared/school.js';
 
 // What slash commands look like in chat (commands.js does the work): the
 // Trotbot card on a command's message, and the notes only you can see.
@@ -561,7 +562,7 @@ function MyTasks({ ids, tasks, onOpenTask, onTaskDone }) {
     <div className="cmd-mytasks">
       {list.map((t) => {
         const done = t.status === 'done';
-        const late = !done && t.dueDate && t.dueDate < today;
+        const late = !done && isOverdue(t.dueDate, today);
         return (
           <div key={t.id} className={`cmd-mytask${done ? ' done' : ''}`}>
             <button className="btn small" disabled={done} onClick={() => onTaskDone(t)} aria-label={`Mark “${t.title}” done`}>

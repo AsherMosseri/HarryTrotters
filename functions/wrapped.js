@@ -38,6 +38,7 @@ import { randomBytes } from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { memberOk, isOwner } from './shared/team.js';
 import { SOON } from './shared/v4.js';
+import { loadTeamDays } from './teamDays.js';
 import { DEFAULT_CHANNEL_IDS } from './shared/channels.js';
 import { managersFrom, signInList } from './shared/roster.js';
 import { coinSettings, coinTasks, coinsByName, earnedItems, ledgerItems, teamMidnight } from './shared/coins.js';
@@ -78,6 +79,8 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
   // Everything the season's numbers come from, under current names.
   async function gather(win, rename) {
     const { fromMs, toMs, from } = win;
+    // Longest streaks follow team management's meet and off days (shared/school.js).
+    await loadTeamDays(db);
     const fix = (n) => (typeof n === 'string' && n ? rename(n) : n);
     const [roles, people, managers, team, shifts, tasks, logs, scout, runs, pets, petGames, coins, chans, privs] = await Promise.all([
       db.collection('roles').get(),

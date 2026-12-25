@@ -1,6 +1,7 @@
 // "Before the event" on Today (D4): what's still open before the competition,
 // worked out from the tasks, parts, checklists and runs the page already has.
 import { isQueueChecklist } from './checklists.js';
+import { isOverdue } from '../functions/shared/school.js';
 
 // The checklists that matter before the event (the pit's "Before queueing"
 // list is for match day and resets every match, so it doesn't count).
@@ -30,7 +31,7 @@ export function readiness({ tasks = [], parts = [], checklists = [], runs = [], 
   const g = Number(goal) > 0 ? Number(goal) : 0;
   const result = {
     show,
-    due: { n: due.length, overdue: due.filter((t) => t.dueDate < today).length },
+    due: { n: due.length, overdue: due.filter((t) => isOverdue(t.dueDate, today)).length },
     blocked,
     parts: { n: pending.length, needed: pending.filter((p) => p.status === 'needed').length, ordered: pending.filter((p) => p.status === 'ordered').length },
     lists,

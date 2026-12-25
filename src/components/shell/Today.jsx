@@ -28,6 +28,7 @@ import { readiness } from '../../readiness.js';
 import { mascotState } from '../../../functions/shared/pets.js';
 import { LabCheckLine } from '../LabCheck.jsx';
 import TodayV4 from './TodayV4.jsx';
+import { isOverdue } from '../../../functions/shared/school.js';
 
 // The first page, like a pit board: the countdown and the robot up top with a
 // few plain lines on what needs you, then your tasks, what's due, who's at the
@@ -259,7 +260,7 @@ function UsualToday({
   const mine = all
     .filter((t) => t.status !== 'done' && (t.assignees || []).includes(actor.name))
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9));
-  const overdue = mine.filter((t) => t.dueDate && t.dueDate < today).length;
+  const overdue = mine.filter((t) => isOverdue(t.dueDate, today)).length;
   const soon = all
     .filter((t) => t.status !== 'done' && t.dueDate && daysBetween(today, t.dueDate) >= 0 && daysBetween(today, t.dueDate) <= 7 && !(t.assignees || []).includes(actor.name))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -278,7 +279,7 @@ function UsualToday({
   const showReady = ready.show && tasks != null && !ready.ready;
 
   // The board's lines: short notes in plain words, each one tappable.
-  const firstOverdue = mine.find((t) => t.dueDate && t.dueDate < today);
+  const firstOverdue = mine.find((t) => isOverdue(t.dueDate, today));
   const others = atLab.filter((s) => s.person !== actor.name).map((s) => first(s.person));
   const unreadCount = waiting.reduce((n, w) => n + (w.u.count || 0), 0);
   const lines = [

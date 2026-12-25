@@ -16,7 +16,10 @@
 //                           with labLog: <log id>, four: true)
 //   commentData             a new comment's message
 //   commentNotes            who a comment notifies (functions/index.js)
-//   missingLogs             shifts with no log, for the last 14 days
+//   missingLogs             shifts with no log, for the last two weeks of
+//                           team days (missingFrom)
+//   weekChoices             the weeks to pick from (break weeks with
+//                           nothing in them left out)
 //   weekSummary, weekText   the weekly summary and its plain text
 //   logStreak               your logging streak
 //
@@ -27,6 +30,7 @@
 import { hoursOf, mergedMs, msByPerson } from './hours.js';
 import { addDay, weekStart } from './streaks.js';
 import { RECAP_AREAS } from './recap.js';
+import { canBreak, isTeamDay, teamDaysInWeek } from './school.js';
 
 export const LAB_VIEW = 'lablog';
 export const LAB_CONV = 'lab-log';
@@ -38,8 +42,10 @@ export const LAB_LOG_START_DAY = '2026-10-28';
 // The reactions on a log, in this order.
 export const LAB_REACTIONS = ['👏', '💡', '🔥', '👀', '✅'];
 export const COMMENT_MAX = 500;
-// Missing logs look this many days back (today included).
+// Missing logs look this many days back (today included), and further over
+// a break: far enough to take in MISSING_TEAM_DAYS team days (missingFrom).
 export const MISSING_DAYS = 14;
+export const MISSING_TEAM_DAYS = 10;
 // Older logs page in this many days at a time.
 export const PAGE_DAYS = 28;
 export const AREA_LABEL = Object.fromEntries(RECAP_AREAS);
@@ -270,13 +276,27 @@ export function commentNotes({ m, logId, author = '', sender = '', people = [], 
 }
 
 // ---------- missing logs (team management) ----------
+// The first day missing logs look back to from `today`: 14 days, or further
+// to take in the last 10 team days (two school weeks), so a weekend, a day
+// off or a break never pushes a school day's shift out of the list before
+// school is back. Never more than about two months.
+export function missingFrom(today) {
+  let from = addDay(today, -(MISSING_DAYS - 1));
+  let seen = 0;
+  for (let d = today, i = 0; i < 60 && seen < MISSING_TEAM_DAYS; d = addDay(d, -1), i++) {
+    if (isTeamDay(d)) seen++;
+    if (d < from) from = d;
+  }
+  return from;
+}
 // Everyone who had a shift (MIN_SHIFT or longer, ended after the lab log
-// started) on one of the last `days` days with no log for that day, newest
-// day first: [{ id, person, day, ms, shiftIds, shiftId }]. shiftId: the
-// day's last shift (the nudge opens its log). Running shifts don't count yet.
-export function missingLogs({ shifts = [], logs = [], now = Date.now(), days = MISSING_DAYS, dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START, personId = null } = {}) {
+// started) on one of those days with no log for that day, newest day first:
+// [{ id, person, day, ms, shiftIds, shiftId }]. shiftId: the day's last
+// shift (the nudge opens its log). Running shifts don't count yet. days:
+// a plain number of days back instead.
+export function missingLogs({ shifts = [], logs = [], now = Date.now(), days = 0, dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START, personId = null } = {}) {
   const today = dayOf(now);
-  const from = addDay(today, -(days - 1));
+  const from = days > 0 ? addDay(today, -(days - 1)) : missingFrom(today);
   const have = new Set((logs || []).filter((l) => l?.person && isDay(l.day)).map((l) => `${l.day}|${l.person}`));
   const by = new Map();
   for (const s of shifts || []) {
@@ -303,15 +323,25 @@ export function missingLogs({ shifts = [], logs = [], now = Date.now(), days = M
 }
 
 // ---------- the weekly summary (team management) ----------
-// The weeks to pick from: Mondays, this week first, back to the lab log's start.
-export function weekChoices(now = Date.now(), { dayOf = localDay, count = 8, start = LAB_LOG_START_DAY } = {}) {
+// The weeks to pick from: Mondays, this week first, back to the lab log's
+// start. A week with no team days (a break, summer) is left out unless
+// has(monday) says it had lab time or logs, so there are no empty weeks to
+// scroll past; a week with school days stays even if it was quiet.
+export function weekChoices(now = Date.now(), { dayOf = localDay, count = 8, start = LAB_LOG_START_DAY, has = () => false } = {}) {
   const out = [];
   let mon = weekStart(dayOf(now));
   const floor = weekStart(start);
-  while (out.length < count && mon >= floor) {
-    out.push(mon);
+  for (let i = 0; out.length < count && mon >= floor && i < 120; i++) {
+    if (teamDaysInWeek(mon) > 0 || has(mon)) out.push(mon);
     mon = addDay(mon, -7);
   }
+  return out;
+}
+// The Mondays of the weeks that had a shift or a log (weekChoices' has).
+export function activeWeeks({ shifts = [], logs = [], dayOf = localDay } = {}) {
+  const out = new Set();
+  for (const s of shifts || []) if (s && Number.isFinite(s.start)) out.add(weekStart(dayOf(s.start)));
+  for (const l of logs || []) if (l && isDay(l.day)) out.add(weekStart(l.day));
   return out;
 }
 
@@ -394,7 +424,9 @@ export function weekText(s, { team = 'Harry Trotters' } = {}) {
 // ---------- you ----------
 // Your logging streak: your lab days (a shift of MIN_SHIFT or more, or a
 // log) in a row, newest first, that you logged. Days you weren't at the lab
-// don't break it; today doesn't either while you can still log it.
+// don't break it; today doesn't either while you can still log it. A lab day
+// with no school (a weekend, a day off, a break) adds when you logged it and
+// never breaks it when you didn't (shared/school.js canBreak).
 export function logStreak(person, { shifts = [], logs = [], now = Date.now(), dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START } = {}) {
   const logged = new Set((logs || []).filter((l) => l?.person === person && isDay(l.day)).map((l) => l.day));
   const labDays = new Set(logged);
@@ -405,7 +437,7 @@ export function logStreak(person, { shifts = [], logs = [], now = Date.now(), da
   for (const day of [...labDays].sort().reverse()) {
     if (day > today) continue;
     if (logged.has(day)) n++;
-    else if (day === today) continue;
+    else if (day === today || !canBreak(day)) continue;
     else break;
   }
   return n;

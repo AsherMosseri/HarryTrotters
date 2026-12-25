@@ -190,6 +190,7 @@ import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
 import { useNewYearMidnight } from './winter/NewYear.jsx';
+import { isOverdue, setTeamDays } from '../../functions/shared/school.js';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
 // on). Move this device's "last seen" version along so What's new doesn't
@@ -1076,6 +1077,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(
     () =>
       store.subscribeSettings((x) => {
+        // Team management's meet and off days (shared/school.js), before
+        // anything renders with the new settings: every rule that counts
+        // days reads them from there.
+        setTeamDays(x?.teamDays || null);
         setSettings(x);
         setSettingsIn(true);
       }, loadFail('settings')),
@@ -2553,7 +2558,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       (!listFilters.priority || t.priority === listFilters.priority) &&
       (!listFilters.person || tasksTab !== 'team' || (listFilters.person === '__none' ? !(t.assignees || []).length : (t.assignees || []).includes(listFilters.person)));
   }, [listFilters, tasksTab]);
-  // Team management's Monday plan card on Today (Monday to Wednesday, until planned or set aside).
+  // Team management's Monday plan card on Today (the week's first three team days, until planned or set aside).
   const [planHandled, setPlanHandled] = useLocalStorage('week-plan-handled', '');
   // Team management: a milestone suggested from the next competition (Milestones, and a nudge on Tasks).
   const [msSkip, setMsSkip] = useLocalStorage('ms-suggest-skip', []);
@@ -3624,7 +3629,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       name,
       first: name.split(' ')[0],
       hoursWeek: hoursOf(mergedMs(myShifts.filter((x) => x.start >= monday), now)),
-      overdue: mine.filter((t) => t.status !== 'done' && t.dueDate && t.dueDate < today).length,
+      overdue: mine.filter((t) => t.status !== 'done' && isOverdue(t.dueDate, today)).length,
       open: mine.filter((t) => t.status !== 'done').length,
       doneWeek: mine.filter((t) => t.status === 'done' && (t.completedAt || 0) >= monday).length,
       balance: myWallet.balance,
@@ -5058,6 +5063,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     checkins={upcomingCheckins}
                     inactive={inactive}
                     checkinSchedule={settings.checkinSchedule}
+                    teamDays={settings.teamDays || null}
                     gradeOf={gradeOf}
                     requests={shiftRequests}
                     edits={shiftEdits}

@@ -93,7 +93,7 @@ export function RecapBody({ c, onPerson }) {
             {c.runs.last > 0 && (
               <span className="muted">
                 {' '}
-                (last week <span className="mono">{c.runs.avgLast}</span>)
+                ({c.vsLabel || 'last week'} <span className="mono">{c.runs.avgLast}</span>)
               </span>
             )}
           </p>
@@ -127,7 +127,8 @@ export function RecapBody({ c, onPerson }) {
 
       {c.vs?.length > 0 && (
         <section className="recap-sec">
-          <h3 className="recap-label">This week vs last week</h3>
+          {/* After a break: against the last week with school (shared/recap.js compareWeek). */}
+          <h3 className="recap-label">This week vs {c.vsLabel || 'last week'}</h3>
           <table className="recap-vs">
             <tbody>
               {c.vs.map((v) => {
@@ -247,7 +248,9 @@ function RecapDialog({ api, onClose }) {
               ? 'Posted in #general this week.'
               : status === 'skipped'
                 ? `Skipped this week${data.state.by ? ` by ${firstName(data.state.by)}` : ''}. Nothing posts on Sunday.`
-                : 'Trotbot posts this in #general on Sunday at 6 PM. It updates until then.'}
+                : data?.quiet
+                  ? 'No school this week and nothing happened, so nothing posts on Sunday. You can still post it.'
+                  : 'Trotbot posts this in #general on Sunday at 6 PM. It updates until then.'}
           </p>
           <div className="recap-preview">
             {data ? <RecapBody c={data.recap} /> : err ? null : <p className="muted">Putting it together…</p>}

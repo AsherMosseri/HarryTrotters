@@ -13,9 +13,12 @@
 //   taskUsageEvents tasks made and finished, milestones made (the Usage page)
 //
 // Days are 'YYYY-MM-DD' strings and are only ever compared or counted by the
-// calendar (no clocks, no time zones): pass `today` in.
+// calendar (no clocks, no time zones): pass `today` in. Overdue goes by the
+// school calendar (shared/school.js isOverdue): nothing turns overdue over a
+// weekend, a day off or a break, and due dates never move.
 
 import { teamDay } from './coins.js';
+import { isOverdue, isTeamDay, nextTeamDay } from './school.js';
 
 const DAY = 86400000;
 const toUTC = (day) => {
@@ -277,12 +280,15 @@ export function bySoonest(a, b) {
 const live = (t) => t && !t.deletedAt;
 const open = (t) => live(t) && t.status !== 'done';
 // Which group a task's due day puts it in: 'overdue', 'week' (today and the
-// next 6 days) or 'later' (further out, or no due day).
+// next 6 days, and a day already past that isn't overdue yet because school
+// is out) or 'later' (further out, or no due day).
 export function dueGroup(dueDate, today) {
   if (!dueDate) return 'later';
-  if (dueDate < today) return 'overdue';
+  if (isOverdue(dueDate, today)) return 'overdue';
   return daysFrom(today, dueDate) <= 6 ? 'week' : 'later';
 }
+// How many of these tasks are overdue on `today`.
+export const overdueCount = (list, today) => (list || []).filter((t) => isOverdue(t?.dueDate, today)).length;
 // Your tasks: { overdue, week, later, doneWeek }. weekStart: ms when this
 // week began (Monday 00:00, team time); doneWeek is newest first.
 export function mineGroups(tasks = [], me, today, weekStart = 0) {
@@ -315,9 +321,9 @@ export function teamGroups(tasks = [], today, rename = (n) => n) {
       by.get(n).push(t);
     }
   }
-  const groups = [...by].map(([name, list]) => ({ name, tasks: list.sort(bySoonest), overdue: list.filter((t) => t.dueDate && t.dueDate < today).length }));
+  const groups = [...by].map(([name, list]) => ({ name, tasks: list.sort(bySoonest), overdue: overdueCount(list, today) }));
   groups.sort((a, b) => b.overdue - a.overdue || b.tasks.length - a.tasks.length || a.name.localeCompare(b.name));
-  if (none.length) groups.push({ name: '', tasks: none.sort(bySoonest), overdue: none.filter((t) => t.dueDate && t.dueDate < today).length });
+  if (none.length) groups.push({ name: '', tasks: none.sort(bySoonest), overdue: overdueCount(none, today) });
   return groups;
 }
 
@@ -469,10 +475,34 @@ export function planLines(text) {
     .filter(Boolean)
     .slice(0, PLAN_MAX);
 }
-// Is the weekly plan card up? Team management, Monday to Wednesday, until
-// it's planned or set aside this week (handled: the Monday it was).
+// Is the weekly plan card up? Team management, on the week's first three
+// team days (Monday to Wednesday in a usual week; from Tuesday after a
+// Monday off; never on a weekend, a day off or in a break week), until it's
+// planned or set aside this week (handled: the Monday it was).
 export function planDue(today, { manager = false, handled = '' } = {}) {
-  if (!manager) return false;
+  if (!manager || !isTeamDay(today)) return false;
   const mon = mondayOf(today);
-  return weekdayOf(today) <= 2 && handled !== mon;
+  if (handled === mon) return false;
+  let before = 0;
+  for (let d = mon; d < today; d = addDays(d, 1)) if (isTeamDay(d)) before++;
+  return before < 3;
+}
+
+// ---------- due-day reminders ----------
+// The due days the morning reminder (functions/index.js dueTomorrow) covers
+// on `today`: none on a day the team doesn't meet (a weekend, a day off, a
+// break), so nobody is reminded over a break; on a team day, tomorrow and
+// every day up to the next team day, so a task due on a Saturday or in a
+// break is still mentioned the last team day before it. Three weeks at most
+// (the start of summer).
+export const REMIND_MAX_DAYS = 21;
+export function dueReminderDays(today) {
+  if (!isTeamDay(today)) return [];
+  const next = nextTeamDay(today);
+  const out = [];
+  for (let d = addDays(today, 1), i = 0; i < REMIND_MAX_DAYS; d = addDays(d, 1), i++) {
+    out.push(d);
+    if (!next || d >= next) break;
+  }
+  return out;
 }

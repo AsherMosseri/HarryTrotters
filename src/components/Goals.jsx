@@ -1,5 +1,6 @@
 import { WEEKLY_GOALS, dailyGoals, goalRows } from '../../functions/shared/goals.js';
 import { nameKey } from '../../functions/shared/team.js';
+import { isTeamDay, teamDaysInWeek } from '../../functions/shared/school.js';
 import { CoinNum } from './CoinNum.jsx';
 
 // Daily and weekly goals (functions/shared/goals.js): three for today, two
@@ -51,11 +52,15 @@ export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
       <ul className="gl-list">{daily.map(row)}</ul>
       {!compact && (
         <>
-          <h3 className="gl-sub muted tiny">This week</h3>
+          <h3 className="gl-sub muted tiny">{teamDaysInWeek(day) ? 'This week' : 'This week (no school)'}</h3>
           <ul className="gl-list">{weekly.map(row)}</ul>
         </>
       )}
-      <p className="muted tiny gl-note">Paid when the app sees it: tasks someone gave you, marked done, and time at the lab. New goals every morning.</p>
+      {/* Goals pay the same any day; on a day off nothing is expected (shared/school.js). */}
+      <p className="muted tiny gl-note">
+        {isTeamDay(day) ? '' : 'No school today, so nothing’s expected. Goals still pay if you finish them. '}
+        Paid when the app sees it: tasks someone gave you, marked done, and time at the lab. New goals every morning.
+      </p>
     </section>
   );
 }

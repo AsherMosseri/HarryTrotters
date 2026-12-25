@@ -23,8 +23,9 @@
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { memberOk, isOwner } from './shared/team.js';
 import { SOON } from './shared/v4.js';
-import { LAB_CONV, LAB_LOG_START, MIN_SHIFT, MISSING_DAYS, entryMsgId, isDay, nudgeLine, validLogId } from './shared/labPage.js';
-import { addDay } from './shared/streaks.js';
+import { LAB_CONV, LAB_LOG_START, MIN_SHIFT, entryMsgId, isDay, missingFrom, nudgeLine, validLogId } from './shared/labPage.js';
+import { isTeamDay } from './shared/school.js';
+import { loadTeamDays } from './teamDays.js';
 
 const note = (title, body = '') => ({ note: { title, body } });
 
@@ -78,7 +79,10 @@ export function labLogFunctions({ db, renamer, personId, v4For, teamDay, notify,
     const person = who.rename(body.person.trim());
     const now = clock();
     const today = teamDay(now);
-    if (day > today || day < addDay(today, -(MISSING_DAYS - 1))) return note('Too long ago.', 'Nudges are for the last two weeks.');
+    // The same days the missing-logs list shows: the last two weeks of team
+    // days, so a break never puts a school day out of reach.
+    await loadTeamDays(db);
+    if (day > today || day < missingFrom(today)) return note('Too long ago.', 'Nudges are for the last two school weeks.');
     if (person === who.me) return note('That’s you.', 'Log it from the top of the Lab log.');
     const names = who.rename.aliases ? who.rename.aliases(person) : [person];
     // Logged already (under any name they've had)?
@@ -109,6 +113,8 @@ export function labLogFunctions({ db, renamer, personId, v4For, teamDay, notify,
         open: `lablog:${shifts.at(-1).id}`,
         by: who.me,
         tag: `nudge-${logId}`,
+        // On a weekend, a day off or a break it waits in their inbox, with no buzz.
+        quiet: !isTeamDay(today),
       },
     ]);
     return { ok: true };

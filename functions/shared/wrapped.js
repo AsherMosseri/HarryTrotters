@@ -21,7 +21,7 @@
 
 import { HOUR, mergedMs } from './hours.js';
 import { addDay, weekStart } from './streaks.js';
-import { isSchoolDay } from './school.js';
+import { canAdd, canBreak, weekCanBreak } from './school.js';
 import { nextMidnight, sumCoins, teamDay, teamMidnight } from './coins.js';
 import { seasonOf } from './matches.js';
 import { coinsText } from './coinText.js';
@@ -131,24 +131,23 @@ function dayPieces(shifts, fromMs, toMs) {
   }
   return byDay;
 }
-// Longest run of school days in a row with time at the lab (days without
-// school never break it, like shared/streaks.js), and of weeks in a row.
+// Longest run of school days in a row with time at the lab, and of weeks in
+// a row, with the same rules as shared/streaks.js: days and weeks without
+// school never break a run, and a week off with lab time still adds a week.
 export function longestStreaks(days, from, to) {
   let daily = 0;
   let cur = 0;
   for (let d = from, i = 0; d <= to && i < 800; d = addDay(d, 1), i++) {
-    if (!isSchoolDay(d)) continue;
-    if (days.has(d)) daily = Math.max(daily, ++cur);
-    else cur = 0;
+    if (days.has(d)) {
+      if (canAdd(d)) daily = Math.max(daily, ++cur);
+    } else if (canBreak(d)) cur = 0;
   }
-  const weeks = [...new Set([...days].map(weekStart))].sort();
+  const weeks = new Set([...days].map(weekStart));
   let weekly = 0;
   let run = 0;
-  let prev = '';
-  for (const w of weeks) {
-    run = prev && addDay(prev, 7) === w ? run + 1 : 1;
-    weekly = Math.max(weekly, run);
-    prev = w;
+  for (let w = weekStart(from), i = 0; w <= to && i < 120; w = addDay(w, 7), i++) {
+    if (weeks.has(w)) weekly = Math.max(weekly, ++run);
+    else if (weekCanBreak(w)) run = 0;
   }
   return { daily, weekly };
 }

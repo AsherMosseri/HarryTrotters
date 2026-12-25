@@ -561,7 +561,8 @@ export function DoneThisWeek({ tasks, onOpen, max = 6, bare = false }) {
 
 // Team management's Monday card (Today, 4.0): "What's the plan this week?"
 // Each line becomes a task with the quick-add rules (@name, a day). It's up
-// Monday to Wednesday, until it's planned or set aside (planDue).
+// on the week's first three team days (Monday to Wednesday in a usual week),
+// until it's planned or set aside (planDue).
 export function WeekPlanCard({ onDone }) {
   const kit = useTaskKit();
   const people = usePeople();

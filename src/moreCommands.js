@@ -13,6 +13,7 @@ import { streaksOf, weekStart, addDay } from '../functions/shared/streaks.js';
 import { seasonStats, versusLastWeek } from '../functions/shared/stats.js';
 import { teamDay, teamMidnight } from '../functions/shared/coins.js';
 import { nextMatch } from '../functions/shared/matches.js';
+import { isOverdue } from '../functions/shared/school.js';
 
 export const MORE_GROUPS = [['learn', 'Robotics help']];
 
@@ -703,7 +704,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
         const today = todayISO();
         const list = group.people.map((n) => {
           const theirs = open.filter((t) => (t.assignees || []).includes(n));
-          const late = theirs.filter((t) => t.dueDate && t.dueDate < today).length;
+          const late = theirs.filter((t) => isOverdue(t.dueDate, today)).length;
           const next = theirs
             .map((t) => t.dueDate)
             .filter((d) => d && d >= today)

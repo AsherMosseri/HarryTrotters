@@ -8,9 +8,16 @@
 // FULL_COINS more, once per person per week (one-time award keys, paid by the
 // server through awardCoins, source 'bingo'). The app and the server use this
 // same file; only the server's answer pays.
+//
+// Short weeks (shared/school.js): the squares that count days ("At the lab 3
+// days", "At the lab 4 days", "Lab logs on 3 days") ask for at most as many
+// days as the week has team days, so Thanksgiving week's two school days can
+// fill them. A week with no team days at all (a break) asks the full count,
+// so a break is never easier than a school week. Lines and coins don't change.
 
 import { nextMidnight, teamDay, teamMidnight } from './coins.js';
 import { addDay, weekStart } from './streaks.js';
+import { teamDaysInWeek } from './school.js';
 import { mergedMs, HOUR } from './hours.js';
 import { nameKey } from './team.js';
 
@@ -87,10 +94,10 @@ export const POOL = [
   { id: 'with', tier: 1, label: 'Worked with a teammate', test: (c) => c.logs.some((l) => (l.workedWith || []).length > 0) },
   { id: 'photo', tier: 1, label: 'Photo in a lab log', test: (c) => c.logs.some((l) => (l.photos || []).length > 0) },
   { id: 'guess', tier: 1, label: 'Guessed a run’s score', test: (c) => c.guesses > 0 },
-  { id: 'days3', tier: 2, label: 'At the lab 3 days', test: (c) => days(c.shifts, (s) => s.start).size >= 3 },
+  { id: 'days3', tier: 2, label: 'At the lab 3 days', days: 3, say: 'At the lab', test: (c) => days(c.shifts, (s) => s.start).size >= c.need(3) },
   { id: 'hours5', tier: 2, label: '5 hours at the lab', test: (c) => c.ms >= 5 * HOUR },
   { id: 'long', tier: 2, label: 'A 2-hour shift', test: (c) => c.shifts.some((s) => (s.end ?? c.now) - s.start >= 2 * HOUR) },
-  { id: 'logs3', tier: 2, label: 'Lab logs on 3 days', test: (c) => new Set(c.logs.map((l) => l.day)).size >= 3 },
+  { id: 'logs3', tier: 2, label: 'Lab logs on 3 days', days: 3, say: 'Lab logs on', test: (c) => new Set(c.logs.map((l) => l.day)).size >= c.need(3) },
   { id: 'finished', tier: 2, label: 'Finished a task', test: (c) => finishedCount(c) >= 1 },
   { id: 'fixed', tier: 2, label: 'Fixed something', sub: 'a bug, a part or a connection', test: (c) => logsWithChip(c, FIX_CHIPS) },
   { id: 'helped', tier: 2, label: 'Helped someone', test: (c) => logsWithChip(c, HELP_CHIPS) },
@@ -113,7 +120,7 @@ export const POOL = [
   },
   { id: 'planned', tier: 2, label: 'Came to a planned shift', test: cameToPlan },
   { id: 'hours10', tier: 3, label: '10 hours at the lab', test: (c) => c.ms >= 10 * HOUR },
-  { id: 'days4', tier: 3, label: 'At the lab 4 days', test: (c) => days(c.shifts, (s) => s.start).size >= 4 },
+  { id: 'days4', tier: 3, label: 'At the lab 4 days', days: 4, say: 'At the lab', test: (c) => days(c.shifts, (s) => s.start).size >= c.need(4) },
   { id: 'finished2', tier: 3, label: 'Finished 2 tasks', test: (c) => finishedCount(c) >= 2 },
   { id: 'outreach', tier: 3, label: 'Did outreach', test: (c) => c.logs.some((l) => (l.areas || []).includes('outreach')) },
   // The daily question (G10). Hook: once it's live, set DAILY_FROM to the
@@ -126,6 +133,9 @@ export const POOL = [
 // that week the person answered it (dailyAnswersIn below).
 export const DAILY_FROM = '2026-11-09';
 const squareById = Object.fromEntries(POOL.map((s) => [s.id, s]));
+// How many days a day-counting square asks for in a week with `teamDays`
+// team days: its own count, or fewer in a short week (never 0).
+export const daysNeeded = (n, teamDays) => (teamDays > 0 && teamDays < n ? teamDays : n);
 
 // A small seeded random number generator (mulberry32), so a week always
 // gets the same card on every phone and on the server.
@@ -212,10 +222,13 @@ export function bingoCard(me, data, { week, now = Date.now() } = {}) {
     plans: (data.plans || []).filter((p) => p.date >= w && p.date < addDay(w, 7)),
     guesses: data.guesses || 0,
     dailyAnswers: data.dailyAnswers || 0,
+    need: (n) => daysNeeded(n, teamDaysInWeek(w)),
   };
   const squares = cardSquares(w).map((id) => {
     const s = squareById[id];
-    return { id, label: s.label, sub: s.sub || '', tier: s.tier, done: !!s.test(ctx) };
+    const n = s.days ? ctx.need(s.days) : 0;
+    const label = s.days && n !== s.days ? `${s.say} ${n} ${n === 1 ? 'day' : 'days'}` : s.label;
+    return { id, label, sub: s.sub || '', tier: s.tier, done: !!s.test(ctx) };
   });
   const lines = LINES.map((l) => ({ ...l, done: l.cells.every((i) => squares[i].done) }));
   return { week: w, squares, lines, full: squares.every((s) => s.done), filled: squares.filter((s) => s.done).length };

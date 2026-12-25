@@ -313,7 +313,7 @@ export default function ProfilePage({
                       <b>{streak.daily}</b>
                       <span>school-day streak</span>
                     </div>
-                    <div title="Weeks in a row with at least one shift">
+                    <div title="Weeks in a row with at least one shift. Weeks with no school don’t break it.">
                       <b>{streak.weekly}</b>
                       <span>week streak</span>
                     </div>

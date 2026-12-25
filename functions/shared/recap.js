@@ -13,10 +13,17 @@
 // scored in adds 0), so hours, tasks and lab logs count the same and a
 // long week at the lab can't drown out finishing things. Ties go to more
 // hours, then more tasks, then the name.
+//
+// Breaks (shared/school.js): a week with no team days (winter or spring
+// break, summer) gets no Sunday post when nothing happened in it
+// (recapQuiet), and when something did, its recap has no "vs last week"
+// numbers. The week after a break compares with the last week that had
+// team days (compareWeek), not with the empty break.
 
 import { teamDay, teamMidnight } from './coins.js';
 import { hoursOf, mergedMs, msByPerson } from './hours.js';
 import { addDay, streaksOf, weekStart } from './streaks.js';
+import { teamDaysInWeek } from './school.js';
 
 const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : 0);
 const first = (name) => String(name || '').split(' ')[0];
@@ -44,11 +51,33 @@ export function weekLabel(week) {
   return `${f(week)} – ${f(addDay(week, 6))}`;
 }
 
+// The week a recap compares with: the last week before it that had team
+// days (last week, except right after a break). Weeks are Mondays.
+export function compareWeek(week) {
+  for (let w = addDay(week, -7), i = 0; i < 20; w = addDay(w, -7), i++) if (teamDaysInWeek(w) > 0) return w;
+  return addDay(week, -7);
+}
+// A week with no team days and nothing in it: the Sunday post stays quiet.
+// data: as buildRecap's.
+export function recapQuiet(data, week) {
+  if (teamDaysInWeek(week) > 0) return false;
+  const from = teamMidnight(week);
+  const to = teamMidnight(addDay(week, 7));
+  const inWeek = (ms) => ms >= from && ms < to;
+  const end = addDay(week, 7);
+  return !(
+    (data.shifts || []).some((s) => Number.isFinite(s?.start) && inWeek(s.start)) ||
+    (data.tasks || []).some((t) => t?.status === 'done' && !t.deletedAt && inWeek(toMs(t.completedAt))) ||
+    (data.logs || []).some((l) => l?.day >= week && l.day < end) ||
+    (data.runs || []).some((r) => r?.date >= week && r.date < end)
+  );
+}
+
 // "up 8 from last week" / "down 2.5" / "same as last week"
-function versus(now, last, unit = '') {
+function versus(now, last, unit = '', than = 'last week') {
   const d = Math.round((now - last) * 10) / 10;
-  if (!d) return 'same as last week';
-  return `${d > 0 ? 'up' : 'down'} ${Math.abs(d)}${unit} from last week`;
+  if (!d) return `same as ${than}`;
+  return `${d > 0 ? 'up' : 'down'} ${Math.abs(d)}${unit} from ${than}`;
 }
 
 // The balanced score (see the top of this file). rows: [{ name, hours, tasks, logs }].
@@ -70,11 +99,17 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   const { shifts = [], tasks = [], logs = [], runs = [], roster = [], competition = null } = data;
   const from = teamMidnight(week);
   const to = Math.min(now, teamMidnight(addDay(week, 7)));
-  const lastWeek = addDay(week, -7);
+  // "Last week": the last week with team days (after a break, the week before it).
+  const lastWeek = compareWeek(week);
   const lastFrom = teamMidnight(lastWeek);
+  const lastTo = teamMidnight(addDay(lastWeek, 7));
   const nextWeek = addDay(week, 7);
   const inWeek = (ms) => ms >= from && ms < teamMidnight(nextWeek);
-  const inLast = (ms) => ms >= lastFrom && ms < from;
+  const inLast = (ms) => ms >= lastFrom && ms < lastTo;
+  const lastEnd = addDay(lastWeek, 7);
+  const than = lastWeek === addDay(week, -7) ? 'last week' : `the week of ${weekLabel(lastWeek).split(' – ')[0]}`;
+  // A week the team had no days in (a break): nothing to compare.
+  const breakWeek = teamDaysInWeek(week) === 0;
 
   // Hours (one person's overlapping shifts count once).
   const weekShifts = shifts.filter((s) => s.person && Number.isFinite(s.start) && inWeek(s.start));
@@ -90,7 +125,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   // Hours by area: each person's day at the lab is split evenly between the
   // areas in their lab log that day; days nobody logged are "Not logged".
   const weekLogs = logs.filter((l) => l.day >= week && l.day < nextWeek && l.person);
-  const lastLogs = logs.filter((l) => l.day >= lastWeek && l.day < week && l.person);
+  const lastLogs = logs.filter((l) => l.day >= lastWeek && l.day < lastEnd && l.person);
   const logOf = new Map(weekLogs.map((l) => [`${l.day}|${l.person}`, l]));
   const perDay = new Map();
   for (const s of weekShifts) {
@@ -121,7 +156,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   const practice = (list) => list.filter((r) => (r.type || 'practice') === 'practice');
   const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
   const weekRuns = practice(runs.filter((r) => r.date >= week && r.date < nextWeek));
-  const lastRuns = practice(runs.filter((r) => r.date >= lastWeek && r.date < week));
+  const lastRuns = practice(runs.filter((r) => r.date >= lastWeek && r.date < lastEnd));
   const avg = (list) => (list.length ? Math.round(list.reduce((t, r) => t + total(r), 0) / list.length) : 0);
   const runStats = {
     count: weekRuns.length,
@@ -174,7 +209,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   const hours = hoursOf(hoursMs);
   const hoursLast = hoursOf(lastMs);
   const logDays = (list) => new Set(list.map((l) => `${l.day}|${l.person}`)).size;
-  const vs = [
+  const vs = breakWeek ? [] : [
     { id: 'hours', label: 'Hours at the lab', now: hours, last: hoursLast, unit: 'h' },
     {
       id: 'people',
@@ -189,11 +224,12 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
 
   // The words.
   const intro = [];
-  if (!hours && !finished.length && !runStats.count) intro.push('A quiet week: nobody clocked in, and the board stayed put.');
+  if (!hours && !finished.length && !runStats.count)
+    intro.push(breakWeek ? 'No school this week, so no lab time to report.' : 'A quiet week: nobody clocked in, and the board stayed put.');
   else {
     if (hours)
       intro.push(
-        `${hours.toFixed(1)} hours at the lab from ${plural(byPerson.size, 'person', 'people')}, ${versus(hours, hoursLast, ' h')}.`,
+        `${hours.toFixed(1)} hours at the lab from ${plural(byPerson.size, 'person', 'people')}${breakWeek ? ' over the break' : `, ${versus(hours, hoursLast, ' h', than)}`}.`,
       );
     const bits = [
       finished.length && plural(finished.length, 'task') + ' finished',
@@ -241,6 +277,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
     runnersUp: ranked.slice(1, 3).map((r) => r.name),
     streaks,
     vs,
+    vsLabel: than,
     outro,
     text: clip(text, 400),
   };
