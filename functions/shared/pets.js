@@ -18,7 +18,7 @@
 
 import { nextMidnight, teamDay, teamMidnight } from './coins.js';
 import { addDay, shiftDays, streaksOf } from './streaks.js';
-import { isSchoolDay } from './school.js';
+import { canAdd, canBreak, isTeamDay } from './school.js';
 import { sameName } from './team.js';
 
 // food: what it likes best (on its card and in "Pet items"; any item still
@@ -127,6 +127,8 @@ export function careAfter(pet, item, now = Date.now(), { extra = false, v4 = tru
 // Growth: xp from lab time since adoption (shifts under current names; a
 // shift running when the pet was adopted counts from then).
 export const XP_PER_QUARTER = 1;
+// A day at the lab that adds to a school-day streak (shared/school.js canAdd:
+// a school day, or a day team management said the team meets).
 export const XP_PER_SCHOOL_DAY = 4;
 const DAY_CAP_MIN = 600;
 export function petXp(person, shifts = [], adoptedAt = 0, now = Date.now()) {
@@ -155,7 +157,7 @@ export function petXp(person, shifts = [], adoptedAt = 0, now = Date.now()) {
     ms += ce - cs;
     const minutes = Math.min(Math.max(0, ms / 60000), DAY_CAP_MIN);
     xp += Math.floor(minutes / 15) * XP_PER_QUARTER;
-    if (minutes >= 15 && isSchoolDay(day)) xp += XP_PER_SCHOOL_DAY;
+    if (minutes >= 15 && canAdd(day)) xp += XP_PER_SCHOOL_DAY;
   }
   return xp;
 }
@@ -192,6 +194,9 @@ export const stageOf = (level) => (level >= 6 ? 'grown' : level >= 3 ? 'young' :
 
 // School days since the owner was last at the lab (today not counted, so
 // it doesn't miss you in the morning). Before any shift: since adoption.
+// Weekends, days off, breaks and summer never count, and neither do team
+// management's changes (a school day marked off, a meet day missed:
+// shared/school.js canBreak).
 export function schoolDaysAway(person, shifts = [], adoptedAt = 0, now = Date.now()) {
   const today = teamDay(now);
   const days = shiftDays(person, shifts, now);
@@ -200,7 +205,7 @@ export function schoolDaysAway(person, shifts = [], adoptedAt = 0, now = Date.no
   let away = 0;
   for (let d = addDay(today, -1), i = 0; i < 120 && d >= since; d = addDay(d, -1), i++) {
     if (days.has(d)) break;
-    if (isSchoolDay(d)) away++;
+    if (canBreak(d)) away++;
   }
   return away;
 }
@@ -244,7 +249,9 @@ export function moodLine(name, st) {
 // nothing. On a school day it shows the better of this morning's charge and
 // today with the 4 school days before, so a quiet morning doesn't drain it.
 // Goals are for 5 school days; with fewer to look back on (the start of the
-// school year) they shrink to match.
+// school year) they shrink to match. "School days" here are team days
+// (shared/school.js isTeamDay): a school day team management marked off is
+// a day off, and a meet day is a school day.
 export const MASCOT_GOALS = { hours: 25, tasks: 6, logs: 10, streaks: 4 };
 export const MASCOT_SCHOOL_DAYS = 5;
 const BREAK_DAYS = 5;
@@ -253,16 +260,16 @@ const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : type
 // Whether today is part of a run of BREAK_DAYS or more days without school.
 // A weekend or a long weekend isn't a break.
 export function onSchoolBreak(today) {
-  if (isSchoolDay(today)) return false;
+  if (isTeamDay(today)) return false;
   let run = 1;
-  for (let d = addDay(today, -1); run < BREAK_DAYS && !isSchoolDay(d); d = addDay(d, -1)) run++;
-  for (let d = addDay(today, 1); run < BREAK_DAYS && !isSchoolDay(d); d = addDay(d, 1)) run++;
+  for (let d = addDay(today, -1); run < BREAK_DAYS && !isTeamDay(d); d = addDay(d, -1)) run++;
+  for (let d = addDay(today, 1); run < BREAK_DAYS && !isTeamDay(d); d = addDay(d, 1)) run++;
   return run >= BREAK_DAYS;
 }
 // The last n school days before today, newest first (a year back at most).
 function schoolDaysBefore(today, n) {
   const out = [];
-  for (let d = addDay(today, -1), i = 0; out.length < n && i < 370; d = addDay(d, -1), i++) if (isSchoolDay(d)) out.push(d);
+  for (let d = addDay(today, -1), i = 0; out.length < n && i < 370; d = addDay(d, -1), i++) if (isTeamDay(d)) out.push(d);
   return out;
 }
 // Lab hours in [from, to): each person's shifts merged (overlaps once).
@@ -292,7 +299,7 @@ function teamHours(shifts, from, to) {
 }
 export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], now = Date.now() } = {}) {
   const today = teamDay(now);
-  const school = isSchoolDay(today);
+  const school = isTeamDay(today);
   const back = schoolDaysBefore(today, MASCOT_SCHOOL_DAYS);
   const onBreak = onSchoolBreak(today);
   // How a stretch of time went. days: the school days in it (goals scale to

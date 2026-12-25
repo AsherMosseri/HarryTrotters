@@ -1,11 +1,12 @@
 // The lab check-in schedule (settings/team.checkinSchedule), shared by the
 // app and the scheduledCheckin function so both agree on which days it's asked:
 // { on, mode: 'school' | 'days', days: [0-6], time: 'HH:MM', skip: ['YYYY-MM-DD'], question, slots, off }
-// mode 'school' asks on school days (school.js); 'days' (or no mode, as saved
+// mode 'school' asks on school days (school.js isTeamDay: team management's
+// meet days too, not school days they marked off); 'days' (or no mode, as saved
 // before school days existed) on the picked weekdays. Days in skip are never asked;
 // off holds single times not asked on a day (below).
 
-import { isSchoolDay } from './school.js';
+import { isTeamDay } from './school.js';
 import { sameName } from './team.js';
 
 export const addDays = (day, n) => {
@@ -18,14 +19,14 @@ export const weekdayOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
 // Whether the schedule asks on this day, before any skips.
 export function scheduledOn(s, day) {
   if (!s?.on) return false;
-  return s.mode === 'school' ? isSchoolDay(day) : (s.days || []).includes(weekdayOf(day));
+  return s.mode === 'school' ? isTeamDay(day) : (s.days || []).includes(weekdayOf(day));
 }
 
-// The first school day after this one ("Not tomorrow" on a Friday is Monday,
-// or later after a long weekend).
+// The first school day (team day) after this one ("Not tomorrow" on a
+// Friday is Monday, or later after a long weekend or a break).
 export function nextSchoolDay(day) {
   let d = addDays(day, 1);
-  for (let i = 0; i < 60 && !isSchoolDay(d); i++) d = addDays(d, 1);
+  for (let i = 0; i < 120 && !isTeamDay(d); i++) d = addDays(d, 1);
   return d;
 }
 

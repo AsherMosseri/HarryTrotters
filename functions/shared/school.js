@@ -1,13 +1,27 @@
-// School days, from American Heritage School's 2026-27 calendar (as of
-// 12-10-25). The daily streak counts only school days, and the "every school
-// day" lab check-in is asked only on them. The app and the server read this
-// same file. Days are the team's days (America/New_York), as 'YYYY-MM-DD'.
+// School days, from American Heritage School's calendars: 2026-27 (as of
+// 12-10-25) and 2027-28. The app and the server read this same file, so
+// every rule that counts days or weeks against someone (streaks, overdue
+// tasks, the weekly recap, lab log weeks, reminders, bingo, pets, the
+// Monday plan, the "every school day" lab check-in) agrees on which days
+// count. Days are the team's days (America/New_York), as 'YYYY-MM-DD'.
 //
-// Days off for only some grades (PSAT/SAT days) count as days off here, so
-// nobody's streak breaks on a day they had no school. Early-dismissal and
-// exam days are school days.
-
-export const SCHOOL_YEAR = { first: '2026-08-26', last: '2027-06-04' };
+// Weekends, holidays, breaks and summer (the time between two school years)
+// are days off. Days off for only some grades (PSAT/SAT days) count as days
+// off here, so nobody is counted absent on a day they had no school.
+// Early-dismissal and exam days are school days.
+//
+// Team management can change a day for the team (settings/team.teamDays,
+// setTeamDays below): `meet` days are days off the team meets anyway, `off`
+// days are school days the team doesn't. Rules that count against someone
+// treat these so they can only help:
+//   isTeamDay  the team meets: a school day not marked off, or a meet day.
+//              Overdue tasks, reminders, the recap, the Monday plan, lab log
+//              weeks and bingo go by this.
+//   canBreak   missing it can break a streak (or count as a day away): a
+//              school day not marked off. A meet day never can.
+//   canAdd     being at the lab on it adds to a school-day streak: a school
+//              day (marked off or not, so nothing that counted before stops
+//              counting) or a meet day.
 
 const range = (from, to) => {
   const out = [];
@@ -17,26 +31,179 @@ const range = (from, to) => {
   return out;
 };
 
-export const NO_SCHOOL = new Set([
-  '2026-09-07', // Labor Day
-  '2026-09-21', // Yom Kippur
-  '2026-10-22', // PSAT (grades 9-11 test; no school for the rest)
-  '2026-10-23', // PD day
-  '2026-10-30', // Conference day #1
-  ...range('2026-11-25', '2026-11-27'), // Thanksgiving
-  ...range('2026-12-21', '2027-01-01'), // Winter break
-  '2027-01-15', // Conference day #2
-  '2027-01-18', // MLK Day
-  '2027-02-12', // PD day
-  '2027-02-15', // Presidents' Day
-  '2027-03-03', // PSAT/SAT (some grades only)
-  ...range('2027-03-22', '2027-03-29'), // Spring break
-  '2027-05-31', // Memorial Day
-]);
+// One entry per school year, oldest first. off: days with no school for
+// anyone; someGrades: days off for some grades only (counted as off); early:
+// early dismissals (still school days, kept here so the list reads like the
+// school's calendar).
+export const SCHOOL_YEARS = [
+  {
+    name: '2026-27',
+    first: '2026-08-26',
+    last: '2027-06-04',
+    off: [
+      '2026-09-07', // Labor Day
+      '2026-09-21', // Yom Kippur
+      '2026-10-23', // PD day
+      '2026-10-30', // Conference day #1
+      ...range('2026-11-25', '2026-11-27'), // Thanksgiving
+      ...range('2026-12-21', '2027-01-01'), // Winter break
+      '2027-01-15', // Conference day #2
+      '2027-01-18', // MLK Day
+      '2027-02-12', // PD day
+      '2027-02-15', // Presidents' Day
+      ...range('2027-03-22', '2027-03-29'), // Spring break
+      '2027-05-31', // Memorial Day
+    ],
+    someGrades: [
+      '2026-10-22', // PSAT (grades 9-11 test; no school for the rest)
+      '2027-03-03', // PSAT/SAT
+    ],
+    early: [],
+  },
+  {
+    name: '2027-28',
+    first: '2027-08-25',
+    last: '2028-06-02',
+    off: [
+      '2027-09-06', // Labor Day
+      '2027-10-11',
+      ...range('2027-11-01', '2027-11-02'),
+      ...range('2027-11-24', '2027-11-26'), // Thanksgiving
+      ...range('2027-12-20', '2027-12-31'), // Winter break (back Jan 3, 2028)
+      '2028-01-14',
+      '2028-01-17', // MLK Day
+      '2028-02-18',
+      '2028-02-21', // Presidents' Day
+      ...range('2028-03-13', '2028-03-17'), // Spring break
+      '2028-04-14',
+      '2028-04-17',
+      '2028-05-29', // Memorial Day
+    ],
+    someGrades: [
+      '2027-10-27', // PSAT
+      '2028-03-01', // PSAT 8/9 and SAT
+    ],
+    early: [...range('2027-12-15', '2027-12-17'), '2028-01-26', '2028-05-03', ...range('2028-05-30', '2028-06-02')],
+  },
+];
 
-// A weekday in the school year that isn't a day off.
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const addDay = (day, n) => {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const weekday = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+const mondayOf = (day) => addDay(day, -((weekday(day) + 6) % 7));
+
+// The calendar in use: SCHOOL_YEARS, or a made-up one in tests
+// (useSchoolYears). Answers are cached per day; any change clears them.
+let years = SCHOOL_YEARS;
+let offSet = new Set();
+let meetSet = new Set();
+let markOff = new Set();
+let cache = new Map();
+const build = () => {
+  offSet = new Set(years.flatMap((y) => [...(y.off || []), ...(y.someGrades || [])]));
+  cache = new Map();
+};
+build();
+
+// Every day off in a school year (both years), for anything that wants the list.
+export const NO_SCHOOL = new Set(SCHOOL_YEARS.flatMap((y) => [...y.off, ...y.someGrades]));
+
+// Tests: swap in a made-up calendar. Returns a function that puts back the one before.
+export function useSchoolYears(list) {
+  const before = years;
+  years = list;
+  build();
+  return () => {
+    years = before;
+    build();
+  };
+}
+
+// The school year a day falls in, or null (summer, or a year not known yet).
+export const schoolYearOf = (day) => (DAY_RE.test(day || '') ? years.find((y) => day >= y.first && day <= y.last) || null : null);
+
+// A weekday in a school year that isn't a day off.
 export function isSchoolDay(day) {
-  if (!day || day < SCHOOL_YEAR.first || day > SCHOOL_YEAR.last || NO_SCHOOL.has(day)) return false;
-  const wd = new Date(`${day}T12:00:00Z`).getUTCDay();
+  if (!day || !schoolYearOf(day) || offSet.has(day)) return false;
+  const wd = weekday(day);
   return wd !== 0 && wd !== 6;
+}
+
+// ---------- team management's days ----------
+// { meet: [days], off: [days] } as saved (settings/team.teamDays): days
+// only, sorted, no repeats, and a day in one list at most (meet wins).
+export const TEAM_DAYS_MAX = 120;
+export function cleanTeamDays(td) {
+  const list = (x) => [...new Set((Array.isArray(x) ? x : []).filter((d) => typeof d === 'string' && DAY_RE.test(d)))].sort();
+  const meet = list(td?.meet).slice(-TEAM_DAYS_MAX);
+  const off = list(td?.off)
+    .filter((d) => !meet.includes(d))
+    .slice(-TEAM_DAYS_MAX);
+  return { meet, off };
+}
+// The app calls this when settings/team loads or changes; the server before
+// it counts (functions/teamDays.js). null clears them.
+export function setTeamDays(td) {
+  const c = cleanTeamDays(td);
+  if (c.meet.join() === [...meetSet].join() && c.off.join() === [...markOff].join()) return;
+  meetSet = new Set(c.meet);
+  markOff = new Set(c.off);
+  cache = new Map();
+}
+export const teamDaysOf = () => ({ meet: [...meetSet], off: [...markOff] });
+
+const cached = (kind, day, fn) => {
+  const k = `${kind}${day}`;
+  if (!cache.has(k)) cache.set(k, fn());
+  return cache.get(k);
+};
+export const isTeamDay = (day) => !!day && (meetSet.has(day) || (isSchoolDay(day) && !markOff.has(day)));
+export const canBreak = (day) => isSchoolDay(day) && !markOff.has(day);
+export const canAdd = (day) => !!day && (isSchoolDay(day) || meetSet.has(day));
+
+// ---------- looking around a day ----------
+// How far to look for a team day: past a summer, not forever.
+const REACH = 400;
+// The newest team day on or before `day`, or null.
+export const lastTeamDay = (day) =>
+  cached('L', day, () => {
+    for (let d = day, i = 0; i < REACH; d = addDay(d, -1), i++) if (isTeamDay(d)) return d;
+    return null;
+  });
+// The first team day after `day`, or null.
+export const nextTeamDay = (day) =>
+  cached('N', day, () => {
+    for (let d = addDay(day, 1), i = 0; i < REACH; d = addDay(d, 1), i++) if (isTeamDay(d)) return d;
+    return null;
+  });
+// A week (any day in it; weeks start on Monday): can missing it break a
+// weekly streak (does it have a school day not marked off)?
+export const weekCanBreak = (day) =>
+  cached('W', mondayOf(day), () => {
+    const mon = mondayOf(day);
+    for (let i = 0; i < 7; i++) if (canBreak(addDay(mon, i))) return true;
+    return false;
+  });
+// How many team days a week has (0 to 7).
+export const teamDaysInWeek = (day) =>
+  cached('K', mondayOf(day), () => {
+    const mon = mondayOf(day);
+    let n = 0;
+    for (let i = 0; i < 7; i++) if (isTeamDay(addDay(mon, i))) n++;
+    return n;
+  });
+
+// Is a task due on `dueDate` overdue on `today`? Due dates never move: it's
+// overdue once a team day has passed since it was due, so over a weekend, a
+// day off or a break it stays "due", and on the first team day back it's
+// overdue if it's still open. Before any team day we know of, the plain
+// calendar decides.
+export function isOverdue(dueDate, today) {
+  if (!dueDate || !today || dueDate >= today) return false;
+  const last = lastTeamDay(today);
+  return (last ?? today) > dueDate;
 }

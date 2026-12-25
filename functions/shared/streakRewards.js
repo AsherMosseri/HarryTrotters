@@ -8,8 +8,7 @@
 // The app and the server use this same file.
 
 import { teamDay } from './coins.js';
-import { isSchoolDay } from './school.js';
-import { addDay, shiftDays, streaksOf, weekStart } from './streaks.js';
+import { dailyRun, shiftDays, weeklyRun } from './streaks.js';
 import { nameKey } from './team.js';
 
 // [streak length, coins]
@@ -30,30 +29,17 @@ export const WEEKLY_MILESTONES = [
   [40, 15],
 ];
 
-// Where the current streaks started: the first school day (daily) and the
-// Monday of the first week (weekly) of the run, or '' with no streak.
+// Where the current streaks started: the first day (daily) and the Monday
+// of the first week (weekly) of the run, or '' with no streak. Days and
+// weeks off (shared/streaks.js) are inside a run, never its start, so a
+// streak keeps one start (and its milestones their one-time keys) across a
+// weekend, a break or summer.
 export function streakStarts(name, shifts, now = Date.now()) {
   const days = shiftDays(name, shifts, now);
-  const { daily, weekly } = streaksOf(name, shifts, now);
-  let dailyStart = '';
-  if (daily) {
-    let left = daily;
-    for (let d = teamDay(now), i = 0; left > 0 && i < 900; d = addDay(d, -1), i++) {
-      if (isSchoolDay(d) && days.has(d)) {
-        dailyStart = d;
-        left--;
-      }
-    }
-  }
-  let weeklyStart = '';
-  if (weekly) {
-    const weeks = new Set([...days].map(weekStart));
-    let w = weekStart(teamDay(now));
-    if (!weeks.has(w)) w = addDay(w, -7);
-    while (weeks.has(addDay(w, -7))) w = addDay(w, -7);
-    weeklyStart = w;
-  }
-  return { daily, weekly, dailyStart, weeklyStart };
+  const today = teamDay(now);
+  const d = dailyRun(days, today);
+  const w = weeklyRun(days, today);
+  return { daily: d.length, weekly: w.length, dailyStart: d.at(-1) || '', weeklyStart: w.at(-1) || '' };
 }
 
 const best = (list, n) => [...list].reverse().find(([at]) => n >= at) || null;

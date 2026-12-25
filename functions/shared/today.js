@@ -9,8 +9,9 @@
 //   *Fact         the one fact each folded row says
 //
 // Days are 'YYYY-MM-DD' strings, compared and counted by the calendar only.
+// Overdue goes by the school calendar (shared/school.js isOverdue).
 
-import { bySoonest, daysFrom } from './tasks.js';
+import { bySoonest, daysFrom, overdueCount } from './tasks.js';
 
 // ---------- Needs you now ----------
 // In this order: the lab check-in, the lab log after a shift, an overdue or
@@ -37,7 +38,7 @@ const live = (t) => t && !t.deletedAt;
 export function needsTask(tasks = [], me, today, recent = new Set()) {
   const mine = (tasks || []).filter((t) => live(t) && (t.assignees || []).includes(me) && (t.status !== 'done' || recent.has(t.id)) && t.dueDate && t.dueDate <= today).sort(bySoonest);
   if (!mine.length) return null;
-  return { task: mine[0], overdue: mine.filter((t) => t.dueDate < today).length, dueToday: mine.filter((t) => t.dueDate === today).length };
+  return { task: mine[0], overdue: overdueCount(mine, today), dueToday: mine.filter((t) => t.dueDate === today).length };
 }
 
 // The newest unread mention or DM. unread: { key: { count, mentions, muted,
@@ -96,11 +97,12 @@ export function countdown({ left = -1, name = '', dates = '', on = false, tasksL
 export function tasksFact(tasks = [], me, today) {
   const mine = (tasks || []).filter((t) => live(t) && t.status !== 'done' && (t.assignees || []).includes(me));
   if (!mine.length) return null;
-  const overdue = mine.filter((t) => t.dueDate && t.dueDate < today).length;
+  const overdue = overdueCount(mine, today);
   if (overdue) return `${mine.length}, ${overdue} overdue`;
   const next = mine.filter((t) => t.dueDate).sort(bySoonest)[0];
   if (!next) return `${mine.length}, no due dates`;
-  const w = whenWords(next.dueDate, today);
+  // A day already past that isn't overdue yet (school's out): its date.
+  const w = next.dueDate < today ? shortDay(next.dueDate) : whenWords(next.dueDate, today);
   return `${mine.length}, ${w === 'today' ? 'one due today' : `next due ${w}`}`;
 }
 // Goals: "0 of 3 done today" / "All 3 done today".

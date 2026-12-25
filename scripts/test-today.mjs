@@ -41,7 +41,11 @@ const tasks = [
   { id: 'h', title: 'No date', assignees: [ME], status: 'todo' },
 ];
 let t = T.needsTask(tasks, ME, SUN);
-eq([t.task.id, t.overdue, t.dueToday], ['c', 2, 1], 'the most overdue first; counts overdue and due today');
+// SUN is a Sunday: Friday's and Saturday's tasks don't turn overdue until
+// Monday (nothing does over a weekend, shared/school.js isOverdue).
+eq([t.task.id, t.overdue, t.dueToday], ['c', 0, 1], 'the oldest due first; on a Sunday nothing is overdue yet');
+t = T.needsTask(tasks, ME, '2026-12-14');
+eq([t.task.id, t.overdue, t.dueToday], ['c', 3, 0], 'Monday: the most overdue first; counts overdue and due today');
 eq(T.needsTask(tasks.filter((x) => x.id !== 'c' && x.id !== 'd'), ME, SUN).task.id, 'b', 'nothing overdue: the one due today');
 eq(T.needsTask(tasks.filter((x) => ['a', 'h', 'e'].includes(x.id)), ME, SUN), null, 'nothing overdue or due today: no card');
 eq(T.needsTask(tasks, 'Nobody', SUN), null, 'none of yours: no card');
@@ -91,7 +95,8 @@ eq(T.whenWords('2027-01-02', '2026-12-30'), 'Sat', 'over the new year');
 eq(T.whenWords('2026-12-12', SUN), 'yesterday', 'yesterday');
 eq(T.whenWords('2026-12-10', SUN), '3 days ago', 'days ago');
 
-eq(T.tasksFact(tasks, ME, SUN), '5, 2 overdue', 'your tasks: count and overdue');
+eq(T.tasksFact(tasks, ME, '2026-12-14'), '5, 3 overdue', 'your tasks: count and overdue');
+eq(T.tasksFact(tasks, ME, SUN), '5, next due Dec 11', 'on a Sunday: still due, not overdue');
 eq(T.tasksFact(tasks.filter((x) => !['c', 'd'].includes(x.id)), ME, SUN), '3, one due today', 'one due today');
 eq(T.tasksFact(tasks.filter((x) => ['a', 'h'].includes(x.id)), ME, SUN), '2, next due Dec 20', 'next due');
 eq(T.tasksFact([{ id: 'z', assignees: [ME], status: 'todo', dueDate: '2026-12-14' }], ME, SUN), '1, next due tomorrow', 'next due tomorrow');

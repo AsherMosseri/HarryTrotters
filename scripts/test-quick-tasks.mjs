@@ -160,8 +160,11 @@ const tasks = [
   t('done-old', { status: 'done', completedAt: weekStart - 1 }),
 ];
 const g = T.mineGroups(tasks, 'Asher Mosseri', SUN, weekStart);
-eq(g.overdue.map((x) => x.id), ['later-late', 'late'], 'Overdue: oldest due first');
-eq(g.week.map((x) => x.id), ['today', 'sat'], 'This week: today to 6 days out, soonest first');
+// SUN is a Sunday: a task due Saturday hasn't turned overdue yet (nothing
+// does over a weekend, shared/school.js isOverdue); it stays in This week.
+eq(g.overdue.map((x) => x.id), ['later-late'], 'Overdue: oldest due first (only what was overdue by Friday)');
+eq(g.week.map((x) => x.id), ['late', 'today', 'sat'], 'This week: today to 6 days out, soonest first, and Saturday’s over the weekend');
+eq(T.mineGroups(tasks, 'Asher Mosseri', '2026-12-14', weekStart).overdue.map((x) => x.id), ['later-late', 'late', 'today'], 'Monday: everything due by Sunday is overdue');
 eq(g.later.map((x) => x.id), ['sun-next', 'far', 'nodate-urgent', 'nodate'], 'Later: further out, then no due day (urgent first)');
 eq(g.doneWeek.map((x) => x.id), ['done-week2', 'done-week'], 'Done this week: newest first, Firestore times too, last week’s out');
 eq(T.mineGroups(tasks, 'Asher Mosseri', SUN).doneWeek, [], 'no week start: no done list');
@@ -271,6 +274,7 @@ eq(T.planDue('2026-12-16', { manager: true }), true, 'still up on Wednesday');
 eq(T.planDue('2026-12-17', { manager: true }), false, 'gone by Thursday');
 eq(T.planDue('2026-12-14', { manager: false }), false, 'not for teammates');
 eq(T.planDue('2026-12-15', { manager: true, handled: '2026-12-14' }), false, 'planned this week: gone');
-eq(T.planDue('2026-12-21', { manager: true, handled: '2026-12-14' }), true, 'a new week: back');
+eq(T.planDue('2026-12-21', { manager: true, handled: '2026-12-14' }), false, 'a new week in winter break: no card');
+eq(T.planDue('2027-01-04', { manager: true, handled: '2026-12-14' }), true, 'a new school week: back');
 
 done();
