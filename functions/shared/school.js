@@ -35,6 +35,12 @@ const range = (from, to) => {
 // anyone; someGrades: days off for some grades only (counted as off); early:
 // early dismissals (still school days, kept here so the list reads like the
 // school's calendar).
+//
+// Add each new school year here before its first day. Before the first year
+// listed and after the last one, plain weekdays decide (see afterYears and
+// weekCanBreak below); changing days that are already past would move where
+// someone's streak started, and a streak milestone is paid once per start.
+// For the same reason, never edit a year whose days have begun.
 export const SCHOOL_YEARS = [
   {
     name: '2026-27',
@@ -133,6 +139,14 @@ export function isSchoolDay(day) {
   return wd !== 0 && wd !== 6;
 }
 
+// After the last school year we have (until the next one is added): plain
+// weekdays count for the team and weekends don't, as before the first year,
+// so a streak can still break and a task can still turn overdue. Not school
+// days (isSchoolDay stays the school's calendar: the daily question posts on
+// those alone).
+const afterYears = (day) => !!years.length && DAY_RE.test(day || '') && day > years[years.length - 1].last && weekday(day) !== 0 && weekday(day) !== 6;
+const counts = (day) => isSchoolDay(day) || afterYears(day);
+
 // ---------- team management's days ----------
 // { meet: [days], off: [days] } as saved (settings/team.teamDays): days
 // only, sorted, no repeats, and a day in one list at most (meet wins).
@@ -163,9 +177,9 @@ const cached = (kind, day, fn) => {
   if (!cache.has(k)) cache.set(k, fn());
   return cache.get(k);
 };
-export const isTeamDay = (day) => !!day && (meetSet.has(day) || (isSchoolDay(day) && !markOff.has(day)));
-export const canBreak = (day) => isSchoolDay(day) && !markOff.has(day);
-export const canAdd = (day) => !!day && (isSchoolDay(day) || meetSet.has(day));
+export const isTeamDay = (day) => !!day && (meetSet.has(day) || (counts(day) && !markOff.has(day)));
+export const canBreak = (day) => counts(day) && !markOff.has(day);
+export const canAdd = (day) => !!day && (counts(day) || meetSet.has(day));
 
 // ---------- looking around a day ----------
 // How far to look for a team day: past a summer, not forever.
@@ -185,7 +199,8 @@ export const nextTeamDay = (day) =>
 // A week (any day in it; weeks start on Monday): can missing it break a
 // weekly streak (does it have a school day not marked off)? Weeks before the
 // first school year we have go by the plain calendar, as they always did:
-// streaks from then keep the starts (and milestone keys) they had.
+// streaks from then keep the starts (and milestone keys) they had. Weeks
+// after the last one have plain weekdays (afterYears), so they can too.
 export const weekCanBreak = (day) =>
   cached('W', mondayOf(day), () => {
     const mon = mondayOf(day);

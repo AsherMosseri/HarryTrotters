@@ -148,7 +148,7 @@ const reset = () => setTeamDays(null);
   eq(nextTeamDay('2026-12-18'), '2027-01-04', 'next team day after the break');
   eq(nextTeamDay('2027-06-04'), '2027-08-25', 'summer to the first school day of 2027-28');
   eq(lastTeamDay('2027-08-24'), '2027-06-04', 'last team day across summer');
-  eq(nextTeamDay('2028-06-02'), null, 'nothing known after the 2028 last day');
+  eq(nextTeamDay('2028-06-02'), '2028-06-05', 'after the 2028 last day plain weekdays count (until 2028-29 is added)');
 }
 
 // ---------- streaks ----------
@@ -221,7 +221,9 @@ const P = 'Rory Vale';
   reset();
   const s = ['2028-05-31', '2028-06-01', '2028-06-02'].map((d) => shift(P, d));
   eq(streaksOf(P, s, at('2028-06-02', 18)).daily, 3, 'the last days of 2027-28');
-  eq(streaksOf(P, s, at('2028-06-20', 12)).daily, 3, 'into summer 2028: still 3');
+  // No 2028-29 calendar yet: plain weekdays after Jun 2 can break it.
+  eq(streaksOf(P, s, at('2028-06-03', 12)).daily, 3, 'the Saturday after: still 3');
+  eq(streaksOf(P, s, at('2028-06-20', 12)).daily, 0, 'into summer 2028 with no calendar: plain weekdays broke it');
 }
 {
   // Day-off overrides: a meet day helps when you come, never hurts when you don't.
@@ -554,6 +556,18 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
   eq(streakAwards(P, sh, now).map((a) => a.key), before, 'the run keeps its key with 150+ more days stored');
   eq(cleanTeamDays({ off: ['2026-09-01', ...more] }).off.length, more.length + 1, 'cleanTeamDays drops nothing');
   reset();
+}
+{
+  // After the last school year we have (Jun 2, 2028): weekdays count,
+  // weekends are off, as before the first.
+  reset();
+  const may = days('2028-05-01', '2028-06-02').filter(isSchoolDay).map((d) => shift(P, d));
+  const r = streaksOf(P, [...may, shift(P, '2028-10-02')], at('2028-10-02', 19));
+  eq([r.daily, r.weekly], [1, 1], 'a streak from May 2028 breaks over a Sep 2028 absence');
+  eq(isOverdue('2028-06-10', '2028-09-01'), true, 'overdue after the last known year (plain weekdays)');
+  eq(isOverdue('2028-06-09', '2028-06-10'), false, 'but not over a weekend');
+  eq([canBreak('2028-09-04'), canBreak('2028-09-02'), isSchoolDay('2028-09-04')], [true, false, false], 'a weekday after it can break, a weekend can’t; still not a school day (Learn posts on school days only)');
+  eq(lastTeamDay('2029-03-01'), '2029-03-01', 'lastTeamDay follows plain weekdays');
 }
 {
   // cmp.mjs: the same keys as the old rule (shared/streaks.js and
