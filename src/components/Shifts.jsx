@@ -1665,8 +1665,8 @@ function ShiftsFour(props) {
               { label: 'Lab check-in', icon: 'check', run: () => setDialog('checkin') },
               { label: 'Lab location', icon: 'pin', run: () => setDialog('labspot') },
               { label: goal ? `Season goal · ${goal} h` : 'Season goal', icon: 'target', run: () => setDialog('goal') },
-              // Days the team meets on a day off, or doesn't on a school day (4.0).
-              ...(four ? [{ label: 'Team days', icon: 'milestones', run: () => setDialog('teamdays') }] : []),
+              // Days the team meets on a day off, or doesn't on a school day (this card is 4.0's).
+              { label: 'Team days', icon: 'milestones', run: () => setDialog('teamdays') },
               ...exportsMenu,
             ]}
           />
