@@ -1,4 +1,4 @@
-import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { STATUSES, PRIORITIES, statusById, priorityById } from '../config.js';
 import { colorFor, inkFor, initials, dueInfo } from '../util.js';
 import { decorationById, nameProps } from '../nitro.js';
@@ -48,17 +48,38 @@ const MOVING = new Set(['rainbow', 'neon', 'flame', 'stars', 'gear', 'robot']);
 
 // own: your own picture in a corner of the screen, or a preview while you pick
 // a decoration; it always moves (decoMotion.js).
+// Colored initials as a picture: drawn behind a photo while it loads, so a
+// slow connection shows who it is instead of an empty circle.
+const initialsArt = (name) => {
+  const text = initials(name).replace(/[<>&'"]/g, '');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${colorFor(name)}'/><text x='50' y='50' dy='.35em' text-anchor='middle' font-family='system-ui,-apple-system,sans-serif' font-weight='700' font-size='40' fill='${inkFor(name)}'>${text}</text></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / cover no-repeat`;
+};
+
 export function Avatar({ name: saved, size = 26, photo, showOnline = false, decoration, decorationCustom, own = false }) {
   const people = usePeople();
+  // A photo that wouldn't load: initials instead (an empty circle before).
+  const [broken, setBroken] = useState('');
   // The current name, even for something saved before a rename.
   const name = people?.rename ? people.rename(saved || '') : saved;
-  const src = photo || people?.photoOf(name);
+  const got = photo || people?.photoOf(name);
+  const src = got && got !== broken ? got : '';
   const deco = decoration ?? people?.profileOf(name)?.decoration ?? '';
   let pic = src ? (
     /\.gif(\?|$)|giphy\.com/i.test(src) ? (
       <GifAvatar src={src} name={name} size={size} />
     ) : (
-      <img className="avatar" src={src} alt={name} title={name} style={{ width: size, height: size }} referrerPolicy="no-referrer" />
+      <img
+        className="avatar"
+        src={src}
+        alt={name}
+        title={name}
+        style={{ width: size, height: size, background: initialsArt(name || '') }}
+        referrerPolicy="no-referrer"
+        // Loaded: nothing behind it (a photo with see-through parts).
+        onLoad={(e) => (e.currentTarget.style.background = 'transparent')}
+        onError={() => setBroken(src)}
+      />
     )
   ) : (
     <span className="avatar" title={name} style={{ width: size, height: size, background: colorFor(name), color: inkFor(name), fontSize: size * 0.4 }}>
@@ -164,20 +185,59 @@ export function Overlay({ children }) {
 // their real name right after it, smaller and gray: "Display (Real Name)".
 // The real name is never left out. Plain text (titles, labels, aria) uses
 // nameLabel / people.labelOf instead.
+// Is a name's web font (Pixel, Comic and the like, from Google Fonts) here
+// yet? Until it is, a name drawn in a gradient shows in one plain color:
+// on a slow connection the gradient's see-through text, swapping fonts,
+// could leave the name blank. Fonts on the device count as here.
+const fontsSubscribe = (cb) => {
+  const f = typeof document !== 'undefined' ? document.fonts : null;
+  if (!f?.addEventListener) return () => {};
+  f.addEventListener('loadingdone', cb);
+  f.addEventListener('loadingerror', cb);
+  return () => {
+    f.removeEventListener('loadingdone', cb);
+    f.removeEventListener('loadingerror', cb);
+  };
+};
+function useFontHere(css) {
+  const family = /^\s*("[^"]+"|'[^']+')/.exec(css || '')?.[1] || '';
+  return useSyncExternalStore(
+    fontsSubscribe,
+    () => {
+      if (!family || typeof document === 'undefined' || !document.fonts?.check) return true;
+      try {
+        return document.fonts.check(`16px ${family}`);
+      } catch {
+        return true;
+      }
+    },
+    () => true,
+  );
+}
+// nameProps, with the gradient left off while the name's font loads.
+function useNameProps(profile, color, text, className) {
+  const props = nameProps(profile, color, text, className);
+  const here = useFontHere(props.style.fontFamily);
+  if (here || props.style.color !== 'transparent') return props;
+  const { backgroundImage, backgroundClip, WebkitBackgroundClip, backgroundSize, ...rest } = props.style;
+  return { ...props, style: { ...rest, color: rest['--nglow'] || 'inherit' } };
+}
+
 export function DisplayName({ name: saved, className = '', as: Tag = 'span', real = true, ...rest }) {
   const people = usePeople();
   const name = people?.rename ? people.rename(saved || '') : saved;
   const { main, sub } = partsOf(people, name);
+  const shown = useNameProps(people?.profileOf(name), people?.infoOf(name)?.color, main === name && !sub ? name : main, className);
   if (main === name && !sub)
     return (
-      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, name, className)} {...rest}>
+      <Tag {...shown} {...rest}>
         {name}
       </Tag>
     );
   const label = sub ? `${main} (${sub})` : main;
   return (
     <span className="dn-pair" title={label}>
-      <Tag {...nameProps(people?.profileOf(name), people?.infoOf(name)?.color, main, className)} {...rest} aria-label={label}>
+      <Tag {...shown} {...rest} aria-label={label}>
         {main}
       </Tag>
       {real && sub && <RealName name={sub} />}
