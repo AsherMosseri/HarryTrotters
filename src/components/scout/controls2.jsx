@@ -25,6 +25,9 @@ export function YesNo({ label, value, onChange, hint = '', id }) {
 }
 
 export function Counter({ label, value, onChange, max, hint = '', id }) {
+  // Not answered yet: shows a dash, not 0, so a skipped question doesn't look
+  // like "scored none". The minus button answers 0.
+  const unknown = value == null;
   const n = Number(value) || 0;
   return (
     <div className="s2-row s2-count" role="group" aria-label={label} data-field={id}>
@@ -33,11 +36,11 @@ export function Counter({ label, value, onChange, max, hint = '', id }) {
         {hint && <span className="s2-pts">{hint}</span>}
       </span>
       <div className="s2-counter">
-        <button type="button" className="s2-minus" onClick={() => onChange(Math.max(0, n - 1))} disabled={n <= 0} aria-label={`${label}: one less`}>
+        <button type="button" className="s2-minus" onClick={() => onChange(Math.max(0, n - 1))} disabled={!unknown && n <= 0} aria-label={unknown ? `${label}: none` : `${label}: one less`}>
           −
         </button>
-        <output className="s2-n mono" aria-live="polite" aria-label={`${label}: ${n}`}>
-          {n}
+        <output className={`s2-n mono${unknown ? ' unknown' : ''}`} aria-live="polite" aria-label={`${label}: ${unknown ? 'not answered' : n}`}>
+          {unknown ? '–' : n}
         </output>
         <button type="button" className="s2-plus" onClick={() => onChange(Math.min(max, n + 1))} disabled={n >= max} aria-label={`${label}: one more`}>
           +

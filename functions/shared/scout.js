@@ -31,7 +31,7 @@ export const tagLabel = (id) => TAGS.find(([t]) => t === id)?.[1] || id;
 export const tagKind = (id) => TAGS.find(([t]) => t === id)?.[2] || 'good';
 
 // The plain line shown next to "Suggest order".
-export const SCORE_FORMULA = 'Balanced score: TeleOp 30%, Auto 20%, Reliability 20%, Endgame 15%, Drive 15% of our 1 to 5 averages. Teams we haven’t scouted go last.';
+export const SCORE_FORMULA = 'Balanced score: TeleOp 30%, Auto 20%, Reliability 20%, Endgame 15%, Drive 15% of our 1 to 5 averages. Teams we haven’t scouted go last, by official ranking.';
 
 export const NOTE_MAX = 200;
 export const TEAM_NOTES_MAX = 1500;
@@ -126,14 +126,25 @@ export function byTeam(entries) {
 }
 
 // The suggested pick order: best balanced score first, scouted teams before
-// unscouted ones (those keep their number order), never our own team.
-export function suggestOrder(teamNumbers, entries, skip = [TEAM_NUMBER]) {
+// unscouted ones, never our own team. Unscouted teams go by the official
+// ranking (ranks: number → { rank }, from the Scout page's teams), unranked
+// ones last, then by team number. With nobody scouted the whole list was in
+// team number order, so 450 (#23) sat above 641 (#1).
+export function suggestOrder(teamNumbers, entries, skip = [TEAM_NUMBER], { ranks = new Map() } = {}) {
   const grouped = byTeam(entries);
+  const placeOf = (n) => Number(ranks.get(n)?.rank) || Infinity;
   const rows = teamNumbers
     .filter((n) => !skip.includes(n))
-    .map((n) => ({ n, score: balanced(summarize(grouped.get(n) || [])) }));
-  rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.n - b.n);
+    .map((n) => ({ n, score: balanced(summarize(grouped.get(n) || [])), place: placeOf(n) }));
+  rows.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (a.place === b.place ? 0 : a.place < b.place ? -1 : 1) || a.n - b.n);
   return rows.map((r) => r.n);
+}
+// What Suggest order goes by right now: 'scores' (some team has a balanced
+// score), 'ranking' (none yet, but there are official places) or 'number'.
+export function pickBasis(teamNumbers, entries, { ranks = new Map() } = {}) {
+  const grouped = byTeam(entries);
+  if (teamNumbers.some((n) => balanced(summarize(grouped.get(n) || [])) != null)) return 'scores';
+  return teamNumbers.some((n) => Number(ranks.get(n)?.rank) > 0) ? 'ranking' : 'number';
 }
 
 // ---------- FTC Events lines → our docs ----------

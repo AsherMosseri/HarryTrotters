@@ -72,6 +72,17 @@ export function cleanMatch(raw = {}) {
   return out;
 }
 export const matchHasContent = (d) => Object.keys(d || {}).length > 0;
+// Has anything in this phase of the form been answered? The phase tabs get
+// their check only then (they used to get one just for being passed, with
+// nothing tapped). d: the taps, ratings: the 1 to 5 answers, path: the auto
+// map, note: the Done step's note.
+const phaseOfKey = Object.fromEntries([...COUNTERS, ...YES_NO, ...CHOICES].map(([k, , phase]) => [k, phase]));
+export function phaseAnswered(phase, { d = {}, ratings = {}, path = null, note = '' } = {}) {
+  if (phase === 'done') return !!String(note || '').trim();
+  if (Object.keys(cleanMatch(d)).some((k) => phaseOfKey[k] === phase)) return true;
+  if ((PHASE_RATINGS[phase] || []).some((id) => ratings?.[id] != null)) return true;
+  return phase === 'auto' && !!path;
+}
 
 // The points a match's details add up to, per phase (what we know the value of).
 export function estimate(d = {}) {
