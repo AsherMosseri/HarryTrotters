@@ -1201,10 +1201,13 @@ function LabBit({ check, checking, onCheck }) {
   if (check === undefined) return null;
   if (checking) return <span className="s4-lab busy">Checking…</span>;
   if (check?.result === 'here') return <span className="s4-lab ok">At the lab ✓</span>;
+  // Any check that didn't find you at the lab: say the phone couldn't tell,
+  // in plain gray. A red "Not at the lab?" read like an accusation, and most
+  // misses are the phone's location being off or unsure.
   if (check?.result)
     return (
       <span className="s4-lab bad">
-        Not at the lab?
+        Couldn’t check your location
         {(check.tries || 0) < CHECKS_PER_SHIFT && (
           <button type="button" className="link-btn small" onClick={onCheck}>
             Try again

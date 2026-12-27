@@ -7366,7 +7366,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-started { display: inline-flex; align-items: center; gap: 2px; }
 .s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
 .s4-lab.ok { color: color-mix(in srgb, var(--st-done) 75%, var(--text)); font-weight: 600; }
-.s4-lab.bad { color: var(--danger-text, var(--danger)); display: inline-flex; align-items: center; gap: 4px; }
+.s4-lab.bad { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .s4-lab.ask { padding: 0; }
 .s4-earlier { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .s4-card.idle { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
