@@ -6001,14 +6001,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               account={(data) => store.account(data)}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
               launch4={async (withReset) => {
-                // The coin reset first (if asked); if it doesn't go through, 4.0 doesn't launch.
-                if (withReset) {
-                  if (!store.coinSeason) return { error: 'The coin reset isn’t available here, so 4.0 didn’t launch.' };
-                  const r = await store.coinSeason({ action: 'reset', confirm: RESET_WORD, cancelLoans: true, clearExtras: false }, actor).catch((e) => ({ note: { title: e?.message || 'That didn’t go through.' } }));
-                  if (!r?.ok) return { error: `4.0 didn’t launch: the coin reset didn’t go through. ${[r?.note?.title, r?.note?.body].filter(Boolean).join(' ')}`.trim() };
-                }
-                await store.saveControls({ v4Live: true, v4LiveAt: Date.now() }, actor);
-                return { ok: true };
+                // The server does both at once (functions/coinSeason.js), and only once.
+                const r = await store
+                  .coinSeason({ action: 'launch', confirm: RESET_WORD, reset: withReset }, actor)
+                  .catch((e) => ({ note: { title: `I couldn’t tell if 4.0 launched: ${e?.message || 'no answer'}.`, body: 'Press Launch 4.0 again; it can’t start twice.' } }));
+                if (r?.ok) return { ok: true };
+                const why = [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
+                return { error: why || '4.0 didn’t launch. Try again.' };
               }}
               coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}

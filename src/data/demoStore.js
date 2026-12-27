@@ -4024,9 +4024,17 @@ export const demoStore = {
       commit();
       return { ok: true };
     }
-    if (req?.action !== 'reset') return note('Unknown action.');
-    const opts = seasons.resetOptions(req);
+    const launch = req?.action === 'launch';
+    if (req?.action !== 'reset' && !launch) return note('Unknown action.');
+    const opts = launch ? { ...seasons.resetOptions(req), cancelLoans: true, clearExtras: false } : seasons.resetOptions(req);
     if (!opts.confirmed) return note(`Type ${seasons.RESET_WORD} to start a new season.`);
+    // Launch 4.0: once, and with its reset (if asked) in one go.
+    if (launch && state.controls?.v4Live === true) return { already: true, ...note('4.0 is already on for everyone.', 'Nothing was changed, and no new coin season was started.') };
+    if (launch) state.controls = { ...(state.controls || {}), v4Live: true, v4LiveAt: now, by: actor.name, updatedAt: now };
+    if (launch && !req.reset) {
+      commit();
+      return { ok: true };
+    }
     const { ending, doc } = seasons.nextSeason(cur, { now, by: actor.name });
     const names = [...new Set([...demoNames(), ...Object.keys(state.bank || {})].filter(Boolean))];
     const rows = names.map((name) => {

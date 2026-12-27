@@ -42,6 +42,9 @@ export default function ControlsPage({
   useEscape(onClose, !covered);
   const [tab, setTab] = useState('features');
   const [as, setAs] = useState('');
+  // Kept here, not in the section: looking at another tab mid-launch mustn't
+  // lose "Launching…" or what went wrong.
+  const [four, setFour] = useState({ asking: false, reset: true, busy: false, msg: '' });
   const list = (key) => doc[key] || [];
   // Turn ids on or off in one of the lists (off, tabsOff, channelsOff).
   // Each switch changes the whole team at once, so it offers Undo (puts the list back).
@@ -180,7 +183,7 @@ export default function ControlsPage({
                     <h4>Lab check-in</h4>
                   </div>
                   <div className="cmd-admin-row">
-                    <span className="grow">
+                    <span className="grow ctl-apply-text">
                       <b className="ctl-title">Ask with a pop-up</b>
                       <span className="muted small">
                         Off: people with a usual answer get a card on Today (one tap). On: everyone answers a pop-up when they open the app. People with no usual yet always get the pop-up.
@@ -196,7 +199,7 @@ export default function ControlsPage({
                   </span>
                   <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
                 </div>
-                {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} />}
+                {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} state={four} setState={setFour} />}
               </>
             )}
             {tab === 'tabs' && (
@@ -624,24 +627,19 @@ function GifLookup() {
 // launches it here. Launching can start a new coin season first (everyone
 // starts at 100); if that reset doesn't go through, 4.0 doesn't launch.
 // Turning it back off changes no coins.
-function FourSection({ live, launch, onSave }) {
-  const [asking, setAsking] = useState(false);
-  const [reset, setReset] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+function FourSection({ live, launch, onSave, state, setState }) {
+  const { asking, reset, busy, msg } = state;
+  const put = (patch) => setState((s) => ({ ...s, ...patch }));
   const go = async () => {
-    setBusy(true);
-    setMsg('');
+    put({ busy: true, msg: '' });
+    let r;
     try {
-      const r = await launch(reset);
-      if (r?.ok) {
-        setAsking(false);
-        setMsg(reset ? '4.0 is on for everyone, and a new coin season started.' : '4.0 is on for everyone.');
-      } else setMsg(r?.error || '4.0 didn’t launch. Try again.');
+      r = await launch(reset);
     } catch (e) {
-      setMsg(`4.0 didn’t launch: ${e?.message || 'that didn’t go through.'}`);
+      r = { error: `4.0 didn’t launch: ${e?.message || 'that didn’t go through.'}` };
     }
-    setBusy(false);
+    if (r?.ok) put({ busy: false, asking: false, msg: reset ? '4.0 is on for everyone, and a new coin season started.' : '4.0 is on for everyone.' });
+    else put({ busy: false, msg: r?.error || '4.0 didn’t launch. Try again.' });
   };
   const off = async () => {
     const ok = await confirmDialog({
@@ -651,7 +649,7 @@ function FourSection({ live, launch, onSave }) {
       danger: true,
     });
     if (!ok) return;
-    setMsg('');
+    put({ msg: '', asking: false });
     await onSave({ v4Live: false });
   };
   return (
@@ -674,13 +672,13 @@ function FourSection({ live, launch, onSave }) {
       )}
       {live ? (
         <div className="row gap wrap">
-          <button className="btn" onClick={off}>
+          <button className="btn" disabled={busy} onClick={off}>
             Turn 4.0 back off
           </button>
         </div>
       ) : !asking ? (
         <div className="row gap wrap">
-          <button className="btn primary" onClick={() => setAsking(true)}>
+          <button className="btn primary" onClick={() => put({ asking: true })}>
             Launch 4.0 for everyone…
           </button>
         </div>
@@ -689,14 +687,14 @@ function FourSection({ live, launch, onSave }) {
           <b>Launch 4.0 for everyone?</b>
           <p className="muted small">Everyone gets 4.0 right away, and its What’s new once.</p>
           <label className="cs-check">
-            <input type="checkbox" checked={reset} onChange={(e) => setReset(e.target.checked)} /> Start a new coin season at the same time (everyone starts at 100)
+            <input type="checkbox" checked={reset} disabled={busy} onChange={(e) => put({ reset: e.target.checked })} /> Start a new coin season at the same time (everyone starts at 100)
           </label>
           {reset && <p className="muted small">Open loans are canceled with the reset. Bought chat extras, shout-outs and perks stay.</p>}
           <div className="row gap wrap">
             <button className="btn primary" disabled={busy} onClick={go}>
               {busy ? 'Launching…' : 'Launch 4.0'}
             </button>
-            <button className="btn" disabled={busy} onClick={() => setAsking(false)}>
+            <button className="btn" disabled={busy} onClick={() => put({ asking: false })}>
               Cancel
             </button>
           </div>
