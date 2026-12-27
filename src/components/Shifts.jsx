@@ -1201,13 +1201,14 @@ function LabBit({ check, checking, onCheck }) {
   if (check === undefined) return null;
   if (checking) return <span className="s4-lab busy">Checking…</span>;
   if (check?.result === 'here') return <span className="s4-lab ok">At the lab ✓</span>;
-  // Any check that didn't find you at the lab: say the phone couldn't tell,
-  // in plain gray. A red "Not at the lab?" read like an accusation, and most
-  // misses are the phone's location being off or unsure.
+  // A check that didn't find you at the lab, in plain gray: a red "Not at the
+  // lab?" read like an accusation. Location off or too fuzzy: the phone
+  // couldn't tell. A sure 'away' (even the far edge of the phone's guess is
+  // outside the lab) did check, so it says so, softly.
   if (check?.result)
     return (
       <span className="s4-lab bad">
-        Couldn’t check your location
+        {check.result === 'away' ? 'Looks like you’re not at the lab' : 'Couldn’t check your location'}
         {(check.tries || 0) < CHECKS_PER_SHIFT && (
           <button type="button" className="link-btn small" onClick={onCheck}>
             Try again
@@ -1335,8 +1336,6 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
         )}
       </div>
       <div className="s4-card-sub">
-        {lab}
-        {lab && <span aria-hidden="true"> · </span>}
         {mine.auto ? (
           <span>
             {hm(now - mine.start)} so far · ends {clock(mine.plannedEnd)}
@@ -1350,6 +1349,10 @@ function MyShiftCard({ mine, now: pageNow, labCheck, onStart, onEnd, onCancel, o
           </span>
         )}
       </div>
+      {/* The location check gets its own line: next to "Started" with a " · ",
+          a long one like "Couldn’t check your location · Try again" pushed
+          "Started" onto a line of its own with the dot left dangling. */}
+      {lab && <div className="s4-card-sub s4-card-lab">{lab}</div>}
       {canCancel && <p className="muted small s4-cancel-note">Tapped Start by mistake? Cancel shift takes it back: no log, no hours.</p>}
       {editing && !mine.auto && (
         <EarlierPicks

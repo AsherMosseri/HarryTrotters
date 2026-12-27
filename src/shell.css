@@ -7364,6 +7364,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-end { flex: none; min-height: 44px; padding: 0 18px; }
 .s4-card-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .s4-started { display: inline-flex; align-items: center; gap: 2px; }
+.s4-card-lab { margin-top: 0; min-height: 28px; }
+/* LabBit draws nothing until there's something to say. */
+.s4-card-lab:empty { display: none; }
 .s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
 .s4-lab.ok { color: color-mix(in srgb, var(--st-done) 75%, var(--text)); font-weight: 600; }
 .s4-lab.bad { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
