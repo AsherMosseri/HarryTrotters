@@ -62,4 +62,27 @@ eq(shortEvents([...nov14, run('2026-11-14', { type: 'practice' })], today), [{ d
 eq(shortEvents(nov14, '2026-11-14'), [], 'not while the event day is still going');
 eq(shortEvents([], today), [], 'no matches: nothing to say');
 eq(shortEvents([run('2026-11-14', { matchNumber: 'Q1' }), run('2026-11-14', { matchNumber: 'Q1' })], today), [{ date: '2026-11-14', count: 1 }], 'the same match logged twice counts once');
+
+// Only days that look like real events, and only the latest one: the note
+// used to list every day with a match on it and grow without limit.
+const oct = ['Q3', 'Q9'].map((m) => run('2026-10-24', { matchNumber: m }));
+eq(shortEvents([...oct, ...nov14, ...dec5], today), [{ date: '2026-11-14', count: 4 }], 'two short events: only the latest one is named');
+eq(shortEvents([...oct, ...nov14], today, QUALS_PER_EVENT, 2), [{ date: '2026-10-24', count: 2 }, { date: '2026-11-14', count: 4 }], 'or the latest two, when asked');
+eq(shortEvents([run('2026-11-20'), run('2026-11-20'), run('2026-11-20', { matchNumber: '' })], today), [], 'matches with no number: not an event day, and not 3 matches');
+eq(shortEvents([...nov14, run('2026-11-14'), run('2026-11-14')], today), [{ date: '2026-11-14', count: 4 }], 'unnumbered matches on an event day don’t count as more qualification matches');
+eq(shortEvents([run('2026-11-21', { matchNumber: 'warmup' })], today), [], 'a label with no number: not an event day');
+eq(shortEvents([run('2026-11-21', { matchNumber: 'Q12', matchId: 'usfl1-q12', event: 'USFL1' })], today), [{ date: '2026-11-21', count: 1 }], 'a match scored from the match list counts');
+eq(shortEvents([run('2026-11-21', { matchNumber: '', matchId: 'usfl1-x', event: 'USFL1' })], today), [{ date: '2026-11-21', count: 1 }], 'a run tied to an event match is an event day, label or not');
+eq(shortEvents([run('2026-11-21', { matchNumber: 'SF1-1' }), run('2026-11-21', { matchNumber: 'F1' })], today), [], 'playoffs only: no qualification matches to count');
+eq(shortEvents(['Q12', 'Qual 12', 'q 12', 'Match 12', '12'].map((m) => run('2026-11-22', { matchNumber: m })), today), [{ date: '2026-11-22', count: 1 }], 'the same match typed five ways counts once');
+
+// ---------- typed match labels ----------
+eq(
+  order(['F1', 'SF1-2', 'Qual 12', 'SF1-1', 'Match 3', 'Q 7', 'P2'].map((m) => run('2026-12-12', { matchNumber: m }))),
+  ['Match 3', 'Q 7', 'Qual 12', 'SF1-1', 'SF1-2', 'P2', 'F1'],
+  '"Qual 12", "Q 7" and "Match 3" are qualification matches; semifinals and playoffs after them; finals last',
+);
+eq(order([run('2026-12-12', { matchNumber: 'F2' }), run('2026-12-12', { matchNumber: 'Final 1' })]), ['Final 1', 'F2'], 'finals in order');
+eq(order([run('2026-12-12', { matchNumber: 'Q12' }), run('2026-12-12', { matchNumber: 'qualification #4' })]), ['qualification #4', 'Q12'], 'long words and a # still parse');
+eq(order([run('2026-12-12', { matchNumber: 'Q2' }), run('2026-12-12', { matchNumber: 'scrimmage' })]), ['scrimmage', 'Q2'], 'a label with no number goes first, as before');
 done();

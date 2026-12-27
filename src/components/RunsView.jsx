@@ -440,7 +440,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
     const a = runAverages(shown);
     return a && { ...a, issues: shown.filter((r) => r.issues).length };
   }, [shown]);
-  // 4.0: past event days with fewer than 5 qualification matches logged.
+  // 4.0: the latest past event day with fewer than 5 qualification matches logged.
   const four = useV4();
   const short = useMemo(() => (four ? shortEvents(runs, todayISO()) : []), [four, runs]);
   const count = (type) => runs.filter((r) => r.type === type).length;
@@ -523,7 +523,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
             <div className="runs-short" role="note">
               <Icon name="info" size={16} />
               <span>
-                {short.map((e) => `${shortDate(e.date)} has ${e.count} of ${QUALS_PER_EVENT} matches logged`).join('. ')}. A league meet has {QUALS_PER_EVENT}, so{' '}
+                {short.map((e) => `${shortDate(e.date)} has ${e.count} of ${QUALS_PER_EVENT} qualification matches logged`).join('. ')}. A league meet has {QUALS_PER_EVENT}, so{' '}
                 {short.length === 1 && QUALS_PER_EVENT - short[0].count === 1 ? 'one may be missing' : 'some may be missing'}.
               </span>
             </div>
