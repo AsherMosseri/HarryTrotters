@@ -441,7 +441,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
   // move those coins again.
   const giftLinesRef = (batch) => db.doc(`refundKeys/giftlines-${batch}`);
   // The gifts (their batch, the id Undo uses) a history line is about.
-  async function giftsOf(tx, line, aliases, rename, who) {
+  async function giftsOf(tx, line, rename, who) {
     if (line.kind !== 'gift-out' && line.kind !== 'gift-in') return [];
     const side = line.kind === 'gift-out' ? 'from' : 'to';
     const found = await tx.get(db.collection('coins').where('at', '==', line.at));
@@ -467,7 +467,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
       const { history } = await freshCoins(who, bank.data() || {}, data);
       const check = d.reverseCheck(history, key, { now });
       if (check.problem) return note(check.problem, check.body);
-      const gifts = await giftsOf(tx, check.line, aliases, data.rename, who);
+      const gifts = await giftsOf(tx, check.line, data.rename, who);
       const undone = await Promise.all(gifts.map((b) => tx.get(db.doc(`refundKeys/gift-${b}`))));
       if (undone.some((s) => s.exists)) return note('That gift was already undone.', 'The coins went back when its card was undone.');
       const entry = d.reverseEntry(check.line, { person: who, by: me, now });
