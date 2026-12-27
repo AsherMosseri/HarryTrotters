@@ -19,9 +19,10 @@
 //              weeks and bingo go by this.
 //   canBreak   missing it can break a streak (or count as a day away): a
 //              school day not marked off. A meet day never can.
-//   canAdd     being at the lab on it adds to a school-day streak: a school
+//   canAdd     being at the lab on it adds to the daily streak: a school
 //              day (marked off or not, so nothing that counted before stops
-//              counting) or a meet day.
+//              counting) or a meet day. From Dec 28 2026 any day with a shift
+//              adds too (shared/streaks.js dayAdds).
 
 const range = (from, to) => {
   const out = [];

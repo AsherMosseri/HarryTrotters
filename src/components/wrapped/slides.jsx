@@ -441,7 +441,7 @@ function Heat({ s, play, onWait, out }) {
             </span>
             <span>
               <b>{plural(s.weeks, 'week')}</b> in a row
-              {s.daily > 1 && <small>and {s.daily} school days straight</small>}
+              {s.daily > 1 && <small>and {s.daily} days straight</small>}
             </span>
           </div>
           <Line i={2} className="wr-tease">

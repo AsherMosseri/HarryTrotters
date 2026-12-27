@@ -196,7 +196,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   const ranked = rankContributors(rows);
   const top = ranked[0] || null;
 
-  // Streak shout-outs: 5+ school days or 4+ weeks in a row, longest first.
+  // Streak shout-outs: 5+ days or 4+ weeks in a row, longest first.
   const names = [...new Set([...roster, ...byPerson.keys()])];
   const streaks = names
     .map((name) => ({ name, ...streaksOf(name, shifts, to) }))
@@ -283,10 +283,10 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   };
 }
 
-// "Leonard: 12 school days in a row" style lines for the streak shout-outs.
+// "Leonard: 12 days in a row" style lines for the streak shout-outs.
 export function streakShout(s) {
   const parts = [];
-  if (s.daily >= 5) parts.push(`${s.daily} school days in a row`);
+  if (s.daily >= 5) parts.push(`${s.daily} days in a row`);
   if (s.weekly >= 4) parts.push(`${s.weekly} weeks in a row`);
   return `${first(s.name)}: ${parts.join(', ')}`;
 }

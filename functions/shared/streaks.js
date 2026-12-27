@@ -5,9 +5,10 @@
 // weekly: weeks in a row with at least one shift. A week with no school
 // (winter and spring break, summer) never breaks it; a shift in one still
 // adds a week.
-// daily: school days in a row with at least one shift (shared/school.js).
-// Days without school (weekends, holidays, breaks, summer) never break the
-// daily streak, and a shift on one doesn't add to it.
+// daily: days in a row with at least one shift, counted on school days
+// (shared/school.js). Days without school (weekends, holidays, breaks,
+// summer) never break the daily streak, and from WEEKEND_ADDS_FROM a shift on
+// one adds a day to it (dayAdds below).
 // Team management's day changes (school.js canBreak, canAdd) can only help:
 // a meet day adds when you come and breaks nothing when you don't, and a
 // school day marked off breaks nothing.
@@ -39,8 +40,29 @@ export function shiftDays(name, shifts, now = Date.now()) {
   return days;
 }
 
+// Since Dec 28 2026 a real shift on any day adds to the daily streak: a
+// weekend, a break, summer, a PSAT day or a day marked off as well as a
+// school day (Asher: "count weekend shifts too"). Before it only canAdd days
+// add, as they always did. The cutoff keeps every streak milestone already
+// paid on its one-time key (streakRewards.js keys a milestone by the run's
+// first day): counting an earlier weekend shift could move a run's first day
+// back and pay the same milestone again. The cutoff is the day after this
+// went live (Sun Dec 27 2026). The old code needs five adding days for a
+// milestone, so a run starting on Dec 28 or later couldn't pay before Jan 1,
+// whatever meet days team management set; every key it could have paid
+// starts before the cutoff, and those runs keep their first day here (the
+// days this adds are all on or after the cutoff, later than that first day).
+// scripts/test-weekend-streak.mjs checks both, with random meet days.
+// Once this is live, never roll the streak code back without moving the
+// cutoff: the old rule would re-key runs this one started on a weekend or
+// break day, and pay their milestones again.
+export const WEEKEND_ADDS_FROM = '2026-12-28';
+// Does a day with a shift add to the daily streak? A meet day is canAdd
+// already: one day, one add.
+export const dayAdds = (day) => canAdd(day) || day >= WEEKEND_ADDS_FROM;
+
 // The run of days behind a daily streak, newest first: the days it counted
-// (canAdd days with a shift), walking back from today and skipping days that
+// (dayAdds days with a shift), walking back from today and skipping days that
 // can't break it, until a day that can (canBreak) had no shift. Today counts
 // only once it has a shift. The walk has no calendar window: it ends where
 // the run breaks or, at the latest, at the person's first shift (nothing
@@ -50,10 +72,10 @@ export function dailyRun(days, today) {
   const out = [];
   if (!days.size) return out;
   const first = [...days].reduce((a, b) => (b < a ? b : a));
-  if (canAdd(today) && days.has(today)) out.push(today);
+  if (dayAdds(today) && days.has(today)) out.push(today);
   for (let d = addDay(today, -1); d >= first; d = addDay(d, -1)) {
     if (days.has(d)) {
-      if (canAdd(d)) out.push(d);
+      if (dayAdds(d)) out.push(d);
     } else if (canBreak(d)) break;
   }
   return out;
@@ -77,7 +99,7 @@ export function weeklyRun(days, today) {
 }
 
 // { daily, weekly, today, thisWeek }: the two streaks, and whether today
-// (a school day) and this week already count.
+// and this week already count.
 export function streaksOf(name, shifts, now = Date.now()) {
   const days = shiftDays(name, shifts, now);
   const today = teamDay(now);
@@ -86,15 +108,15 @@ export function streaksOf(name, shifts, now = Date.now()) {
   return { daily: d.length, weekly: w.length, today: d[0] === today, thisWeek: w[0] === weekStart(today) };
 }
 
-// "3 school days", "1 week"
+// "3 days", "1 week"
 export const streakLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 // Short lines for the lab log's "nice work" screen, e.g.
-// ["4 school days in a row at the lab", "6 weeks in a row"]. Empty when
+// ["4 days in a row at the lab", "6 weeks in a row"]. Empty when
 // there's no streak worth a line.
 export function streakLines({ daily, weekly }) {
   const out = [];
-  if (daily > 1) out.push(`${streakLabel(daily, 'school day')} in a row at the lab`);
+  if (daily > 1) out.push(`${streakLabel(daily, 'day')} in a row at the lab`);
   if (weekly > 1) out.push(`${streakLabel(weekly, 'week')} in a row`);
   return out;
 }

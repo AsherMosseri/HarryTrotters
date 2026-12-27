@@ -1,6 +1,7 @@
 // Coins for streak milestones (3.0): a few coins when your daily streak
-// (school days in a row at the lab) or weekly streak (weeks in a row) reaches
-// a milestone. Paid by the server when a shift ends (functions/life.js),
+// (days in a row at the lab: school days, and from Dec 28 2026 any day with
+// a shift, shared/streaks.js dayAdds) or weekly streak (weeks in a row)
+// reaches a milestone. Paid by the server when a shift ends (functions/life.js),
 // through awardCoins with source 'streak' and a one-time key per milestone
 // per streak, so a streak pays each milestone once; a new streak (after one
 // breaks) can earn them again. Only the highest milestone reached so far is
@@ -57,7 +58,7 @@ export function streakAwards(name, shifts, now = Date.now()) {
       n: d[0],
       amount: d[1],
       key: `streak-daily-${d[0]}-${pid}-${s.dailyStart}`,
-      label: `Streak: ${d[0]} school days in a row`,
+      label: `Streak: ${d[0]} days in a row`,
     });
   const w = best(WEEKLY_MILESTONES, s.weekly);
   if (w)

@@ -1472,7 +1472,7 @@ function ShiftsFour(props) {
             <small> h</small>
           </b>
         </div>
-        <div className="s4-tile" role="listitem" title="School days in a row with a shift, and weeks in a row (days and weeks without school don’t break them)">
+        <div className="s4-tile" role="listitem" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
           <span>Streak</span>
           <b>
             {streak.daily}
@@ -2002,7 +2002,7 @@ export default function ShiftsView({
             {goal ? <small> of {goal}</small> : null}
           </b>
         </div>
-        <div className="stat" title="School days in a row with a shift, and weeks in a row (days and weeks without school don’t break them)">
+        <div className="stat" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
           <span>Your streaks</span>
           <b>
             {streak.daily}

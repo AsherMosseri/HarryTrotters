@@ -3,7 +3,8 @@
 // - streak milestones (functions/life.js onShiftEnded): a weekly streak
 //   across winter break pays its 4-week milestone once, keyed by its first
 //   week, and a daily streak across the break its 5-day one; again pays
-//   nothing more
+//   nothing more; a Saturday shift adds to the daily streak and pays its
+//   5-day milestone once
 // - the Sunday recap (weeklyRecap): a break week with nothing in it posts and
 //   writes nothing; a break week with lab time posts without "vs last week";
 //   the first week back compares with the last school week; a meet day
@@ -94,6 +95,34 @@ const setTeam = async (teamDays) => {
   await db.collection('shifts').doc('rory-2027-01-06').set({ person: RORY, start: at('2027-01-06', 16), end: at('2027-01-06', 17) });
   await life.onShiftEnded.run(event);
   eq(await paid(), [3, 3], 'the same milestones never pay again (same start, same keys)');
+  await clearCollection('shifts');
+}
+
+// ---------- a weekend shift adds to the daily streak ----------
+// Tess comes Tue Jan 12 to Fri Jan 15 2027 (4 days), then Saturday Jan 16:
+// that shift ending pays the 5-day milestone (shared/streaks.js dayAdds),
+// keyed from Tuesday, and later shifts don't pay it again.
+{
+  await setTeam(null);
+  const TESS = 'Tess Lund';
+  const life = lifeFunctions({ db, renamer });
+  const end = async (d, h = 16) => {
+    const s = { person: TESS, start: at(d, h), end: at(d, h + 2) };
+    await db.collection('shifts').doc(`tess-${d}`).set(s);
+    lifeClock.now = () => at(d, h + 2.5);
+    await life.onShiftEnded.run({ data: { before: { data: () => ({ ...s, end: null }) }, after: { data: () => s } } });
+  };
+  const tessKeys = async () => (await db.collection('awardKeys').get()).docs.map((d) => d.id).filter((id) => id.startsWith('streak-daily') && id.includes('tess-lund')).sort();
+  const tessPaid = async () => (await db.collection('coins').where('person', '==', TESS).where('source', '==', 'streak').get()).docs.map((d) => d.get('amount')).sort();
+  for (const d of ['2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15']) await end(d);
+  eq(await tessKeys(), [], 'Tue to Fri: 4 days, no daily milestone yet');
+  await end('2027-01-16', 10);
+  eq(await tessKeys(), ['streak-daily-5-tess-lund-2027-01-12'], 'the Saturday shift makes 5: the 5-day milestone, keyed from Tuesday');
+  eq(await tessPaid(), [3], 'paid once (3 coins, the table unchanged)');
+  await end('2027-01-17', 10);
+  await end('2027-01-19');
+  eq(await tessKeys(), ['streak-daily-5-tess-lund-2027-01-12'], 'Sunday and Tuesday shifts: the same key, nothing paid again');
+  eq(await tessPaid(), [3], 'still paid once');
   await clearCollection('shifts');
 }
 

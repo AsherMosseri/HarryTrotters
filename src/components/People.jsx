@@ -336,12 +336,12 @@ function CardBody({ name, look, actor, tasks, streak, children, replayKey }) {
   );
 }
 
-// Shift streaks (shared/streaks.js): school days in a row, weeks in a row.
+// Shift streaks (shared/streaks.js): days in a row, weeks in a row.
 export function StreakLine({ streak }) {
   return (
-    <p className="streak-line" title="Days and weeks without school don’t break these streaks">
+    <p className="streak-line" title="Weekends and breaks never break these streaks, and a shift on one still counts.">
       <span>
-        <b className="mono">{streak.daily}</b> school {streak.daily === 1 ? 'day' : 'days'}
+        <b className="mono">{streak.daily}</b> {streak.daily === 1 ? 'day' : 'days'}
       </span>
       <span>
         <b className="mono">{streak.weekly}</b> {streak.weekly === 1 ? 'week' : 'weeks'}
