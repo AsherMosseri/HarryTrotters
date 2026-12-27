@@ -43,6 +43,7 @@
 .s2-plus { width: 84px; height: 60px; font-size: 30px; background: var(--accent); border-color: var(--accent); color: #fff; }
 .s2-minus:disabled, .s2-plus:disabled { opacity: 0.4; cursor: default; }
 .s2-n { min-width: 44px; text-align: center; font-size: 28px; font-weight: 750; }
+.s2-n.unknown { color: var(--muted); font-weight: 500; }
 
 /* Scouting a match. */
 .s2-match { display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); scroll-margin-top: 12px; }

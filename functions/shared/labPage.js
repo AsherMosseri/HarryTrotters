@@ -427,20 +427,45 @@ export function weekText(s, { team = 'Harry Trotters' } = {}) {
 // don't break it; today doesn't either while you can still log it. A lab day
 // with no school (a weekend, a day off, a break) adds when you logged it and
 // never breaks it when you didn't (shared/school.js canBreak).
-export function logStreak(person, { shifts = [], logs = [], now = Date.now(), dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START } = {}) {
+export function logStreak(person, opts = {}) {
+  return logStreakState(person, opts).n;
+}
+// The same count, and whether it's the real one yet: the page loads logs a
+// few weeks at a time, and a lab day before loadedFrom (the oldest day whose
+// logs are loaded) looks unlogged when it may not be. { n, known }: known is
+// false when the count reached such a day without ending, so the page loads
+// further back before it shows a number (it showed 2, then 11 once the Team
+// tab had loaded older weeks). No loadedFrom, or one at or before the lab
+// log's start: every log is there.
+export function logStreakState(person, { shifts = [], logs = [], now = Date.now(), dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START, loadedFrom = null } = {}) {
   const logged = new Set((logs || []).filter((l) => l?.person === person && isDay(l.day)).map((l) => l.day));
   const labDays = new Set(logged);
   for (const s of shifts || [])
     if (s?.person === person && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end >= start && s.end - s.start >= minShift) labDays.add(dayOf(s.start));
   const today = dayOf(now);
+  const partial = isDay(loadedFrom) && loadedFrom > dayOf(start);
   let n = 0;
   for (const day of [...labDays].sort().reverse()) {
     if (day > today) continue;
+    if (partial && day < loadedFrom) return { n, known: false };
     if (logged.has(day)) n++;
     else if (day === today || !canBreak(day)) continue;
     else break;
   }
-  return n;
+  return { n, known: true };
+}
+// What the streak badge shows, from logStreakState and how loading went:
+//   null                      still counting ("…")
+//   { n, exact: true }        the real count
+//   { n, exact: false }       at least n: older logs didn't load ("6+")
+//   { n: null, exact: false } can't count it now (no shifts, or nothing so far)
+// failed: loading older logs failed; stalled: the shifts or recent logs never
+// arrived. Without the shifts a count could be too high, so there's no number.
+export function streakShown(st, { ready = true, shiftsReady = true, failed = false, stalled = false } = {}) {
+  if (ready && st?.known) return { n: st.n, exact: true };
+  if (!failed && !stalled) return null;
+  if (!shiftsReady || !(st?.n > 0)) return { n: null, exact: false };
+  return { n: st.n, exact: false };
 }
 // Your newest log.
 export const lastLogOf = (person, logs = []) => [...(logs || [])].filter((l) => l?.person === person && isDay(l.day)).sort(byNewest)[0] || null;

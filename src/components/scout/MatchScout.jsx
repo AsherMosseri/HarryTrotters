@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { NOTE_MAX, RATINGS, cleanEntry, matchLabelOf, nextMatchLabel, teamNumberOf } from '../../../functions/shared/scout.js';
-import { CHOICES, COUNTERS, PHASES, PHASE_RATINGS, YES_NO, cleanMatch, estimate, matchLine, tagsFromMatch } from '../../../functions/shared/scout2.js';
+import { CHOICES, COUNTERS, PHASES, PHASE_RATINGS, YES_NO, cleanMatch, estimate, matchLine, phaseAnswered, tagsFromMatch } from '../../../functions/shared/scout2.js';
 import { Choice, Counter, Rate, YesNo } from './controls2.jsx';
 import { AutoMapButton } from './AutoMap.jsx';
 
@@ -211,11 +211,16 @@ export function MatchScout({ teams, schedule = [], initial = {}, editing = false
       )}
 
       <div className="segmented s2-phases" role="tablist" aria-label="Match phase" data-tour="scout-phases">
-        {PHASES.map(([id, name], i) => (
-          <button key={id} role="tab" aria-selected={phase === id} className={`plain-seg${phase === id ? ' on' : ''}${i < phaseIdx ? ' past' : ''}`} onClick={() => setPhase(id)}>
-            {name}
-          </button>
-        ))}
+        {PHASES.map(([id, name]) => {
+          // A check only on a phase with an answer in it: passing a phase
+          // with nothing tapped leaves it unknown, and unchecked.
+          const answered = id !== phase && phaseAnswered(id, { d, ratings, path, note });
+          return (
+            <button key={id} role="tab" aria-selected={phase === id} aria-label={answered ? `${name}, answered` : undefined} className={`plain-seg${phase === id ? ' on' : ''}${answered ? ' past' : ''}`} onClick={() => setPhase(id)}>
+              {name}
+            </button>
+          );
+        })}
       </div>
 
       <div className="s2-body" role="tabpanel" aria-label={PHASES[phaseIdx][1]}>
@@ -226,6 +231,7 @@ export function MatchScout({ teams, schedule = [], initial = {}, editing = false
             {counterRow('autoPollenHive')}
             {counterRow('autoHiveTips')}
             {yesNoRow('autoPark')}
+            {/* Turned on and then off is an explicit "no" (false); never touched stays unknown. */}
             <button type="button" className={`s2-nothing${d.autoDidNothing ? ' on' : ''}`} aria-pressed={!!d.autoDidNothing} onClick={() => set('autoDidNothing', !d.autoDidNothing)}>
               {d.autoDidNothing && <Icon name="check" size={16} />} Did nothing in auto
             </button>

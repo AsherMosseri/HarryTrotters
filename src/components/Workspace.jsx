@@ -4902,6 +4902,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     actor={actor}
                     isManager={!!actor.admin}
                     live={labLogs || []}
+                    liveReady={labLogs != null}
+                    shiftsReady={!!coinsSeen.shifts}
                     liveFrom={logsFrom}
                     loadOlder={loadOlderLogs}
                     subscribeThreads={subscribeLabThreads}

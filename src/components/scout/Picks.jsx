@@ -5,7 +5,7 @@ import { confirmDialog } from '../Dialogs.jsx';
 import { animOn } from '../../motion.js';
 import { useEscape } from '../../util.js';
 import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
-import { SCORE_FORMULA, rankText, suggestOrder, tagKind, tagLabel } from '../../../functions/shared/scout.js';
+import { SCORE_FORMULA, pickBasis, rankText, suggestOrder, tagKind, tagLabel } from '../../../functions/shared/scout.js';
 import { ScoreBadge } from './parts.jsx';
 import { undoable } from '../../undo.js';
 
@@ -60,6 +60,17 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
   const orderRef = useRef(order);
   orderRef.current = order;
   const left = rows.filter((r) => !order.includes(r.number) && r.number !== TEAM_NUMBER);
+  // With nobody scouted, Suggest order goes by the official ranking (it went
+  // by team number, which put a #23 team above #1). basis says which.
+  const ranks = useMemo(() => new Map(rows.filter((r) => r.rank?.rank).map((r) => [r.number, r.rank])), [rows]);
+  const nums = useMemo(() => rows.map((r) => r.number), [rows]);
+  const basis = useMemo(() => pickBasis(nums, entries, { ranks }), [nums, entries, ranks]);
+  // The saved list is exactly the ranking order (open teams): say so at the table.
+  const byRanking = useMemo(() => {
+    if (basis !== 'ranking' || !order.length) return false;
+    const want = suggestOrder(nums, entries, undefined, { ranks }).filter((n) => order.includes(n));
+    return want.length === order.length && want.every((n, i) => n === order[i]);
+  }, [basis, nums, entries, ranks, order]);
 
   // With `text`, the change offers Undo (puts the old order back; undo.js).
   const commit = (next, text) => {
@@ -77,8 +88,9 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
   };
   const nudge = (i, by) => i + by >= 0 && i + by < order.length && commit(move(order, i, i + by), `Moved ${order[i]} to #${i + by + 1}`);
   const suggest = async () => {
-    if (order.length && !(await confirmDialog({ title: 'Replace the order?', body: 'It is sorted again by our scores. Don’t pick and picked by others marks stay.', okLabel: 'Suggest order' }))) return;
-    commit(suggestOrder(rows.map((r) => r.number), entries));
+    const how = basis === 'scores' ? 'by our scores' : basis === 'ranking' ? 'by the official ranking, since nobody is scouted yet' : 'by team number, since nobody is scouted and there’s no ranking yet';
+    if (order.length && !(await confirmDialog({ title: 'Replace the order?', body: `It is sorted again ${how}. Don’t pick and picked by others marks stay.`, okLabel: 'Suggest order' }))) return;
+    commit(suggestOrder(nums, entries, undefined, { ranks }));
   };
 
   // Dragging by the grip. Every row stays where it is in the page while you
@@ -179,6 +191,11 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
         )}
       </div>
       <p className="muted small sc-formula">{SCORE_FORMULA}</p>
+      {basis !== 'scores' && (
+        <p className="muted small sc-basis">
+          {basis === 'ranking' ? 'Nobody is scouted yet, so Suggest order goes by the official ranking.' : 'Nobody is scouted yet and there’s no official ranking, so Suggest order goes by team number.'}
+        </p>
+      )}
       {!isManager && <p className="muted small">Team management keeps this list. You can read it and open it at the table.</p>}
       {order.length === 0 ? (
         <p className="sc-empty">
@@ -237,13 +254,13 @@ export function PickList({ rows, picks, isManager, entries, api, onOpenTeam }) {
           })}
         </ul>
       )}
-      {table && <AtTheTable order={order} byNum={byNum} dont={dont} taken={taken} isManager={isManager} api={api} onClose={() => setTable(false)} />}
+      {table && <AtTheTable order={order} byNum={byNum} dont={dont} taken={taken} isManager={isManager} api={api} byRanking={byRanking} onClose={() => setTable(false)} />}
     </section>
   );
 }
 
 // Big type for alliance selection: who to pick next, and who's still there.
-function AtTheTable({ order, byNum, dont, taken, isManager, api, onClose }) {
+function AtTheTable({ order, byNum, dont, taken, isManager, api, byRanking = false, onClose }) {
   useEscape(onClose);
   const [all, setAll] = useState(false);
   const open = order.filter((n) => !taken.includes(n) && !dont.includes(n));
@@ -271,7 +288,7 @@ function AtTheTable({ order, byNum, dont, taken, isManager, api, onClose }) {
         </div>
         {next ? (
           <div className="sc-next">
-            <span className="sc-next-l">Pick next</span>
+            <span className="sc-next-l">Pick next{byRanking ? ' · by official ranking, nobody scouted yet' : ''}</span>
             <span className="sc-next-num mono">{next}</span>
             <span className="sc-next-name">{byNum.get(next)?.name}</span>
             <span className="sc-next-meta">
@@ -293,7 +310,7 @@ function AtTheTable({ order, byNum, dont, taken, isManager, api, onClose }) {
                 <span className="sc-trow-pos mono">{pos}</span>
                 <span className="sc-trow-num mono">{n}</span>
                 <span className="sc-trow-main">
-                  <b>{t?.name || ''}</b>
+                  <b title={t?.name || undefined}>{t?.name || ''}</b>
                   <span className="sc-trow-sub">
                     {t?.rank?.rank ? <span className="mono">#{t.rank.rank}</span> : null}
                     {topTags(t).map(([id]) => (

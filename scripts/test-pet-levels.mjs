@@ -192,7 +192,7 @@ check(!P.levelPath('cat').find((r) => r.level === 100).unlocks.some((u) => u.nam
   const toy = P.PET_ITEMS.find((i) => i.fun && !i.food);
   if (toy) {
     const played = P.careAfter({ ...full, fun: { v: 99, at: now } }, toy, now);
-    check(!played.error && played.fun.v === 100 && played.food.v === 96, 'a toy when fun is full: allowed, fun clamped at 100, food unchanged');
+    check(played.error === 'Bolt’s fun is already full.', 'a toy when fun is full: refused, so it costs nothing (it used to sell and change nothing)');
   }
   const later = { ...full, food: { v: 156, at: now } };
   check(P.needNow(later, 'food', now) === 156 && P.needNow(later, 'food', now + 4 * 86400000) === 96, 'it slims back down 15 a day');

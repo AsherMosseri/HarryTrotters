@@ -1045,6 +1045,13 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .org-branches .org-member { gap: 7px; }
 .org-branches .org-member b { white-space: normal; overflow-wrap: break-word; }
 
+/* Match log: a past event day with fewer than 5 matches logged (4.0), and
+   the line under the numbers when they leave out runs with no points. */
+.runs-short { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+  background: color-mix(in srgb, var(--st-progress, #f59e0b) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--st-progress, #f59e0b) 35%, var(--border)); }
+.runs-short svg { flex: none; margin-top: 2px; color: var(--st-progress, #f59e0b); }
+.runs-empty-note { margin: -4px 0 12px; }
+
 /* Log a run: Save stays in reach at the bottom while the form scrolls (on a
    phone it was just below the fold). */
 .run-dialog > .dialog-actions {
@@ -3714,7 +3721,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .sc-trow-pos { flex: none; width: 34px; text-align: right; color: var(--muted); font-size: 20px; }
 .sc-trow-num { flex: none; min-width: 120px; font-size: clamp(34px, 8vw, 56px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
 .sc-trow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.sc-trow-main b { font-size: clamp(18px, 3.4vw, 26px); overflow-wrap: anywhere; }
+.sc-trow-main b { font-size: clamp(18px, 3.4vw, 26px); }
+/* Team names wrap between words only ("Mécaniq / ues" read badly); a single
+   word too long for the column ends in "…". */
+.sc-trow-main b { overflow-wrap: normal; word-break: normal; overflow: hidden; text-overflow: ellipsis; }
 .sc-trow-sub { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 14px; }
 .sc-take { min-height: 52px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; flex: none; }
 .sc-take.on { color: var(--muted); }
@@ -3723,9 +3733,9 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 @media (max-width: 560px) {
   .sc-next { grid-template-columns: minmax(0, 1fr); }
   .sc-next-meta { grid-column: 1; font-size: 16px; }
-  .sc-trow { gap: 10px; min-height: 68px; }
-  .sc-trow-num { min-width: 0; font-size: 34px; }
-  .sc-trow-pos { width: 20px; font-size: 15px; }
+  .sc-trow { gap: 8px; min-height: 68px; }
+  .sc-trow-num { min-width: 0; font-size: 28px; letter-spacing: -0.04em; }
+  .sc-trow-pos { width: 16px; font-size: 14px; }
   .sc-trow-main b { font-size: 17px; }
   .sc-trow-sub .sc-tag { display: none; }
   .sc-trow .sc-score { display: none; }
@@ -7187,7 +7197,16 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .fb-shot-row .btn { gap: 6px; }
 .fb-shot-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .fb-areas-head { display: flex; align-items: baseline; gap: 8px; }
-.fb-new-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; }
+/* Send sits flush at the sheet's bottom edge, like Add a wish's bar. It used
+   to stick 20px up (the sheet's bottom padding), so the Areas chips scrolled
+   on under it and showed below it, and on a short phone it covered a row. */
+.panel-backdrop.center > .dialog.fb-new:has(> .fb-new-foot) { padding-bottom: 0; }
+.fb-new-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; bottom: 0; z-index: 2; margin: 0 -20px; padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--hairline, var(--border)); border-radius: 0 0 16px 16px;
+}
+@media (max-width: 760px) { .fb-new-foot { margin-top: auto; background: var(--top, var(--surface)); border-radius: 0; padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); } }
 @media (max-width: 400px) { .fb-types .plain-seg { font-size: 13.5px; padding-inline: 6px; } }
 
 /* ==========================================================================
@@ -7348,9 +7367,12 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-end { flex: none; min-height: 44px; padding: 0 18px; }
 .s4-card-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .s4-started { display: inline-flex; align-items: center; gap: 2px; }
+.s4-card-lab { margin-top: 0; min-height: 28px; }
+/* LabBit draws nothing until there's something to say. */
+.s4-card-lab:empty { display: none; }
 .s4-edit.icon-btn { width: 36px; height: 36px; min-width: 36px; color: var(--muted); }
 .s4-lab.ok { color: color-mix(in srgb, var(--st-done) 75%, var(--text)); font-weight: 600; }
-.s4-lab.bad { color: var(--danger-text, var(--danger)); display: inline-flex; align-items: center; gap: 4px; }
+.s4-lab.bad { color: var(--muted); display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .s4-lab.ask { padding: 0; }
 .s4-earlier { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .s4-card.idle { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }

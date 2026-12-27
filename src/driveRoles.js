@@ -36,7 +36,8 @@ export function roleCounts(runs) {
       if (!n) continue;
       const p = by.get(n) || { name: n, driver: 0, operator: 0, coach: 0, human: 0, driven: [] };
       p[key] += 1;
-      if (key === 'driver') p.driven.push(r.total);
+      // A run with no points entered (total null) isn't in their average.
+      if (key === 'driver' && r.total != null) p.driven.push(r.total);
       by.set(n, p);
     }
   }

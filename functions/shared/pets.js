@@ -88,6 +88,9 @@ export function overfeeds(item, food, fun) {
   const fills = (k, have) => (item?.[k] || 0) > 0 && have < FULL;
   return !fills('food', food) && !fills('fun', fun);
 }
+// An item that only adds fun (a toy, a park trip) when fun is already full:
+// it would change nothing, so it isn't sold (shared by the app's buttons).
+export const funFull = (pet, item, now = Date.now()) => !(item?.food > 0) && (item?.fun || 0) > 0 && needNow(pet, 'fun', now) >= FULL;
 // 0 (normal), 1 (chubby) or 2 (very chubby), from food right now.
 export const chubbyOf = (food) => (food >= VERY_CHUBBY ? 2 : food >= CHUBBY ? 1 : 0);
 
@@ -112,6 +115,10 @@ export function careAfter(pet, item, now = Date.now(), { extra = false, v4 = tru
       fun: { v: clamp(fun + (item.fun || 0)), at: now },
     };
   }
+  // A toy or park trip (fun, no food) for a pet whose fun is already full
+  // can't do anything: refused before the sale, so no coins go (they used to
+  // go, and fun stayed at 100). Food still feeds a full pet, below.
+  if (funFull(pet, item, now)) return { error: `${pet.name || 'Your pet'}’s fun is already full.`, body: 'Save your coins for when it’s bored.' };
   if (overfeeds(item, food, fun))
     return {
       food: { v: Math.max(food, clamp(food + (item.food || 0), STUFFED)), at: now },
