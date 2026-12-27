@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -22,7 +22,7 @@ import {
   filterLogs,
   lastLogOf,
   logIsBy,
-  logStreak,
+  logStreakState,
   mergeLogs,
   missingLogs,
   nextWindow,
@@ -97,6 +97,26 @@ const saveNudged = (today, ids) => {
   }
 };
 const hText = (h) => `${Math.round(h * 10) / 10} h`;
+// Day cards drawn at first, and how many more each time the list's end comes
+// into view (about two weeks of lab days). Drawing every loaded day at once
+// (two months by the Team tab) made scrolling stutter on phones.
+const CARDS_AT_ONCE = 10;
+const NONE = [];
+// Same items in the same order (the lists hold the same objects until one changes).
+const sameItems = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
+// The value from last time while same(last, value) holds.
+function useSame(value, same) {
+  const ref = useRef(value);
+  if (!same(ref.current, value)) ref.current = value;
+  return ref.current;
+}
+// "Thursday, Dec 10" for each day, worked out once (it ran twice per card
+// on every redraw).
+const labels = new Map();
+const labelOf = (day) => {
+  if (!labels.has(day)) labels.set(day, dayLabel(day));
+  return labels.get(day);
+};
 
 // A comment's words with @names picked out.
 function CommentText({ m }) {
@@ -153,8 +173,9 @@ function Reactions({ entry, me, onReact, busy, showNames = false, off = false })
 
 // One person's log, the way Trotbot's day card shows it, with its photos to
 // tap and the reactions and comments under it.
-function LogEntry({ log, ctx, hours, full = false, onOpen }) {
-  const people = usePeople();
+// (It reads names through ctx.rename, not usePeople: that changes whenever
+// anyone comes online, and every log on the page redrew with it.)
+const LogEntry = memo(function LogEntry({ log, ctx, hours, full = false, onOpen }) {
   const areas = entryAreas(log, ctx.tasks);
   const items = entryTasks(log, ctx.tasks);
   const thread = ctx.threads[log.id] || { entry: null, comments: [] };
@@ -173,7 +194,7 @@ function LogEntry({ log, ctx, hours, full = false, onOpen }) {
         </button>
         <DisplayName as="button" name={log.person} className="name-btn" onClick={ctx.onPerson ? (e) => ctx.onPerson(log.person, e) : undefined} />
         {hours ? <span className="chip lablog-hours">{hours}<span className="llp-unit">h</span></span> : null}
-        {full && <span className="muted small">{dayLabel(log.day)}</span>}
+        {full && <span className="muted small">{labelOf(log.day)}</span>}
         <span className="spacer" />
         {canEdit && (
           <button className="link-btn small hit44" onClick={() => ctx.onEdit(log)}>
@@ -227,7 +248,7 @@ function LogEntry({ log, ctx, hours, full = false, onOpen }) {
         </div>
       )}
       {(log.workedWith || []).length > 0 && (
-        <div className="muted small ll-entry-with">With {log.workedWith.map((n) => first(people?.rename ? people.rename(n) : n)).join(', ')}</div>
+        <div className="muted small ll-entry-with">With {log.workedWith.map((n) => first(ctx.rename ? ctx.rename(n) : n)).join(', ')}</div>
       )}
       {log.blockers && !items.some((t) => t.blocker) && (
         <div className="lablog-blockers">
@@ -252,19 +273,22 @@ function LogEntry({ log, ctx, hours, full = false, onOpen }) {
       )}
     </article>
   );
-}
+});
 
-// One day: the way Trotbot posts it in #lab-log, richer.
-function DayCard({ day, logs, ctx, onOpen }) {
-  const hours = hoursOn(day, ctx.shifts);
+// One day: the way Trotbot posts it in #lab-log, richer. dayShifts: the
+// shifts that started that day (grouped once for the page; each card used
+// to go through every shift of the season, on every redraw).
+const NO_SHIFTS = [];
+const DayCard = memo(function DayCard({ day, logs, dayShifts = NO_SHIFTS, ctx, onOpen }) {
+  const hours = hoursOn(day, dayShifts);
   const total = Math.round(Object.values(hours).reduce((t, h) => t + h, 0) * 10) / 10;
   const logged = new Set(logs.map((l) => l.person));
-  const dayShifts = ctx.shifts.filter((s) => s.start && dayOf(s.start) === day && !logged.has(s.person));
-  const atLab = [...new Set(dayShifts.filter((s) => !s.end).map((s) => s.person))];
-  const stillToLog = [...new Set(dayShifts.filter((s) => s.end && s.end - s.start >= MIN_SHIFT && !atLab.includes(s.person)).map((s) => s.person))];
+  const others = dayShifts.filter((s) => s.start && !logged.has(s.person));
+  const atLab = [...new Set(others.filter((s) => !s.end).map((s) => s.person))];
+  const stillToLog = [...new Set(others.filter((s) => s.end && s.end - s.start >= MIN_SHIFT && !atLab.includes(s.person)).map((s) => s.person))];
   const filtered = ctx.filtered;
   return (
-    <section className="llp-day" aria-label={dayLabel(day)}>
+    <section className="llp-day" aria-label={labelOf(day)}>
       <div className="llp-post-head">
         <span className="llp-bot" aria-hidden="true">
           🧪
@@ -274,7 +298,7 @@ function DayCard({ day, logs, ctx, onOpen }) {
       </div>
       <div className="lablog-day">
         <div className="lablog-day-head">
-          <h2 className="cmd-big llp-day-title">{dayLabel(day)}</h2>
+          <h2 className="cmd-big llp-day-title">{labelOf(day)}</h2>
           <span className="muted small">
             <span className="mono">{logs.length}</span> {logs.length === 1 ? 'log' : 'logs'}
             {total ? (
@@ -293,7 +317,7 @@ function DayCard({ day, logs, ctx, onOpen }) {
       </div>
     </section>
   );
-}
+}, (a, b) => a.day === b.day && a.dayShifts === b.dayShifts && a.ctx === b.ctx && a.onOpen === b.onOpen && sameItems(a.logs, b.logs));
 
 // Typing a comment, with @name suggestions.
 function CommentBox({ roster, me, mentionsOn, initial = '', onSend, onCancel, label = 'Send', autoFocus = false }) {
@@ -694,12 +718,12 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook })
 export default function LabLogPage({
   actor,
   isManager,
-  live, // the newest month of logs, live, under current names
+  live: liveIn, // the newest month of logs, live, under current names
   liveFrom, // the first day `live` covers
   loadOlder, // (from, to) → Promise<logs>, under current names
   subscribeThreads, // (logIds, cb) → unsubscribe
-  shifts,
-  tasks,
+  shifts: shiftsIn,
+  tasks: tasksIn,
   roster,
   milestones,
   rename,
@@ -720,8 +744,16 @@ export default function LabLogPage({
   onPerson,
   onOpenTask,
   onToast,
+  shiftsReady = true, // the shifts have loaded (the streak waits for them)
+  liveReady = true, // the recent logs have loaded
 }) {
   const people = usePeople();
+  // The same lists as last time when nothing in them changed (an update
+  // elsewhere can hand over a new array of the same items), so the cards
+  // don't all redraw.
+  const live = useSame(liveIn || NONE, sameItems);
+  const shifts = useSame(shiftsIn || NONE, sameItems);
+  const tasks = useSame(tasksIn || NONE, sameItems);
   const phone = useMedia('(max-width: 760px)');
   const [tab, setTab] = useState('days');
   const [f, setF] = useState(EMPTY);
@@ -755,6 +787,7 @@ export default function LabLogPage({
       if (!nextWindow(w.from)) setDone(true);
     } catch {
       onToast?.('Couldn’t load older logs. Try again.');
+      return false;
     } finally {
       loadingRef.current = false;
       setLoading(false);
@@ -772,6 +805,11 @@ export default function LabLogPage({
   const taskById = useMemo(() => new Map((tasks || []).map((t) => [t.id, t])), [tasks]);
   const filtered = useMemo(() => filterLogs(all, f, { tasksOf, areasOf }), [all, f, tasksOf, areasOf]);
   const days = useMemo(() => dayCards(filtered), [filtered]);
+  // Day cards drawn so far (more as you scroll, before loading older logs).
+  const [limit, setLimit] = useState(CARDS_AT_ONCE);
+  useEffect(() => setLimit(CARDS_AT_ONCE), [f]);
+  const moreCards = limit < days.length;
+  const showMore = useCallback(() => setLimit((n) => n + CARDS_AT_ONCE), []);
   useEffect(() => setWant(f.from || ''), [f.from]);
 
   // Reactions and comments for the logs loaded.
@@ -786,7 +824,11 @@ export default function LabLogPage({
   );
   useEffect(() => {
     if (!subscribeThreads || !idsKey || (!reactionsOn && !commentsOn)) return setMsgs([]);
-    return subscribeThreads(idsKey.split('|'), (list) => setMsgs(list.map((m) => (m.by && rename ? { ...m, by: rename(m.by), mentions: (m.mentions || []).map(rename) } : m))));
+    return subscribeThreads(idsKey.split('|'), (list) => {
+      const next = list.map((m) => (m.by && rename ? { ...m, by: rename(m.by), mentions: (m.mentions || []).map(rename) } : m));
+      // Unchanged reactions and comments: keep the old list (no redraw).
+      setMsgs((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
+    });
   }, [subscribeThreads, idsKey, rename, reactionsOn, commentsOn]);
   const threads = useMemo(() => threadsOf(msgs), [msgs]);
 
@@ -806,45 +848,77 @@ export default function LabLogPage({
   const end = useRef(null);
   useEffect(() => {
     const el = end.current;
-    if (!el || done || typeof IntersectionObserver !== 'function') return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && loadMore(), { rootMargin: '600px 0px' });
+    if (!el || (done && !(shown === 'days' && moreCards)) || typeof IntersectionObserver !== 'function') return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (shown === 'days' && moreCards ? showMore() : loadMore()), { rootMargin: '600px 0px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [done, loadMore, oldest, shown]);
+  }, [done, loadMore, oldest, shown, moreCards, showMore, limit]);
 
-  const ctx = {
-    me: actor.name,
-    isManager,
-    tasks: tasks || [],
-    shifts: shifts || [],
-    roster,
-    threads,
-    filtered: anyFilter(f),
-    reactionsOn,
-    commentsOn,
-    mentionsOn,
-    editingOn,
-    busyReact,
-    onPerson,
-    onOpenTask,
-    onEdit,
-    onPhotos: (photos, index) => setViewer({ photos, index }),
-    onReact: async (logId, emoji, on, hasEntry) => {
-      setBusyReact(logId);
-      try {
-        const r = await api.react(logId, emoji, on, hasEntry);
-        if (r?.note) onToast?.(r.note.title);
-      } finally {
-        setBusyReact('');
-      }
-    },
-    onComment: (logId, text) => api.comment(logId, text),
-    onEditComment: (m, text) => api.editComment(m, text),
-    onRemoveComment: (m) => api.removeComment(m),
-  };
+  // What every card reads, kept the same object between redraws (cards only
+  // redraw when their own logs, shifts, reactions or comments change; they
+  // used to redraw, all of them, every minute and on every update anywhere
+  // in the app). The handlers read the latest props through a ref.
+  const latest = useRef({});
+  latest.current = { api, onToast, onPerson, onOpenTask, onEdit };
+  const hasPerson = !!onPerson;
+  const hasTask = !!onOpenTask;
+  const anyF = anyFilter(f);
+  const ctx = useMemo(
+    () => ({
+      me: actor.name,
+      rename,
+      isManager,
+      tasks: tasks || [],
+      shifts: shifts || [],
+      roster,
+      threads,
+      filtered: anyF,
+      reactionsOn,
+      commentsOn,
+      mentionsOn,
+      editingOn,
+      busyReact,
+      onPerson: hasPerson ? (...a) => latest.current.onPerson?.(...a) : null,
+      onOpenTask: hasTask ? (...a) => latest.current.onOpenTask?.(...a) : null,
+      onEdit: (...a) => latest.current.onEdit?.(...a),
+      onPhotos: (photos, index) => setViewer({ photos, index }),
+      onReact: async (logId, emoji, on, hasEntry) => {
+        setBusyReact(logId);
+        try {
+          const r = await latest.current.api.react(logId, emoji, on, hasEntry);
+          if (r?.note) latest.current.onToast?.(r.note.title);
+        } finally {
+          setBusyReact('');
+        }
+      },
+      onComment: (logId, text) => latest.current.api.comment(logId, text),
+      onEditComment: (m, text) => latest.current.api.editComment(m, text),
+      onRemoveComment: (m) => latest.current.api.removeComment(m),
+    }),
+    [actor.name, rename, isManager, tasks, shifts, roster, threads, anyF, reactionsOn, commentsOn, mentionsOn, editingOn, busyReact, hasPerson, hasTask],
+  );
+  // Each day's shifts, grouped once.
+  const shiftsByDay = useMemo(() => {
+    const by = new Map();
+    for (const s of shifts || []) {
+      if (!s?.start) continue;
+      const d = dayOf(s.start);
+      if (!by.has(d)) by.set(d, []);
+      by.get(d).push(s);
+    }
+    return by;
+  }, [shifts]);
 
-  // You: a log to write, your streak, your last log.
-  const streak = useMemo(() => logStreak(actor.name, { shifts, logs: all }), [actor.name, shifts, all]);
+  // You: a log to write, your streak, your last log. The streak waits until
+  // the shifts and enough logs are in: counted from only the last few weeks'
+  // logs it came out too low (2, then 11 once older weeks had loaded).
+  const streakNow = useMemo(() => logStreakState(actor.name, { shifts, logs: all, loadedFrom: done ? null : oldest }), [actor.name, shifts, all, done, oldest]);
+  const streakReady = shiftsReady && liveReady;
+  const streakFailed = useRef(false);
+  useEffect(() => {
+    if (streakReady && !streakNow.known && !done && !loading && !streakFailed.current) loadMore().then((ok) => ok === false && (streakFailed.current = true));
+  }, [streakReady, streakNow.known, done, loading, loadMore]);
+  const streak = streakReady && streakNow.known ? streakNow.n : null;
   const mine = useMemo(() => lastLogOf(actor.name, all), [actor.name, all]);
   const myHours = mine ? hoursOn(mine.day, shifts)[actor.name] : 0;
 
@@ -873,7 +947,7 @@ export default function LabLogPage({
     <div className="llp-list-col">
       {shown === 'days' &&
         (days.length ? (
-          days.map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} ctx={ctx} onOpen={setOpenId} />)
+          days.slice(0, limit).map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} dayShifts={shiftsByDay.get(d.day)} ctx={ctx} onOpen={setOpenId} />)
         ) : (
           !loading &&
           done && (
@@ -971,8 +1045,12 @@ export default function LabLogPage({
         </>
       )}
       {shown !== 'team' && (
-        <div className="llp-end" ref={end} key={oldest}>
-          {loading ? (
+        <div className="llp-end" ref={end} key={`${oldest}-${limit}`}>
+          {shown === 'days' && moreCards ? (
+            <button type="button" className="btn" onClick={showMore}>
+              Show older days
+            </button>
+          ) : loading ? (
             <p className="muted small">Loading older logs…</p>
           ) : done ? (
             (days.length > 0 || shown !== 'days') && <p className="muted small">That’s every log since the lab log started.</p>
@@ -1002,13 +1080,16 @@ export default function LabLogPage({
       <section className="llp-you" aria-label="You">
         {owed?.length > 0 && <LabLogCard owed={owed} sameFor={sameFor} onLog={onLog} onSame={onSame} onCatchUp={onCatchUp} compact />}
         <div className="llp-you-row">
-          <div className={`llp-streak${streak ? ' on' : ''}`}>
+          {/* Your logging streak: lab days you logged in a row. Not the
+              shift streak on Shifts (days at the lab in a row). */}
+          <div className={`llp-streak${streak ? ' on' : ''}${streak == null ? ' wait' : ''}`} aria-busy={streak == null}>
             <span className="llp-streak-badge" aria-hidden="true">
-              <span className="llp-streak-num mono">{streak}</span>
+              <span className="llp-streak-num mono">{streak ?? '…'}</span>
             </span>
             <span className="llp-streak-text">
-              <b>{streak ? `${streak === 1 ? 'lab day' : 'lab days'} logged in a row` : 'No streak yet'}</b>
-              <span className="muted tiny">{streak ? 'Days you weren’t at the lab don’t count.' : 'Log your next lab day to start one.'}</span>
+              <span className="muted tiny llp-streak-kind">Logging streak</span>
+              <b>{streak == null ? 'Counting your logs…' : streak ? `${streak === 1 ? 'lab day' : 'lab days'} logged in a row` : 'No streak yet'}</b>
+              <span className="muted tiny">{streak == null ? '\u00a0' : streak ? 'Days you weren’t at the lab don’t count.' : 'Log your next lab day to start one.'}</span>
             </span>
           </div>
           {mine && (

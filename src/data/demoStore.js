@@ -5772,6 +5772,10 @@ export const demoStore = {
   subscribeLabLogs(sinceDay, cb) {
     return listen(() => cb((state.labLogs || []).filter((l) => l.day >= sinceDay)));
   },
+  // Older logs, a window at a time (the Lab log page pages them in, like the real store).
+  async loadLabLogs(from, to) {
+    return (state.labLogs || []).filter((l) => l.day >= from && l.day < to).map((l) => ({ ...l }));
+  },
   async saveLabLog(id, log, actor) {
     const prev = (state.labLogs || []).find((l) => l.id === id) || {};
     const merged = { ...prev, ...log, id, updatedAt: Date.now(), updatedBy: actor.name };
