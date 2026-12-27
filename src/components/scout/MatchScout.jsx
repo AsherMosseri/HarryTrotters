@@ -231,7 +231,8 @@ export function MatchScout({ teams, schedule = [], initial = {}, editing = false
             {counterRow('autoPollenHive')}
             {counterRow('autoHiveTips')}
             {yesNoRow('autoPark')}
-            <button type="button" className={`s2-nothing${d.autoDidNothing ? ' on' : ''}`} aria-pressed={!!d.autoDidNothing} onClick={() => set('autoDidNothing', d.autoDidNothing ? undefined : true)}>
+            {/* Turned on and then off is an explicit "no" (false); never touched stays unknown. */}
+            <button type="button" className={`s2-nothing${d.autoDidNothing ? ' on' : ''}`} aria-pressed={!!d.autoDidNothing} onClick={() => set('autoDidNothing', !d.autoDidNothing)}>
               {d.autoDidNothing && <Icon name="check" size={16} />} Did nothing in auto
             </button>
             <AutoMapButton path={path} alliance={alliance || 'red'} onChange={(p) => (setPath(p), p?.alliance && p.alliance !== alliance && setAlliance(p.alliance))} />

@@ -49,4 +49,9 @@ ok(!answered('done', { note: '   ' }), 'a blank note doesn’t');
 // What's saved: only what was answered.
 eq(cleanMatch({}), {}, 'nothing answered saves nothing (unknown), not 0 or No');
 eq(cleanMatch({ autoLeave: undefined, autoPollenHive: undefined, teleopPollen: 4 }), { teleopPollen: 4 }, 'only the answered question is saved');
+// "Did nothing in auto" turned on, then off: an explicit no, saved as false
+// (and Auto counts as answered). Never touched: not saved at all.
+eq(cleanMatch({ autoDidNothing: false }), { autoDidNothing: false }, 'turned off again: saved as false, not dropped');
+ok(answered('auto', { d: { autoDidNothing: false } }), 'turned off again: Auto is answered');
+ok(!answered('auto', { d: {} }), 'never touched: Auto unknown');
 done();
