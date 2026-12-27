@@ -9,7 +9,7 @@ import { alertDialog, confirmDialog } from './Dialogs.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { casinoOf, earnedOf, inChip } from '../coinStats.js';
 import { coinLabel, exactCoins, coinStyled, withExact } from '../coinFormat.js';
-import { FIXABLE, gameLabel } from '../../functions/shared/disputes.js';
+import { FIXABLE, gameLabel, reverseCheck, reversedIn } from '../../functions/shared/disputes.js';
 import { REQUESTS_TO } from '../config.js';
 import { amountTip, readAmount } from '../../functions/shared/amount.js';
 
@@ -418,27 +418,33 @@ const GAME_LINE = new RegExp(`^(${[...new Set(FIXABLE.map((g) => (g === 'heist' 
 
 // The owner only: tap a history line to reverse it. A loss is refunded, a
 // gain is taken away, as a grant that names the line (historyKey), so the
-// balance and the history still add up, the line shows "Reversed", and it
-// can't be reversed twice. onAdjust is null for everyone else.
-// A game's line (3.1.1 on) names its card: that goes through the card instead
-// (onFix: the ownerRefund function), so the card and coin history share one
-// refund key and can't both pay. A bet still held in a live game can't be
+// balance and the history still add up, and the line shows "Reversed". The
+// server does it (onFix: the ownerRefund function), from the line as it counts
+// it and once per line, so two taps, tabs or devices can't both pay. onAdjust
+// is null for everyone else.
+// A game's line (3.1.1 on) names its card: that goes through the card instead,
+// so the card and coin history share one refund key and can't both pay. A bet still held in a live game can't be
 // reversed (the game's end pays it).
 export function useReverse(name, history, onAdjust, onFix) {
   const rules = useControls().rulesFor(name);
-  const reversed = useMemo(() => new Set(history.filter((x) => x.reverses).map((x) => x.reverses)), [history]);
+  const isReversed = useMemo(() => reversedIn(history), [history]);
   const [busy, setBusy] = useState('');
-  const can = (x) => !!onAdjust && x.amount !== 0 && !x.reverses && !x.held && !reversed.has(historyKey(x));
+  const can = (x) => !!onAdjust && !!onFix && x.amount !== 0 && !x.reverses && !x.held && !isReversed(x);
   const reverse = async (x) => {
     if (!can(x) || busy) return;
     const key = historyKey(x);
     const refund = x.amount < 0;
     const n = coinStyled(Math.abs(x.amount));
     const first = name.split(' ')[0];
-    const viaCard = !!(x.card && onFix);
+    const viaCard = !!x.card;
     const [conv, msgId] = viaCard ? String(x.card).split('/') : [];
-    // A refund written from here (a grant) can't put them over their ceiling
-    // either (the card's refund is checked by the server).
+    // Said before asking (the server checks again): lines that are still
+    // changing, and a refund that would put them over their ceiling.
+    const check = viaCard ? {} : reverseCheck(history, key);
+    if (check.problem) {
+      await alertDialog({ title: check.problem, body: check.body || '' });
+      return;
+    }
     if (refund && !viaCard && overCeiling(sumCoins(history), -x.amount, rules)) {
       const c = ceilingNote(name, undefined, rules);
       await alertDialog({ title: c.error, body: c.body });
@@ -457,13 +463,11 @@ export function useReverse(name, history, onAdjust, onFix) {
     });
     if (!ok) return;
     setBusy(key);
-    if (viaCard) {
-      const r = await onFix({ conv, msgId, person: name, mode: refund ? 'refund' : 'takeback' });
-      if (!r?.ok) await alertDialog({ title: r?.note?.title || 'That didn’t go through.', body: r?.note?.body || '' });
-    } else await onAdjust({ to: name, amount: -x.amount, note: `Reversed: ${x.label}`.slice(0, 140), reverses: key, at: Date.now() });
+    const r = await onFix(viaCard ? { conv, msgId, person: name, mode: refund ? 'refund' : 'takeback' } : { person: name, mode: 'line', line: key });
+    if (!r?.ok) await alertDialog({ title: r?.note?.title || 'That didn’t go through.', body: r?.note?.body || '' });
     setBusy('');
   };
-  return { can, reverse, isReversed: (x) => reversed.has(historyKey(x)), busy: (x) => busy === historyKey(x) };
+  return { can, reverse, isReversed, busy: (x) => busy === historyKey(x) };
 }
 
 // What a history row gets when the owner can reverse it: tap (or Enter) to reverse.

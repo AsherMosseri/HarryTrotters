@@ -2074,7 +2074,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       disputeDecide: (req) => store.disputeDecide(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       disputeRefundAll: (req) => store.disputeRefundAll(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       // The owner's Refund / Take back on a game card (CardActions.jsx, and coin history's Reverse).
-      ownerRefund: (req) => store.ownerRefund(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
+      ownerRefund: (req) => store.ownerRefund(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance, historyOf: (n) => cmdData.current.history(n) }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       // Gambling buddy (CoinStats.jsx, functions/buddy.js).
       buddy: (req) =>
         store.buddy
@@ -3550,6 +3550,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .map((x) => ({ name: rename(x.person || ''), since: x.start }))
           .sort((a, b) => a.since - b.since),
     },
+    history: (name) => walletOf(name).history,
     wallet: (name) => {
       const w = walletOf(name);
       // /balance: Earned and Casino the way Stats counts them (coinStats.js).

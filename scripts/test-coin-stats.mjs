@@ -150,6 +150,16 @@ ok(inChip({ kind: 'refund', amount: 5, label: 'Refund' }, 'market'), 'a Market r
 const undo = { kind: 'grant', amount: 40, label: 'Reversed: Slots: lost 40', reverses: 'casino|5|-40|Slots: lost 40' };
 ok(inChip(undo, 'casino') && !inChip(undo, 'earned'), 'a casino loss given back isn’t earned');
 const lb = leaderboard([ME], { tasks: [], shifts: [], bank: {}, cfg: coinSettings({}), ledger: [{ type: 'grant', to: ME, amount: 7, at: now - 5 }, { type: 'grant', to: ME, amount: 40, at: now - 4, reverses: undo.reverses }] });
+// A reversed line of any kind is filed with what it undoes, so a refunded buy
+// or a returned gift isn't earned.
+const rev = (key) => classify({ kind: 'grant', amount: 5, label: 'Reversed', reverses: key }).source;
+eq(
+  ['spend|1|-5|Hat', 'refund|1|5|Hat', 'gift-out|1|-5|To Bo', 'gift-in|1|5|From Bo', 'loan|1|-5|Loan to Bo', 'task|1|15|CAD', 'hours|1|8|2 h', 'award|1|3|Quiz', 'prize|1|5|Wheel'].map(rev).join(' '),
+  'refund refund gift-out gift-in loan grant grant grant grant',
+  'reversals are filed with their line',
+);
+const board = (reverses) => leaderboard([ME], { tasks: [], shifts: [], bank: {}, cfg: coinSettings({}), ledger: [{ type: 'grant', to: ME, amount: 5, at: now, reverses }] })[0].coins;
+eq(['spend|1|-5|Hat', 'gift-out|1|-5|To Bo', 'prize|1|-5|x', 'task|1|15|CAD', 'hours|1|8|2 h', 'grant|1|5|Bonus'].map(board).join(' '), '0 0 0 5 5 5', 'on the board only when the line counted there');
 eq(lb[0].coins, 7, 'nor on the Earned by working board (it says casino doesn’t count)');
 
 // ---------- days ----------

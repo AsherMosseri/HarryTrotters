@@ -10,7 +10,7 @@
 // what's older is one "Earlier casino and economy" line, which can't be split
 // by game, so it has its own source and is left out of the per-game numbers.
 
-import { sumCoins, teamDay, teamMidnight } from '../functions/shared/coins.js';
+import { EARLIER_LABEL, sumCoins, teamDay, teamMidnight } from '../functions/shared/coins.js';
 import { CASINO } from '../functions/shared/casino.js';
 import { LABEL as ARCADE_LABEL, ICON as ARCADE_ICON } from '../functions/shared/arcade.js';
 import { GAME_LABEL } from '../functions/shared/disputes.js';
@@ -41,7 +41,8 @@ export const SOURCES = [
   ['refund', 'Refunds'],
 ];
 export const EARNED = ['task', 'hours', 'award', 'prize', 'grant', 'economy'];
-export const EARLIER_LABEL = 'Earlier casino and economy';
+
+const UNDOES = { spend: 'refund', refund: 'refund', 'gift-in': 'gift-in', 'gift-out': 'gift-out', loan: 'loan' };
 
 // What one history line is: { source, game?, kind?: 'result' | 'held' |
 // 'adjust' | 'ticket' | 'jackpot' }.
@@ -50,6 +51,10 @@ export function classify(x) {
   if (x.kind === 'refund' && x.game) return { source: 'gambling', game: String(x.game), kind: 'adjust' };
   // The owner's Reverse on a casino line (a grant that undoes it).
   if (x.kind === 'grant' && String(x.reverses || '').startsWith('casino|')) return { source: 'gambling', game: gameOfLabel(x.reverses.split('|').slice(3).join('|')), kind: 'adjust' };
+  // Its Reverse on any other line that isn't earnings: a refunded buy or a gift
+  // sent back isn't coins they earned.
+  const undoes = x.kind === 'grant' && UNDOES[String(x.reverses || '').split('|')[0]];
+  if (undoes) return { source: undoes };
   if (x.kind === 'spend') return { source: x.what === 'market' || x.what === 'tournament' ? 'market' : 'spend' };
   if (['task', 'hours', 'award', 'prize', 'grant', 'gift-in', 'gift-out', 'loan', 'refund'].includes(x.kind)) return { source: x.kind };
   return { source: 'grant' };

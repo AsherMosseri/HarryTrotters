@@ -587,6 +587,7 @@ function loanItem(name, x) {
 // Casino and economy commands (daily, work, bets…), from the person's bank
 // doc, which only the server writes: its latest entries, plus one line for
 // everything older so the total matches.
+export const EARLIER_LABEL = 'Earlier casino and economy';
 export function bankItems(name, bank = {}, season = null) {
   const b = seasonBank(bank[name], season);
   if (!b) return [];
@@ -607,7 +608,7 @@ export function bankItems(name, bank = {}, season = null) {
       at: Math.min(...recent.map((x) => x.at), b.since || 1) - 1,
       amount: older,
       icon: '🎰',
-      label: 'Earlier casino and economy',
+      label: EARLIER_LABEL,
     });
   return recent;
 }
@@ -658,14 +659,14 @@ export function breakdownGaps(app, server) {
 }
 
 // Who earned the most by working (tasks, hours, and bonuses; gifts don't
-// count, and neither does a casino line the owner reversed).
+// count, and a reversal only counts if the line it undoes did).
 export function leaderboard(roster, data, since = 0) {
   // Never before the coin season started.
   const season = data.cfg?.season;
   if (season) since = Math.max(since, season.from + 1);
   return roster
     .map((name) => {
-      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant' && !String(x.reverses || '').startsWith('casino|'))];
+      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant' && (!x.reverses || /^(task|hours|grant)\|/.test(x.reverses)))];
       return { name, coins: items.filter((x) => x.at >= since).reduce((t, x) => t + x.amount, 0) };
     })
     .sort((a, b) => b.coins - a.coins);

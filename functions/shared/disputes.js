@@ -8,7 +8,7 @@
 
 import { nameKey } from './team.js';
 import { BOT, CHALLENGES, LABEL as ARCADE_LABEL } from './arcade.js';
-import { historyKey } from './coins.js';
+import { EARLIER_LABEL, historyKey, teamDay } from './coins.js';
 import { coinsText } from './coinText.js';
 
 // Results that can be reported: the casino games (not the lottery, which is
@@ -255,3 +255,58 @@ export function fixNote({ mode, amount, game, by }) {
     ? { icon: '↩️', title: `${who} took back your ${gameLabel(game)} win: −${n}`, body: 'It’s in your coin history.' }
     : { icon: '↩️', title: `${who} refunded your ${gameLabel(game)} bet: +${n}`, body: 'It’s in your coin history.' };
 }
+
+// ---------- the owner's Reverse on a coin history line ----------
+// (Lines without a game card: gifts, buys, prizes, old casino lines.) The
+// reversal is a grant that names the line (historyKey). Which spot in the
+// history a line or a key is: its kind and time, since a rename changes the
+// words in a line, and lab time's amount follows the day's shifts.
+const spotOf = (kind, at) => (kind === 'hours' ? `hours|${teamDay(at - 1)}` : `${kind}|${at}`);
+const spotOfKey = (key) => {
+  const [kind, at] = String(key).split('|');
+  return spotOf(kind, Number(at));
+};
+// history: wallet().history. Returns a check: was this line already reversed?
+// By its own key, or when every line at its spot has a reversal.
+export function reversedIn(history = []) {
+  const keys = new Set();
+  const undone = new Map();
+  const lines = new Map();
+  const up = (map, spot) => map.set(spot, (map.get(spot) || 0) + 1);
+  for (const x of history) {
+    if (x.reverses) {
+      keys.add(x.reverses);
+      up(undone, spotOfKey(x.reverses));
+    } else up(lines, spotOf(x.kind, x.at));
+  }
+  return (x) => {
+    if (x.reverses) return false;
+    if (keys.has(historyKey(x))) return true;
+    const spot = spotOf(x.kind, x.at);
+    return (undone.get(spot) || 0) >= (lines.get(spot) || 1);
+  };
+}
+// Can the line with this key be reversed? { line } or { problem, body }. The
+// line comes from the history, so its amount is never the app's word.
+export function reverseCheck(history = [], key, { now = Date.now() } = {}) {
+  const line = key ? history.find((x) => historyKey(x) === key) : null;
+  if (!line) return { problem: 'That line isn’t in their history any more.', body: 'It may have changed. Open their history again.' };
+  if (line.reverses) return { problem: 'That line is a reversal itself.', body: 'Use Add or Take away instead.' };
+  if (!line.amount) return { problem: 'That line has no coins on it.' };
+  if (line.held) return { problem: 'That bet is still held.', body: 'Finish or cancel the game first.' };
+  if (line.card) return { problem: 'That goes through the game’s card.', body: 'Refund it from the card, so it’s put right once.' };
+  // Both of these grow after they're reversed, and would then be paid again.
+  if (line.kind === 'casino' && line.label === EARLIER_LABEL) return { problem: 'That line is many results in one.', body: 'It keeps growing, so it can’t be reversed. Use Add or Take away instead.' };
+  if (line.kind === 'hours' && line.day === teamDay(now)) return { problem: 'Today’s lab time is still adding up.', body: 'Reverse it tomorrow, or use Take away.' };
+  if (reversedIn(history)(line)) return { problem: 'That line was already reversed.', body: 'Each line is put right once.' };
+  return { line };
+}
+export const reverseEntry = (line, { person, by, now = Date.now() }) => ({
+  type: 'grant',
+  to: person,
+  amount: -line.amount,
+  note: `Reversed: ${line.label}`.slice(0, 140),
+  by,
+  at: now,
+  reverses: historyKey(line),
+});

@@ -4417,6 +4417,28 @@ export const demoStore = {
     const note = (title, body = '') => ({ note: { title, body } });
     if (!actor.admin || actor.name !== REQUESTS_TO) return note(`Only ${REQUESTS_TO.split(' ')[0]} can do that.`);
     const { conv, msgId, person, mode } = req || {};
+    // Reverse on a history line with no card, like the server's reverseLine:
+    // once per line, for the amount the history has.
+    if (mode === 'line') {
+      const who = String(person || '').trim();
+      const history = ctx.historyOf?.(who) || [];
+      if ((state.coins || []).some((x) => x.reverses === req.line && (x.to === who || x.person === who))) return note('That line was already reversed.', 'Each line is put right once.');
+      const check = dispute.reverseCheck(history, req.line, { now });
+      if (check.problem) return note(check.problem, check.body);
+      // A gift's card (Undo) and its lines don't both move the coins.
+      const side = { 'gift-out': 'from', 'gift-in': 'to' }[check.line.kind];
+      const batches = side ? (state.coins || []).filter((x) => x.type === 'gift' && x[side] === who && x.at === check.line.at).map((x) => x.batch || x.key).filter(Boolean) : [];
+      if (batches.some((b) => (state.coins || []).some((x) => x.id === `undo-${b}-from`))) return note('That gift was already undone.', 'The coins went back when its card was undone.');
+      const entry = dispute.reverseEntry(check.line, { person: who, by: actor.name, now });
+      if (entry.amount > 0 && overCeiling(sumCoins(history), entry.amount, demoRules(who))) {
+        const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.', demoRules(who));
+        return note(c.error, c.body);
+      }
+      for (const b of batches) (state.refundKeys ||= {})[`giftlines-${b}`] = { via: 'line', at: now };
+      state.coins = [...(state.coins || []), { id: uid(), ...entry }];
+      commit();
+      return { ok: true, mode: 'line', amount: entry.amount, person: who };
+    }
     const m = ((state.chat || {})[conv] || []).find((y) => y.id === msgId);
     if (!m?.cmd) return note('That game is gone.');
     // Undo on a /give card, the way the ownerRefund function does it.
@@ -4425,6 +4447,7 @@ export const demoStore = {
       if (c.name !== 'give') return note('That gift is gone.');
       if (!c.batch) return note('This gift can’t be undone from its card.', 'It was sent before Undo existed. Reverse it from their coin history instead.');
       if (c.undone) return note('That gift was already undone.');
+      if (state.refundKeys?.[`giftlines-${c.batch}`]) return note('Part of that gift was already reversed.', 'It was put right from their coin history, so undoing it all would move those coins twice. Reverse the rest from there too.');
       const boss = REQUESTS_TO.split(' ')[0];
       const list = (state.coins || []).filter((x) => x.type === 'gift' && (x.batch === c.batch || x.key === c.batch) && x.from === m.by);
       if (!list.length) return note('I can’t find that gift in the coin history.', 'Nothing was changed.');
