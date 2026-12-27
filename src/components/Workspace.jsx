@@ -157,6 +157,7 @@ import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
+import { casinoOf, earnedOf } from '../coinStats.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
@@ -3551,8 +3552,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     },
     wallet: (name) => {
       const w = walletOf(name);
-      const b = coinData.bank[name];
-      return { balance: w.balance, earned: w.earned, casino: b?.net || 0, stats: b?.stats || {} };
+      // /balance: Earned and Casino the way Stats counts them (coinStats.js).
+      return { balance: w.balance, earned: earnedOf(w.history), casino: casinoOf(w.history), stats: coinData.bank[name]?.stats || {} };
     },
     // Inactive members aren't on it (functions/shared/activity.js).
     richest: () =>

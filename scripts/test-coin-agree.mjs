@@ -29,7 +29,6 @@ import {
   groupGiftEntries,
   ledgerItems,
   bankItems,
-  historyGroup,
   historyKey,
   oldBankIds,
   wallet,
@@ -47,6 +46,7 @@ import { bankAfter, closeHold, holdEntry } from '../functions/shared/casino.js';
 import { moneyLine } from '../functions/shared/arcade.js';
 import { collectOf, loanEntry } from '../functions/shared/loans.js';
 import { nameKey } from '../functions/shared/team.js';
+import { inChip } from '../src/coinStats.js';
 
 const CASES = Number(process.argv[2]) || 400;
 let failures = 0;
@@ -674,7 +674,7 @@ console.log(`${CASES} random teams checked; ${bankSharedCases} people had a capi
   ok(a.history.reduce((t, x) => t + x.amount, 0) === a.balance, 'owner refund case: history adds up');
   const casinoLine = a.history.find((x) => x.kind === 'casino' && x.card === 'arcade/m1');
   ok(casinoLine && historyKey(casinoLine) === key, 'the casino line carries its card and the key the refund names');
-  ok(a.history.filter((x) => x.kind === 'refund').every((x) => historyGroup(x) === 'casino'), 'card refunds are under Casino');
+  ok(a.history.filter((x) => x.kind === 'refund').every((x) => inChip(x, 'casino')), 'card refunds are under Casino');
   ok(a.history.find((x) => x.amount === 429149)?.reverses === key, 'the refund names the line it undoes');
   console.log(`owner refund case: Leonard ${a.balance} (server ${sv.balance})`);
 }

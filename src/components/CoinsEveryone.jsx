@@ -2,11 +2,12 @@
 // (team management only) everyone's coin history.
 import { useMemo, useState } from 'react';
 import { useControls } from '../controls.js';
-import { EXACT_LIMIT, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyGroup, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
+import { EXACT_LIMIT, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
 import { Avatar, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
-import { useCoinFormat } from './CoinNum.jsx';
+import { CoinNum, useCoinFormat } from './CoinNum.jsx';
+import { casinoOf, earnedOf, inChip } from '../coinStats.js';
 import { coinLabel, exactCoins, coinStyled, withExact } from '../coinFormat.js';
 import { FIXABLE, gameLabel } from '../../functions/shared/disputes.js';
 import { REQUESTS_TO } from '../config.js';
@@ -147,6 +148,10 @@ const CHIPS = [
   ['market', 'Market'],
 ];
 
+// The most characters a number takes in the list's columns; a longer one is
+// written short (the exact number on hover).
+const COL_MAX = 9;
+
 // Team management: everyone's coins. A list of people, then one person's full history.
 export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
   const f = useCoinFormat();
@@ -157,12 +162,12 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
     () =>
       roster
         .filter((n) => n.toLowerCase().includes(q.trim().toLowerCase()))
-        .map((name) => ({ name, w: wallets[name], casino: data.bank[name]?.net || 0 }))
+        .map((name) => ({ name, w: wallets[name], earned: earnedOf(wallets[name].history), casino: casinoOf(wallets[name].history) }))
         .sort((a, b) => b.w.balance - a.w.balance || a.name.localeCompare(b.name)),
-    [roster, wallets, data, q],
+    [roster, wallets, q],
   );
   if (who && wallets[who])
-    return <Person name={who} w={wallets[who]} casino={data.bank[who]?.net || 0} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} onBack={() => setWho(null)} />;
+    return <Person name={who} w={wallets[who]} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} onBack={() => setWho(null)} />;
   return (
     <>
       <label className="cv-search">
@@ -172,9 +177,9 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
       <ul className="cv-people">
         <li className="cv-head" aria-hidden="true">
           <span className="grow">Person</span>
-          <span>Balance</span>
-          <span>Earned</span>
-          <span>Casino</span>
+          <span className="cv-col">Balance</span>
+          <span className="cv-col">Earned</span>
+          <span className="cv-col">Casino</span>
         </li>
         {rows.map((r) => (
           <li key={r.name}>
@@ -183,20 +188,27 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
               <span className="grow cv-name">
                 <PlainName name={r.name} />
               </span>
-              <b className="mono" title={f.title(r.w.balance)}>{f.n(r.w.balance)}</b>
-              <span className="mono muted" title={f.title(r.w.earned)}>{f.n(r.w.earned)}</span>
-              <span className={`mono ${r.casino < 0 ? 'coins-minus' : r.casino > 0 ? 'coins-plus' : 'muted'}`}>{f.signed(r.casino)}</span>
+              <CoinNum as="b" className="mono cv-col" n={r.w.balance} max={COL_MAX} />
+              {/* Phones show these two on a second line, with their names. */}
+              <span className="cv-col muted">
+                <span className="cv-col-name">Earned </span>
+                <CoinNum className="mono" n={r.earned} max={COL_MAX} />
+              </span>
+              <span className="cv-col muted">
+                <span className="cv-col-name">Casino </span>
+                <CoinNum className={`mono ${r.casino < 0 ? 'coins-minus' : r.casino > 0 ? 'coins-plus' : ''}`} n={r.casino} signed max={COL_MAX} />
+              </span>
             </button>
           </li>
         ))}
         {!rows.length && <li className="muted">Nobody by that name.</li>}
       </ul>
-      <p className="muted tiny">Balance is everything counted now. Earned is tasks, lab hours, quizzes and bonuses. Casino is the net from /slots, /daily and the other commands.</p>
+      <p className="muted tiny">Balance is everything counted now. Earned is tasks, lab hours, games and quizzes, prizes, bonuses, and /work, /beg and /rob, like Earned in Stats. Casino is won minus lost. Gifts, loans and Market buys are in the balance only.</p>
     </>
   );
 }
 
-function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
+function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
   const f = useCoinFormat();
   const [chip, setChip] = useState('all');
   // The balance after each entry: start from today's and walk back. Past
@@ -225,7 +237,9 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
     }
     return out;
   }, [w]);
-  const shown = chip === 'all' ? all : all.filter((x) => historyGroup(x) === chip);
+  const shown = chip === 'all' ? all : all.filter((x) => inChip(x, chip));
+  const earned = useMemo(() => earnedOf(w.history), [w]);
+  const casino = useMemo(() => casinoOf(w.history), [w]);
   const rev = useReverse(name, w.history, onAdjust, onFix);
   const total = sumCoins(shown);
   return (
@@ -241,7 +255,7 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
           </b>
           <span className="muted tiny">
             <span className="mono" title={f.title(w.balance)}>{f.n(w.balance)}</span> now ·{' '}
-            <span className="mono" title={f.title(w.earned)}>{f.n(w.earned)}</span> earned ·{' '}
+            <span className="mono" title={f.title(earned)}>{f.n(earned)}</span> earned ·{' '}
             <span className="mono">{f.signed(casino)}</span> casino
           </span>
         </span>

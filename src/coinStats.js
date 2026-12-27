@@ -71,6 +71,25 @@ function bankLine(x) {
   return { source: 'economy' };
 }
 
+// "Earned" and "Casino", the same numbers wherever they're shown (Stats, the
+// Everyone tab and its chips, /balance). Earned: tasks, lab hours, games and
+// quizzes, prizes, bonuses, and /work, /beg and /rob. Casino: gambling, and
+// the older casino lines that can't be split. No line is in both.
+const CASINO_SOURCES = ['gambling', 'earlier'];
+const CHIP_SOURCES = {
+  earned: EARNED,
+  casino: CASINO_SOURCES,
+  spent: ['spend'],
+  gifts: ['gift-in', 'gift-out'],
+  loans: ['loan'],
+  prizes: ['prize'],
+  market: ['market', 'refund'],
+};
+// Is this line under that chip of the Everyone tab's history?
+export const inChip = (x, chip) => chip === 'all' || !!CHIP_SOURCES[chip]?.includes(classify(x).source);
+export const earnedOf = (history = []) => sumCoins(history.filter((x) => inChip(x, 'earned')));
+export const casinoOf = (history = []) => sumCoins(history.filter((x) => inChip(x, 'casino')));
+
 const add = (a, b) => sumCoins([{ amount: a }, { amount: b }]);
 
 // Everything the Stats tab shows. history: wallet().history (newest first).
