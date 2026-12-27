@@ -15,14 +15,16 @@ import { Icon } from './shell/icons.jsx';
 import { showXpFrom } from '../petXp.js';
 import { feedXp } from '../../functions/shared/petxp.js';
 import { teamDay } from '../../functions/shared/coins.js';
+import { personId } from '../data/diff.js';
 
 // The day (teamDay) a buy came back with "all the XP it can get from this
 // today": the cards stop promising "+N XP" until tomorrow. Kept on this
-// device (the day's XP count itself lives on the server).
-const XP_FULL_KEY = 'pet-feed-xp-full';
-const readXpFull = () => {
+// device, per person (someone else signing in here has their own XP; the
+// day's XP count itself lives on the server).
+const xpFullKey = (name) => `pet-feed-xp-full:${personId(name || '')}`;
+const readXpFull = (name) => {
   try {
-    return localStorage.getItem(XP_FULL_KEY) || '';
+    return localStorage.getItem(xpFullKey(name)) || '';
   } catch {
     return '';
   }
@@ -54,16 +56,18 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
   const four = useV4();
   const [careFor, setCareFor] = useState(null);
   const [big, setBig] = useState(false);
-  const [xpFullDay, setXpFullDay] = useState(readXpFull);
-  const xpDone = xpFullDay === teamDay(Date.now());
+  // Read on every draw, for whoever is signed in, against today's date: a
+  // new day (or another person) gets the "+N XP" back at its next draw.
+  const [, setXpNoted] = useState('');
+  const xpDone = readXpFull(market?.me) === teamDay(Date.now());
   // After a buy: remember when today's feeding XP is used up.
   const noteXp = (r) => {
     if (!r?.xpCapped) return;
     const d = teamDay(Date.now());
     try {
-      localStorage.setItem(XP_FULL_KEY, d);
+      localStorage.setItem(xpFullKey(market?.me), d);
     } catch {}
-    setXpFullDay(d);
+    setXpNoted(d);
   };
   const target = list.find((e) => e.pet.adoptedAt === careFor) || list[0];
   const level = useFatLevel(target?.pet.adoptedAt, true);
