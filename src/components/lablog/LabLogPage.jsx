@@ -279,7 +279,8 @@ const LogEntry = memo(function LogEntry({ log, ctx, hours, full = false, onOpen 
 // shifts that started that day (grouped once for the page; each card used
 // to go through every shift of the season, on every redraw).
 const NO_SHIFTS = [];
-const DayCard = memo(function DayCard({ day, logs, dayShifts = NO_SHIFTS, ctx, onOpen }) {
+// tick: the minute, for today's card only (a running shift's hours go up).
+const DayCard = memo(function DayCard({ day, logs, dayShifts = NO_SHIFTS, ctx, onOpen, tick = 0 }) {
   const hours = hoursOn(day, dayShifts);
   const total = Math.round(Object.values(hours).reduce((t, h) => t + h, 0) * 10) / 10;
   const logged = new Set(logs.map((l) => l.person));
@@ -317,7 +318,7 @@ const DayCard = memo(function DayCard({ day, logs, dayShifts = NO_SHIFTS, ctx, o
       </div>
     </section>
   );
-}, (a, b) => a.day === b.day && a.dayShifts === b.dayShifts && a.ctx === b.ctx && a.onOpen === b.onOpen && sameItems(a.logs, b.logs));
+}, (a, b) => a.day === b.day && a.tick === b.tick && a.dayShifts === b.dayShifts && a.ctx === b.ctx && a.onOpen === b.onOpen && sameItems(a.logs, b.logs));
 
 // Typing a comment, with @name suggestions.
 function CommentBox({ roster, me, mentionsOn, initial = '', onSend, onCancel, label = 'Send', autoFocus = false }) {
@@ -928,6 +929,7 @@ export default function LabLogPage({
 
   // Team management.
   const today = dayOf(Date.now());
+  const minute = Math.floor(Date.now() / 60000);
   const missing = useMemo(() => (isManager ? missingLogs({ shifts, logs: all, personId }) : []), [isManager, shifts, all]);
   const [nudged, setNudged] = useState(() => readNudged(today));
   // Weeks with team days, and break weeks that had lab time or logs.
@@ -947,7 +949,7 @@ export default function LabLogPage({
     <div className="llp-list-col">
       {shown === 'days' &&
         (days.length ? (
-          days.slice(0, limit).map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} dayShifts={shiftsByDay.get(d.day)} ctx={ctx} onOpen={setOpenId} />)
+          days.slice(0, limit).map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} dayShifts={shiftsByDay.get(d.day)} tick={d.day === today ? minute : 0} ctx={ctx} onOpen={setOpenId} />)
         ) : (
           !loading &&
           done && (
