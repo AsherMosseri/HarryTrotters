@@ -70,6 +70,9 @@ export function Avatar({ name: saved, size = 26, photo, showOnline = false, deco
       <GifAvatar src={src} name={name} size={size} />
     ) : (
       <img
+        // A new photo is a new img: onLoad clears the initials behind it by
+        // hand, and React wouldn't put them back for the next photo's load.
+        key={src}
         className="avatar"
         src={src}
         alt={name}
