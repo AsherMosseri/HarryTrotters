@@ -134,7 +134,7 @@ function dayPieces(shifts, fromMs, toMs) {
 // Longest run of days in a row with time at the lab, and of weeks in a row,
 // with the same rules as shared/streaks.js: days and weeks without school
 // never break a run, a week off with lab time still adds a week, and from
-// Dec 19 2026 a day off with lab time adds a day (dayAdds).
+// Dec 28 2026 a day off with lab time adds a day (dayAdds).
 export function longestStreaks(days, from, to) {
   let daily = 0;
   let cur = 0;

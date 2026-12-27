@@ -21,7 +21,7 @@
 //              school day not marked off. A meet day never can.
 //   canAdd     being at the lab on it adds to the daily streak: a school
 //              day (marked off or not, so nothing that counted before stops
-//              counting) or a meet day. From Dec 19 2026 any day with a shift
+//              counting) or a meet day. From Dec 28 2026 any day with a shift
 //              adds too (shared/streaks.js dayAdds).
 
 const range = (from, to) => {

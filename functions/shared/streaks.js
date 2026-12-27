@@ -40,18 +40,23 @@ export function shiftDays(name, shifts, now = Date.now()) {
   return days;
 }
 
-// Since Dec 19 2026 (the first day of winter break) a real shift on any day
-// adds to the daily streak: a weekend, a break, summer, a PSAT day or a day
-// marked off as well as a school day (Asher: "count weekend shifts too").
-// Before it only canAdd days add, as they always did. The cutoff keeps every
-// streak milestone already paid on its one-time key (streakRewards.js keys
-// a milestone by the run's first day): counting an earlier weekend shift
-// could move a run's first day back and pay the same milestone again. A run
-// whose first day is before Dec 19 keeps it (the new days are all later),
-// and one starting from Dec 19 on couldn't have paid before this rule:
-// nothing adds over winter break under the old rule (bar a meet day), and
-// school is back Jan 4 (scripts/test-weekend-streak.mjs checks both).
-export const WEEKEND_ADDS_FROM = '2026-12-19';
+// Since Dec 28 2026 a real shift on any day adds to the daily streak: a
+// weekend, a break, summer, a PSAT day or a day marked off as well as a
+// school day (Asher: "count weekend shifts too"). Before it only canAdd days
+// add, as they always did. The cutoff keeps every streak milestone already
+// paid on its one-time key (streakRewards.js keys a milestone by the run's
+// first day): counting an earlier weekend shift could move a run's first day
+// back and pay the same milestone again. The cutoff is the day after this
+// went live (Sun Dec 27 2026). The old code needs five adding days for a
+// milestone, so a run starting on Dec 28 or later couldn't pay before Jan 1,
+// whatever meet days team management set; every key it could have paid
+// starts before the cutoff, and those runs keep their first day here (the
+// days this adds are all on or after the cutoff, later than that first day).
+// scripts/test-weekend-streak.mjs checks both, with random meet days.
+// Once this is live, never roll the streak code back without moving the
+// cutoff: the old rule would re-key runs this one started on a weekend or
+// break day, and pay their milestones again.
+export const WEEKEND_ADDS_FROM = '2026-12-28';
 // Does a day with a shift add to the daily streak? A meet day is canAdd
 // already: one day, one add.
 export const dayAdds = (day) => canAdd(day) || day >= WEEKEND_ADDS_FROM;

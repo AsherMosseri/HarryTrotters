@@ -560,7 +560,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
             view: 'grid',
             title: streak ? `${group.label} streaks` : `${group.label} hours`,
             sub: `${list.length} ${list.length === 1 ? 'person' : 'people'} · ${streak ? 'longest first' : 'most this week first'}`,
-            cols: streak ? ['School days', 'Weeks'] : ['Today', 'This week', 'Season'],
+            cols: streak ? ['Days', 'Weeks'] : ['Today', 'This week', 'Season'],
             grid: list.slice(0, GROUP_ROWS).map(({ name, c }) => ({ name, c })),
             more: Math.max(0, list.length - GROUP_ROWS),
             ...(streak && { foot: '* today or this week not yet' }),
@@ -579,7 +579,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
             ['Days in a row', `${st.daily}${st.today ? '' : ' (today not yet)'}`],
             ['Weeks in a row', `${st.weekly}${st.thisWeek ? '' : ' (this week not yet)'}`],
           ],
-          lines: ['A school day counts with any shift that day; a week with any shift that week.'],
+          lines: ['A day counts with any shift that day (weekends and breaks never break it); a week with any shift that week.'],
         });
       }
       const today = teamMidnight(teamDay(now));

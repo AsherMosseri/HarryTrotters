@@ -160,9 +160,9 @@ const P = 'Rory Vale';
   const r = streaksOf(P, s, at('2026-12-14', 18));
   eq(r.daily, 3, 'Thu, Fri, Mon: 3 school days in a row');
   eq(r.today, true, 'today counts');
-  // Before Dec 19 2026 a weekend shift doesn't add to the daily streak (or
+  // Before Dec 28 2026 a weekend shift doesn't add to the daily streak (or
   // break it); from then it adds (scripts/test-weekend-streak.mjs).
-  eq(streaksOf(P, [...s, shift(P, '2026-12-12')], at('2026-12-14', 18)).daily, 3, 'a Saturday shift before Dec 19 adds nothing to the daily streak');
+  eq(streaksOf(P, [...s, shift(P, '2026-12-12')], at('2026-12-14', 18)).daily, 3, 'a Saturday shift before Dec 28 adds nothing to the daily streak');
   // Monday morning before any shift: Thu, Fri still stand.
   eq(streaksOf(P, s.slice(0, 2), at('2026-12-14', 8)).daily, 2, 'Monday morning: the streak still stands');
   eq(streaksOf(P, s.slice(0, 2), at('2026-12-15', 8)).daily, 0, 'missing Monday (a school day) breaks it');
@@ -518,7 +518,7 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
 {
   // Three-plus years of perfect attendance (every weekday from the first
   // day of 2026-27 into 2029, and some weekends and break days too, which
-  // add to the daily streak from Dec 19 2026): checked every day, one key
+  // add to the daily streak from Dec 28 2026): checked every day, one key
   // per level.
   reset();
   let wseed = 5;
@@ -608,10 +608,10 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
   let example = '';
   for (let trial = 0; trial < 12; trial++) {
     const p = 0.4 + rnd() * 0.55;
-    const list = days('2025-08-01', '2026-12-20').filter(() => rnd() < p);
-    // To Dec 18: from Dec 19 weekend and break shifts add to the daily
+    const list = days('2025-08-01', '2026-12-27').filter(() => rnd() < p);
+    // To Dec 27: from Dec 28 weekend and break shifts add to the daily
     // streak (scripts/test-weekend-streak.mjs checks that move no start).
-    for (const today of days('2026-08-20', '2026-12-18')) {
+    for (const today of days('2026-08-20', '2026-12-27')) {
       const past = list.filter((d) => d <= today);
       const a = streakAwards(P, past.map((d) => shift(P, d)), at(today, 20)).map((x) => x.key);
       const b = oldKeys(new Set(past), today);
@@ -622,7 +622,7 @@ const moving = (m) => [...m].filter(([, ks]) => ks.size > 1).map(([lv, ks]) => `
       }
     }
   }
-  eq([diff, example], [0, ''], 'milestone keys match the old rule every day up to winter break');
+  eq([diff, example], [0, ''], 'milestone keys match the old rule every day up to Dec 27 2026');
 }
 
 {

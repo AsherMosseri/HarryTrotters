@@ -1,5 +1,5 @@
 // Coins for streak milestones (3.0): a few coins when your daily streak
-// (days in a row at the lab: school days, and from Dec 19 2026 any day with
+// (days in a row at the lab: school days, and from Dec 28 2026 any day with
 // a shift, shared/streaks.js dayAdds) or weekly streak (weeks in a row)
 // reaches a milestone. Paid by the server when a shift ends (functions/life.js),
 // through awardCoins with source 'streak' and a one-time key per milestone
