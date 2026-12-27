@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -108,11 +108,15 @@ const STREAK_WAIT = 12000;
 const NONE = [];
 // Same items in the same order (the lists hold the same objects until one changes).
 const sameItems = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
-// The value from last time while same(last, value) holds.
+// The value from last time while same(last, value) holds. The ref is
+// written after the draw commits, so a draw React throws away leaves it be.
 function useSame(value, same) {
   const ref = useRef(value);
-  if (!same(ref.current, value)) ref.current = value;
-  return ref.current;
+  const kept = same(ref.current, value) ? ref.current : value;
+  useLayoutEffect(() => {
+    ref.current = kept;
+  });
+  return kept;
 }
 // "Thursday, Dec 10" for each day, worked out once (it ran twice per card
 // on every redraw).
@@ -865,7 +869,10 @@ export default function LabLogPage({
   // used to redraw, all of them, every minute and on every update anywhere
   // in the app). The handlers read the latest props through a ref.
   const latest = useRef({});
-  latest.current = { api, onToast, onPerson, onOpenTask, onEdit };
+  // Only read from taps and other events, which come after the commit.
+  useLayoutEffect(() => {
+    latest.current = { api, onToast, onPerson, onOpenTask, onEdit };
+  });
   const hasPerson = !!onPerson;
   const hasTask = !!onOpenTask;
   const anyF = anyFilter(f);
