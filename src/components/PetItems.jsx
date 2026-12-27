@@ -14,6 +14,19 @@ import { FatBox, FatNote, FatView, feedFat, slimFat, useFatLevel } from './city/
 import { Icon } from './shell/icons.jsx';
 import { showXpFrom } from '../petXp.js';
 import { feedXp } from '../../functions/shared/petxp.js';
+import { teamDay } from '../../functions/shared/coins.js';
+
+// The day (teamDay) a buy came back with "all the XP it can get from this
+// today": the cards stop promising "+N XP" until tomorrow. Kept on this
+// device (the day's XP count itself lives on the server).
+const XP_FULL_KEY = 'pet-feed-xp-full';
+const readXpFull = () => {
+  try {
+    return localStorage.getItem(XP_FULL_KEY) || '';
+  } catch {
+    return '';
+  }
+};
 
 // Pet items: food and fun for your pets, bought with coins on the server
 // (functions/market.js, the 'buy' call; the rules are in shared/pets.js).
@@ -41,6 +54,17 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
   const four = useV4();
   const [careFor, setCareFor] = useState(null);
   const [big, setBig] = useState(false);
+  const [xpFullDay, setXpFullDay] = useState(readXpFull);
+  const xpDone = xpFullDay === teamDay(Date.now());
+  // After a buy: remember when today's feeding XP is used up.
+  const noteXp = (r) => {
+    if (!r?.xpCapped) return;
+    const d = teamDay(Date.now());
+    try {
+      localStorage.setItem(XP_FULL_KEY, d);
+    } catch {}
+    setXpFullDay(d);
+  };
   const target = list.find((e) => e.pet.adoptedAt === careFor) || list[0];
   const level = useFatLevel(target?.pet.adoptedAt, true);
   if (!target) return null;
@@ -117,6 +141,10 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
           // Before 4.0 (the 3.12 rule): a full pet is full, and food on a
           // full pet only goes through Feed anyway (the server says the same).
           const isFull = !four && overfed;
+          // A toy or park trip when fun is already full: it would change
+          // nothing, so it isn't sold (the server refuses it too, before any
+          // coins move: shared/pets.js funFull).
+          const funMaxed = four && !(it.food > 0) && it.fun > 0 && st.fun >= FULL;
           const item = `pet:${it.id}`;
           return (
             <li key={it.id} className="mk-card" data-tour={i === 0 && !preview ? 'pet-food' : undefined}>
@@ -127,11 +155,11 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                 </span>
               </div>
               <p className="muted small">
-                {it.desc} {[it.food && `+${it.food} food`, it.fun && `+${it.fun} fun`, feedXp(it.id) && `+${feedXp(it.id)} XP`].filter(Boolean).join(', ')}
+                {it.desc} {[it.food && `+${it.food} food`, it.fun && `+${it.fun} fun`, !xpDone && feedXp(it.id) && `+${feedXp(it.id)} XP`].filter(Boolean).join(', ')}
               </p>
               <ServerButton
                 className="btn small mk-buy"
-                disabled={!market.coinsOn || isFull || it.price > balance || !!busy}
+                disabled={!market.coinsOn || isFull || funMaxed || it.price > balance || !!busy}
                 onClick={() =>
                   buy(item, { born: pet.adoptedAt }, (r) => {
                     if (four && overfed && it.food > 0) {
@@ -140,12 +168,14 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                       onToast?.(`${pet.name} ate it all. Look at that belly!`);
                     } else onToast?.(`${pet.name} loved the ${it.name.toLowerCase()}.`);
                     showXpFrom(r, pet.name);
+                    noteXp(r);
                   })
                 }
               >
-                {isFull ? `${pet.name} is full` : it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
+                {isFull ? `${pet.name} is full` : funMaxed ? 'Fun is full' : it.price > balance ? 'Not enough coins' : busy === item ? 'Buying…' : 'Buy'}
               </ServerButton>
               {four && overfed && it.food > 0 && <p className="muted tiny mk-overfeed">Already full: {pet.name} gets rounder for a few days.</p>}
+              {funMaxed && <p className="muted tiny mk-overfeed">{pet.name}’s fun is already full. Save your coins for when it’s bored.</p>}
               {/* Before 4.0: food on a full pet makes it chubby for a few days, if you say so. */}
               {isFull && it.food > 0 && st.food < STUFFED - 5 && (
                 <ServerButton
@@ -163,6 +193,7 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
                         feedFat(pet.adoptedAt);
                         onToast?.(`${pet.name} ate it all. Look at that belly!`);
                         showXpFrom(r, pet.name);
+                        noteXp(r);
                       });
                   }}
                 >
