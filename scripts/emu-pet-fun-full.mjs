@@ -14,6 +14,13 @@ import { marketFunctions } from '../functions/market.js';
 import { v4Functions } from '../functions/v4.js';
 import { coinRules } from '../functions/shared/coins.js';
 
+// Only ever against the emulator: without it, firebase-admin would reach for a
+// real project. (Imports run first, but none of them write anything.)
+if (!process.env.FIRESTORE_EMULATOR_HOST) {
+  console.error('FIRESTORE_EMULATOR_HOST isn’t set: run this inside emulators:exec (see the top of this file).');
+  process.exit(1);
+}
+
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const { initializeApp: adminApp } = require('firebase-admin/app');
 const { getFirestore: adminDb } = require('firebase-admin/firestore');
