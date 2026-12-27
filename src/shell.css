@@ -3721,7 +3721,10 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .sc-trow-pos { flex: none; width: 34px; text-align: right; color: var(--muted); font-size: 20px; }
 .sc-trow-num { flex: none; min-width: 120px; font-size: clamp(34px, 8vw, 56px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
 .sc-trow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.sc-trow-main b { font-size: clamp(18px, 3.4vw, 26px); overflow-wrap: anywhere; }
+.sc-trow-main b { font-size: clamp(18px, 3.4vw, 26px); }
+/* Team names wrap between words only ("Mécaniq / ues" read badly); a single
+   word too long for the column ends in "…". */
+.sc-trow-main b { overflow-wrap: normal; word-break: normal; overflow: hidden; text-overflow: ellipsis; }
 .sc-trow-sub { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 14px; }
 .sc-take { min-height: 52px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; flex: none; }
 .sc-take.on { color: var(--muted); }
@@ -3730,9 +3733,9 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 @media (max-width: 560px) {
   .sc-next { grid-template-columns: minmax(0, 1fr); }
   .sc-next-meta { grid-column: 1; font-size: 16px; }
-  .sc-trow { gap: 10px; min-height: 68px; }
-  .sc-trow-num { min-width: 0; font-size: 34px; }
-  .sc-trow-pos { width: 20px; font-size: 15px; }
+  .sc-trow { gap: 8px; min-height: 68px; }
+  .sc-trow-num { min-width: 0; font-size: 28px; letter-spacing: -0.04em; }
+  .sc-trow-pos { width: 16px; font-size: 14px; }
   .sc-trow-main b { font-size: 17px; }
   .sc-trow-sub .sc-tag { display: none; }
   .sc-trow .sc-score { display: none; }

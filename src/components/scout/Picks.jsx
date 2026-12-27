@@ -310,7 +310,7 @@ function AtTheTable({ order, byNum, dont, taken, isManager, api, byRanking = fal
                 <span className="sc-trow-pos mono">{pos}</span>
                 <span className="sc-trow-num mono">{n}</span>
                 <span className="sc-trow-main">
-                  <b>{t?.name || ''}</b>
+                  <b title={t?.name || undefined}>{t?.name || ''}</b>
                   <span className="sc-trow-sub">
                     {t?.rank?.rank ? <span className="mono">#{t.rank.rank}</span> : null}
                     {topTags(t).map(([id]) => (
