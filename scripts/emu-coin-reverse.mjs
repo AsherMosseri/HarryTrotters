@@ -6,6 +6,10 @@
 //   growing are refused; so is a refund past the ceiling
 // - a game card's refund: once, also after a rename
 // - a gift: its card's Undo and its history lines don't both move the coins
+// - a line reversed by the app from before (a grant with `reverses` and
+//   nothing else) counts too: for the gift's Undo, and for a card or report
+//   whose old line has since dropped out of the history
+// - nobody can block a reversal, or lose a line, by taking a ledger id first
 // - only the owner, and the app can't write a reversal itself
 // All names are made up. Run (needs a dummy functions/.secret.local):
 //   npx firebase-tools@15.39.0 emulators:exec --only firestore,auth,functions --project demo-fixc3 "node scripts/emu-coin-reverse.mjs"
@@ -14,7 +18,9 @@ import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
 import { connectFirestoreEmulator, doc, getFirestore, setDoc } from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+import { createHash } from 'node:crypto';
 import { historyKey } from '../functions/shared/coins.js';
+import { nameKey } from '../functions/shared/team.js';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
   console.error('FIRESTORE_EMULATOR_HOST isn’t set: run this inside emulators:exec (see the top of this file).');
@@ -54,6 +60,7 @@ async function device(name, more = {}) {
       const r = await httpsCallable(fns, 'ownerRefund')(data).then((x) => x.data, (e) => ({ error: e.message }));
       return r.ok ? 'ok' : r.note?.title || r.error;
     },
+    decide: (id) => httpsCallable(fns, 'disputeDecide')({ id, decision: 'refund' }).then((x) => (x.data.ok ? 'ok' : x.data.note?.title), (e) => e.message),
     write: (id, data) => setDoc(doc(fdb, 'coins', id), data).then(() => 'let in', (e) => e.code),
   };
 }
@@ -121,6 +128,71 @@ eq(await phone.fix(inLine(at + 10)), 'ok', 'a gift’s line is taken back');
 eq(await phone.fix({ conv: 'arcade', msgId: 'batchnumber1', person: 'Rosa Vega', mode: 'undogift' }), 'Part of that gift was already reversed.', 'then its card can’t take it again');
 eq(await phone.fix({ conv: 'arcade', msgId: 'batchnumber2', person: 'Rosa Vega', mode: 'undogift' }), 'ok', 'another gift’s card is undone');
 eq(await phone.fix(inLine(at + 20)), 'That gift was already undone.', 'then its line can’t be reversed');
+
+// Reversed by the app from before this version: only the grant says so.
+const oldGrant = (id, to, amount, reverses) => db.doc(`coins/${id}`).set({ type: 'grant', to, amount, note: 'Reversed', by: OWNER, at: Date.now(), reverses });
+await Promise.all([...Object.values(gift('batchnumber3', at + 30)), ...Object.values(gift('batchnumber4', at + 40)), ...Object.values(gift('batchnumber5', at + 50))]);
+await oldGrant('old1', 'Bo Li', -7, line('gift-in', at + 30, 7, 'From Rosa Vega'));
+await oldGrant('old2', 'Rosa Vega', 7, line('gift-out', at + 40, -7, 'To Bo Li'));
+const undo = (msgId) => phone.fix({ conv: 'arcade', msgId, person: 'Rosa Vega', mode: 'undogift' });
+eq(await undo('batchnumber3'), 'Part of that gift was already reversed.', 'the receiver’s line, reversed by the old app: no Undo');
+eq(await undo('batchnumber4'), 'Part of that gift was already reversed.', 'the giver’s line: no Undo either');
+const race = await Promise.all([phone.fix(inLine(at + 50)), laptop.fix({ conv: 'arcade', msgId: 'batchnumber5', person: 'Rosa Vega', mode: 'undogift' })]);
+eq(race.filter((x) => x === 'ok').length, 1, `the line and Undo at the same moment: one of them (${race.join(' / ')})`);
+
+// ---------- an old casino line, reversed, that then drops out of the history ----------
+const recent = (person, list) => db.doc(`bank/${nameKey(person)}`).set({ name: person, net: -500, since: at, recent: list });
+const mines = (id, person, when) => db.doc(`channels/arcade/messages/${id}`).set({ by: person, at: when, cmd: { name: 'mines', net: -50, game: { bet: 50 }, status: 'done' } });
+const lost = (when) => ({ at: when, amount: -50, icon: '💣', label: 'Mines: lost 50' });
+const later = { at: NOW - 1000, amount: -10, icon: '🎰', label: 'Slots: lost 10', card: 'arcade/zz' };
+const lostKey = (when) => line('casino', when, -50, 'Mines: lost 50');
+const cardOf = (msgId, person) => ({ conv: 'arcade', msgId, person, mode: 'refund' });
+const report = (msgId, person) => db.doc(`disputes/${msgId}_${nameKey(person)}`).set({ conv: 'arcade', msgId, cmd: 'mines', by: person, at: at + 9000, day: '2026-12-25', reason: 'other', note: '', status: 'open', snapshot: { game: 'mines', final: true, loss: 50, cardAt: at } });
+for (const [person, how] of [['Leo Park', 'new'], ['Sam Oak', 'old']]) {
+  const id = `gone${nameKey(person)}`;
+  await mines(id, person, at);
+  await report(id, person);
+  await recent(person, [lost(at + 5000)]);
+  if (how === 'new') eq(await phone.fix({ person, mode: 'line', line: lostKey(at + 5000) }), 'ok', 'an old Mines line is reversed');
+  else await oldGrant('old3', person, 50, lostKey(at + 5000));
+  await recent(person, [later]);
+  const had = await ledger(person);
+  const ways = [() => phone.fix(cardOf(id, person)), () => phone.decide(`${id}_${nameKey(person)}`)];
+  if (how === 'old') ways.reverse();
+  const said = [await ways[0](), await ways[1]()];
+  eq([...said, (await ledger(person)) - had], ['A result like this one was already reversed.', 'A result like this one was already reversed.', 0], `then gone from the history (${how} app): not paid again from its card or a report`);
+}
+// It doesn't get in the way of other refunds.
+await mines('other1', 'Leo Park', at + 5 * 3600000);
+await recent('Leo Park', [later, lost(at + 5 * 3600000 + 4000)]);
+eq(await phone.fix(cardOf('other1', 'Leo Park')), 'ok', 'another Mines loss of 50, still in the history, is refunded');
+await mines('other2', 'Leo Park', at - 5 * D);
+eq(await phone.fix(cardOf('other2', 'Leo Park')), 'ok', 'and one from another week with no line left');
+await mines('other3', 'Mia Fox', at);
+eq(await phone.fix(cardOf('other3', 'Mia Fox')), 'ok', 'and somebody else’s');
+
+// ---------- nobody can get in the way by taking an id ----------
+await db.doc('coins/prize2').set({ type: 'prize', what: 'game', label: 'Trivia', person: 'Bo Li', amount: 500, at: at + 60 });
+const big = line('prize', at + 60, 500, 'Trivia');
+const taken = `reverse-${createHash('sha256').update(`${nameKey('Bo Li')}|${big}`).digest('hex').slice(0, 40)}`;
+await mines('mine9', 'Bo Li', at + 3600000);
+const skip = () => ({ type: 'spend', person: 'Bo Li', amount: 1, what: 'skip', label: 'Skip', at: Date.now() });
+const squats = [taken, 'card-mine9-bo-li', `line-${taken.slice(8)}`];
+for (const id of squats) eq(await mate.write(id, skip()), 'let in', 'a spend at an id of their choosing');
+eq(await phone.fix({ person: 'Bo Li', mode: 'line', line: big }), 'ok', 'the owner still reverses the line');
+eq(await phone.fix(cardOf('mine9', 'Bo Li')), 'ok', 'and refunds the card');
+eq((await Promise.all(squats.map((id) => db.doc(`coins/${id}`).get()))).map((x) => x.get('amount')), [1, 1, 1], 'and what they spent is still there');
+
+// ---------- tasks finished together ----------
+const both2 = db.batch();
+const done = new Date(at + 70);
+for (const [id, title] of [['t1', 'Alpha'], ['t2', 'Beta']]) both2.set(db.doc(`tasks/${id}`), { title, status: 'done', assignees: ['Kai Bell'], createdBy: OWNER, createdAt: done, completedAt: done });
+await both2.commit();
+const task = (id, title) => ({ person: 'Kai Bell', mode: 'line', line: historyKey({ kind: 'task', id, at: at + 70, amount: 15, label: title }) });
+eq(await phone.fix(task('t1', 'Alpha')), 'ok', 'one of two tasks finished in the same moment');
+await db.doc('tasks/t1').update({ title: 'Alpha 2' });
+eq(await phone.fix(task('t1', 'Alpha 2')), 'That line was already reversed.', 'with a new title it’s the same task');
+eq(await phone.fix(task('t2', 'Beta')), 'ok', 'the other one still can be');
 
 // ---------- the rules ----------
 const grant = { type: 'grant', to: 'Bo Li', amount: 5, note: 'Nice', by: OWNER, at: Date.now() };

@@ -3,7 +3,7 @@
 // line is put right once, even after a rename changes its words, and lines
 // that are still changing can't be reversed at all.
 // Run: node scripts/test-coin-reverse.mjs
-import { reversedIn, reverseCheck, reverseEntry } from '../functions/shared/disputes.js';
+import { lineKey, linkCard, reversedIn, reverseCheck, reverseEntry } from '../functions/shared/disputes.js';
 import { historyKey } from '../functions/shared/coins.js';
 
 let failures = 0;
@@ -59,6 +59,35 @@ eq(check(a, [undo(a), a, b]).problem, 'That line was already reversed.', 'not th
 eq(check(b, [undo(b), undo(a), a, b]).problem, 'That line was already reversed.', 'both done');
 eq([slots, linked, gift].map(reversedIn(after)), [true, false, false], 'what the history marks as Reversed');
 eq(reversedIn([undo(gift), renamed])(renamed), true, 'and after a rename');
+
+// Two tasks finished in the same moment (a batch): told apart by the task.
+const t1 = { kind: 'task', id: 't1', at: NOW - D, amount: 15, label: 'Alpha' };
+const t2 = { ...t1, id: 't2', label: 'Beta' };
+const t1b = { ...t1, label: 'Alpha 2' };
+eq(historyKey(t1) === historyKey({ ...t1, id: 't2' }), false, 'same words, another task');
+eq(check(t1b, [undo(t1), t1b, t2]).problem, 'That line was already reversed.', 'retitled: still that task');
+eq(check(t2, [undo(t1), t1b, t2]).line, t2, 'the other task');
+eq(check({ ...t1b, at: NOW - H }, [undo(t1), { ...t1b, at: NOW - H }]).problem, 'That line was already reversed.', 'reopened and finished again: still that task');
+// Reversed by the app from before, whose key had the words but not the task.
+const old = { ...undo(t1), reverses: `task|${t1.at}|15|Alpha` };
+eq(check(t1, [old, t1, t2]).problem, 'That line was already reversed.', 'an old reversal of it');
+eq(check(t2, [old, t1, t2]).line, t2, 'the other one still can be');
+eq(check(t1b, [old, t1b, t2]).problem, 'I can’t tell if that line was already reversed.', 'retitled since: one of these two was, so neither is guessed');
+eq(check(t1b, [old, t1b]).problem, 'That line was already reversed.', 'on its own it’s clear');
+
+// ---------- a card's line, with the ones already reversed ----------
+const card = { conv: 'arcade', msgId: 'm5', game: 'mines', net: -50, cardAt: NOW - 3 * D };
+const mines = (min) => ({ at: card.cardAt + min * 60000, amount: -50, label: 'Mines: lost 50' });
+const link = (recent, gone) => linkCard(recent, gone.map(lineKey), card);
+eq(link([mines(1)], []).reverses, lineKey(mines(1)), 'its line');
+eq(link([], []), { reverses: '' }, 'no line left and nothing reversed: the card alone decides');
+eq(link([mines(1)], [mines(1)]).problem, 'Already reversed in their coin history.', 'its line was reversed');
+eq(link([], [mines(1)]).problem, 'A result like this one was already reversed.', 'reversed, and gone from the history since');
+eq(link([mines(90)], [mines(1)]).problem, 'A result like this one was already reversed.', 'the reversed one is nearer the card than what’s left');
+eq(link([mines(1)], [mines(90)]).reverses, lineKey(mines(1)), 'its own line is nearer: refunded');
+eq(link([], [{ ...mines(1), amount: -60, label: 'Mines: lost 60' }, { ...mines(1), label: 'Slots: lost 50' }, mines(60 * 24 * 3), mines(-60)]), { reverses: '' }, 'another amount, game or time isn’t it');
+eq(link([{ ...mines(1), card: 'arcade/m5' }], [mines(2)]).reverses, lineKey(mines(1)), 'a line with its card needs no guess');
+eq(link([{ ...mines(1), amount: -9, card: 'arcade/m5' }], []).problem, 'The card and their coin history don’t match.', 'unless it says something else');
 
 // ---------- what's written: the line's own amount, the other way ----------
 eq(

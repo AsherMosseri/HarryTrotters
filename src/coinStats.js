@@ -49,15 +49,25 @@ const UNDOES = { spend: 'refund', refund: 'refund', 'gift-in': 'gift-in', 'gift-
 export function classify(x) {
   if (x.kind === 'casino') return bankLine(x);
   if (x.kind === 'refund' && x.game) return { source: 'gambling', game: String(x.game), kind: 'adjust' };
-  // The owner's Reverse on a casino line (a grant that undoes it).
-  if (x.kind === 'grant' && String(x.reverses || '').startsWith('casino|')) return { source: 'gambling', game: gameOfLabel(x.reverses.split('|').slice(3).join('|')), kind: 'adjust' };
-  // Its Reverse on any other line that isn't earnings: a refunded buy or a gift
-  // sent back isn't coins they earned.
-  const undoes = x.kind === 'grant' && UNDOES[String(x.reverses || '').split('|')[0]];
-  if (undoes) return { source: undoes };
+  if (x.kind === 'grant' && x.reverses) return reversal(String(x.reverses));
   if (x.kind === 'spend') return { source: x.what === 'market' || x.what === 'tournament' ? 'market' : 'spend' };
   if (['task', 'hours', 'award', 'prize', 'grant', 'gift-in', 'gift-out', 'loan', 'refund'].includes(x.kind)) return { source: x.kind };
   return { source: 'grant' };
+}
+// The owner's Reverse (a grant that names the line it undoes): filed with that
+// line, so both together are 0 there. A refunded buy or a gift sent back isn't
+// coins they earned.
+function reversal(key) {
+  const [kind, , , ...rest] = key.split('|');
+  const label = rest.join('|');
+  if (kind === 'casino') {
+    const line = bankLine({ label });
+    return line.source === 'gambling' ? { source: 'gambling', game: line.game, kind: 'adjust' } : { source: line.source };
+  }
+  // A game card's refund or take back (fixEntry, refundEntry), by its label.
+  const card = kind === 'refund' && BY_LABEL.get(/^(?:Refund|Taken back): (.+?)(?: result reviewed$| win \(| \()/.exec(label)?.[1].toLowerCase());
+  if (card) return { source: 'gambling', game: card, kind: 'adjust' };
+  return { source: UNDOES[kind] || 'grant' };
 }
 function gameOfLabel(label) {
   const held = /^Bet held: (.+) \S+ \(playing\)$/.exec(label);

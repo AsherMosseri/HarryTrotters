@@ -1937,13 +1937,10 @@ function demoLine({ who, conv, msgId, game, net, cardAt }) {
   const recent = (state.bank || {})[who]?.recent || [];
   const note = (title, body = '') => ({ note: { title, body } });
   if (recent.some((x) => x.hold === msgId)) return { problem: note('Their bet in that game is still held.', 'Finish or cancel the game first.') };
-  const { line } = dispute.cardLine(recent, { conv, msgId, game, net, cardAt });
-  if (line?.card && line.amount !== net) return { problem: note('The card and their coin history don’t match.', 'Nothing was changed. Check it by hand.') };
-  if (!line) return { reverses: '' };
-  const key = dispute.lineKey(line);
-  if ((state.coins || []).some((x) => x.reverses === key && (x.to === who || x.person === who)))
-    return { problem: note('Already reversed in their coin history.', 'That line was put right from Coins. Nothing more to do.') };
-  return { reverses: key };
+  const theirs = (state.coins || []).filter((x) => x.reverses && (x.to === who || x.person === who));
+  const gone = theirs.filter((x) => x.type === 'grant').map((x) => x.reverses);
+  const link = dispute.linkCard(recent, gone, { conv, msgId, game, net, cardAt }, theirs.map((x) => x.reverses));
+  return link.problem ? { problem: note(link.problem, link.body) } : link;
 }
 // A handled casino report: the owner's "X reported a … result" notification
 // goes away (by its report id; older ones by who sent it and when).
@@ -4174,7 +4171,7 @@ export const demoStore = {
         return note('There’s no loss to refund.', live && !live.final ? 'The game isn’t finished yet. Wait for it to settle, or dismiss.' : 'That card doesn’t show them losing coins.');
       const seen = dispute.historyCheck(state.bank?.[x.by]?.recent || [], x.cmd, refund, kept.cardAt || x.at);
       if (seen === 'missing') return note('I can’t find that loss in their coin history.', 'Dismiss it, or add the coins yourself as a bonus.');
-      const link = demoLine({ who: x.by, conv: x.conv, msgId: x.msgId, game: x.cmd, net: -refund, cardAt: kept.cardAt || x.at });
+      const link = demoLine({ who: x.by, conv: x.conv, msgId: x.msgId, game: x.cmd, net: -refund, cardAt: kept.cardAt || m?.at || x.at });
       if (link.problem) return link.problem;
       if (ctx.balanceOf && overCeiling(ctx.balanceOf(x.by) + (ctx.paid?.[x.by] || 0), refund, demoRules(x.by))) {
         const c = ceilingNote(x.by, 'Nobody can hold more than that. Nothing was refunded.', demoRules(x.by));
@@ -4434,7 +4431,6 @@ export const demoStore = {
         const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.', demoRules(who));
         return note(c.error, c.body);
       }
-      for (const b of batches) (state.refundKeys ||= {})[`giftlines-${b}`] = { via: 'line', at: now };
       state.coins = [...(state.coins || []), { id: uid(), ...entry }];
       commit();
       return { ok: true, mode: 'line', amount: entry.amount, person: who };
@@ -4447,9 +4443,11 @@ export const demoStore = {
       if (c.name !== 'give') return note('That gift is gone.');
       if (!c.batch) return note('This gift can’t be undone from its card.', 'It was sent before Undo existed. Reverse it from their coin history instead.');
       if (c.undone) return note('That gift was already undone.');
-      if (state.refundKeys?.[`giftlines-${c.batch}`]) return note('Part of that gift was already reversed.', 'It was put right from their coin history, so undoing it all would move those coins twice. Reverse the rest from there too.');
+      const sent = (state.coins || []).filter((x) => x.type === 'gift' && (x.batch === c.batch || x.key === c.batch) && x.from === m.by);
+      const lineUndone = (x) => sent.some((g) => (x.to === g.to && x.reverses.startsWith(`gift-in|${g.at}|`)) || (x.to === g.from && x.reverses.startsWith(`gift-out|${g.at}|`)));
+      if ((state.coins || []).some((x) => x.reverses && lineUndone(x))) return note('Part of that gift was already reversed.', 'It was put right from their coin history, so undoing it all would move those coins twice. Reverse the rest from there too.');
       const boss = REQUESTS_TO.split(' ')[0];
-      const list = (state.coins || []).filter((x) => x.type === 'gift' && (x.batch === c.batch || x.key === c.batch) && x.from === m.by);
+      const list = sent;
       if (!list.length) return note('I can’t find that gift in the coin history.', 'Nothing was changed.');
       const total = sumCoins(list);
       // Like the server: the giver never goes past a googol.

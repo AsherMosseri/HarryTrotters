@@ -666,7 +666,7 @@ export function leaderboard(roster, data, since = 0) {
   if (season) since = Math.max(since, season.from + 1);
   return roster
     .map((name) => {
-      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant' && (!x.reverses || /^(task|hours|grant)\|/.test(x.reverses)))];
+      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant' && (!x.reverses || /^(task|hours|grant)[|:]/.test(x.reverses)))];
       return { name, coins: items.filter((x) => x.at >= since).reduce((t, x) => t + x.amount, 0) };
     })
     .sort((a, b) => b.coins - a.coins);
@@ -995,5 +995,6 @@ export function prizeEntry(name, { what, amount, label }, { ledger, gameCap, now
 
 // A history line's identity, for the owner's Reverse (CoinsEveryone.jsx): a
 // grant that reverses a line stores this key, so the line shows as reversed
-// and can't be reversed twice by mistake.
-export const historyKey = (x) => `${x.kind || ''}|${x.at || 0}|${x.amount || 0}|${String(x.label || '').slice(0, 120)}`;
+// and can't be reversed twice by mistake. A task's says which task: two
+// finished together have the same time, and a title can change.
+export const historyKey = (x) => `${x.kind === 'task' && x.id ? `task:${x.id}` : x.kind || ''}|${x.at || 0}|${x.amount || 0}|${String(x.label || '').slice(0, 120)}`;

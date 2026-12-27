@@ -4,7 +4,7 @@
 // with balances up to a googol.
 // Run: node scripts/test-coin-stats.mjs
 import { balanceSeries, casinoOf, classify, coinScale, coinStats, earnedOf, inChip } from '../src/coinStats.js';
-import { coinInput, coinSettings, coinsAgree, leaderboard, sumCoins, teamDay, wallet } from '../functions/shared/coins.js';
+import { coinInput, coinSettings, coinsAgree, historyKey, leaderboard, sumCoins, teamDay, wallet } from '../functions/shared/coins.js';
 import { bankAfter, holdEntry } from '../functions/shared/casino.js';
 import { moneyLine } from '../functions/shared/arcade.js';
 
@@ -158,6 +158,13 @@ eq(
   'refund refund gift-out gift-in loan grant grant grant grant',
   'reversals are filed with their line',
 );
+for (const label of ['Work: fixed a printer', 'Begging', 'Robbed Bo Li', 'Caught robbing Bo Li', 'Bo Li paid you a fine', 'Slots: lost 40', 'Lottery: 2 tickets', 'Earlier casino and economy']) {
+  const orig = { kind: 'casino', at: now - 50, amount: -20, label };
+  const both = [orig, { kind: 'grant', at: now, amount: 20, label: `Reversed: ${label}`, reverses: historyKey(orig) }];
+  eq([earnedOf(both), casinoOf(both)].join(' '), '0 0', `“${label}” reversed: Earned and Casino are both back at 0`);
+}
+const taken = { kind: 'refund', at: now - 50, amount: 20, label: 'Refund: Mines (Asher refunded)', game: 'mines' };
+eq(casinoOf([taken, { kind: 'grant', at: now, amount: -20, label: 'Reversed', reverses: historyKey(taken) }]), 0, 'a card’s refund, reversed: Casino is back at 0');
 const board = (reverses) => leaderboard([ME], { tasks: [], shifts: [], bank: {}, cfg: coinSettings({}), ledger: [{ type: 'grant', to: ME, amount: 5, at: now, reverses }] })[0].coins;
 eq(['spend|1|-5|Hat', 'gift-out|1|-5|To Bo', 'prize|1|-5|x', 'task|1|15|CAD', 'hours|1|8|2 h', 'grant|1|5|Bonus'].map(board).join(' '), '0 0 0 5 5 5', 'on the board only when the line counted there');
 eq(lb[0].coins, 7, 'nor on the Earned by working board (it says casino doesn’t count)');
