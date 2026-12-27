@@ -87,47 +87,8 @@ export default function ControlsPage({
               <CloseIcon />
             </button>
           </div>
-          {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} />}
-          <div className="ads-pause">
-            <div className="grow">
-              <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for ${doc.applyToMe ? 'everyone, you too' : 'everyone but you'}` : 'Everything is on'}</b>
-              <span className="muted small">Changes apply right away. Off means hidden everywhere; nothing is deleted.</span>
-            </div>
-          </div>
-          <div className={`cmd-admin-row ctl-apply${doc.applyToMe ? '' : ' off'}`}>
-            <span className="grow ctl-apply-text">
-              <b className="ctl-title">Apply to me too</b>
-              <span className="muted small">What’s off here (and hidden tabs) is off for you as well. Controls and this switch always stay in your menu.</span>
-            </span>
-            <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
-          </div>
-          <div className="ctl-quick">
-            <button className={`btn${shutdown?.on ? ' danger' : ''}`} onClick={onShutdown}>
-              Shutdown{shutdown?.on ? ': ON' : ''}
-            </button>
-            <button className="btn" onClick={onCommands}>
-              Commands{commandsOff ? ` (${commandsOff} off)` : ''}
-            </button>
-            <button className="btn" onClick={onAds}>
-              Ads
-            </button>
-          </div>
-          <div className="ctl-preview">
-            <button className="btn" onClick={() => onPreview({ as: null })}>
-              View as teammate
-            </button>
-            <select className="input" value={as} onChange={(e) => setAs(e.target.value)} aria-label="Person to view as">
-              <option value="">View as…</option>
-              {people.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-            <button className="btn" disabled={!as} onClick={() => onPreview({ as })}>
-              View
-            </button>
-          </div>
+          {/* The tabs stay put and everything under them scrolls, so the list has the
+              whole screen. Whole-page tools are on Features, the first tab. */}
           <div className="segmented ads-tabs" role="tablist">
             {[
               ['features', 'Features'],
@@ -149,13 +110,47 @@ export default function ControlsPage({
               </button>
             ))}
           </div>
-          <div className="ads-body">
+          {/* A new box for each tab, so it opens at its top. */}
+          <div className="ads-body" key={tab}>
             {tab === 'accounts' && <Accounts people={people} account={account} me={me} />}
             {tab === 'loans' && loanSettings}
             {tab === 'coins' && coinTools}
             {tab === 'gifs' && <GifLookup />}
             {tab === 'features' && (
               <>
+                <div className="ctl-quick">
+                  <button className={`btn${shutdown?.on ? ' danger' : ''}`} onClick={onShutdown}>
+                    Shutdown{shutdown?.on ? ': ON' : ''}
+                  </button>
+                  <button className="btn" onClick={onCommands}>
+                    Commands{commandsOff ? ` (${commandsOff} off)` : ''}
+                  </button>
+                  <button className="btn" onClick={onAds}>
+                    Ads
+                  </button>
+                </div>
+                <div className="ctl-preview">
+                  <button className="btn" onClick={() => onPreview({ as: null })}>
+                    View as teammate
+                  </button>
+                  <select className="input" value={as} onChange={(e) => setAs(e.target.value)} aria-label="Person to view as">
+                    <option value="">View as…</option>
+                    {people.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="btn" disabled={!as} onClick={() => onPreview({ as })}>
+                    View
+                  </button>
+                </div>
+                <div className="ads-pause">
+                  <div className="grow">
+                    <b>{n ? `${n} ${n === 1 ? 'thing' : 'things'} off for ${doc.applyToMe ? 'everyone, you too' : 'everyone but you'}` : 'Everything is on'}</b>
+                    <span className="muted small">Changes apply right away. Off means hidden everywhere; nothing is deleted.</span>
+                  </div>
+                </div>
                 {FEATURE_GROUPS.map(([g, label, items]) => group('off', label, items))}
                 <section className="cmd-admin-group">
                   <div className="cmd-admin-head">
@@ -194,6 +189,14 @@ export default function ControlsPage({
                     <Switch checked={!!doc.checkinPopup} onChange={(v) => onSave({ checkinPopup: v })} label="Ask with a pop-up" />
                   </div>
                 </section>
+                <div className={`cmd-admin-row ctl-apply${doc.applyToMe ? '' : ' off'}`}>
+                  <span className="grow ctl-apply-text">
+                    <b className="ctl-title">Apply to me too</b>
+                    <span className="muted small">What’s off here (and hidden tabs) is off for you as well. Controls and this switch always stay in your menu.</span>
+                  </span>
+                  <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
+                </div>
+                {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} />}
               </>
             )}
             {tab === 'tabs' && (

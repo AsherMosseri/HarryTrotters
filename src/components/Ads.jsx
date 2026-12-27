@@ -1286,7 +1286,9 @@ export function AdsSettings({
             ))}
           </div>
 
-          <div className="ads-body">
+          {/* A new box for each tab, so it opens at its top. One box for all of them
+              kept the last tab's scroll, so Submissions opened partway down. */}
+          <div className="ads-body" key={tab}>
             {tab === 'who' && (
               <>
                 <Row title="Everyone" hint="Everyone on the team sees ads (except anyone you leave out below).">
