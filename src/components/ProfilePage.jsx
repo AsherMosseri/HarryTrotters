@@ -311,11 +311,11 @@ export default function ProfilePage({
                     </div>
                     <div title="Days in a row with a shift. Weekends and breaks never break your streak, and a shift on one still counts.">
                       <b>{streak.daily}</b>
-                      <span>day streak</span>
+                      <span>day shift streak</span>
                     </div>
                     <div title="Weeks in a row with at least one shift. Weeks with no school don’t break it.">
                       <b>{streak.weekly}</b>
-                      <span>week streak</span>
+                      <span>week shift streak</span>
                     </div>
                   </div>
                   <section className="profile-section">
