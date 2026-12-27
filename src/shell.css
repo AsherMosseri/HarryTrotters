@@ -1045,6 +1045,13 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .org-branches .org-member { gap: 7px; }
 .org-branches .org-member b { white-space: normal; overflow-wrap: break-word; }
 
+/* Match log: a past event day with fewer than 5 matches logged (4.0), and
+   the line under the numbers when they leave out runs with no points. */
+.runs-short { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px;
+  background: color-mix(in srgb, var(--st-progress, #f59e0b) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--st-progress, #f59e0b) 35%, var(--border)); }
+.runs-short svg { flex: none; margin-top: 2px; color: var(--st-progress, #f59e0b); }
+.runs-empty-note { margin: -4px 0 12px; }
+
 /* Log a run: Save stays in reach at the bottom while the form scrolls (on a
    phone it was just below the fold). */
 .run-dialog > .dialog-actions {

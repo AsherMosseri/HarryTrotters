@@ -11,6 +11,8 @@ import { BatteriesSection } from './Batteries.jsx';
 import { winnerLine } from '../../functions/shared/predict.js';
 import { RUN_ROLES, driversOf, roleCounts, rolesFromTeam, rolesOf } from '../driveRoles.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import { byRunOrder, emptyRun, runAverages, shortEvents, QUALS_PER_EVENT } from '../runLog.js';
+import { useV4 } from '../controls.js';
 
 const PERIODS = [
   { key: 'auto', label: 'Auto' },
@@ -20,7 +22,6 @@ const PERIODS = [
 const RESULTS = { win: 'Win', loss: 'Loss', tie: 'Tie' };
 const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
 const runLabel = (r) => (r.type === 'match' ? `Match${r.matchNumber ? ` ${r.matchNumber}` : ''}` : 'Practice');
-const byTime = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0);
 
 // Round axis: a step of 5/10/25/50/100… and a max that's a whole number of steps.
 function niceScale(v) {
@@ -374,7 +375,8 @@ function DriveTeam({ run }) {
 // Who did what, across the runs shown: times in each role, and the average
 // total of the runs each person drove.
 function WhoDidWhat({ runs }) {
-  const people = useMemo(() => roleCounts(runs.map((r) => ({ run: r, total: total(r) }))), [runs]);
+  // A run with no points entered still counts as driven, but not in the average.
+  const people = useMemo(() => roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))), [runs]);
   if (!people.length) return null;
   return (
     <section className="chart-card who-did-what">
@@ -431,20 +433,16 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
   // After a new competition match is logged: the optional "what went wrong?" step (D4).
   const [debrief, setDebrief] = useState(null);
 
-  const shown = useMemo(() => runs.filter((r) => !filter || r.type === filter).sort(byTime), [runs, filter]);
+  // Oldest first by date, then match number (src/runLog.js); the list shows it newest first.
+  const shown = useMemo(() => runs.filter((r) => !filter || r.type === filter).sort(byRunOrder), [runs, filter]);
+  // Averages leave out runs saved with no points entered.
   const stats = useMemo(() => {
-    if (!shown.length) return null;
-    const totals = shown.map(total);
-    const recent = totals.slice(-5);
-    const avg = (xs) => Math.round(xs.reduce((s, x) => s + x, 0) / xs.length);
-    return {
-      recent: avg(recent),
-      recentN: recent.length,
-      best: Math.max(...totals),
-      auto: avg(shown.map((r) => Number(r.auto) || 0)),
-      issues: shown.filter((r) => r.issues).length,
-    };
+    const a = runAverages(shown);
+    return a && { ...a, issues: shown.filter((r) => r.issues).length };
   }, [shown]);
+  // 4.0: past event days with fewer than 5 qualification matches logged.
+  const four = useV4();
+  const short = useMemo(() => (four ? shortEvents(runs, todayISO()) : []), [four, runs]);
   const count = (type) => runs.filter((r) => r.type === type).length;
 
   return (
@@ -485,17 +483,17 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
           {stats ? (
             <>
               <div className="stat-tiles">
-                <div className="stat">
-                  <span>Average, last {stats.recentN}</span>
-                  <b>{stats.recent}</b>
+                <div className="stat" title={stats.empty ? `Leaves out ${stats.empty} ${stats.empty === 1 ? 'run' : 'runs'} with no points entered` : undefined}>
+                  <span>{stats.recentN ? `Average, last ${stats.recentN}` : 'Average'}</span>
+                  <b>{stats.recent ?? '–'}</b>
                 </div>
                 <div className="stat">
                   <span>Best total</span>
                   <b>{stats.best}</b>
                 </div>
-                <div className="stat">
+                <div className="stat" title={stats.empty ? `Leaves out ${stats.empty} ${stats.empty === 1 ? 'run' : 'runs'} with no points entered` : undefined}>
                   <span>Average auto</span>
-                  <b>{stats.auto}</b>
+                  <b>{stats.auto ?? '–'}</b>
                 </div>
                 <div className="stat">
                   <span>Runs with problems</span>
@@ -505,6 +503,11 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
                   </b>
                 </div>
               </div>
+              {stats.empty > 0 && (
+                <p className="muted tiny runs-empty-note">
+                  Averages leave out {stats.empty} {stats.empty === 1 ? 'run' : 'runs'} with no points entered.
+                </p>
+              )}
               <section className="chart-card">
                 <h2>Points per run</h2>
                 <ScoreChart runs={shown.slice(-20)} />
@@ -514,6 +517,16 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
             </>
           ) : (
             <p className="empty">No runs of this type yet.</p>
+          )}
+
+          {short.length > 0 && (
+            <div className="runs-short" role="note">
+              <Icon name="info" size={16} />
+              <span>
+                {short.map((e) => `${shortDate(e.date)} has ${e.count} of ${QUALS_PER_EVENT} matches logged`).join('. ')}. A league meet has {QUALS_PER_EVENT}, so{' '}
+                {short.length === 1 && QUALS_PER_EVENT - short[0].count === 1 ? 'one may be missing' : 'some may be missing'}.
+              </span>
+            </div>
           )}
 
           <div className="table-wrap">
