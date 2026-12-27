@@ -7194,7 +7194,16 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .fb-shot-row .btn { gap: 6px; }
 .fb-shot-thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
 .fb-areas-head { display: flex; align-items: baseline; gap: 8px; }
-.fb-new-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; }
+/* Send sits flush at the sheet's bottom edge, like Add a wish's bar. It used
+   to stick 20px up (the sheet's bottom padding), so the Areas chips scrolled
+   on under it and showed below it, and on a short phone it covered a row. */
+.panel-backdrop.center > .dialog.fb-new:has(> .fb-new-foot) { padding-bottom: 0; }
+.fb-new-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  position: sticky; bottom: 0; z-index: 2; margin: 0 -20px; padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--hairline, var(--border)); border-radius: 0 0 16px 16px;
+}
+@media (max-width: 760px) { .fb-new-foot { margin-top: auto; background: var(--top, var(--surface)); border-radius: 0; padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); } }
 @media (max-width: 400px) { .fb-types .plain-seg { font-size: 13.5px; padding-inline: 6px; } }
 
 /* ==========================================================================

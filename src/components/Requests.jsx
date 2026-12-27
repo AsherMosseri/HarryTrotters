@@ -442,7 +442,8 @@ function NewFeedback({ api, onClose, onSent }) {
           <TagGroups tags={tags} onToggle={(t) => setTags(toggleTag(tags, t))} />
           <div className="fb-new-foot">
             <span className="muted tiny">Goes straight to {firstName(REQUESTS_TO)}.</span>
-            <button className="btn primary" disabled={busy === 'send' || busy === 'photo'} onClick={send}>
+            {/* Nothing typed yet: nothing to send. */}
+            <button className="btn primary" disabled={!text.trim() || busy === 'send' || busy === 'photo'} onClick={send}>
               {busy === 'send' ? 'Sending…' : 'Send'}
             </button>
           </div>
