@@ -131,6 +131,7 @@ export const CHANGELOG = [
       'Due dates stay put, but nothing turns overdue over a weekend or break, and there are no due reminders on days off. The last school day before a break sends one note for everything due when you’re back.',
       'The weekly recap stays quiet over an empty break and compares your first week back with your last week of school.',
       'The lab log’s week list skips empty break weeks, and the Monday plan only shows on school days.',
+      'A shift on a weekend or during a break now adds a day to your daily streak, too.',
       'The 2027-28 school calendar is in.',
       'Team management can mark a day the team meets even though school is off, or a school day the team is off (Shifts → Manage → Team days).',
     ],
