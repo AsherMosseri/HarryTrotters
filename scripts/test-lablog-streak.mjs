@@ -38,4 +38,14 @@ eq(L.logStreakState('Nobody', { shifts, logs, now, loadedFrom: '2026-12-07' }), 
 // but whether it was logged is still unknown, and so is everything before it.
 eq(L.logStreakState(ME, { shifts: [shift('2026-12-05'), shift('2026-12-07')], logs: [log('2026-12-07')], now, loadedFrom: '2026-12-07' }).known, false, 'an unloaded Saturday: still not known');
 ok(L.logStreakState(ME, { shifts, logs: loaded, now, loadedFrom: '2026-12-07' }).n <= L.logStreak(ME, { shifts, logs, now }), 'a count that isn’t known yet is never more than the real one');
+// ---------- what the badge shows when loading goes wrong ----------
+const part = L.logStreakState(ME, { shifts, logs: loaded, now, loadedFrom: '2026-12-07' });
+eq(L.streakShown(part, { ready: true }), null, 'still loading older logs: "…"');
+eq(L.streakShown(part, { ready: true, failed: true }), { n: 6, exact: false }, 'older logs failed to load: at least 6 ("6+"), not "…" forever');
+eq(L.streakShown(part, { ready: false, shiftsReady: true, stalled: true }), { n: 6, exact: false }, 'the recent logs never came: the count so far, as at least');
+eq(L.streakShown(part, { ready: false, shiftsReady: false, stalled: true }), { n: null, exact: false }, 'the shifts never came: no number (it could be too high)');
+eq(L.streakShown({ n: 0, known: false }, { ready: true, failed: true }), { n: null, exact: false }, 'nothing counted yet and loading failed: no number, not "0+"');
+const whole = L.logStreakState(ME, { shifts, logs, now });
+eq(L.streakShown(whole, { ready: true, failed: true }), { n: 11, exact: true }, 'once a later load works, the real count wins over the failure');
+eq(L.streakShown(whole, { ready: true }), { n: 11, exact: true }, 'everything in: the real count');
 done();

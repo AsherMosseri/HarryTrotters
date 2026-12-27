@@ -454,5 +454,18 @@ export function logStreakState(person, { shifts = [], logs = [], now = Date.now(
   }
   return { n, known: true };
 }
+// What the streak badge shows, from logStreakState and how loading went:
+//   null                      still counting ("…")
+//   { n, exact: true }        the real count
+//   { n, exact: false }       at least n: older logs didn't load ("6+")
+//   { n: null, exact: false } can't count it now (no shifts, or nothing so far)
+// failed: loading older logs failed; stalled: the shifts or recent logs never
+// arrived. Without the shifts a count could be too high, so there's no number.
+export function streakShown(st, { ready = true, shiftsReady = true, failed = false, stalled = false } = {}) {
+  if (ready && st?.known) return { n: st.n, exact: true };
+  if (!failed && !stalled) return null;
+  if (!shiftsReady || !(st?.n > 0)) return { n: null, exact: false };
+  return { n: st.n, exact: false };
+}
 // Your newest log.
 export const lastLogOf = (person, logs = []) => [...(logs || [])].filter((l) => l?.person === person && isDay(l.day)).sort(byNewest)[0] || null;

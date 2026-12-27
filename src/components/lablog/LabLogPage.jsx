@@ -23,6 +23,7 @@ import {
   lastLogOf,
   logIsBy,
   logStreakState,
+  streakShown,
   mergeLogs,
   missingLogs,
   nextWindow,
@@ -101,6 +102,9 @@ const hText = (h) => `${Math.round(h * 10) / 10} h`;
 // into view (about two weeks of lab days). Drawing every loaded day at once
 // (two months by the Team tab) made scrolling stutter on phones.
 const CARDS_AT_ONCE = 10;
+// How long the streak waits for the shifts and recent logs before it shows
+// what it has instead of "…".
+const STREAK_WAIT = 12000;
 const NONE = [];
 // Same items in the same order (the lists hold the same objects until one changes).
 const sameItems = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
@@ -786,6 +790,7 @@ export default function LabLogPage({
       oldestRef.current = w.from;
       setOldest(w.from);
       if (!nextWindow(w.from)) setDone(true);
+      setStreakFailed(false);
     } catch {
       onToast?.('Couldn’t load older logs. Try again.');
       return false;
@@ -915,11 +920,28 @@ export default function LabLogPage({
   // logs it came out too low (2, then 11 once older weeks had loaded).
   const streakNow = useMemo(() => logStreakState(actor.name, { shifts, logs: all, loadedFrom: done ? null : oldest }), [actor.name, shifts, all, done, oldest]);
   const streakReady = shiftsReady && liveReady;
-  const streakFailed = useRef(false);
+  // Loading older logs for it failed (it stops trying until a load works,
+  // e.g. "Load older logs"), or the shifts or recent logs haven't come after
+  // a while: the badge shows what it has ("6+") instead of "…" forever.
+  const [streakFailed, setStreakFailed] = useState(false);
+  const [stalled, setStalled] = useState(false);
   useEffect(() => {
-    if (streakReady && !streakNow.known && !done && !loading && !streakFailed.current) loadMore().then((ok) => ok === false && (streakFailed.current = true));
-  }, [streakReady, streakNow.known, done, loading, loadMore]);
-  const streak = streakReady && streakNow.known ? streakNow.n : null;
+    if (streakReady) return setStalled(false);
+    const t = setTimeout(() => setStalled(true), STREAK_WAIT);
+    return () => clearTimeout(t);
+  }, [streakReady]);
+  // Back online: try again.
+  useEffect(() => {
+    if (!streakFailed) return;
+    const again = () => setStreakFailed(false);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [streakFailed]);
+  useEffect(() => {
+    if (streakReady && !streakNow.known && !done && !loading && !streakFailed) loadMore().then((ok) => ok === false && setStreakFailed(true));
+  }, [streakReady, streakNow.known, done, loading, loadMore, streakFailed]);
+  const shownStreak = streakShown(streakNow, { ready: streakReady, shiftsReady, failed: streakFailed, stalled });
+  const streak = shownStreak?.n ?? null;
   const mine = useMemo(() => lastLogOf(actor.name, all), [actor.name, all]);
   const myHours = mine ? hoursOn(mine.day, shifts)[actor.name] : 0;
 
@@ -1084,14 +1106,30 @@ export default function LabLogPage({
         <div className="llp-you-row">
           {/* Your logging streak: lab days you logged in a row. Not the
               shift streak on Shifts (days at the lab in a row). */}
-          <div className={`llp-streak${streak ? ' on' : ''}${streak == null ? ' wait' : ''}`} aria-busy={streak == null}>
+          <div className={`llp-streak${streak ? ' on' : ''}${!shownStreak ? ' wait' : ''}`} aria-busy={!shownStreak}>
             <span className="llp-streak-badge" aria-hidden="true">
-              <span className="llp-streak-num mono">{streak ?? '…'}</span>
+              <span className="llp-streak-num mono">{!shownStreak ? '…' : streak == null ? '–' : `${streak}${shownStreak.exact ? '' : '+'}`}</span>
             </span>
             <span className="llp-streak-text">
               <span className="muted tiny llp-streak-kind">Logging streak</span>
-              <b>{streak == null ? 'Counting your logs…' : streak ? `${streak === 1 ? 'lab day' : 'lab days'} logged in a row` : 'No streak yet'}</b>
-              <span className="muted tiny">{streak == null ? '\u00a0' : streak ? 'Days you weren’t at the lab don’t count.' : 'Log your next lab day to start one.'}</span>
+              <b>
+                {!shownStreak
+                  ? 'Counting your logs…'
+                  : streak == null
+                    ? 'Couldn’t count it right now'
+                    : streak
+                      ? `${streak === 1 && shownStreak.exact ? 'lab day' : 'lab days'} logged in a row${shownStreak.exact ? '' : ', at least'}`
+                      : 'No streak yet'}
+              </b>
+              <span className="muted tiny">
+                {!shownStreak
+                  ? '\u00a0'
+                  : !shownStreak.exact
+                    ? 'Some older logs didn’t load. It tries again when you’re back online or load older logs.'
+                    : streak
+                      ? 'Days you weren’t at the lab don’t count.'
+                      : 'Log your next lab day to start one.'}
+              </span>
             </span>
           </div>
           {mine && (
