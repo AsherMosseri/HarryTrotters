@@ -2293,6 +2293,11 @@ export const firebaseStore = {
     ).catch(() => {});
   },
 
+  // A day you walked around Pet City (the owner's Usage page counts the days).
+  addCityVisit(day, name) {
+    return quietSetDoc(doc(db, 'cityVisits', `${day}_${personId(name)}`), { day, person: name, at: Date.now() }).catch(() => {});
+  },
+
   subscribeShifts(cb, onError) {
     return onSnapshot(shiftsCol, (snap) => cb(snap.docs.map(readDoc)), onError);
   },

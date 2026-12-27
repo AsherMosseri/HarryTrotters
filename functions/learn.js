@@ -7,7 +7,7 @@
 //
 // Firestore:
 //   quizState/{personId}   progress, the open question per game, what's been
-//                          seen (no answers), the daily streak. The person reads it.
+//                          seen (no answers), the daily streak, answers a day. The person reads it.
 //   quizSecrets/{personId} answers to open team-data questions (server only).
 //   quizReports/{id}       "something's wrong with this question" (team management).
 //   dailyAnswers/{day}_{personId}  your daily answer and its reveal (you read it).
@@ -23,6 +23,7 @@ import { isSchoolDay } from './shared/school.js';
 import { timelineItems, timelineQuestion, whoItems, whoQuestion } from './shared/teamQuiz.js';
 import { AUTO_TIERS, simulate } from './shared/autoPath.js';
 import { memberOk } from './shared/team.js';
+import { learnDays } from './shared/usage.js';
 
 export const QUIZ_BANKS = ['parts', 'rules', 'strategy', 'wiring', 'spot', 'code', 'gear'];
 export const TEAM_GAMES = ['who', 'timeline'];
@@ -297,7 +298,8 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
       stats.streak = result.correct ? (stats.streak || 0) + 1 : 0;
       stats.best = Math.max(stats.best || 0, stats.streak);
       delete pending[bank];
-      Object.assign(state, { stats, pending, name: w.me, updatedAt: now, lastAnswerAt: now });
+      // days: answers a day, for the owner's Usage page (counts only).
+      Object.assign(state, { stats, pending, name: w.me, updatedAt: now, lastAnswerAt: now, days: learnDays(state.days, now) });
       tx.set(stateRef(w.pid), state);
       return { bank, difficulty, result, progress: progressOf(state, B) };
     });
@@ -345,7 +347,7 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
       a.answered = (a.answered || 0) + 1;
       byBank.auto = a;
       stats.byBank = byBank;
-      Object.assign(state, { stats, name: w.me, auto: { best: Math.max(prev, run.score), runs: (state.auto?.runs || 0) + 1, at: now }, updatedAt: now });
+      Object.assign(state, { stats, name: w.me, auto: { best: Math.max(prev, run.score), runs: (state.auto?.runs || 0) + 1, at: now }, updatedAt: now, days: learnDays(state.days, now) });
       tx.set(stateRef(w.pid), state);
       return { prev, progress: progressOf(state, B) };
     });

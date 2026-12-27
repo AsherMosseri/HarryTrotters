@@ -2,7 +2,7 @@
 // which #arcade messages count as plays, the 30-day counts, the last time
 // played, the order (least played first) and the "barely used" flag.
 // Run: node scripts/test-barely-used.mjs
-import { BARELY, USAGE_GAMES, gameTotals, gameUsage, playOf } from '../functions/shared/usage.js';
+import { BARELY, CALLED_OFF, USAGE_GAMES, gameUsage, playOf, playTotals } from '../functions/shared/usage.js';
 import { CASINO } from '../functions/shared/casino.js';
 import { MULTI } from '../functions/shared/arcade.js';
 import { COMMANDS } from '../src/commands.js';
@@ -37,6 +37,11 @@ eq(playOf({ by: 'Trotbot', bot: true, at: 9, cmd: { name: 'lottery', draw: { peo
 eq(playOf({ by: 'Trotbot', bot: true, at: 9, cmd: { name: 'jackpot', draw: { people: 1 } } }), { game: 'jackpot', at: 9, n: 1 }, 'a jackpot draw (a refund too)');
 eq(playOf({ by: 'Trotbot', bot: true, at: 9, cmd: { name: 'jackpot', draw: {} } }), null, 'a draw with nobody');
 eq(playOf(null), null, 'nothing');
+for (const how of ['declined', 'cancelled', 'expired', 'gone'])
+  eq(playOf({ by: 'Mia', at: 5, cmd: { name: 'battle', game: { how } } }), null, `a battle that was ${how} was never played`);
+eq(playOf({ by: 'Mia', at: 5, cmd: { name: 'battle', game: { how: 'ko' } } }), { game: 'battle', at: 5, n: 1 }, 'a finished battle is');
+eq(playOf({ by: 'Mia', at: 5, cmd: { name: 'battle', game: {} } }), { game: 'battle', at: 5, n: 1 }, 'so is one still going');
+eq(CALLED_OFF.length, 4, 'the four ways a game is called off');
 
 // ---------- counts, last played, order, flag ----------
 const plays = [
@@ -72,7 +77,21 @@ const two = gameUsage([{ game: 'rps', at: NOW - 5 * DAY }, { game: 'duel', at: N
 eq(two.findIndex((r) => r.id === 'rps') < two.findIndex((r) => r.id === 'duel'), true, 'same plays: longer ago first');
 
 // ---------- all-time totals ----------
-eq(gameTotals([{ stats: { games: { slots: { played: 3 }, dice: { played: 1 } } } }, { stats: { games: { slots: { played: 2.5 } } } }, {}, null]), { slots: 5, dice: 1 }, 'all-time plays from the bank docs');
+// The same plays, without the 30 days, so all time is never the smaller one.
+// (It used to add up the bank docs, which only know games with coins on them:
+// 9 free pet battles in 30 days read "4 all time".)
+const cards = [
+  ...Array.from({ length: 9 }, (_, i) => ({ by: 'Mia', at: NOW - i * DAY, cmd: { name: 'battle', game: { how: 'ko' } } })),
+  { by: 'Mia', at: NOW - 60 * DAY, cmd: { name: 'battle', game: { how: 'ko' } } },
+  { by: 'Mia', at: NOW - 2 * DAY, cmd: { name: 'battle', game: { how: 'declined' } } },
+  { by: 'Trotbot', bot: true, at: NOW - 90 * DAY, cmd: { name: 'jackpot', draw: { people: 4 } } },
+  { by: 'Trotbot', bot: true, at: NOW - DAY, cmd: { name: 'jackpot', draw: { people: 2 } } },
+].map(playOf);
+eq(playTotals(cards), { battle: 10, jackpot: 6 }, 'all-time plays: cards, and people in draws');
+const agree = gameUsage(cards, { now: NOW, totals: playTotals(cards) });
+eq([agree.find((r) => r.id === 'battle').plays, agree.find((r) => r.id === 'battle').total], [9, 10], '9 in 30 days, 10 all time');
+eq(gameUsage([{ game: 'battle', at: NOW, n: 9 }], { now: NOW, totals: { battle: 4 } }).find((r) => r.id === 'battle').total, 9, 'a total read a moment earlier never shows less than the 30 days');
+eq(gameUsage([{ game: 'battle', at: NOW }], { now: NOW }).find((r) => r.id === 'battle').total, 0, 'a total that couldn’t be read isn’t made up');
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

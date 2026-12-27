@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BARELY, USAGE_FEATURES } from '../../functions/shared/usage.js';
+import { BARELY, USAGE_FEATURES, barPct, teamShare } from '../../functions/shared/usage.js';
 import { useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
 
@@ -57,8 +57,8 @@ export default function UsagePage({ load, onClose, commandsOff = [], setCommandO
           </div>
           <div className="ads-body usage-body">
             <p className="muted small">
-              Who uses the app and what for, from what it already keeps: messages sent, tasks opened, shifts, lab logs, Market buys and scouting. Counts
-              only; nothing anyone wrote is read.
+              Who uses the app and what for, from what it already keeps: messages sent, tasks opened, shifts, lab logs, Market buys, scouting, Learn
+              answers and Pet City visits. Counts only; nothing anyone wrote is read.
             </p>
             {error && <p className="danger small">{error}</p>}
             {!u ? (
@@ -97,7 +97,7 @@ function Headline({ u }) {
     <div className="usage-tiles">
       <Tile n={today} label="Active today" />
       <Tile n={thisWeek} label="This week" sub={`${lastWeek} last week`} />
-      <Tile n={u.people.length ? `${Math.round((thisWeek / u.people.length) * 100)}%` : '0%'} label="Of the team this week" />
+      <Tile n={`${teamShare(thisWeek, u.people.length)}%`} label="Of the team this week" sub={`${thisWeek} of ${u.people.length}`} />
       <Tile n={quiet} label="Went quiet" sub="Last 2 weeks vs the 2 before" />
     </div>
   );
@@ -167,7 +167,10 @@ function WeeklyActive({ u }) {
       <ol className="usage-weeks">
         {u.weeks.map((w, i) => (
           <li key={w.mon} title={`Week of ${shortDay(w.mon)}: ${w.active}`}>
-            <span className="usage-week-bar" style={{ height: `${Math.max(w.active ? 4 : 0, (w.active / max) * 100)}%` }} />
+            {/* The bar's own box: its height is a share of this, never squeezed by the words under it. */}
+            <span className="usage-week-track">
+              <span className="usage-week-bar" style={{ height: `${barPct(w.active, max)}%` }} />
+            </span>
             <b className="tiny">{w.active}</b>
             <span className="muted tiny">{i === u.weeks.length - 1 ? 'Now' : i > 0 && w.mon.slice(5, 7) === u.weeks[i - 1].mon.slice(5, 7) ? String(Number(w.mon.slice(8))) : shortDay(w.mon)}</span>
           </li>
@@ -277,6 +280,7 @@ function People({ u, filter, setFilter }) {
       ) : (
         <p className="muted small">Nobody here.</p>
       )}
+      {u.others?.length > 0 && <p className="muted tiny">Not counted, because they signed in but aren’t on the Roster: {u.others.join(', ')}.</p>}
     </section>
   );
 }
@@ -319,7 +323,7 @@ function BarelyUsed({ games, off, setOff }) {
         </div>
       </div>
       <p className="muted tiny">
-        Plays in the last {BARELY.days} days: game cards in #arcade, and the people in each lottery and jackpot draw. Fewer than {BARELY.plays} is barely used. Turn off works like the Commands page.
+        Plays in the last {BARELY.days} days, and all time: game cards in #arcade (not the ones declined, canceled or run out), and the people in each lottery and jackpot draw. Fewer than {BARELY.plays} is barely used. Turn off works like the Commands page.
       </p>
       {shown.length ? (
         <ul className="usage-games">

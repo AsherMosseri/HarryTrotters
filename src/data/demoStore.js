@@ -36,7 +36,7 @@ import { skipReason as moveSkip } from '../../functions/shared/moveArcade.js';
 import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
-import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/shared/usage.js';
+import { buildUsage, gameUsage, learnEvents, marketEvents, playOf, playTotals, usageTeam } from '../../functions/shared/usage.js';
 import { doneTodayText, milestoneShout, taskUsageEvents } from '../../functions/shared/tasks.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
@@ -1006,6 +1006,24 @@ if (!state.chat40Seeded) {
     assembly: now - 50 * min,
   };
   state.chat40Seeded = 1;
+}
+
+// The owner's Usage page: a few days in Pet City and some practice in Learn.
+if (!state.usageSeeded) {
+  const dayAgo = (n) => teamDay(Date.now() - n * 86400000);
+  const visits = [
+    ['Grace Molina', 0],
+    ['Leonard Brandt', 1],
+    ['Grace Molina', 3],
+    ['Leonard Brandt', 9],
+  ];
+  const seeded = visits.map(([person, n]) => [`${dayAgo(n)}_${personId(person)}`, { day: dayAgo(n), person, at: Date.now() - n * 86400000 }]);
+  state.cityVisits = { ...Object.fromEntries(seeded), ...state.cityVisits };
+  const answers = { 'Grace Molina': { [dayAgo(0)]: 6, [dayAgo(2)]: 11, [dayAgo(8)]: 4 }, 'Leonard Brandt': { [dayAgo(1)]: 3, [dayAgo(12)]: 9 } };
+  const blank = { banks: {}, pending: {}, stats: {}, auto: {}, daily: {}, secrets: {} };
+  state.quiz = { ...state.quiz };
+  for (const [name, days] of Object.entries(answers)) state.quiz[name] = { ...blank, ...state.quiz[name], days: { ...days, ...state.quiz[name]?.days } };
+  state.usageSeeded = 1;
 }
 
 // 3.7: the robot wishlist (functions/shared/wishlist.js): a handful of
@@ -3960,7 +3978,15 @@ export const demoStore = {
     }
     for (const x of state.shifts || []) events.push({ name: x.person, feature: 'shifts', at: Number(x.start) });
     for (const x of state.labLogs || []) events.push({ name: x.person, feature: 'lablogs', day: x.day });
-    for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
+    events.push(...marketEvents(state.coins || []));
+    events.push(
+      ...learnEvents({
+        daily: Object.values(state.dailyAnswers || {}),
+        ledger: state.coins || [],
+        states: Object.entries(state.quiz || {}).map(([name, q]) => ({ name, days: q.days })),
+      }),
+    );
+    for (const x of Object.values(state.cityVisits || {})) events.push({ name: x.person, feature: 'city', day: x.day });
     for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
     events.push(...taskUsageEvents(state.tasks || [], state.milestones || []));
     // Barely used games: game cards and draws in #arcade, open rounds, all-time plays (like the server).
@@ -3968,8 +3994,9 @@ export const demoStore = {
     for (const p of Object.values(state.jackpot || {})) if (!p.drawn && jackpotLib.peopleIn(p)) plays.push({ game: 'jackpot', at: p.lastAt || now, n: jackpotLib.peopleIn(p) });
     const lotPeople = Object.keys(state.lottery?.tickets || {}).length;
     if (lotPeople) plays.push({ game: 'lottery', at: ((state.chat || {}).arcade || []).find((m) => m.id === state.lottery?.open?.id)?.at || now, n: lotPeople });
-    const games = gameUsage(plays, { now, totals: gameTotals(Object.values(state.bank || {})) });
-    return { ok: true, at: now, cached: false, usage: { ...buildUsage(events, { now, people: demoNames() }), games } };
+    const games = gameUsage(plays, { now, totals: playTotals(plays) });
+    const { team, others } = usageTeam({ people: state.people || [], roles: [...ROSTER.map((name) => ({ name })), ...(state.roles || [])], managers: [OWNER] });
+    return { ok: true, at: now, cached: false, usage: { ...buildUsage(events, { now, people: team, others }), games } };
   },
   // Your goals docs for today and this week (functions/goals.js writes them on the server).
   subscribeGoals(name, day, mon, cb) {
@@ -5836,6 +5863,12 @@ export const demoStore = {
     if ((all[key] || []).includes(taskId)) return;
     // Only today's are useful; drop older days.
     state.labTouches = Object.fromEntries([...Object.entries(all).filter(([k]) => k.startsWith(day)), [key, [...(all[key] || []), taskId]]]);
+    commit();
+  },
+  async addCityVisit(day, name) {
+    const key = `${day}_${personId(name)}`;
+    if ((state.cityVisits || {})[key]) return;
+    state.cityVisits = { ...(state.cityVisits || {}), [key]: { day, person: name, at: Date.now() } };
     commit();
   },
   subscribeShifts(cb) {

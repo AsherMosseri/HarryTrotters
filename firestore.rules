@@ -570,6 +570,18 @@ service cloud.firestore {
       allow delete: if isManager();
     }
 
+    // A day you walked around Pet City, id <day>_<person>: the owner's Usage
+    // page counts the days (only the server reads them).
+    match /cityVisits/{id} {
+      allow read, delete: if false;
+      allow create, update: if isMember() && isMe(request.resource.data.person)
+        && (resource == null || resource.data.person == request.resource.data.person)
+        && request.resource.data.keys().hasOnly(['day', 'person', 'at'])
+        && request.resource.data.day is string && request.resource.data.day.size() == 10
+        && id.matches(request.resource.data.day + '_.+')
+        && request.resource.data.at is number;
+    }
+
     // /remind: your own reminders. The reminders function sends each one to
     // your inbox (and phone) when it's due, then deletes it.
     match /reminders/{id} {

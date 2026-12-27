@@ -67,6 +67,82 @@ eq(U.wentQuiet(3, 6), false, '6, then 3: not quiet');
 eq(U.wentQuiet(0, 2), false, 'only 2 days before: too little to say');
 eq(U.USAGE_TTL, 600000, 'the server keeps it 10 minutes');
 
+// ---------- who counts as the team ----------
+// Signing in once doesn't put you on the team: a test name and a spare account
+// must not make 2 of 11 read as 2 of 13.
+const team = U.usageTeam({
+  people: [{ name: 'Maya Cohen' }, { name: 'maya  cohen' }, { name: 'Sammy' }, { name: 'Test' }, { name: 'Boss Two' }, { name: 'Gone Person' }, { name: '' }, null],
+  roles: [{ name: 'Maya Cohen' }, { name: 'Sam Lee', removed: false }, { name: 'Ana Ruiz' }, { name: 'Gone Person', removed: true }, null],
+  managers: ['The Boss', 'Maya Cohen'],
+  rename,
+});
+eq(team.team, ['Maya Cohen', 'Sam Lee', 'Ana Ruiz', 'The Boss'], 'the team: the Roster and team management, each once, under current names');
+eq(team.others, ['Test', 'Boss Two'], 'signed in but not on the Roster: listed apart (someone removed isn’t listed)');
+eq(U.usageTeam({ roles: [{ name: 'The Boss', removed: true }], managers: ['The Boss'] }).team, ['The Boss'], 'team management always counts');
+eq(U.usageTeam({ roles: [{ name: 'Ana Ruiz' }, { name: 'Sammy' }, { name: 'Sam Lee', removed: true }], rename }).team, ['Ana Ruiz'], 'taken off the Roster wins over a leftover doc under an old name');
+eq(U.teamShare(2, 11), 18, '2 of 11 is 18%');
+eq([U.teamShare(0, 0), U.teamShare(3, 0), U.teamShare(1, 3)], [0, 0, 33], 'nobody on the team: 0%, not NaN');
+const withOthers = U.buildUsage([{ name: 'Test', feature: 'chat', at: NOW }], { now: NOW, people: team.team, others: team.others });
+eq([withOthers.weeks.at(-1).active, withOthers.others], [0, ['Test', 'Boss Two']], 'an account that isn’t on the team doesn’t count as active either');
+
+// ---------- the weekly bars ----------
+eq([U.barPct(10, 10), U.barPct(8, 10), U.barPct(7, 10), U.barPct(0, 10)], [100, 80, 70, 0], 'a bar’s height is its share of the tallest');
+eq([U.barPct(1, 1000), U.barPct(3, 0)], [4, 100], 'one person still shows a sliver; no tallest: full');
+
+// ---------- the Market: every spend there ----------
+eq(
+  U.marketEvents([
+    { type: 'spend', what: 'market', item: 'pet:treat', person: 'Ana Ruiz', at: 5 },
+    { type: 'spend', what: 'market', item: 'perk:p1', person: 'Sammy', at: 6 },
+    { type: 'spend', what: 'tournament', person: 'Ana Ruiz', at: 7 },
+    { type: 'spend', what: 'other', person: 'Ana Ruiz', at: 8 },
+    { type: 'refund', item: 'perk:p1', person: 'Ana Ruiz', at: 9 },
+    { type: 'award', person: 'Ana Ruiz', at: 9 },
+    null,
+  ]),
+  [
+    { name: 'Ana Ruiz', feature: 'market', at: 5 },
+    { name: 'Sammy', feature: 'market', at: 6 },
+    { name: 'Ana Ruiz', feature: 'market', at: 7 },
+  ],
+  'pet food, perks and tournament entries, once each; refunds and awards aren’t buys',
+);
+
+// ---------- Learn ----------
+const learnt = U.learnEvents({
+  rename,
+  daily: [{ name: 'Maya Cohen', day: '2026-12-09' }],
+  // Paid for two right answers on the 8th.
+  ledger: [
+    { type: 'award', source: 'quiz', person: 'Sammy', at: at('2026-12-08') },
+    { type: 'award', source: 'quiz', person: 'Sam Lee', at: at('2026-12-08', 18) },
+    { type: 'award', source: 'daily', person: 'Maya Cohen', at: at('2026-12-09') },
+    { type: 'award', source: 'game', person: 'Maya Cohen', at: at('2026-12-09') },
+  ],
+  states: [
+    { name: 'Sam Lee', days: { '2026-12-08': 5, '2026-12-10': 3 }, lastAnswerAt: at('2026-12-10') },
+    // The same person's state under an old name: not twice.
+    { name: 'Sammy', days: { '2026-12-08': 4 }, lastAnswerAt: at('2026-12-08') },
+    // From before the days were kept: only the last one is known.
+    { name: 'Ana Ruiz', lastAnswerAt: at('2026-12-01'), auto: { at: at('2026-12-02') } },
+    { name: 'Ben Ota', days: 'nope' },
+    null,
+  ],
+});
+const learnKey = Object.fromEntries(learnt.map((e) => [`${e.name} ${e.day}`, e.n]).sort());
+eq(
+  learnKey,
+  { 'Ana Ruiz 2026-12-01': 1, 'Ana Ruiz 2026-12-02': 1, 'Maya Cohen 2026-12-09': 1, 'Sam Lee 2026-12-08': 5, 'Sam Lee 2026-12-10': 3 },
+  'questions answered a day: the daily one, the kept counts, else what was paid or answered last',
+);
+eq(learnt.every((e) => e.feature === 'learn'), true, 'as Learn');
+eq(U.learnDays({ '2026-08-01': 9, '2026-12-08': 2, '2026-12-10': 1 }, NOW), { '2026-12-08': 2, '2026-12-10': 2 }, 'one more today, and days past the 10 weeks dropped');
+eq(U.learnDays(undefined, NOW), { '2026-12-10': 1 }, 'the first one');
+const two = U.buildUsage([...learnt, { name: 'Ana Ruiz', feature: 'city', day: '2026-12-10' }], { now: NOW, people, rename });
+const feat = (id) => two.features.find((f) => f.id === id);
+eq([feat('learn').label, feat('learn').weeks.at(-1), feat('learn').people.at(-1)], ['Learn', 9, 2], 'Learn: 9 questions by 2 people this week');
+eq([feat('city').label, feat('city').weeks.at(-1)], ['Pet City', 1], 'Pet City: one visit');
+
 const empty = U.buildUsage([], { now: NOW, people: [] });
 eq([empty.days.every((d) => d.active === 0), empty.people.length], [true, 0], 'no data: all zeros');
 

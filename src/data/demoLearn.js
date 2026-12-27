@@ -6,6 +6,7 @@ import { DEMO_ALL, DEMO_BANKS } from '../learnDemo.js';
 import { AUTO_TIERS, simulate } from '../../functions/shared/autoPath.js';
 import { shuffleBy, timelineItems, timelineQuestion, whoItems, whoQuestion } from '../../functions/shared/teamQuiz.js';
 import { AWARD_CAPS, teamDay } from '../../functions/shared/coins.js';
+import { learnDays } from '../../functions/shared/usage.js';
 
 const SECRET = ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix', 'demo'];
 const publicOf = (q) => Object.fromEntries(Object.entries(q).filter(([k]) => !SECRET.includes(k)));
@@ -202,6 +203,7 @@ export function demoLearn(get, commit, listen) {
       stats.streak = result.correct ? (stats.streak || 0) + 1 : 0;
       stats.best = Math.max(stats.best || 0, stats.streak);
       delete q.pending[bank];
+      q.days = learnDays(q.days);
       const coins = result.correct ? award(me, { 1: 1, 2: 2, 3: 3 }[difficulty] || 1, 'quiz', NAMES[bank], `quiz-${id}-${me}`) : 0;
       commit();
       return { ...result, bank, coins, progress: progressOf(q), today: today(me) };
@@ -251,6 +253,7 @@ export function demoLearn(get, commit, listen) {
       const q = st(me);
       const prev = q.auto.best || 0;
       q.auto = { best: Math.max(prev, run.score), runs: (q.auto.runs || 0) + 1 };
+      q.days = learnDays(q.days);
       q.stats.byBank = q.stats.byBank || {};
       q.stats.byBank.auto = { answered: (q.stats.byBank.auto?.answered || 0) + 1, correct: 0 };
       let coins = 0;

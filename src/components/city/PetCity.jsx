@@ -548,8 +548,14 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
     setGames({});
   };
   const onDoor = (d) => open(d.open);
+  // Opened over the whole screen, or used on the Pets shelf (scrolling past
+  // it there doesn't count): a day in Pet City.
+  const { visitCity } = market;
+  useEffect(() => {
+    if (mode === 'full') visitCity?.();
+  }, [mode, visitCity]);
   return (
-    <div className={`city-wrap city-wrap-${mode}`}>
+    <div className={`city-wrap city-wrap-${mode}`} onClickCapture={() => visitCity?.()} onKeyDownCapture={(e) => KEY_NAMES[e.key] && visitCity?.()}>
       {mode === 'full' && (
         <div className="city-top">
           <h2>Pet City</h2>

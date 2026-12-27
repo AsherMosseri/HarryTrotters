@@ -3735,8 +3735,9 @@ html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-botto
 @media (max-width: 760px) { .usage-axis { font-size: 20px; } }
 .usage-bar { fill: var(--accent); }
 .usage-bar.on { fill: var(--text); }
-.usage-weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; height: 120px; }
+.usage-weeks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
 .usage-weeks li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; }
+.usage-week-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 84px; }
 .usage-week-bar { width: 70%; max-width: 36px; background: var(--accent); border-radius: 4px 4px 0 0; }
 .usage-weeks .tiny { white-space: nowrap; }
 .usage-features, .usage-people { list-style: none; margin: 0; padding: 0; }
