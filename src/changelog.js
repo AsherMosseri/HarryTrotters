@@ -134,6 +134,17 @@ export const CHANGELOG = [
       'A shift on a weekend or during a break now adds a day to your daily streak, too.',
       'The 2027-28 school calendar is in.',
       'Team management can mark a day the team meets even though school is off, or a school day the team is off (Shifts → Manage → Team days).',
+      'The Lab log’s logging streak counts all your logs, not just the last month’s, and waits until it’s sure before showing a number.',
+      'The Lab log is faster: it draws about ten days at a time and stops redrawing every card each minute.',
+      'Profile pictures show initials while they load, so log cards are never blank on slow wifi.',
+      'Shift streaks are labeled “shift streak” so they don’t get mixed up with the Lab log’s logging streak.',
+      'The Match log lists runs by date and match number, and its averages leave out runs saved with no points.',
+      'The Match log says when an event day looks like it’s missing a qualification match.',
+      'With nobody scouted yet, Suggest order and Pick next go by the official ranking.',
+      'Scout only checks off a part of the match once you’ve answered something in it, and counters you haven’t touched show a dash.',
+      'In New feedback, the Send bar no longer covers the choices, and Send stays off until you type something.',
+      'You can’t buy a toy or a park trip for a pet whose fun is already full, so no coins are wasted.',
+      'When the app can’t check your location at a shift, it says so instead of asking if you’re not at the lab.',
     ],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
