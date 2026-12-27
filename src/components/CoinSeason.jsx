@@ -112,7 +112,7 @@ export function SeasonHall({ season, me }) {
       </p>
       <div className="cs-hall-stats">
         {f.richest && <HallStat icon="👑" label="Richest" who={f.richest.name} n={f.richest.balance} />}
-        {f.topEarner && <HallStat icon="🛠️" label="Earned the most" who={f.topEarner.name} n={f.topEarner.earned} />}
+        {f.topEarner && <HallStat icon="🛠️" label="Most from tasks and lab hours" who={f.topEarner.name} n={f.topEarner.earned} />}
         {f.bestWin && <HallStat icon="🎰" label="Biggest win" who={f.bestWin.name} n={f.bestWin.best} />}
         {f.mostPlayed && <HallStat icon="🎲" label="Most games" who={f.mostPlayed.name} plain={`${f.mostPlayed.played} games`} />}
       </div>

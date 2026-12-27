@@ -73,7 +73,7 @@ export default function UsagePage({ load, onClose, commandsOff = [], setCommandO
                 {u.games && <BarelyUsed games={u.games} off={commandsOff} setOff={setCommandOff} />}
                 <p className="muted tiny usage-foot">
                   Updated {new Date(res.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  {res.cached ? ' (saved for 10 minutes)' : ''}.{' '}
+                  {res.cached ? ' (kept for 10 minutes; Refresh reads it all again)' : ''}.{' '}
                   <button className="link-btn tiny" disabled={busy} onClick={() => fetch(true)}>
                     {busy ? 'Refreshing…' : 'Refresh'}
                   </button>
@@ -280,7 +280,11 @@ function People({ u, filter, setFilter }) {
       ) : (
         <p className="muted small">Nobody here.</p>
       )}
-      {u.others?.length > 0 && <p className="muted tiny">Not counted, because they signed in but aren’t on the Roster: {u.others.join(', ')}.</p>}
+      {u.others?.length > 0 && (
+        <p className="muted tiny">
+          Not counted, because they signed in but have no role saved on the Roster yet: {u.others.join(', ')}. To count someone, open the Roster, tap Edit next to their name, and save a role.
+        </p>
+      )}
     </section>
   );
 }

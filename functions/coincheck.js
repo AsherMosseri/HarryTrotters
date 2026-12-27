@@ -35,6 +35,7 @@ export function coinCheckFunctions({ db, coinData, freshCoins, bankRef, cacheAge
       cacheAgeMs: cacheAge(),
       aliases: data.rename.aliases(name).slice(0, 30),
       balance: w.balance,
+      // Tasks and lab hours only (wallet), not the Earned of Stats. Not shown anywhere.
       earned: w.earned,
       breakdown: breakdown(w.history),
       items,

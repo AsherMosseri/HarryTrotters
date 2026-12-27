@@ -2,9 +2,9 @@
 // already keeps for the last 10 weeks (message authors and times, lab
 // touches, shifts, lab logs, Market spending, scouting entries, Learn answers,
 // Pet City visits; never what anyone wrote), sums it up with
-// shared/usage.js, and keeps the summary for 10 minutes in serverCache/usage, a doc the rules let nobody read or write, so
-// opening the page again doesn't read everything again. Anyone else gets
-// permission-denied.
+// shared/usage.js, and keeps the summary for 10 minutes in serverCache/usage,
+// a doc the rules let nobody read or write, so opening the page again doesn't
+// read everything again (Refresh does). Anyone else gets permission-denied.
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { isOwner, memberOk } from './shared/team.js';
@@ -16,7 +16,7 @@ import { peopleIn } from './shared/jackpot.js';
 import { ARCADE } from './shared/commandRules.js';
 import { managersFrom } from './shared/roster.js';
 
-export function usageFunctions({ db, coinData, owner }) {
+export function usageFunctions({ db, renamer }) {
   const cacheRef = db.doc('serverCache/usage');
 
   async function caller(req) {
@@ -24,10 +24,10 @@ export function usageFunctions({ db, coinData, owner }) {
     if (!uid) throw new HttpsError('unauthenticated', 'Sign in first.');
     const member = await db.doc(`members/${uid}`).get();
     if (!memberOk(member.data())) throw new HttpsError('permission-denied', 'Sign in first.');
-    const data = await coinData();
-    const me = data.rename(member.get('name'));
-    if (!isOwner(member.data(), data.rename)) throw new HttpsError('permission-denied', 'Only the owner can see this.');
-    return { me, data };
+    // Only the names: opening the page mustn't read every task and shift.
+    const rename = await renamer();
+    if (!isOwner(member.data(), rename)) throw new HttpsError('permission-denied', 'Only the owner can see this.');
+    return rename;
   }
 
   // Every event since `fromDay` (shared/usage.js says what each one is).
@@ -130,23 +130,22 @@ export function usageFunctions({ db, coinData, owner }) {
     }
   }
 
-  async function summary(data, now = Date.now()) {
+  async function summary(rename, now = Date.now()) {
     const fromDay = usageFrom(now);
     const [people, roles, bosses] = await Promise.all([db.collection('people').get(), db.collection('roles').get(), db.doc('settings/managers').get()]);
     const docs = (q) => q.docs.map((d) => d.data());
-    const { team, others } = usageTeam({ people: docs(people), roles: docs(roles), managers: managersFrom(bosses.exists ? bosses.data() : null), rename: data.rename });
-    const [{ events, plays }, totals] = await Promise.all([collect(fromDay, now, data.rename), allTime()]);
-    return { ...buildUsage(events, { now, people: team, others, rename: data.rename }), games: gameUsage(plays, { now, totals }) };
+    const { team, others } = usageTeam({ people: docs(people), roles: docs(roles), managers: managersFrom(bosses.exists ? bosses.data() : null), rename });
+    const [{ events, plays }, totals] = await Promise.all([collect(fromDay, now, rename), allTime()]);
+    return { ...buildUsage(events, { now, people: team, others, rename }), games: gameUsage(plays, { now, totals }) };
   }
 
   const usage = onCall({ maxInstances: 2, invoker: 'public', timeoutSeconds: 120, memory: '512MiB' }, async (req) => {
-    const { data } = await caller(req);
+    const rename = await caller(req);
     const now = Date.now();
     const cached = (await cacheRef.get()).data();
-    // Refresh skips the cache, but not more than once a minute.
-    const age = now - (cached?.at || 0);
-    if (cached && age < USAGE_TTL && !(req.data?.refresh === true && age > 60000)) return { ok: true, at: cached.at, cached: true, usage: cached.usage };
-    const sum = await summary(data, now);
+    // Opening the page reuses it (3 reads); Refresh always reads again.
+    if (cached && now - cached.at < USAGE_TTL && req.data?.refresh !== true) return { ok: true, at: cached.at, cached: true, usage: cached.usage };
+    const sum = await summary(rename, now);
     await cacheRef.set({ at: now, usage: sum });
     return { ok: true, at: now, cached: false, usage: sum };
   });

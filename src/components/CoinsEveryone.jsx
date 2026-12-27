@@ -166,6 +166,7 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
         .sort((a, b) => b.w.balance - a.w.balance || a.name.localeCompare(b.name)),
     [roster, wallets, q],
   );
+  const start = data.cfg?.season?.start || 0;
   if (who && wallets[who])
     return <Person name={who} w={wallets[who]} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} onBack={() => setWho(null)} />;
   return (
@@ -203,7 +204,10 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
         ))}
         {!rows.length && <li className="muted">Nobody by that name.</li>}
       </ul>
-      <p className="muted tiny">Balance is everything counted now. Earned is tasks, lab hours, games and quizzes, prizes, bonuses, and /work, /beg and /rob, like Earned in Stats. Casino is won minus lost. Gifts, loans and Market buys are in the balance only.</p>
+      <p className="muted tiny">
+        Balance is everything counted now. Earned is tasks, lab hours, games and quizzes, prizes, bonuses, and /work, /beg and /rob
+        {start > 0 ? `, plus the ${start} coins everyone started this season with` : ''}, like Earned in Stats. Casino is won minus lost. Gifts, loans and Market buys are in the balance only.
+      </p>
     </>
   );
 }

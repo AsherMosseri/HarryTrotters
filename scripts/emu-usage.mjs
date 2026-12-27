@@ -106,11 +106,18 @@ eq(await visit(`${today}_kim-oda`, { ...mine, at: NOW + 1 }), 'let in', 'again f
 eq(await visit(`${today}_bo-li`, { ...mine, person: 'Bo Li' }), 'permission-denied', 'not somebody else’s');
 eq(await visit(`2026-01-01_kim-oda`, mine), 'permission-denied', 'the id has to be that day');
 eq(await visit(`${today}_kim-oda`, { ...mine, extra: 1 }), 'permission-denied', 'nothing else in it');
+eq(await visit(`${today}_kim-oda-2`, mine), 'permission-denied', 'one doc a day: no other id for the same day');
+eq(await visit('someday-xx_kim-oda', { ...mine, day: 'someday-xx' }), 'permission-denied', 'and it has to be a day');
+// Renamed since this device joined: the id has the new name, like the app writes it.
+await db.doc(`members/${user.uid}`).update({ name: 'Kimmy Oda' });
+await db.doc('settings/names').set({ renames: { 'Kimmy Oda': 'Kim Oda' } });
+eq(await visit(`${today}_kim-oda`, mine), 'let in', 'after a rename: still your own day');
+await db.doc(`members/${user.uid}`).update({ name: 'Kim Oda' });
 eq(await refused(getDoc(doc(fdb, 'cityVisits', `${today}_kim-oda`))), 'permission-denied', 'the app can’t read them');
 eq(await refused(deleteDoc(doc(fdb, 'cityVisits', `${today}_kim-oda`))), 'permission-denied', 'or delete them');
 
 // ---------- the page ----------
-const { usage } = usageFunctions({ db, coinData: async () => ({ rename }), owner: OWNER });
+const { usage } = usageFunctions({ db, renamer: async () => rename });
 eq(await refused(usage.run(asKim({}))), 'permission-denied', 'a teammate can’t open Usage');
 const res = await usage.run({ auth: { uid: 'uid-owner' }, data: {} });
 const u = res.usage;
@@ -126,6 +133,11 @@ eq([g('battle').plays, g('battle').total], [4, 6], 'pet battles: 4 in 30 days, 6
 eq([g('jackpot').plays, g('jackpot').total], [3, 8], 'jackpot: people in the draws, both ways');
 eq([g('chess').plays, g('chess').total], [0, 0], 'never played');
 eq((await usage.run({ auth: { uid: 'uid-owner' }, data: {} })).cached, true, 'kept for the next time');
+// Opening it again reuses the saved one; Refresh reads again, however new that is.
+await db.doc('scoutEntries/late').set({ createdBy: 'Ana Ruiz', createdAt: new Date() });
+const scouted = (r) => [r.cached, r.usage.features.find((x) => x.id === 'scouting').weeks.reduce((x, y) => x + y, 0)];
+const [again, fresh] = [await usage.run({ auth: { uid: 'uid-owner' }, data: {} }), await usage.run({ auth: { uid: 'uid-owner' }, data: { refresh: true } })];
+eq([scouted(again), scouted(fresh)], [[true, 0], [false, 1]], 'opened again: the saved one; Refresh: read again');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
