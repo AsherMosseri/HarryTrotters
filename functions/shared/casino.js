@@ -531,8 +531,6 @@ export function closeHold(bank, id) {
   return { ...bank, recent };
 }
 
-// What /lottery tells you when the round's card is already open: the
-// tickets went on that card. `go` offers a jump when it's in another channel.
 // What the Arcade's Lottery and Jackpot sheets say once tickets are bought.
 // ticket: the server's { n, mine, drawAt } (mine: how many you have now).
 export function ticketLines({ mine, drawAt } = {}, now = Date.now()) {
@@ -546,6 +544,8 @@ export function ticketLines({ mine, drawAt } = {}, now = Date.now()) {
   const weekday = new Date(noon(drawAt)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
   return { title, body: `Draw is ${days <= 0 ? `today at ${time}` : days === 1 ? `tomorrow at ${time}` : days < 7 ? weekday : `next ${weekday}`}.` };
 }
+// What /lottery tells you when the round's card is already open: the
+// tickets went on that card. `go` offers a jump when it's in another channel.
 export function lotteryNote(bought, mine, pot, openConv, conv) {
   const tickets = `${mine} ticket${mine === 1 ? '' : 's'}`;
   return {

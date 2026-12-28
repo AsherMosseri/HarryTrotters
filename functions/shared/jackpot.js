@@ -166,10 +166,10 @@ export function lookNote(pot, me, cfg) {
     body: `${people ? `${people} ${people === 1 ? 'person' : 'people'} in. ` : ''}You have ${mine} of ${perDay} tickets. Tickets are ${coinsText(price)} coins; the draw is at ${DRAW_TEXT}.${mine < perDay ? ' Try: /jackpot 1' : ''}`,
   };
 }
-// What buying says when the day's card is already in chat.
 // For the Arcade's sheet (casino.js ticketLines): how many you have now, the
 // draw, and how many more you can buy that day. r: buy()'s answer.
 export const ticketOf = (r, me, cfg) => ({ n: r.n, mine: r.pot.tickets[me], drawAt: r.pot.drawAt, left: Math.max(0, jackpotSettings(cfg).perDay - r.pot.tickets[me]) });
+// What buying says when the day's card is already in chat.
 export function boughtNote(n, mine, pot, openConv, conv) {
   return {
     title: `🎰 Bought ${n} ticket${n > 1 ? 's' : ''}`,
