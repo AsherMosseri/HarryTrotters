@@ -424,7 +424,7 @@ export function loungeShows(m) {
 // were fetched by themselves; failed: the last one didn't load. Gives what the
 // Lounge should do or say: loading, fetch, shown, empty, quiet or failed.
 export const LOUNGE_FEW = 5;
-export const LOUNGE_PAGES = 10;
+export const LOUNGE_PAGES = 3;
 export function loungeState({ loaded, shown, more, pages, failed }) {
   if (!loaded) return 'loading';
   if (shown >= LOUNGE_FEW) return 'shown';
@@ -433,6 +433,12 @@ export function loungeState({ loaded, shown, more, pages, failed }) {
   if (shown) return 'shown';
   return more ? 'quiet' : 'empty';
 }
+
+// From when on the Lounge keeps its older pages live (edits, reactions,
+// deletes), or null for not at all. A live copy reads everything since then
+// again, so there's none until it's done going back, and then only from the
+// oldest message it shows: the game cards before that one aren't on screen.
+export const loungeLiveAt = (older, talk) => (talk === 'fetch' ? null : (older.find(loungeShows)?.at ?? null));
 
 // ---------- the home's lists ----------
 const CASINO_LIVE = ['blackjack', 'crash', 'mines', 'highlow'];

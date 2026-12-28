@@ -23,7 +23,8 @@ import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import { TourneyForm } from './chat/Tourney.jsx';
 import { EmpireBoardEditor } from './chat/EmpireBoard.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
-import { loungeShows, loungeState } from '../../functions/shared/arcadeHome.js';
+import { olderPage } from '../chatPages.js';
+import { loungeLiveAt, loungeShows, loungeState } from '../../functions/shared/arcadeHome.js';
 
 const GROUP_MINUTES = 5;
 const PAGE = 60;
@@ -39,6 +40,8 @@ const TAP_HOLD = 20000;
 // (a server round trip) shows well within it.
 const NEXT_AFTER = 1200;
 const NONE = [];
+// No live copy of the older pages (yet).
+const NOT_LIVE = { key: null, at: null, msgs: NONE };
 
 // Messages by id, newest copy winning, oldest first.
 function mergeMessages(a, b) {
@@ -319,13 +322,8 @@ export default function ChatView({
   // Older pages are fetched once, so they also get a live copy from the oldest
   // one loaded on: without it, pinning (or reacting to, or voting on) an older
   // message changed nothing on screen, and the pin button kept saying Pin.
-  const oldestAt = older.key === conv.key && older.msgs.length ? older.msgs[0].at : null;
-  const [since, setSince] = useState({ key: null, at: null, msgs: NONE });
-  useEffect(() => {
-    if (oldestAt == null) return;
-    const key = conv.key;
-    return api.subscribeSince(key, oldestAt, (msgs) => setSince({ key, at: oldestAt, msgs }));
-  }, [api, conv.key, oldestAt]);
+  // (Subscribed below, once it's known whether the Lounge is still going back.)
+  const [since, setSince] = useState(NOT_LIVE);
   const renameNow = usePeople()?.rename;
   // Older pages load here, so they get people's current names here too. A
   // message shows once: from the live window when it's there. Older ones the
@@ -333,16 +331,17 @@ export default function ChatView({
   // and with the whole conversation in the window, the pages aren't needed.
   const all = useMemo(() => {
     const ids = new Set(live.map((m) => m.id));
-    const fresh = since.key === conv.key && since.at === oldestAt ? new Map(since.msgs.map((m) => [m.id, m])) : null;
+    const fresh = since.key === conv.key ? new Map(since.msgs.map((m) => [m.id, m])) : null;
     const kept =
       older.key === conv.key && live.length >= PAGE
         ? older.msgs
             .filter((m) => !ids.has(m.id) && m.at < live[0].at)
-            // The live copy wins; one it no longer has was removed for good.
-            .flatMap((m) => (!fresh ? [m] : fresh.has(m.id) ? [fresh.get(m.id)] : []))
+            // The live copy wins; one it no longer has was removed for good
+            // (or is from before where it starts).
+            .flatMap((m) => (!fresh || m.at < since.at ? [m] : fresh.has(m.id) ? [fresh.get(m.id)] : []))
         : NONE;
     return [...kept, ...live].map((m) => (renameNow ? renameMessage(m, renameNow) : m));
-  }, [older, live, since, oldestAt, conv.key, renameNow]);
+  }, [older, live, since, conv.key, renameNow]);
   const byId = useMemo(() => new Map(all.map((m) => [m.id, m])), [all]);
   const ads = useAds();
   const adSpots = chatAdSpots(ads, all.length);
@@ -702,28 +701,23 @@ export default function ChatView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const loadOlder = async () => {
+  // byItself: the Lounge going back on its own (nobody tapped the button).
+  const loadOlder = async ({ byItself = false } = {}) => {
     if (!all.length) return [];
     setLoadingOlder(true);
     const el = list.current;
     const before = el.scrollHeight;
     const key = conv.key;
-    let more;
-    try {
-      more = await api.loadOlderMessages(key, all[0].at);
-      setBack((b) => ({ ...b, failed: false }));
-    } catch (e) {
-      // It used to stay on "Loading…" for good; now the button can try again.
-      console.warn('older messages', e);
-      setBack((b) => ({ ...b, failed: true }));
-      setLoadingOlder(false);
-      return [];
-    }
-    // A short page was the last one: the button goes away.
-    setOlder((o) => (o.key === key ? { key, msgs: mergeMessages(more, o.msgs), done: more.length < PAGE } : o));
+    // A short page was the last one: the button goes away. One that didn't
+    // load leaves it there to try again.
+    const page = olderPage(await api.loadOlderMessages(key, all[0].at, { byItself }), PAGE);
+    setBack((b) => ({ ...b, failed: page.failed }));
+    if (page.msgs.length || page.done) setOlder((o) => (o.key === key ? { key, msgs: mergeMessages(page.msgs, o.msgs), done: page.done } : o));
     setLoadingOlder(false);
-    requestAnimationFrame(() => setTop(el, el.scrollHeight - before));
-    return more;
+    // By itself it leaves the list where it is (settle, when the messages
+    // change): at the newest one, or at what you're reading.
+    if (!byItself && page.msgs.length) requestAnimationFrame(() => setTop(el, el.scrollHeight - before));
+    return page.msgs;
   };
 
   // The Lounge: #arcade's newest page can be all game cards, so older ones are
@@ -733,8 +727,22 @@ export default function ChatView({
   useEffect(() => {
     if (!fetchBack) return;
     setBack((b) => ({ ...b, pages: b.pages + 1 }));
-    loadOlder();
+    loadOlder({ byItself: true });
   }, [fetchBack]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The older pages' live copy. In the Lounge only once it has stopped going
+  // back: every page changes where it starts, and each start reads it all again.
+  const olderMsgs = older.key === conv.key ? older.msgs : NONE;
+  const liveAt = lounge ? loungeLiveAt(olderMsgs, talk) : (olderMsgs[0]?.at ?? null);
+  useEffect(() => {
+    if (liveAt == null) return undefined;
+    const key = conv.key;
+    const stop = api.subscribeSince(key, liveAt, (msgs) => setSince({ key, at: liveAt, msgs }));
+    return () => {
+      stop();
+      setSince(NOT_LIVE);
+    };
+  }, [api, conv.key, liveAt]);
 
   // Scroll to a message (loading older pages if needed) and flash it.
   const jumpTo = async (id, tries = 0) => {
@@ -1186,7 +1194,7 @@ export default function ChatView({
         <div className="msg-list" data-tour={v4 ? 'chat-bubbles' : undefined} ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
           {live.length >= PAGE && !older.done && !(talk === 'fetch' && !shownMessages.length) && (
-            <button className="btn ghost load-older" onClick={loadOlder} disabled={loadingOlder}>
+            <button className="btn ghost load-older" onClick={() => loadOlder()} disabled={loadingOlder}>
               {loadingOlder ? 'Loading…' : 'Load older messages'}
             </button>
           )}

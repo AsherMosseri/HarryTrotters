@@ -1511,9 +1511,13 @@ export const firebaseStore = {
     return onSnapshot(q, (snap) => cb(snap.docs.map(readDoc).reverse()), onError);
   },
 
+  // Offline this doesn't fail: it answers with what this phone has, maybe
+  // nothing. partial says so (chatPages.js), or an empty page looks like the
+  // start of the chat.
   async loadOlderMessages(conv, beforeAt, count) {
     const snap = await getDocs(query(convCol(conv), orderBy('at', 'desc'), startAfter(beforeAt), limit(count)));
-    return snap.docs.map(readDoc).reverse();
+    const rows = snap.docs.map(readDoc).reverse();
+    return snap.metadata.fromCache && rows.length < count ? Object.assign(rows, { partial: true }) : rows;
   },
 
   // Everything from `at` on, live: older pages on screen keep up with pins,

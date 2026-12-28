@@ -2354,11 +2354,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       removeSuperReaction: (channel, id, emoji) => store.removeSuperReaction(channel, id, emoji).catch(fail),
       subscribeSince: (channel, at, cb) => store.subscribeSince(channel, at, cb, quiet('chat')),
       subscribeMessage: (channel, id, cb) => store.subscribeMessage(channel, id, cb, quiet('chat')),
-      loadOlderMessages: (channel, beforeAt) =>
-        store.loadOlderMessages(channel, beforeAt, CHAT_PAGE).catch((e) => {
-          fail(e);
-          return [];
-        }),
+      // null: it didn't load (an empty page is the start of the chat). byItself:
+      // nobody tapped anything, so no message pops up (the Lounge says it).
+      loadOlderMessages: async (channel, beforeAt, { byItself = false } = {}) => {
+        try {
+          const rows = await store.loadOlderMessages(channel, beforeAt, CHAT_PAGE);
+          if (rows.partial && !rows.length) throw new Error('offline, and none on this device');
+          return rows;
+        } catch (e) {
+          console.warn('older messages', e);
+          if (!byItself) fail(e?.code === 'permission-denied' ? e : { message: 'Older messages didn’t load. Check your connection, then try again.' });
+          return null;
+        }
+      },
       updateRun: (r, patch) => store.updateRun(r.id, patch, actor).catch(fail),
       deleteRun: (r) => store.deleteRun(r.id).catch(fail),
       // Competition matches. Not awaited by the pit screen: offline, a write
