@@ -7509,11 +7509,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 
 /* Shift | Hours, beside Manage */
 .shell .s4-head { flex-wrap: nowrap; align-items: center; gap: 10px; }
-.s4 .s4-seg { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 300px; max-width: 340px; min-width: 0; }
-.s4 .s4-seg button { min-height: 40px; font-weight: 650; }
+.shell .s4 .s4-seg.seg-fit { flex: none; width: auto; margin: 0; }
+:root:root:root .s4 .s4-seg[role='tablist'] > button { min-height: 40px; padding: 0 17px; }
 .shell:not(.phone-shell) .s4-head { max-width: 760px; margin-bottom: 16px; }
-.phone-shell .s4-head .s4-seg { max-width: none; }
-.phone-shell .s4-head > .spacer { display: none; }
 .s4-body > .s4-tiles { margin-top: 0; }
 @media (max-width: 360px) {
   .s4 .s4-tile { padding: 9px 8px; }

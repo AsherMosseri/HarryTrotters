@@ -270,7 +270,7 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
           </button>
         )}
         <div className="d4-card">
-          <Field4 label="Name" id="ch-title">
+          <Field4 label="Channel" id="ch-title">
             <input id="ch-title" className="input" autoFocus={!isTouch} value={name} onChange={(e) => setName(e.target.value)} placeholder="like build-log or outreach" />
             {/* Only when it isn't what they typed. */}
             {slug && slug !== name && !taken && <span className="muted small">Shows as #{slug}</span>}

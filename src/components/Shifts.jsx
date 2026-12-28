@@ -1636,7 +1636,7 @@ function ShiftsFour(props) {
     <main className="content shifts s4">
       <div className="ms-header s4-head">
         <PageTitle>Shifts</PageTitle>
-        <div className="segmented s4-seg s4-top-seg" role="tablist" aria-label="Shifts">
+        <div className="segmented seg-fit s4-seg s4-top-seg" role="tablist" aria-label="Shifts">
           {[
             ['shift', 'Shift'],
             ['hours', 'Hours'],

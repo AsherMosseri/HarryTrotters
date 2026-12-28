@@ -73,8 +73,8 @@ export default function PartForm4({ part, tasks, onClose, onSave, onDelete, onOp
       className="pt4-form"
     >
       <div className="d4-card">
-        <Field4 label="Name" id="pt4-name">
-          <input id="pt4-name" className="input" autoFocus={isNew && !isTouch} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="312 RPM motor" />
+        <Field4 label="Part" id="pt4-part">
+          <input id="pt4-part" className="input" autoFocus={isNew && !isTouch} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="312 RPM motor" />
         </Field4>
         {!isNew && status}
         <Field4 label="Link" id="pt4-url">
