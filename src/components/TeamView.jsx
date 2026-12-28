@@ -685,7 +685,8 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
       onSave={async (form, mode, manager) => {
         const p = editing;
         // Status and team management change what someone can do, so they ask first.
-        const first = p.name.split(' ')[0];
+        // (Someone new has no name on their card yet, only in the form.)
+        const first = (p.name || form.name).split(' ')[0];
         const asks = [
           mode === 'inactive' && `${first} will be marked inactive.`,
           mode === 'active' && `${first} will be kept active.`,
