@@ -161,6 +161,10 @@ export const CHANGELOG = [
       'The Lounge goes back past the game cards to find messages, and says when it’s loading or didn’t load.',
       'In a dare, the dice stay on the table on small phones.',
       'In chat, tapping a reply takes you to the message even if it’s far back, and older messages that didn’t load can be tried again.',
+      'In Pet City, the Lab opens Shifts, the green house opens your own pet, and the big Arcade building opens the Arcade. Pet games has its own button.',
+      'Pets with photos show as drawn pets until the photo is ready, so nobody is only a shadow in Pet City.',
+      'Back to Pet City brings you back from a door to the same spot, and your pet keeps its place in full screen.',
+      'In Pet City, pets stay off the fountain, benches, and lamps, and tapping a door works even with your pet in front of it.',
     ],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
