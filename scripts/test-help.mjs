@@ -2,7 +2,7 @@
 // which, and that searching finds what a teammate would type. Also that
 // nothing in it names the owner's own tools. Run: node scripts/test-help.mjs
 import { GROUPS, TOPICS, topicsFor } from '../src/help/topics.js';
-import { searchTopics } from '../src/help/search.js';
+import { enoughTyped, searchTopics } from '../src/help/search.js';
 import { readFileSync } from 'node:fs';
 
 let failures = 0;
@@ -105,6 +105,9 @@ finds('pasword', 'password');
 eq(searchTopics(mine, 'zzqx'), [], 'nothing like it: nothing');
 eq(searchTopics(mine, 'approve new member').some((t) => manage.includes(t.id)), false, 'searching never shows a teammate the team management part');
 finds('approve new member', 'm-join', topicsFor({ pages: PAGES, isOn: () => true, manager: true, loansOn: true, labLogOn: true }));
+
+eq(['c', ' c ', '🤖', '((', ''].map(enoughTyped), [false, false, false, false, false], 'one letter or only symbols: still typing, so nothing says “No help for”');
+eq(['zz', 'pfp'].map(enoughTyped), [true, true], 'two letters are a search');
 
 // ---------- the Help window itself ----------
 const win = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8');

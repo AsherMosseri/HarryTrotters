@@ -30,6 +30,9 @@ details[open] > summary > .help-chev { transform: rotate(90deg); }
 .hp-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-style: normal; font-size: 12.5px; font-weight: 650; }
 .hp-chip .icon { color: var(--accent); }
 .help-none { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 2px; }
+/* What they typed can be one long word; the buttons go under each other when there's no room. */
+.help-none b { max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.help-none-btns { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
 .help-tour-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 14px 14px; }
 .help-tour-body p { margin: 0; }
 .help-chapters { display: flex; flex-wrap: wrap; gap: 8px; }

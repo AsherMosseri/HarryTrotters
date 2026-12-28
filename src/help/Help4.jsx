@@ -6,7 +6,7 @@ import { Icon } from '../components/shell/icons.jsx';
 import { TourPreview } from '../tour/TourPreviews.jsx';
 import { useEscape } from '../util.js';
 import { GROUPS, topicsFor } from './topics.js';
-import { searchTopics } from './search.js';
+import { enoughTyped, searchTopics } from './search.js';
 import '../tour/tour.css';
 import './help.css';
 
@@ -81,7 +81,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
   const { isOn, labLog } = controls;
   const topics = useMemo(() => topicsFor({ pages, isOn, manager: isManager, loansOn, labLogOn: labLog !== 'off' }), [pages, isOn, isManager, loansOn, labLog]);
   const found = useMemo(() => searchTopics(topics, q), [topics, q]);
-  const typed = q.trim();
+  const typed = found.length || enoughTyped(q) ? q.trim() : '';
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -111,7 +111,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
               <div className="help-none">
                 <b>No help for “{typed}”</b>
                 <span className="muted">Try another word{isOn('requests') ? `, or ask ${REQUESTS_TO.split(' ')[0]}` : ''}.</span>
-                <span className="row gap">
+                <span className="help-none-btns">
                   <button className="btn" onClick={() => setQ('')}>
                     See every topic
                   </button>

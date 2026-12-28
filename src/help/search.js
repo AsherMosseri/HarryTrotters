@@ -33,6 +33,10 @@ function match(typed, words, loose) {
   return loose && typed.length >= 5 && words.some((w) => near(typed, w)) ? 0.5 : 0;
 }
 
+// Enough typed to say there's no help for it? One letter (or only symbols) is
+// someone still typing: every topic stays up until then.
+export const enoughTyped = (q) => plain(q).length >= 2;
+
 // The topics that match, best first: the most of what was typed, then in the
 // title before the extra words before the text.
 export function searchTopics(topics, q) {

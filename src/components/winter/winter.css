@@ -220,6 +220,16 @@ html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { backgrou
 .lp-next { flex: 1; min-height: 48px; justify-content: center; font-size: 16px; }
 .lp-back { min-height: 48px; min-width: 48px; justify-content: center; }
 
+/* Large text on a small phone (320 px, text at 200%): words wrap and buttons
+   grow instead of running off the side. */
+.lp-gate .btn, .tour-welcome .btn { min-width: 0; white-space: normal; }
+.lp-gate .btn.lp-next, .lp-gate .btn.fo-later, .lp-gate .btn.lp-keep, .btn.tour-start { padding-top: 6px; padding-bottom: 6px; line-height: 1.25; }
+.lp-foot-main { min-width: 0; }
+.lp-gate h1, .tour-welcome h2, .lp-tile-label b, .lp-tile-label small { overflow-wrap: anywhere; }
+@media (max-width: 340px) {
+  .lp-gate h1, .tour-welcome h2, .lp-tile-label { hyphens: auto; -webkit-hyphens: auto; }
+}
+
 /* ---------- 4.0's first-open flow (FirstOpen.jsx): the same frame as Pick your look ---------- */
 .fo-step { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
 .fo-dots { display: inline-flex; gap: 4px; }
@@ -227,7 +237,7 @@ html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { backgrou
 .fo-dots i.done { background: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .fo-dots i.on { background: var(--accent); width: 18px; border-radius: 4px; }
 .lp-top.fo-top { flex-direction: column; gap: 8px; }
-.fo-icon { display: grid; place-items: center; width: 52px; height: 52px; margin-top: 6px; border-radius: 16px; color: var(--accent); background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, var(--surface))); }
+.fo-icon { flex: none; display: grid; place-items: center; width: 52px; height: 52px; margin-top: 6px; border-radius: 16px; color: var(--accent); background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, var(--surface))); }
 .fo-badge { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
 .fo-card h1 { margin: 2px 0 0; font-size: 26px; font-weight: 760; letter-spacing: -0.02em; line-height: 1.15; outline: none; }
 .fo-list { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

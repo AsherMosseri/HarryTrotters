@@ -93,7 +93,7 @@ import TourWelcome from '../tour/TourWelcome.jsx';
 import PageTip from '../tour/PageTip.jsx';
 import { chaptersOf, cleanTour, startSteps, tipsFor } from '../tour/chapters.js';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
-import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf, withAccount } from '../firstOpen.js';
+import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
 import { answeredWith, opened } from '../myLook.js';
@@ -2771,17 +2771,30 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // ("Allow location" asks the phone; LabCheck.jsx LocationAsk). Already
   // allowed (or blocked, so nothing would ask): it checks quietly.
   const [locAsk, setLocAsk] = useState(false);
-  const checkOrAsk = useCallback(async () => {
-    if ((await locationPermission()) === 'prompt') setLocAsk(true);
-    else runLabCheck();
-  }, [runLabCheck]);
+  // "Not now" is good for one shift, across opens too (firstOpen.js locQuiet).
+  const [locNotNow, setLocNotNow] = useLocalStorage(useMemo(() => myKey(LOC_LATER_KEY), [myKey]), null);
+  const locNotNowRef = useRef(locNotNow);
+  locNotNowRef.current = locNotNow;
+  const locSaidLater = () => {
+    setLocAsk(false);
+    setLocNotNow(locLater(myShiftId));
+  };
+  const checkOrAsk = useCallback(
+    async (tapped = false) => {
+      if ((await locationPermission()) !== 'prompt') return runLabCheck();
+      const later = locQuiet(locNotNowRef.current, liveMyShift.current?.id);
+      if (!tapped && later.quiet) return setLocNotNow(later.saved);
+      setLocAsk(true);
+    },
+    [runLabCheck, setLocNotNow],
+  );
   useEffect(() => {
     if (!locOn || !myShiftId || myLoc === undefined) return;
     // Tapped "Tap to check in": check now unless it already found you at the lab.
     if (wantLabCheck.current) {
       wantLabCheck.current = false;
       labAsked.current.add(myShiftId);
-      if (myLoc?.result !== 'here') checkOrAsk();
+      if (myLoc?.result !== 'here') checkOrAsk(true);
       return;
     }
     if (myLoc !== null || labAsked.current.has(myShiftId) || document.visibilityState !== 'visible') return;
@@ -5490,7 +5503,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     }}
                     onLater={() => {
                       finishStep('locate');
-                      setLocAsk(false);
+                      locSaidLater();
                     }}
                   />
                 )}
@@ -5762,7 +5775,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       setLocAsk(false);
                       runLabCheck();
                     }}
-                    onLater={() => setLocAsk(false)}
+                    onLater={locSaidLater}
                   />
                 )}
                 {hiddenCoinsOn && !tour && (

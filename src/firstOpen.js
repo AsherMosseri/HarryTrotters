@@ -92,3 +92,16 @@ export function flowOver({ flow, rec, due }) {
   const r = cleanRecord(rec);
   return !!flow && !!r.hello && !FLOW.some((id) => due[id]);
 }
+
+// "Not now" to the location question, here or on its own card (LabCheck.jsx),
+// means not again for that shift: the one that's on, or the next one when
+// none is. That's how long "Not now" on the card always lasted while the app
+// stayed open; it's kept on the device (under this person's key), so opening
+// the app again doesn't ask again. "Check in at the lab" still asks.
+export const LOC_LATER_KEY = 'location-later';
+export const locLater = (shiftId) => shiftId || 'next';
+// Is this shift the quiet one? saved: what to keep from now on.
+export function locQuiet(saved, shiftId) {
+  if (!saved || !shiftId || (saved !== 'next' && saved !== shiftId)) return { quiet: false, saved: saved || null };
+  return { quiet: true, saved: shiftId };
+}

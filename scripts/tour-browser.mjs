@@ -195,13 +195,16 @@ const stepFacts = (page) =>
     const iy = Math.min(6, r.height / 4);
     const xs = [r.left + ix, r.left + r.width / 2, r.right - ix];
     const ys = [r.top + iy, r.top + r.height / 2, r.bottom - iy];
+    // Something you can't tap (the snow scene: pointer-events none) is never
+    // what a point hits; what it's drawn on is.
+    const through = getComputedStyle(el).pointerEvents === 'none';
     let hidden = 0;
     const hiddenBy = [];
     for (const x of xs)
       for (const y of ys) {
         if (y > card.top - 1 && y < card.bottom + 1 && x > card.left - 1 && x < card.right + 1) continue; // counted below
         const hit = document.elementsFromPoint(x, y).find((e) => !e.closest('.tour'));
-        if (!hit || !(hit === el || el.contains(hit))) {
+        if (!hit || !(hit === el || el.contains(hit) || (through && hit === el.parentElement))) {
           hidden++;
           hiddenBy.push(`${Math.round(x)},${Math.round(y)}:${hit ? `${hit.tagName}.${String(hit.className).split(' ')[0]}` : 'nothing'}`);
         }
