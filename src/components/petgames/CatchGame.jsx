@@ -6,7 +6,7 @@ import { play, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Catch (3.6): your pet runs along the pit floor with a parts bin and
@@ -41,7 +41,9 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
   sound.current = soundOf(settings);
   useNoScroll(wrap);
 
+  const save = useSaveOnLeave(game, ended, onEnd);
   const fresh = useCallback(() => {
+    save(); // starting over keeps what this run had
     before.current = Math.max(before.current, game.current?.score || 0, best || 0);
     game.current = Ca.newCatch({ seed: newSeed(), mode });
     acc.current = 0;
@@ -51,7 +53,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
     pausedRef.current = false;
     setPaused(false);
     setHud({ score: 0, status: 'ready', hearts: HEARTS, wave: 0, combo: 0, gap: 0 });
-  }, [best, mode]);
+  }, [best, mode, save]);
   if (!game.current) game.current = Ca.newCatch({ seed: newSeed(), mode });
 
   useEffect(() => {
