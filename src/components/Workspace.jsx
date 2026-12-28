@@ -4353,7 +4353,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0: one tab row with words, Mine · Team · Board · Milestones, and a
   // search icon at its end that opens the search field (Filter is inside it).
   const tasksSeg = (
-    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}${view === 'milestones' ? ' at-top' : ''}`}>
+    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}`}>
       <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
         {tasksTabs({ milestones: sidebarOn.includes('milestones') }).map(([id, label]) => {
           const on = id === 'milestones' ? view === 'milestones' : view !== 'milestones' && tasksTab === id;
@@ -4791,7 +4791,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   </div>
                 )}
 
-                {(taskView || (view === 'milestones' && sidebarOn.includes('tasks'))) && four && tasksSeg}
+                {/* Milestones puts them under its own title, where Tasks has them; phones have the title in the top bar. */}
+                {(taskView || (view === 'milestones' && phone && sidebarOn.includes('tasks'))) && four && tasksSeg}
                 {taskView && four && fourSearch}
                 {taskView && !four && (
                   <div className={`toolbar${phone ? ' phone' : ''}`}>
@@ -4967,6 +4968,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   />
                 ) : view === 'milestones' ? (
                   <MilestonesView
+                    tabs={four && !phone && sidebarOn.includes('tasks') ? tasksSeg : null}
                     milestones={milestones}
                     competitions={competitions}
                     next={nextComp}

@@ -445,7 +445,7 @@ function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onA
 // suggestion (4.0, team management): a milestone suggested from the next
 // competition (shared/tasks.js suggestMilestone); onSuggest(steps) adds it
 // with the ticked steps as its tasks, onSkip sets it aside on this device.
-export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask, suggestion = null, onSuggest, onSkip }) {
+export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask, suggestion = null, onSuggest, onSkip, tabs = null }) {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(false);
   const today = todayISO();
@@ -509,7 +509,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
       <div className="ms-header">
         <div>
           <PageTitle>Milestones</PageTitle>
-          {four ? (
+          {four && tabs ? null : four ? (
             <CountLine next={next} left={left} today={compDay || today} onOpen={onCompetitions} canAdd={isManager} />
           ) : (
           <p className="muted ms-comp">
@@ -537,6 +537,12 @@ export default function MilestonesView({ milestones, competitions = [], next = n
           </button>
         )}
       </div>
+      {tabs && (
+        <>
+          {tabs}
+          <CountLine next={next} left={left} today={compDay || today} onOpen={onCompetitions} canAdd={isManager} />
+        </>
+      )}
 
       {suggestion && <SuggestCard key={suggestion.comp.id} s={suggestion} onAdd={onSuggest} onSkip={onSkip} />}
 
