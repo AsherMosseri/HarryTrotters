@@ -85,6 +85,8 @@ const subscribe = (f) => {
   return () => subs.delete(f);
 };
 // 'online' | 'offline' (the label's, after its wait)
+// Outside React (demoStore.js): told when any of this changes.
+export const onConnection = (f) => subscribe(f);
 export const useConnection = () => useSyncExternalStore(subscribe, () => status);
 // For the buttons of things that need the server (coins, games, buying): true
 // when they can't work right now, on the browser's own word, the same test

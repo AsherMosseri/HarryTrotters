@@ -1717,7 +1717,26 @@ h3.md-h { font-size: 16.5px; }
 .version-head:hover { background: var(--surface-2); }
 .version-num { flex: none; min-width: 52px; text-align: center; font-weight: 800; font-size: 13px; padding: 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .version-current { font-size: 13px; font-weight: 700; color: var(--st-done); }
-.version-chevron { color: var(--muted); }
+.version-log.grouped .version-num { min-width: 68px; }
+.version-mark { color: var(--muted); }
+.version-chevron { flex: none; color: var(--muted); transition: transform 0.15s; }
+.version-head[aria-expanded='true'] .version-chevron { transform: rotate(90deg); }
+/* The big version on top: its biggest changes, then the rest behind See all. */
+.version-top { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.version-top-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.version-top h3 { margin: 0; font-size: 20px; }
+.version-big { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.version-big li { display: flex; align-items: flex-start; gap: 12px; }
+.version-big li > span:last-child { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.4; }
+.version-big b { font-size: 15px; }
+.version-big-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 20px; background: var(--surface); border: 1px solid var(--border); }
+.version-top-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.version-top .version-items { padding: 0 0 0 20px; }
+.version-group { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.version-group > .version-head .version-num { background: var(--surface-2); color: var(--text); }
+.version-group-list { border-top: 1px solid var(--border); }
+.version-group-list > .version { border: 0; border-radius: 0; border-top: 1px solid var(--border); }
+.version-group-list > .version:first-child { border-top: 0; }
 .version-items { margin: 0; padding: 0 14px 12px 34px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; line-height: 1.45; }
 .dialog.whats-new { width: min(520px, calc(100vw - 32px)); padding-top: 20px; }
 .dialog.whats-new h2 { margin: 0; font-size: 21px; }

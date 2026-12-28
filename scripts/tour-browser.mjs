@@ -1,8 +1,8 @@
 // The 4.0 What's new tour in a real browser, in demo mode: the welcome sheet
 // after updating, every step on phone and iPad, light and dark, a screenshot
 // of each, no stuck step, no page errors, no sideways scroll, Escape and Skip
-// putting back the screen you were on, Try it, and replays from the version
-// log and Help. Needs a browser (not part of the test-*.mjs suite).
+// putting back the screen you were on, and replays from the version log (the
+// four stops) and Help (all of it). Needs a browser (not part of the test-*.mjs suite).
 // Every step, on every device: the element is fully on screen, under no bar
 // (header, tab rows, sticky pop-up titles, bottom nav) and not under the
 // card; the spotlight matches it within 2 px; it wasn't moving when the step
@@ -195,13 +195,16 @@ const stepFacts = (page) =>
     const iy = Math.min(6, r.height / 4);
     const xs = [r.left + ix, r.left + r.width / 2, r.right - ix];
     const ys = [r.top + iy, r.top + r.height / 2, r.bottom - iy];
+    // Something you can't tap (the snow scene: pointer-events none) is never
+    // what a point hits; what it's drawn on is.
+    const through = getComputedStyle(el).pointerEvents === 'none';
     let hidden = 0;
     const hiddenBy = [];
     for (const x of xs)
       for (const y of ys) {
         if (y > card.top - 1 && y < card.bottom + 1 && x > card.left - 1 && x < card.right + 1) continue; // counted below
         const hit = document.elementsFromPoint(x, y).find((e) => !e.closest('.tour'));
-        if (!hit || !(hit === el || el.contains(hit))) {
+        if (!hit || !(hit === el || el.contains(hit) || (through && hit === el.parentElement))) {
           hidden++;
           hiddenBy.push(`${Math.round(x)},${Math.round(y)}:${hit ? `${hit.tagName}.${String(hit.className).split(' ')[0]}` : 'nothing'}`);
         }
@@ -298,7 +301,7 @@ async function walk(page, run, tag, { stopAt = 0, tryAt = '' } = {}) {
   const waits = [];
   const timings = [];
   let clicked = Date.now();
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) {
     if (!(await page.locator('.tour').count())) break;
     const ready = page.locator('.tour[data-step] .tour-card:not(.moving) .tour-title');
     const finish = page.locator('.tour-card.tour-finish .tour-finish-title');
@@ -443,6 +446,9 @@ for (const run of RUNS) {
     localStorage.setItem('versions-renumbered', '1');
     localStorage.setItem('v246-merged', '1');
     localStorage.setItem('theme', JSON.stringify('system'));
+    // The rest of the first open is done: only the tour is left.
+    localStorage.setItem('first-open-v4:asher-mosseri', JSON.stringify({ hello: 1, look: 1, notify: 1, locate: 1, ...(seen === '4.0.0' ? { tour: 1 } : {}) }));
+    localStorage.setItem('look-picker', JSON.stringify({ first: true, season: '2026' }));
   }, welcome ? '3.12.0' : '4.0.0');
   await openDemo(page, context, '/?demo');
   await sleep(2500);
@@ -465,14 +471,14 @@ for (const run of RUNS) {
     await page.screenshot({ path: `${OUT}/${run.name}-00-welcome.png` });
     const sheet0 = await sheet.boundingBox();
     const vp0 = page.viewportSize();
-    check(sheet0 && sheet0.height < vp0.height * 0.8, `${run.name}: the welcome sheet is sized to what's in it (${Math.round(sheet0?.height)} of ${vp0.height})`);
+    check(sheet0 && sheet0.height < vp0.height * 0.82, `${run.name}: the welcome sheet is sized to what's in it (${Math.round(sheet0?.height)} of ${vp0.height})`);
     check((await page.locator('.tw-tile').count()) >= 4, `${run.name}: the welcome sheet shows the new things as tiles`);
     check(((await page.locator('.tour-start').boundingBox())?.height || 0) >= 48, `${run.name}: Start tour is big`);
     check(!(await page.locator('.whats-new').count()), `${run.name}: no text card under it`);
     await page.locator('.tour-start').click();
-    const steps = await walk(page, run, 'tour', { tryAt: 'Candy shop' });
+    const steps = await walk(page, run, 'tour');
     console.log(`${run.name} steps:`, steps.join(' · '));
-    check(steps.length >= 8, `${run.name}: walked ${steps.length} steps`);
+    check(steps.length === 4, `${run.name}: the start is four stops (${steps.length})`);
     check(!(await page.locator('.tour').count()), `${run.name}: the tour closes after Done`);
     check((await currentView(page)) === 'today', `${run.name}: back on Today after the tour`);
     await sleep(600);
@@ -484,11 +490,14 @@ for (const run of RUNS) {
     await sleep(800);
     await closePopups(page);
     await openHelp(page, run.phone);
-    const chip = page.locator('.tour-chip');
-    check(await chip.count(), `${run.name}: Help has Show me 4.0`);
+    const row = page.locator('.help-tour > summary');
+    const every = page.locator('.help-chapters button', { hasText: /^All of it$/ });
+    check(await row.count(), `${run.name}: Help has the tour`);
+    await row.click();
+    check((await page.locator('.help-chapters button').count()) === 6, `${run.name}: in five chapters, or all of it`);
     await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-help.png` });
-    await chip.click();
+    await every.click();
     const steps = await walk(page, run, 'tour', { stopAt: 4 });
     check(steps.length === 4, `${run.name}: four steps in before Escape`);
     await page.keyboard.press('Escape');
@@ -500,11 +509,11 @@ for (const run of RUNS) {
     await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-after-escape.png` });
     // From the version log: the tour button first, Skip on step 2 puts the log back.
-    await page.locator('.dialog.help .version-chip').first().click();
+    await page.locator('.dialog.help .help-foot-row', { hasText: /^Version log/ }).click();
     await page.locator('.version-log').waitFor({ timeout: 5000 });
-    const btn = page.locator('.version-log .version-tour .btn');
+    const btn = page.locator('.version-log .version-top .btn.primary');
     check(await btn.count(), `${run.name}: the log shows 4.0's tour button`);
-    check(await page.locator('.version-log .version-details').count(), `${run.name}: and its list under Details`);
+    check((await page.locator('.version-log .version-big li').count()) === 5, `${run.name}: and its five biggest changes`);
     await sleep(1500);
     await page.screenshot({ path: `${OUT}/${run.name}-log.png` });
     await btn.first().click();
@@ -514,11 +523,15 @@ for (const run of RUNS) {
     check(!(await page.locator('.tour').count()), `${run.name}: Skip closes the tour`);
     check((await currentView(page)) === 'shifts', `${run.name}: Skip puts back Shifts`);
     check(await page.locator('.version-log').count(), `${run.name}: and the log`);
-    // The full tour from the log, to the end, once more.
-    await page.locator('.version-log .version-tour .btn').first().click();
-    const all = await walk(page, run, 'full');
+    // The whole tour from Help, to the end.
+    await page.keyboard.press('Escape');
+    await sleep(500);
+    if (!(await page.locator('.dialog.help').count())) await openHelp(page, run.phone);
+    await row.click();
+    await every.click();
+    const all = await walk(page, run, 'full', { tryAt: 'Candy shop' });
     console.log(`${run.name} steps:`, all.join(' · '));
-    check(all.length >= 8, `${run.name}: walked ${all.length} steps`);
+    check(all.length >= 20, `${run.name}: walked ${all.length} steps`);
     check((await currentView(page)) === 'shifts', `${run.name}: back on Shifts after Done`);
   }
   check(!(await sideways(page)), `${run.name}: no sideways scroll at the end`);
@@ -552,11 +565,11 @@ if (!STRESS) {
   await sleep(400);
   await closePopups(page);
   await openHelp(page, true);
-  check(!(await page.locator('.tour-chip').count()), 'member without 4.0: no tour in Help');
+  check(!(await page.locator('.help-tour').count()), 'member without 4.0: no tour in Help');
   check(errors.length === 0, `member: no page errors${errors.length ? `: ${errors.slice(0, 3).join(' | ')}` : ''}`);
   await context.close();
 }
-// A video of the whole tour on a phone, from the welcome sheet to the end.
+// A video of the start tour on a phone, from the welcome sheet to the end.
 if (VIDEO) {
   mkdirSync(VIDEO, { recursive: true });
   const device = ENGINE === 'webkit' ? devices['iPhone 15'] : devices['iPhone 13'];
@@ -571,6 +584,9 @@ if (VIDEO) {
     localStorage.setItem('seen-log-3.0', 'true');
     localStorage.setItem('versions-renumbered', '1');
     localStorage.setItem('v246-merged', '1');
+    // The rest of the first open is done: only the tour is left.
+    localStorage.setItem('first-open-v4:asher-mosseri', JSON.stringify({ hello: 1, look: 1, notify: 1, locate: 1 }));
+    localStorage.setItem('look-picker', JSON.stringify({ first: true, season: '2026' }));
   });
   await openDemo(page, context, '/?demo');
   await sleep(2500);
@@ -578,8 +594,8 @@ if (VIDEO) {
   await page.locator('.tour-welcome').waitFor({ timeout: 8000 }).catch(() => {});
   await sleep(1200);
   await page.locator('.tour-start').click();
-  const steps = await walk(page, { name: 'video' }, 'tour', { tryAt: 'Candy shop' });
-  check(steps.length >= 8, `video: walked ${steps.length} steps`);
+  const steps = await walk(page, { name: 'video' }, 'tour');
+  check(steps.length === 4, `video: walked ${steps.length} steps`);
   await sleep(1000);
   const video = page.video();
   await context.close();

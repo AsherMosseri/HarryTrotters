@@ -200,6 +200,9 @@ eq(visibleLog(log, false).some((v) => v.version === '4.0.0'), false, 'no 4.0 wit
 eq(visibleLog(log, true)[0].version, '4.0.0', '4.0 first with it');
 eq(topVersion(log, false), pub, 'the newest without a gate');
 eq(topVersion(log, true), '4.0.0', 'the newest with it');
+eq(topVersion(visibleLog(log, true)), pub, 'left out, it’s the public one…');
+const { readFileSync: readSrc } = await import('node:fs');
+eq([...readSrc(new URL('../src/components/UpdateGate.jsx', import.meta.url), 'utf8').matchAll(/topVersion\((.*?)\)\)? [|]{2}/g)].map((m) => /, (four|getHas4\(\)?)$/.test(m[1])), [true, true], '…so Update now and Check for updates say who has 4.0');
 eq(newSince(log, pub, false), [], 'seen the newest public one: nothing new');
 eq(newSince(log, '3.15.0', false), [], 'saw 3.15 before it became 4.0: nothing new before launch');
 eq(newSince(log, '3.15.0', true).map((v) => v.version), ['4.0.0'], 'saw 3.15: 4.0 once it’s on');

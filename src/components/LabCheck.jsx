@@ -36,10 +36,10 @@ export async function locationPermission() {
 
 // The card's words, also used by the 4.0 first-open flow (FirstOpen.jsx).
 export const LOC_WORDS = {
-  title: 'Are you at the lab?',
-  body: 'Your shift checks you’re at the lab so it can count your hours.',
+  title: 'Allow your location',
+  body: 'So your shift can tell you’re at the lab and count your hours.',
   note: 'Your phone will ask to share your location. The app keeps only whether you were at the lab and how far away.',
-  check: 'Check my location',
+  check: 'Allow location',
   later: 'Not now',
 };
 

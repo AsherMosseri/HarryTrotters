@@ -17,7 +17,7 @@ export const GATES = [
   'checkin', // lab check-in
   'poll', // a poll everyone has to answer
   'lablog', // a missed lab log, or the catch-up list
-  'location', // "Check my location", only when your shift needs it
+  'location', // "Allow your location", only when your shift needs it
   'season', // a new coin season
   'whatsnew', // What's new, or the tour offer (the first-open flow's last step)
 ];

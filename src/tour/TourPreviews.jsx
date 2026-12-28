@@ -21,9 +21,6 @@ const PREVIEWS = {
         <span>Going to the lab today?</span>
         <i className="tw-p-btn">Yes, lunch</i>
       </div>
-      <div className="tw-p-line">
-        <b>Your tasks</b> · 3, next due Mon
-      </div>
     </>
   ),
   'lab-log': () => (
@@ -112,9 +109,9 @@ const PREVIEWS = {
   coins: () => (
     <div className="tw-p-center">
       <span className="tw-p-coin">
-        <i>J</i> 100
+        <i>J</i> 240
       </span>
-      <small className="tw-p-muted">Everyone starts here</small>
+      <small className="tw-p-muted">Always at the top</small>
     </div>
   ),
   pets: () => (
@@ -137,6 +134,51 @@ const PREVIEWS = {
         const piece = dark && (r === 0 ? 'a' : r === 3 ? 'b' : '');
         return <i key={i} className={`${dark ? 'd' : ''}${piece ? ` p${piece}` : ''}`} />;
       })}
+    </div>
+  ),
+  'chat-list': () => (
+    <>
+      <div className="tw-p-task">
+        <i className="tw-p-dot on" />
+        <span># build</span>
+        <em>2 new</em>
+      </div>
+      <div className="tw-p-task">
+        <i className="tw-p-dot on" />
+        <span>Leonard</span>
+        <em>1 new</em>
+      </div>
+      <div className="tw-p-task">
+        <i className="tw-p-dot" />
+        <span># general</span>
+      </div>
+    </>
+  ),
+  arcade: () => (
+    <div className="tw-p-center">
+      <span className="tw-p-emoji">🎰 ♟️ 🎲</span>
+      <small className="tw-p-muted">All the games, one page</small>
+    </div>
+  ),
+  'lablog-page': () => (
+    <>
+      <small className="tw-p-head">Today at the lab</small>
+      <div className="tw-p-line">
+        <b>Leonard</b> · Wired the arm
+      </div>
+      <div className="tw-p-line">
+        <b>Grace</b> · New intake
+      </div>
+      <div className="tw-p-row">
+        <i className="tw-p-chip">👏 3</i>
+        <i className="tw-p-chip">🔥 1</i>
+      </div>
+    </>
+  ),
+  'auto-shifts': () => (
+    <div className="tw-p-center">
+      <b className="tw-p-clock small">0:45</b>
+      <small className="tw-p-muted">Starts and ends by itself</small>
     </div>
   ),
   'match-timer': () => (

@@ -90,8 +90,14 @@ import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
 import Tour from '../tour/Tour.jsx';
 import TourWelcome from '../tour/TourWelcome.jsx';
+import PageTip from '../tour/PageTip.jsx';
+import { chaptersOf, cleanTour, startSteps, tipsFor } from '../tour/chapters.js';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
-import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf } from '../firstOpen.js';
+import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
+import { maySaveReads, usedHere } from '../seen.js';
+import { useSeen } from '../useSeen.js';
+import { answeredWith, opened } from '../myLook.js';
+import { useLookSync, useMyLook } from '../useMyLook.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
 import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import ArcadePage from './arcade/ArcadePage.jsx';
@@ -173,7 +179,7 @@ import { compDates, competitionList, countdownDay, daysUntil, nextCompetition } 
 import CompetitionsDialog from './Competitions.jsx';
 import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, statusPatch } from '../batteries.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
-import { inactiveSet, teamActivity } from '../../functions/shared/activity.js';
+import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
@@ -187,8 +193,8 @@ import { BattleAsk } from './PetBattle.jsx';
 import { XpPop } from './Pet.jsx';
 import { setUndoSink, undoable } from '../undo.js';
 import { useGateQueue } from '../gateQueue.js';
-import { WinterContext, readPickerRecord, useWinterState } from '../winter.js';
-import { LEVELS, LOOKS, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
+import { WinterContext, useWinterState } from '../winter.js';
+import { LEVELS, LOOKS, activeLook, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
@@ -792,9 +798,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   chatReadNow.current = chatRead;
   // The announcement banner's ✕ hides it at once and marks it read after its Undo.
   const [hiddenAnnouncement, setHiddenAnnouncement] = useState(null);
+  // Someone who may be brand new: their reads wait here until the account has
+  // answered (seen.js maySaveReads), then go up in one write.
+  const readsMayGo = useRef(false);
   const setChatRead = useCallback(
     (next) => {
       setLocalRead(next);
+      if (!readsMayGo.current) return;
       const have = cloudReadNow.current || {};
       const ahead = Object.fromEntries(Object.entries(next).filter(([k, v]) => typeof v === 'number' && !(have[k] >= v)));
       if (Object.keys(ahead).length) store.saveChatReads(actor.name, ahead).catch((e) => console.warn('chat reads', e));
@@ -804,8 +814,63 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [settings, setSettings] = useState({});
   const [cat, setCat] = useState(false);
   const [welcomed, setWelcomed] = useLocalStorage('welcome-seen-v1', false);
-  // "What's new" shows once per device after an update (not on a brand-new device).
+  // The newest "What's new" this person has seen (once per person after an update).
   const [seenVersion, setSeenVersion] = useLocalStorage(useMemo(() => myKey('seen-version'), [myKey]), null);
+  // 4.0's first-open flow (src/firstOpen.js), step by step.
+  const [firstRec, setFirstRec] = useLocalStorage(useMemo(() => myKey(FLOW_KEY), [myKey]), null);
+  // The look on this device: light or dark, the color theme, the season's
+  // look, the custom theme (the theme menu and the season's code are below),
+  // and this person's own record of what they picked (myLook.js).
+  const myLook = useMyLook({
+    myKey,
+    person: actor.name,
+    rename,
+    renames,
+    preview: !!actor.preview,
+    used: usedHere({ version: seenVersion, flow: firstRec }),
+    welcomed: !!welcomed,
+    previews: actor.name === REQUESTS_TO,
+  });
+  const { theme, setTheme, palette, setPalette, season: seasonChoice, setSeason: setSeasonChoice, custom: customTheme, setCustom: setCustomTheme } = myLook;
+  const [seasonSeen, setSeasonSeen] = useState(() => {
+    try {
+      return Number(localStorage.getItem(myKey('coin-season-seen')) || 0);
+    } catch {
+      return 0;
+    }
+  });
+  // Page tips seen (4.0, src/tour/chapters.js): { start, [page]: when }.
+  const [tipsSeen, setTipsSeen] = useLocalStorage(useMemo(() => myKey('page-tips'), [myKey]), {});
+  // All of that follows the account, not the device (seen.js): allSeen is what
+  // this person has seen anywhere, and `who` is 'new' (a brand new account:
+  // the welcome), 'known', or 'wait' (the account's copy isn't in: nothing
+  // that they may have seen already is shown).
+  const [newHere, setNewHere] = useLocalStorage(useMemo(() => myKey('new-here'), [myKey]), null);
+  const joinedAt = useMemo(() => joinedByName(people, [], rename).get(actor.name) || null, [people, rename, actor.name]);
+  const { who, all: allSeen, loaded: accountIn, saveNow } = useSeen({
+    store,
+    person: actor.name,
+    preview: !!actor.preview,
+    device: { version: seenVersion, welcomed: !!welcomed, flow: firstRec, look: myLook.rec, coin: seasonSeen, tips: tipsSeen },
+    peopleIn: people.length > 0,
+    joined: joinedAt,
+    newHere,
+    setNewHere,
+  });
+  // Switch user: what's waiting to be saved goes first (on a bad connection it
+  // doesn't hold them up; it's still on this device).
+  const switchUser = async () => {
+    await Promise.race([saveNow(), new Promise((r) => setTimeout(r, 2000))]);
+    return store.leave();
+  };
+  const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
+  const readsHeld = useRef(!readsOk);
+  useEffect(() => {
+    readsMayGo.current = readsOk;
+    if (!readsOk || !readsHeld.current || cloudRead === undefined) return;
+    readsHeld.current = false;
+    if (chatReadNow.current) setChatRead(chatReadNow.current); // the ones that waited
+  }, [readsOk, cloudRead, setChatRead]);
   // 3.0 is the big one: everyone sees its whole log the first time they're in the new app, even on a brand-new device.
   const [seenLog30, setSeenLog30] = useLocalStorage('seen-log-3.0', false);
   const [showLog, setShowLog] = useState(false);
@@ -891,11 +956,24 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const top = myLog[0]?.version || VERSION;
   const first30 = top.startsWith('3.0') && !seenLog30;
   // Seen, but never past the newest version this person can see (versionGate.js).
-  const seen = seenFor(seenVersion, top);
+  const seen = seenFor(allSeen.version || null, top);
+  // Nothing is "new" to a brand new account, or to someone whose last version
+  // nobody knows (4.0 still gets them its first-open flow, below).
   useEffect(() => {
-    if (!welcomed && isNewer(top, seenVersion)) setSeenVersion(top);
-  }, [welcomed, seenVersion, setSeenVersion, top]);
-  const whatsNew = !welcomed
+    if ((who === 'new' || (who === 'known' && !four && !seen)) && isNewer(top, seenVersion)) setSeenVersion(top);
+  }, [who, four, seen, seenVersion, setSeenVersion, top]);
+  // What the account knows, kept on this device too: the next open here shows
+  // nothing twice, even offline.
+  useEffect(() => {
+    if (who !== 'known') return;
+    if (!welcomed) setWelcomed(true);
+    if (allSeen.version && isNewer(allSeen.version, seenVersion)) setSeenVersion(allSeen.version);
+    if (Object.entries(allSeen.tips || {}).some(([id, at]) => !(tipsSeen[id] >= at))) setTipsSeen(allSeen.tips);
+  }, [who, welcomed, setWelcomed, allSeen, seenVersion, setSeenVersion, tipsSeen, setTipsSeen]);
+  // A look changed here is their newest pick; a device nobody has used yet
+  // starts with the one on the account (useMyLook.js).
+  const lookSettling = useLookSync(myLook, { who, best: allSeen.look, four, themesOn: controls.isOn('themes') });
+  const whatsNew = who !== 'known'
     ? null
     : first30
       ? myLog.filter((v) => v.version === '3.0' || v.version === top)
@@ -944,6 +1022,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const shownViews = allViews.filter(([id]) => controls.tabOn(id));
   const byRank = (list) => [...list].sort((a, b) => rank(a[0]) - rank(b[0]));
   const views = byRank(shownViews.length ? shownViews : allViews);
+  // The pages Help talks about (Board and Table are both Tasks).
+  const helpPages = views.map(([id]) => (id === 'board' || id === 'table' ? 'tasks' : id));
   const [editTabs, setEditTabs] = useState(false);
   const [meMenu, setMeMenu] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -994,7 +1074,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     tabsRef.current?.querySelector('.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [view]);
   const [filters, setFilters] = useLocalStorage('filters', EMPTY_FILTERS);
-  const [theme, setTheme] = useLocalStorage('theme', 'system');
   const [openId, setOpenId] = useState(null);
   // The lab log picks the tasks you opened, moved or commented on today
   // (labLog.js): noted once per task per day, on this device and in the database.
@@ -1289,24 +1368,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     else document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
   // App color theme (per device), on top of light/dark.
-  const [palette, setPalette] = useLocalStorage('palette', '');
   const [themeMenu, setThemeMenu] = useState(false);
   // Winter (4.0, src/winter.js): this season's look on this device, if any.
   // In the season the team navy gets Winter by default; a holiday look is
   // only ever someone's own pick. Out of season it's all off by itself.
-  const [seasonChoice, setSeasonChoice] = useLocalStorage('season-look', null);
   const winter = useWinterState({ four, themesOn: controls.isOn('themes'), palette, choice: seasonChoice });
   useNewYearMidnight(four && winter.season);
-  // Pick your look (4.0): answered on this device (pickerDone), and how
-  // everything was when it opened ("Keep my current look" puts it back).
-  const [pickerRecord, setPickerRecord] = useLocalStorage('look-picker', null);
-  const pickSnap = useRef(null);
   const sysDark = useMedia('(prefers-color-scheme: dark)');
   const darkNow = theme === 'dark' || (theme === 'system' && sysDark);
   // What screens read (useWinter): the season's answer plus light or dark now (for snow's color).
   const winterShown = useMemo(() => ({ ...winter, dark: darkNow }), [winter, darkNow]);
   // Custom theme (🎨) and "match my profile" (🪞): colors, background, floating things.
-  const [customTheme, setCustomTheme] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
   const [studio, setStudio] = useState(false);
   const shownPalette = winter.on ? winter.look : palette;
   useEffect(() => {
@@ -2702,20 +2774,33 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   }, [store, actor, fail]);
   // The phone's own location prompt never shows by itself when the app opens:
   // until this app may read the location, a card says what it's for first
-  // ("Check my location" asks the phone; LabCheck.jsx LocationAsk). Already
+  // ("Allow location" asks the phone; LabCheck.jsx LocationAsk). Already
   // allowed (or blocked, so nothing would ask): it checks quietly.
   const [locAsk, setLocAsk] = useState(false);
-  const checkOrAsk = useCallback(async () => {
-    if ((await locationPermission()) === 'prompt') setLocAsk(true);
-    else runLabCheck();
-  }, [runLabCheck]);
+  // "Not now" is good for one shift, across opens too (firstOpen.js locQuiet).
+  const [locNotNow, setLocNotNow] = useLocalStorage(useMemo(() => myKey(LOC_LATER_KEY), [myKey]), null);
+  const locNotNowRef = useRef(locNotNow);
+  locNotNowRef.current = locNotNow;
+  const locSaidLater = () => {
+    setLocAsk(false);
+    setLocNotNow(locLater(myShiftId));
+  };
+  const checkOrAsk = useCallback(
+    async (tapped = false) => {
+      if ((await locationPermission()) !== 'prompt') return runLabCheck();
+      const later = locQuiet(locNotNowRef.current, liveMyShift.current?.id);
+      if (!tapped && later.quiet) return setLocNotNow(later.saved);
+      setLocAsk(true);
+    },
+    [runLabCheck, setLocNotNow],
+  );
   useEffect(() => {
     if (!locOn || !myShiftId || myLoc === undefined) return;
     // Tapped "Tap to check in": check now unless it already found you at the lab.
     if (wantLabCheck.current) {
       wantLabCheck.current = false;
       labAsked.current.add(myShiftId);
-      if (myLoc?.result !== 'here') checkOrAsk();
+      if (myLoc?.result !== 'here') checkOrAsk(true);
       return;
     }
     if (myLoc !== null || labAsked.current.has(myShiftId) || document.visibilityState !== 'visible') return;
@@ -3204,7 +3289,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const lookName = (look, pal) =>
     look ? LOOKS.find((l) => l.id === look)?.label : pal === 'profile' ? 'My profile' : pal === 'custom' ? 'Custom' : PALETTES.find((p) => p.id === pal)?.label || 'Team navy';
   const switchLook = (next) => {
-    const before = { palette, choice: seasonChoice };
+    const before = { palette, season: seasonChoice };
+    const from = allSeen.look;
     const was = lookName(winter.look, palette);
     const nextLook = next.choice ? (LOOKS.some((l) => l.id === next.choice.look) ? next.choice.look : null) : winter.look;
     const now = lookName(nextLook, next.palette ?? palette);
@@ -3213,10 +3299,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (four && now !== was)
       undoable({
         text: `Switched to ${now}`,
-        undo: () => {
-          setPalette(before.palette);
-          setSeasonChoice(before.choice);
-        },
+        undo: () => myLook.undo(before, from, allSeen.look),
       });
   };
   const themeMenuProps = {
@@ -3411,15 +3494,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [seasons, setSeasons] = useState([]);
   useEffect(() => (store.subscribeSeasons ? store.subscribeSeasons(setSeasons) : undefined), [store]);
   const coinCfg = useMemo(() => coinSettings(settings.coins, coinSeason), [settings.coins, coinSeason]);
-  // The one-time "New coin season" card, once per season per device.
-  const [seasonSeen, setSeasonSeen] = useState(() => {
-    try {
-      return Number(localStorage.getItem(myKey('coin-season-seen')) || 0);
-    } catch {
-      return 0;
-    }
-  });
-  const showSeasonCard = !!coinCfg.season && coinCfg.season.n > seasonSeen && Date.now() - coinCfg.season.from < 21 * 86400000;
+  // The one-time "New coin season" card, once per season per person (not
+  // before the account says it wasn't closed on another device).
+  const showSeasonCard = !!coinCfg.season && who !== 'wait' && coinCfg.season.n > (allSeen.coin || 0) && Date.now() - coinCfg.season.from < 21 * 86400000;
   const closeSeasonCard = () => {
     const n = coinCfg.season?.n || 0;
     setSeasonSeen(n);
@@ -3884,13 +3961,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
   // 'winter' (4.0's winter steps): only in season, with themes on.
   const tourOn = (f) => (f === 'winter' ? four && winter.season && controls.isOn('themes') : controls.isOn(f));
-  const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: tourOn, canView: tourCan }) : []);
+  const stepsFor = (entry) => (entry?.tour ? cleanTour(entry, tourSteps(entry.tour, { four, gate: entry.gate, isOn: tourOn, canView: tourCan })) : []);
   const [tour, setTour] = useState(null); // { version, steps, n, at }
   const tourBack = useRef(null);
-  // at: the step to start on (a picture on the welcome sheet).
-  const startTour = (version, from = '', at = 0) => {
+  // at: the step to start on (a picture on the welcome sheet). part: '' the
+  // short start (4.0's four stops; another version's whole tour), 'all', or a
+  // chapter by page; the last two are only in Help.
+  const startTour = (version, from = '', at = 0, part = '') => {
     const entry = myLog.find((v) => v.version === version);
-    const steps = stepsFor(entry);
+    const every = stepsFor(entry);
+    const chapter = part && part !== 'all' ? chaptersOf(every).find((c) => c.id === part) : null;
+    const steps = chapter ? chapter.steps : part === 'all' ? chaptersOf(every).flatMap((c) => c.steps) : startSteps(entry, every);
     if (!steps.length) return setToast({ text: 'Nothing new to show on this device right now.' });
     let shelf = null;
     try {
@@ -3903,7 +3984,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setShowLog(false);
     setPhoneSheet(null);
     setMeMenu(false);
-    setTour({ version, steps, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
+    setTour({ version, steps, part, fresh: from === 'fresh', chapter: chapter?.label || '', short: !part && steps.length < every.length, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
   };
   // The tour puts the screen back while its finish card (or fade) is still
   // up, so the screen they were on is there when the dim lifts; ending it
@@ -3937,22 +4018,30 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // the text card (versions without one keep the card).
   const tourOffer = whatsNew ? tourVersion(whatsNew) : null;
   const offerSteps = tourOffer ? stepsFor(tourOffer).length : 0;
-  // Help's "Show me what's new": the newest tour you can see.
+  // Help's tour: the newest one you can see, whole or a chapter at a time.
   const helpTourOf = latestTour(myLog);
   const helpTour =
     helpTourOf && stepsFor(helpTourOf).length
       ? {
-          label: isDemo ? `Show me ${shortVersion(helpTourOf.version)}` : 'Show me what’s new',
-          run: () => startTour(helpTourOf.version, 'help'),
+          stops: stepsFor(helpTourOf).length,
+          chapters: chaptersOf(stepsFor(helpTourOf)).map((c) => ({ id: c.id, label: c.label, stops: c.steps.length })),
+          run: (part = 'all') => startTour(helpTourOf.version, 'help', 0, part),
+          // The page tips, from the start again.
+          tips: () => {
+            setTipsSeen((t) => ({ ...t, start: Date.now() }));
+            setToast({ text: 'Each page shows its tip again the next time you open it.' });
+          },
         }
       : null;
   // 4.0's first-open flow (src/firstOpen.js): Welcome or "4.0 is here", Pick
   // your look, notifications, the lab location check, then the tour, as one
-  // flow with "Step 2 of 5" on each card. Once per person on this device.
-  const [firstRec, setFirstRec] = useLocalStorage(useMemo(() => myKey(FLOW_KEY), [myKey]), null);
-  const lookDue = pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: pickerRecord });
-  const upgrading = welcomed && isNewer('4.0.0', seen);
-  const flow = inFlow({ four, preview: !!actor.preview, rec: firstRec, newHere: !welcomed, upgrading });
+  // flow with "Step 2 of 5" on each card. Once per person: what was answered
+  // on another device counts here too (seen.js), all but the phone's own questions.
+  const brandNew = who === 'new';
+  const flowRec = useMemo(() => withAccount(firstRec, allSeen.flow), [firstRec, allSeen.flow]);
+  const lookDue = who !== 'wait' && !lookSettling && pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: allSeen.look });
+  const upgrading = who === 'known' && isNewer('4.0.0', seen);
+  const flow = inFlow({ four, preview: !!actor.preview, held: who === 'wait', rec: flowRec, newHere: brandNew, upgrading });
   // Whether the phone has been asked for its location yet (only asked about
   // when the lab location check is on; asking it here never shows a prompt).
   const [locPerm, setLocPerm] = useState(undefined);
@@ -3966,37 +4055,71 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   }, [locOn, flow]);
   // The tour at the end: what's new for someone upgrading, the newest tour for someone new.
   const flowTour = offerSteps > 0 ? tourOffer : helpTourOf && stepsFor(helpTourOf).length ? helpTourOf : null;
-  const due = flowDue({ flow, rec: firstRec, newHere: !welcomed, upgrading, lookDue, push: pushStatus, locOn, locPerm, offer: !!flowTour });
+  const due = flowDue({ flow, rec: flowRec, newHere: brandNew, upgrading, lookDue, push: pushStatus, locOn, locPerm, offer: !!flowTour });
+  // Controls say whether this person has 4.0: until they're in, What's new
+  // could be the wrong one, and it flashed up before 4.0's first step.
+  const switchesIn = controlsIn || loadWaitOver;
   const ready = flowReady({ flow, settingsIn: settingsIn || loadWaitOver, locOn, locPerm });
   const flowShown = useRef(new Set());
   const plan = flowPlan(due, flowShown.current);
-  const finishStep = (id) => setFirstRec((r) => markDone(r, id));
+  const finishStep = (id) => {
+    // The page tips begin once the first open is over (not for someone who
+    // finished it before there were any).
+    if (id === 'tour' && !allSeen.flow?.tour && !allSeen.tips?.start) setTipsSeen((t) => ({ ...t, start: Date.now() }));
+    setFirstRec((r) => markDone(withAccount(r, allSeen.flow), id));
+  };
   useEffect(() => {
-    if (ready && flowOver({ flow, rec: firstRec, due })) setFirstRec((r) => markDone(r, 'tour'));
+    if (ready && flowOver({ flow, rec: flowRec, due })) finishStep('tour');
   });
   // One pop-up at a time (gateQueue.js has the order). Each keeps its own
   // conditions; the queue only decides which one is up.
   const { gate, gated } = useGateQueue({
     reset: !!resetRequest,
     opened: !!labLog || (four && catchOpen),
-    welcome: !welcomed && ready && (controlsIn || loadWaitOver),
-    hello: due.hello && welcomed && ready,
-    look: lookDue,
+    welcome: brandNew && ready && switchesIn,
+    hello: due.hello && !brandNew && ready,
+    // Waits like step 1 does, or it flashed up first (and took the look as it was before yours was in).
+    look: lookDue && ready,
     notify: due.notify && ready,
     locate: due.locate && ready,
     checkin: !!pendingCheckin,
     poll: !!pendingPoll,
     lablog: !!owedDay || (four && catchUpMust.length > 0),
     location: locAsk && locOn && !!myShiftId,
-    // The coin season card waits until the first-open flow is over (the tour's first stop is the new season).
-    season: showSeasonCard && !tour && controls.isOn('coins') && !flow,
-    whatsnew: (whatsNew?.length > 0 || (due.tour && ready)) && !showLog && !tour,
+    // The coin season card waits until the first-open flow is over.
+    season: showSeasonCard && !tour && controls.isOn('coins') && !flow && switchesIn,
+    whatsnew: (whatsNew?.length > 0 || due.tour) && ready && switchesIn && !showLog && !tour,
+  });
+  // Pick your look: how everything was when it opened ("Keep my current look"
+  // puts it back, and it's what "Current" means). Kept on this device until
+  // it's answered, so closing the app in the middle loses nothing (myLook.js).
+  const before = myLook.rec?.before || null;
+  const lookBefore = useMemo(() => {
+    const look = before ? { ...myLook.look, palette: before.palette, season: before.season, theme: before.theme } : myLook.look;
+    return { look, winter: activeLook({ four, themesOn: controls.isOn('themes'), day: winter.day, palette: look.palette, choice: look.season }) };
+  }, [before, myLook.look, four, controls, winter.day]);
+  useEffect(() => {
+    if (actor.preview) return;
+    if (gate === 'look' && !before) myLook.setRec((r) => (r?.before ? r : opened(r, myLook.look)));
+    // Answered on another device while it was open here.
+    else if (before && !lookDue) {
+      myLook.show(lookBefore.look);
+      myLook.setRec(({ before: _b, ...r }) => r);
+    }
   });
   // Which flow step is up, and "Step 2 of 5" for it (only while in the flow).
   const flowId = !flow ? null : { welcome: 'hello', hello: 'hello', look: 'look', notify: 'notify', locate: 'locate', whatsnew: due.tour ? 'tour' : null }[gate] || null;
   if (flowId) flowShown.current.add(flowId);
   const flowStep = flowId ? stepOf(flowPlan(due, flowShown.current), flowId) : null;
   adsQuiet.current = gated;
+  // One small tip the first time you open a page (tour/chapters.js). Not on
+  // the page a pop-up or the tour just left you on: the next time you're there.
+  const tipBusy = !!gate || !!tour || flow || who !== 'known' || !!actor.preview || !four;
+  const tipHold = useRef('');
+  const tipAt = `${page}|${view === 'chat' && phone && chatHome ? 'list' : ''}`;
+  if (gate || tour || flow) tipHold.current = tipAt;
+  else if (tipHold.current && tipHold.current !== tipAt) tipHold.current = '';
+  const tipSteps = !tipBusy && !tipHold.current && helpTourOf?.version === '4.0.0' ? tipsFor(page, stepsFor(helpTourOf), allSeen.tips) : [];
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -4390,7 +4513,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               title: 'Switch user?',
               body: 'You’ll sign in again with a name and password.',
               okLabel: 'Switch user',
-            })) && store.leave()
+            })) && switchUser()
           }
         >
           Switch user
@@ -4462,7 +4585,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             title: 'Switch user?',
             body: 'You’ll sign in again with a name and password.',
             okLabel: 'Switch user',
-          })) && store.leave()
+          })) && switchUser()
         }
       >
         Switch user
@@ -5358,6 +5481,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     onClose={() => {
                       if (flow) finishStep('hello');
                       setWelcomed(true);
+                      setNewHere('seen');
                     }}
                   />
                 )}
@@ -5386,25 +5510,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     }}
                     onLater={() => {
                       finishStep('locate');
-                      setLocAsk(false);
+                      locSaidLater();
                     }}
                   />
                 )}
                 {gate === 'look' &&
                   (() => {
-                    // How it was when the picker opened, for "Keep my current look".
-                    if (!pickSnap.current) pickSnap.current = { palette, choice: seasonChoice, theme, look: winter.look, level: winter.level };
-                    const snap = pickSnap.current;
-                    const finish = () => {
-                      pickSnap.current = null;
-                      setPickerRecord(pickerDone(winter.day));
-                    };
+                    const { look: was, winter: wasOn } = lookBefore;
+                    const finish = (look, picked) => myLook.setRec((r) => answeredWith(r, { look, done: pickerDone(winter.day), alone: myLook.alone, picked, best: allSeen.look }));
                     return (
                       <LookPicker
                         day={winter.day}
                         moving={winter.moving}
-                        current={{ look: snap.look, palette: snap.palette, level: snap.level, theme: snap.theme }}
-                        extra={snap.palette === 'custom' ? { label: 'Custom', t: { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 } } : snap.palette === 'profile' ? { label: 'My profile', t: { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 } } : null}
+                        current={{ look: wasOn?.look || null, palette: was.palette, level: wasOn?.level || null, theme: was.theme }}
+                        extra={was.palette === 'custom' ? { label: 'Custom', t: { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 } } : was.palette === 'profile' ? { label: 'My profile', t: { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 } } : null}
                         apply={({ look, palette: pal, level, theme: th }) => {
                           if (look) setSeasonChoice(lookChoice(look, level, winter.day));
                           else {
@@ -5414,12 +5533,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           setTheme(th);
                         }}
                         flow={flowStep}
-                        onDone={finish}
+                        onDone={(picked) => finish(myLook.look, picked)}
                         onKeep={() => {
-                          setPalette(snap.palette);
-                          setSeasonChoice(snap.choice);
-                          setTheme(snap.theme);
-                          finish();
+                          myLook.show(was);
+                          finish(was, null);
                         }}
                       />
                     );
@@ -5428,6 +5545,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   <HelpDialog
                     isManager={actor.admin}
                     showRobot={showRobot}
+                    pages={helpPages}
+                    loansOn={loans.cfg.on || controls.exempt}
                     onClose={() => {
                       setShowHelp(false);
                       goBack('help');
@@ -5448,14 +5567,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {gate === 'whatsnew' && (offerSteps > 0 || (!whatsNew?.length && flowTour)) && (
                   <TourWelcome
                     version={offerSteps > 0 ? tourOffer : flowTour}
-                    stops={stepsFor(offerSteps > 0 ? tourOffer : flowTour).length}
-                    steps={stepsFor(offerSteps > 0 ? tourOffer : flowTour)}
+                    stops={startSteps(offerSteps > 0 ? tourOffer : flowTour, stepsFor(offerSteps > 0 ? tourOffer : flowTour)).length}
+                    steps={startSteps(offerSteps > 0 ? tourOffer : flowTour, stepsFor(offerSteps > 0 ? tourOffer : flowTour))}
                     flow={flowStep}
                     title={flowStep ? (upgrading ? 'See what’s new' : 'Take a quick tour') : ''}
+                    fresh={!!flowStep && !upgrading}
                     onStart={(at = 0) => {
                       seenNew();
                       if (flow) finishStep('tour');
-                      startTour((offerSteps > 0 ? tourOffer : flowTour).version, 'welcome', at);
+                      startTour((offerSteps > 0 ? tourOffer : flowTour).version, flowStep && !upgrading ? 'fresh' : 'welcome', at);
                     }}
                     onLater={() => {
                       seenNew();
@@ -5662,7 +5782,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       setLocAsk(false);
                       runLabCheck();
                     }}
-                    onLater={() => setLocAsk(false)}
+                    onLater={locSaidLater}
                   />
                 )}
                 {hiddenCoinsOn && !tour && (
@@ -5949,6 +6069,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               />
             </Suspense>
           )}
+          {tipSteps.length > 0 && <PageTip key={tipAt} steps={tipSteps} onSeen={() => setTipsSeen((t) => ({ ...t, [page]: Date.now() }))} />}
           {tour && (
             <Tour
               key={tour.n}
@@ -5959,8 +6080,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onRestore={restoreTour}
               onEnd={endTour}
               phone={phone}
-              label={`What’s new in ${shortVersion(tour.version)}`}
-              finishTitle={`That’s ${shortVersion(tour.version)}!`}
+              label={tour.chapter ? `The tour: ${tour.chapter}` : `What’s new in ${shortVersion(tour.version)}`}
+              finishTitle={tour.fresh ? 'That’s it!' : tour.chapter ? `That’s ${tour.chapter}!` : `That’s ${shortVersion(tour.version)}!`}
+              finishText={!tour.short ? undefined : allSeen.tips?.start ? 'Other pages have one small tip the first time you open them. The full tour is in Help.' : 'The full tour, page by page, is in Help.'}
             />
           )}
           {gate === 'season' && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}

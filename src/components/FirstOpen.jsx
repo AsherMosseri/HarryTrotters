@@ -12,7 +12,7 @@ import { isTouch, useEscape } from '../util.js';
 
 // "Step 2 of 5", with a dot per step.
 export function FlowStep({ step }) {
-  if (!step) return null;
+  if (!step || step.of < 2) return null;
   return (
     <span className="fo-step" aria-label={step.text}>
       <span className="fo-dots" aria-hidden="true">
@@ -69,7 +69,7 @@ export function FlowCard({ step, icon, title, sub, children, primary, secondary,
 const NEXT_LINES = {
   look: ['sparkle', 'Pick your look'],
   notify: ['bell', 'Notifications, if you want them'],
-  locate: ['pin', 'The lab location check'],
+  locate: ['pin', 'Your location, for lab hours'],
   tour: ['flag', 'A short tour of what’s new'],
 };
 

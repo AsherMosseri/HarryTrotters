@@ -4,6 +4,7 @@
 // without 4.0. With the queue (gateQueue.js): one card at a time, in order,
 // and a check-in, poll or lab log still where it always was.
 // Run: node scripts/test-first-open.mjs
+import { readFileSync } from 'node:fs';
 import * as F from '../src/firstOpen.js';
 import { GATES, firstGate } from '../src/gateQueue.js';
 
@@ -104,6 +105,20 @@ eq(['checkin', 'poll', 'lablog', 'location', 'season'].every((g) => GATES.indexO
 eq(firstGate({ checkin: true, notify: true }), 'notify', 'one at a time: the flow’s card, then the check-in');
 eq(firstGate({ checkin: true, whatsnew: true }), 'checkin', 'a check-in before the tour, where it always was');
 eq(firstGate({ hello: true, welcome: true }), 'welcome', 'never both Welcome and 4.0 is here');
+
+// "Not now" to the location question: not again for that shift, or for the
+// next one when none was on.
+eq(F.locQuiet(null, 's1').quiet, false, 'never said Not now: asked');
+eq(F.locQuiet(F.locLater('s1'), 's1'), { quiet: true, saved: 's1' }, 'said it during this shift: not again, after opening the app again too');
+eq(F.locQuiet(F.locLater('s1'), 's2').quiet, false, 'the next shift: asked');
+eq(F.locQuiet(F.locLater(''), 's1'), { quiet: true, saved: 's1' }, 'said it in the first open, with no shift on: the first shift after isn’t asked');
+eq(F.locQuiet(F.locQuiet(F.locLater(''), 's1').saved, 's2').quiet, false, '…and the one after that is');
+eq(F.locQuiet(F.locLater(''), ''), { quiet: false, saved: 'next' }, 'no shift: nothing is used up');
+
+// Pick your look waits until the flow is ready too: it used to flash up before
+// step 1, while the location question was still being worked out.
+const ws = readFileSync(new URL('../src/components/Workspace.jsx', import.meta.url), 'utf8');
+eq(/^\s*look: lookDue && ready,$/m.test(ws), true, 'the look step never comes before step 1');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -55,7 +55,7 @@ export async function checkForUpdate() {
   const live = await fetchLive();
   if (!live?.version) return { status: 'offline' };
   // The newest version this person can see (a 4.0 entry only once it's on for them).
-  const release = topVersion(visibleLog(mergeLog(live.changelog, live.gated), getHas4())) || live.release;
+  const release = topVersion(mergeLog(live.changelog, live.gated), getHas4()) || live.release;
   if (live.version === __BUILD_ID__ || sameRelease(live)) return { status: 'latest', release };
   window.dispatchEvent(new CustomEvent('update-found', { detail: live }));
   return { status: 'new', release };
@@ -75,7 +75,7 @@ export default function UpdateGate({ children }) {
   // 4.0 for whoever is signed in (src/versionGate.js): its entry shows only then.
   const four = useSyncExternalStore(subscribeHas4, getHas4);
   const log = info ? visibleLog(mergeLog(info.changelog, info.gated), four) : null;
-  const release = (log && topVersion(log)) || info?.release;
+  const release = (log && topVersion(log, four)) || info?.release;
 
   useEffect(() => {
     // Tidy the ?v= cache-buster out of the address bar after an update.

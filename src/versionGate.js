@@ -3,28 +3,17 @@
 // has4: the owner, or everyone once he launches it): in the Update now
 // prompt, the What's new card, the version log and Help's version chip.
 // Without 4.0 the newest version you see is the newest one without a gate,
-// so nothing says 4.0 until it's on for you. Plain JS (no imports) so the
-// tests and vite.config.js can use it.
+// so nothing says 4.0 until it's on for you. Plain JS so the tests and
+// vite.config.js can use it.
+import { cmpVersion } from '../functions/shared/seen.js';
+
+export { cmpVersion };
 
 export const gatedOut = (v, four) => !!v?.gate && !(v.gate === 'v4' && four);
 // The log without what isn't on for you (newest first, like the log itself).
 export const visibleLog = (log = [], four = false) => log.filter((v) => !gatedOut(v, four));
 // The newest version you can see.
 export const topVersion = (log = [], four = false) => visibleLog(log, four)[0]?.version || '';
-
-// Compares two versions ('3.12.0', '3.2.10', '4.0.0'; '3.0' is 3.0.0):
-// negative, 0 or positive. Anything that isn't a version sorts first.
-export function cmpVersion(a, b) {
-  const parts = (v) => (/^\d+(\.\d+)*$/.test(String(v || '')) ? String(v).split('.').map(Number) : null);
-  const x = parts(a);
-  const y = parts(b);
-  if (!x || !y) return x ? 1 : y ? -1 : 0;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] || 0) - (y[i] || 0);
-    if (d) return d;
-  }
-  return 0;
-}
 
 // The What's new entries for someone who last saw `seen`: every visible
 // version newer than it. Never seen anything: just the newest. A seen version
