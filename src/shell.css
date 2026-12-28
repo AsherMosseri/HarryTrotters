@@ -6229,6 +6229,10 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
     -webkit-mask-image: linear-gradient(to bottom, transparent var(--band-h), #000 var(--band-h));
     mask-image: linear-gradient(to bottom, transparent var(--band-h), #000 var(--band-h));
   }
+  /* An iPhone with 4.0 (topDim.js): the ones that dim the page dim its top too,
+     and the strip above goes just as dark. */
+  html[data-top-dim]:not(.kb-open) .panel-backdrop[data-dims] { -webkit-mask-image: none; mask-image: none; }
+  html[data-top-dim] .status-bar-band { background: var(--top-dim) !important; }
 }
 
 /* iPad and computer: one band of the top color across the whole width, over
@@ -7473,7 +7477,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    More, sidebar). Under a count, the count wins. Its ring is the bar's own
    solid color (--nav-ring), so it doesn't show a light ring on a dark bar. */
 .bn-live { position: absolute; top: -1px; right: -5px; width: 10px; height: 10px; box-shadow: 0 0 0 2px var(--nav-ring, var(--surface)); }
-.more4-live { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--surface); }
+.more4-live { flex: none; width: 10px; height: 10px; }
 .more-live { flex: none; }
 .sb-live { flex: none; margin-left: auto; }
 .sb-rail-live { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--sidebar-solid, #14284b); }

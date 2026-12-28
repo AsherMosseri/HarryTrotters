@@ -474,7 +474,7 @@ async function tabs(page, phone) {
   const main = await page.locator('.bottom-nav button .bn-label').allInnerTexts();
   await moreBtn(page).click();
   await sleep(500);
-  const more = await page.locator('.more4-tile .more4-label, .more-row .grow').allInnerTexts();
+  const more = await page.locator('.more4-row .more4-label, .more-row .grow').allInnerTexts();
   await page.keyboard.press('Escape');
   await sleep(400);
   return [...main.filter((l) => l !== 'More'), ...more];
@@ -492,7 +492,7 @@ async function open(page, phone, label) {
     }
     await moreBtn(page).click();
     await sleep(450);
-    return page.locator('.more4-tile, .more-row').filter({ has: page.locator('.more4-label, .grow', { hasText: exact }) }).first().click();
+    return page.locator('.more4-row, .more-row').filter({ has: page.locator('.more4-label, .grow', { hasText: exact }) }).first().click();
   }
   const all = page.locator('.sidebar nav button, .side-nav button, aside nav button');
   const names = await all.evaluateAll((bs) => bs.map((b) => b.innerText.trim().split('\n')[0]));

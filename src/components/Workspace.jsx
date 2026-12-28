@@ -97,7 +97,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
-import { bumpOpens } from '../pageOpens.js';
+import { useTopDim } from '../topDim.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
@@ -950,6 +950,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0 in the version log (versionGate.js): what's new, the log and the
   // Update now prompt skip it until it's on for you.
   const four = controls.v4 === true;
+  useTopDim(four);
   // Off again when this person's workspace goes (signing out on a shared device).
   useEffect(() => {
     setHas4(four);
@@ -2736,14 +2737,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(() => {
     if (view === 'milestones' && msSuggestId && msSeen !== msSuggestId) setMsSeen(msSuggestId);
   }, [view, msSuggestId, msSeen, setMsSeen]);
-  // How often you open each page here, for the four on top of More (4.0).
-  const [pageOpens, setPageOpens] = useLocalStorage(useMemo(() => myKey('page-opens'), [myKey]), {});
-  const countedView = useRef('');
-  useEffect(() => {
-    if (!four || actor.preview || countedView.current === view) return;
-    countedView.current = view;
-    setPageOpens((c) => bumpOpens(c, view === 'table' ? 'board' : view));
-  }, [four, actor.preview, view, setPageOpens]);
   const msDot = !!msSuggestId && msSeen !== msSuggestId && view !== 'milestones';
 
   // The table's status buttons: counts under every filter except the
@@ -5922,6 +5915,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 )}
                 {editTabs && (
                   <TabsEditor
+                    grouped={four && phone}
                     all={allViews}
                     order={byRank(allViews).map(([id]) => id)}
                     hidden={hiddenTabs}
@@ -6372,7 +6366,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               {phoneSheet === 'more' && (
                 <MoreSheet
                   views={phoneTabs}
-                  opens={pageOpens}
                   hide={four && taskTabHere ? ['milestones'] : []}
                   view={phoneTab}
                   setView={openPhoneTab}

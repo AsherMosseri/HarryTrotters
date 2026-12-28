@@ -36,6 +36,9 @@
 // The theme-color meta tag (Android's status bar, Safari's tab bar) follows
 // the header's color whenever the theme settles or light/dark changes: that
 // tag doesn't blur anything.
+//
+// On an iPhone with 4.0 the strip does darken while a pop-up dims the page
+// (topDim.js). That's a color laid over this one, so nothing here changes.
 
 import { contrast } from './themeMath.js';
 
@@ -46,15 +49,19 @@ const keyFor = () => {
   return `status-band2:${root.hasAttribute('data-demo') ? 'demo' : 'app'}:${dark ? 'dark' : 'light'}`;
 };
 
-// A computed color ('rgb(…)', or 'color(srgb …)' for a color-mix) → [r, g, b],
-// or null if it can't be read or isn't solid.
-const rgb = (css) => {
+// A computed color ('rgb(…)', or 'color(srgb …)' for a color-mix) → [r, g, b,
+// alpha], or null if it can't be read.
+export const readColor = (css) => {
   const m = /^(rgba?|color)\(\s*(?:srgb\s+)?([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?/.exec(css || '');
   if (!m) return null;
   const a = m[5] === undefined ? 1 : m[5].endsWith('%') ? parseFloat(m[5]) / 100 : Number(m[5]);
-  if (a < 0.99) return null;
   const scale = m[1] === 'color' ? 255 : 1;
-  return [m[2], m[3], m[4]].map((v) => Math.round(Number(v) * scale));
+  return [...[m[2], m[3], m[4]].map((v) => Math.round(Number(v) * scale)), a];
+};
+// The same, for a solid one only: [r, g, b], or null.
+const rgb = (css) => {
+  const c = readColor(css);
+  return c && c[3] >= 0.99 ? c.slice(0, 3) : null;
 };
 
 export function installStatusBand() {

@@ -118,8 +118,8 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   const ws = src('components/Workspace.jsx');
   eq(/useWinterState\(\{ four, /.test(ws), true, 'winter: the look comes from the 4.0 gate (useWinterState four)');
   eq(/return four \? meList4\(/.test(ws), true, 'You: the new sheet only with 4.0');
-  eq(/<MoreSheet[\s\S]{0,240}four=\{four\}/.test(ws), true, 'More: the grid only with 4.0');
-  eq(/if \(four\) return <MoreGrid/.test(src('components/PhoneChrome.jsx')), true, 'More: MoreSheet draws the grid only for four');
+  eq(/<MoreSheet[\s\S]{0,240}four=\{four\}/.test(ws), true, 'More: the grouped list only with 4.0');
+  eq(/if \(four\) return <MoreList4/.test(src('components/PhoneChrome.jsx')), true, 'More: MoreSheet draws the grouped list only for four');
   eq(/const winterOpen = winter\.four && winter\.season;/.test(src('components/PetFamily.jsx')), true, 'Style: winter gear you don’t have shows only with 4.0 in season');
   eq(/if \(!winter\.four \|\| !winter\.season\) return null;/.test(src('components/PetFamily.jsx')), true, 'Market: the winter gear shelf only with 4.0 in season');
   eq(/const snowy = winter\.on;/.test(src('components/city/PetCity.jsx')), true, 'Pet City: snow only with a seasonal look on (4.0)');
