@@ -107,7 +107,8 @@ import { onArcadeGo } from './arcade/arcadeNav.js';
 import { CityNavContext, cityTrips, tripTo } from '../cityNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
-import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
+import WrappedAdmin, { WrappedAdminPage } from './wrapped/WrappedAdmin.jsx';
+import { wrappedSeason } from '../../functions/shared/wrapped.js';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
 import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, splitWaiting, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
@@ -3456,6 +3457,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [shutdownPage, setShutdownPage] = useState(false);
   const [controlsPage, setControlsPage] = useState(false);
   const [usagePage, setUsagePage] = useState(false);
+  const [wrappedPage, setWrappedPage] = useState(false); // team management's Season Wrapped (4.0)
   // 4.0: Me → Notifications, every chat's switch on one page.
   const [notifyPage, setNotifyPage] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -3661,6 +3663,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const wrappedToast = useCallback((text) => setToast({ text }), []);
   const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: wrappedToast });
   wrappedShow.current = wrapped.open;
+  const wrappedAdmin =
+    four && actor.admin && store.wrapped ? (
+      <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} />
+    ) : null;
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');
@@ -4500,7 +4506,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const meList4 = (close, onPhone, go) => {
     const coinsOn = controls.isOn('coins');
-    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner;
+    const wrappedRow = actor.admin && !!store.wrapped;
+    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner || wrappedRow;
     return (
       <div className="me4">
         <button className="me4-card" onClick={go('card', () => setProfileFor(actor.name), actor.name)}>
@@ -4563,6 +4570,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         {ownerRows && (
           <section className="me4-group">
             <div className="me-list">
+              {wrappedRow && <button onClick={go('wrappedAdmin', () => setWrappedPage(true))}>Season Wrapped</button>}
               {ownsReports && coinsOn && (
                 <button onClick={go('disputes', () => setDisputesOpen(true))}>
                   Casino reports {openDisputes > 0 && <span className="me-badge">{openDisputes}</span>}
@@ -5477,7 +5485,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     managers={managers}
                     rename={rename}
                     onPerson={openPerson}
-                    wrapped={four && actor.admin && store.wrapped ? <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} /> : null}
+                    me={actor.name}
+                    wrapped={wrappedSeason(Date.now()) ? wrappedAdmin : null}
                   />
                 ) : (
                   <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
@@ -6243,6 +6252,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 goBack('notifications');
               }}
             />
+          )}
+          {wrappedPage && wrappedAdmin && (
+            <WrappedAdminPage
+              onClose={() => {
+                setWrappedPage(false);
+                goBack('wrappedAdmin');
+              }}
+            >
+              {wrappedAdmin}
+            </WrappedAdminPage>
           )}
           {usagePage && isOwner && (
             <UsagePage
