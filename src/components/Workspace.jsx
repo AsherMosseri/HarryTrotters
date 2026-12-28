@@ -94,7 +94,7 @@ import PageTip from '../tour/PageTip.jsx';
 import { chaptersOf, cleanTour, startSteps, tipsFor } from '../tour/chapters.js';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf, withAccount } from '../firstOpen.js';
-import { usedHere } from '../seen.js';
+import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
@@ -798,9 +798,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   chatReadNow.current = chatRead;
   // The announcement banner's ✕ hides it at once and marks it read after its Undo.
   const [hiddenAnnouncement, setHiddenAnnouncement] = useState(null);
+  // Someone who may be brand new: their reads wait here until the account has
+  // answered (seen.js maySaveReads), then go up in one write.
+  const readsMayGo = useRef(false);
   const setChatRead = useCallback(
     (next) => {
       setLocalRead(next);
+      if (!readsMayGo.current) return;
       const have = cloudReadNow.current || {};
       const ahead = Object.fromEntries(Object.entries(next).filter(([k, v]) => typeof v === 'number' && !(have[k] >= v)));
       if (Object.keys(ahead).length) store.saveChatReads(actor.name, ahead).catch((e) => console.warn('chat reads', e));
@@ -843,7 +847,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // that they may have seen already is shown).
   const [newHere, setNewHere] = useLocalStorage(useMemo(() => myKey('new-here'), [myKey]), null);
   const joinedAt = useMemo(() => joinedByName(people, [], rename).get(actor.name) || null, [people, rename, actor.name]);
-  const { who, all: allSeen } = useSeen({
+  const { who, all: allSeen, loaded: accountIn } = useSeen({
     store,
     person: actor.name,
     preview: !!actor.preview,
@@ -853,6 +857,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     newHere,
     setNewHere,
   });
+  const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
+  const readsHeld = useRef(!readsOk);
+  useEffect(() => {
+    readsMayGo.current = readsOk;
+    if (!readsOk || !readsHeld.current || cloudRead === undefined) return;
+    readsHeld.current = false;
+    if (chatReadNow.current) setChatRead(chatReadNow.current); // the ones that waited
+  }, [readsOk, cloudRead, setChatRead]);
   // 3.0 is the big one: everyone sees its whole log the first time they're in the new app, even on a brand-new device.
   const [seenLog30, setSeenLog30] = useLocalStorage('seen-log-3.0', false);
   const [showLog, setShowLog] = useState(false);

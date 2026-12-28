@@ -1141,13 +1141,14 @@ export const firebaseStore = {
   },
   // What this person has seen (src/seen.js: the welcome, the tour…), on that
   // same record. The two listeners share one read of it. cb gets { seen, had,
-  // loaded }: loaded is false while it's only this device's offline copy,
-  // which can't say that something was never seen.
+  // loaded, pending }: loaded is false while it's only this device's offline
+  // copy, which can't say that something was never seen; pending is true while
+  // something of ours in it hasn't reached the server.
   subscribeSeen(owner, cb, onError) {
     return onSnapshot(
       doc(db, 'chatReads', personId(owner)),
       { includeMetadataChanges: true },
-      (snap) => cb({ seen: snap.data()?.seen || {}, had: snap.exists(), loaded: !snap.metadata.fromCache }),
+      (snap) => cb({ seen: snap.data()?.seen || {}, had: snap.exists(), loaded: !snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites }),
       onError,
     );
   },

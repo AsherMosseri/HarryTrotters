@@ -4,14 +4,17 @@
 // - nobody else can read or write them, not even team management
 // - someone new: nothing there at first (the server says so, not the device's
 //   copy), and the record starts with the first chat reads
-// - someone renamed on the Roster keeps them (onRename moves the record)
+// - on a bad connection someone new still gets the welcome, and an existing
+//   member never does
+// - someone renamed on the Roster keeps them (onRename moves the record,
+//   and puts the two together when the new name already has one)
 // Names are made up. Run (needs a dummy functions/.secret.local):
 //   timeout 600 npx firebase-tools@15.39.0 emulators:exec --only firestore,auth,functions --project demo-fixe1 "node scripts/emu-seen.mjs"
 import { createRequire } from 'node:module';
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInAnonymously } from 'firebase/auth';
-import { connectFirestoreEmulator, doc, getDoc, getFirestore, onSnapshot, setDoc } from 'firebase/firestore';
-import { accountKind, deviceSeen, mergeSeen, seenPatch } from '../src/seen.js';
+import { connectFirestoreEmulator, disableNetwork, doc, enableNetwork, getDoc, getFirestore, onSnapshot, setDoc } from 'firebase/firestore';
+import { HEARD_NOTHING, accountKind, deviceSeen, heard, maySaveReads, mergeSeen, seenPatch } from '../src/seen.js';
 
 const require = createRequire(new URL('../functions/package.json', import.meta.url));
 const { initializeApp: adminApp } = require('firebase-admin/app');
@@ -102,6 +105,67 @@ eq(await refused(setDoc(mine(sam), { owner: 'Sam Ortiz', reads: {}, seen: {} }))
 eq(await refused(getDoc(mine(pat))), true, 'team management can’t read them');
 eq(await refused(setDoc(mine(pat), { owner: RORY, seen: {} }, { merge: true })), true, '…or write them');
 
+// ---- a bad connection ----
+// The app's part of it: its listener (firebaseStore.js subscribeSeen), and the
+// chat reads it marks by itself on the first open, held until they may go.
+const openApp = (fs, name, id, { mine = false } = {}) => {
+  let state = HEARD_NOTHING;
+  let wrote = false;
+  const kinds = [];
+  const ref = doc(fs, `chatReads/${id}`);
+  const kind = () => accountKind({ loaded: state.loaded, had: state.had, seen: state.seen, mine, joined: Date.now() });
+  const reads = () => {
+    if (wrote || !maySaveReads({ loaded: state.loaded, mine })) return;
+    wrote = true;
+    setDoc(ref, { owner: name, reads: { general: 5 } }, { merge: true }).catch(() => {});
+  };
+  const off = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
+    state = heard(state, { seen: snap.data()?.seen || {}, had: snap.exists(), loaded: !snap.metadata.fromCache, pending: snap.metadata.hasPendingWrites });
+    if (kinds.at(-1) !== kind()) kinds.push(kind());
+    setTimeout(reads, 30);
+  });
+  setTimeout(reads, 300);
+  return { kinds, kind, off, wrote: () => wrote };
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+{
+  const fs = await device('omar', 'Omar Pike');
+  await disableNetwork(fs);
+  const app = openApp(fs, 'Omar Pike', 'omar-pike');
+  await wait(1500);
+  eq([app.kind(), app.wrote()], ['wait', false], 'brand new, no connection at first: nothing is decided, and nothing is written yet');
+  await enableNetwork(fs);
+  await until(() => app.kind() !== 'wait');
+  eq(app.kind(), 'new', '…connected: the welcome');
+  const saved = await until(async () => (await db.doc('chatReads/omar-pike').get()).data());
+  await wait(500);
+  eq([saved?.reads, app.kinds.includes('known')], [{ general: 5 }, false], '…and their chat reads are saved after that, without making them look like an old member');
+  app.off();
+}
+{
+  // On the team for a while, with nothing about the welcome saved yet.
+  await db.doc('chatReads/lena-moss').set({ owner: 'Lena Moss', reads: { general: 50 } });
+  const fs = await device('lena', 'Lena Moss');
+  await disableNetwork(fs);
+  const app = openApp(fs, 'Lena Moss', 'lena-moss');
+  await wait(1000);
+  await enableNetwork(fs);
+  await until(() => app.kind() !== 'wait');
+  await wait(500);
+  eq(app.kinds.filter((k) => k !== 'wait'), ['known'], 'an existing member on a new device, no connection at first: never the welcome');
+  app.off();
+  // …and with something of theirs still waiting to be sent when it answers.
+  await disableNetwork(fs);
+  setDoc(doc(fs, 'chatReads/lena-moss'), { owner: 'Lena Moss', reads: { build: 9 } }, { merge: true }).catch(() => {});
+  const again = openApp(fs, 'Lena Moss', 'lena-moss', { mine: true });
+  await wait(500);
+  await enableNetwork(fs);
+  await until(() => again.kind() !== 'wait');
+  await wait(500);
+  eq(again.kinds.filter((k) => k !== 'wait'), ['known'], '…or with a change still waiting to be sent');
+  again.off();
+}
+
 // ---- renamed on the Roster ----
 await db.doc('settings/names').set({ renames: { [RORY]: 'Rory Vane' } });
 const moved = await until(async () => {
@@ -109,6 +173,17 @@ const moved = await until(async () => {
   return d.exists ? d.data() : null;
 });
 eq(moved?.seen, { welcome: 50, version: '4.0.0', flow: { hello: 60, tour: 70 }, tips: { shifts: 7, chat: 80 } }, 'a new name keeps what was seen');
+
+// The new name already has a record of its own (they signed in with it first).
+await db.doc('chatReads/mia-holt').set({ owner: 'Mia Holt', reads: { general: 100, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', at: 90, pick: 'newer' }, coin: 2, tips: { start: 4, chat: 6 } } });
+await db.doc('chatReads/mia-hale').set({ owner: 'Mia Hale', reads: { general: 200 }, seen: { version: '3.12.0', look: { at: 40, pick: 'older' }, tips: { chat: 9, shifts: 8 } } });
+await db.doc('settings/names').set({ renames: { [RORY]: 'Rory Vane', 'Mia Holt': 'Mia Hale' } });
+await until(async () => !(await db.doc('chatReads/mia-holt').get()).exists);
+eq(
+  (await db.doc('chatReads/mia-hale').get()).data(),
+  { owner: 'Mia Hale', reads: { general: 200, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', at: 90, pick: 'newer' }, coin: 2, tips: { start: 4, chat: 9, shifts: 8 } } },
+  'the new name had a record too: seen under either name is seen, and the last look picked stays',
+);
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

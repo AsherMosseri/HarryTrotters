@@ -109,6 +109,7 @@ import { goalFunctions } from './goals.js';
 import { weeklyFunctions } from './weekly.js';
 import { v4Functions } from './v4.js';
 import { newRequestTitle, requestNews } from './shared/feedback.js';
+import { mergeSeen } from './shared/seen.js';
 import { renameFunctions } from './renames.js';
 import { jackpotFunctions } from './jackpot.js';
 import { ftcFunctions } from './ftc.js';
@@ -938,7 +939,9 @@ export const onRename = onDocumentWritten('settings/names', async (event) => {
       const [old, cur] = await Promise.all([db.doc(`${col}/${oldId}`).get(), db.doc(`${col}/${newId}`).get()]);
       if (!old.exists) continue;
       const key = col === 'notes' ? 'notes' : 'reads';
-      await db.doc(`${col}/${newId}`).set({ ...old.data(), ...(cur.data() || {}), owner: to, [key]: { ...(old.get(key) || {}), ...(cur.get(key) || {}) } });
+      // What they've seen (the welcome, the tour…): seen under either name is seen.
+      const seen = col === 'chatReads' && (old.get('seen') || cur.get('seen')) ? { seen: mergeSeen(old.get('seen'), cur.get('seen')) } : {};
+      await db.doc(`${col}/${newId}`).set({ ...old.data(), ...(cur.data() || {}), owner: to, [key]: { ...(old.get(key) || {}), ...(cur.get(key) || {}) }, ...seen });
       await old.ref.delete();
     }
     logger.info('moved to new name', from, '→', to, items.size, 'notifications');

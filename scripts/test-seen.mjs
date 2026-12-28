@@ -55,6 +55,19 @@ eq(S.seenPatch(S.mergeSeen({ tips: { a: 1, b: 2 } }, { tips: { a: 1 } }), { tips
 eq(S.seenPatch(S.mergeSeen({ tips: { start: 9 } }, { tips: { start: 1 } }), { tips: { start: 1 } }), { tips: { start: 9 } }, 'tips started over: saved');
 eq(S.seenPatch(S.mergeSeen({ version: '3.12.0' }, { version: '4.0.0' }), { version: '4.0.0' }), null, 'an old device never takes the account back');
 
+// ---- when the account has answered ----
+{
+  const hear = (...list) => list.reduce(S.heard, S.HEARD_NOTHING);
+  const snap = (o) => ({ seen: {}, had: false, loaded: true, pending: false, ...o });
+  eq(hear(snap({ had: true, loaded: false, pending: true })).loaded, false, 'offline, with the app’s own first write in the copy: no answer yet');
+  eq(hear(snap({ had: true, loaded: true, pending: true })).loaded, false, 'the server answered, but what’s there is still our own write: no answer yet');
+  const fresh = hear(snap({ loaded: false }), snap(), snap({ had: true, pending: true }), snap({ had: true }));
+  eq([fresh.loaded, fresh.had, fresh.exists], [true, false, true], 'the server said there was nothing: brand new, even once the app has written');
+  eq(hear(snap({ had: true, loaded: false }), snap({ had: true })).had, true, 'an existing member: there was a record');
+  eq(hear(snap(), snap({ loaded: false })).loaded, true, 'going offline later doesn’t undo the answer');
+  eq([S.maySaveReads({ loaded: false, mine: false }), S.maySaveReads({ loaded: true, mine: false }), S.maySaveReads({ loaded: false, mine: true })], [false, true, true], 'their chat reads wait for that answer, only on a device they haven’t used');
+}
+
 // ---- who is brand new ----
 const kind = (o) => S.accountKind({ loaded: true, had: false, seen: {}, mine: false, peopleIn: true, joined: NOW - 60000, newHere: null, now: NOW, ...o });
 eq(kind({}), 'new', 'just joined, nothing on the account: brand new');

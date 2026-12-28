@@ -16,36 +16,12 @@
 //
 // Not here, because they're about the device: whether this phone was asked
 // about notifications and location (the flow's notify and locate steps).
-import { cmpVersion } from './versionGate.js';
+//
+// What the map holds and how two are put together is in functions/shared/seen.js:
+// the server does the same when someone is renamed on the Roster.
+import { cleanSeen, isMap, mergeSeen, some } from '../functions/shared/seen.js';
 
-const FLOW_STEPS = ['hello', 'look', 'tour'];
-const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
-const isTime = (x) => typeof x === 'number' && x > 0;
-const times = (m, keys = null) => Object.fromEntries(Object.entries(isMap(m) ? m : {}).filter(([k, v]) => isTime(v) && (!keys || keys.includes(k))));
-
-function cleanLook(l) {
-  if (!isMap(l)) return {};
-  return {
-    ...(l.first === true && { first: true }),
-    ...(typeof l.season === 'string' && l.season && { season: l.season }),
-    ...(isTime(l.at) && { at: l.at }),
-    ...(typeof l.pick === 'string' && { pick: l.pick }),
-  };
-}
-const some = (key, m) => (Object.keys(m).length ? { [key]: m } : {});
-
-// The map as saved, with anything of the wrong kind left out.
-export function cleanSeen(s) {
-  if (!isMap(s)) return {};
-  return {
-    ...(isTime(s.welcome) && { welcome: s.welcome }),
-    ...(typeof s.version === 'string' && s.version && { version: s.version }),
-    ...some('flow', times(s.flow, FLOW_STEPS)),
-    ...some('look', cleanLook(s.look)),
-    ...(isTime(s.coin) && { coin: s.coin }),
-    ...some('tips', times(s.tips)),
-  };
-}
+export { cleanSeen, mergeSeen };
 
 // A look saved as text (myLook.js lookText), as a look again (null: not one).
 export function readPick(text) {
@@ -71,42 +47,6 @@ export function deviceSeen({ version = null, welcomed = false, newHere = null, f
   return cleanSeen({ welcome: saw ? now : 0, version, flow, look, coin, tips });
 }
 
-const earliest = (a, b) => (a && b ? Math.min(a, b) : a || b);
-function mergeTimes(a = {}, b = {}) {
-  const out = { ...a, ...b };
-  for (const k of Object.keys(a)) out[k] = earliest(a[k], b[k]);
-  return out;
-}
-// Tips keep the latest time: showing them again moves their start.
-function latest(a = {}, b = {}) {
-  const out = { ...a, ...b };
-  for (const k of Object.keys(b)) out[k] = Math.max(a[k] || 0, b[k]);
-  return out;
-}
-// The last look picked wins. With no times (looks from before there were any),
-// the account's stays.
-function mergeLook(a = {}, b = {}) {
-  const [from, other] = (a.at || 0) > (b.at || 0) ? [a, b] : [b, a];
-  const season = [a.season, b.season].filter(Boolean).sort().at(-1);
-  const at = Math.max(a.at || 0, b.at || 0);
-  const pick = from.pick ?? other.pick;
-  return cleanLook({ first: !!(a.first || b.first), season, at, pick });
-}
-
-// Both together: something seen on either is seen.
-export function mergeSeen(device, account) {
-  const a = cleanSeen(device);
-  const b = cleanSeen(account);
-  return cleanSeen({
-    welcome: earliest(a.welcome, b.welcome),
-    version: cmpVersion(a.version, b.version) > 0 ? a.version : b.version || a.version,
-    flow: mergeTimes(a.flow, b.flow),
-    look: mergeLook(a.look, b.look),
-    coin: Math.max(a.coin || 0, b.coin || 0),
-    tips: latest(a.tips, b.tips),
-  });
-}
-
 // What the account is missing (null: nothing, so nothing is written). A time
 // that only differs is not news: when it was seen first doesn't matter.
 export function seenPatch(all, account) {
@@ -124,6 +64,23 @@ export function seenPatch(all, account) {
   if (Object.keys(look).length) out.look = look;
   return Object.keys(out).length ? out : null;
 }
+
+// What the account's listener has said so far. A record that's only in this
+// device's offline copy, or that still has something of ours waiting to be
+// sent, can't say whether the account had one before today: on a bad
+// connection the app's own first write looked like one, and a brand new member
+// missed the welcome. So `loaded` waits for the server's own copy. had: there
+// was a record the first time the server answered. exists: there's one now.
+export const HEARD_NOTHING = { seen: {}, exists: false, had: false, loaded: false };
+export function heard(prev, { seen, had, loaded, pending = false }) {
+  const answered = prev.loaded || (loaded && !pending);
+  // Once the server has answered, going offline doesn't undo it.
+  return { seen, exists: had, had: prev.loaded ? prev.had : answered && had, loaded: answered };
+}
+// May the app save how far they've read each chat (it does that by itself on
+// the first open, on this same record)? Not before the server has answered,
+// for someone who hasn't used this device: that write would hide that they're new.
+export const maySaveReads = ({ loaded, mine }) => !!loaded || !!mine;
 
 // Who this is, as far as the welcome goes:
 //   'wait'   the account's copy isn't in (offline, or the read failed): decide
