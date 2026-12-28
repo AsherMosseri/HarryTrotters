@@ -308,6 +308,74 @@ await step('categories', kim, async () => {
   eq((await get(`wishes/${w.id}`)).category, field, 'and the wish is still in its category');
 });
 
+// The Lab log with no connection: what this device has, and never "that's all of them".
+await step('offline', lee, async () => {
+  const page = (name) => lee.locator('.sidebar').getByRole('button', { name, exact: true }).first().click();
+  const end = lee.locator('.llp-end');
+  const said = (t) => end.locator('p', { hasText: t }).waitFor({ timeout: 30000 });
+  const find = (t) => lee.locator('.llp-search input').fill(t);
+  const oldestLog = lee.locator('.llp-entry', { hasText: 'Found the oldest bracket' });
+  const exportNow = async () => {
+    await lee.locator('.llp-export').first().click();
+    await lee.locator('.nb-dialog').getByRole('radio', { name: 'This season' }).click();
+    await lee.locator('.nb-dialog select').last().selectOption('');
+    await sleep(2500);
+    const got = [await lee.locator('.nb-dialog .nb-short').allInnerTexts(), await lee.locator('.nb-out').inputValue()];
+    await lee.locator('.nb-dialog').getByRole('button', { name: 'Close' }).click();
+    return { warns: got[0].join(), text: got[1] };
+  };
+  // This device has only ever seen the last month's logs.
+  await lee.go('today');
+  await sleep(3000);
+  await lee.context().setOffline(true);
+  await page('Lab log');
+  await said('You’re offline');
+  ok((await lee.locator('.llp-entry', { hasText: 'Cut the side plates' }).count()) === 1, 'offline: the logs saved on the device are there');
+  ok(!/every log/.test(await end.innerText()), 'offline: it doesn’t say that’s every log', await end.innerText());
+  await find('oldest bracket');
+  await sleep(1500);
+  ok(!(await lee.locator('.empty-card').count()), 'offline: a search with no match doesn’t say there are none');
+  await find('');
+  await lee.locator('.llp-tabs [role=tab]', { hasText: 'Blockers' }).click();
+  await sleep(500);
+  const blocked = await lee.locator('.llp-blockers').innerText();
+  ok(!/Nothing’s blocked/.test(blocked), 'offline: Blockers doesn’t say nothing’s blocked', blocked);
+  await lee.locator('.llp-tabs [role=tab]', { hasText: 'Team' }).click();
+  await sleep(500);
+  const team = await lee.locator('.llp-missing').innerText();
+  ok(!/Everyone’s logged/.test(team), 'offline: Team doesn’t say everyone’s logged', team);
+  await lee.locator('.llp-tabs [role=tab]', { hasText: 'Days' }).click();
+  let out = await exportNow();
+  ok(/may be missing logs/.test(out.warns) && /side plates/.test(out.text) && !/oldest bracket/.test(out.text), 'offline: Export has what’s saved, and says it may be missing logs', out);
+
+  await lee.context().setOffline(false);
+  await said('every log');
+  await find('oldest bracket');
+  await oldestLog.waitFor();
+  ok(true, 'back online: the rest loads by itself, and then that’s every log');
+  await find('');
+  out = await exportNow();
+  ok(!out.warns && /oldest bracket/.test(out.text), 'back online: Export has them all and no warning', out.warns);
+
+  // Offline again, on a page opened fresh: the older ones were saved by now.
+  await page('Roster');
+  await sleep(500);
+  await lee.context().setOffline(true);
+  await page('Lab log');
+  await said('You’re offline');
+  await find('oldest bracket');
+  await oldestLog.waitFor();
+  ok(true, 'offline later: older logs saved on the device show too');
+  await lee.context().setOffline(false);
+  await said('every log');
+
+  await lee.goto(new URL(`/?open=${encodeURIComponent('labpage:log/2026-11-05_nobody-here')}`, lee.url()).href);
+  await lee.locator('.llp-note', { hasText: 'That log isn’t there' }).waitFor();
+  await lee.goto(new URL(`/?open=${encodeURIComponent(`labpage:log/${first}`)}`, lee.url()).href);
+  await lee.locator('.llp-dialog', { hasText: 'Found the oldest bracket' }).waitFor();
+  ok(!(await lee.locator('.llp-note').count()), 'a link to a log that’s gone says so; one to an old log opens it');
+});
+
 // The same fixes for everyone who doesn't have 4.0 yet.
 await step('before4', ola, async () => {
   await db.doc('settings/controls').set({ v4Live: false });

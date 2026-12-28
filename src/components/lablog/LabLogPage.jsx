@@ -7,11 +7,13 @@ import NotebookExport from '../NotebookExport.jsx';
 import { LabLogCard } from '../NeedsNow.jsx';
 import { VoicePlayer } from '../LabLog.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
+import { isOnline, onConnection, useConnection } from '../../connection.js';
 import { relTime, useEscape, useMedia } from '../../util.js';
 import { personId } from '../../data/diff.js';
 import { AREAS, MIN_SHIFT, areaById, dayLabel, dayOf, entryAreas, entryTasks, hoursOn, outcomeById } from '../../labLog.js';
 import {
   COMMENT_MAX,
+  LAB_LOG_START_DAY,
   LAB_REACTIONS,
   anyFilter,
   canEditComment,
@@ -25,6 +27,7 @@ import {
   logStreakState,
   streakShown,
   mergeLogs,
+  missingFrom,
   missingLogs,
   nextWindow,
   openBlockers,
@@ -612,8 +615,20 @@ function Filters({ f, setF, roster, people }) {
   );
 }
 
+// Something didn't load: what, and the button that tries again.
+function Retry({ text, onRetry }) {
+  return (
+    <div className="llp-retry" role="status">
+      <p className="muted small">{text}</p>
+      <button type="button" className="btn" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 // Team management: missing logs, with a nudge.
-function MissingLogs({ rows, mode, me, onNudge, nudged }) {
+function MissingLogs({ rows, ready, onRetry, offline, mode, me, onNudge, nudged }) {
   const [busy, setBusy] = useState('');
   const title = mode === 'optional' ? 'No log (optional)' : 'Missing logs';
   return (
@@ -624,7 +639,11 @@ function MissingLogs({ rows, mode, me, onNudge, nudged }) {
         {/* On a day off a nudge waits in their inbox (functions/labLogTools.js). */}
         {!isTeamDay(dayOf(Date.now())) && ' No school today, so a nudge goes to their inbox without a buzz.'}
       </p>
-      {!rows.length ? (
+      {!ready && onRetry ? (
+        <Retry text={offline ? 'You’re offline, so this can’t be checked right now.' : 'Couldn’t load all of those logs.'} onRetry={onRetry} />
+      ) : !ready ? (
+        <p className="muted small">{offline ? 'You’re offline, so this can’t be checked right now.' : 'Loading…'}</p>
+      ) : !rows.length ? (
         <p className="muted small">Everyone’s logged. Nice.</p>
       ) : (
         <ul className="llp-rows">
@@ -722,7 +741,7 @@ function WeekPicker({ weeks, mon, setMon }) {
 }
 
 // Team management: one week. Export (at the top of the page) copies it.
-function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, exportButton }) {
+function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, offline, exportButton }) {
   const top = Math.max(1, ...s.areas.map((a) => a.hours));
   return (
     <section className="chart-card llp-week" aria-label="Weekly summary" data-tour="lablog-week">
@@ -732,13 +751,12 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, exportButton }) 
         <WeekPicker weeks={weeks} mon={mon} setMon={setMon} />
       </div>
       {loading && onRetry ? (
-        <button type="button" className="btn" onClick={onRetry}>
-          Couldn’t load that week. Try again
-        </button>
+        <Retry text={offline ? 'That week needs a connection.' : 'Couldn’t load that week.'} onRetry={onRetry} />
       ) : loading ? (
         <p className="muted small">Loading that week…</p>
       ) : (
         <>
+          {offline && <p className="muted small">You’re offline, so this only counts what’s saved on this device.</p>}
           <div className="stat-tiles llp-tiles">
             <div className="stat">
               <span>Hours at the lab</span>
@@ -783,7 +801,7 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, exportButton }) 
               ))}
             </p>
           ) : (
-            <p className="muted small">Nobody logged this week.</p>
+            <p className="muted small">{offline ? 'No logs from this week are saved here.' : 'Nobody logged this week.'}</p>
           )}
           {s.unlogged.length > 0 && <p className="muted small">No log on a lab day: {s.unlogged.map((p) => `${first(p.name)} (${p.days})`).join(', ')}</p>}
           {s.done.length > 0 && (
@@ -875,9 +893,11 @@ export default function LabLogPage({
   const [oldest, setOldest] = useState(liveFrom);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(!nextWindow(liveFrom));
-  // The last load failed: nothing loads by itself until someone tries again,
-  // or picks another day (it retried as fast as it failed).
-  const [failed, setFailed] = useState(false);
+  // Why the last load didn't work: 'offline', 'error', or ''. While it's set,
+  // nothing loads by itself (it retried as fast as it failed): Try again
+  // does, and coming back online.
+  const [failed, setFailed] = useState('');
+  const offline = useConnection() === 'offline';
   const loadingRef = useRef(false);
   const oldestRef = useRef(liveFrom);
   const loadMore = useCallback(async (back = '') => {
@@ -888,24 +908,38 @@ export default function LabLogPage({
     setLoading(true);
     try {
       const got = await loadOlder(w.from, w.to);
-      setOlder((x) => mergeLogs(x, got));
+      if (got.partial) {
+        // No connection: that's only what this device has saved, which can be
+        // nothing. Show all of it, and don't count those weeks as loaded.
+        const saved = await loadOlder(LAB_LOG_START_DAY, w.to);
+        setOlder((x) => mergeLogs(x, saved));
+        setFailed('offline');
+        return;
+      }
+      setOlder((x) => mergeLogs(x.filter((l) => l.day < w.from || l.day >= w.to), got));
       oldestRef.current = w.from;
       setOldest(w.from);
       if (!nextWindow(w.from)) setDone(true);
-      setStreakFailed(false);
-      setFailed(false);
-    } catch {
-      setFailed(true);
-      onToast?.('Couldn’t load older logs. Try again.');
-      return false;
+      setFailed('');
+    } catch (e) {
+      console.warn('older lab logs', e);
+      setFailed('error');
     } finally {
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [loadOlder, onToast]);
+  }, [loadOlder]);
+  // Back online: carry on.
+  useEffect(() => {
+    if (!failed) return;
+    let was = isOnline();
+    return onConnection(() => {
+      if (isOnline() && !was) setFailed('');
+      was = isOnline();
+    });
+  }, [failed]);
   // Load back to a day (a From date, an older week).
   const [want, setWant] = useState('');
-  useEffect(() => setFailed(false), [want]);
   useEffect(() => {
     if (want && oldest > want && !loading && !done && !failed) loadMore(want);
   }, [want, oldest, loading, done, failed, loadMore]);
@@ -945,15 +979,20 @@ export default function LabLogPage({
     if (openId && !all.some((l) => l.id === openId)) setWant(openId.slice(0, 10));
   }, [openId, all]);
 
+  // Every log there is has loaded: only then can the page say there are none.
+  const complete = done && !offline;
+  const tryAgain = failed && !loading ? () => loadMore(want) : null;
+
   // The list's end: load older logs when it comes into view.
   const end = useRef(null);
   useEffect(() => {
     const el = end.current;
-    if (!el || (done && !(shown === 'days' && moreCards)) || typeof IntersectionObserver !== 'function') return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (shown === 'days' && moreCards ? showMore() : loadMore()), { rootMargin: '600px 0px' });
+    const draw = shown === 'days' && moreCards;
+    if (!el || (!draw && (done || failed)) || typeof IntersectionObserver !== 'function') return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (draw ? showMore() : loadMore()), { rootMargin: '600px 0px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [done, loadMore, oldest, shown, moreCards, showMore, limit]);
+  }, [done, failed, loadMore, oldest, shown, moreCards, showMore, limit]);
 
   // What every card reads, kept the same object between redraws (cards only
   // redraw when their own logs, shifts, reactions or comments change; they
@@ -1018,29 +1057,21 @@ export default function LabLogPage({
   // logs it came out too low (2, then 11 once older weeks had loaded).
   const streakNow = useMemo(() => logStreakState(actor.name, { shifts, logs: all, loadedFrom: done ? null : oldest }), [actor.name, shifts, all, done, oldest]);
   const streakReady = shiftsReady && liveReady;
-  // Loading older logs for it failed (it stops trying until a load works,
-  // e.g. "Load older logs"), or the shifts or recent logs haven't come after
-  // a while: the badge shows what it has ("6+") instead of "…" forever.
-  const [streakFailed, setStreakFailed] = useState(false);
+  // Loading older logs for it failed, or the shifts or recent logs haven't
+  // come after a while: the badge shows what it has ("6+") instead of "…"
+  // forever.
   const [stalled, setStalled] = useState(false);
   useEffect(() => {
     if (streakReady) return setStalled(false);
     const t = setTimeout(() => setStalled(true), STREAK_WAIT);
     return () => clearTimeout(t);
   }, [streakReady]);
-  // Back online: try again.
   useEffect(() => {
-    if (!streakFailed) return;
-    const again = () => setStreakFailed(false);
-    window.addEventListener('online', again);
-    return () => window.removeEventListener('online', again);
-  }, [streakFailed]);
-  useEffect(() => {
-    if (streakReady && !streakNow.known && !done && !loading && !streakFailed) loadMore().then((ok) => ok === false && setStreakFailed(true));
+    if (streakReady && !streakNow.known && !done && !loading && !failed) loadMore();
     // oldest: a page that comes back at once (demo mode, a cached one) never
     // shows as loading, and the count stopped there ("…" for good).
-  }, [streakReady, streakNow.known, done, loading, oldest, loadMore, streakFailed]);
-  const shownStreak = streakShown(streakNow, { ready: streakReady, shiftsReady, failed: streakFailed, stalled });
+  }, [streakReady, streakNow.known, done, loading, oldest, loadMore, failed]);
+  const shownStreak = streakShown(streakNow, { ready: streakReady, shiftsReady, failed: !!failed, stalled });
   const streak = shownStreak?.n ?? null;
   const mine = useMemo(() => lastLogOf(actor.name, all), [actor.name, all]);
   const myHours = mine ? hoursOn(mine.day, shifts)[actor.name] : 0;
@@ -1067,13 +1098,19 @@ export default function LabLogPage({
     if (shown === 'team' && !picked && settled) setMon(mon);
     if (shown === 'team' && liveReady && !settled && !loading && !failed) loadMore(); // a long break: look further back
   }, [shown, picked, settled, mon, liveReady, loading, failed, oldest, loadMore]);
+  // Who's missing a log is only known once those weeks have loaded.
+  const checkFrom = missingFrom(today);
+  const missingReady = shiftsReady && liveReady && !offline && (done || oldest <= checkFrom);
   useEffect(() => {
-    if (shown === 'team') setWant(mon);
-  }, [shown, mon]);
+    if (shown === 'team') setWant(mon < checkFrom ? mon : checkFrom);
+  }, [shown, mon, checkFrom]);
   const weekLoading = shown === 'team' && oldest > mon && !done;
   const summary = useMemo(() => (shown === 'team' ? weekSummary({ logs: all, shifts, mon, tasksOf, areasOf, taskById }) : null), [shown, all, shifts, mon, tasksOf, areasOf, taskById]);
 
   const openLog = openId ? all.find((l) => l.id === openId) : null;
+  // A link's log that isn't here: still loading, couldn't be loaded, or gone.
+  const openDayLoaded = liveReady && (done || oldest <= String(openId).slice(0, 10));
+  const noLog = openId && !openLog && (openDayLoaded && !offline ? 'gone' : failed || offline ? 'failed' : 'loading');
   const isMineOpen = openLog && logIsBy(openLog.id, personId(actor.name));
 
   const list = (
@@ -1083,7 +1120,7 @@ export default function LabLogPage({
           days.slice(0, limit).map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} dayShifts={shiftsByDay.get(d.day)} tick={d.day === today ? minute : 0} ctx={ctx} onOpen={setOpenId} />)
         ) : (
           !loading &&
-          done && (
+          complete && (
             <div className="empty-card">
               <h2>{anyFilter(f) ? 'No logs match' : 'No logs yet'}</h2>
               <p className="muted">{anyFilter(f) ? 'Try another person, area or date, or clear the filters.' : 'Logs show up here after each lab day.'}</p>
@@ -1095,7 +1132,7 @@ export default function LabLogPage({
           <h2>Open blockers</h2>
           <p className="muted small">Things people got stuck on that aren’t done yet, newest first.</p>
           {!blockers.length ? (
-            <p className="muted small">Nothing’s blocked right now.</p>
+            <p className="muted small">{complete ? 'Nothing’s blocked right now.' : 'None in the logs loaded so far.'}</p>
           ) : (
             <ul className="llp-rows">
               {blockers.map((b) => (
@@ -1140,7 +1177,7 @@ export default function LabLogPage({
           </div>
         ) : (
           !loading &&
-          done && (
+          complete && (
             <div className="empty-card">
               <h2>No photos{anyFilter(f) ? ' match' : ' yet'}</h2>
               <p className="muted">Add a photo when you log, and it shows up here.</p>
@@ -1151,6 +1188,9 @@ export default function LabLogPage({
         <>
           <MissingLogs
             rows={missing}
+            ready={missingReady}
+            onRetry={tryAgain}
+            offline={offline || failed === 'offline'}
             mode={mode}
             me={actor.name}
             nudged={nudged}
@@ -1169,7 +1209,8 @@ export default function LabLogPage({
             setMon={setMon}
             s={summary}
             loading={weekLoading || !settled}
-            onRetry={failed && !loading ? () => loadMore(mon) : null}
+            onRetry={tryAgain}
+            offline={offline || failed === 'offline'}
             exportButton={phone ? <ExportButton onClick={() => setExporting(true)} /> : null}
           />
         </>
@@ -1182,8 +1223,14 @@ export default function LabLogPage({
             </button>
           ) : loading ? (
             <p className="muted small">Loading older logs…</p>
-          ) : done ? (
+          ) : complete ? (
             (days.length > 0 || shown !== 'days') && <p className="muted small">That’s every log since the lab log started.</p>
+          ) : done ? (
+            <p className="muted small">You’re offline. These are the logs saved on this device.</p>
+          ) : offline || failed === 'offline' ? (
+            <Retry text={`You’re offline. ${all.length ? 'These are the logs saved on this device' : 'No logs are saved on this device'}; the rest need a connection.`} onRetry={() => loadMore(want)} />
+          ) : failed ? (
+            <Retry text="Couldn’t load older logs." onRetry={() => loadMore(want)} />
           ) : (
             <button type="button" className="btn" onClick={() => loadMore()}>
               Load older logs
@@ -1205,6 +1252,30 @@ export default function LabLogPage({
           </div>
           <span className="spacer" />
           <ExportButton onClick={() => setExporting(true)} />
+        </div>
+      )}
+
+      {noLog && (
+        <div className="llp-note" role="status">
+          <p>
+            {noLog === 'gone'
+              ? 'That log isn’t there. It may have been deleted.'
+              : noLog === 'loading'
+                ? 'Opening that log…'
+                : offline || failed === 'offline'
+                  ? 'You’re offline, and that log isn’t saved on this device.'
+                  : 'Couldn’t load that log.'}
+          </p>
+          {noLog === 'failed' && tryAgain && (
+            <button type="button" className="btn" onClick={tryAgain}>
+              Try again
+            </button>
+          )}
+          {noLog !== 'loading' && (
+            <button type="button" className="icon-btn" onClick={() => setOpenId(null)} aria-label="Dismiss">
+              <CloseIcon />
+            </button>
+          )}
         </div>
       )}
 
@@ -1265,7 +1336,7 @@ export default function LabLogPage({
             <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => setTab(id)}>
               {label}
               {id === 'blockers' && blockers.length > 0 && <span className="llp-tab-count mono">{blockers.length}</span>}
-              {id === 'team' && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
+              {id === 'team' && missingReady && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
             </button>
           ))}
         </div>
@@ -1286,13 +1357,12 @@ export default function LabLogPage({
       </div>
       {shown !== 'team' && filtersOpen && <Filters f={f} setF={setF} roster={roster} people={people} />}
       {anyFilter(f) && shown !== 'team' && oldest > (f.from || '') && !done && (
-        <p className="muted tiny llp-scope">Showing logs since {dayWords(oldest)}. Older ones load as you scroll.</p>
+        <p className="muted tiny llp-scope">{failed ? 'Some older logs haven’t loaded, so this may be missing some.' : `Showing logs since ${dayWords(oldest)}. Older ones load as you scroll.`}</p>
       )}
 
       <div className="llp-layout">{list}</div>
 
       {openLog && <LogSheet key={openLog.id} log={openLog} ctx={ctx} phone={phone} onClose={() => setOpenId(null)} mine={isMineOpen} />}
-      {openId && !openLog && (loading || !done) && <p className="sr-only">Loading that log…</p>}
       {viewer && <PhotoViewer photos={viewer.photos} index={viewer.index} onIndex={(index) => setViewer((v) => ({ ...v, index }))} onClose={() => setViewer(null)} />}
       {exporting && (
         <NotebookExport api={exportApi} actor={actor} roster={roster} shifts={shifts} tasks={tasks || []} milestones={milestones || []} rename={rename} week={shown === 'team' && !weekLoading && settled ? { from: summary.mon, to: summary.sun, label: weekWords(mon), text: weekText(summary) } : null} onClose={() => setExporting(false)} />

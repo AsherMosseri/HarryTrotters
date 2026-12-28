@@ -2564,7 +2564,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       retireBattery: (b, on) => store.changeBatteries([{ id: b.id, patch: statusPatch(b, on ? 'retired' : 'needs', { by: actor.name }) }]).catch(fail),
       deleteBattery: (b) => store.deleteBattery(b.id).catch(fail),
       // Lab logs from a day on, for the notebook export (the page itself reads the last 30 days).
-      subscribeLabLogs: (since, cb) => store.subscribeLabLogs(since, cb, (e) => console.warn('lab log', e)),
+      // Export: cb(logs, partial), partial while it's only what this device has saved.
+      subscribeLabLogs: (since, cb, onError) => store.subscribeLabLogs(since, cb, onError, true),
       // A tick on the pit's "before queueing" list counts for this round only.
       tickQueueItem: (list, item, done, round) =>
         store
@@ -3045,7 +3046,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     },
     [rename],
   );
-  const loadOlderLogs = useCallback(async (from, to) => ((await store.loadLabLogs?.(from, to)) || []).map(renameLog), [store, renameLog]);
+  const loadOlderLogs = useCallback(
+    async (from, to) => {
+      const got = (await store.loadLabLogs?.(from, to)) || [];
+      return Object.assign(got.map(renameLog), got.partial && { partial: true });
+    },
+    [store, renameLog],
+  );
   const subscribeLabThreads = useCallback(
     (ids, cb) => (store.subscribeLabThreads ? store.subscribeLabThreads(ids, cb, (e) => console.warn('lab log comments', e)) : (cb([]), () => {})),
     [store],
@@ -3305,19 +3312,22 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         : undefined,
     [arcadeOn, openArcade],
   );
-  // Tapped a phone notification: it opens the site with ?open=…, or messages an open tab.
+  // Tapped a phone notification: it opens the site with ?open=…, or messages
+  // an open tab. A link into the Lab log or the Arcade waits until Controls
+  // are in: before that 4.0 looks off, and the link opened nothing.
+  const linksReady = controlsIn || loadWaitOver;
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const target = params.get('open');
-    if (target) {
-      goTo(target);
-      const rest = location.search
-        .slice(1)
-        .split('&')
-        .filter((p) => p && !p.startsWith('open='))
-        .join('&');
-      history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
-    }
+    const target = new URLSearchParams(location.search).get('open');
+    if (!target || (!linksReady && (labRoute(target) || arcadeRoute(target, true)))) return;
+    goTo(target);
+    const rest = location.search
+      .slice(1)
+      .split('&')
+      .filter((p) => p && !p.startsWith('open='))
+      .join('&');
+    history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  }, [goTo, linksReady]);
+  useEffect(() => {
     const sw = navigator.serviceWorker;
     if (!sw) return;
     const onMessage = (e) => e.data?.type === 'open' && goTo(e.data.open);

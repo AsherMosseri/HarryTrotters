@@ -3487,6 +3487,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .nb-field .segmented button { min-height: 40px; padding: 0 14px; font-size: 14.5px; }
 .nb-sum { font-size: 14px; color: var(--muted); }
 .nb-sum b { color: var(--text); }
+.nb-short { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--p-high-bg); color: var(--p-high); font-size: 14px; font-weight: 600; }
+.nb-short .icon { flex: none; }
 .nb-out { width: 100%; min-height: 260px; height: 38vh; resize: vertical; padding: 12px 14px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
 .nb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nb-actions .btn { min-height: 42px; }

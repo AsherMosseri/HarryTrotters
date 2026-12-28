@@ -2297,14 +2297,19 @@ export const firebaseStore = {
 
   // Shifts: clock in/out (start and end in ms; end is null while running).
   // The lab log (labLog.js): logs from sinceDay on.
-  subscribeLabLogs(sinceDay, cb, onError) {
-    return onSnapshot(query(labLogsCol, where('day', '>=', sinceDay)), (snap) => cb(snap.docs.map(readDoc)), onError);
+  // sure: cb also gets whether that's only what this device has saved so far
+  // (offline, that can be a few of them, or none), and is told when it changes.
+  subscribeLabLogs(sinceDay, cb, onError, sure = false) {
+    return onSnapshot(query(labLogsCol, where('day', '>=', sinceDay)), { includeMetadataChanges: sure }, (snap) => cb(snap.docs.map(readDoc), snap.metadata.fromCache), onError);
   },
   // Older logs for the Lab log page (4.0): days from `from` up to (not
-  // including) `to`, once (the newest month stays live above).
+  // including) `to`, once (the newest month stays live above). Offline it
+  // answers with what this device has saved, which can be nothing: partial
+  // says so, so the page doesn't take it for everything.
   async loadLabLogs(from, to) {
     const snap = await getDocs(query(labLogsCol, where('day', '>=', from), where('day', '<', to)));
-    return snap.docs.map(readDoc);
+    const logs = snap.docs.map(readDoc);
+    return snap.metadata.fromCache ? Object.assign(logs, { partial: true }) : logs;
   },
   // The Lab log page's reactions and comments (shared/labPage.js
   // threadsOf): #lab-log's messages about these logs, live. 30 ids per

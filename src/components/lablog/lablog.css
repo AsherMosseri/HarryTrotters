@@ -245,3 +245,12 @@
 /* Export's Dates row, with the shown week in it: its own full height (the
    column squeezed it to half) and no gap under its label. */
 .nb-field > .seg-tabs { flex: none; margin: 0; max-width: none; }
+/* What didn't load, and Try again. */
+.llp-retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.llp-retry p { margin: 0; }
+.llp-retry .btn { min-height: 44px; }
+.chart-card .llp-retry { justify-content: flex-start; }
+/* A link's log that's still loading, or isn't there. */
+.llp-note { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 14px; padding: 2px 6px 2px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.llp-note p { flex: 1; min-width: 0; margin: 0; }
+.llp-note .btn, .llp-note .icon-btn { flex: none; min-height: 44px; }
