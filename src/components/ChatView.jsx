@@ -702,7 +702,8 @@ export default function ChatView({
   }, []);
 
   // byItself: the Lounge going back on its own (nobody tapped the button).
-  const loadOlder = async ({ byItself = false } = {}) => {
+  // stay: the list keeps its place (a jump scrolls once it's there).
+  const loadOlder = async ({ byItself = false, stay = byItself } = {}) => {
     if (!all.length) return [];
     setLoadingOlder(true);
     const el = list.current;
@@ -716,7 +717,7 @@ export default function ChatView({
     setLoadingOlder(false);
     // By itself it leaves the list where it is (settle, when the messages
     // change): at the newest one, or at what you're reading.
-    if (!byItself && page.msgs.length) requestAnimationFrame(() => setTop(el, el.scrollHeight - before));
+    if (!stay && page.msgs.length) requestAnimationFrame(() => setTop(el, el.scrollHeight - before));
     return page.msgs;
   };
 
@@ -744,20 +745,45 @@ export default function ChatView({
     };
   }, [api, conv.key, liveAt]);
 
-  // Scroll to a message (loading older pages if needed) and flash it.
-  const jumpTo = async (id, tries = 0) => {
+  // Scroll to a message (loading older pages if needed) and flash it. Each
+  // page goes through jumpNow: the jumpTo of the newest render, which knows
+  // the pages loaded so far (an old one would ask for the same page again).
+  const jumpNow = useRef(null);
+  const jumping = useRef(null);
+  const jumpTo = async (id, going = null) => {
     const node = document.getElementById(`msg-${id}`);
     if (node) {
       pendingJump.current = null;
+      jumping.current = null;
+      // Or the next change to the list would follow the bottom again.
+      atBottom.current = false;
       scrollListTo(node, list.current ? list.current.clientHeight / 3 : 0, true);
       setFlash(id);
       setTimeout(() => setFlash((f) => (f === id ? null : f)), 1800);
       return;
     }
-    if (tries >= 6) return;
-    const more = await loadOlder();
-    if (more.length) requestAnimationFrame(() => jumpTo(id, tries + 1));
+    const on = jumping.current;
+    // Already on its way there.
+    if (!going && on?.id === id && on.key === conv.key) return;
+    // Not all here yet (a chat just opening tries again as it fills in).
+    if (live.length < PAGE) return;
+    const j = going || { id, key: conv.key, tries: 0 };
+    jumping.current = j;
+    const el = list.current;
+    const giveUp = () => {
+      jumping.current = null;
+      pendingJump.current = null;
+      atBottom.current = distance(el) < BOTTOM_PX;
+    };
+    if (j.key !== conv.key || (older.key === conv.key && older.done) || j.tries >= 6) return giveUp();
+    j.tries += 1;
+    atBottom.current = false;
+    const more = await loadOlder({ stay: true });
+    if (jumping.current !== j) return;
+    if (more.length) requestAnimationFrame(() => jumping.current === j && jumpNow.current(id, j));
+    else giveUp();
   };
+  jumpNow.current = jumpTo;
 
   const pill = newBelow > 0 && (
     <button

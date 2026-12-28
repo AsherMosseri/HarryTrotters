@@ -2359,7 +2359,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       loadOlderMessages: async (channel, beforeAt, { byItself = false } = {}) => {
         try {
           const rows = await store.loadOlderMessages(channel, beforeAt, CHAT_PAGE);
-          if (rows.partial && !rows.length) throw new Error('offline, and none on this device');
+          // Read offline from this device: messages can be missing between
+          // these and the ones on screen, and nothing would fill them in later.
+          if (rows.partial) throw new Error('offline: only what this device has');
           return rows;
         } catch (e) {
           console.warn('older messages', e);

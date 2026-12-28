@@ -150,7 +150,7 @@ export function rank(game, a, b) {
 export const GAVE_UP = { gaveUp: true, finished: false, won: false, lines: 0, cells: 0 };
 // Giving up now, with theirs (the other player's result, if it's in): 'lose'
 // (they win), 'tie' (they got nowhere either: bets back), or 'open' (they're
-// still playing: they win if they finish).
+// still playing: they win if they get anywhere at all).
 export function raceGiveUp(game, theirs) {
   if (!theirs) return 'open';
   return rank(game, theirs, GAVE_UP) > 0 ? 'lose' : 'tie';

@@ -23,7 +23,7 @@ export const askGiveUpRace = (game, g, me) => {
   const pot = g.bet ? g.bet * 2 : 0;
   const both = `both bets (${coinStyled(pot)} coins)`;
   const how = raceGiveUp(game, g.results?.[them]);
-  const bets = !pot ? '' : how === 'open' ? ` If ${first(them)} finishes, they win ${both}.` : how === 'lose' ? ` ${first(them)} wins ${both}.` : ' You both get your bets back.';
+  const bets = !pot ? '' : how === 'open' ? ` If ${first(them)} gets further than you, they win ${both}.` : how === 'lose' ? ` ${first(them)} wins ${both}.` : ' You both get your bets back.';
   return confirmDialog({
     title: 'Give up this race?',
     body: withExact(`It counts as not finishing.${bets}`, how === 'tie' ? 0 : pot),
