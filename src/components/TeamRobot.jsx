@@ -100,6 +100,7 @@ export function RobotArt({ mood = 'ok', energy = 0, onBreak = false, size = 76 }
 
 // "Running fine. A little more would help." and friends.
 export function robotLine(m) {
+  if (m.exams) return 'Exam week. Resting until school’s back to normal.';
   if (m.onBreak) return 'On break. Resting until school starts again.';
   if (m.mood === 'happy') return 'Fully charged. The team’s been busy.';
   if (m.mood === 'ok') return 'Running fine. A little more would help.';
@@ -120,7 +121,7 @@ export function TeamRobotCard({ m }) {
           <span className="robot-battery" aria-hidden="true">
             <span style={{ transform: `scaleX(${Math.max(0.03, m.energy / 100)})` }} />
           </span>
-          <small className="robot-hint">{m.onBreak ? 'Keeps its charge until school’s back.' : m.tips[0] ? `Would help: ${m.tips[0]}` : 'Nothing it needs right now.'}</small>
+          <small className="robot-hint">{m.exams ? 'Keeps its charge until exams are over.' : m.onBreak ? 'Keeps its charge until school’s back.' : m.tips[0] ? `Would help: ${m.tips[0]}` : 'Nothing it needs right now.'}</small>
         </div>
       </div>
       <button type="button" className="text-btn robot-more" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -141,7 +142,7 @@ export function TeamRobotCard({ m }) {
               </li>
             ))}
           </ul>
-          <small className="robot-note">{m.schoolDays ? `From the last ${m.schoolDays === 1 ? 'school day' : `${m.schoolDays} school days`}. Weekends and breaks don’t count against it.` : 'From the last 7 days.'}</small>
+          <small className="robot-note">{m.schoolDays ? `From the last ${m.schoolDays === 1 ? 'school day' : `${m.schoolDays} school days`}. Weekends, breaks and exam weeks don’t count against it.` : 'From the last 7 days.'}</small>
           {m.tips.length > 1 && (
             <ul className="robot-tips">
               {m.tips.slice(1).map((t) => (

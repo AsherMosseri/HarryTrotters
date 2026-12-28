@@ -11,14 +11,15 @@
 // one adds a day to it (dayAdds below).
 // Team management's day changes (school.js canBreak, canAdd) can only help:
 // a meet day adds when you come and breaks nothing when you don't, and a
-// school day marked off breaks nothing.
+// school day marked off breaks nothing. Neither does a day in an exam week
+// (school.js EXAM_WEEKS), and a shift on one still adds.
 // The current week (or school day) counts once it has a shift; until then the
 // streak still stands from before, since there's time left to keep it going.
 // None of this ever lowers a streak the old rules (calendar weeks, school
 // days) gave: it only stops days and weeks off from breaking them.
 
 import { teamDay } from './coins.js';
-import { canAdd, canBreak, weekCanBreak } from './school.js';
+import { canAdd, canBreak, isExamDay, weekCanBreak } from './school.js';
 
 export const addDay = (day, n) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -107,6 +108,19 @@ export function streaksOf(name, shifts, now = Date.now()) {
   const w = weeklyRun(days, today);
   return { daily: d.length, weekly: w.length, today: d[0] === today, thisWeek: w[0] === weekStart(today) };
 }
+
+// ---------- the daily question's streak ----------
+// Answering every question that came out, one after the other (functions/learn.js).
+// It comes out in exam weeks too, but skipping it then ends nothing (school.js
+// isExamDay). days: { day: question id } posted so far. The question a streak has
+// to have answered by `day` to go on: the last one before it that counts.
+export const questionPrev = (days, day) =>
+  Object.keys(days || {})
+    .filter((d) => d < day && !isExamDay(d))
+    .sort()
+    .pop() || '';
+// d: { streak, lastDay } so far; prev: questionPrev's. A last answer after prev was in an exam week.
+export const questionStreak = (d, prev) => (prev && d?.lastDay >= prev ? (d.streak || 0) + 1 : 1);
 
 // "3 days", "1 week"
 export const streakLabel = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;

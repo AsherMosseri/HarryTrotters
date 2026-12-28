@@ -8,19 +8,22 @@
 // Weekends, holidays, breaks and summer (the time between two school years)
 // are days off. Days off for only some grades (PSAT/SAT days) count as days
 // off here, so nobody is counted absent on a day they had no school.
-// Early-dismissal and exam days are school days.
+// Early-dismissal and exam days are school days, but exam weeks don't count
+// against anyone (EXAM_WEEKS below).
 //
 // Team management can change a day for the team (settings/team.teamDays,
 // setTeamDays below): `meet` days are days off the team meets anyway, `off`
 // days are school days the team doesn't. Rules that count against someone
 // treat these so they can only help:
-//   isTeamDay  the team meets: a school day not marked off, or a meet day.
+//   isTeamDay  the team meets: a school day not marked off (nor in an exam
+//              week), or a meet day.
 //              Overdue tasks, reminders, the recap, the Monday plan, lab log
 //              weeks and bingo go by this.
 //   canBreak   missing it can break a streak (or count as a day away): a
-//              school day not marked off. A meet day never can.
+//              school day not marked off, nor in an exam week. A meet day off
+//              school never can.
 //   canAdd     being at the lab on it adds to the daily streak: a school
-//              day (marked off or not, so nothing that counted before stops
+//              day (marked off, in an exam week or not, so nothing that counted before stops
 //              counting) or a meet day. From Dec 28 2026 any day with a shift
 //              adds too (shared/streaks.js dayAdds).
 
@@ -97,6 +100,35 @@ export const SCHOOL_YEARS = [
   },
 ];
 
+// Exam weeks, whole weeks from the same calendars (Asher: "make exam weeks work
+// like breaks"): [first day, last day]. An exam day is still a school day
+// (isSchoolDay: the daily question comes out, a pet gets its school-day XP), and
+// a shift on it adds like on any other, but it works like a school day team
+// management marked off: missing it breaks nothing and nothing turns overdue.
+// A day team management marks as a meet day is still a meet day.
+//
+// Only from EXAMS_OFF_FROM on. Dec 14-18 2026 was over before this was written
+// and had been counted as school: streaks broke in it, and streak milestones are
+// paid once per run, keyed by the run's first day (streakRewards.js). Letting it
+// stop breaking streaks now would join runs that had ended, give them earlier
+// first days, and pay their milestones again. So every rule reads that week the
+// way it always did. The first exam day that does count, Jun 1 2027, is months
+// after this went live, so nothing about it was counted or paid the old way, and
+// an app opened before the update agrees with the server on every day until then
+// (scripts/test-exam-weeks.mjs tries thousands of histories). The one thing that
+// skips the past week too is the team robot, which pays nothing (pets.js,
+// wasExamDay).
+//
+// Add a school year's exam weeks together with the year, and like the years,
+// never change one that has begun, or move EXAMS_OFF_FROM.
+export const EXAM_WEEKS = [
+  ['2026-12-14', '2026-12-18'],
+  ['2027-06-01', '2027-06-04'],
+  ['2027-12-13', '2027-12-17'],
+  ['2028-05-30', '2028-06-02'],
+];
+export const EXAMS_OFF_FROM = '2027-01-01';
+
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const addDay = (day, n) => {
   const d = new Date(`${day}T12:00:00Z`);
@@ -109,12 +141,15 @@ const mondayOf = (day) => addDay(day, -((weekday(day) + 6) % 7));
 // The calendar in use: SCHOOL_YEARS, or a made-up one in tests
 // (useSchoolYears). Answers are cached per day; any change clears them.
 let years = SCHOOL_YEARS;
+let exams = EXAM_WEEKS;
 let offSet = new Set();
+let examSet = new Set();
 let meetSet = new Set();
 let markOff = new Set();
 let cache = new Map();
 const build = () => {
   offSet = new Set(years.flatMap((y) => [...(y.off || []), ...(y.someGrades || [])]));
+  examSet = new Set(exams.flatMap(([from, to]) => range(from, to)));
   cache = new Map();
 };
 build();
@@ -133,6 +168,18 @@ export function useSchoolYears(list) {
   };
 }
 
+// Tests: other exam weeks (none: the rules before there were any). Returns a
+// function that puts back the ones before.
+export function useExamWeeks(list) {
+  const before = exams;
+  exams = list;
+  build();
+  return () => {
+    exams = before;
+    build();
+  };
+}
+
 // The school year a day falls in, or null (summer, or a year not known yet).
 export const schoolYearOf = (day) => (DAY_RE.test(day || '') ? years.find((y) => day >= y.first && day <= y.last) || null : null);
 
@@ -142,6 +189,13 @@ export function isSchoolDay(day) {
   const wd = weekday(day);
   return wd !== 0 && wd !== 6;
 }
+
+// A day of an exam week that doesn't count against anyone. A meet day team
+// management set in one isn't: the team meets.
+export const isExamDay = (day) => day >= EXAMS_OFF_FROM && wasExamDay(day);
+// The same for any exam week, the one before EXAMS_OFF_FROM too. Only for things
+// that keep, pay and charge nothing (the team robot).
+export const wasExamDay = (day) => examSet.has(day) && !meetSet.has(day);
 
 // After the last school year we have (until the next one is added): plain
 // weekdays count for the team and weekends don't, as before the first year,
@@ -181,8 +235,10 @@ const cached = (kind, day, fn) => {
   if (!cache.has(k)) cache.set(k, fn());
   return cache.get(k);
 };
-export const isTeamDay = (day) => !!day && (meetSet.has(day) || (counts(day) && !markOff.has(day)));
-export const canBreak = (day) => counts(day) && !markOff.has(day);
+// A day the school calendar counts, unless team management marked it off or it's in an exam week.
+const expected = (day) => counts(day) && !markOff.has(day) && !(day >= EXAMS_OFF_FROM && examSet.has(day));
+export const isTeamDay = (day) => !!day && (meetSet.has(day) || expected(day));
+export const canBreak = (day) => expected(day);
 export const canAdd = (day) => !!day && (counts(day) || meetSet.has(day));
 
 // ---------- looking around a day ----------
@@ -210,6 +266,13 @@ export const weekCanBreak = (day) =>
     const mon = mondayOf(day);
     if (years.length && addDay(mon, 6) < years[0].first) return true;
     for (let i = 0; i < 7; i++) if (canBreak(addDay(mon, i))) return true;
+    return false;
+  });
+// A week (any day in it) with an exam day that doesn't count: for what a page says about it.
+export const examWeek = (day) =>
+  cached('E', mondayOf(day), () => {
+    const mon = mondayOf(day);
+    for (let i = 0; i < 7; i++) if (isExamDay(addDay(mon, i))) return true;
     return false;
   });
 // How many team days a week has (0 to 7).

@@ -289,14 +289,16 @@ export function AdoptPet({ more = false, onDone }) {
 export function MascotCard({ shifts, tasks, logs, roster }) {
   const m = mascotState({ shifts, tasks, logs, roster });
   const LABEL = { hours: 'Lab hours', tasks: 'Tasks done', logs: 'Lab logs', streaks: 'On a streak' };
-  const line = m.onBreak
+  const line = m.exams
+    ? 'Exam week. Resting until school’s back to normal.'
+    : m.onBreak
     ? 'On break. Resting until school starts again.'
     : m.mood === 'happy' ? 'Fully charged. The team’s been busy.' : m.mood === 'ok' ? 'Running fine. A little more would help.' : 'Low battery. It misses the team.';
   return (
     <section className={`today-sec mascot m-${m.mood}`}>
       <div className="sec-head">
         <h2>Team robot</h2>
-        <span className="mascot-energy" title="Energy from the last 5 school days (weekends and breaks don’t count against it)">
+        <span className="mascot-energy" title="Energy from the last 5 school days (weekends, breaks and exam weeks don’t count against it)">
           Energy <span className="mono">{m.energy}%</span>
         </span>
       </div>
