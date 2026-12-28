@@ -19,31 +19,26 @@
 // of a second while a box is focused or the keyboard is up, because iOS doesn't
 // always send the event.
 //
+// iOS 26 also makes a Home Screen app's page itself shorter: innerHeight,
+// visualViewport and everything fixed end at the keyboard, so nothing reads as
+// covered, and the tab bar rode on top of the keyboard. So what the keyboard
+// covers is measured from how tall the page is without it (measure below).
+//
 // Android resizes the page itself (interactive-widget in index.html), so there
 // the keyboard never counts as "covering" anything.
+//
+// It also looks after the page's own height: iOS can leave a Home Screen app as
+// short as it was above the keyboard, with a blank band where the keyboard was
+// (fitPage below). When the keyboard counts as up, and what to do about a short
+// page, are rules of their own, in screenFit.js.
+
+import { GRACE, fullHeight, keyboardState, shortPage, STRETCH_AFTER } from './screenFit.js';
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOT_TEXT = /^(button|checkbox|radio|range|color|file|submit|reset|image)$/;
 
-// Anything shorter than this is the iPad suggestion bar, not a keyboard.
-const BAR_MAX = 150;
-// Smaller than this isn't worth reacting to (rounding, a bounce).
-const BAR_MIN = 20;
-// Once a full keyboard is counted, it counts until the covered height drops under this.
-const FULL_OFF = 110;
 // Under this much room the CSS folds away more (html.kb-short).
 const SHORT = 360;
-// The short suggestion bar only counts while a box is focused, and this long after.
-const GRACE = 1500;
-// A visible area that is only a little shorter than the page (less than a real keyboard, KB_MIN)
-// is believed to be a keyboard only while a box is focused, or this long after one was (it takes
-// a moment to slide away). With no box in sight it is the window changing (iPad windows, Split
-// View, a resume), never a keyboard. A reading as tall as a real keyboard still counts with
-// nothing focused (a button tapped next to the message box), so the app keeps fitting then.
-const STICKY = 2000;
-const KB_MIN = 200;
-// A keyboard never covers more than this share of the page; more than that is a glitch.
-const MAX_SHARE = 0.65;
 // The keyboard never changes the page's own height (innerHeight); a window does. While it
 // is changing, without a box focused, the visible area isn't trusted.
 const SETTLE = 1500;
@@ -93,7 +88,9 @@ export function installKeyboardFit() {
 
   let open = false; // a full keyboard is up
   let bar = false; // only the iPad suggestion bar
-  let typedAt = 0; // when a box last had focus
+  let typedAt = -Infinity; // when a box last had focus
+  let wokeAt = Date.now(); // when the app was opened, or last came back
+  let touchedAt = 0; // the last tap or key
   let lastInner = window.innerHeight;
   let resizedAt = 0; // when the page's own height last changed
   let fastUntil = 0;
@@ -110,7 +107,9 @@ export function installKeyboardFit() {
 
   // The page itself never scrolls (styles.css), but iOS also scrolls boxes that
   // hide their overflow to show a field, and leaves them that way. Put them back.
+  let nudging = false; // fitPage's own scroll of one point
   const home = () => {
+    if (nudging) return;
     if (window.scrollY || root.scrollTop || document.body.scrollTop) window.scrollTo(0, 0);
     // #root, and the app's own frame: in chat (.app.chat-mode) its scroll box
     // hides its overflow, and iOS scrolling it to show the message box left
@@ -173,13 +172,128 @@ export function installKeyboardFit() {
     }, 120);
   };
 
+  /* ---------- a page left short ---------- */
+  // iPhone, iPad, or neither. (iPadOS says it's a Mac; a Mac has no touch screen.)
+  const ua = navigator.userAgent;
+  const touch = navigator.maxTouchPoints > 1;
+  const kind = /iPhone|iPod/.test(ua) ? 'phone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'pad' : '';
+  // On <html>, not in <body>: it measures what iOS gives the page, whatever we do to body.
+  let gauge = null;
+  if (kind) {
+    gauge = document.createElement('div');
+    gauge.className = 'page-gauge';
+    gauge.setAttribute('aria-hidden', 'true');
+    gauge.innerHTML = '<i class="lvh"></i><i class="svh"></i><i class="dvh"></i>';
+    root.append(gauge);
+  }
+  const KNOWN = 'page-full-heights'; // { width: height }, this device's own
+  let known = {};
+  try {
+    known = JSON.parse(localStorage.getItem(KNOWN)) || {};
+  } catch {
+    /* a fresh start */
+  }
+  const short = { key: '', at: 0, tries: 0, failed: '', act: 'ok' };
+  let floor = null;
+  let stretched = 0;
+
+  // Asks iOS to measure again. It only gives the room back when its own scroll view moves or the
+  // page reaches past the short height, so: an invisible strip as tall as the page should be, and
+  // a scroll of one point and back. Nothing on screen moves (body is fixed).
+  const nudge = (full) => {
+    if (!floor) {
+      floor = document.createElement('div');
+      floor.className = 'page-floor';
+      floor.setAttribute('aria-hidden', 'true');
+      root.append(floor);
+    }
+    floor.style.height = `${full}px`;
+    nudging = true; // or home() takes it back before iOS has seen it
+    window.scrollTo(0, 1);
+    setTimeout(() => {
+      nudging = false;
+      window.scrollTo(0, 0);
+    }, 60);
+  };
+  const stretch = (h) => {
+    if (h === stretched) return;
+    stretched = h;
+    if (h) root.style.setProperty('--page-h', `${h}px`);
+    else root.style.removeProperty('--page-h');
+    root.classList.toggle('page-stuck', !!h);
+  };
+
+  // The page now (height), and with no keyboard (full). The app is drawn in the fixed layer;
+  // chat and the Arcade are 100dvh tall: the shorter of the two counts.
+  const measure = () => {
+    if (!gauge) return null;
+    const [lvh, svh, dvh] = [...gauge.children].map((el) => el.offsetHeight);
+    const width = Math.round(window.innerWidth);
+    const full = fullHeight({ kind, standalone, width, screenW: window.screen.width, screenH: window.screen.height, lvh, svh, known: Number(known[width]) || 0 });
+    return { width, full, layer: gauge.offsetHeight, height: Math.min(gauge.offsetHeight, dvh) };
+  };
+
+  function fitPage(now, typing, m) {
+    if (!m) return;
+    const { width, full, height } = m;
+    // Short, and since when? A new height starts the count again.
+    const key = `${width}x${height}/${full}`;
+    if (key !== short.key) Object.assign(short, { key, at: now, tries: 0 });
+    // With a box focused the keyboard may be up, and just after it is still sliding away.
+    const keyboard = typing || now - typedAt < 400;
+    if (typing) Object.assign(short, { at: now, tries: 0 });
+    // This height wouldn't heal before: don't make them wait for it again.
+    const again = short.failed === key && !keyboard;
+    const act = shortPage({ kind, full, height, keyboard, shortFor: again ? STRETCH_AFTER : now - short.at, tries: short.tries });
+    // Room to scroll is only safe with no keyboard: iOS would pan into it to show a box.
+    if (floor) {
+      floor.style.height = `${full}px`;
+      floor.hidden = keyboard;
+    }
+    if (act === 'heal') {
+      short.tries++;
+      nudge(full);
+    }
+    stretch(act === 'stretch' || (again && act === 'heal') ? full : 0);
+    if (act === 'stretch') short.failed = key;
+    if (act === 'ok') {
+      if (kind === 'phone' && standalone && !keyboard && known[width] !== height) {
+        known[width] = height;
+        try {
+          localStorage.setItem(KNOWN, JSON.stringify(known));
+        } catch {
+          /* private browsing: this visit only */
+        }
+      }
+    }
+    short.act = act;
+  }
+
+  // Back from the background. Whatever was read before counts for nothing: iOS puts the keyboard
+  // away with the app, but can go on reporting it, and leaves the box focused without it. So a
+  // box that still has focus lets go (its words stay): one tap brings the keyboard back, and
+  // nobody is left with room kept for a keyboard that isn't there.
+  const back = () => {
+    if (document.visibilityState === 'hidden') return;
+    wokeAt = Date.now();
+    const el = focused();
+    if (kind && typingIn(el) && (open || short.act !== 'ok')) el.blur();
+    typedAt = -Infinity;
+    short.key = '';
+    update();
+    wake(2500);
+  };
+
   function update() {
     const now = Date.now();
-    const typing = typingIn(focused());
+    // A box that has focus with no tap or key since the app opened (it was focused for you)
+    // brings no keyboard on iPhone or iPad.
+    const typing = typingIn(focused()) && (!kind || touchedAt >= wokeAt);
     if (typing) typedAt = now;
-    const recent = typing || now - typedAt < GRACE;
 
-    const full = pageHeight();
+    const m = measure();
+    const page = pageHeight();
+    const full = Math.max(page, m ? m.full : 0);
     const scale = vv.scale || 1;
     // How much the keyboard (or the iPad shortcut bar) covers. Pinch-zoom also
     // shrinks the visual viewport (in page pixels), so measure what you see.
@@ -190,20 +304,15 @@ export function installKeyboardFit() {
       lastInner = window.innerHeight;
       resizedAt = now;
     }
-    const settling = !typing && now - resizedAt < SETTLE;
-    const sane = covered < full * MAX_SHARE;
-    const held = typing || covered >= KB_MIN || now - typedAt < (wasOpen ? STICKY : GRACE);
-    open = sane && held && !settling && covered > (wasOpen ? FULL_OFF : BAR_MAX);
-    // With a keyboard attached, iPad shows only its short suggestion bar.
-    // That's not worth squeezing the whole app (pop-ups jumped up): just lift
-    // the message box above it (html.kb-bar, --kb-bar).
-    bar = !open && sane && covered > BAR_MIN && covered <= BAR_MAX && recent;
+    ({ open, bar } = keyboardState({ full, visible: vv.height * scale, typing, sinceTyped: now - typedAt, wasOpen, settling: now - resizedAt < SETTLE }));
+    // Stretched over a page that stayed short: that keyboard is gone.
+    if (!typing && stretched) open = false;
 
     const top = visibleTop(vv.offsetTop, fixedTop());
     if (open) {
       setVar('--vvh', 'h', `${Math.round(vv.height)}px`);
       setVar('--vvt', 't', `${top}px`);
-      setVar('--vvb', 'b', `${Math.max(0, Math.round(full - top - vv.height))}px`);
+      setVar('--vvb', 'b', `${Math.max(0, Math.round((m ? m.layer : page) - top - vv.height))}px`);
     } else if (bar) {
       setVar('--vvh', 'h', '');
       setVar('--vvt', 't', '');
@@ -215,8 +324,8 @@ export function installKeyboardFit() {
     }
     setVar('--kb-bar', 'bar', bar ? `${Math.round(covered)}px` : '');
     // Very little room left (a phone on its side, or a tall keyboard with the form bar): the CSS folds away more.
-    const short = open && vv.height * scale < SHORT;
-    if (short !== root.classList.contains('kb-short')) root.classList.toggle('kb-short', short);
+    const tight = open && vv.height * scale < SHORT;
+    if (tight !== root.classList.contains('kb-short')) root.classList.toggle('kb-short', tight);
     if (open !== wasOpen) root.classList.toggle('kb-open', open);
     if (bar !== wasBar) root.classList.toggle('kb-bar', bar);
     if (open !== wasOpen || bar !== wasBar) {
@@ -225,6 +334,7 @@ export function installKeyboardFit() {
       later();
       wake(1200);
     }
+    fitPage(now, typing, m);
     if (!open && !typing) home();
   }
 
@@ -234,7 +344,7 @@ export function installKeyboardFit() {
   }
   function tick() {
     update();
-    const busy = open || bar || typingIn(focused()) || Date.now() - typedAt < GRACE || Date.now() - resizedAt < SETTLE;
+    const busy = open || bar || (short.act !== 'ok' && Date.now() - short.at < 2500) || typingIn(focused()) || Date.now() - typedAt < GRACE || Date.now() - resizedAt < SETTLE;
     schedule(Date.now() < fastUntil ? 100 : busy ? 300 : 1200);
   }
 
@@ -257,13 +367,16 @@ export function installKeyboardFit() {
   });
   window.addEventListener('focusout', poke(2000));
   window.addEventListener('focus', poke(1500));
-  window.addEventListener('pageshow', poke(1500));
+  window.addEventListener('pageshow', (e) => (e.persisted ? back() : poke(1500)()));
   window.addEventListener('orientationchange', () => {
     poke(2000)();
     setTimeout(update, 300);
     setTimeout(home, 600);
   });
-  document.addEventListener('visibilitychange', poke(1500));
+  document.addEventListener('visibilitychange', back);
+  // (Before the focus it brings: capture, and a click too, for VoiceOver.)
+  for (const t of ['pointerdown', 'touchstart', 'click', 'keydown', 'input'])
+    document.addEventListener(t, () => (touchedAt = Date.now()), { passive: true, capture: true });
   // A tap is when the keyboard goes up or down; look right after it.
   document.addEventListener('pointerup', poke(800), { passive: true, capture: true });
   tick();

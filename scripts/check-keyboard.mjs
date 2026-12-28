@@ -23,6 +23,16 @@
 //            bottom under the keyboard). visualViewport.offsetTop still says
 //            how far the view panned. Without it, fixed things stay put and
 //            only the view moves (what the spec says).
+//   --shrink the page itself gets shorter with the keyboard (innerHeight, 100dvh, everything
+//            fixed), as iOS 26 does to a Home Screen app: nothing reads as covered
+//
+// Then the page itself (--only page for these alone): iOS can leave a
+// Home Screen app as short as it was above the keyboard, with a blank band
+// below ("the app opens squished"). Each way that can look is made up here
+// (the page's height, visualViewport, the keyboard's leftovers, after a
+// resume, a rotation, a cold start, with a box focused or not), and the app
+// has to fill the screen again by itself within about 2 seconds, and leave
+// alone the windows that really are short (iPad, a browser tab, Android).
 //
 // What it can't show: how iOS really pans and sizes things. That needs a real iPhone.
 import { createRequire } from 'module';
@@ -50,6 +60,7 @@ const BASE = `http://localhost:${PORT}`;
 const ONLY = opt('only', '').split(',').filter(Boolean);
 const PAN = argv.includes('--pan') || argv.includes('--follow');
 const FOLLOW = argv.includes('--follow');
+const SHRINK = argv.includes('--shrink');
 const SHOTS = opt('shots', '');
 const SCHEME = opt('scheme', 'light');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -79,14 +90,38 @@ const CASES = [
   { id: 'help', view: 'today', open: ['.phone-top .me-btn', '.me-list button:text-is("Help")'], box: '.help-search input', list: '.help-scroll' },
   { id: 'battery', view: 'runs', open: [btn('Add a battery')], box: '.bat-form input.input' },
   { id: 'guess', view: 'runs', open: [], box: '.guess-form input', page: true },
+  { id: 'parts', view: 'parts', open: [], box: '.pt4-search, .content input[type=search]', page: true },
+  { id: 'resources', view: 'resources', open: ['.content button:has-text("Add")'], box: '#rs4-url' },
+  { id: 'chat', view: 'chat', open: ['.c4-row'], box: '.composer textarea', page: true },
+  { id: 'sheet', view: 'checklists', open: ['.cl4-name', '.cl4-edit', '.cl-more'], box: '#cl-d-note', sheet: true },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },
 ];
+
+// The color of one point of the screen, "r,g,b".
+const shade = async (page, x, y) => {
+  const png = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64');
+  return page.evaluate(async (b64) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());
+    const c = new OffscreenCanvas(1, 1).getContext('2d');
+    c.drawImage(bmp, 0, 0);
+    return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).join(',');
+  }, png);
+};
+// 100dvh and the like, so the made-up iPhone can say how tall they are.
+const simUnits = (ctx) =>
+  ctx.route(/\.css(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/\b100([dls])vh\b/g, (_, k) => `var(--sim-${k}vh, 100${k}vh)`);
+    await route.fulfill({ response: res, body });
+  });
 
 const browser = await chromium.launch();
 for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
   // A Home Screen app on an iPhone 13: the whole screen, no Safari bars.
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, colorScheme: SCHEME });
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, colorScheme: SCHEME });
+  if (SHRINK) await simUnits(ctx);
   await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { value: true });
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('welcome-seen-v1', 'true');
@@ -118,8 +153,15 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
     };
     Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
     window.__kb = {
-      open(kb, top, follow) {
+      open(kb, top, follow, shrink) {
         sim.h = innerHeight - kb;
+        if (shrink) {
+          // <html> with a transform is what fixed things are laid out in.
+          const h = sim.h;
+          Object.defineProperty(window, 'innerHeight', { get: () => h, configurable: true });
+          Object.defineProperty(document.documentElement, 'clientHeight', { get: () => h, configurable: true });
+          document.documentElement.style.cssText += `;transform:translateZ(0);height:${h}px;--sim-dvh:${h}px`;
+        }
         sim.top = top;
         // body is position: fixed (styles.css), so moving it moves everything fixed with it.
         if (follow) document.body.style.transform = `translateY(${top}px)`;
@@ -158,14 +200,14 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
   const H = 844;
   const r0 = await box.boundingBox();
   const pan = PAN ? Math.max(0, Math.min(KB, Math.round(r0.y + r0.height + 12 - (H - KB)))) : 0;
+  await box.dispatchEvent('pointerdown'); // you tap a box to type in it
   await box.focus();
-  await page.evaluate(([kb, top, follow]) => window.__kb.open(kb, top, follow), [KB, pan, FOLLOW]);
+  await page.evaluate(([kb, top, follow, shrink]) => window.__kb.open(kb, top, follow, shrink), [KB, pan, FOLLOW, SHRINK]);
   await sleep(1800);
   const m = await page.evaluate(
-    ([sel, last, listSel, kb, top, sheet]) => {
+    ([sel, last, listSel, kb, top, sheet, H]) => {
       const all = document.querySelectorAll(sel);
       const el = last ? all[all.length - 1] : all[0];
-      const H = window.innerHeight;
       const vis = { top, bottom: H - kb + 0 };
       vis.bottom = top + (H - kb);
       const r = el.getBoundingClientRect();
@@ -210,9 +252,12 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
       // shortened by the keyboard, over what you're reading: hidden while typing.
       const sc = document.querySelector('.app-scroll');
       const frost = sc && /url\(/.test(getComputedStyle(sc).backgroundImage);
+      // What pinned rows and the tab bar do: gone while typing.
+      const tabs = !!document.querySelector('.bottom-nav')?.offsetHeight;
       return {
         frost,
         under,
+        tabs,
         focused: document.activeElement === el,
         kbOpen: document.documentElement.classList.contains('kb-open'),
         inView: r.top >= vis.top - 1 && r.bottom <= vis.bottom + 1,
@@ -225,10 +270,27 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
         listRoom,
       };
     },
-    [c.box, !!c.last, c.list || '', KB, pan, !!c.sheet],
+    [c.box, !!c.last, c.list || '', KB, pan, !!c.sheet, H],
   );
-  const tag = `${c.id}${FOLLOW ? ' (panned, fixed follows)' : PAN ? ' (panned)' : ''}`;
+  // Behind the keyboard's see-through top: the color of what's just above it, or the page's own;
+  // never white on a tinted page, nor the gray dim.
+  const behind = SHRINK ? await shade(page, 195, H - KB + 24) : '';
+  const want = SHRINK ? [await shade(page, 3, H - KB - 3), await page.evaluate(() => {
+    const d = document.createElement('i');
+    d.style.cssText = 'position:fixed;color:var(--page-end, var(--surface))';
+    document.body.append(d);
+    const c = getComputedStyle(d).color;
+    d.remove();
+    const g = new OffscreenCanvas(1, 1).getContext('2d');
+    g.fillStyle = c;
+    g.fillRect(0, 0, 1, 1);
+    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).join(',');
+  })] : [];
+  const near = (a, b) => a.split(',').every((v, i) => Math.abs(v - b.split(',')[i]) <= 4);
+  const tag = `${SHRINK ? 'page shrinks: ' : ''}${c.id}${FOLLOW ? ' (panned, fixed follows)' : PAN ? ' (panned)' : ''}`;
   check(m.kbOpen && m.focused, `${tag}: the keyboard counts as up and the box has focus`);
+  check(!m.tabs, `${tag}: the tabs are out of the way`);
+  if (SHRINK) check(want.some((w) => near(behind, w)), `${tag}: no white or gray block behind the keyboard (${behind}; just above ${want[0]}, page ${want[1]})`);
   check(m.inView, `${tag}: the box is on screen above the keyboard (box ${m.r.join('-')}, visible ${m.vis.join('-')})`);
   check(!m.covered, `${tag}: nothing covers the box${m.covered ? ` (${m.coverName})` : ''}`);
   check(!m.below, `${tag}: no empty band above the keyboard${m.below ? ` (${m.below})` : ''}`);
@@ -238,21 +300,388 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
   if (c.list) check(m.listRoom >= 120, `${tag}: room to see the results under the box (${m.listRoom}px)`);
   if (SHOTS) {
     // Paint where the keyboard is, and what iOS panned off the top.
-    await page.evaluate(([kb, top]) => {
+    await page.evaluate(([kb, top, H]) => {
       const add = (css) => {
         const d = document.createElement('div');
         d.className = 'kb-sim-paint';
         d.style.cssText = `position:fixed;left:0;right:0;z-index:2147483647;pointer-events:none;${css}`;
         document.documentElement.append(d); // not in body: --follow moves body
       };
-      add(`top:${top + innerHeight - kb}px;height:${kb}px;background:repeating-linear-gradient(45deg,#555 0 10px,#666 10px 20px);opacity:.92`);
+      add(`top:${top + H - kb}px;height:${kb}px;background:repeating-linear-gradient(45deg,#555 0 10px,#666 10px 20px);opacity:.92`);
       if (top) add(`top:0;height:${top}px;background:rgb(255 0 0 / 25%)`);
-    }, [KB, pan]);
-    await page.screenshot({ path: `${SHOTS}/kb-${c.id}${FOLLOW ? '-follow' : PAN ? '-pan' : ''}-${SCHEME}.png` });
+    }, [KB, pan, H]);
+    await page.screenshot({ path: `${SHOTS}/kb-${c.id}${FOLLOW ? '-follow' : PAN ? '-pan' : ''}${SHRINK ? '-shrink' : ''}-${SCHEME}.png` });
   }
   check(!errors.length, `${tag}: no page errors${errors.length ? `: ${errors[0]}` : ''}`);
   await ctx.close();
 }
+
+/* ---------- a page left short ---------- */
+const FULL = 844;
+const LEFT = FULL - KB; // what was left above the keyboard
+// The made-up iOS: sim.set({ layer, inner, vv, dvh, lvh }) are the heights the
+// page is told; layer is the one fixed things (the app) are laid out in, made
+// real by giving <html> that height and a transform. sim.heals: it measures
+// again once the page reaches past the short height and scrolls, like iOS does.
+async function shortPage(o) {
+  const dev = o.device || 'iPhone 13';
+  const vp = o.viewport || { width: 390, height: FULL };
+  const ctx = await browser.newContext({ ...devices[dev], viewport: vp, screen: o.screen || vp, colorScheme: SCHEME });
+  await simUnits(ctx);
+  await ctx.addInitScript(
+    ([start, heals, standalone, knownH]) => {
+      localStorage.setItem('welcome-seen-v1', 'true');
+      localStorage.setItem('seen-version', JSON.stringify('4.0.0'));
+      for (const k of ['seen-log-3.0', 'versions-renumbered', 'v246-merged']) localStorage.setItem(k, '1');
+      const d = new Date();
+      localStorage.setItem('look-picker', JSON.stringify({ first: true, season: String(d.getMonth() >= 10 ? d.getFullYear() : d.getFullYear() - 1) }));
+      if (knownH) localStorage.setItem('page-full-heights', JSON.stringify({ 390: knownH }));
+      if (standalone) Object.defineProperty(navigator, 'standalone', { value: true });
+      const now = {};
+      const ls = {};
+      const realInner = () => Object.getOwnPropertyDescriptor(Window.prototype, 'innerHeight')?.get?.call(window) ?? 0;
+      const inner0 = Object.getOwnPropertyDescriptor(window, 'innerHeight').get;
+      const real = () => inner0.call(window) || realInner();
+      Object.defineProperty(window, 'innerHeight', { get: () => now.inner ?? now.layer ?? real(), configurable: true });
+      const vv = { get height() { return now.vv ?? now.inner ?? now.layer ?? real(); }, get width() { return innerWidth; }, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener: (t, f) => (ls[t] ||= []).push(f), removeEventListener() {} };
+      Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+      let hidden = false;
+      Object.defineProperty(document, 'visibilityState', { get: () => (hidden ? 'hidden' : 'visible') });
+      const css = () => {
+        const r = document.documentElement;
+        if (!r) return;
+        if (now.layer) Object.defineProperty(r, 'clientHeight', { get: () => now.layer, configurable: true });
+        else delete r.clientHeight;
+        r.style.transform = now.layer ? 'translateZ(0)' : '';
+        r.style.height = now.layer ? `${now.layer}px` : '';
+        for (const k of ['dvh', 'lvh', 'svh']) {
+          const v = now[k] ?? (k === 'dvh' ? now.layer : null);
+          if (v) r.style.setProperty(`--sim-${k}`, `${v}px`);
+          else r.style.removeProperty(`--sim-${k}`);
+        }
+      };
+      const sim = (window.__sim = {
+        heals,
+        nudges: 0,
+        set(v, quiet) {
+          for (const k of Object.keys(now)) delete now[k];
+          Object.assign(now, v);
+          css();
+          if (!quiet) (ls.resize || []).forEach((f) => f({ type: 'resize' }));
+        },
+        hide() { hidden = true; document.dispatchEvent(new Event('visibilitychange')); },
+        show() { hidden = false; document.dispatchEvent(new Event('visibilitychange')); },
+      });
+      // Really scrolling is up to the browser's own page, which is full here: count the asking.
+      const scrollTo0 = window.scrollTo;
+      window.scrollTo = (...a) => {
+        scrollTo0.apply(window, a);
+        if (a[1] !== 1 || !(document.querySelector('.page-floor')?.offsetHeight > innerHeight)) return;
+        sim.nudges++;
+        if (sim.heals) setTimeout(() => sim.set({}), 30);
+      };
+      if (start) {
+        Object.assign(now, start);
+        new MutationObserver((_, me) => { css(); if (document.body) me.disconnect(); }).observe(document, { childList: true, subtree: true });
+      }
+    },
+    [o.start || null, !!o.heals, o.standalone !== false, o.known || 0],
+  );
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${BASE}/?demo&open=view:${o.view || 'today'}`);
+  await page.locator('.app').waitFor({ timeout: 60000 });
+  await sleep(o.start ? 400 : 1500);
+  const look = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector('.bottom-nav')?.getBoundingClientRect();
+      const app = document.querySelector('#root > .app')?.getBoundingClientRect();
+      const c = document.documentElement.classList;
+      return { bar: bar ? Math.round(bar.bottom) : 0, app: app ? Math.round(app.bottom) : 0, kb: c.contains('kb-open'), stuck: c.contains('page-stuck'), typing: /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || ''), nudges: window.__sim.nudges, scroll: scrollY };
+    });
+  const sim = (v, quiet) => page.evaluate(([a, q]) => window.__sim.set(a, q), [v, !!quiet]);
+  const away = async (v) => {
+    await page.evaluate(() => window.__sim.hide());
+    await sleep(100);
+    await sim(v, true); // iOS tells the page nothing
+    await page.evaluate(() => window.__sim.show());
+  };
+  const shot = async (n) => SHOTS && page.screenshot({ path: `${SHOTS}/page-${o.id}${n ? `-${n}` : ''}-${SCHEME}.png` });
+  await o.run({ page, look, sim, away, shot });
+  check(!errors.length, `${o.id}: no page errors${errors.length ? `: ${errors[0]}` : ''}`);
+  await ctx.close();
+}
+const filled = (m, h = FULL) => Math.abs(m.bar - h) <= 1 && Math.abs(m.app - h) <= 1 && !m.kb;
+const at = (m) => `(bar ends at ${m.bar}, app at ${m.app}${m.kb ? ', keyboard mode' : ''}${m.stuck ? ', stretched' : ''})`;
+const SHORT_ALL = { layer: LEFT };
+const composer = '.composer textarea';
+const openChat = async (page) => {
+  const c = page.locator('.chat-list button, .c4-row, [data-tour=chat-channel]').first();
+  if (!(await page.locator(composer).count())) await c.click({ timeout: 5000 });
+  await page.locator(composer).waitFor({ timeout: 8000 });
+};
+const PAGES = [
+  {
+    id: 'resume', // the report: all of it short, nothing focused, iOS never lets go
+    run: async ({ look, away, shot }) => {
+      await away(SHORT_ALL);
+      await sleep(150);
+      const b = await look();
+      check(b.bar === LEFT && !b.kb, `resume: this is the reported picture, the bar in the middle and nothing below ${at(b)}`);
+      await shot('before');
+      await sleep(2300);
+      const m = await look();
+      check(filled(m), `resume: fills the screen again by itself ${at(m)}`);
+      check(m.nudges > 0 && m.scroll === 0, `resume: iOS was asked to measure again first (${m.nudges} times), and the page is not left scrolled`);
+      await shot('after');
+    },
+  },
+  {
+    id: 'resume-heals',
+    heals: true,
+    run: async ({ look, away }) => {
+      await away(SHORT_ALL);
+      await sleep(1100);
+      const m = await look();
+      check(filled(m) && !m.stuck, `resume, iOS measures again when asked: full in a second, nothing stretched ${at(m)}`);
+    },
+  },
+  {
+    id: 'resume-popup',
+    run: async ({ page, look, away, shot }) => {
+      await away(SHORT_ALL);
+      await sleep(2300);
+      await page.locator('.phone-top .me-btn').click();
+      await sleep(600);
+      const r = await page.evaluate(() => Math.round(document.querySelector('.panel-backdrop')?.getBoundingClientRect().bottom || 0));
+      check(r === FULL, `stretched: a pop-up covers the whole screen too (ends at ${r})`);
+      await shot('menu');
+      await page.keyboard.press('Escape');
+      await sleep(400);
+      check(filled(await look()), 'stretched: and it is still full after');
+    },
+  },
+  {
+    id: 'typing-resume', // put away with the message box focused and the keyboard up
+    view: 'chat',
+    run: async ({ page, look, sim, away, shot }) => {
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sim({ vv: LEFT });
+      await sleep(600);
+      check((await look()).kb, 'typing in chat: the keyboard counts as up');
+      await away(SHORT_ALL);
+      await sleep(2600);
+      const m = await look();
+      check(m.app === FULL && !m.kb && !m.typing, `back with the box still focused and no keyboard: chat fills the screen ${at(m)}`);
+      await shot('after');
+      // Tap the box again: the page is still short, now for a real keyboard.
+      await page.locator(composer).tap();
+      await sleep(700);
+      const t = await look();
+      check(!t.stuck && t.app <= LEFT + 1, `typing again: the message box sits above the keyboard, not stretched under it ${at(t)}`);
+      await page.evaluate(() => document.activeElement.blur());
+      await sleep(1300);
+      check((await look()).app === FULL, 'and done typing: full again, without the wait');
+    },
+  },
+  {
+    id: 'keyboard-gone', // the page shrank for the keyboard, and stayed when it left
+    view: 'parts',
+    run: async ({ page, look, sim, shot }) => {
+      const box = page.locator('.content input[type=search]').first();
+      await box.tap();
+      await sim(SHORT_ALL);
+      await sleep(700);
+      const t = await look();
+      check(t.kb && !t.bar && t.app === LEFT, `the page shrinks with the keyboard: still typing mode, no tabs over the keyboard ${at(t)}`);
+      await shot('typing');
+      await page.evaluate(() => document.activeElement.blur());
+      await sleep(2100);
+      const m = await look();
+      check(filled(m), `the keyboard goes and the height doesn't come back: full again ${at(m)}`);
+      await shot('after');
+      await box.tap();
+      await sleep(400);
+      const t2 = await look();
+      check(t2.kb && t2.app === LEFT, `typing again ${at(t2)}`);
+      await page.evaluate(() => document.activeElement.blur());
+      await sleep(700);
+      check(filled(await look()), 'and done: full at once this time');
+    },
+  },
+  {
+    id: 'typing-resume-vv', // only visualViewport stays short
+    view: 'chat',
+    run: async ({ page, look, sim, away }) => {
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sim({ vv: LEFT });
+      await sleep(600);
+      await away({ vv: LEFT });
+      await sleep(700);
+      const m = await look();
+      check(m.app === FULL && !m.kb, `back, only the visible area reads short: no room kept for a keyboard ${at(m)}`);
+    },
+  },
+  {
+    id: 'vv-only',
+    run: async ({ look, away }) => {
+      await away({ vv: LEFT });
+      await sleep(300);
+      const a = await look();
+      await sleep(2500);
+      const m = await look();
+      check(filled(a) && filled(m), `a keyboard-tall reading with nothing focused never opens keyboard mode ${at(m)}`);
+    },
+  },
+  {
+    id: 'inner-only',
+    run: async ({ look, away }) => {
+      await away({ inner: LEFT });
+      await sleep(2500);
+      const m = await look();
+      check(filled(m), `innerHeight and visualViewport short, the page itself full: nothing moves ${at(m)}`);
+    },
+  },
+  {
+    id: 'dvh-only',
+    view: 'chat',
+    run: async ({ look, away }) => {
+      await away({ dvh: LEFT });
+      await sleep(2500);
+      const m = await look();
+      check(m.app === FULL, `only 100dvh stays short (chat is that tall): full ${at(m)}`);
+    },
+  },
+  {
+    id: 'button-beside',
+    view: 'chat',
+    run: async ({ page, look, sim }) => {
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sim({ vv: LEFT });
+      await sleep(500);
+      await page.evaluate(() => document.activeElement.blur());
+      await sleep(1500);
+      check((await look()).kb, 'a button tapped beside the message box: the app keeps fitting above the keyboard');
+      await sim({ vv: LEFT }, true);
+      await sleep(2300);
+      check(!(await look()).kb, 'but a reading that never goes back lets go in the end');
+    },
+  },
+  {
+    id: 'cold', // opened short, from the splash on
+    start: SHORT_ALL,
+    run: async ({ look, shot }) => {
+      await sleep(2300);
+      const m = await look();
+      check(filled(m), `cold start, short from the first paint: full ${at(m)}`);
+      await shot('after');
+    },
+  },
+  {
+    id: 'cold-lvh-known',
+    start: { layer: LEFT, lvh: LEFT, svh: LEFT },
+    known: 797,
+    run: async ({ look }) => {
+      await sleep(2300);
+      const m = await look();
+      check(filled(m, 797), `cold start, even 100lvh short: the height it had last time ${at(m)}`);
+    },
+  },
+  {
+    id: 'cold-lvh',
+    start: { layer: LEFT, lvh: LEFT, svh: LEFT },
+    run: async ({ look }) => {
+      await sleep(2300);
+      const m = await look();
+      check(filled(m, FULL - 62), `the same, never seen full: the screen less a status bar ${at(m)}`);
+    },
+  },
+  {
+    id: 'rotate',
+    run: async ({ page, look, sim, away, shot }) => {
+      await away(SHORT_ALL);
+      await sleep(2300);
+      await page.setViewportSize({ width: FULL, height: 390 });
+      await sim({ layer: 190 }, true);
+      await page.evaluate(() => dispatchEvent(new Event('orientationchange')));
+      await sleep(2600);
+      const m = await look();
+      check(m.app === 390, `turned on its side while short: as tall as the side, no more ${at(m)}`);
+      await sim({});
+      await sleep(700);
+      const f = await look();
+      check(f.app === 390 && !f.stuck, `and nothing stays stretched once iOS has it right ${at(f)}`);
+      await page.setViewportSize({ width: 390, height: FULL });
+      await page.evaluate(() => dispatchEvent(new Event('orientationchange')));
+      await sleep(900);
+      const p = await look();
+      check(filled(p) && !p.stuck, `turned back: full, nothing stretched ${at(p)}`);
+      await shot('after');
+    },
+  },
+  {
+    id: 'ipad-window', // Split View, Stage Manager, a floating window
+    device: 'iPad Pro 11',
+    viewport: { width: 820, height: 560 },
+    screen: { width: 820, height: 1180 },
+    run: async ({ look, away }) => {
+      await sleep(2300);
+      const a = await look();
+      await away({});
+      await sleep(2300);
+      const m = await look();
+      check(!a.stuck && !m.stuck && a.app === 560 && m.app === 560 && !m.nudges, `iPad, a window that really is short: left alone ${at(m)}`);
+    },
+  },
+  {
+    id: 'ipad-stale', // the window shrank and 100lvh didn't keep up
+    device: 'iPad Pro 11',
+    viewport: { width: 820, height: 1180 },
+    run: async ({ look, away }) => {
+      await away({ layer: 700 });
+      await sleep(2600);
+      const m = await look();
+      check(!m.stuck && m.app === 700, `iPad, short for a reason we can't tell: asks iOS (${m.nudges}), never stretched ${at(m)}`);
+    },
+  },
+  {
+    id: 'tab', // Safari with its bars showing
+    standalone: false,
+    start: { layer: 664, lvh: 754, svh: 664 },
+    run: async ({ look }) => {
+      await sleep(2300);
+      const m = await look();
+      check(m.app === 664 && !m.stuck && !m.nudges, `a browser tab with its bars showing: left alone ${at(m)}`);
+    },
+  },
+  {
+    id: 'tab-short',
+    standalone: false,
+    run: async ({ look, away }) => {
+      await away({ layer: 400, lvh: 754, svh: 664 });
+      await sleep(2600);
+      const m = await look();
+      check(m.app === 664, `a tab left short: as tall as Safari shows with its bars ${at(m)}`);
+    },
+  },
+  {
+    id: 'android',
+    device: 'Pixel 7',
+    standalone: false,
+    run: async ({ page, look, sim }) => {
+      await sim({ layer: LEFT }); // interactive-widget: the page really shrinks for the keyboard
+      await sleep(2600);
+      const m = await look();
+      check(!m.stuck && !m.kb && !m.nudges && m.app === LEFT, `Android sizes the page itself: left alone ${at(m)}`);
+      check(!(await page.locator('.page-gauge').count()), 'Android: nothing is even measured');
+    },
+  },
+];
+if (!SHRINK && !PAN) for (const o of PAGES.filter((x) => !ONLY.length || ONLY.includes('page') || ONLY.includes(x.id))) await shortPage(o);
 await browser.close();
 console.log(`\n${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

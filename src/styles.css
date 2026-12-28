@@ -3251,6 +3251,10 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
    every full-screen layer fit into that space (--vvt is where it starts,
    --vvh how tall it is), and what's pinned to the bottom steps aside. */
 html.kb-open #root { position: fixed; left: 0; right: 0; top: var(--vvt); height: var(--vvh); }
+/* iOS shows what's behind the keyboard's rounded, see-through top, and past the page's end when
+   it made the page shorter: the page's own color, not a white block. */
+html.kb-open { --behind: var(--page-end, var(--surface)); background: var(--behind); }
+html.kb-open #root { box-shadow: 0 0 0 100vmax var(--behind); }
 html.kb-open .panel-backdrop,
 html.kb-open .checkin-gate,
 html.kb-open .sc-table,
@@ -3263,6 +3267,8 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
    between them. The top keeps its status-bar room. */
 @media (max-width: 760px) {
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; box-shadow: 0 0 0 100vmax var(--page-end, var(--surface)); }
+  /* A sheet at the bottom, and a panel, run on down behind it in their own color. */
+  html.kb-open .panel-backdrop:not(.center) { box-shadow: 0 var(--vvh) 0 0 var(--surface), 0 calc(var(--vvh) * 2) 0 0 var(--surface), 0 0 0 100vmax rgb(10 12 20 / 40%); }
   /* …and their own color goes on behind it: the dim showed as a gray block around the keyboard's corners and while it slid. */
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { max-height: none; height: 100%; padding-bottom: 12px; }
 }
@@ -3312,6 +3318,23 @@ html.kb-bar .sheet { padding-bottom: calc(max(18px, env(safe-area-inset-bottom))
 html.kb-bar .panel-backdrop.center { padding-bottom: calc(16px + var(--kb-bar, 0px)); }
 html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - 6vh - 16px - var(--kb-bar, 0px)); }
 html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
+
+/* ---------- a page iOS left short (keyboard.js, fitPage) ----------
+   Put away while typing, a Home Screen app can come back as short as it was
+   above the keyboard, with a blank band below. When iOS won't measure again,
+   the app fills the screen itself: body is made as tall as the screen
+   (--page-h), and its transform makes everything fixed (pop-ups, the snow)
+   measure from it instead of from the short page. */
+.page-gauge { position: fixed; top: 0; bottom: 0; left: 0; width: 0; visibility: hidden; pointer-events: none; }
+.page-gauge i { position: absolute; top: 0; left: 0; width: 0; }
+.page-gauge .lvh { height: 100lvh; }
+.page-gauge .svh { height: 100svh; }
+.page-gauge .dvh { height: 100dvh; }
+.page-floor { position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
+.page-floor[hidden] { display: none; }
+html.page-stuck { --vvh: var(--page-h); }
+html.page-stuck body { bottom: auto; height: var(--page-h); transform: translateZ(0); }
+html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).playing { height: var(--page-h); }
 
 /* ---------- slash commands (chat/Commands.jsx) ---------- */
 .suggest-cmds { max-height: min(340px, calc(var(--vvh, 100dvh) * 0.45)); overflow-y: auto; overscroll-behavior: contain; }
