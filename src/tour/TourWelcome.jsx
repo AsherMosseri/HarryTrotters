@@ -85,7 +85,7 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
             )}
             <p id="tw-text">
               {pics.tiles.length
-                ? `${fresh ? 'The main pages' : 'The biggest changes'}, right where they are. Other pages have one small tip the first time you open them.`
+                ? `${fresh ? 'The main pages' : 'The biggest changes'}, right where they are. Other pages show one small tip each.`
                 : `A quick look at what’s new, right where it is. ${stops} ${stops === 1 ? 'stop' : 'stops'}, about a minute.`}
             </p>
             <button type="button" className="btn primary tour-start" ref={start} onClick={() => onStart(0)}>
