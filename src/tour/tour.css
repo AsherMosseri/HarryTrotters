@@ -210,7 +210,9 @@ button.tw-tile:active { transform: scale(0.97); }
 }
 
 /* The version log and Help: a version's tour first, its list folded under Details. */
-.version-tour { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 6px; }
+/* Lined up with the head's own 12px. */
+.version-tour { display: flex; flex-direction: column; gap: 8px; padding: 2px 12px 10px; }
+.version-tour .version-items { padding: 4px 0 4px 20px; }
 .version-tour .btn { align-self: flex-start; }
 .version-details > summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 4px 0; }
 .version-chip.tour-chip b { color: var(--accent); }
