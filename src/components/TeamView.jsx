@@ -179,9 +179,9 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
       >
         <div className="d4-card">
           {(person.isNew || canRename) && (
-            <Field4 label="Name" id="p-who">
+            <Field4 label="Name" id="p4-who">
               <input
-                id="p-who"
+                id="p4-who"
                 className="input"
                 autoFocus={person.isNew && !isTouch}
                 autoComplete="off"
@@ -196,8 +196,8 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
             <p className="muted small">Their tasks, milestones, and org chart entry will switch to “{name.trim()}”.</p>
           )}
           {nameError && <p className="form-error">{nameError}</p>}
-          <Field4 label="Grade" id="p-grade">
-            <select id="p-grade" className="input" value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
+          <Field4 label="Grade" id="p4-grade">
+            <select id="p4-grade" className="input" value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
               {GRADES.map((g) => (
                 <option key={g} value={g}>
                   {gradeLabel(g)}
@@ -216,11 +216,11 @@ function PersonDialog({ person, taken, managers, isOwner, act, onClose, onSave, 
           </button>
           {more && (
             <>
-              <Field4 label="Role" id="p-role">
-                <input id="p-role" className="input" autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Captain, CAD Lead" />
+              <Field4 label="Role" id="p4-role">
+                <input id="p4-role" className="input" autoComplete="off" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Captain, CAD Lead" />
               </Field4>
-              <Field4 label="Responsibilities, one per line" id="p-resp">
-                <textarea id="p-resp" className="input" rows={4} value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Keeps the parts inventory" />
+              <Field4 label="Responsibilities, one per line" id="p4-resp">
+                <textarea id="p4-resp" className="input" rows={4} value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Keeps the parts inventory" />
               </Field4>
               {managerSwitch}
               {status}

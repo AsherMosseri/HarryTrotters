@@ -148,7 +148,7 @@ await step('roster', kim, async () => {
   ok(/1 open/.test(text), 'team management sees open tasks', text);
   const late = /overdue/.test(text);
   await sheet.locator('button:has-text("Edit")').click();
-  await kim.fill('#p-role', 'Build lead');
+  await kim.fill('#p4-role', 'Build lead');
   await click(kim, '.d4-go');
   await until(async () => (await get('roles/rory-vale')).title === 'Build lead');
   const { updatedAt, updatedBy, ...r } = await get('roles/rory-vale'); // eslint-disable-line no-unused-vars
@@ -161,7 +161,7 @@ await step('roster', kim, async () => {
   ok(!(await ola.locator('.rt4-sheet button:has-text("Edit")').count()), 'and has no Edit');
   await kim.go('team');
   await click(kim, 'button:has-text("Add a person")');
-  await kim.fill('#p-who', 'Pat Moss');
+  await kim.fill('#p4-who', 'Pat Moss');
   await kim.locator('.sub-toggle:has-text("CAD")').click();
   await click(kim, '.d4-go');
   const pat = await until(async () => (await all('roles')).find((x) => x.name === 'Pat Moss'));

@@ -87,7 +87,10 @@ for (const [f, cls] of [['ChannelRequests.jsx', 'cr-name'], ['Competitions.jsx',
 // Each box has its own id, so each label points to its own box.
 {
   const team = read('src/components/TeamView.jsx');
-  const ids = [...team.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  // (Field4's id is which box its label points to, not an id of its own.)
+  const ids = [...team.replace(/<Field4 [^>]*>/g, '').matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const fields = [...team.matchAll(/<Field4 [^>]*\bid="([^"]+)"/g)].map((m) => m[1]);
+  eq(fields.filter((x) => !ids.includes(x)), [], 'the person dialog (4.0): each label points to a box that’s there');
   eq(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'the person dialog: no two boxes share an id');
   ok(/htmlFor="p-role"[\s\S]{0,80}Role/.test(team) && !/p-role[^"]*name|name[^"]*p-role/.test(team), 'the person dialog: Role has its own label and id (no "name" in it)');
 }
