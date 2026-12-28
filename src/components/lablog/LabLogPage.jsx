@@ -44,7 +44,7 @@ import {
   weekWords,
 } from '../../../functions/shared/labPage.js';
 import { addDay, weekStart } from '../../../functions/shared/streaks.js';
-import { isTeamDay } from '../../../functions/shared/school.js';
+import { isExamDay, isTeamDay } from '../../../functions/shared/school.js';
 import './lablog.css';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
 
@@ -639,7 +639,7 @@ function MissingLogs({ rows, ready, onRetry, offline, mode, me, onNudge, nudged 
       <p className="muted small">
         {mode === 'optional' ? 'Shifts in the last two school weeks without a log. Logs are optional right now.' : 'Shifts in the last two school weeks without a log.'}
         {/* On a day off a nudge waits in their inbox (functions/labLogTools.js). */}
-        {!isTeamDay(dayOf(Date.now())) && ' No school today, so a nudge goes to their inbox without a buzz.'}
+        {!isTeamDay(dayOf(Date.now())) && ` ${isExamDay(dayOf(Date.now())) ? 'Exam week' : 'No school today'}, so a nudge goes to their inbox without a buzz.`}
       </p>
       {!ready && onRetry ? (
         <Retry text={offline ? 'You’re offline, so this can’t be checked right now.' : 'Couldn’t load all of those logs.'} onRetry={onRetry} />

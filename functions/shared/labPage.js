@@ -30,7 +30,7 @@
 import { hoursOf, mergedMs, msByPerson } from './hours.js';
 import { addDay, weekStart } from './streaks.js';
 import { RECAP_AREAS } from './recap.js';
-import { canBreak, isTeamDay, teamDaysInWeek } from './school.js';
+import { canBreak, isExamDay, isTeamDay, teamDaysInWeek } from './school.js';
 
 export const LAB_VIEW = 'lablog';
 export const LAB_CONV = 'lab-log';
@@ -307,7 +307,8 @@ export function missingFrom(today) {
 // Everyone who had a shift (MIN_SHIFT or longer, ended after the lab log
 // started) on one of those days with no log for that day, newest day first:
 // [{ id, person, day, ms, shiftIds, shiftId }]. shiftId: the day's last
-// shift (the nudge opens its log). Running shifts don't count yet. days:
+// shift (the nudge opens its log). Running shifts don't count yet, and a
+// shift in an exam week is never missing a log. days:
 // a plain number of days back instead.
 export function missingLogs({ shifts = [], logs = [], now = Date.now(), days = 0, dayOf = localDay, minShift = MIN_SHIFT, start = LAB_LOG_START, personId = null } = {}) {
   const today = dayOf(now);
@@ -317,7 +318,7 @@ export function missingLogs({ shifts = [], logs = [], now = Date.now(), days = 0
   for (const s of shifts || []) {
     if (!s?.person || !Number.isFinite(s.start) || !Number.isFinite(s.end) || s.end < start || s.end - s.start < minShift) continue;
     const day = dayOf(s.start);
-    if (day < from || day > today || have.has(`${day}|${s.person}`)) continue;
+    if (day < from || day > today || isExamDay(day) || have.has(`${day}|${s.person}`)) continue;
     const k = `${day}|${s.person}`;
     by.set(k, [...(by.get(k) || []), s]);
   }

@@ -15,7 +15,7 @@
 // hours, then more tasks, then the name.
 //
 // Breaks (shared/school.js): a week with no team days (winter or spring
-// break, summer) gets no Sunday post when nothing happened in it
+// break, summer, exams) gets no Sunday post when nothing happened in it
 // (recapQuiet), and when something did, its recap has no "vs last week"
 // numbers. The week after a break compares with the last week that had
 // team days (compareWeek), not with the empty break.
@@ -23,7 +23,7 @@
 import { teamDay, teamMidnight } from './coins.js';
 import { hoursOf, mergedMs, msByPerson } from './hours.js';
 import { addDay, streaksOf, weekStart } from './streaks.js';
-import { teamDaysInWeek } from './school.js';
+import { examWeek, teamDaysInWeek } from './school.js';
 
 const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : 0);
 const first = (name) => String(name || '').split(' ')[0];
@@ -110,6 +110,7 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   const than = lastWeek === addDay(week, -7) ? 'last week' : `the week of ${weekLabel(lastWeek).split(' – ')[0]}`;
   // A week the team had no days in (a break): nothing to compare.
   const breakWeek = teamDaysInWeek(week) === 0;
+  const exams = breakWeek && examWeek(week);
 
   // Hours (one person's overlapping shifts count once).
   const weekShifts = shifts.filter((s) => s.person && Number.isFinite(s.start) && inWeek(s.start));
@@ -225,11 +226,11 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
   // The words.
   const intro = [];
   if (!hours && !finished.length && !runStats.count)
-    intro.push(breakWeek ? 'No school this week, so no lab time to report.' : 'A quiet week: nobody clocked in, and the board stayed put.');
+    intro.push(exams ? 'Exam week, so no lab time to report.' : breakWeek ? 'No school this week, so no lab time to report.' : 'A quiet week: nobody clocked in, and the board stayed put.');
   else {
     if (hours)
       intro.push(
-        `${hours.toFixed(1)} hours at the lab from ${plural(byPerson.size, 'person', 'people')}${breakWeek ? ' over the break' : `, ${versus(hours, hoursLast, ' h', than)}`}.`,
+        `${hours.toFixed(1)} hours at the lab from ${plural(byPerson.size, 'person', 'people')}${exams ? ' in exam week' : breakWeek ? ' over the break' : `, ${versus(hours, hoursLast, ' h', than)}`}.`,
       );
     const bits = [
       finished.length && plural(finished.length, 'task') + ' finished',

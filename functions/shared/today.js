@@ -149,9 +149,9 @@ export function petCityFact(v, pets = 0) {
   return pets > 0 ? `${plural(pets, 'pet')} in town` : 'Walk around town';
 }
 // The team robot (functions/shared/pets.js mascotState).
-// On a school break it's resting: "On break, 82%".
-export function robotFact({ mood = 'ok', energy = 0, onBreak = false } = {}) {
-  const word = onBreak ? 'On break' : mood === 'happy' ? 'Fully charged' : mood === 'ok' ? 'Running fine' : 'Low battery';
+// On a school break it's resting: "On break, 82%" ("Exam week, 82%" in one).
+export function robotFact({ mood = 'ok', energy = 0, onBreak = false, exams = false } = {}) {
+  const word = exams ? 'Exam week' : onBreak ? 'On break' : mood === 'happy' ? 'Fully charged' : mood === 'ok' ? 'Running fine' : 'Low battery';
   return `${word}, ${Math.round(energy)}%`;
 }
 // Lab bingo: the week's card (functions/shared/bingo.js), or null while it loads.
