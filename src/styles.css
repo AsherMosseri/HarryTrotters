@@ -3269,6 +3269,8 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; box-shadow: 0 0 0 100vmax var(--page-end, var(--surface)); }
   /* A sheet at the bottom, and a panel, run on down behind it in their own color. */
   html.kb-open .panel-backdrop:not(.center) { box-shadow: 0 var(--vvh) 0 0 var(--surface), 0 calc(var(--vvh) * 2) 0 0 var(--surface), 0 0 0 100vmax rgb(10 12 20 / 40%); }
+  /* (Its own shadow, only above it.) */
+  html.kb-open .panel-backdrop:not(.center) > .sheet { box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 30%); }
   /* …and their own color goes on behind it: the dim showed as a gray block around the keyboard's corners and while it slid. */
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { max-height: none; height: 100%; padding-bottom: 12px; }
 }
