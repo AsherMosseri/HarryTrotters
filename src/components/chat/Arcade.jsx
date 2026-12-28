@@ -233,7 +233,7 @@ function Challenge({ g, me, act, Name, now, mv, m, c }) {
   };
   return (
     <div className="arc-challenge">
-      <div className={`cz-table ch-table${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
+      <div className={`cz-table ch-table${g.kind === 'dice' ? ' ch-dice' : ''}${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
         {side(g.a, 0)}
         <span className="ch-vs">
           <span className="cz-vs-badge">vs</span>
