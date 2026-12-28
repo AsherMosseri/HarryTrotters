@@ -90,6 +90,8 @@ import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
 import Tour from '../tour/Tour.jsx';
 import TourWelcome from '../tour/TourWelcome.jsx';
+import PageTip from '../tour/PageTip.jsx';
+import { chaptersOf, cleanTour, startSteps, tipsFor } from '../tour/chapters.js';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { pickText, readPick } from '../seen.js';
@@ -827,7 +829,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       return 0;
     }
   });
-  // Page tips seen (4.0, src/tour/tips.js): { [id]: when }.
+  // Page tips seen (4.0, src/tour/chapters.js): { start, [page]: when }.
   const [tipsSeen, setTipsSeen] = useLocalStorage(useMemo(() => myKey('page-tips'), [myKey]), {});
   // All of that follows the account, not the device (seen.js): allSeen is what
   // this person has seen anywhere, and `who` is 'new' (a brand new account:
@@ -944,7 +946,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (!welcomed) setWelcomed(true);
     if (allSeen.version && isNewer(allSeen.version, seenVersion)) setSeenVersion(allSeen.version);
     if (allSeen.look?.first && !(pickerRecord?.first && (pickerRecord.season || '') >= (allSeen.look.season || ''))) setPickerRecord({ ...(pickerRecord || {}), first: true, season: allSeen.look.season || null });
-    if (Object.keys(allSeen.tips || {}).some((id) => !tipsSeen[id])) setTipsSeen((t) => ({ ...allSeen.tips, ...t }));
+    if (Object.entries(allSeen.tips || {}).some(([id, at]) => !(tipsSeen[id] >= at))) setTipsSeen(allSeen.tips);
   }, [who, welcomed, setWelcomed, allSeen, seenVersion, setSeenVersion, pickerRecord, setPickerRecord, tipsSeen, setTipsSeen]);
   // A look changed later (the theme menu) is the account's newest pick too.
   const lookNow = pickText(lookHere) || '';
@@ -2768,7 +2770,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   }, [store, actor, fail]);
   // The phone's own location prompt never shows by itself when the app opens:
   // until this app may read the location, a card says what it's for first
-  // ("Check my location" asks the phone; LabCheck.jsx LocationAsk). Already
+  // ("Allow location" asks the phone; LabCheck.jsx LocationAsk). Already
   // allowed (or blocked, so nothing would ask): it checks quietly.
   const [locAsk, setLocAsk] = useState(false);
   const checkOrAsk = useCallback(async () => {
@@ -3944,13 +3946,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
   // 'winter' (4.0's winter steps): only in season, with themes on.
   const tourOn = (f) => (f === 'winter' ? four && winter.season && controls.isOn('themes') : controls.isOn(f));
-  const stepsFor = (entry) => (entry?.tour ? tourSteps(entry.tour, { four, gate: entry.gate, isOn: tourOn, canView: tourCan }) : []);
+  const stepsFor = (entry) => (entry?.tour ? cleanTour(entry, tourSteps(entry.tour, { four, gate: entry.gate, isOn: tourOn, canView: tourCan })) : []);
   const [tour, setTour] = useState(null); // { version, steps, n, at }
   const tourBack = useRef(null);
-  // at: the step to start on (a picture on the welcome sheet).
-  const startTour = (version, from = '', at = 0) => {
+  // at: the step to start on (a picture on the welcome sheet). part: '' the
+  // short start (4.0's four stops; another version's whole tour), 'all', or a
+  // chapter by page; the last two are only in Help.
+  const startTour = (version, from = '', at = 0, part = '') => {
     const entry = myLog.find((v) => v.version === version);
-    const steps = stepsFor(entry);
+    const every = stepsFor(entry);
+    const chapter = part && part !== 'all' ? chaptersOf(every).find((c) => c.id === part) : null;
+    const steps = chapter ? chapter.steps : part === 'all' ? chaptersOf(every).flatMap((c) => c.steps) : startSteps(entry, every);
     if (!steps.length) return setToast({ text: 'Nothing new to show on this device right now.' });
     let shelf = null;
     try {
@@ -3963,7 +3969,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setShowLog(false);
     setPhoneSheet(null);
     setMeMenu(false);
-    setTour({ version, steps, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
+    setTour({ version, steps, part, chapter: chapter?.label || '', short: !part && steps.length < every.length, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
   };
   // The tour puts the screen back while its finish card (or fade) is still
   // up, so the screen they were on is there when the dim lifts; ending it
@@ -3997,13 +4003,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // the text card (versions without one keep the card).
   const tourOffer = whatsNew ? tourVersion(whatsNew) : null;
   const offerSteps = tourOffer ? stepsFor(tourOffer).length : 0;
-  // Help's "Show me what's new": the newest tour you can see.
+  // Help's tour: the newest one you can see, whole or a chapter at a time.
   const helpTourOf = latestTour(myLog);
   const helpTour =
     helpTourOf && stepsFor(helpTourOf).length
       ? {
-          label: isDemo ? `Show me ${shortVersion(helpTourOf.version)}` : 'Show me what’s new',
-          run: () => startTour(helpTourOf.version, 'help'),
+          stops: stepsFor(helpTourOf).length,
+          chapters: chaptersOf(stepsFor(helpTourOf)).map((c) => ({ id: c.id, label: c.label, stops: c.steps.length })),
+          run: (part = 'all') => startTour(helpTourOf.version, 'help', 0, part),
+          // The page tips, from the start again.
+          tips: () => {
+            setTipsSeen((t) => ({ ...t, start: Date.now() }));
+            setToast({ text: 'Each page shows its tip again the next time you open it.' });
+          },
         }
       : null;
   // 4.0's first-open flow (src/firstOpen.js): Welcome or "4.0 is here", Pick
@@ -4032,7 +4044,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const ready = flowReady({ flow, settingsIn: settingsIn || loadWaitOver, locOn, locPerm });
   const flowShown = useRef(new Set());
   const plan = flowPlan(due, flowShown.current);
-  const finishStep = (id) => setFirstRec((r) => markDone(withAccount(r, allSeen.flow), id));
+  const finishStep = (id) => {
+    // The page tips begin once the first open is over (not for someone who
+    // finished it before there were any).
+    if (id === 'tour' && !allSeen.flow?.tour && !allSeen.tips?.start) setTipsSeen((t) => ({ ...t, start: Date.now() }));
+    setFirstRec((r) => markDone(withAccount(r, allSeen.flow), id));
+  };
   useEffect(() => {
     if (ready && flowOver({ flow, rec: flowRec, due })) finishStep('tour');
   });
@@ -4051,7 +4068,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     poll: !!pendingPoll,
     lablog: !!owedDay || (four && catchUpMust.length > 0),
     location: locAsk && locOn && !!myShiftId,
-    // The coin season card waits until the first-open flow is over (the tour's first stop is the new season).
+    // The coin season card waits until the first-open flow is over.
     season: showSeasonCard && !tour && controls.isOn('coins') && !flow,
     whatsnew: (whatsNew?.length > 0 || (due.tour && ready)) && !showLog && !tour,
   });
@@ -4060,6 +4077,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   if (flowId) flowShown.current.add(flowId);
   const flowStep = flowId ? stepOf(flowPlan(due, flowShown.current), flowId) : null;
   adsQuiet.current = gated;
+  // One small tip the first time you open a page (tour/chapters.js). Not on
+  // the page a pop-up or the tour just left you on: the next time you're there.
+  const tipBusy = !!gate || !!tour || flow || who !== 'known' || !!actor.preview || !four;
+  const tipHold = useRef('');
+  const tipAt = `${page}|${view === 'chat' && phone && chatHome ? 'list' : ''}`;
+  if (gate || tour || flow) tipHold.current = tipAt;
+  else if (tipHold.current && tipHold.current !== tipAt) tipHold.current = '';
+  const tipSteps = !tipBusy && !tipHold.current && helpTourOf?.version === '4.0.0' ? tipsFor(page, stepsFor(helpTourOf), allSeen.tips) : [];
   const [chatAsk, setChatAsk] = useState(null);
   // The sidebar can fold to a strip of icons (remembered on this device).
   const [sidebarRail, setSidebarRail] = useLocalStorage('sidebar-rail', false);
@@ -5514,8 +5539,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {gate === 'whatsnew' && (offerSteps > 0 || (!whatsNew?.length && flowTour)) && (
                   <TourWelcome
                     version={offerSteps > 0 ? tourOffer : flowTour}
-                    stops={stepsFor(offerSteps > 0 ? tourOffer : flowTour).length}
-                    steps={stepsFor(offerSteps > 0 ? tourOffer : flowTour)}
+                    stops={startSteps(offerSteps > 0 ? tourOffer : flowTour, stepsFor(offerSteps > 0 ? tourOffer : flowTour)).length}
+                    steps={startSteps(offerSteps > 0 ? tourOffer : flowTour, stepsFor(offerSteps > 0 ? tourOffer : flowTour))}
                     flow={flowStep}
                     title={flowStep ? (upgrading ? 'See what’s new' : 'Take a quick tour') : ''}
                     onStart={(at = 0) => {
@@ -6015,6 +6040,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               />
             </Suspense>
           )}
+          {tipSteps.length > 0 && <PageTip key={tipAt} steps={tipSteps} onSeen={() => setTipsSeen((t) => ({ ...t, [page]: Date.now() }))} />}
           {tour && (
             <Tour
               key={tour.n}
@@ -6025,8 +6051,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onRestore={restoreTour}
               onEnd={endTour}
               phone={phone}
-              label={`What’s new in ${shortVersion(tour.version)}`}
-              finishTitle={`That’s ${shortVersion(tour.version)}!`}
+              label={tour.chapter ? `The tour: ${tour.chapter}` : `What’s new in ${shortVersion(tour.version)}`}
+              finishTitle={tour.chapter ? `That’s ${tour.chapter}!` : `That’s ${shortVersion(tour.version)}!`}
+              finishText={tour.short ? 'Other pages have one small tip the first time you open them. The full tour is in Help.' : undefined}
             />
           )}
           {gate === 'season' && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}

@@ -84,6 +84,12 @@ function mergeTimes(a = {}, b = {}) {
   for (const k of Object.keys(a)) out[k] = earliest(a[k], b[k]);
   return out;
 }
+// Tips keep the latest time: showing them again moves their start.
+function latest(a = {}, b = {}) {
+  const out = { ...a, ...b };
+  for (const k of Object.keys(b)) out[k] = Math.max(a[k] || 0, b[k]);
+  return out;
+}
 function mergeLook(a = {}, b = {}) {
   const [from, other] = (a.at || 0) > (b.at || 0) ? [a, b] : [b, a];
   const season = [a.season, b.season].filter(Boolean).sort().at(-1);
@@ -102,7 +108,7 @@ export function mergeSeen(device, account) {
     flow: mergeTimes(a.flow, b.flow),
     look: mergeLook(a.look, b.look),
     coin: Math.max(a.coin || 0, b.coin || 0),
-    tips: mergeTimes(a.tips, b.tips),
+    tips: latest(a.tips, b.tips),
   });
 }
 
@@ -114,10 +120,11 @@ export function seenPatch(all, account) {
   if (all.welcome && !have.welcome) out.welcome = all.welcome;
   if (all.version && all.version !== have.version) out.version = all.version;
   if (all.coin && all.coin !== have.coin) out.coin = all.coin;
-  for (const key of ['flow', 'tips']) {
-    const add = Object.fromEntries(Object.entries(all[key] || {}).filter(([k]) => !have[key]?.[k]));
-    if (Object.keys(add).length) out[key] = add;
-  }
+  Object.assign(
+    out,
+    some('flow', Object.fromEntries(Object.entries(all.flow || {}).filter(([k]) => !have.flow?.[k]))),
+    some('tips', Object.fromEntries(Object.entries(all.tips || {}).filter(([k, v]) => !(have.tips?.[k] >= v)))),
+  );
   const look = Object.fromEntries(Object.entries(all.look || {}).filter(([k, v]) => have.look?.[k] !== v));
   if (Object.keys(look).length) out.look = look;
   return Object.keys(out).length ? out : null;

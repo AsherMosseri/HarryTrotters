@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Overlay } from '../components/common.jsx';
+import { dotsOrBar } from './chapters.js';
 import { cardPlace, dotsFor, nextStep, overlaps, planStep, targetsOf } from './steps.js';
 import './tour.css';
 
@@ -289,7 +290,7 @@ async function settle(el, alive) {
 
 // startAt: the step to start on (a tile on the welcome sheet starts there);
 // Back still goes to the steps before it.
-export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = false, label = 'What’s new', finishTitle = 'All done!', startAt = 0 }) {
+export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = false, label = 'What’s new', finishTitle = 'All done!', finishText = 'You’re all set. The tour is in Help any time.', startAt = 0 }) {
   const count = steps.length;
   const [at, setAt] = useState(() => Math.max(0, Math.min(count - 1, Math.floor(Number(startAt) || 0)))); // the step being found
   const [shown, setShown] = useState(-1); // the step whose words are on the card
@@ -948,7 +949,7 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
                 🎉
               </div>
               <h2 className="tour-finish-title">{finishTitle}</h2>
-              <p className="tour-finish-text">You’re all set. The tour is in Help any time.</p>
+              <p className="tour-finish-text">{finishText}</p>
               <button type="button" className="btn primary tour-finish-done" onClick={() => eng.current.finishDone?.()}>
                 Done
               </button>
@@ -956,11 +957,17 @@ export default function Tour({ steps, nav, prefetch, onEnd, onRestore, phone = f
           ) : step ? (
             <div className="tour-body">
               <div className="tour-top">
-                <span className="tour-dots" aria-hidden="true">
-                  {Array.from({ length: dots.total }, (_, i) => (
-                    <i key={i} className={i === dots.at ? 'on' : i < dots.at ? 'past' : ''} />
-                  ))}
-                </span>
+                {dotsOrBar(dots.total) === 'bar' ? (
+                  <span className="tour-bar" aria-hidden="true">
+                    <i style={{ width: `${((dots.at + 1) / dots.total) * 100}%` }} />
+                  </span>
+                ) : (
+                  <span className="tour-dots" aria-hidden="true">
+                    {Array.from({ length: dots.total }, (_, i) => (
+                      <i key={i} className={i === dots.at ? 'on' : i < dots.at ? 'past' : ''} />
+                    ))}
+                  </span>
+                )}
                 {loading ? (
                   <span className="tour-loading" role="status">
                     Loading…

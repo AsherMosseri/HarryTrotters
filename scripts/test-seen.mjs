@@ -43,6 +43,7 @@ eq(S.mergeSeen({ version: '3.12.0' }, { version: '4.0.0' }).version, '4.0.0', 't
 eq(S.mergeSeen({ version: '3.12.0' }, { version: '3.9.0' }).version, '3.12.0', '3.12 is newer than 3.9');
 eq(S.mergeSeen({ flow: { hello: 5 } }, { flow: { hello: 3, tour: 4 } }).flow, { hello: 3, tour: 4 }, 'a step answered anywhere is answered');
 eq(S.mergeSeen({ tips: { a: 1 } }, { tips: { b: 2 } }).tips, { a: 1, b: 2 }, 'tips seen on either');
+eq(S.mergeSeen({ tips: { start: 9, a: 5 } }, { tips: { start: 1, a: 2 } }).tips, { start: 9, a: 5 }, 'tips: the latest time (showing them again moves the start)');
 eq(S.mergeSeen({ coin: 1 }, { coin: 3 }).coin, 3, 'the newest coin season card');
 eq(S.mergeSeen({ look: { first: true, season: '2027' } }, { look: { first: true, season: '2026' } }).look, { first: true, season: '2027' }, 'the newest winter answered');
 eq(S.mergeSeen({ look: { at: 9, pick: 'new' } }, { look: { at: 5, pick: 'old' } }).look.pick, 'new', 'the last look picked wins');
@@ -54,6 +55,7 @@ eq(S.seenPatch(S.mergeSeen(device, {}), {}), device, 'the first time: the device
 eq(S.seenPatch(S.mergeSeen(device, device), device), null, 'after that: nothing to write');
 eq(S.seenPatch(S.mergeSeen({ welcome: NOW + 5, version: '3.12.0' }, device), device), null, 'a later time for the same thing isn’t a write');
 eq(S.seenPatch(S.mergeSeen({ tips: { a: 1, b: 2 } }, { tips: { a: 1 } }), { tips: { a: 1 } }), { tips: { b: 2 } }, 'only the new tip');
+eq(S.seenPatch(S.mergeSeen({ tips: { start: 9 } }, { tips: { start: 1 } }), { tips: { start: 1 } }), { tips: { start: 9 } }, 'tips started over: saved');
 eq(S.seenPatch(S.mergeSeen({ version: '3.12.0' }, { version: '4.0.0' }), { version: '4.0.0' }), null, 'an old device never takes the account back');
 
 // ---- who is brand new ----

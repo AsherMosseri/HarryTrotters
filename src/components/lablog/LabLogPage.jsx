@@ -1160,7 +1160,7 @@ export default function LabLogPage({
       {/* One row: the tabs, then search and a Filters button (the filters open
           under it in one line), so the logs get the page's whole width. */}
       <div className="llp-toolbar">
-        <div className="segmented llp-tabs" role="tablist" aria-label="Lab log">
+        <div className="segmented llp-tabs" role="tablist" aria-label="Lab log" data-tour="lablog-tabs">
           {tabs.map(([id, label]) => (
             <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => setTab(id)}>
               {label}
