@@ -3,6 +3,18 @@
 // follow light and dark (no image files to download). One per tour stop id;
 // a stop without one here just doesn't get a picture.
 
+import { Icon } from '../components/shell/icons.jsx';
+
+// The app's own icons, never emoji: Help shows these pictures too.
+const Pics = ({ names }) => (
+  <span className="tw-p-pics">
+    {names.map((n) => (
+      <i key={n}>
+        <Icon name={n} size={22} />
+      </i>
+    ))}
+  </span>
+);
 const Circle = ({ on = false }) => <i className={`tw-p-circle${on ? ' on' : ''}`} />;
 const Bar = ({ w }) => (
   <i className="tw-p-bar">
@@ -116,13 +128,13 @@ const PREVIEWS = {
   ),
   pets: () => (
     <div className="tw-p-center">
-      <span className="tw-p-emoji">🐷</span>
+      <Pics names={['paw']} />
       <small className="tw-p-muted">Food is always for sale</small>
     </div>
   ),
   candy: () => (
     <div className="tw-p-center">
-      <span className="tw-p-emoji">🍬 🍫</span>
+      <Pics names={['gift']} />
       <small className="tw-p-muted">Real candy for coins</small>
     </div>
   ),
@@ -156,7 +168,7 @@ const PREVIEWS = {
   ),
   arcade: () => (
     <div className="tw-p-center">
-      <span className="tw-p-emoji">🎰 ♟️ 🎲</span>
+      <Pics names={['arcade', 'blocks', 'trophy']} />
       <small className="tw-p-muted">All the games, one page</small>
     </div>
   ),
@@ -170,8 +182,12 @@ const PREVIEWS = {
         <b>Grace</b> · New intake
       </div>
       <div className="tw-p-row">
-        <i className="tw-p-chip">👏 3</i>
-        <i className="tw-p-chip">🔥 1</i>
+        <i className="tw-p-chip">
+          <Icon name="smilePlus" size={14} /> React
+        </i>
+        <i className="tw-p-chip">
+          <Icon name="chat" size={14} /> 2
+        </i>
       </div>
     </>
   ),
@@ -195,7 +211,7 @@ const PREVIEWS = {
   ),
   jackpot: () => (
     <div className="tw-p-center">
-      <span className="tw-p-emoji">🎟️</span>
+      <Pics names={['ticket']} />
       <small className="tw-p-muted">At 6 PM one ticket wins</small>
     </div>
   ),

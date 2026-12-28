@@ -6351,12 +6351,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 view={phoneTab}
                 setView={(v) => {
                   setPhoneSheet(null);
-                  // 4.0: Chat opens on the list; tapping Chat again there goes
-                  // back to the last conversation.
-                  if (four && v === 'chat') {
-                    if (view === 'chat' && chatHome) return openConv(currentConv?.key || 'general', { focus: false });
-                    setChatHome(true);
-                  }
+                  // 4.0: Chat is always the list. Tapping it again there stays put.
+                  if (four && v === 'chat') setChatHome(true);
                   openPhoneTab(v);
                 }}
                 badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}

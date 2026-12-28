@@ -29,8 +29,12 @@ for (const t of TOPICS) {
   ok(hasIcon(t.icon), `${t.id}: icon ${t.icon}`);
   ok(!t.page || PAGES.includes(t.page), `${t.id}: page ${t.page}`);
   const chips = Array.isArray(t.pic) ? t.pic : t.pic?.row;
-  ok(typeof t.pic === 'string' ? hasPic(t.pic) : chips ? chips.length > 0 && chips.length <= 4 && chips.every((p) => typeof p === 'string' || hasIcon(p[0])) : !!t.pic?.big, `${t.id}: a small picture`);
+  ok(typeof t.pic === 'string' ? hasPic(t.pic) : chips ? chips.length > 0 && chips.length <= 4 && chips.every((p) => typeof p === 'string' || hasIcon(p[0])) : !!t.pic?.odds || hasIcon(t.pic?.icon), `${t.id}: a small picture`);
 }
+// No emoji anywhere in Help (Asher): the app's own icons and plain words.
+const EMOJI = /[\p{Emoji_Presentation}\u{fe0f}\u{1f000}-\u{1faff}\u2600-\u27bf]/u;
+for (const f of ['src/help/topics.js', 'src/help/Help4.jsx', 'src/components/Help.jsx', 'src/tour/TourPreviews.jsx'])
+  readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => EMOJI.test(l.replace(/★|☆/g, '')) && ok(false, `${f}:${i + 1} has an emoji: ${l.match(EMOJI)[0]}`));
 const all = JSON.stringify(TOPICS);
 eq(all.match(/\b(Shutdown|Controls|Launch|Usage|Ads settings|Reverse|reset(s)? (your |the )?coins|coin (reset|season)|new season)\b/gi), null, 'nothing about the owner’s own tools or the coin reset');
 eq(all.match(/ — |#lab-log|\bhe\b|\bhis\b/g), null, 'plain words');

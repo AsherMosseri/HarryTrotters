@@ -89,7 +89,15 @@ function HelpPic({ pic }) {
         ))
       ) : (
         <>
-          <span className="hp-big">{pic.big}</span>
+          {pic.odds ? (
+            <span className="hp-odds">
+              <i style={{ width: `${pic.odds}%` }} />
+            </span>
+          ) : (
+            <span className="hp-big">
+              <Icon name={pic.icon} size={26} />
+            </span>
+          )}
           <small>{pic.small}</small>
         </>
       )}

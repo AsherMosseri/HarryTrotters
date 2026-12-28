@@ -48,7 +48,7 @@ export const CHANGELOG = [
       'Season Wrapped has its own music that changes with each part of your season. Turn it off with the speaker button. With Reduce Motion the slides just fade.',
       'Today at a glance: a countdown to the next competition, up to 3 things that need you (each one tap, including a Reply when someone mentions or messages you), and everything else one line each.',
       'The what’s-new card has pictures: tap one to jump straight to it in the tour.',
-      'Chat opens on a list of all your chats: mentions and unread first, and chats with nothing new for a month fold into one Older row. Press and hold a chat to pin, mute or hide it, and tap Chat again to go back to the last conversation.',
+      'Chat opens on a list of all your chats: mentions and unread first, and chats with nothing new for a month fold into one Older row. Press and hold a chat to pin, mute or hide it.',
       'Conversations show bubbles (yours on the right) and fill the screen. Swipe a message right to reply, press and hold for quick reactions, Reply and Task, and send a photo with the camera button by the box.',
       'Polls show as one bubble that opens the full poll.',
       'One Notifications page under Me: this device, shift notifications, and every chat’s All / Mentions / Off switch in one list.',
