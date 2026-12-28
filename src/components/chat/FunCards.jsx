@@ -6,6 +6,7 @@ import { openGame } from '../games/launch.js';
 import { Invite, Result, Versus, Who } from './Arcade.jsx';
 import { useArcade } from '../arcade/arcadeMode.js';
 import { Coin } from '../Coin.jsx';
+import { askGiveUpRace } from './resign.js';
 
 // Cards for the newer #arcade games: Tetris and Minesweeper races (each
 // player plays on the game screen; the card keeps score), and a posted Tetris
@@ -101,7 +102,7 @@ export function RaceCard({ name, g, me, act, Name, now, conv, msgId }) {
             · ends in <span className="mono">{clock(g.endsAt - now)}</span>
           </span>
           {player && !mineDone && (
-            <button className="link-btn small" onClick={() => act('resign')}>
+            <button className="link-btn small" onClick={() => askGiveUpRace(name, g, me).then((ok) => ok && act('resign'))}>
               Give up
             </button>
           )}

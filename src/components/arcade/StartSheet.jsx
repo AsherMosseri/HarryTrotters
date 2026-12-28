@@ -3,7 +3,7 @@ import { Avatar, CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
 import { GAME_BY_ID, argsFor, funLaunch, sheetRuns } from '../../../functions/shared/arcadeHome.js';
-import { parseBet } from '../../../functions/shared/casino.js';
+import { parseBet, ticketLines } from '../../../functions/shared/casino.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { GameArt } from './art.jsx';
 
@@ -90,13 +90,14 @@ function Chips({ label, value, choices, onChange }) {
 // runs the same play call as typing the command; nothing here decides a
 // payout or a limit (the server does, as before).
 //   init: shared/arcadeHome.js sheetFor() (from a tile, a typed command, a rematch)
-//   onStart(sheet, args) → { id } | { note } | { opened }
+//   onStart(sheet, args) → { id } | { note } | { opened } | { bought } (tickets: the server's { n, mine, drawAt, left })
 export default function StartSheet({ init, me, roster, balance, limit, coinsOn = true, pets = [], onStart, onClose }) {
   const game = GAME_BY_ID[init.game];
   const [s, setS] = useState(init);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null); // { title, body }
   const [betTyped, setBetTyped] = useState(false);
+  const [bought, setBought] = useState(null); // tickets just bought: the sheet says so, with Done
   const ref = useRef(null);
   useEscape(onClose);
   useEffect(() => {
@@ -128,11 +129,19 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
     setBusy(true);
     try {
       const r = await onStart({ ...s, bet }, a.args, sheetRuns(s) ? null : funLaunch(s));
-      if (r?.note) setProblem(r.note);
+      if (r?.bought) setBought(r.bought);
+      else if (r?.note) setProblem(r.note);
     } finally {
       setBusy(false);
     }
   };
+  // One more: back to the sheet, set to 1 ticket (nothing is bought by this tap).
+  const another = () => {
+    setBought(null);
+    setBetTyped(false);
+    set({ bet: '' });
+  };
+  const got = bought && ticketLines(bought);
   return (
     <Overlay>
       <div className="panel-backdrop center arc-backdrop" onClick={onClose}>
@@ -198,7 +207,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                 </label>
               ),
             )}
-            {betShown && (
+            {betShown && !got && (
               <label className="arc-field">
                 <span className="arc-label">{tickets ? 'Tickets' : game.bet === 'optional' ? 'Bet (optional)' : 'Bet'}</span>
                 <input
@@ -225,6 +234,15 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
               </label>
             )}
             {vsBot && game.id !== 'rps' && game.bet !== 'none' && <p className="arc-quiet">Games with Trotbot are just for fun: no bet.</p>}
+            {got && (
+              <div className="arc-good-news" role="status">
+                <Icon name="check" size={22} />
+                <span>
+                  <b>{got.title}</b>
+                  {got.body && <span>{got.body}</span>}
+                </span>
+              </div>
+            )}
             {problem && (
               <div className="arc-problem" role="alert">
                 <b>{problem.title}</b>
@@ -233,11 +251,19 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
             )}
           </div>
           <div className="arc-sheet-foot">
-            <button type="button" className="btn arc-btn-quiet" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="button" className="btn primary arc-btn-go" onClick={start} disabled={busy}>
-              {busy ? 'Starting…' : tickets ? 'Buy tickets' : s.who === 'person' || s.who === 'people' ? 'Send invite' : 'Start'}
+            {!got ? (
+              <button type="button" className="btn arc-btn-quiet" onClick={onClose}>
+                Cancel
+              </button>
+            ) : (
+              bought.left !== 0 && (
+                <button type="button" className="btn arc-btn-quiet small arc-another" onClick={another}>
+                  Buy another
+                </button>
+              )
+            )}
+            <button type="button" className="btn primary arc-btn-go" onClick={got ? onClose : start} disabled={busy}>
+              {got ? 'Done' : busy ? (tickets ? 'Buying…' : 'Starting…') : tickets ? 'Buy tickets' : s.who === 'person' || s.who === 'people' ? 'Send invite' : 'Start'}
             </button>
           </div>
         </div>

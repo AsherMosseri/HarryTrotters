@@ -6,7 +6,7 @@ import { play, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Stack (3.6): a part hangs from the lab's gantry and slides back and
@@ -41,7 +41,9 @@ export default function StackGame({ pet, photo, stage, chubby, mode = 'normal', 
   sound.current = soundOf(settings);
   useNoScroll(wrap);
 
+  const save = useSaveOnLeave(game, ended, onEnd);
   const fresh = useCallback(() => {
+    save(); // starting over keeps what this run had
     before.current = Math.max(before.current, game.current?.score || 0, best || 0);
     game.current = St.newStack({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode });
     acc.current = 0;
@@ -51,7 +53,7 @@ export default function StackGame({ pet, photo, stage, chubby, mode = 'normal', 
     setPaused(false);
     pausedRef.current = false;
     setHud({ score: 0, status: 'ready', combo: 0 });
-  }, [best, mode]);
+  }, [best, mode, save]);
   if (!game.current) game.current = St.newStack({ seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode });
 
   const pause = useCallback((on) => {

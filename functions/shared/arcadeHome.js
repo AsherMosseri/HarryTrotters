@@ -10,6 +10,7 @@
 //                           filled in from what was typed (arcadeCommand)
 //   argsFor(game, opts)     a start sheet → the command's words, for play
 //   loungeShows(m)          the Lounge: #arcade's talk without the raw cards
+//   loungeState(...)        whether it's still loading, needs older pages, or is empty
 //   waitingOn / liveNow /   the Arcade home's lists, from the same messages
 //   recentOf
 //   resultOf(m, me)         one line about a finished card ("won 240 on Crash")
@@ -20,13 +21,14 @@
 
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
 import { BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
-import { CASINO, ECONOMY, parseBet } from './casino.js';
+import { CASINO, ECONOMY, parseBet, limitWin } from './casino.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
 import { AWARD_CAPS } from './coins.js';
 import { coinsText } from './coinText.js';
 import { looksLikeAmount } from './amount.js';
 import { isCup } from './tournament.js';
+import { isBot as isTrotbot } from './empire.js';
 
 export const ARCADE_CONV = 'arcade';
 // The shared card's command name (a server-only card, like the games').
@@ -415,6 +417,29 @@ export function loungeShows(m) {
   return !CARD_NAMES.has(c.name);
 }
 
+// The Lounge reads #arcade's newest page, and a busy day of games fills that
+// with cards it leaves out. It goes back a page at a time until there's
+// something to read (LOUNGE_FEW messages), but not forever (LOUNGE_PAGES).
+// loaded: the newest page is here; more: there are older ones; pages: how many
+// were fetched by themselves; failed: the last one didn't load. Gives what the
+// Lounge should do or say: loading, fetch, shown, empty, quiet or failed.
+export const LOUNGE_FEW = 5;
+export const LOUNGE_PAGES = 3;
+export function loungeState({ loaded, shown, more, pages, failed }) {
+  if (!loaded) return 'loading';
+  if (shown >= LOUNGE_FEW) return 'shown';
+  if (failed) return shown ? 'shown' : 'failed';
+  if (more && pages < LOUNGE_PAGES) return 'fetch';
+  if (shown) return 'shown';
+  return more ? 'quiet' : 'empty';
+}
+
+// From when on the Lounge keeps its older pages live (edits, reactions,
+// deletes), or null for not at all. A live copy reads everything since then
+// again, so there's none until it's done going back, and then only from the
+// oldest message it shows: the game cards before that one aren't on screen.
+export const loungeLiveAt = (older, talk) => (talk === 'fetch' ? null : (older.find(loungeShows)?.at ?? null));
+
 // ---------- the home's lists ----------
 const CASINO_LIVE = ['blackjack', 'crash', 'mines', 'highlow'];
 const OPEN_TO_ALL = ['heist', 'trivia', 'hangman', 'typerace'];
@@ -423,6 +448,9 @@ const playersOf = (c) => {
   return [p.a, p.b, ...(Array.isArray(p.crew) ? p.crew : []), ...(Array.isArray(p.seats) ? p.seats.map((s) => s?.name) : [])].filter(Boolean);
 };
 export const isPlayer = (m, me) => playersOf(m?.cmd).includes(me) || (m?.by === me && CASINO.includes(m?.cmd?.name));
+// Who gets Play again on a finished game: its players, and anyone looking at
+// one of the free games the whole team plays (nobody is listed on their cards).
+export const canReplay = (m, me) => isPlayer(m, me) || ['trivia', 'hangman', 'typerace'].includes(m?.cmd?.name);
 // A card that's still going.
 export function cardLive(m) {
   const c = m?.cmd;
@@ -476,6 +504,22 @@ export function waitingOn(msgs = [], me) {
     .sort(byNewest)
     .map((m) => ({ m, why: waitReason(m, me), until: leftAt(m) }));
 }
+// The waiting list in two: games a teammate is in (these make the red number,
+// and come first), and your own: against Trotbot, or a casino game you didn't
+// finish. Nobody's waiting on those, and a pile of them buried everything, so
+// they're one Continue row, one entry a game: its newest, with how many.
+export function splitWaiting(waiting = [], me = '') {
+  const team = [];
+  const solo = new Map();
+  for (const w of waiting) {
+    const game = w.m.cmd.name;
+    // An invite is always from someone (you aren't in it yet).
+    if (w.why === 'invite' || playersOf(w.m.cmd).some((n) => n !== me && !isTrotbot(n))) team.push(w);
+    else if (solo.has(game)) solo.get(game).n += 1;
+    else solo.set(game, { ...w, game, n: 1 });
+  }
+  return { team, solo: [...solo.values()] };
+}
 // Live now: games anyone can join or watch, tournaments signing up or going,
 // and your own games waiting on someone else.
 export function liveNow(msgs = [], me) {
@@ -513,7 +557,7 @@ export function resultOf(m, me = '') {
     const p = c.game || {};
     const net = Number(c.net) || 0;
     const at = name === 'crash' && c.game?.status === 'cashed' ? ` at ${x(p.at)}` : name === 'mines' && p.status === 'cashed' ? ` at ${x(p.multiplier)}` : '';
-    const line = net > 0 ? `won ${coinsText(net)} on ${nameOf(name)}${at}` : net < 0 ? `lost ${coinsText(-net)} on ${nameOf(name)}` : `got the bet back on ${nameOf(name)}`;
+    const line = net > 0 ? `won ${coinsText(net)} on ${nameOf(name)}${at}` : net < 0 ? `lost ${coinsText(-net)} on ${nameOf(name)}` : limitWin(c) ? `won on ${nameOf(name)}${at}, but hit the coin limit` : `got the bet back on ${nameOf(name)}`;
     return { game: name, icon: iconOf(name), who: by, line, net, win: net > 0, title: nameOf(name) };
   }
   if (ECONOMY.includes(name)) {

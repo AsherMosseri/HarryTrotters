@@ -5,7 +5,7 @@ import { ModeChip } from './ModePicker.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Hop (3.2): tap anywhere (or Space / Up) and your pet hops up through
@@ -35,14 +35,16 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
   const before = useRef(best || 0);
   useNoScroll(wrap);
 
+  const save = useSaveOnLeave(game, ended, onEnd);
   const fresh = useCallback(() => {
+    save(); // starting over keeps what this run had
     before.current = Math.max(before.current, game.current?.score || 0, best || 0);
     const { w, h } = live.current;
     game.current = Hop.newHop({ width: h ? (w / h) * Hop.H : 60, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0, mode });
     acc.current = 0;
     ended.current = false;
     setHud({ score: 0, status: 'ready' });
-  }, [live, best, mode]);
+  }, [live, best, mode, save]);
   if (!game.current) game.current = Hop.newHop({ width: 60, mode });
 
   // The world is as wide as the screen's shape; it follows a turned device.

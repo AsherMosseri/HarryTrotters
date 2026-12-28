@@ -130,6 +130,11 @@
 .calm-chat .arc-waiting .arc-row { box-shadow: none; }
 .arc-recent-open { all: unset; cursor: pointer; display: block; }
 .arc-recent-open:focus-visible { outline: 2px solid var(--arc-b); outline-offset: 2px; border-radius: 4px; }
+/* Continue: your own unfinished games, one line that slides sideways. */
+.arc-go-on { list-style: none; margin: 0; padding: 2px 0 6px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; }
+.arc-go-on li { flex: none; }
+html:root:root .arc .arc-go-on-btn { min-height: 44px; gap: 8px; }
+.arc-go-on-n { min-width: 20px; padding: 2px 6px; border-radius: 999px; background: rgb(255 255 255 / 12%); color: var(--arc-muted); font-size: 12px; text-align: center; }
 .arc-recent-row.won .arc-row-text b { color: var(--arc-coin); }
 .arc-reacts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .arc-react {
@@ -231,6 +236,11 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 .arc-person.on, .arc-place.on { background: var(--arc-surface-2); outline: 1px solid var(--arc-b); color: var(--arc-b); }
 .arc-problem { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgb(255 138 138 / 12%); border: 1px solid var(--arc-bad); }
 .arc-problem b { color: var(--arc-bad); }
+/* Good news in the same place (tickets bought): green, never the red box. */
+.arc-good-news { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: rgb(108 240 154 / 12%); border: 1px solid var(--arc-good); }
+.arc-good-news .icon { flex: none; color: var(--arc-good); }
+.arc-good-news > span { display: flex; flex-direction: column; gap: 2px; }
+.arc-good-news b { font-size: 19px; color: var(--arc-good); }
 .arc-share-ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--arc-surface-2); color: var(--arc-b); flex: none; }
 
 /* ---------- a game, full screen ---------- */

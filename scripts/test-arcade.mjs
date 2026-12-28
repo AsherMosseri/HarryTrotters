@@ -3,6 +3,7 @@
 // back, the Lounge's filter, the home's lists, the share checks (the server's
 // and demo mode's), old links into the Arcade, and the header's numbers.
 // Run: node scripts/test-arcade.mjs
+import * as casino from '../functions/shared/casino.js';
 import { checks } from './assert.mjs';
 import * as A from '../functions/shared/arcadeHome.js';
 import { AWARD_CAPS } from '../functions/shared/coins.js';
@@ -166,6 +167,43 @@ eq(A.funLaunch(sheet('minesweep', 'expert')), { game: 'minesweep', mode: 'solo',
 // ---------- the Lounge ----------
 const say = (text, extra = {}) => ({ id: `m${Math.random()}`, by: 'Owen Parker', text, at: NOW, ...extra });
 const card = (name, cmd = {}, extra = {}) => say('', { bot: true, cmd: { name, ...cmd }, ...extra });
+// A win at the coin limit pays nothing over the bet: still a win, not a push.
+{
+  const won = (more) => ({ id: 'w1', by: 'Ada', at: 1, cmd: { name: 'dice', status: 'done', bet: 10, payout: 10, net: 0, game: { you: [6, 5], house: [1, 2] }, ...more } });
+  eq(A.resultOf(won({ capped: true }), 'Ada').line, 'won on Dice, but hit the coin limit', 'a win at the coin limit says so');
+  eq(A.resultOf(won({ capped: true }), 'Ada').win, false, 'its look and what counts as a win stay as they were (words only)');
+  eq(A.resultOf(won({}), 'Ada').line, 'got the bet back on Dice', 'a real tie still gives the bet back');
+  eq(A.resultOf(won({ capped: true, net: 4 }), 'Ada').line, 'won 4 on Dice', 'a win the limit only cut shows what it paid');
+  eq([casino.limitWin({ net: 0, capped: true }), casino.limitWin({ net: 0 }), casino.limitWin({ net: 4, capped: true }), casino.limitWin({ net: -4 })], [true, false, false, false], 'which cards say it');
+  eq([casino.limitWinText(true), casino.limitWinText(false)], ['You won, but you’re at the coin limit', 'Won, but they’re at the coin limit'], 'the card’s words, for you and for people watching');
+}
+// Bought tickets (the Arcade's Lottery and Jackpot sheets): good news, in words that make sense outside chat.
+{
+  // Team time (Eastern), whatever this device's clock says. December 2026: the 25th is a Friday.
+  const at = (d, h, m = 0) => Date.UTC(2026, 11, d, h + 5, m);
+  const T = casino.ticketLines;
+  eq(T({ mine: 2, drawAt: at(25, 18) }, at(22, 12)), { title: 'You have 2 tickets', body: 'Draw is Friday.' }, 'the lottery: how many, and when');
+  eq(T({ mine: 1, drawAt: at(25, 18) }, at(22, 12)).title, 'You have 1 ticket', 'just one');
+  eq(T({ mine: 3, drawAt: at(25, 18) }, at(25, 9)).body, 'Draw is today at 6 PM.', 'on the day: the time');
+  eq(T({ mine: 3, drawAt: at(25, 18, 30) }, at(24, 23)).body, 'Draw is tomorrow at 6:30 PM.', 'the day before');
+  eq(T({ mine: 3, drawAt: at(25, 18) }, at(18, 19)).body, 'Draw is next Friday.', 'bought just after a draw: the next one');
+  eq(T({}, at(18, 19)), { title: 'Your tickets are in', body: '' }, 'an answer without the numbers still says it worked');
+}
+// Games can push the talk out of #arcade's newest page: the Lounge goes back
+// for it by itself, and says what it's doing (it used to be blank).
+{
+  const L = (o) => A.loungeState({ loaded: true, shown: 0, more: true, pages: 0, failed: false, ...o });
+  eq(L({ loaded: false }), 'loading', 'nothing here yet: loading, not empty');
+  eq(L({}), 'fetch', 'a page of only games: get the page before it');
+  eq(L({ shown: A.LOUNGE_FEW - 1 }), 'fetch', 'one or two messages: a bit more');
+  eq(L({ shown: A.LOUNGE_FEW }), 'shown', 'enough to read: stop');
+  eq(L({ more: false }), 'empty', 'the very beginning and no messages: empty');
+  eq(L({ more: false, shown: 1 }), 'shown', 'the very beginning with one message: that’s all of them');
+  eq(L({ pages: A.LOUNGE_PAGES }), 'quiet', 'a long way back and nothing: stop reading, and say so');
+  eq(L({ pages: A.LOUNGE_PAGES, shown: 1 }), 'shown', 'a long way back with one: show it');
+  eq(L({ failed: true }), 'failed', 'a page that wouldn’t load: say so (the button tries again)');
+  eq(L({ failed: true, shown: 2 }), 'shown', 'and never over messages that did load');
+}
 eq(A.loungeShows(say('who’s up for checkers?')), true, 'people talking: in the Lounge');
 eq(A.loungeShows(say('', { photo: { url: 'x' } })), true, 'a photo: in the Lounge');
 eq(A.loungeShows(card('share', { key: 'result-x' })), true, 'a shared win: in the Lounge');
@@ -208,6 +246,47 @@ eq(
   ],
   'Live now: my game on their move, trivia to join, others’ games to watch',
 );
+// The waiting pile: only games with a teammate count in the red number; games
+// against Trotbot and your own casino games are one Continue row, one a game.
+{
+  const bot = (name, id, at, game = {}) => card(name, { status: 'playing', game: { a: ME, b: 'Trotbot', turn: ME, lastAt: at, ...game } }, { id, at });
+  const pile = [
+    bot('chess', 'b1', NOW - 1000),
+    bot('chess', 'b2', NOW - 9000),
+    bot('checkers', 'b3', NOW - 500),
+    bot('duel', 'b4', NOW - 400),
+    card('empire', { status: 'playing', game: { seats: [{ name: ME }, { name: 'Trotbot' }, { name: 'Trotbot 2', bot: true }], turn: ME, lastAt: NOW - 300 } }, { id: 'b5', at: NOW - 300 }),
+    card('empire', { status: 'playing', game: { seats: [{ name: ME }, { name: 'Trotbot' }, { name: 'Owen Parker' }], turn: ME, lastAt: NOW - 200 } }, { id: 'e1', at: NOW - 200 }),
+    ...all,
+  ];
+  const { team, solo } = A.splitWaiting(A.waitingOn(pile, ME), ME);
+  eq(team.map((w) => w.m.id), ['e1', 'c3', 'c1'], 'teammates’ games: the red number counts these three, newest first');
+  eq(
+    solo.map((w) => [w.game, w.m.id, w.n]),
+    [
+      ['empire', 'b5', 1],
+      ['duel', 'b4', 1],
+      ['checkers', 'b3', 1],
+      ['chess', 'b1', 2],
+      ['blackjack', 'c4', 1],
+    ],
+    'Continue: Trotbot’s games and an unfinished hand, one a game (the newest), with how many',
+  );
+  eq(A.splitWaiting(A.waitingOn(pile.slice(0, 5), ME), ME).team.length, 0, 'only Trotbot games: nothing counts');
+  eq(A.splitWaiting([], ME), { team: [], solo: [] }, 'nothing waiting');
+}
+// Play again on a finished game: its players, and anyone for the free games the
+// whole team plays (their cards don't list players, so nobody ever got it).
+{
+  const over = (name, game) => card(name, { status: 'done', game }, { id: `o-${name}`, at: NOW, by: 'Owen Parker' });
+  for (const [name, game] of [['hangman', { word: 'GEAR', misses: 6 }], ['trivia', { q: '?', tried: { [ME]: 1 }, answer: 2 }], ['typerace', { results: [{ name: 'Owen Parker', ms: 9000 }] }]]) {
+    eq(A.canReplay(over(name, game), ME), true, `${name}: Play again, whoever started it`);
+    eq(A.isPlayer(over(name, game), ME), false, `${name}: still not on the card as a player (sharing and the lists don’t change)`);
+  }
+  eq(A.canReplay(over('chess', { a: ME, b: 'Trotbot' }), ME), true, 'chess: a player gets it');
+  eq(A.canReplay(over('chess', { a: 'Owen Parker', b: 'Trotbot' }), ME), false, 'chess: someone watching doesn’t');
+  eq(A.canReplay(over('heist', { crew: ['Owen Parker'], bet: 10 }), ME), false, 'a heist takes a bet: only its crew');
+}
 eq(A.waitingOn(all, 'Grace Molina').length, 0, 'Grace’s own invite isn’t waiting on her');
 eq(A.tourneysOf(all).map((m) => m.id), ['t1'], 'tournaments');
 eq(

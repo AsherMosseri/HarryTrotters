@@ -4,13 +4,14 @@ import { DieFace, ensureCasinoDefs } from './casinoArt.jsx';
 // iPad). Used by /roll, the casino's /dice and dice challenges. roll: tumble
 // in (only when it was just rolled, so scrolling back doesn't replay it);
 // i staggers dice rolled together.
-export function Die({ n, i = 0, roll = false }) {
+// held: still tumbling, so its number isn't read out yet.
+export function Die({ n, i = 0, roll = false, held = false }) {
   ensureCasinoDefs();
   return (
     <span
       className={`die${roll ? ' roll' : ''}${i % 2 ? ' odd' : ''}`}
       role="img"
-      aria-label={String(n)}
+      aria-label={held ? 'Rolling' : String(n)}
       style={{ animationDelay: `${i * 0.07}s` }}
     >
       <DieFace n={n} />

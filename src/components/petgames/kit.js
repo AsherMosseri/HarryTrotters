@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { runLeft } from '../../petgames/leave.js';
 
 // Shared bits for the pet games' canvases (3.2): a canvas that fills its
 // box at the screen's sharpness, a fixed-step loop, pausing when the tab is
@@ -134,3 +135,20 @@ export function sceneColors(el) {
 
 // Is "Moving things" on (Settings: animations)? The pet breathes only then.
 export const movingOn = () => typeof document !== 'undefined' && (document.documentElement.dataset.anim || '').split(' ').includes('move');
+
+// Saves a run left before it was over, the way its end would have: when the
+// game goes away (Quit, Escape, the whole window closed), or when the returned
+// save() is called (Start over). ended is the game's own "already saved" ref,
+// so a run is never saved twice.
+export function useSaveOnLeave(game, ended, onEnd) {
+  const fn = useRef(onEnd);
+  fn.current = onEnd;
+  const save = useCallback(() => {
+    const r = runLeft(game.current, ended.current);
+    if (!r) return;
+    ended.current = true;
+    fn.current?.(r.score, r);
+  }, [game, ended]);
+  useEffect(() => save, [save]);
+  return save;
+}

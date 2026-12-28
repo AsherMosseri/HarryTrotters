@@ -9,6 +9,7 @@ import { TourneyCard } from './Tourney.jsx';
 import { ShareBody } from '../arcade/ShareCard.jsx';
 import { useArcade } from '../arcade/arcadeMode.js';
 import { CardActions, GiftUndo } from './CardActions.jsx';
+import { useHeld } from './useReveals.js';
 import { FIXABLE } from '../../../functions/shared/disputes.js';
 import { Die } from './Die.jsx';
 import { GroupFaces, MoreBody } from './MoreCards.jsx';
@@ -528,6 +529,7 @@ export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onRep
   // In the Arcade's game screen (4.0): the game alone, in the Arcade's look,
   // without the chat card's Trotbot line (the screen's header names the game).
   const arcade = useArcade();
+  const held = useHeld(m);
   return (
     <div ref={box} className={`cmd-card cmd-card-${n}${kind ? ` cmd-${kind}` : ''}${arcade ? ' arc-play' : ''}`} data-live={live || undefined} data-since={live ? since : undefined}>
       {n !== 'share' && !arcade && <Trotbot name={n === 'dailyq' || n === 'funeral' ? '' : n === 'tourney' ? 'tournament' : n} />}
@@ -548,7 +550,7 @@ export function CommandCard({ m, onPerson, me, onMove, onBuy, onChallenge, onRep
       ) : (
         <Body c={m.cmd} by={m.by} onPerson={onPerson} fresh={fresh} />
       )}
-      {FIXABLE.includes(n) && <CardActions m={m} me={me} onChallenge={onChallenge} onReport={onReport} onFix={onFix} />}
+      {FIXABLE.includes(n) && <CardActions m={m} me={me} onChallenge={onChallenge} onReport={onReport} onFix={onFix} waiting={held} />}
       {n === 'give' && <GiftUndo m={m} onFix={onFix} />}
     </div>
   );

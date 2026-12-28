@@ -5,6 +5,7 @@ import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { serverNow } from '../../serverTime.js';
 import { FunShare, RaceCard } from './FunCards.jsx';
 import { BattleshipCard, BattleshipView } from './Battleship.jsx';
+import { useHeld } from './useReveals.js';
 import { VIEW_GAMES, noteCard, openGameView, useFreshCmd } from './liveGames.js';
 import { Icon } from '../shell/icons.jsx';
 import { Die } from './Die.jsx';
@@ -14,6 +15,7 @@ import { useControls } from '../../controls.js';
 import { exactCoins } from '../../coinFormat.js';
 import { FlipCoin, ensureCasinoDefs } from './casinoArt.jsx';
 import { useMove } from './useMove.js';
+import { askResign } from './resign.js';
 import { KINDS } from '../../../functions/shared/challenge.js';
 import { GRACE_MS } from '../../../functions/shared/battles.js';
 import { PetBattleCard } from './PetBattleCard.jsx';
@@ -200,7 +202,7 @@ export function Result({ g, Name }) {
 
 // /challenge: the same coin flip or dice roll for the same bet, head to head.
 // The server rolls both when the other person accepts.
-function Challenge({ g, me, act, Name, now, mv }) {
+function Challenge({ g, me, act, Name, now, mv, m, c }) {
   const arcade = useArcade();
   const kind = KINDS[g.kind] || KINDS.coinflip;
   // The roll animates only if it happened while the card was on screen.
@@ -208,19 +210,22 @@ function Challenge({ g, me, act, Name, now, mv }) {
   const total = (d) => (d || []).reduce((t, x) => t + x, 0);
   const rolled = g.status === 'done' && g.how === 'rolled';
   const clash = rolled && wasLive;
+  // Who won waits for the coin or the dice to land (src/reveals.js).
+  const held = useHeld(c === m.cmd ? m : { ...m, cmd: c }, me === g.a || me === g.b);
+  const out = rolled && !held;
   const side = (n, k) => {
     const d = rolled && g.kind === 'dice' ? g.rolls[k ? 'b' : 'a'] : null;
     const calls = g.kind === 'coinflip' ? (k ? (g.call === 'heads' ? 'tails' : 'heads') : g.call) : null;
     return (
-      <div key={n} className={`ch-side ${k ? 'b' : 'a'}${rolled && g.winner === n ? ' ch-won' : ''}${rolled && g.winner && g.winner !== n ? ' ch-lost' : ''}`}>
+      <div key={n} className={`ch-side ${k ? 'b' : 'a'}${out && g.winner === n ? ' ch-won' : ''}${out && g.winner && g.winner !== n ? ' ch-lost' : ''}`}>
         <Avatar name={n} size={40} decoration="" />
         <span className="ch-name">{n === BOT ? 'Trotbot' : n.split(' ')[0]}</span>
         {calls && <span className="cz-label">{calls}</span>}
         {d && (
           <span className="dice-row">
-            <Die n={d[0]} i={k * 2} roll={wasLive} />
-            <Die n={d[1]} i={k * 2 + 1} roll={wasLive} />
-            <b className="cz-total mono">{total(d)}</b>
+            <Die n={d[0]} i={k * 2} roll={wasLive} held={held} />
+            <Die n={d[1]} i={k * 2 + 1} roll={wasLive} held={held} />
+            <b className={`cz-total mono${held ? ' cz-wait' : ''}`}>{total(d)}</b>
           </span>
         )}
       </div>
@@ -228,7 +233,7 @@ function Challenge({ g, me, act, Name, now, mv }) {
   };
   return (
     <div className="arc-challenge">
-      <div className={`cz-table ch-table${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
+      <div className={`cz-table ch-table${g.kind === 'dice' ? ' ch-dice' : ''}${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
         {side(g.a, 0)}
         <span className="ch-vs">
           <span className="cz-vs-badge">vs</span>
@@ -237,7 +242,7 @@ function Challenge({ g, me, act, Name, now, mv }) {
               <Amt n={g.bet} /> each · pot <Amt n={2 * g.bet} />
             </span>
           )}
-          {rolled && g.kind === 'coinflip' && <FlipCoin side={g.flip} spin={wasLive} />}
+          {rolled && g.kind === 'coinflip' && <FlipCoin side={g.flip} spin={wasLive} held={held} />}
         </span>
         {side(g.b, 1)}
       </div>
@@ -246,16 +251,26 @@ function Challenge({ g, me, act, Name, now, mv }) {
         {g.kind === 'coinflip'
           ? `${g.a.split(' ')[0]} calls ${g.call}, ${g.b.split(' ')[0]} gets ${g.call === 'heads' ? 'tails' : 'heads'}`
           : 'higher roll wins, ties roll again'}
-        {rolled && g.kind === 'coinflip' && (
-          <>
-            {' '}
-            · It’s <b>{g.flip}</b>.
-          </>
-        )}
+        {rolled &&
+          g.kind === 'coinflip' &&
+          (held ? (
+            <span className="cz-wait"> · It’s {g.flip}.</span>
+          ) : (
+            <>
+              {' '}
+              · It’s <b>{g.flip}</b>.
+            </>
+          ))}
       </div>
       {isLive(g.status) && <Invite g={g} me={me} act={act} game="challenge" now={now} mv={mv} />}
-      {rolled && g.rerolls > 0 && <div className="muted tiny">Tied {g.rerolls === 1 ? 'once' : `${g.rerolls} times`}, so they rolled again.</div>}
-      <Result g={g} Name={Name} />
+      {rolled && g.rerolls > 0 && <div className={`muted tiny${held ? ' cz-wait' : ''}`}>Tied {g.rerolls === 1 ? 'once' : `${g.rerolls} times`}, so they rolled again.</div>}
+      {held ? (
+        <div className="cz-wait">
+          <Result g={g} Name={Name} />
+        </div>
+      ) : (
+        <Result g={g} Name={Name} />
+      )}
     </div>
   );
 }
@@ -325,7 +340,7 @@ export function TurnBar({ g, me, act, now, onOpen }) {
         </button>
       )}
       {player && (
-        <button className="link-btn small" onClick={() => act('resign')}>
+        <button className="link-btn small" onClick={() => askResign(g, me).then((ok) => ok && act('resign'))}>
           Resign
         </button>
       )}
@@ -393,31 +408,89 @@ function ConnectFour({ g, me, act, Name, now, view, onOpen }) {
   );
 }
 
+// How long DRAW! waits for your tap against Trotbot before the phone says you
+// never shot (Trotbot always shoots within 750 ms).
+const SLOW_AFTER = 800;
+
 function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
   const arcade = useArcade();
-  // DRAW! shows the instant it happens (not on the card's next tick). Its
-  // time is secret now: from drawFrom the players' phones keep asking, and
-  // the first ask after it puts drawAt on the card. (A card from before
-  // that has drawAt from the start.)
+  const on = g.status === 'playing';
+  // Against Trotbot the card says when DRAW is (g.timed): this phone shows it
+  // on its own clock and times your tap from the moment it's on the screen,
+  // so a slow connection can neither hide DRAW nor cost you the shot.
+  const timed = !!g.timed && player;
+  const shownAt = useRef(0);
+  const [shot, setShot] = useState(''); // the move this phone sent
+  // DRAW! shows the instant it happens (not on the card's next tick). With a
+  // person its time is secret: from drawFrom the players' phones keep asking,
+  // and the first ask after it puts drawAt on the card.
   const [, redraw] = useState(0);
   useEffect(() => {
-    if (g.status !== 'playing' || !g.drawAt || serverNow() >= g.drawAt) return;
+    if (!on || !g.drawAt || serverNow() >= g.drawAt) return;
     const t = setTimeout(() => redraw((n) => n + 1), g.drawAt - serverNow());
     return () => clearTimeout(t);
-  }, [g.status, g.drawAt]);
-  const drawn = g.status === 'playing' && !!g.drawAt && Math.max(now, serverNow()) >= g.drawAt;
+  }, [on, g.drawAt]);
+  const drawn = on && !!g.drawAt && Math.max(now, serverNow()) >= g.drawAt;
+  const send = (move) => {
+    setShot(move);
+    act(move);
+  };
+  const shoot = () => {
+    if (!timed) return act('shoot');
+    if (shot) return undefined;
+    return send(drawn ? `shoot:${shownAt.current ? Math.round(performance.now() - shownAt.current) : 0}` : 'shoot:early');
+  };
+  // Timed from the frame that shows it (a phone in the background shows no
+  // frames, so DRAW waits there for you).
   useEffect(() => {
-    if (g.status !== 'playing' || g.drawAt || !g.drawFrom || !player) return;
-    const t = setInterval(() => serverNow() >= g.drawFrom && act('peek', true), 200);
-    return () => clearInterval(t);
-  }, [g.status, g.drawAt, g.drawFrom]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Against Trotbot, keep asking once it's DRAW (it shoots on its own time).
+    if (!timed || !drawn) return undefined;
+    const f = requestAnimationFrame(() => {
+      shownAt.current = performance.now();
+    });
+    return () => cancelAnimationFrame(f);
+  }, [timed, drawn]);
   useEffect(() => {
-    if (g.status !== 'playing' || g.b !== BOT || !player || !g.drawAt) return;
-    const t = setInterval(() => serverNow() >= g.drawAt && act('peek', true), 400);
+    if (!timed || !drawn) return undefined;
+    let t = 0;
+    if (!shot) {
+      const wait = () => {
+        const left = shownAt.current ? shownAt.current + SLOW_AFTER - performance.now() : SLOW_AFTER;
+        t = setTimeout(() => (shownAt.current && performance.now() - shownAt.current >= SLOW_AFTER ? send('slow') : wait()), Math.max(20, left));
+      };
+      wait();
+    }
+    return () => clearTimeout(t);
+  }, [timed, drawn, shot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The shot got lost on the way: it goes again by itself, with the same time.
+  useEffect(() => {
+    if (!timed || !on || !shot) return undefined;
+    const t = setInterval(() => act(shot), 3000);
     return () => clearInterval(t);
-  }, [g.status, g.drawAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timed, on, shot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One ask at a time: on a slow connection they'd pile up, and DRAW would
+  // come later and later.
+  const asked = useRef(0);
+  const ask = () => {
+    if (asked.current && performance.now() - asked.current < 2500) return;
+    const mine = (asked.current = performance.now());
+    act('peek', true).then(() => {
+      if (asked.current === mine) asked.current = 0;
+    });
+  };
+  useEffect(() => {
+    if (!on || g.drawAt || !g.drawFrom || !player) return;
+    const t = setInterval(() => serverNow() >= g.drawFrom && ask(), 200);
+    return () => clearInterval(t);
+  }, [on, g.drawAt, g.drawFrom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A Trotbot game from before the phone timed it: keep asking once it's DRAW
+  // (Trotbot shoots on the server's time).
+  useEffect(() => {
+    if (!on || g.b !== BOT || g.timed || !player || !g.drawAt) return;
+    const t = setInterval(() => serverNow() >= g.drawAt && ask(), 400);
+    return () => clearInterval(t);
+  }, [on, g.drawAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const took = /^shoot:(\d+)$/.exec(shot)?.[1];
   return (
     <div className="arc-duel">
       <Versus g={g} Name={Name} />
@@ -431,13 +504,13 @@ function Duel({ g, me, act, Name, now }) {
         </div>
       )}
       {g.status === 'playing' && player && (
-        <button className={`btn big-btn duel-shoot${drawn ? ' primary' : ''}${arcade ? ' arcm-shoot' : ''}`} onClick={() => act('shoot')}>
-          {drawn ? '🔫 SHOOT!' : 'Wait for it… (shooting early loses)'}
+        <button className={`btn big-btn duel-shoot${drawn && !shot ? ' primary' : ''}${arcade ? ' arcm-shoot' : ''}`} onClick={shoot} disabled={!!shot}>
+          {took ? `You took ${took} ms…` : shot === 'slow' ? 'Too slow…' : shot ? 'Too early…' : drawn ? '🔫 SHOOT!' : 'Wait for it… (shooting early loses)'}
         </button>
       )}
       {/* In the Arcade, DRAW! takes the whole screen and a tap anywhere shoots. */}
-      {arcade && drawn && player && (
-        <button type="button" className="arcm-draw-screen" onClick={() => act('shoot')} aria-label="Draw! Tap to shoot">
+      {arcade && drawn && player && !shot && (
+        <button type="button" className="arcm-draw-screen" onClick={shoot} aria-label="Draw! Tap to shoot">
           <b>DRAW!</b>
           <span>Tap anywhere to shoot</span>
         </button>
@@ -920,7 +993,7 @@ export function ArcadeBody({ m, me, Name, onMove, conv, view: asked = false, onR
   }[c.status];
   usePeekAt(at, live, act);
   const onOpen = () => openGameView({ conv, m });
-  const props = { g, me, act, Name, now, mv, view, onOpen, msgId: m.id, conv, m };
+  const props = { g, me, act, Name, now, mv, view, onOpen, msgId: m.id, conv, m, c };
   // A Tetris or Minesweeper result someone posted (not a race).
   if (c.share) return <FunShare c={c} by={m.by} Name={Name} />;
   const body = {

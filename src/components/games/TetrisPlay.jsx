@@ -470,32 +470,35 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
       </div>
       <div className="tet-center">
         <div className="tet-board-wrap" ref={wrapRef}>
-          <canvas
-            ref={boardRef}
-            className="tet-board"
-            style={{ width: T.W * cell, height: 20 * cell }}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onPointerCancel={() => (gesture.current = null)}
-            aria-label="Tetris board"
-          />
-          {label && showLabels && (
-            <div key={label.key} className={`tet-label${label.big ? ' big' : ''}`} onAnimationEnd={() => setLabel(null)}>
-              {label.text}
-            </div>
-          )}
-          {isPaused && (
-            <div className="tet-paused">
-              <b>Paused</b>
-              <button className="btn primary" onClick={() => setPause(false)}>
-                <Icon name="play" /> Resume
-              </button>
-              <button className="btn" onClick={quit}>
-                End game
-              </button>
-            </div>
-          )}
+          {/* Exactly the board's size: the space around it is taller, and the pause cover filled that. */}
+          <div className="tet-field">
+            <canvas
+              ref={boardRef}
+              className="tet-board"
+              style={{ width: T.W * cell, height: 20 * cell }}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={() => (gesture.current = null)}
+              aria-label="Tetris board"
+            />
+            {label && showLabels && (
+              <div key={label.key} className={`tet-label${label.big ? ' big' : ''}`} onAnimationEnd={() => setLabel(null)}>
+                {label.text}
+              </div>
+            )}
+            {isPaused && (
+              <div className="tet-paused">
+                <b>Paused</b>
+                <button className="btn primary" onClick={() => setPause(false)}>
+                  <Icon name="play" /> Resume
+                </button>
+                <button className="btn" onClick={quit}>
+                  End game
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <div className="tet-side tet-right">

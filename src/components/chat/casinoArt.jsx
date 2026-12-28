@@ -202,9 +202,9 @@ export const Rocket = () => (
 // ---------- the coin flip ----------
 
 // Heads: the Jackson coin's J. Tails: a horseshoe (the Trotters).
-export function FlipCoin({ side, spin }) {
+export function FlipCoin({ side, spin, held }) {
   return (
-    <span className={`cz-flip ${side}${spin ? ' spin' : ''}`} role="img" aria-label={side === 'edge' ? 'Landed on its edge' : side}>
+    <span className={`cz-flip ${side}${spin ? ' spin' : ''}`} role="img" aria-label={held ? 'The coin is in the air' : side === 'edge' ? 'Landed on its edge' : side}>
       <span className="cz-flip-turn">
         <span className="cz-flip-faces">
           <svg className="cz-face heads" viewBox="0 0 40 40" aria-hidden="true">
@@ -290,10 +290,10 @@ const WIN_ARC = (() => {
 
 // The wheel stops with the server's number under the pointer at the top. The
 // spin is a fixed three turns (CSS) on top of the resting angle.
-export function RouletteWheel({ n, spin }) {
+export function RouletteWheel({ n, spin, held }) {
   const k = WHEEL.indexOf(n);
   return (
-    <span className={`cz-wheel${spin ? ' spin' : ''}`} role="img" aria-label={`The ball landed on ${n}`}>
+    <span className={`cz-wheel${spin ? ' spin' : ''}`} role="img" aria-label={held ? 'The wheel is spinning' : `The ball landed on ${n}`}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="49.5" fill="#5b3a1a" />
         <circle cx="50" cy="50" r="48" fill="#7a4e24" />

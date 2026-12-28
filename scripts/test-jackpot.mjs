@@ -168,6 +168,7 @@ eq(J.drawText(day, { kind: 'refund', name: 'Mia Chen', refund: 15 }, { now: NOW 
 eq(J.drawText(day, { kind: 'none' }, { now: NOW }), '', 'no post for nobody');
 eq(J.lookNote(three, 'Mia', cfg).title, '🎰 Today’s jackpot: 25 coins', 'a look: the pot');
 eq(J.lookNote(three, 'Mia', cfg).body, '3 people in. You have 3 of 5 tickets. Tickets are 5 coins; the draw is at 6 PM. Try: /jackpot 1', 'and your tickets');
+eq(J.ticketOf({ n: 2, pot: { tickets: { Mia: 3 }, drawAt: 99 } }, 'Mia', cfg), { n: 2, mine: 3, drawAt: 99, left: 2 }, 'the answer: what you have, and how many more today');
 eq(J.boughtNote(2, 3, 25, 'arcade', 'arcade').title, '🎰 Bought 2 tickets', 'bought note');
 
 console.log(`${passes} passed, ${failures} failed`);

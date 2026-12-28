@@ -6,6 +6,7 @@ import { Amt } from './Casino.jsx';
 import { BetPill, Invite } from './Arcade.jsx';
 import '../petBattle.css';
 import { useArcade } from '../arcade/arcadeMode.js';
+import { askResign } from './resign.js';
 
 // A pet battle's card in #arcade (3.3). Two pets on a little practice field
 // (red alliance on the left, blue on the right), their health bars, and the
@@ -218,7 +219,7 @@ export function PetBattleCard({ g, me, act, Name, now, mv }) {
             {player && (
               <>
                 {' · '}
-                <button type="button" className="link-btn tiny" disabled={mv.pending != null} onClick={() => act('resign')}>
+                <button type="button" className="link-btn tiny" disabled={mv.pending != null} onClick={() => askResign(g, me, { title: 'Give up this battle?', okLabel: 'Give up' }).then((ok) => ok && act('resign'))}>
                   Give up
                 </button>
               </>

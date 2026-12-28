@@ -5,7 +5,7 @@
 // code locally. A game returns { pub, secret, done, payout }: pub goes on the
 // chat message, payout is everything paid back (0 = lost the bet, bet = push).
 import { secureRandom } from './rng.js';
-import { RULES_V4, capWin, cappedText, keepRecent, weekAfter } from './coins.js';
+import { RULES_V4, TEAM_TZ, capWin, cappedText, keepRecent, teamDay, weekAfter } from './coins.js';
 import { amountTip, parseAmount } from './amount.js';
 import { coinsText } from './coinText.js';
 import { BOARD_GAMES } from './boards.js';
@@ -439,6 +439,10 @@ export function beg(bank, now, rng = secureRandom) {
 // MAX_BALANCE): "Slots: won 120 (capped at 1,000,000)". With the rules from
 // before 4.0: cappedText(RULES_OLD), " (capped at a googol)".
 export const CAPPED = cappedText(RULES_V4);
+// A win the ceiling cut to nothing (you were at it already): the card's net is
+// 0, like a tie's, but it was a win. Only the words: what's paid is above.
+export const limitWin = (c) => c?.capped === true && !Number(c.net);
+export const limitWinText = (mine) => (mine ? 'You won, but you’re at the coin limit' : 'Won, but they’re at the coin limit');
 
 // /rob near the ceiling (coins.js MAX_BALANCE): whoever the coins go to (the
 // robber, or the person robbed when the robber is caught and fined) takes in
@@ -527,6 +531,19 @@ export function closeHold(bank, id) {
   return { ...bank, recent };
 }
 
+// What the Arcade's Lottery and Jackpot sheets say once tickets are bought.
+// ticket: the server's { n, mine, drawAt } (mine: how many you have now).
+export function ticketLines({ mine, drawAt } = {}, now = Date.now()) {
+  if (!mine) return { title: 'Your tickets are in', body: '' };
+  const title = `You have ${mine} ticket${mine === 1 ? '' : 's'}`;
+  if (!drawAt) return { title, body: '' };
+  // In team time, like the draw itself ("At 6 PM").
+  const noon = (t) => Date.parse(`${teamDay(t)}T12:00:00Z`);
+  const days = Math.round((noon(drawAt) - noon(now)) / 86400000);
+  const time = new Date(drawAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TEAM_TZ }).replace(':00', '').replace(/\s/g, ' ');
+  const weekday = new Date(noon(drawAt)).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  return { title, body: `Draw is ${days <= 0 ? `today at ${time}` : days === 1 ? `tomorrow at ${time}` : days < 7 ? weekday : `next ${weekday}`}.` };
+}
 // What /lottery tells you when the round's card is already open: the
 // tickets went on that card. `go` offers a jump when it's in another channel.
 export function lotteryNote(bought, mine, pot, openConv, conv) {

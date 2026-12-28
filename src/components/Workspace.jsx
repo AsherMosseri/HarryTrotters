@@ -100,7 +100,7 @@ import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
 import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
-import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, waitingOn } from '../../functions/shared/arcadeHome.js';
+import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, splitWaiting, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
 import { isDemo } from '../data/store.js';
 import { RequestsDialog } from './Requests.jsx';
@@ -155,6 +155,7 @@ import { jackpotDay } from '../../functions/shared/jackpot.js';
 import { addLocalTouch, dayOf, hoursOn, localTouches, logFields, logId, logsSince, missingLogDay, owedDays, payoffLines, previousLog, sameAsLast, touchedOn } from '../labLog.js';
 import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
+import { reveals, useShownWallet } from './chat/useReveals.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
 import { casinoOf, earnedOf } from '../coinStats.js';
@@ -1481,6 +1482,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       .filter(Boolean)
       .join('|');
   }, [convs, view, currentConv, shownConv, chatRead, store]);
+  // #arcade's whole newest page is here, not only what's unread (the Lounge says Loading until then).
+  const [arcadeWhole, setArcadeWhole] = useState(false);
   const chatSubs = useRef(new Map());
   useEffect(() => {
     const want = new Set(liveKeys.split('|').filter(Boolean));
@@ -1492,7 +1495,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     for (const sub of want) {
       if (chatSubs.current.has(sub)) continue;
       const [key, since] = sub.split('>');
-      const got = (msgs) => setChat((all) => ({ ...all, [key]: msgs }));
+      const got = (msgs) => {
+        setChat((all) => ({ ...all, [key]: msgs }));
+        if (key === 'arcade') setArcadeWhole(since === undefined);
+      };
       const onError = key.startsWith('dm:') ? quiet('dm') : loadFail('chat');
       chatSubs.current.set(
         sub,
@@ -1500,7 +1506,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       );
     }
   }, [liveKeys, store, loadFail, quiet]);
-  useEffect(() => () => chatSubs.current.forEach((stop) => stop()), []);
+  // Cleared too: React's dev mode runs every effect twice, and a stopped
+  // subscription left in the map was never started again (dev only).
+  useEffect(
+    () => () => {
+      chatSubs.current.forEach((stop) => stop());
+      chatSubs.current.clear();
+    },
+    [],
+  );
 
   // People: pictures, statuses, org info, and who's online (rechecked when a dot would change).
   const profiles = useMemo(() => buildProfiles(profileDocs, rename), [profileDocs, rename]);
@@ -1767,11 +1781,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (!arcadeOn || !store.subscribeLiveGames) return setArcadeLive([]);
     return store.subscribeLiveGames(setArcadeLive, () => {});
   }, [arcadeOn, store]);
+  // Only games a teammate is in count (not practice against Trotbot, and not
+  // your own unfinished blackjack hand): 20 of those looked like 20 messages.
   const arcadeWaiting = useMemo(() => {
     if (!arcadeOn) return 0;
     const by = new Map();
     for (const m of [...arcadeLive, ...(chat.arcade || [])]) by.set(m.id, m);
-    return waitingOn([...by.values()].map((m) => renameMessage(m, rename)), actor.name).length;
+    return splitWaiting(waitingOn([...by.values()].map((m) => renameMessage(m, rename)), actor.name), actor.name).team.length;
   }, [arcadeOn, arcadeLive, chat.arcade, rename, actor.name]);
   const arcadeLoungeNew = unread.arcade ? (unread.arcade.muted ? unread.arcade.mentions : unread.arcade.count) : 0;
   const arcadeCount = arcadeOn ? arcadeLoungeNew + arcadeWaiting : 0;
@@ -2088,7 +2104,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       play: (req) => {
         const sent = Date.now();
-        return store
+        const answer = store
           .play(req, actor, {
             balanceOf: (n) => cmdData.current.wallet(n).balance,
             roster: cmdData.current.roster,
@@ -2096,6 +2112,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           })
           .then((r) => (setServerSkew(r?.serverNow, sent), coinSync.current?.noteServer(r?.balance), r))
           .catch((e) => ({ note: noteFor(e, 'Trotbot couldn’t do that') }));
+        // The coins on screen wait for the spin, the roll or the cards (src/reveals.js).
+        if (req.action === 'run') return reveals.holdCoins(req.game, answer);
+        if (req.action === 'move' && !['peek', 'warm', 'sync'].includes(req.move)) return reveals.holdCoins('', answer, req.msgId);
+        return answer;
       },
       // The Arcade's Share (functions/arcadeShare.js): a card in the Lounge, a channel or a DM.
       arcadeShare: (req) =>
@@ -2334,11 +2354,21 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       removeSuperReaction: (channel, id, emoji) => store.removeSuperReaction(channel, id, emoji).catch(fail),
       subscribeSince: (channel, at, cb) => store.subscribeSince(channel, at, cb, quiet('chat')),
       subscribeMessage: (channel, id, cb) => store.subscribeMessage(channel, id, cb, quiet('chat')),
-      loadOlderMessages: (channel, beforeAt) =>
-        store.loadOlderMessages(channel, beforeAt, CHAT_PAGE).catch((e) => {
-          fail(e);
-          return [];
-        }),
+      // null: it didn't load (an empty page is the start of the chat). byItself:
+      // nobody tapped anything, so no message pops up (the Lounge says it).
+      loadOlderMessages: async (channel, beforeAt, { byItself = false } = {}) => {
+        try {
+          const rows = await store.loadOlderMessages(channel, beforeAt, CHAT_PAGE);
+          // Read offline from this device: messages can be missing between
+          // these and the ones on screen, and nothing would fill them in later.
+          if (rows.partial) throw new Error('offline: only what this device has');
+          return rows;
+        } catch (e) {
+          console.warn('older messages', e);
+          if (!byItself) fail(e?.code === 'permission-denied' ? e : { message: 'Older messages didn’t load. Check your connection, then try again.' });
+          return null;
+        }
+      },
       updateRun: (r, patch) => store.updateRun(r.id, patch, actor).catch(fail),
       deleteRun: (r) => store.deleteRun(r.id).catch(fail),
       // Competition matches. Not awaited by the pit screen: offline, a write
@@ -3435,6 +3465,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const walletOf = useCallback((name) => wallet(name, coinData), [coinData]);
   const myWallet = useMemo(() => walletOf(actor.name), [walletOf, actor.name]);
+  // What the screen shows: the coins from before a bet until its result shows.
+  const shownWallet = useShownWallet(myWallet);
   const sync = useCoinSync(myWallet);
   // The Arcade's header: my bank doc (the /daily streak and the /work, /beg
   // and /rob waits, my old names' too), today's game limit left, my bet limit.
@@ -3937,7 +3969,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Your coins in the top right (off when team management switches coins off).
   const coinPill =
     controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank ? (
-      <CoinPill balance={myWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
+      <CoinPill balance={shownWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
     ) : null;
   // 4.0's header rule (title, shift timer, bell, avatar): the coin pill only on
   // Today and Market (and in the You sheet). Before 4.0, on every page.
@@ -4245,7 +4277,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               </span>
               <b>Jackson coins</b>
               <span className="me-coins">
-                <Coins n={myWallet.balance} />
+                <Coins n={shownWallet.balance} />
               </span>
             </button>
           )}
@@ -4323,7 +4355,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           <button onClick={go('coins', () => setCoinsOpen(true))}>
             Jackson coins{' '}
             <span className="me-coins">
-              <Coins n={myWallet.balance} />
+              <Coins n={shownWallet.balance} />
             </span>
           </button>
         )}
@@ -4816,6 +4848,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         <ChatView
                           key="lounge"
                           lounge
+                          loaded={arcadeWhole}
                           convs={convs}
                           current={arcadeConv}
                           setCurrent={(key) => (key === 'arcade' ? undefined : openConv(key))}
@@ -4847,8 +4880,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           }
                         />
                       }
-                      balance={myWallet.balance}
-                      limit={maxBet(myWallet.balance, coinCfg, controls.rules)}
+                      balance={shownWallet.balance}
+                      limit={maxBet(shownWallet.balance, coinCfg, controls.rules)}
                       gameLeft={arcadeGameLeft}
                       gameCap={AWARD_CAPS.game}
                       myBank={myBankDoc}
@@ -4878,7 +4911,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       board={{
                         rows: ledgerAll
                           ? ranked
-                              .map((name) => ({ name, coins: walletOf(name).balance }))
+                              .map((name) => ({ name, coins: (name === actor.name ? shownWallet : walletOf(name)).balance }))
                               .sort((a, b) => b.coins - a.coins)
                               .slice(0, 5)
                           : null,
@@ -5809,7 +5842,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onToast={(text) => setToast({ text })}
               initialTab={coinsTab}
               actor={actor}
-              wallet={myWallet}
+              wallet={shownWallet}
               roster={roster}
               ranked={ranked}
               data={coinData}

@@ -3813,17 +3813,18 @@ export const demoStore = {
       if (n) tickets[me] = (tickets[me] || 0) + n;
       const pot = (lot.pot || 0) + cost;
       const people = Object.keys(tickets).length;
+      const bought = n ? { ticket: { n, mine: tickets[me], drawAt } } : {};
       // One open lottery card at a time (like the play function).
       const open = lot.open && (state.chat?.[lot.open.conv] || []).some((x) => x.id === lot.open.id) ? lot.open : null;
       if (n) setBank(me, casino.bankAfter(mine, me, -cost, { icon: '🎟️', label: `Lottery: ${n} ticket${n > 1 ? 's' : ''}` }, {}, now));
       if (!open) {
         const m = post({ bought: n || 0, mine: tickets[me] || 0, pot, drawAt, people, last: lot.last || null });
         state.lottery = { pot, tickets, drawAt, round: lot.round || 1, last: lot.last || null, open: { conv, id: m.id } };
-        return done({ ok: true });
+        return done({ ok: true, ...bought });
       }
       state.lottery = { pot, tickets, drawAt, round: lot.round || 1, last: lot.last || null, open };
       setCard(open, { pot, people });
-      return done({ ok: true, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) });
+      return done({ ok: true, ...bought, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) });
     }
     // The daily jackpot (shared/jackpot.js), like the play function: tickets
     // are a held bet for the day's pot; one card a day.
@@ -3841,14 +3842,15 @@ export const demoStore = {
       setBank(me, casino.bankAfter(mine, me, -r.cost, casino.holdEntry(jackpotLib.ICON, jackpotLib.LABEL, r.cost, jackpotLib.holdId(day)), {}, now));
       const open = pot.open && (state.chat?.[pot.open.conv] || []).some((x) => x.id === pot.open.id) ? pot.open : null;
       const people = jackpotLib.peopleIn(r.pot);
+      const ticket = jackpotLib.ticketOf(r, me, cfgJ);
       if (!open) {
         const m = post({ day, bought: r.n, mine: r.pot.tickets[me], pot: r.pot.pot, drawAt: r.pot.drawAt, people });
         state.jackpot = { ...(state.jackpot || {}), [day]: { ...r.pot, open: { conv, id: m.id } } };
-        return done({ ok: true });
+        return done({ ok: true, ticket });
       }
       state.jackpot = { ...(state.jackpot || {}), [day]: { ...r.pot, open } };
       setCard(open, { pot: r.pot.pot, people });
-      return done({ ok: true, note: jackpotLib.boughtNote(r.n, r.pot.tickets[me], r.pot.pot, open.conv, conv) });
+      return done({ ok: true, ticket, note: jackpotLib.boughtNote(r.n, r.pot.tickets[me], r.pot.pot, open.conv, conv) });
     }
     if (isCasino) {
       const bet = casino.parseBet(words[0], balance);
@@ -5451,6 +5453,7 @@ export const demoStore = {
     return listen(() => cb([...((state.chat || {})[conv] || [])].sort((a, b) => a.at - b.at).slice(-count)));
   },
   async loadOlderMessages(conv, beforeAt, count) {
+    await demoLag();
     return [...((state.chat || {})[conv] || [])]
       .filter((m) => m.at < beforeAt)
       .sort((a, b) => a.at - b.at)
