@@ -603,7 +603,15 @@ export const firebaseStore = {
           return true;
         });
       } catch (e) {
-        // The connection went: save it the offline way below. A refusal is a refusal.
+        // Someone's save landed between this one's look and its save. The rules
+        // don't let a member take them off, so they refuse this one, and a
+        // refusal isn't tried again: look once more to say what happened.
+        if (e?.code === 'permission-denied') {
+          const now = (await getDocFromServer(ref).catch(() => null))?.data();
+          if (now?.assignees?.length && !now.assignees.includes(actor.name)) return false;
+          throw e;
+        }
+        // The connection went: save it the offline way below.
         if (!['unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted'].includes(e?.code)) throw e;
       }
     }
@@ -1551,6 +1559,25 @@ export const firebaseStore = {
   subscribeChannel(conv, count, cb, onError) {
     const q = query(convCol(conv), orderBy('at', 'desc'), limit(count));
     return onSnapshot(q, (snap) => cb(snap.docs.map(readDoc).reverse()), onError);
+  },
+
+  // A conversation's newest message, live: cb(message, or null for none).
+  // Nothing on this device doesn't mean there's none, so with no internet an
+  // empty answer waits for the server's (its own change, so metadata counts).
+  subscribeNewest(conv, cb, onError) {
+    const q = query(convCol(conv), orderBy('at', 'desc'), limit(1));
+    let told = false; // the latest answer was passed on
+    return onSnapshot(
+      q,
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (told && !snap.docChanges().length) return;
+        told = !(snap.empty && snap.metadata.fromCache);
+        if (!told) return;
+        cb(snap.empty ? null : readDoc(snap.docs[0]));
+      },
+      onError,
+    );
   },
 
   // Only what came after `since` (the newest `count` of it), oldest first: a

@@ -1564,7 +1564,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     const timer = setTimeout(flush, 1000);
     // A chat that can't be read counts as one with nothing in it.
     const failed = (key) => (first ? got(key, first[key] || null) : setLastMsgs((all) => (key in all ? all : { ...all, [key]: null })));
-    const stops = keys.map((key) => store.subscribeChannel(key, 1, (msgs) => got(key, msgs[0] || null), () => failed(key)));
+    const stops = keys.map((key) => store.subscribeNewest(key, (m) => got(key, m), () => failed(key)));
     return () => {
       clearTimeout(timer);
       stops.forEach((stop) => stop?.());

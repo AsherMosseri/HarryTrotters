@@ -47,6 +47,23 @@ try {
   ok(seen.length <= 3, 'the list settles in one go, not row by row', seen.length);
   ok(!(await p.evaluate(() => window.__empty)), 'no chat says “Nothing here yet” before its newest message is in');
   ok(!p.errors.length, 'no errors on the page', p.errors);
+
+  // With no internet the first time: this device has no messages, which
+  // doesn't make every chat a quiet one. Older fills in once it's back.
+  const q = await app.open('Ola Reed', { vp: 'phone' });
+  await q.go('today');
+  await q.context().setOffline(true);
+  await sleep(800);
+  await q.locator('.bottom-nav button:has-text("Chat")').click();
+  await sleep(3000);
+  const folds = () => q.locator('.c4-fold b').allInnerTexts();
+  const rows = () => q.locator('.c4-row .c4-name').count();
+  const offline = await rows();
+  eq([await folds(), offline >= CHANNELS.length - 2], [[], true], 'first open with no internet: every chat in the list, none under Older');
+  await q.context().setOffline(false);
+  await q.locator('.c4-fold').waitFor({ timeout: 40000 }).catch(() => {});
+  await sleep(3000);
+  eq([await folds(), await rows()], [['Older (1)'], offline - 1], '…and only the quiet one goes there once it’s back');
 } catch (e) {
   await p.screenshot({ path: process.env.SHOT || '/tmp/emu-chat-open.png' }).catch(() => {});
   ok(false, 'ran to the end', String(e).slice(-400));

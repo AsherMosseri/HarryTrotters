@@ -5482,6 +5482,9 @@ export const demoStore = {
   subscribeChannel(conv, count, cb) {
     return listen(() => cb([...((state.chat || {})[conv] || [])].sort((a, b) => a.at - b.at).slice(-count)));
   },
+  subscribeNewest(conv, cb) {
+    return demoStore.subscribeChannel(conv, 1, (msgs) => cb(msgs[0] || null));
+  },
   async loadOlderMessages(conv, beforeAt, count) {
     await demoLag();
     return [...((state.chat || {})[conv] || [])]

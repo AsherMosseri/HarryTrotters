@@ -55,6 +55,25 @@ try {
   eq(log, ['Kim Vale'], '…and the task’s history has only the one who took it');
   await db.doc('tasks/two').delete();
 
+  // The narrowest case: someone's save lands after this one looked and before
+  // it saves. The rules refuse a member then; team management tries again.
+  for (const [who, p] of [['a member', sam], ['team management', pat]]) {
+    const id = `held-${who.at(-1)}`;
+    await free(id);
+    await p.go('board');
+    await row(p, id).locator('.tk-take').waitFor();
+    let held = 0;
+    await p.context().route(/documents:commit/, async (r) => {
+      if (!held++) await db.doc(`tasks/${id}`).update({ assignees: ['Lee Moss'] });
+      await r.continue();
+    });
+    await row(p, id).locator('.tk-take').click();
+    await p.locator('.toast').first().waitFor({ timeout: 9000 }).catch(() => {});
+    eq([held > 0, await on(id), await toasts(p)], [true, ['Lee Moss'], ['Someone just took this one.']], `beaten between looking and saving, ${who}: told the same, nobody replaced`);
+    await p.context().unroute(/documents:commit/);
+    await db.doc(`tasks/${id}`).delete();
+  }
+
   // With no internet it waits, and adds them when it's back.
   await free('three');
   await pat.go('board');
