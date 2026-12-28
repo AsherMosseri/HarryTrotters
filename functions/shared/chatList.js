@@ -62,8 +62,10 @@ export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now =
     const pings = Math.max(0, Math.floor(num(u.pings)));
     // Like the badge (Workspace.jsx unreadTotal): a muted chat only counts what's for you.
     const badge = u.muted ? Math.max(0, Math.floor(num(u.mentions))) : count;
-    const known = num(conv.lastAt) > 0 || (!!last && Object.prototype.hasOwnProperty.call(last, conv.key));
-    rows.push({ key: conv.key, conv, count, pings, badge, known, muted: !!u.muted, at, last: msg, pref: prefOf(prefs, conv.key), order: num(conv.order ?? i), i });
+    // here: its newest message (or that there's none) is in. A DM also has its own time.
+    const here = !!last && Object.prototype.hasOwnProperty.call(last, conv.key);
+    const known = here || num(conv.lastAt) > 0;
+    rows.push({ key: conv.key, conv, count, pings, badge, here, known, muted: !!u.muted, at, last: msg, pref: prefOf(prefs, conv.key), order: num(conv.order ?? i), i });
   });
   // Unread that you'd want to see: muted conversations only for a mention.
   const loud = (r) => r.pings > 0 || (r.count > 0 && !r.muted);

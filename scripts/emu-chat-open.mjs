@@ -28,6 +28,7 @@ await p.evaluate(() => {
   const look = () => {
     const rows = [...document.querySelectorAll('.c4-row .c4-name')].map((x) => x.textContent);
     const older = [...document.querySelectorAll('.c4-fold b')].map((x) => x.textContent).find((t) => t.startsWith('Older')) || '';
+    if (document.querySelector('.c4-rows')?.innerText.includes('Nothing here yet')) window.__empty = true;
     const now = JSON.stringify([older, rows]);
     if ((rows.length || older) && window.__seen.at(-1) !== now) window.__seen.push(now);
     requestAnimationFrame(look);
@@ -44,6 +45,7 @@ try {
   eq(olders.filter((o) => o && o !== 'Older (1)'), [], 'Older never had more than the one chat that’s really quiet');
   eq(seen.at(-1)[0], 'Older (1)', '…and has that one in the end');
   ok(seen.length <= 3, 'the list settles in one go, not row by row', seen.length);
+  ok(!(await p.evaluate(() => window.__empty)), 'no chat says “Nothing here yet” before its newest message is in');
   ok(!p.errors.length, 'no errors on the page', p.errors);
 } catch (e) {
   await p.screenshot({ path: process.env.SHOT || '/tmp/emu-chat-open.png' }).catch(() => {});

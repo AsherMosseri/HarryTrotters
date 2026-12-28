@@ -87,7 +87,8 @@ function Row({ row, actor, current, draft, onOpen, onMenu }) {
               </>
             ) : null}
             {who && text ? <b>{who}: </b> : null}
-            {text || (conv.topic ? conv.topic : conv.kind === 'dm' ? 'No messages yet' : 'Nothing here yet')}
+            {/* Its newest message isn't here yet: an empty line, not "Nothing here yet". */}
+            {text || (!row.here ? '\u00a0' : conv.topic ? conv.topic : conv.kind === 'dm' ? 'No messages yet' : 'Nothing here yet')}
           </span>
           <span className="c4-badge" aria-hidden="true">
             {row.pings > 0 ? <span className="c4-at">@</span> : loud ? <span className="c4-dot" /> : row.muted ? <Icon name="bellOff" size={15} /> : null}
@@ -211,7 +212,7 @@ export default function ChatHome({
         )}
         {openTeam && (
           <div className="c4-sub">
-            {team.map((c) => rowOf({ key: c.key, conv: c, count: 0, pings: 0, muted: false, at: c.lastAt || 0, last: last[c.key] || null, pref: '' }))}
+            {team.map((c) => rowOf({ key: c.key, conv: c, count: 0, pings: 0, muted: false, here: c.key in last, at: c.lastAt || 0, last: last[c.key] || null, pref: '' }))}
           </div>
         )}
         {!list.main.length && !list.older.length && !list.hidden.length && <p className="muted small c4-empty">No chats yet.</p>}
