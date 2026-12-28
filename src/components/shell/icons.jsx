@@ -292,6 +292,8 @@ const PATHS = {
   chevronDown: <path d="m5 7.5 5 5 5-5" />,
   chevronUp: <path d="m5 12.5 5-5 5 5" />,
   // Opens somewhere else (a link to another site).
+  // A letter T (the electrical diagram's Text part).
+  text: <path d="M4.5 6.5v-2h11v2M10 4.5v11M7.5 15.5h5" />,
   external: <path d="M8.5 4.5h-4v11h11v-4M11.5 3.5h5v5M16.5 3.5l-7 7" />,
   // Resource link kinds.
   gif: (

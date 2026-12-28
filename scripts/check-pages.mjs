@@ -336,7 +336,8 @@ for (const vp of VPS) {
       await sleep(300);
     }
   }
-  // The electrical diagram's panel under the drawing (Versions, Port list): each opens at its top.
+  // The electrical diagram: it opens to look at, the port list is one tap
+  // away, and each panel over the drawing opens at its top.
   if (phone) {
     await open(page, phone, 'Resources');
     await sleep(800);
@@ -344,16 +345,27 @@ for (const vp of VPS) {
     if (await pic.count()) {
       await pic.click();
       await sleep(900);
-      // How to edit shows first: read to its end, then open Port list.
+      const menu = async (label) => {
+        await page.locator('.dg4-head .row-menu-btn').click();
+        await page.locator('.dg4-head [role="menuitem"]', { hasText: label }).click();
+        await sleep(400);
+      };
+      check(!(await page.locator('.dg4-tools').count()), `${vp} electrical diagram: opens to look at (no editing buttons until Edit)`);
+      await menu('How to edit');
       const down = await page.evaluate(() => {
         const s = document.querySelector('.dg-side');
+        s.style.maxHeight = '120px'; // so there's something to scroll
         s.scrollTop = s.scrollHeight;
         return Math.round(s.scrollTop);
       });
-      await page.locator('.dg-bar button', { hasText: /^Port list$/ }).click();
-      await sleep(400);
+      await menu('Wire colors');
       const top = await page.evaluate(() => Math.round(document.querySelector('.dg-side').scrollTop));
-      check(down > 0 && top === 0, `${vp} electrical diagram: Port list opens at its top (How to edit was ${down}px down, now ${top}px)`);
+      check(down > 0 && top === 0, `${vp} electrical diagram: a panel opens at its top (the last one was ${down}px down, now ${top}px)`);
+      await page.locator('.dg4-side-x').click();
+      await page.locator('.dg4-tabs button', { hasText: 'Port list' }).click();
+      await sleep(300);
+      const row = await page.locator('.dg4-hub button', { hasText: 'Motor 0' }).first().innerText().catch(() => '');
+      check(/Motor 0\s+Front Left Wheel/.test(row), `${vp} electrical diagram: the port list says Control Hub motor 0 is the Front Left Wheel (${row.replace(/\s+/g, ' ')})`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${vp}-${SCHEME}-diagram-ports.png` });
       await page.locator('.dg-close').click().catch(() => {});
       await sleep(400);
