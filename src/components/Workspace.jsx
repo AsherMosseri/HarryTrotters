@@ -4052,6 +4052,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The tour at the end: what's new for someone upgrading, the newest tour for someone new.
   const flowTour = offerSteps > 0 ? tourOffer : helpTourOf && stepsFor(helpTourOf).length ? helpTourOf : null;
   const due = flowDue({ flow, rec: flowRec, newHere: brandNew, upgrading, lookDue, push: pushStatus, locOn, locPerm, offer: !!flowTour });
+  // Controls say whether this person has 4.0: until they're in, What's new
+  // could be the wrong one, and it flashed up before 4.0's first step.
+  const switchesIn = controlsIn || loadWaitOver;
   const ready = flowReady({ flow, settingsIn: settingsIn || loadWaitOver, locOn, locPerm });
   const flowShown = useRef(new Set());
   const plan = flowPlan(due, flowShown.current);
@@ -4069,7 +4072,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const { gate, gated } = useGateQueue({
     reset: !!resetRequest,
     opened: !!labLog || (four && catchOpen),
-    welcome: brandNew && ready && (controlsIn || loadWaitOver),
+    welcome: brandNew && ready && switchesIn,
     hello: due.hello && !brandNew && ready,
     // Waits like step 1 does, or it flashed up first (and took the look as it was before yours was in).
     look: lookDue && ready,
@@ -4080,8 +4083,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     lablog: !!owedDay || (four && catchUpMust.length > 0),
     location: locAsk && locOn && !!myShiftId,
     // The coin season card waits until the first-open flow is over.
-    season: showSeasonCard && !tour && controls.isOn('coins') && !flow,
-    whatsnew: (whatsNew?.length > 0 || (due.tour && ready)) && !showLog && !tour,
+    season: showSeasonCard && !tour && controls.isOn('coins') && !flow && switchesIn,
+    whatsnew: (whatsNew?.length > 0 || due.tour) && ready && switchesIn && !showLog && !tour,
   });
   // Pick your look: how everything was when it opened ("Keep my current look"
   // puts it back, and it's what "Current" means). Kept on this device until
