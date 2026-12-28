@@ -36,7 +36,7 @@ export const GUESS = 0;
 export const STARTING = 1;
 export const CARRIED = 2;
 export const LOOK_PARTS = ['palette', 'season', 'theme'];
-const cleanPicks = (m) => Object.fromEntries(LOOK_PARTS.filter((p) => isMap(m?.[p]) && typeof m[p].v === 'string' && m[p].at >= 0).map((p) => [p, { v: m[p].v, at: m[p].at }]));
+const cleanPicks = (m) => Object.fromEntries(LOOK_PARTS.filter((p) => isMap(m?.[p]) && typeof m[p].v === 'string' && typeof m[p].at === 'number' && m[p].at >= 0).map((p) => [p, { v: m[p].v, at: m[p].at }]));
 
 // A look as its three parts of text, and one part back again. A custom theme
 // too long to save goes without its colors: a new device shows Team navy.

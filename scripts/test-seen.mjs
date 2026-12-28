@@ -26,6 +26,9 @@ eq(S.cleanSeen(null), {}, 'nothing saved');
 eq(S.cleanSeen('junk'), {}, 'a broken record is empty');
 eq(S.cleanSeen({ version: 7, flow: 'x', tips: [], coin: 'a', welcome: true }), {}, 'fields of the wrong kind are dropped');
 
+eq(S.cleanSeen({ look: { picks: { palette: { v: '"forest"', at: null }, season: { v: 'null', at: '999' }, theme: { v: '"dark"', at: { toString: 1 } } } } }), {}, 'a look with a time that isn’t a number is dropped');
+eq(S.mergeSeen({ look: { picks: { theme: { v: '"dark"', at: { toString: 1 } } } } }, { look: { picks: { theme: { v: '"light"', at: 5 } } } }).look.picks.theme.at, 5, '…and never stops a rename');
+
 // ---- what this device knows ----
 eq(S.deviceSeen({ version: null, welcomed: true, now: NOW }), {}, 'a shared iPad where someone else saw the welcome says nothing about you');
 eq(S.deviceSeen({ version: '3.12.0', welcomed: true, now: NOW }), { welcome: NOW, version: '3.12.0' }, 'you used 3.12 here: the welcome and the version');

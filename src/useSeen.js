@@ -50,13 +50,16 @@ export function useSeen({ store, person, preview = false, device, peopleIn, join
   useEffect(() => {
     waiting.current = patch;
   });
-  const failed = useRef(false);
+  // What was refused, so it isn't sent over and over. Only that: a rename in
+  // the same second refuses one save, and the next pick still has to get there.
+  const refused = useRef('');
   const save = useCallback(() => {
     const p = waiting.current;
-    if (!p || failed.current) return Promise.resolve();
+    const what = JSON.stringify([person, p]);
+    if (!p || refused.current === what) return Promise.resolve();
     waiting.current = null;
     return Promise.resolve(store.saveSeen(person, p)).catch((e) => {
-      failed.current = true; // refused: not over and over
+      refused.current = what;
       console.warn('seen', e);
     });
   }, [store, person]);
