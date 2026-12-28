@@ -15,9 +15,12 @@ const plain = (s) =>
     .trim();
 const wordsOf = (s) => plain(s).split(' ').filter(Boolean);
 
-// One letter wrong, missing, extra, or two swapped.
+// One letter wrong, missing, extra, or two swapped. A 4-letter word is only
+// ever two swapped ("taks"): with one letter changed, "slow" is "show" and
+// "math" is "match", which looks random.
 function near(a, b) {
   if (Math.abs(a.length - b.length) > 1 || a === b) return a === b;
+  if (a.length < 5 && (a.length !== b.length || [...a].sort().join() !== [...b].sort().join())) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
   let j = 0;
@@ -39,7 +42,8 @@ function match(typed, words, loose) {
 const useful = (s) => wordsOf(s).filter((w) => !SKIP.has(w));
 // What was typed that can say which topic.
 const usefulIn = (q) => {
-  const all = useful(q);
+  // Two words that mean one thing, and one that's really two.
+  const all = useful(plain(q).replace(/\b(log|sign)(ging|ing)? ?out\b/g, 'logout').replace(/\blablogs?\b/g, 'lab log'));
   const good = all.filter((w) => !WEAK.has(w));
   return good.length ? good : all;
 };

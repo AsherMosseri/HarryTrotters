@@ -169,7 +169,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
   const [q, setQ] = useState('');
   const [page, setPage] = useState(''); // a subject's id, 'tour', or '' for the list
   const { isOn, labLog } = controls;
-  const topics = useMemo(() => topicsFor({ pages, isOn, manager: isManager, loansOn, labLogOn: labLog !== 'off' }), [pages, isOn, isManager, loansOn, labLog]);
+  const topics = useMemo(() => topicsFor({ pages, isOn, manager: isManager, loansOn, labLogOn: labLog !== 'off', tour: !!tour }), [pages, isOn, isManager, loansOn, labLog, !!tour]);
   const found = useMemo(() => searchTopics(topics, q), [topics, q]);
   const typed = found.length || enoughTyped(q) ? q.trim() : '';
   const groups = GROUPS.map(([id, label, icon]) => ({ id, label, icon, list: topics.filter((t) => t.group === id) })).filter((g) => g.list.length);
@@ -191,6 +191,10 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
     scroll.current.scrollTop = page ? 0 : listTop.current;
     (page ? back.current : scroll.current.querySelector(`[data-page="${from.current}"]`))?.focus({ preventScroll: true });
   }, [page]);
+  // What a search finds starts at the top, even from far down the list.
+  useLayoutEffect(() => {
+    if (typed && scroll.current) scroll.current.scrollTop = 0;
+  }, [typed]);
 
   return (
     <Overlay>

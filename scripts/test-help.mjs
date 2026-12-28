@@ -114,7 +114,11 @@ eq(['c', ' c ', '🤖', '((', ''].map(enoughTyped), [false, false, false, false,
 eq(['zz', 'zzz', 'xp'].map(enoughTyped), [false, true, false], 'a letter or two is someone still typing: never "No help for…" yet');
 // Asher's recording: "he" gave headings and spoilers, "what" gave Kudos and Loans.
 for (const q of ['h', 'he', 'hel', 'help', 'what', 'wha', 'whe', 'how do i', 'the', 'not']) eq([searchTopics(mine, q).length, enoughTyped(q)], [0, false], `“${q}” says nothing yet: the list stays`);
-for (const [q, id] of [['dm', 'dm'], ['xp', 'pet-xp'], ['3d', 'robot'], ['coin', 'coins'], ['clok', 'shift-start']]) eq(top(q), id, `“${q}” still finds ${id} first`);
+for (const [q, id] of [['dm', 'dm'], ['xp', 'pet-xp'], ['3d', 'robot'], ['coin', 'coins'], ['clok', 'shift-start'], ['tour', 'tour'], ['log out', 'switch'], ['sign out', 'switch']]) eq(top(q), id, `“${q}” still finds ${id} first`);
+// A short word that's one letter off isn't a typo: these opened "Show your real pet" and "Match timer".
+for (const q of ['slow', 'lost', 'test', 'sick', 'size', 'math']) eq(searchTopics(mine, q).map((t) => t.id), [], `“${q}” doesn't find something random`);
+ok(top('lablog') === top('lab log') && top('lablog'), 'lablog is lab log');
+ok(searchTopics(mine, 'taks').length > 0, 'two letters swapped still finds something');
 ok(!searchTopics(mine, 'chat').some((t) => t.id === 'offline' || t.id === 'kudos'), 'a topic that only mentions the word stays out when others are about it');
 
 // ---------- the Help window itself ----------

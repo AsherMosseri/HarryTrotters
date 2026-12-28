@@ -77,6 +77,10 @@ const CASES = [
   { id: 'chess', view: 'arcade', open: ['[data-tour=game-chess]'], box: '.arc-sheet input[type=search]', list: '.arc-people-list', sheet: true },
   { id: 'share', view: 'arcade', open: ['[data-tour=game-typerace]', '.arc-sheet-foot button.primary', '.arc-share-top'], box: '.arc-sheet input[type=search]', list: '.arc-places', sheet: true },
   { id: 'help', view: 'today', open: ['.phone-top .me-btn', '.me-list button:text-is("Help")'], box: '.help-search input', list: '.help-scroll' },
+  // From far down the list, a search still starts at its best answer.
+  { id: 'help-scrolled', view: 'today', open: ['.phone-top .me-btn', '.me-list button:text-is("Help")'], scroll: '.help-scroll', box: '.help-search input', type: 'coins', first: '.help-topic', list: '.help-scroll' },
+  { id: 'categories', view: 'wishlist', open: ['button[aria-label="More for the wishlist"]', '[role=menuitem]:has-text("Categories"), button:text-is("Categories")', '.dialog.wc4 button[aria-expanded]'], box: '.dialog.wc4 input[id$="-name"]' },
+  { id: 'part', view: 'parts', open: ['button:has-text("Add part")'], box: '.dialog.d4 input' },
   { id: 'battery', view: 'runs', open: [btn('Add a battery')], box: '.bat-form input.input' },
   { id: 'guess', view: 'runs', open: [], box: '.guess-form input', page: true },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },
@@ -152,6 +156,7 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
     await ctx.close();
     continue;
   }
+  if (c.scroll) await page.locator(c.scroll).evaluate((l) => (l.scrollTop = 9999));
   await box.scrollIntoViewIfNeeded();
   // The keyboard comes up as the box takes focus; iOS pans up (--pan) by
   // what it takes to show the box above the keyboard.
@@ -161,8 +166,9 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
   await box.focus();
   await page.evaluate(([kb, top, follow]) => window.__kb.open(kb, top, follow), [KB, pan, FOLLOW]);
   await sleep(1800);
+  if (c.type) await box.pressSequentially(c.type, { delay: 40 });
   const m = await page.evaluate(
-    ([sel, last, listSel, kb, top, sheet]) => {
+    ([sel, last, listSel, kb, top, sheet, firstSel]) => {
       const all = document.querySelectorAll(sel);
       const el = last ? all[all.length - 1] : all[0];
       const H = window.innerHeight;
@@ -210,7 +216,23 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
       // shortened by the keyboard, over what you're reading: hidden while typing.
       const sc = document.querySelector('.app-scroll');
       const frost = sc && /url\(/.test(getComputedStyle(sc).backgroundImage);
+      // What's behind the keyboard (its rounded corners and slide show it): the
+      // pop-up's own color, or a dark dim. Never a light block under a dark sheet.
+      const back = [...document.querySelectorAll('.panel-backdrop')].pop();
+      const light = (css) => {
+        const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        c.fillStyle = css;
+        c.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = c.getImageData(0, 0, 1, 1).data;
+        return a < 8 ? null : (0.3 * r + 0.6 * g + 0.1 * b) / 255;
+      };
+      const behind = back && getComputedStyle(back).boxShadow.replace(/ 0px 0px 0px [\d.e+]+px.*$/, '');
+      const dlg = back?.firstElementChild && getComputedStyle(back.firstElementChild).backgroundColor;
+      const f = firstSel && document.querySelector(firstSel)?.getBoundingClientRect();
+      const fl = firstSel && document.querySelector(listSel)?.getBoundingClientRect();
       return {
+        first: f ? Math.round(f.top - fl.top) : null,
+        glare: behind && dlg && light(dlg) !== null && light(dlg) < 0.4 && light(behind) > 0.6 ? `${behind} behind a ${dlg} pop-up` : '',
         frost,
         under,
         focused: document.activeElement === el,
@@ -225,7 +247,7 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
         listRoom,
       };
     },
-    [c.box, !!c.last, c.list || '', KB, pan, !!c.sheet],
+    [c.box, !!c.last, c.list || '', KB, pan, !!c.sheet, c.first || ''],
   );
   const tag = `${c.id}${FOLLOW ? ' (panned, fixed follows)' : PAN ? ' (panned)' : ''}`;
   check(m.kbOpen && m.focused, `${tag}: the keyboard counts as up and the box has focus`);
@@ -235,6 +257,8 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
   check(!m.frost, `${tag}: no winter frost on the page while typing`);
   check(m.under <= 1, `${tag}: nothing shows under a pinned button row (${m.under}px strip below it)`);
   check(!m.above, `${tag}: no gap at the top${m.above ? ` (${m.above})` : ''}`);
+  check(!m.glare, `${tag}: no light block behind the keyboard${m.glare ? ` (${m.glare})` : ''}`);
+  if (c.first) check(m.first !== null && m.first >= 0 && m.first < 60, `${tag}: the best answer is at the top (${m.first}px from it)`);
   if (c.list) check(m.listRoom >= 120, `${tag}: room to see the results under the box (${m.listRoom}px)`);
   if (SHOTS) {
     // Paint where the keyboard is, and what iOS panned off the top.

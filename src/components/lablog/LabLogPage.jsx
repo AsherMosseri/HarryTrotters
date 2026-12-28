@@ -183,14 +183,10 @@ function Reactions({ entry, me, onReact, busy, showNames = false, off = false })
   useEffect(() => {
     if (!picking) return;
     const away = (e) => !box.current?.contains(e.target) && setPicking(false);
-    const esc = (e) => e.key === 'Escape' && setPicking(false);
     document.addEventListener('pointerdown', away);
-    window.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      window.removeEventListener('keydown', esc);
-    };
+    return () => document.removeEventListener('pointerdown', away);
   }, [picking]);
+  useEscape(() => setPicking(false), picking); // only the picker, not the log it's in
   if (off) return null;
   const rows = reactionsOf(entry, me);
   const left = rows.filter((r) => r.count);

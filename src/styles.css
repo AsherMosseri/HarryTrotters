@@ -3262,9 +3262,14 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
 /* Phone: full-screen pop-ups reach right down to the keyboard, with no strip of page
    between them. The top keeps its status-bar room. */
 @media (max-width: 760px) {
-  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; box-shadow: 0 0 0 100vmax var(--page-end, var(--surface)); }
-  /* …and their own color goes on behind it: the dim showed as a gray block around the keyboard's corners and while it slid. */
+  html .panel-backdrop.center.arc-backdrop { --kb-behind: var(--arc-surface, #1c1736); }
+  html .panel-backdrop.center:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.delete-msgs, .ll-quick, .ll-payoff))) { --kb-behind: rgb(10 12 20 / 40%); }
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
+  /* …and their own color goes on behind it: the dim showed as a gray block around the keyboard's corners and while it slid.
+     A sheet over a page that's still showing sets --kb-behind: its own color, or the dim that's already there. */
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { max-height: none; height: 100%; padding-bottom: 12px; }
+  /* These have their own pinned button row, flush on the keyboard: no form showing under it. */
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.d4 { padding-bottom: 0; }
 }
 html.kb-open .bottom-nav,
 html.kb-open .fab,
