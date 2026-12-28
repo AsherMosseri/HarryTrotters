@@ -14,6 +14,8 @@ export const reveals = createReveals({
   later: (fn, ms) => setTimeout(fn, ms + 15),
 });
 const none = () => () => {};
+// Drawn without a browser (scripts/test-arcade-cards.mjs): nothing moves, so nothing waits.
+const noWait = () => false;
 
 // true while this card's result is held back.
 export function useHeld(m, mine = false) {
@@ -21,6 +23,7 @@ export function useHeld(m, mine = false) {
   const held = useSyncExternalStore(
     useCallback((fn) => (id ? reveals.watch(id, fn) : none()), [id]),
     () => reveals.look(m),
+    noWait,
   );
   useEffect(() => {
     if (held) reveals.began(id, mine);
@@ -37,7 +40,7 @@ export function useRevealTick() {
 // ones from before it (the total and the history both). Only for showing:
 // the server checks every bet against the real ones.
 export function useShownWallet(wallet) {
-  const held = useSyncExternalStore(reveals.subscribe, reveals.coinsHeld);
+  const held = useSyncExternalStore(reveals.subscribe, reveals.coinsHeld, noWait);
   const shown = useRef(wallet);
   if (!held) shown.current = wallet;
   return shown.current;
