@@ -1966,6 +1966,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         // true once saved, false (after the toast) if it wasn't (the circle puts its row back).
         return ok(store.updateTask(task.id, patch, actor, task));
       },
+      // Take a task nobody has (Mine). false: someone else has it; null: it couldn't be saved.
+      take: async (task) => {
+        touchTask.current(task.id);
+        try {
+          if (await store.takeTask(task.id, actor, task)) return true;
+          setToast({ text: 'Someone just took this one.' });
+          return false;
+        } catch (e) {
+          fail(e);
+          return null;
+        }
+      },
       // One change to a task's checklist or links, on the newest copy (shared/taskLists.js).
       updateList: (task, field, op) => {
         touchTask.current(task.id);
@@ -2658,14 +2670,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // Quick add: { title, assignees, dueDate, subteam } → saved as To Do.
       add: (data) => api.create({ status: 'todo', priority: 'medium', ...data }, { quiet: true }).then((id) => !!id),
       more: (data) => setNewTask({ status: 'todo', ...data }),
-      // Mine's "Open team tasks": put yourself on one nobody has, the same
-      // change as picking yourself in the task. If someone just took it, it's
-      // already theirs and nothing is saved.
-      take: async (t) => {
-        const now = tasksRef.current?.find((x) => x.id === t.id);
-        if (!now || now.deletedAt || now.assignees?.length) return false;
-        return api.update(now, { assignees: [actor.name] });
-      },
+      // Mine's "Open team tasks": put yourself on one nobody has. If someone
+      // got there first it's theirs: the row says who as soon as it's in.
+      take: (t) => api.take(t),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [actor.name, today, compDay, allRenames, circle.recent, phone, api],

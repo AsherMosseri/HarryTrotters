@@ -585,6 +585,35 @@ export const firebaseStore = {
     return firebaseStore.updateTask(id, { [field]: next }, actor, local);
   },
 
+  // Take it: you on a task nobody has. true once it's yours, false if someone
+  // got there first (or it's gone): checked on the server's copy in the same
+  // transaction, so it never replaces them, whoever you are. With no internet
+  // it waits and adds you beside whoever's on it by then.
+  async takeTask(id, actor, local) {
+    const ref = doc(tasksCol, id);
+    const mine = { assignees: [actor.name] };
+    const log = (prev) => describeChanges(prev, mine).map((c) => ({ ...c, ...actorFields(actor), at: serverTimestamp() }));
+    if (isOnline()) {
+      try {
+        return await runTransaction(db, async (tx) => {
+          const now = (await tx.get(ref)).data();
+          if (!now || now.deletedAt || now.assignees?.length) return false;
+          tx.update(ref, { ...mine, updatedAt: serverTimestamp(), updatedBy: actor.name });
+          for (const c of log(now)) tx.set(doc(collection(ref, 'activity')), c);
+          return true;
+        });
+      } catch (e) {
+        // The connection went: save it the offline way below. A refusal is a refusal.
+        if (!['unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted'].includes(e?.code)) throw e;
+      }
+    }
+    const batch = writeBatch(db);
+    batch.update(ref, { assignees: arrayUnion(actor.name), updatedAt: serverTimestamp(), updatedBy: actor.name });
+    for (const c of log(local)) batch.set(doc(collection(ref, 'activity')), c);
+    await batch.commit();
+    return true;
+  },
+
   // "Deleting" moves a task to Recently deleted; it can be restored for 30 days.
   async trashTask(id, actor, restore = false) {
     const ref = doc(tasksCol, id);

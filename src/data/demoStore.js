@@ -2735,6 +2735,14 @@ export const demoStore = {
     if (patch.status === 'done' && prev?.status !== 'done') demoTaskDone(state.tasks.find((t) => t.id === id), actor.name);
   },
 
+  // Take it: only a task nobody has (like the real app's transaction).
+  async takeTask(id, actor) {
+    const now = state.tasks.find((t) => t.id === id);
+    if (!now || now.deletedAt || now.assignees?.length) return false;
+    await this.updateTask(id, { assignees: [actor.name] }, actor, now);
+    return true;
+  },
+
   // One change to a checklist or the links, on the newest copy (like the real
   // app's transaction).
   async updateTaskList(id, field, op, actor) {

@@ -76,6 +76,10 @@ export async function realApp() {
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));
+    // The season's look card can come up any time after the page: keep the look.
+    await page.addLocatorHandler(page.locator('.lp-gate'), async (gate) => {
+      await gate.locator('button').filter({ hasText: /^(Keep |Done|Next|Got it|Not now)/ }).last().click();
+    });
     await page.goto(url());
     await page.waitForFunction(() => window.__uid, null, { timeout: 60000 });
     const uid = await page.evaluate(() => window.__uid);

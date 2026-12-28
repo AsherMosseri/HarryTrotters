@@ -401,16 +401,21 @@ function GrabRow({ task, onOpen }) {
   const kit = useTaskKit();
   const people = usePeople();
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false); // someone else just took it, and who isn't here yet
   const who = task.assignees || [];
+  // Who took it is in: the row follows the task again (free later: Take it is back).
+  useEffect(() => {
+    if (who.length) setGone(false);
+  }, [who.length]);
   const due = dueInfo(task.dueDate, task.status);
   return (
     <li className="tk-row" data-flip={task.id}>
       <div className="tk-face tk-grab">
         <button type="button" className="tk-main" onClick={() => onOpen(task.id)}>
           <span className="tk-title">{task.title || 'Untitled'}</span>
-          <span className="tk-sub">{[due?.label, who.length ? who.map((n) => people?.labelOf?.(n) || n).join(', ') : 'No one has it', task.subteam].filter(Boolean).join(' · ')}</span>
+          <span className="tk-sub">{[due?.label, who.length ? who.map((n) => people?.labelOf?.(n) || n).join(', ') : gone ? 'Just taken' : 'No one has it', task.subteam].filter(Boolean).join(' · ')}</span>
         </button>
-        {!who.length && (
+        {!who.length && !gone && (
           <button
             type="button"
             className="btn tk-take"
@@ -418,7 +423,7 @@ function GrabRow({ task, onOpen }) {
             onClick={async () => {
               setBusy(true);
               try {
-                await kit.take(task);
+                if ((await kit.take(task)) === false) setGone(true);
               } finally {
                 setBusy(false);
               }
