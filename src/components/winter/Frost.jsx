@@ -63,8 +63,8 @@ function boxesNear(app, corner, w, h, vw, vh) {
     if (size && el.matches(DRAWN)) return add(b);
     // A card, a chip, a filled button: something with a color or an edge of its own that
     // doesn't start at the screen's edge. (What does, or fills the rest of the screen, is the
-    // app's frame: the header, the bars, the page.)
-    if (size && b.x0 > 1 && b.y0 > 1) {
+    // app's frame: the header, the bars, the page. A long card on the page runs past the top or bottom.)
+    if (size && b.x0 > 1 && (sweep.on || b.y0 > 1)) {
       const filled = !/^(transparent|rgba\(.*, 0\)|color\(.*\/ 0\))$/.test(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderTopWidth) > 0 || s.boxShadow !== 'none';
       if (filled && !(b.x1 > vw - 2 && b.y1 > vh - 2)) return add(b);
     }
