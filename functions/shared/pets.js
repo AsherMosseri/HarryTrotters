@@ -18,7 +18,7 @@
 
 import { nextMidnight, teamDay, teamMidnight } from './coins.js';
 import { addDay, shiftDays, streaksOf } from './streaks.js';
-import { canBreak, isSchoolDay, isTeamDay } from './school.js';
+import { canBreak, isSchoolDay, isTeamDay, wasExamDay } from './school.js';
 import { sameName } from './team.js';
 
 // food: what it likes best (on its card and in "Pet items"; any item still
@@ -259,25 +259,29 @@ export function moodLine(name, st) {
 // Goals are for 5 school days; with fewer to look back on (the start of the
 // school year) they shrink to match. "School days" here are team days
 // (shared/school.js isTeamDay): a school day team management marked off is
-// a day off, and a meet day is a school day.
+// a day off, and a meet day is a school day. Exam weeks are like breaks, and
+// here that goes for Dec 14-18 2026 as well: everything else keeps counting
+// that one, but the robot is only a picture (it pays, costs and saves
+// nothing), and it sat near empty all winter break over an exam week.
 export const MASCOT_GOALS = { hours: 25, tasks: 6, logs: 10, streaks: 4 };
 export const MASCOT_SCHOOL_DAYS = 5;
 const BREAK_DAYS = 5;
 const WEIGHTS = { hours: 0.35, tasks: 0.25, logs: 0.2, streaks: 0.2 };
 const toMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : 0);
+const robotDay = (day) => isTeamDay(day) && !wasExamDay(day);
 // Whether today is part of a run of BREAK_DAYS or more days without school.
 // A weekend or a long weekend isn't a break.
 export function onSchoolBreak(today) {
-  if (isTeamDay(today)) return false;
+  if (robotDay(today)) return false;
   let run = 1;
-  for (let d = addDay(today, -1); run < BREAK_DAYS && !isTeamDay(d); d = addDay(d, -1)) run++;
-  for (let d = addDay(today, 1); run < BREAK_DAYS && !isTeamDay(d); d = addDay(d, 1)) run++;
+  for (let d = addDay(today, -1); run < BREAK_DAYS && !robotDay(d); d = addDay(d, -1)) run++;
+  for (let d = addDay(today, 1); run < BREAK_DAYS && !robotDay(d); d = addDay(d, 1)) run++;
   return run >= BREAK_DAYS;
 }
 // The last n school days before today, newest first (a year back at most).
 function schoolDaysBefore(today, n) {
   const out = [];
-  for (let d = addDay(today, -1), i = 0; out.length < n && i < 370; d = addDay(d, -1), i++) if (isTeamDay(d)) out.push(d);
+  for (let d = addDay(today, -1), i = 0; out.length < n && i < 370; d = addDay(d, -1), i++) if (robotDay(d)) out.push(d);
   return out;
 }
 // Lab hours in [from, to): each person's shifts merged (overlaps once).
@@ -307,7 +311,7 @@ function teamHours(shifts, from, to) {
 }
 export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], now = Date.now() } = {}) {
   const today = teamDay(now);
-  const school = isTeamDay(today);
+  const school = robotDay(today);
   const back = schoolDaysBefore(today, MASCOT_SCHOOL_DAYS);
   const onBreak = onSchoolBreak(today);
   // How a stretch of time went. days: the school days in it (goals scale to
@@ -368,7 +372,7 @@ export function mascotState({ shifts = [], tasks = [], logs = [], roster = [], n
         .sort((a, b) => (1 - b.pct) * WEIGHTS[b.key] - (1 - a.pct) * WEIGHTS[a.key])
         .slice(0, 3)
         .map(tip);
-  return { energy, mood, parts, tips, onBreak, schoolDays: best.days };
+  return { energy, mood, parts, tips, onBreak, exams: onBreak && wasExamDay(today), schoolDays: best.days };
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@ import { BANK_NAMES, publicView } from './banks/index.js';
 import { awardCoins } from './award.js';
 import { AWARD_CAPS, teamDay } from './shared/coins.js';
 import { isSchoolDay } from './shared/school.js';
+import { questionPrev, questionStreak } from './shared/streaks.js';
 import { timelineItems, timelineQuestion, whoItems, whoQuestion } from './shared/teamQuiz.js';
 import { AUTO_TIERS, simulate } from './shared/autoPath.js';
 import { memberOk } from './shared/team.js';
@@ -418,11 +419,7 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
       const days = meta.days || {};
       if (days[day]) return { skipped: 'already posted', day };
       const q = B.dailyQuestion(day, meta.history || []);
-      const prev =
-        Object.keys(days)
-          .filter((d) => d < day)
-          .sort()
-          .pop() || '';
+      const prev = questionPrev(days, day);
       const view = publicView(q);
       tx.set(metaRef, { history: [...(meta.history || []), q.id].slice(-800), days: { ...days, [day]: q.id }, last: day });
       tx.set(dailyMsgRef(day), {
@@ -485,9 +482,9 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
         firstCorrect.push(w.me);
         rank = firstCorrect.length;
       }
-      // The streak: answering on each school day the question went out.
+      // The streak: answering on each school day the question went out (exam weeks can't end it).
       const d = { ...(state.daily || {}) };
-      d.streak = d.lastDay === cmd.prev && cmd.prev ? (d.streak || 0) + 1 : 1;
+      d.streak = questionStreak(d, cmd.prev);
       d.best = Math.max(d.best || 0, d.streak);
       d.lastDay = day;
       d.answered = (d.answered || 0) + 1;

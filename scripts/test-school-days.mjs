@@ -147,7 +147,7 @@ const reset = () => setTeamDays(null);
   eq(lastTeamDay('2026-12-18'), '2026-12-18', 'last team day on a team day is today');
   eq(nextTeamDay('2026-12-18'), '2027-01-04', 'next team day after the break');
   eq(nextTeamDay('2027-06-04'), '2027-08-25', 'summer to the first school day of 2027-28');
-  eq(lastTeamDay('2027-08-24'), '2027-06-04', 'last team day across summer');
+  eq(lastTeamDay('2027-08-24'), '2027-05-28', 'last team day across summer (the last week is exams, test-exam-weeks.mjs)');
   eq(nextTeamDay('2028-06-02'), '2028-06-05', 'after the 2028 last day plain weekdays count (until 2028-29 is added)');
 }
 
@@ -413,7 +413,7 @@ const N = 30 * 60000;
   eq(dueReminderDays('2026-12-11'), ['2026-12-12', '2026-12-13', '2026-12-14'], 'Friday: the weekend and Monday');
   eq(dueReminderDays('2026-12-18').at(-1), '2027-01-04', 'last day before the break: up to the first day back');
   eq(dueReminderDays('2026-12-18').length, 17, 'every day of the break');
-  eq(dueReminderDays('2027-06-04').length, 21, 'before summer: three weeks at most');
+  eq(dueReminderDays('2027-05-28').length, 21, 'before summer: three weeks at most');
   // The Monday plan.
   eq(planDue('2026-12-23', { manager: true }), false, 'no Monday plan on the Wednesday of winter break');
   eq(planDue('2026-12-21', { manager: true }), false, 'nor its Monday');

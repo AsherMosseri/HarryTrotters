@@ -46,10 +46,10 @@ const state = (now, extra = {}) =>
 const sig = (m) => m.parts.map((p) => `${p.key}:${p.have}/${p.goal}`).join(' ');
 
 // ---- a normal weekend ----
-const fri = state(at('2026-12-11', 20));
-const sat = state(at('2026-12-12', 12));
-const sun = state(at('2026-12-13', 22));
-const monAm = state(at('2026-12-14', 7));
+const fri = state(at('2026-12-04', 20));
+const sat = state(at('2026-12-05', 12));
+const sun = state(at('2026-12-06', 22));
+const monAm = state(at('2026-12-07', 7));
 eq(sat.energy, sun.energy, 'Sunday night has the same energy as Saturday');
 eq(sat.energy, monAm.energy, 'Monday morning has the same energy as Saturday');
 eq(sig(sat), sig(monAm), 'the same numbers from Saturday to Monday morning');
@@ -64,11 +64,11 @@ eq(sat.parts.find((p) => p.key === 'logs').have, 15, 'logs over the last 5 schoo
 eq(sat.parts.find((p) => p.key === 'streaks').have, 4, 'Ada, Ben, Cy (daily) and Dot (weekly) on a streak');
 ok(sat.tips.length > 0, 'tips on a weekend when something is short');
 // A school-day morning, before anyone is at the lab, keeps last night's charge.
-eq(state(at('2026-12-15', 7)).energy, state(at('2026-12-14', 22)).energy, 'Tuesday morning keeps Monday night’s charge');
+eq(state(at('2026-12-08', 7)).energy, state(at('2026-12-07', 22)).energy, 'Tuesday morning keeps Monday night’s charge');
 
 // Weekend work still helps.
-const extra = [...shifts, { person: 'Eli Park', start: at('2026-12-12', 10), end: at('2026-12-12', 12) }];
-const satWorked = state(at('2026-12-12', 14), { shifts: extra });
+const extra = [...shifts, { person: 'Eli Park', start: at('2026-12-05', 10), end: at('2026-12-05', 12) }];
+const satWorked = state(at('2026-12-05', 14), { shifts: extra });
 eq(satWorked.parts.find((p) => p.key === 'hours').have, 25.5, 'a Saturday shift counts');
 ok(satWorked.energy > sat.energy, 'and lifts the energy');
 
@@ -84,7 +84,8 @@ for (const d of ['2026-12-19', '2026-12-23', '2026-12-28', '2027-01-01', '2027-0
 eq(state(at('2027-01-01', 12)).parts.find((p) => p.key === 'streaks').have, 4, 'streaks as of the last school day over the break');
 ok(lastDay.energy >= 70, 'a good last week before the break is a happy robot');
 eq(state(at('2027-01-01', 12)).mood, lastDay.mood, 'the same mood all break');
-// Back at school: the robot looks at the 5 school days before (Dec 14 to 18).
+// Back at school: the robot looks at the 5 school days before (Dec 7 to 11: the week
+// after was exams, which don't count here; test-exam-weeks.mjs).
 const back = state(at('2027-01-04', 7));
 eq(back.onBreak, false, 'January 4 is a school day');
 eq(back.energy, lastDay.energy, 'the first morning back has the charge from before the break');
@@ -95,8 +96,8 @@ eq(onSchoolBreak('2026-09-07'), false, 'Labor Day weekend is not a break');
 eq(onSchoolBreak('2027-01-18'), false, 'the MLK long weekend (Fri to Mon) is not a break');
 eq(onSchoolBreak('2027-03-25'), true, 'spring break');
 eq(onSchoolBreak('2027-07-01'), true, 'summer');
-eq(onSchoolBreak('2026-12-16'), false, 'a school day is not a break');
-eq(onSchoolBreak('2026-12-12'), false, 'a plain Saturday is not a break');
+eq(onSchoolBreak('2026-12-09'), false, 'a school day is not a break');
+eq(onSchoolBreak('2026-12-05'), false, 'a plain Saturday is not a break');
 
 // ---- the start of the school year: fewer school days, smaller goals ----
 const day2 = mascotState({ now: at('2026-08-27', 12) - 4 * H });

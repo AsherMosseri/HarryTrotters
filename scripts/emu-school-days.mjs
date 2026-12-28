@@ -12,6 +12,8 @@
 // - due-day reminders (functions/dueSoon.js): none on a weekend or in the
 //   break; the last school day before the break covers everything due
 //   through the first day back
+// - an exam week (Jun 2027): a run goes on across it and pays each milestone
+//   once, no recap when nothing happened, no due reminders
 // - lab log nudges (functions/labLogTools.js): a shift from before the break
 //   can still be nudged on the first day back, and a nudge on a day off has
 //   no buzz (quiet)
@@ -203,6 +205,37 @@ const setTeam = async (teamDays) => {
   eq(r.state?.status, 'posted', 'a break week with a meet day is a team week: the recap posts');
   await setTeam(null);
   await clearCollection('shifts');
+}
+
+// ---------- an exam week (Jun 1-4 2027, shared/school.js EXAM_WEEKS) ----------
+// Uma comes on two days of the weeks of May 10 and 17, every day of the week
+// of May 24, not at all in exam week, and again on the first day of school in
+// August: one run, so each milestone pays once, keyed by where it started.
+{
+  await setTeam(null);
+  const UMA = 'Uma Frost';
+  const life = lifeFunctions({ db, renamer });
+  const end = async (d) => {
+    const s = { person: UMA, start: at(d, 16), end: at(d, 18) };
+    await db.collection('shifts').doc(`uma-${d}`).set(s);
+    lifeClock.now = () => at(d, 18.5);
+    await life.onShiftEnded.run({ data: { before: { data: () => ({ ...s, end: null }) }, after: { data: () => s } } });
+  };
+  const umaKeys = async () => (await db.collection('awardKeys').get()).docs.map((d) => d.id).filter((id) => id.startsWith('streak-') && id.includes('uma-frost')).sort();
+  for (const d of ['2027-05-11', '2027-05-13', '2027-05-18', '2027-05-20', '2027-05-24', '2027-05-25', '2027-05-26', '2027-05-27', '2027-05-28']) await end(d);
+  eq(await umaKeys(), ['streak-daily-5-uma-frost-2027-05-24'], 'before the exam week: the 5-day milestone');
+  await end('2027-08-25');
+  eq(await umaKeys(), ['streak-daily-5-uma-frost-2027-05-24', 'streak-weekly-4-uma-frost-2027-05-10'], 'first day back: the weekly run went on across the exam week (4 weeks), and the 5-day one isn’t paid again');
+  const paid = (await db.collection('coins').where('person', '==', UMA).where('source', '==', 'streak').get()).docs.map((d) => d.get('amount')).sort();
+  eq(paid, [3, 3], 'paid once each (the table unchanged)');
+  await clearCollection('shifts');
+  lifeClock.now = () => at('2027-06-06', 18);
+  await life.weeklyRecap.run({});
+  eq((await db.doc('recaps/2027-05-31').get()).exists, false, 'nothing happened in the exam week: no recap');
+  await db.collection('tasks').doc('Exam task').set({ title: 'Exam task', status: 'todo', assignees: [SAM], dueDate: '2027-06-03' });
+  eq((await dueSoonNotes({ db, rename, now: at('2027-06-02', 7.5) })).length, 0, 'no due reminders in it');
+  eq((await dueSoonNotes({ db, rename, now: at('2027-05-28', 7.5) })).length, 1, 'the Friday before mentions what’s due in it');
+  await clearCollection('tasks');
 }
 
 // ---------- due-day reminders ----------

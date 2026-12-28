@@ -249,7 +249,7 @@ function RecapDialog({ api, onClose }) {
               : status === 'skipped'
                 ? `Skipped this week${data.state.by ? ` by ${firstName(data.state.by)}` : ''}. Nothing posts on Sunday.`
                 : data?.quiet
-                  ? 'No school this week and nothing happened, so nothing posts on Sunday. You can still post it.'
+                  ? 'A break or exam week, and nothing happened, so nothing posts on Sunday. You can still post it.'
                   : 'Trotbot posts this in #general on Sunday at 6 PM. It updates until then.'}
           </p>
           <div className="recap-preview">
