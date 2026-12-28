@@ -202,10 +202,12 @@ await step('wishlist', kim, async () => {
   await ola.locator('.empty-card').waitFor();
   eq(await ola.locator('main.wishlist button').count(), 1, 'an empty wishlist: the card and its one button');
   await click(ola, 'button:has-text("Add a wish")');
-  await ola.locator('.wish-dialog input[type=url]').fill('https://www.gobilda.com/mecanum-wheel-set/');
+  // As people type it: no https://.
+  await ola.locator('.wish-dialog input[inputmode=url]').fill('www.gobilda.com/mecanum-wheel-set/');
   await click(ola, '.wish-dialog button:has-text("Add wish")');
   const w = await until(async () => (await all('wishes'))[0]);
   eq([w?.name, w?.url, w?.category, w?.price, w?.by, w?.status], ['Mecanum wheel set', 'https://www.gobilda.com/mecanum-wheel-set/', 'other', null, 'Ola Reed', 'wished'], 'a wish from a link alone: named, no category picked goes to Other');
+  eq(await ola.locator('.wish-card a[href]').first().getAttribute('href'), 'https://www.gobilda.com/mecanum-wheel-set/', 'its link on the card opens the store');
   await db.doc(`wishes/${w.id}`).update({ category: 'tools' });
   await kim.go('wishlist');
   await kim.locator('.wish4-top .row-menu-btn').click();
@@ -230,6 +232,82 @@ await step('wishlist', kim, async () => {
   eq([(await get(`wishes/${w.id}`)).category, (await get(`wishes/${w.id}`)).name], ['other', 'Mecanum wheel set'], 'the deleted category’s wish is in Other');
 });
 
+// Two people with the category editor open at once.
+const lee = await app.open('Lee Hart', { manager: true });
+const saved = async () => (await get('settings/wishlist')).categories.map((c) => c.name);
+const openCats = async (p) => {
+  await p.locator('.wish4-top .row-menu-btn').click();
+  await p.getByRole('menuitem', { name: 'Categories' }).click();
+  await p.locator('.wc4').waitFor();
+};
+const rename = async (p, from, to) => {
+  await p.locator('.wc4-main', { hasText: from }).click();
+  await p.locator('.wc4-edit input').fill(to);
+};
+const save = (p) => click(p, '.wc4 .d4-go');
+const closed = (p) => p.locator('.wc4').waitFor({ state: 'detached' });
+await step('categories', kim, async () => {
+  await lee.go('wishlist');
+  await kim.go('wishlist');
+  await openCats(kim);
+  await openCats(lee);
+  await lee.locator('.wc4-add').click();
+  await lee.locator('.wc4-edit input').fill('Field parts');
+  await save(lee);
+  await closed(lee);
+  const field = (await until(async () => (await get('settings/wishlist')).categories.find((c) => c.name === 'Field parts')))?.id;
+  const [w] = await all('wishes');
+  await db.doc(`wishes/${w.id}`).update({ category: field });
+  await kim.locator('.wish-group', { hasText: 'Field parts' }).waitFor();
+  const was = await saved();
+  await rename(kim, 'Intake', 'Pickup');
+  await save(kim);
+  await closed(kim);
+  eq(await saved(), was.map((n) => (n === 'Intake' ? 'Pickup' : n)), 'a category someone added while the editor was open stays, with the rename');
+  eq((await get(`wishes/${w.id}`)).category, field, 'and so does the wish in it');
+
+  // They delete one and rename another; I move one.
+  await openCats(kim);
+  await openCats(lee);
+  await lee.locator('.wc4-main', { hasText: 'Spares' }).click();
+  await click(lee, '.wc4-delete');
+  await lee.locator('.dialog').last().getByRole('button', { name: 'Delete' }).click();
+  await sleep(400);
+  await rename(lee, 'Software', 'Apps');
+  await save(lee);
+  await closed(lee);
+  const theirs = await saved();
+  await kim.locator('.wc4-row').first().locator('.cl-grip').press('ArrowDown');
+  await save(kim);
+  await closed(kim);
+  eq(await saved(), [theirs[1], theirs[0], ...theirs.slice(2)], 'deleted and renamed by the other: still so, and my move counts');
+  ok(!theirs.includes('Spares') && theirs.includes('Apps'), 'theirs had saved', theirs);
+
+  // Both press Save at the same moment, a few times.
+  for (const n of [1, 2, 3]) {
+    await openCats(kim);
+    await openCats(lee);
+    await rename(kim, n === 1 ? 'Pickup' : `Pickup ${n - 1}`, `Pickup ${n}`);
+    await rename(lee, n === 1 ? 'Arm & lift' : `Arm ${n - 1}`, `Arm ${n}`);
+    await Promise.all([save(kim), save(lee)]);
+    await Promise.all([closed(kim), closed(lee)]);
+    const now = await saved();
+    ok(now.includes(`Pickup ${n}`) && now.includes(`Arm ${n}`), `two saves at the same moment: neither is lost (${n})`, now);
+  }
+
+  // Offline: the editor closes, and it's sent when the Wi-Fi is back.
+  await openCats(kim);
+  await kim.context().setOffline(true);
+  await rename(kim, 'Pickup 3', 'Roller');
+  await save(kim);
+  await closed(kim);
+  await kim.locator('.wc4').waitFor({ state: 'detached' });
+  ok(!(await saved()).includes('Roller'), 'offline: not sent yet');
+  await kim.context().setOffline(false);
+  ok(await until(async () => (await saved()).includes('Roller'), 30000), 'back online: sent');
+  eq((await get(`wishes/${w.id}`)).category, field, 'and the wish is still in its category');
+});
+
 // The same fixes for everyone who doesn't have 4.0 yet.
 await step('before4', ola, async () => {
   await db.doc('settings/controls').set({ v4Live: false });
@@ -240,6 +318,36 @@ await step('before4', ola, async () => {
   await kim.locator('.dialog input.input').first().fill('Sam Birch');
   await kim.locator('.dialog button', { hasText: 'Add to team' }).click();
   ok(!!(await until(async () => (await all('roles')).find((x) => x.name === 'Sam Birch'))), 'without 4.0: a person can be added too');
+  // The older category editor: asks before a category goes, and again before its wishes move.
+  const [w] = await all('wishes');
+  await db.doc(`wishes/${w.id}`).update({ category: 'gear' });
+  await kim.go('wishlist');
+  const open = async () => {
+    await kim.locator('main button', { hasText: 'Categories' }).first().click();
+    await kim.locator('.wish-cats-dialog').waitFor();
+  };
+  const ask = async (name) => {
+    await kim.locator('.ask, .dialog').last().getByRole('button', { name, exact: true }).click();
+    await sleep(400);
+  };
+  await open();
+  const cats = await saved();
+  const list = (await get('settings/wishlist')).categories;
+  await db.doc('settings/wishlist').update({ categories: [...list.slice(0, -1), { id: 'c-late', name: 'Added late', color: '#dc2626', icon: '🏁' }, list.at(-1)] });
+  await kim.getByRole('button', { name: 'Remove Team gear' }).click();
+  await ask('Delete');
+  await kim.locator('.wish-cats-dialog .btn.primary').click();
+  await sleep(400);
+  const q = await kim.locator('.dialog').last().innerText();
+  ok(/Move 1 wish to Other\?/.test(q), 'without 4.0: Save asks before a wish moves', q);
+  await ask('Cancel');
+  ok((await saved()).includes('Team gear') && (await get(`wishes/${w.id}`)).category === 'gear', 'Cancel: nothing saved or moved');
+  await kim.locator('.wish-cats-dialog .btn.primary').click();
+  await sleep(400);
+  await ask('Save');
+  await kim.locator('.wish-cats-dialog').waitFor({ state: 'detached' });
+  eq(await saved(), [...cats.filter((n) => n !== 'Team gear' && n !== 'Other'), 'Added late', 'Other'], 'then yes: only that one went; one added meanwhile stays');
+  eq((await get(`wishes/${w.id}`)).category, 'other', 'and its wish is in Other');
   await ola.go('resources');
   await click(ola, '.res-diagram-pic');
   await ola.locator('.dg-screen').waitFor();
@@ -252,6 +360,6 @@ await step('before4', ola, async () => {
   eq(JSON.stringify(await get('diagrams/electrical')), was, 'without 4.0: Restore asks first too, and Cancel changes nothing');
 });
 
-for (const [n, p] of [['Kim', kim], ['Ola', ola]]) ok(!p.errors.length, `no errors on ${n}’s pages`, p.errors);
+for (const [n, p] of [['Kim', kim], ['Ola', ola], ['Lee', lee]]) ok(!p.errors.length, `no errors on ${n}’s pages`, p.errors);
 await app.close();
 done();

@@ -172,7 +172,7 @@ import { coinInput, coinSettings, wallet } from '../coins.js';
 import { casinoOf, earnedOf } from '../coinStats.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
-import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
+import { LIMITS as WISH_LIMITS, WISH_STATUSES } from '../../functions/shared/wishlist.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -2179,7 +2179,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           fail(e);
         }
       },
-      saveWishCategories: (cats, moves) => store.saveWishCategories(cats, moves, actor).catch(fail),
+      // { start, mine, now, wishes } → true once saved; false keeps the editor open.
+      saveWishCategories: async (change) => {
+        try {
+          const { full } = await store.saveWishCategories(change, actor);
+          if (full) setToast({ text: `Someone else added a category while you were editing, and there’s only room for ${WISH_LIMITS.cats}. Delete one, then save again.` });
+          return !full;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      },
       createChecklist: (data) => store.createChecklist(data, actor).catch(fail),
       addResource: (data) => store.addResource(data, actor).catch(fail),
       updateResource: (id, patch) => store.updateResource(id, patch, actor).catch(fail),

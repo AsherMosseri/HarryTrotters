@@ -6,7 +6,7 @@ import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
-import WishCategories4, { confirmCategory } from './WishCategories4.jsx';
+import WishCategories4, { useCategorySave } from './WishCategories4.jsx';
 import { RowMenu } from './shell/RowMenu.jsx';
 import {
   CATEGORY_COLORS,
@@ -29,7 +29,6 @@ import {
   linkSite,
   moveCategory,
   newCategoryId,
-  saveCategories,
   shownStatus,
   sortWishes,
   voteNames,
@@ -373,7 +372,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                 <span className="wish-pick-label">
                   Paste a product link <span className="wish-optional">(optional)</span>
                 </span>
-                <input className="input" type="url" value={form.url} onChange={(e) => setLink(e.target.value)} placeholder="gobilda.com/…" inputMode="url" autoCapitalize="off" autoCorrect="off" autoComplete="off" />
+                <input className="input" value={form.url} onChange={(e) => setLink(e.target.value)} placeholder="gobilda.com/…" inputMode="url" autoCapitalize="off" autoCorrect="off" autoComplete="off" />
                 {link.site && (
                   <span className="wish-link-note">
                     From <b>{link.site}</b>
@@ -475,7 +474,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                   Category
                 </label>
                 <select id="wish-cat" className="input" value={form.category} onChange={(e) => set({ category: e.target.value })}>
-                  {!wish.id && <option value="">Pick one (or Other)</option>}
+                  {(!wish.id || !form.category) && <option value="">Pick one (or Other)</option>}
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.icon} {c.name}
@@ -596,20 +595,13 @@ function VotersDialog({ wish, onClose }) {
 function CategoriesDialog({ cats, wishes, api, onClose }) {
   useEscape(onClose);
   const [list, setList] = useState(cats);
-  const [busy, setBusy] = useState(false);
+  const { save, remove, busy } = useCategorySave({ cats, wishes, api, onClose, askAgain: true });
   const counts = useMemo(() => {
     const c = {};
     for (const w of wishes) c[w.category] = (c[w.category] || 0) + 1;
     return c;
   }, [wishes]);
   const edit = (id, patch) => setList((l) => l.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const save = async () => {
-    const { cats: next, moves } = saveCategories(list, wishes);
-    setBusy(true);
-    await api.saveWishCategories(next, moves);
-    setBusy(false);
-    onClose();
-  };
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -647,7 +639,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
                     ↓
                   </button>
                   {c.id !== OTHER ? (
-                    <button type="button" className="icon-btn" onClick={async () => (await confirmCategory(c, counts[c.id] || 0)) && setList((l) => l.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.name}`}>
+                    <button type="button" className="icon-btn" onClick={async () => (await remove(c, counts[c.id] || 0)) && setList((l) => l.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.name}`}>
                       <CloseIcon />
                     </button>
                   ) : (
@@ -677,7 +669,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
               className="btn small-btn wish-cat-add"
               onClick={() =>
                 setList((l) => {
-                  const id = newCategoryId('new', l.map((c) => c.id));
+                  const id = newCategoryId(l.map((c) => c.id));
                   const at = l.findIndex((c) => c.id === OTHER);
                   const fresh = { id, name: 'New category', color: CATEGORY_COLORS[l.length % CATEGORY_COLORS.length], icon: '⚙️' };
                   return at < 0 ? [...l, fresh] : [...l.slice(0, at), fresh, ...l.slice(at)];
@@ -692,7 +684,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
             <button type="button" className="btn ghost" onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => save(list)}>
               Save
             </button>
           </div>

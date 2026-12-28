@@ -55,7 +55,7 @@ import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/poll
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
-import { OTHER as WISH_OTHER, newWish, partFromWish, statusPatch as wishStatusPatch } from '../../functions/shared/wishlist.js';
+import { OTHER as WISH_OTHER, categoryList, mergeCategories, newWish, partFromWish, statusPatch as wishStatusPatch, wishesIn } from '../../functions/shared/wishlist.js';
 import { nameKey } from '../../functions/shared/team.js';
 import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
@@ -1141,15 +1141,47 @@ export const firebaseStore = {
     await batch.commit();
     return part.id;
   },
-  // The category editor's Save: the list, and wishes in removed categories moved to Other.
-  async saveWishCategories(categories, moves, actor) {
+  // The category editor's Save: what changed between start and mine goes onto
+  // the newest list (shared/wishlist.js mergeCategories), and wishes in a
+  // deleted category move to Other. Online it's a transaction, so two saves at
+  // the same moment both count; offline it goes onto `now`, this device's copy,
+  // and is sent when the Wi-Fi is back. { full: true }: no room, nothing saved.
+  async saveWishCategories({ start, mine, now, wishes }, actor) {
+    const { gone } = mergeCategories(start, mine, now);
+    const moves = wishesIn(wishes, gone);
+    const listOf = (categories) => ({ categories, by: actor.name, updatedAt: Date.now() });
+    const toOther = () => ({ category: WISH_OTHER, updatedAt: serverTimestamp(), updatedBy: actor.name });
+    if (isOnline()) {
+      try {
+        let full = false;
+        for (let i = 0; !full && i < Math.max(1, moves.length); i += 400) {
+          full = await runTransaction(db, async (tx) => {
+            const saved = i === 0 ? await tx.get(wishCatsDoc) : null;
+            const next = saved && mergeCategories(start, mine, categoryList(saved.data()?.categories));
+            if (next?.full) return true;
+            // Not one that was deleted, or put in another category, meanwhile.
+            const moving = await Promise.all(moves.slice(i, i + 400).map((id) => tx.get(doc(wishesCol, id))));
+            if (next) tx.set(wishCatsDoc, listOf(next.cats));
+            for (const w of moving) if (gone.includes(w.data()?.category)) tx.update(w.ref, toOther());
+            return false;
+          });
+        }
+        return { full };
+      } catch (e) {
+        if (['aborted', 'failed-precondition'].includes(e?.code)) throw new Error('Someone else was saving the categories too. Press Save again.');
+        // The connection went: save it the offline way below. A refusal is a refusal.
+        if (!['unavailable', 'deadline-exceeded'].includes(e?.code)) throw e;
+      }
+    }
+    const { cats, full } = mergeCategories(start, mine, now);
+    if (full) return { full };
     for (let i = 0; i < Math.max(1, moves.length); i += 400) {
       const batch = writeBatch(db);
-      if (i === 0) batch.set(wishCatsDoc, { categories, by: actor.name, updatedAt: Date.now() });
-      for (const id of moves.slice(i, i + 400))
-        batch.update(doc(wishesCol, id), { category: WISH_OTHER, updatedAt: serverTimestamp(), updatedBy: actor.name });
+      if (i === 0) batch.set(wishCatsDoc, listOf(cats));
+      for (const id of moves.slice(i, i + 400)) batch.update(doc(wishesCol, id), toOther());
       await batch.commit();
     }
+    return { full };
   },
 
   // Checklist items live in an `items` map keyed by item id, so two people

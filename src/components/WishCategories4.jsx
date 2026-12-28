@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
-import { CATEGORY_COLORS, CATEGORY_ICONS, LIMITS, OTHER, moveCategory, newCategoryId, placeCategory, saveCategories } from '../../functions/shared/wishlist.js';
+import { CATEGORY_COLORS, CATEGORY_ICONS, LIMITS, OTHER, mergeCategories, moveCategory, newCategoryId, placeCategory, wishesIn } from '../../functions/shared/wishlist.js';
 import Dialog4, { Field4 } from './Dialog4.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { PlusIcon } from './common.jsx';
@@ -13,14 +13,50 @@ import { Icon } from './shell/icons.jsx';
 
 const howMany = (n) => (n ? `${n} ${n === 1 ? 'wish' : 'wishes'}` : 'No wishes');
 
-// Asked before a category goes, here and in the older editor. true: go on.
-export const confirmCategory = (cat, n) =>
-  confirmDialog({
-    title: `Delete “${cat.name}”?`,
-    body: n ? `Its ${howMany(n)} move to Other when you save. Nothing else about ${n === 1 ? 'it' : 'them'} changes.` : 'It has no wishes. It goes when you save.',
-    okLabel: 'Delete',
-    danger: true,
-  });
+// Deleting and saving, for this editor and the older one. remove asks before a
+// category goes; true: go on. save puts only what this person changed onto the
+// newest saved list, and asks before wishes move: always (askAgain, the older
+// editor), or when it's more of them than remove said.
+export function useCategorySave({ cats, wishes, api, onClose, askAgain = false }) {
+  const [start] = useState(cats);
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const told = useRef({});
+  const remove = async (cat, n) => {
+    const go = await confirmDialog({
+      title: `Delete “${cat.name}”?`,
+      body: n ? `Its ${howMany(n)} ${n === 1 ? 'moves' : 'move'} to Other when you save. Nothing else about ${n === 1 ? 'it' : 'them'} changes.` : 'It has no wishes. It goes when you save.',
+      okLabel: 'Delete',
+      danger: true,
+    });
+    if (go) told.current[cat.id] = n;
+    return go;
+  };
+  const saveOnce = async (mine) => {
+    const { gone } = mergeCategories(start, mine, cats);
+    const n = wishesIn(wishes, gone).length;
+    const said = gone.reduce((sum, id) => sum + (told.current[id] || 0), 0);
+    if (n && (askAgain || n > said)) {
+      const go = await confirmDialog({
+        title: `Move ${howMany(n)} to Other?`,
+        body: `${n === 1 ? 'It’s' : 'They’re'} in a category you deleted. Nothing else about ${n === 1 ? 'it' : 'them'} changes.`,
+        okLabel: 'Save',
+      });
+      if (!go) return;
+    }
+    setBusy(true);
+    const saved = await api.saveWishCategories({ start, mine, now: cats, wishes });
+    setBusy(false);
+    if (saved) onClose();
+  };
+  const save = async (mine) => {
+    if (saving.current) return;
+    saving.current = true;
+    await saveOnce(mine);
+    saving.current = false;
+  };
+  return { save, remove, busy };
+}
 
 function Row({ cat, count, open, onOpen, onKey, onEdit, onDelete }) {
   const drag = useDraggable({ id: cat.id });
@@ -100,7 +136,7 @@ function Row({ cat, count, open, onOpen, onKey, onEdit, onDelete }) {
 export default function WishCategories4({ cats, wishes, api, onClose }) {
   const [list, setList] = useState(cats);
   const [open, setOpen] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { save, remove, busy } = useCategorySave({ cats, wishes, api, onClose });
   const counts = useMemo(() => {
     const c = {};
     for (const w of wishes) c[w.category] = (c[w.category] || 0) + 1;
@@ -108,24 +144,15 @@ export default function WishCategories4({ cats, wishes, api, onClose }) {
   }, [wishes]);
   // Mouse at once, touch after a short hold on the handle, like Checklists.
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }));
-  const saving = useRef(false);
-  const save = async () => {
-    if (saving.current) return;
-    saving.current = true;
-    setBusy(true);
-    const { cats: next, moves } = saveCategories(list, wishes);
-    await api.saveWishCategories(next, moves);
-    onClose();
-  };
   const add = () => {
-    const id = newCategoryId('new', list.map((c) => c.id));
+    const id = newCategoryId(list.map((c) => c.id));
     const fresh = { id, name: 'New category', color: CATEGORY_COLORS[list.length % CATEGORY_COLORS.length], icon: '⚙️' };
     const at = list.findIndex((c) => c.id === OTHER);
     setList(at < 0 ? [...list, fresh] : [...list.slice(0, at), fresh, ...list.slice(at)]);
     setOpen(id);
   };
   return (
-    <Dialog4 title="Categories" go={busy ? 'Saving…' : 'Save'} ready={!busy} onClose={onClose} onSubmit={save} className="wc4">
+    <Dialog4 title="Categories" go={busy ? 'Saving…' : 'Save'} ready={!busy} onClose={onClose} onSubmit={() => save(list)} className="wc4">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={() => setOpen('')} onDragEnd={(e) => e.over && setList((l) => placeCategory(l, e.active.id, e.over.id))}>
         <ol className="wc4-list">
           {list.map((c) => (
@@ -138,7 +165,7 @@ export default function WishCategories4({ cats, wishes, api, onClose }) {
               onKey={(by) => setList((l) => moveCategory(l, c.id, by))}
               onEdit={(patch) => setList((l) => l.map((x) => (x.id === c.id ? { ...x, ...patch } : x)))}
               onDelete={async () => {
-                if (await confirmCategory(c, counts[c.id] || 0)) setList((l) => l.filter((x) => x.id !== c.id));
+                if (await remove(c, counts[c.id] || 0)) setList((l) => l.filter((x) => x.id !== c.id));
               }}
             />
           ))}

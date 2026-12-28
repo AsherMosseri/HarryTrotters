@@ -5028,10 +5028,13 @@ export const demoStore = {
     commit();
     return part.id;
   },
-  async saveWishCategories(categories, moves) {
-    state.wishCats = categories;
-    state.wishes = (state.wishes || []).map((w) => (moves.includes(w.id) ? { ...w, category: wishlist.OTHER } : w));
+  async saveWishCategories({ start, mine }) {
+    const { cats, gone, full } = wishlist.mergeCategories(start, mine, wishlist.categoryList(state.wishCats));
+    if (full) return { full };
+    state.wishCats = cats;
+    state.wishes = (state.wishes || []).map((w) => (gone.includes(w.category) ? { ...w, category: wishlist.OTHER } : w));
     commit();
+    return { full };
   },
 
   subscribeResources(cb) {

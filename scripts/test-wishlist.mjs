@@ -45,6 +45,9 @@ eq(W.normalizeUrl('http://andymark.com/p'), 'http://andymark.com/p', 'http kept'
 eq(W.normalizeUrl('HTTPS://www.REVrobotics.com/rev-41'), 'HTTPS://www.REVrobotics.com/rev-41', 'already a link');
 eq(W.normalizeUrl('localhost'), '', 'no dot: not a web address');
 eq(W.normalizeUrl(''), '', 'no link');
+eq(W.normalizeUrl('gobilda.com/mecanum-wheel-set'), 'https://gobilda.com/mecanum-wheel-set', 'https:// added');
+eq(W.normalizeUrl('www.amazon.com/dp/B0ABCD'), 'https://www.amazon.com/dp/B0ABCD', 'www. too');
+eq(W.normalizeUrl('javascript:alert(document.cookie)'), '', 'not a web address: refused');
 eq(W.guessVendor('https://www.gobilda.com/5203'), 'goBILDA', 'goBILDA');
 eq(W.guessVendor('revrobotics.com/rev-31-1595/'), 'REV Robotics', 'REV, link with no https');
 eq(W.guessVendor('https://www.andymark.com/products/x'), 'AndyMark', 'AndyMark');
@@ -78,6 +81,15 @@ eq(link(''), { site: '', name: '' }, 'nothing');
   const long = link(`https://example.com/${'very-long-word-'.repeat(12)}end`).name;
   eq(long.length <= W.LIMITS.name && long.endsWith('word') || long.endsWith('long') || long.endsWith('very'), true, 'a long name stops at a whole word, within the limit');
 }
+for (const [what, word] of [['letters', 'a'.repeat(200)], ['Chinese', '麦'.repeat(120)]]) {
+  const { name } = link(`https://example.com/${encodeURIComponent(word)}`);
+  eq([name.length > 0 && name.length <= W.LIMITS.name, W.cleanWish({ name }, cats).error, name.isWellFormed()], [true, undefined, true], `one very long word (${what}): cut to what can be saved`);
+}
+eq(link(`https://example.com/${encodeURIComponent('abc ' + 'z'.repeat(90))}`).name, 'Abc', 'a short word, then a very long one: the short one');
+{
+  const { name } = link(`https://example.com/${'x'.repeat(79)}𠀀${'x'.repeat(20)}`);
+  eq([name.length, name.isWellFormed()], [79, true], 'never cut through the middle of a character');
+}
 eq(W.cleanWish({ name: 'Calipers', category: '' }, cats).wish.category, 'other', 'no category picked: Other');
 eq(W.VENDORS.every((v) => typeof v === 'string'), true, 'Parts’ vendor list is shared');
 eq(W.linkSite('https://www.gobilda.com/a/b'), 'gobilda.com', 'link chip shows the site');
@@ -91,24 +103,96 @@ eq(
 );
 eq(W.categoryList([{ id: 'a', name: 'A', color: '#123456', icon: '🔧' }]).map((c) => c.id), ['a', 'other'], 'Other is always there');
 eq(W.categoryList([{ id: 'a', name: '', color: 'red' }, { id: 'a', name: 'dup' }, null, { name: 'no id' }]).map((c) => [c.id, c.name, c.color]), [['a', 'Untitled', '#78716c'], ['other', 'Other', '#78716c']], 'bad entries are fixed or dropped');
-const wishes = [
-  { id: 'w1', category: 'intake' },
-  { id: 'w2', category: 'drivetrain' },
-  { id: 'w3', category: 'intake' },
-  { id: 'w4', category: 'gone-already' },
-];
-const r1 = W.removeCategory(cats, 'intake', wishes);
-eq(r1.cats.some((c) => c.id === 'intake'), false, 'removed from the list');
-eq(r1.moves, ['w1', 'w3', 'w4'], 'its wishes (and any with a category already gone) move to Other');
-eq(W.removeCategory(cats, 'other', wishes).moves, [], 'Other can’t be removed');
-eq(W.removeCategory(cats, 'other', wishes).cats.length, 10, 'Other stays');
-const renamed = cats.map((c) => (c.id === 'arm' ? { ...c, name: 'Lift', color: '#dc2626', icon: '🏁' } : c));
-eq(W.saveCategories(renamed, wishes).cats.find((c) => c.id === 'arm'), { id: 'arm', name: 'Lift', color: '#dc2626', icon: '🏁' }, 'rename and recolor keep the id');
-eq(W.saveCategories(renamed, [{ id: 'x', category: 'arm' }]).moves, [], 'renaming moves nothing');
+// The editor's Save: what I did, on top of the newest saved list.
+{
+  const wishes = [
+    { id: 'w1', category: 'intake' },
+    { id: 'w2', category: 'drivetrain' },
+    { id: 'w3', category: 'intake' },
+    { id: 'w4', category: 'c-theirs' },
+  ];
+  const without = (list, id) => list.filter((c) => c.id !== id);
+  const edit = (list, id, patch) => list.map((c) => (c.id === id ? { ...c, ...patch } : c));
+  const add = (list, id, name = id) => [...list.slice(0, -1), { id, name, color: '#dc2626', icon: '🏁' }, list.at(-1)];
+  const names = (r) => r.cats.map((c) => c.name).join();
+  const idsOf = (l) => l.map((c) => c.id).join();
+  const get = (r, id) => r.cats.find((c) => c.id === id);
+
+  let r = W.mergeCategories(cats, without(cats, 'intake'), cats);
+  eq([idsOf(r.cats), r.gone], [idsOf(without(cats, 'intake')), ['intake']], 'deleted: gone from the list');
+  eq(W.wishesIn(wishes, r.gone), ['w1', 'w3'], 'only the deleted category’s wishes move to Other');
+  r = W.mergeCategories(cats, without(cats, 'other'), cats);
+  eq([r.cats.length, r.gone], [10, []], 'Other can’t be deleted');
+  r = W.mergeCategories(cats, edit(cats, 'arm', { name: 'Lift', color: '#dc2626', icon: '🏁' }), cats);
+  eq([get(r, 'arm'), r.gone], [{ id: 'arm', name: 'Lift', color: '#dc2626', icon: '🏁' }, []], 'rename and recolor keep the id and move nothing');
+
+  const mine = edit(without(cats, 'spares'), 'tools', { name: 'Hand tools' });
+  r = W.mergeCategories(cats, mine, add(cats, 'c-theirs', 'Field parts'));
+  eq([names(r), r.gone], ['Drivetrain,Intake,Arm & lift,Electronics,Sensors & vision,Hand tools,Software,Team gear,Field parts,Other', ['spares']], 'they added one: it stays, with mine');
+  eq(W.wishesIn(wishes, r.gone), [], 'and its wishes stay in it');
+  r = W.mergeCategories(cats, mine, edit(cats, 'intake', { name: 'Pickup' }));
+  eq([get(r, 'intake').name, get(r, 'tools').name], ['Pickup', 'Hand tools'], 'they renamed one: both names');
+  r = W.mergeCategories(cats, edit(cats, 'tools', { name: 'Hand tools' }), edit(cats, 'tools', { color: '#dc2626' }));
+  eq(get(r, 'tools'), { id: 'tools', name: 'Hand tools', color: '#dc2626', icon: '🔧' }, 'the same one: my name, their color');
+  r = W.mergeCategories(cats, edit(cats, 'tools', { name: 'Hand tools' }), edit(cats, 'tools', { name: 'Workshop' }));
+  eq(get(r, 'tools').name, 'Hand tools', 'both renamed it: the last Save');
+  r = W.mergeCategories(cats, edit(cats, 'intake', { name: 'Pickup' }), without(cats, 'intake'));
+  eq([get(r, 'intake'), r.gone], [undefined, []], 'they deleted one I renamed: it stays deleted');
+  r = W.mergeCategories(cats, without(cats, 'intake'), without(cats, 'intake'));
+  eq([idsOf(r.cats), r.gone], [idsOf(without(cats, 'intake')), ['intake']], 'both deleted the same one: gone once');
+  r = W.mergeCategories(cats, add(cats, 'c-mine'), add(cats, 'c-theirs'));
+  eq(idsOf(r.cats).endsWith('gear,c-mine,c-theirs,other'), true, 'both added one: both are there');
+  r = W.mergeCategories(cats, W.placeCategory(cats, 'gear', 'drivetrain'), W.placeCategory(cats, 'software', 'intake'));
+  eq(idsOf(r.cats), 'gear,drivetrain,software,intake,arm,electronics,sensors,tools,spares,other', 'both moved one: both moves count');
+
+  const full = [...Array(28)].reduce((l, _, i) => add(l, `c${i}`), [cats.at(-1)]);
+  r = W.mergeCategories(full, add(full, 'c-mine'), add(full, 'c-theirs'));
+  eq([full.length, r.full, W.mergeCategories(full, add(full, 'c-mine'), full).full], [29, true, false], 'more than there’s room for: says so, and drops nobody’s');
+
+  // Thousands of made-up edits by two people.
+  let seed = 7;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  let added = 0;
+  const change = (list, reorder = true) => {
+    let l = list;
+    for (let k = rnd(4); k > 0; k--) {
+      const c = l[rnd(l.length)];
+      const what = rnd(reorder ? 4 : 3);
+      if (what === 0) l = add(l, `n${++added}`);
+      else if (what === 1) l = c.id === 'other' ? l : without(l, c.id);
+      else if (what === 2) l = edit(l, c.id, { [['name', 'color', 'icon'][rnd(3)]]: ['#16a34a', '#2563eb', '#ea580c'][rnd(3)] });
+      else l = W.placeCategory(l, c.id, l[rnd(l.length)].id);
+    }
+    return l;
+  };
+  const bad = {};
+  const must = (ok, what) => ok || (bad[what] = (bad[what] || 0) + 1);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (let i = 0; i < 4000; i++) {
+    const [a, b] = [change(cats, i % 3 !== 0), change(cats, i % 3 !== 1)];
+    const { cats: out } = W.mergeCategories(cats, a, b);
+    const ids = out.map((c) => c.id);
+    const has = (l, id) => l.some((c) => c.id === id);
+    must(same(W.mergeCategories(cats, a, cats).cats, a), 'alone: my list exactly');
+    must(same(W.mergeCategories(cats, cats, b).cats, b), 'I changed nothing: their list exactly');
+    must(same(W.mergeCategories(cats, a, out).cats, out), 'the same Save again changes nothing');
+    must(new Set(ids).size === ids.length, 'nothing twice');
+    for (const { id } of [...cats, ...a, ...b]) must(has(out, id) === (has(cats, id) ? has(a, id) && has(b, id) : true), 'added by either is there, deleted by either is gone');
+    for (const c of out) {
+      const [w, x, y] = [cats, a, b].map((l) => l.find((q) => q.id === c.id));
+      for (const k of ['name', 'color', 'icon']) must(c[k] === (!w ? (x || y)[k] : x[k] !== w[k] ? x[k] : y[k]), 'my change, else theirs');
+    }
+    const order = (l) => l.map((c) => c.id).filter((id) => has(cats, id) && ids.includes(id));
+    if (i % 3 === 0) must(same(order(out), order(b)), 'only they moved things: their order');
+    if (i % 3 === 1) must(same(order(out), order(a)), 'only I moved things: my order');
+  }
+  eq(bad, {}, 'two people’s edits, 4,000 ways');
+}
 eq(W.moveCategory(cats, 'intake', -1).slice(0, 2).map((c) => c.id), ['intake', 'drivetrain'], 'reorder up');
 eq(W.moveCategory(cats, 'drivetrain', -1), cats, 'the first can’t go up');
 eq(W.moveCategory(cats, 'other', 1), cats, 'the last can’t go down');
-eq(W.newCategoryId('Field Elements', ['c-field-elements']), 'c-field-elements-2', 'new ids don’t clash');
+eq(new Set([...Array(200)].map(() => W.newCategoryId())).size, 200, 'two people’s new categories get different ids');
+eq(/^c-[a-z0-9]{1,12}$/.test(W.newCategoryId()), true, 'an id the rules take');
 eq(W.categoryOf(cats, 'nope').id, 'other', 'an unknown category shows as Other');
 
 // ---------- a new wish, edits, votes ----------
