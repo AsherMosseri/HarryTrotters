@@ -86,15 +86,18 @@ export function scheduledCheckinFields(s, day) {
 }
 
 // Whether to make today's check-in now. At a set time: from then to 6 hours
-// later (so a late deploy doesn't ask at night). New day: any time that day,
-// since it buzzes nobody. at: that time today in ms (the server works it out
-// for the time zone).
+// later (so a late deploy doesn't ask at night). New day: from midnight, since
+// it buzzes nobody. Neither once every time it would ask about is over
+// (until: shared/autoshift.js timesOver), like a schedule turned on in the
+// evening; a set time later than that was picked on purpose and still asks.
+// at: that time today in ms (the server works it out for the time zone).
 export const ASK_LATE = 6 * 3600000;
-export function askWindow(s, midnight, now, at = null) {
-  if (s?.newDay === true) return now >= midnight;
+export function askWindow(s, midnight, now, at = null, until = null) {
+  if (s?.newDay === true) return now >= midnight && (until == null || now < until);
   if (!/^\d\d:\d\d$/.test(s?.time || '')) return false;
   const [h, m] = s.time.split(':').map(Number);
   const from = at ?? midnight + (h * 60 + m) * 60000;
+  if (until != null && from < until && now >= until) return false;
   return now >= from && now <= from + ASK_LATE;
 }
 

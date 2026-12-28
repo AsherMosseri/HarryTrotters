@@ -70,6 +70,7 @@ import {
 } from './shared/matches.js';
 import { rankingFromApi, teamFromApi } from './shared/scout.js';
 import { askWindow, asksOn, scheduledCheckinFields } from './shared/checkin.js';
+import { timesOver } from './shared/autoshift.js';
 import { dueSoonNotes } from './dueSoon.js';
 import { loadTeamDays } from './teamDays.js';
 import { inactiveSet, teamActivity } from './shared/activity.js';
@@ -728,18 +729,21 @@ export const shiftChecks = onSchedule({ schedule: 'every 15 minutes', timeZone: 
 // chosen time (New York time), once a day, except days team management
 // skipped (or marked every time of as not available, shared/checkin.js).
 // Skipped when the day already has a check-in, and if it's more than 6
-// hours past the time (so a late deploy doesn't ask at night). onCheckin
+// hours past the time (so a late deploy doesn't ask at night) or every time
+// it would ask about is over. onCheckin
 // then notifies everyone, except with "New day" (shared/checkin.js askWindow):
 // that one is made right after midnight and is quiet.
 export const scheduledCheckin = onSchedule({ schedule: 'every 15 minutes', timeZone: TIME_ZONE }, async () => {
-  const s = (await db.doc('settings/team').get()).get('checkinSchedule');
+  const team = (await db.doc('settings/team').get()).data() || {};
+  const s = team.checkinSchedule;
   if (!s?.on || !(s.slots || []).length) return;
   // "Every school day" follows team management's meet and off days too.
   await loadTeamDays(db);
   const today = localDate(0);
   if (!asksOn(s, today)) return;
   const now = Date.now();
-  if (!askWindow(s, zonedMs(today, '00:00'), now, zonedMs(today, /^\d\d:\d\d$/.test(s.time || '') ? s.time : '00:00'))) return;
+  const until = timesOver(today, scheduledCheckinFields(s, today), team.autoShiftTimes);
+  if (!askWindow(s, zonedMs(today, '00:00'), now, zonedMs(today, /^\d\d:\d\d$/.test(s.time || '') ? s.time : '00:00'), until)) return;
   const existing = await db.collection('checkins').where('date', '==', today).limit(1).get();
   if (!existing.empty) return;
   try {

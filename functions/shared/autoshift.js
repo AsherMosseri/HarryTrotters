@@ -62,6 +62,16 @@ export function windowOn(day, slot, grade, times) {
   return { window: w, start, end, latestEnd: end + STAY_LATER_MIN * MIN };
 }
 
+// When the last time a check-in (or a schedule's day: { slots, off }) still
+// asks about is over, in ms; null when it asks nothing. After that there's
+// nothing left to say yes to, so it isn't made or put in anyone's way.
+// Without a grade, lunch is over when the later of the two lunches is.
+export function timesOver(day, c, times, grade) {
+  const grades = grade == null ? [8, 9] : [grade];
+  const ends = openSlots(c).flatMap((slot) => grades.map((g) => windowOn(day, slot, g, times)?.end ?? 0));
+  return ends.length ? Math.max(...ends) : null;
+}
+
 // The same id for the same person, day and time, so it's made once however
 // many sweeps run (and overlapping ones can't both make it).
 export const autoShiftId = (day, slot, person) => `auto-${day}-${slot}-${nameKey(person)}`;

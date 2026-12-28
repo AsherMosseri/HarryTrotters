@@ -52,7 +52,7 @@ import * as mines from '../../functions/shared/minesweeper.js';
 const MINE_LEVELS = mines.LEVELS;
 import { attemptSeed, newSeed, secureRandom } from '../../functions/shared/rng.js';
 import { asksOn, scheduledCheckinFields } from '../../functions/shared/checkin.js';
-import { autoEnds, autoEndNote, autoLabel, autoShiftDoc, autoWord, endReminderNote, endReminders, planAutoShifts } from '../../functions/shared/autoshift.js';
+import { autoEnds, autoEndNote, autoLabel, autoShiftDoc, autoWord, endReminderNote, endReminders, planAutoShifts, timesOver } from '../../functions/shared/autoshift.js';
 import { CHECKS_PER_SHIFT, better, checkRecord, cleanRadius, validPoint, RADIUS_DEFAULT } from '../../functions/shared/labspot.js';
 import { DEFAULT_GRADE } from '../../functions/shared/team.js';
 import * as market from '../../functions/shared/market.js';
@@ -2013,6 +2013,9 @@ function demoScheduledCheckin() {
   if (!s?.on || !(s.slots || []).length) return;
   const today = teamDay(Date.now());
   if (!asksOn(s, today) || Date.now() < teamMidnight(today) + (s.newDay ? 0 : clockMs(s.time))) return;
+  // Not once the times are over, like the server's (shared/checkin.js askWindow).
+  const until = timesOver(today, scheduledCheckinFields(s, today), state.settings?.autoShiftTimes);
+  if (Date.now() >= until && (s.newDay || teamMidnight(today) + clockMs(s.time) < until)) return;
   if ((state.checkins || []).some((c) => c.date === today)) return;
   state.checkins = [
     ...(state.checkins || []),

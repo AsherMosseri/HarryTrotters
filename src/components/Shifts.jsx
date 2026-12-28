@@ -13,7 +13,7 @@ import { seasonStats, versusLastWeek } from '../../functions/shared/stats.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { confirmDialog } from './Dialogs.jsx';
 import { useFlip } from '../motion.js';
-import { autoLabel, slotEndOf, stayLaterChoices } from '../../functions/shared/autoshift.js';
+import { autoLabel, slotEndOf, stayLaterChoices, timesOver } from '../../functions/shared/autoshift.js';
 import { CHECKS_PER_SHIFT, locBadge } from '../../functions/shared/labspot.js';
 import { LabCheckLine, LabSpotDialog } from './LabCheck.jsx';
 import { RowMenu } from './shell/RowMenu.jsx';
@@ -850,7 +850,7 @@ export function SeasonStrip({ stats }) {
 // "Ask today" asks it now. "Not available…" marks one time (lunch or after
 // school) of an upcoming day as not asked, with a reason or none; a check-in
 // already asked that day follows along (applyOff).
-function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
+function ScheduleLine({ schedule, autoTimes, checkins, isManager, api, onEdit }) {
   const today = teamDay(Date.now());
   const skip = schedule.skip || [];
   const [stopping, setStopping] = useState(false);
@@ -891,7 +891,7 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
       await save(skip.filter((d) => d !== day));
       const back = removed.current.get(day);
       removed.current.delete(day);
-      if (day === today && (back || !checkins.some((c) => c.date === today))) await askToday(back);
+      if (day === today && (back || (!over && !checkins.some((c) => c.date === today)))) await askToday(back);
     });
   // Today's scheduled check-in, asked fresh (no answers): everyone is asked and
   // notified again. Same id as the server's automatic one, so it can't double up.
@@ -907,7 +907,9 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
       answers: {},
       at: Date.now(),
     });
-  const missingToday = asksOn(schedule, today) && (schedule.slots || []).length > 0 && !checkins.some((c) => c.date === today);
+  // Not once every time it would ask about is over (the server doesn't either).
+  const over = Date.now() >= (timesOver(today, scheduledCheckinFields(schedule, today), autoTimes) ?? 0);
+  const missingToday = !over && asksOn(schedule, today) && (schedule.slots || []).length > 0 && !checkins.some((c) => c.date === today);
   const next = nextSchoolDay(today);
   const nameOf = (d) =>
     d === today ? 'today' : d === addDays(today, 1) ? 'tomorrow' : parseDay(d).toLocaleDateString(undefined, { weekday: 'long' });
@@ -1848,7 +1850,7 @@ export default function ShiftsView({
           autoTimes={autoTimes}
           onClose={() => setDialog(null)}
           scheduleLine={
-            four && isManager && checkinSchedule?.on ? <ScheduleLine schedule={checkinSchedule} checkins={checkins} isManager={isManager} api={api} /> : null
+            four && isManager && checkinSchedule?.on ? <ScheduleLine schedule={checkinSchedule} autoTimes={autoTimes} checkins={checkins} isManager={isManager} api={api} /> : null
           }
           onTimes={four ? (times) => api.saveSettings({ autoShiftTimes: times }) : null}
           onDone={async (data) => {
@@ -1955,6 +1957,7 @@ export default function ShiftsView({
       {checkinSchedule?.on && (
         <ScheduleLine
           schedule={checkinSchedule}
+          autoTimes={autoTimes}
           checkins={checkins}
           isManager={isManager}
           api={api}

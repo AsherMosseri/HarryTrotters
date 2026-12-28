@@ -118,7 +118,7 @@ import { BottomNav, MoreSheet, Sheet } from './PhoneChrome.jsx';
 import ShiftsView, { ShiftButton } from './Shifts.jsx';
 import { CheckinGate, PollGate, answerOf } from './Checkin.jsx';
 import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
-import { endFor } from '../../functions/shared/autoshift.js';
+import { endFor, timesOver } from '../../functions/shared/autoshift.js';
 import { LabCheckLine, LocationAsk, locationPermission, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION } from '../changelog.js';
@@ -1745,6 +1745,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   // A quiet one (New day) came with no notification, so the app itself asks,
   // with your usual already picked, instead of leaving it to Today's card.
+  // Once your last time it asks about is over there's nothing left to answer,
+  // so it's never in your way in the evening (it's still in Shifts).
+  const checkinOver = (c) => Date.now() >= (timesOver(c.date, c, settings.autoShiftTimes, gradeOf(actor.name)) ?? 0);
   const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup && !todayCheckin.quiet);
   const pendingCheckin =
     controls.isOn('checkins') &&
@@ -1754,6 +1757,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       (c) =>
         c.date === today &&
         openSlots(c).length &&
+        !checkinOver(c) &&
         !answeredAll(c, answerOf(c, actor.name, rename)) &&
         !previewSkipped.includes(`checkin:${c.id}`),
     );
