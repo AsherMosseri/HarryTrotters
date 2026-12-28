@@ -608,7 +608,6 @@ export const START = { x: 560, y: 610 };
 export const TODAY_AREA = { x: 40, y: 430, w: 1360, h: 200 };
 export const TODAY_FOCUS = { x: 655, y: 410 };
 
-
 // ---------- one town ----------
 // Where your pet and the others are, kept while the app is open (on this
 // device only, never sent or saved): the page and the full screen show the
