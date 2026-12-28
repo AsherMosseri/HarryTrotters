@@ -378,7 +378,9 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
     if (mode === 'field') {
       if (!(parseInt(n, 10) > 0) || !sched) return;
       api.saveSettings({ compDelay: { mins: behindBy(sched, Date.now()), day, at: Date.now(), onField: parseInt(n, 10) } });
-    } else api.saveSettings({ compDelay: handMins > 0 || field ? { mins: handMins, day, at: Date.now(), ...(field ? { onField: field } : {}) } : null });
+      // onField every time, 0 too: the save merges, so one left out would bring
+      // back an earlier day's match.
+    } else api.saveSettings({ compDelay: handMins > 0 || field ? { mins: handMins, day, at: Date.now(), onField: field || 0 } : null });
     onDone();
   };
   const step = (d) => (setTyped(null), setN((x) => String(Math.max(1, (parseInt(x, 10) || field || 0) + d))));

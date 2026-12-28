@@ -3,6 +3,7 @@
 // Firestore would. (Through the real store: scripts/emu-schedule-save.mjs.)
 import { readFileSync } from 'node:fs';
 import { checks } from './assert.mjs';
+import { onFieldOf } from '../functions/shared/matches.js';
 import { GONE, mapChange, mergeInto, withRemoved } from '../src/data/merge.js';
 
 const { eq, ok, done } = checks();
@@ -31,6 +32,14 @@ eq(mergeInto({ a: { x: 1 } }, { a: {} }), { a: {} }, 'an empty map clears what�
 eq(mergeInto({ a: { x: 1 } }, { a: null }), { a: null }, 'null replaces');
 eq(mergeInto(undefined, { a: { x: 1 } }), { a: { x: 1 } }, 'nothing there yet');
 eq(withRemoved({ on: false, off: { d: GONE, e: { lunch: GONE, after: '' } } }, () => 'DEL'), { on: false, off: { d: 'DEL', e: { lunch: 'DEL', after: '' } } }, 'the store’s own “remove this” goes in, deep too');
+
+// The pit screen's delay, typed by hand the day after one for match 14.
+const pit = readFileSync(new URL('../src/components/shell/PitScreen.jsx', import.meta.url), 'utf8');
+const saves = pit.match(/compDelay: .*mins: .*\}/g) || [];
+eq(saves.length, 2, 'two ways to save a delay');
+ok(saves.every((l) => /onField: /.test(l) && !/\.\.\.\(/.test(l)), 'both always say which match is on the field');
+const later = mergeInto({ compDelay: { mins: 40, day: '2027-01-16', onField: 14 } }, { compDelay: { mins: 30, day: '2027-01-17', onField: 0 } });
+eq(onFieldOf(later, '2027-01-17'), 0, 'yesterday’s match doesn’t come back');
 
 // The demo store has to merge wherever the real one does, or it hides this.
 const demo = readFileSync(new URL('../src/data/demoStore.js', import.meta.url), 'utf8');
