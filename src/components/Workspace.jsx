@@ -726,6 +726,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [parts, setParts] = useState([]);
   // Robot wishlist: the wishes, and team management's categories (null: the starting list).
   const [wishes, setWishes] = useState([]);
+  const [wishesIn, setWishesIn] = useState(false); // they've arrived once (an empty list before that isn't "No wishes yet")
   const [wishCats, setWishCats] = useState(null);
   const [checklists, setChecklists] = useState([]);
   const checklistsRef = useRef(checklists);
@@ -1179,7 +1180,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   useEffect(() => store.subscribeParts(setParts, loadFail('parts')), [store, loadFail]);
   // The wishlist: quiet on failure (works before the new rules are published).
-  useEffect(() => store.subscribeWishes(setWishes, (e) => console.warn('wishes', e)), [store]);
+  useEffect(
+    () =>
+      store.subscribeWishes(
+        (list) => {
+          setWishes(list);
+          setWishesIn(true);
+        },
+        (e) => {
+          console.warn('wishes', e);
+          setWishesIn(true);
+        },
+      ),
+    [store],
+  );
   useEffect(() => store.subscribeWishCategories(setWishCats, (e) => console.warn('wish categories', e)), [store]);
   useEffect(() => store.subscribeChecklists(setChecklists, loadFail('checklists')), [store, loadFail]);
   // Resources: quiet on failure (works before the new rules are published).
@@ -5070,6 +5084,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 ) : view === 'wishlist' ? (
                   <WishlistView
                     wishes={wishes}
+                    loaded={wishesIn}
                     savedCats={wishCats}
                     parts={parts}
                     actor={actor}

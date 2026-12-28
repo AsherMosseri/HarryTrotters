@@ -57,6 +57,28 @@ eq(W.guessVendor('https://www.homedepot.com/p/1'), 'Home Depot', 'Home Depot');
 eq(W.guessVendor('https://limelightvision.io/products/limelight-3a'), '', 'not one of Parts’ vendors');
 eq(W.guessVendor('https://notgobilda.com/x'), '', 'a look-alike site isn’t goBILDA');
 eq(W.guessVendor(''), '', 'no link, no vendor');
+// What a pasted link says itself: the store, and a name from its address.
+const link = (u) => W.linkDetails(u);
+eq(link('https://www.gobilda.com/5203-series-yellow-jacket-motor-435-rpm/'), { site: 'goBILDA', name: '5203 series yellow jacket motor 435 rpm' }, 'goBILDA: store and name');
+eq(link('gobilda.com/mecanum-wheel-set/?utm_source=chat#reviews'), { site: 'goBILDA', name: 'Mecanum wheel set' }, 'no https, tracking and # left out');
+eq(link('https://www.amazon.com/Heat-Shrink-Tubing-Kit/dp/B0ABCD1234/ref=sr_1_3?keywords=heat'), { site: 'Amazon', name: 'Heat Shrink Tubing Kit' }, 'Amazon: the name before /dp/');
+eq(link('https://www.amazon.com/dp/B0ABCD1234'), { site: 'Amazon', name: '' }, 'an Amazon link with only a code: no name');
+eq(link('https://amzn.to/3abcXYZ'), { site: 'Amazon', name: '' }, 'a short link: no name');
+eq(link('https://www.homedepot.com/p/DEWALT-20V-MAX-Drill-Kit-DCD771/204279858'), { site: 'Home Depot', name: 'DEWALT 20V MAX Drill Kit DCD771' }, 'Home Depot: the name, not the number');
+eq(link('https://www.revrobotics.com/rev-41-1600/'), { site: 'REV Robotics', name: 'REV-41-1600' }, 'REV: the part number as REV writes it');
+eq(link('https://www.mcmaster.com/91290A115/'), { site: 'McMaster-Carr', name: '' }, 'a bare part code isn’t a name');
+eq(link('https://limelightvision.io/products/limelight-3a'), { site: 'limelightvision.io', name: 'Limelight 3a' }, 'another store: its web address');
+eq(link('https://shop.example.com/collections/tools/products/digital-calipers.html'), { site: 'shop.example.com', name: 'Digital calipers' }, 'the last part, without .html');
+eq(link('https://example.com/a%20small%20gear%C3%A9'), { site: 'example.com', name: 'A small gearé' }, 'encoded letters read right');
+eq(link('https://example.com/bad%E0%A4%A'), { site: 'example.com', name: '' }, 'broken encoding: no name, no crash');
+eq(link('https://example.com/'), { site: 'example.com', name: '' }, 'a store’s home page: no name');
+eq(link('mecanum wheels'), { site: '', name: '' }, 'words, not a link');
+eq(link(''), { site: '', name: '' }, 'nothing');
+{
+  const long = link(`https://example.com/${'very-long-word-'.repeat(12)}end`).name;
+  eq(long.length <= W.LIMITS.name && long.endsWith('word') || long.endsWith('long') || long.endsWith('very'), true, 'a long name stops at a whole word, within the limit');
+}
+eq(W.cleanWish({ name: 'Calipers', category: '' }, cats).wish.category, 'other', 'no category picked: Other');
 eq(W.VENDORS.every((v) => typeof v === 'string'), true, 'Parts’ vendor list is shared');
 eq(W.linkSite('https://www.gobilda.com/a/b'), 'gobilda.com', 'link chip shows the site');
 
@@ -204,6 +226,17 @@ eq(
   0.5,
   'cents add up without float noise',
 );
+
+// Dragging a category onto another one's place.
+{
+  const ids = (l) => l.map((c) => c.id).join();
+  const abc = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  eq(ids(W.placeCategory(abc, 'a', 'c')), 'b,c,a,d', 'dragged down: lands in that place');
+  eq(ids(W.placeCategory(abc, 'd', 'b')), 'a,d,b,c', 'dragged up');
+  eq(ids(W.placeCategory(abc, 'b', 'b')), 'a,b,c,d', 'dropped on itself: no change');
+  eq(ids(W.placeCategory(abc, 'x', 'b')), 'a,b,c,d', 'unknown: no change');
+  eq(ids(abc), 'a,b,c,d', 'the list it was given stays as it was');
+}
 
 console.log(`\n${passes} passed, ${failures} failed`);
 if (failures) process.exit(1);

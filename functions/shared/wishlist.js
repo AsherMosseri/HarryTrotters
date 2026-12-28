@@ -12,7 +12,7 @@ export const WISH_STATUSES = [
   { id: 'notnow', label: 'Not now', color: 'var(--st-blocked)' },
 ];
 export const STATUS_IDS = WISH_STATUSES.map((s) => s.id);
-// Finished: hidden until "Show got it and not now" is on.
+// Finished: hidden until "Show finished" is on.
 export const CLOSED = ['got', 'notnow'];
 // The usual next step for team management's one-tap button.
 export const NEXT_STATUS = { wished: 'approved', approved: 'ordered', ordered: 'got' };
@@ -87,6 +87,48 @@ export function linkSite(url) {
   }
 }
 
+// What a pasted product link says by itself, with nothing looked up: the
+// store ("goBILDA", or its web address) and a name read from the address
+// (…/mecanum-wheel-set/ → "Mecanum wheel set"), '' when it only has a code.
+const NOT_A_NAME = new Set(['products', 'product', 'collections', 'collection', 'categories', 'category', 'item', 'items', 'shop', 'store', 'catalog', 'search', 'ref', 'index']);
+export function linkDetails(raw) {
+  const none = { site: '', name: '' };
+  const url = normalizeUrl(raw);
+  if (!url || /\s/.test(String(raw).trim())) return none;
+  let parts;
+  try {
+    parts = new URL(url).pathname.split('/').filter(Boolean);
+  } catch {
+    return none;
+  }
+  const site = guessVendor(url) || linkSite(url);
+  let best = '';
+  let most = 0;
+  for (const part of parts) {
+    let text;
+    try {
+      text = decodeURIComponent(part);
+    } catch {
+      continue;
+    }
+    if (/^rev-\d{2}-\d{4}$/i.test(text)) return { site, name: text.toUpperCase() };
+    text = text
+      .replace(/\.(html?|php|aspx?)$/i, '')
+      .replace(/[-_+\s]+/g, ' ')
+      .trim();
+    // Words, not codes: "limelight 3a" has one, B0ABCD1234 and ref=sr_1_3 none.
+    const words = text.split(' ').filter((w) => /^\p{L}{3,}$/u.test(w));
+    if (!words.length || /[=&]/.test(text) || NOT_A_NAME.has(text.toLowerCase())) continue;
+    // The longest one; the later one when they tie (…/tools/drill-kit).
+    if (words.length >= most) {
+      best = text;
+      most = words.length;
+    }
+  }
+  if (best.length > LIMITS.name) best = best.slice(0, LIMITS.name + 1).replace(/\s+\S*$/, '');
+  return { site, name: best && best[0].toUpperCase() + best.slice(1) };
+}
+
 const money2 = (n) => Math.round(n * 100) / 100;
 // A price typed in ("$12.50", "12", "") → dollars (two decimals), or null.
 export function readPrice(raw) {
@@ -159,6 +201,16 @@ export function moveCategory(cats, id, by) {
   if (i < 0 || j < 0 || j >= cats.length) return cats;
   const out = [...cats];
   [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+// Dragged: the category takes the place of the one it was dropped on.
+export function placeCategory(cats, id, overId) {
+  const from = cats.findIndex((c) => c.id === id);
+  const to = cats.findIndex((c) => c.id === overId);
+  if (from < 0 || to < 0 || from === to) return cats;
+  const out = [...cats];
+  out.splice(to, 0, ...out.splice(from, 1));
   return out;
 }
 

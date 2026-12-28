@@ -107,7 +107,7 @@ const BY_GROUP = {
   ],
   robot: [
     { id: 'parts', icon: 'parts', title: 'Parts', text: 'Follow each part from Needed to Ordered to Arrived, and link it to the task that’s waiting.', words: 'order buy vendor cost spent shipping', page: 'parts', pic: ['Needed', 'Ordered', 'Arrived'] },
-    { id: 'wishlist', icon: 'wishlist', title: 'Wishlist', text: 'Add anything you’d like for the robot or the team. Tap +1 on wishes you want too.', words: 'want tool request buy', page: 'wishlist', pic: { row: [['plus', 'Add a wish'], '+1'] } },
+    { id: 'wishlist', icon: 'wishlist', title: 'Wishlist', text: 'Add anything you’d like for the robot or the team: paste its link and the name fills in. Tap +1 on wishes you want too.', words: 'want tool request buy', page: 'wishlist', pic: { row: [['plus', 'Add a wish'], '+1'] } },
     { id: 'robot', icon: 'robot', title: 'The 3D robot', text: 'Spin it with one finger and pinch to zoom. Tap a part to pick it, leave a pin, or compare two versions.', words: 'cad model onshape 3d view', page: 'robot', pic: { row: ['Spin', 'Zoom', 'Tap a part'] } },
     { id: 'resources', icon: 'resources', title: 'Links and files', text: 'Resources has the team’s links for CAD, code and docs. Anyone can add one.', words: 'resources website document manual', page: 'resources', pic: [['resources', 'Resources'], ['link', 'Add link']] },
     { id: 'electrical', icon: 'chip', title: 'What plugs in where', text: 'Open the Electrical diagram in Resources. Port list says what’s in each port; tap a row to see its wire.', words: 'wiring wire hub motor port electrical', page: 'resources', on: 'electrical', pic: [['resources', 'Resources'], ['power', 'Electrical']] },
