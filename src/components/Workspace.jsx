@@ -1538,13 +1538,36 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
   const shownConv =
     view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? (partsChatOpen && !four ? partsConv : null) : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
-  // 4.0's list: each conversation's newest message, while Chat is open.
+  // 4.0's list: each conversation's newest message, while Chat is open (null
+  // for none; a key that isn't here yet isn't known yet, see chatList.js).
   const [lastMsgs, setLastMsgs] = useState({});
   const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
   useEffect(() => {
     if (!lastKeys) return undefined;
-    const stops = lastKeys.split('|').map((key) => store.subscribeChannel(key, 1, (msgs) => setLastMsgs((all) => (all[key] === msgs[0] ? all : { ...all, [key]: msgs[0] || null })), () => {}));
-    return () => stops.forEach((stop) => stop?.());
+    // The first ones go in together, once every chat has answered (or after a
+    // second), so the list falls into place once instead of row by row.
+    const keys = lastKeys.split('|');
+    const waiting = new Set(keys);
+    let first = {};
+    const put = (got) => setLastMsgs((all) => (Object.keys(got).every((k) => all[k] === got[k]) ? all : { ...all, ...got }));
+    const flush = () => {
+      if (first) put(first);
+      first = null;
+    };
+    const got = (key, m) => {
+      if (!first) return put({ [key]: m });
+      first[key] = m;
+      waiting.delete(key);
+      if (!waiting.size) flush();
+    };
+    const timer = setTimeout(flush, 1000);
+    // A chat that can't be read counts as one with nothing in it.
+    const failed = (key) => (first ? got(key, first[key] || null) : setLastMsgs((all) => (key in all ? all : { ...all, [key]: null })));
+    const stops = keys.map((key) => store.subscribeChannel(key, 1, (msgs) => got(key, msgs[0] || null), () => failed(key)));
+    return () => {
+      clearTimeout(timer);
+      stops.forEach((stop) => stop?.());
+    };
   }, [lastKeys, store]);
 
   // Live chat for every channel and my DMs (for unread counts), plus a team DM
@@ -2598,7 +2621,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     [store, actor, fail, ok, quiet, setFilters, renames, rename, privateDocs],
   );
   const setNotifyLevel = useCallback((c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } }), [api, actor.name]);
-  // 4.0's chat list: your own folds and hides ({ [conv key]: 'fold' | 'hide' |
+  // 4.0's chat list: your own pins and hides ({ [conv key]: 'pin' | 'hide' |
   // 'keep' }), saved on your profile so every device agrees.
   const chatPrefs = useMemo(() => profiles.get(actor.name)?.chatList || {}, [profiles, actor.name]);
   const setChatPref = useCallback(

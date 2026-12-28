@@ -203,7 +203,7 @@ export default function ChatHome({
         )}
         {openOlder && <div className="c4-sub">{list.older.map(rowOf)}</div>}
         {list.hidden.length > 0 && (
-          <FoldRow icon={<Icon name="eyeOff" size={18} />} title={`Hidden (${list.hidden.length})`} open={openHidden} onClick={() => setOpenHidden(!openHidden)} />
+          <FoldRow icon={<Icon name="eyeOff" size={18} />} title={`Hidden (${list.hidden.length})`} count={foldedNew(list.hidden)} open={openHidden} onClick={() => setOpenHidden(!openHidden)} />
         )}
         {openHidden && <div className="c4-sub">{list.hidden.map(rowOf)}</div>}
         {team.length > 0 && (
