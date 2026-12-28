@@ -76,6 +76,7 @@ const CASES = [
   { id: 'roulette', view: 'arcade', open: ['[data-tour=game-roulette]', btn('A number')], box: '.arc-sheet input', sheet: true },
   { id: 'chess', view: 'arcade', open: ['[data-tour=game-chess]'], box: '.arc-sheet input[type=search]', list: '.arc-people-list', sheet: true },
   { id: 'share', view: 'arcade', open: ['[data-tour=game-typerace]', '.arc-sheet-foot button.primary', '.arc-share-top'], box: '.arc-sheet input[type=search]', list: '.arc-places', sheet: true },
+  { id: 'help', view: 'today', open: ['.phone-top .me-btn', '.me-list button:text-is("Help")'], box: '.help-search input', list: '.help-scroll' },
   { id: 'battery', view: 'runs', open: [btn('Add a battery')], box: '.bat-form input.input' },
   { id: 'guess', view: 'runs', open: [], box: '.guess-form input', page: true },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },

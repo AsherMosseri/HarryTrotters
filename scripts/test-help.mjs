@@ -111,7 +111,11 @@ eq(searchTopics(mine, 'approve new member').some((t) => manage.includes(t.id)), 
 finds('approve new member', 'm-join', topicsFor({ pages: PAGES, isOn: () => true, manager: true, loansOn: true, labLogOn: true }));
 
 eq(['c', ' c ', '🤖', '((', ''].map(enoughTyped), [false, false, false, false, false], 'one letter or only symbols: still typing, so nothing says “No help for”');
-eq(['zz', 'pfp'].map(enoughTyped), [true, true], 'two letters are a search');
+eq(['zz', 'zzz', 'xp'].map(enoughTyped), [false, true, false], 'a letter or two is someone still typing: never "No help for…" yet');
+// Asher's recording: "he" gave headings and spoilers, "what" gave Kudos and Loans.
+for (const q of ['h', 'he', 'hel', 'help', 'what', 'wha', 'whe', 'how do i', 'the', 'not']) eq([searchTopics(mine, q).length, enoughTyped(q)], [0, false], `“${q}” says nothing yet: the list stays`);
+for (const [q, id] of [['dm', 'dm'], ['xp', 'pet-xp'], ['3d', 'robot'], ['coin', 'coins'], ['clok', 'shift-start']]) eq(top(q), id, `“${q}” still finds ${id} first`);
+ok(!searchTopics(mine, 'chat').some((t) => t.id === 'offline' || t.id === 'kudos'), 'a topic that only mentions the word stays out when others are about it');
 
 // ---------- the Help window itself ----------
 const win = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8');

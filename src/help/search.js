@@ -1,8 +1,10 @@
 // Help's search: finds a topic by what a teammate would type ("how do i clock
 // in", "pfp", "notificatons"). No React here, so the test runs it in node.
 
-// Words that say nothing about which topic.
-const SKIP = new Set('a an and are at be can cant cannot do does doesnt for from get getting got how i im in into is it its me my not of off on or our out should so some someone something that the their them there this to up want was we what whats when where which who why will with you your change use app'.split(' '));
+// Words that say nothing about which topic…
+const SKIP = new Set('a an and are at be can cant cannot do does doesnt for from get getting got had has have he hello help her hey hi him his how i im in into is it its me my not of on or our please she should so some someone something tell that the their them then there these they this those to us was we were what whats when where which who why will with would you your'.split(' '));
+// …and words that say a little: only used when there's nothing better.
+const WEAK = new Set('app change off out up use want'.split(' '));
 
 const plain = (s) =>
   String(s || '')
@@ -28,27 +30,38 @@ function near(a, b) {
 const starts = (typed, word) => word.startsWith(typed) || (word.length >= 4 && typed.startsWith(word) && typed.length - word.length <= 3);
 
 function match(typed, words, loose) {
-  if (words.includes(typed)) return 1;
-  if (typed.length >= 2 && words.some((w) => starts(typed, w))) return 0.7;
-  return loose && typed.length >= 5 && words.some((w) => near(typed, w)) ? 0.5 : 0;
+  if (words.some((w) => w === typed || w === `${typed}s`)) return 1;
+  // Two letters are a whole word ("dm", "xp") or someone still typing.
+  if (typed.length >= 3 && words.some((w) => starts(typed, w))) return 0.7;
+  return loose && typed.length >= 4 && words.some((w) => near(typed, w)) ? 0.5 : 0;
 }
 
-// Enough typed to say there's no help for it? One letter (or only symbols) is
-// someone still typing: every topic stays up until then.
-export const enoughTyped = (q) => plain(q).length >= 2;
+const useful = (s) => wordsOf(s).filter((w) => !SKIP.has(w));
+// What was typed that can say which topic.
+const usefulIn = (q) => {
+  const all = useful(q);
+  const good = all.filter((w) => !WEAK.has(w));
+  return good.length ? good : all;
+};
+
+// Enough typed to say there's no help for it? A letter or two, "what", or the
+// start of a word like it is someone still typing: the list stays up until then.
+export const enoughTyped = (q) => {
+  const typed = usefulIn(q);
+  return typed.some((w) => w.length >= 3) && !(typed.length === 1 && [...SKIP].some((s) => s.startsWith(typed[0])));
+};
 
 // The topics that match, best first: the most of what was typed, then in the
-// title before the extra words before the text.
+// title before the extra words before the text. One that only mentions the
+// word stays out when others are about it.
 export function searchTopics(topics, q) {
-  const all = wordsOf(q);
-  const useful = all.filter((w) => !SKIP.has(w));
-  const typed = useful.length ? useful : all;
+  const typed = usefulIn(q);
   if (!typed.length) return [];
   const look = (loose) =>
     topics.map((t, i) => {
-      const title = wordsOf(t.title);
-      const extra = wordsOf(t.words);
-      const text = wordsOf(t.text);
+      const title = useful(t.title);
+      const extra = useful(t.words);
+      const text = useful(t.text);
       let hits = 0;
       let score = plain(t.title) === plain(q) ? 20 : 0;
       for (const w of typed) {
@@ -62,8 +75,10 @@ export function searchTopics(topics, q) {
   if (!found.some((f) => f.hits)) found = look(true); // a typo, maybe
   const most = Math.max(...found.map((f) => f.hits), 0);
   if (!most) return [];
-  return found
-    .filter((f) => f.hits === most)
+  const best = found.filter((f) => f.hits === most);
+  const top = Math.max(...best.map((f) => f.score));
+  return best
+    .filter((f) => f.score >= top * 0.5 || f.score >= 2.8 * most)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .map((f) => f.t);
 }

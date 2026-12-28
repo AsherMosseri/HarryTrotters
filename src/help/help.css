@@ -1,21 +1,40 @@
-/* 4.0's Help (Help4.jsx): a search bar, then short topics that open with a tap. */
-.dialog.help4 { gap: 10px; }
+/* 4.0's Help (Help4.jsx): a search bar over a list of subjects, each its own page.
+   The title and the search box stay put; only .help-scroll moves, so pulling
+   down at the top can't drag them along. */
+.panel-backdrop.center > .dialog.help4 { gap: 10px; padding-bottom: 0; overflow: hidden; }
+.help-scroll {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; margin: 0 -20px; padding: 2px 20px max(20px, calc(env(safe-area-inset-bottom) + 12px));
+  overflow: hidden auto; overscroll-behavior: contain; scroll-padding: 2px 0 20px;
+}
+.panel-backdrop.center > .dialog.help4 > .help-scroll { flex-shrink: 1; }
+.help-scroll > * { flex-shrink: 0; }
+/* One size on an iPad and a computer, so it doesn't jump between pages. */
+@media (min-width: 761px) { .panel-backdrop.center > .dialog.help4 { height: 760px; } }
+@media (max-width: 760px) {
+  /* Phone, typing in the search box: the list runs on behind the keyboard
+     instead of being cut off where it starts, and scrolls clear of it. */
+  html.kb-open .panel-backdrop.center:has(> .help4) { height: auto; bottom: 0; }
+  html.kb-open .help-scroll { padding-bottom: calc(var(--vvb, 0px) + 16px); scroll-padding-bottom: calc(var(--vvb, 0px) + 16px); }
+}
+.help-back { margin-left: -10px; }
+.help-back .icon { transform: rotate(180deg); }
+@keyframes help-in { from { opacity: 0; transform: translateX(14px); } }
+:root[data-anim~='pages'] .help-page { animation: help-in 0.18s ease-out; }
 .help-search { position: relative; display: flex; align-items: center; }
 .help-search > .icon { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
 .help-search input { width: 100%; min-height: 48px; padding: 0 14px 0 42px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; }
-.help-group { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
-.help4 summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px 8px 12px; cursor: pointer; list-style: none; font-weight: 650; }
-.help4 summary::-webkit-details-marker { display: none; }
-.help4 summary:hover { background: var(--surface-2); }
-.help4 summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.help-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 14px 8px 12px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.help-group { border: 1px solid var(--border); border-radius: 14px; }
+.help-row:hover { background: var(--surface-2); }
+.help-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
 .help4 .grow { flex: 1; min-width: 0; }
 .help-ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--accent); background: var(--accent-soft); }
 .help-chev { flex: none; color: var(--muted); transition: transform 0.15s; }
-details[open] > summary > .help-chev { transform: rotate(90deg); }
+[aria-expanded='true'] > .help-chev { transform: rotate(90deg); }
 .help-list { display: flex; flex-direction: column; }
-.help-group > .help-list { border-top: 1px solid var(--border); background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
+.help-page > .help-list { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .help-topic + .help-topic { border-top: 1px solid var(--border); }
-.help-topic > summary { min-height: 48px; font-weight: 550; }
+.help-topic > .help-row { font-weight: 600; }
 .help-topic .help-ic { width: 28px; height: 28px; margin: 0 2px; background: transparent; color: var(--muted); }
 .help-body { display: flex; align-items: center; gap: 14px; padding: 2px 14px 14px; }
 .help-body p { flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; }
@@ -35,7 +54,7 @@ details[open] > summary > .help-chev { transform: rotate(90deg); }
 /* What they typed can be one long word; the buttons go under each other when there's no room. */
 .help-none b { max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .help-none-btns { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
-.help-tour-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 14px 14px; }
+.help-tour-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .help-tour-body p { margin: 0; }
 .help-chapters { display: flex; flex-wrap: wrap; gap: 8px; }
 .help-foot { display: flex; flex-direction: column; margin-top: 6px; border-top: 1px solid var(--border); }
