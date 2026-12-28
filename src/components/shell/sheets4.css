@@ -5,21 +5,22 @@
 /* More */
 .more4-group + .more4-group { margin-top: 14px; }
 .more4-head { margin: 2px 2px 8px; font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.more4-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-@media (min-width: 560px) { .more4-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.more4-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .more4-tile {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 92px; padding: 12px 4px 10px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 9px 2px 8px;
   border: 1px solid var(--hairline, var(--border)); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
 }
 .more4-tile:active { transform: scale(0.97); }
 .more4-tile.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
-.more4-icon { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; color: #fff; }
+.more4-icon { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; }
 .more4-icon .icon { color: #fff; }
 .more4-badge {
   position: absolute; top: -6px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
   background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 750; box-shadow: 0 0 0 2px var(--surface);
 }
-.more4-label { font-size: 13.5px; font-weight: 650; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.more4-label { font-size: 12.5px; font-weight: 650; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+/* An iPhone SE: four across, each word whole. */
+@media (max-width: 360px) { .more4-grid { gap: 6px; } .more4-label { font-size: 11px; overflow-wrap: normal; } }
 .more4-edit {
   display: inline-flex; align-items: center; gap: 6px; align-self: center; margin: 16px auto 2px; min-height: 44px; padding: 0 16px;
   border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 650; cursor: pointer;

@@ -96,6 +96,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { bumpOpens } from '../pageOpens.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
@@ -2644,6 +2645,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // Quick add: { title, assignees, dueDate, subteam } → saved as To Do.
       add: (data) => api.create({ status: 'todo', priority: 'medium', ...data }, { quiet: true }).then((id) => !!id),
       more: (data) => setNewTask({ status: 'todo', ...data }),
+      // Mine's "Open team tasks": put yourself on one nobody has, the same
+      // change as picking yourself in the task. If someone just took it, it's
+      // already theirs and nothing is saved.
+      take: async (t) => {
+        const now = tasksRef.current?.find((x) => x.id === t.id);
+        if (!now || now.deletedAt || now.assignees?.length) return false;
+        return api.update(now, { assignees: [actor.name] });
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [actor.name, today, compDay, allRenames, circle.recent, phone, api],
@@ -2675,6 +2684,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (four && actor.admin ? suggestMilestone({ competitions, milestones, today: compDay, skip: Array.isArray(msSkip) ? msSkip : [] }) : null),
     [four, actor.admin, competitions, milestones, compDay, msSkip],
   );
+
+  // The dot on the Milestones tab says there's a suggestion you haven't seen:
+  // looking at Milestones clears it (it's about the competition it's for).
+  const [msSeen, setMsSeen] = useLocalStorage('ms-suggest-seen', '');
+  const msSuggestId = msSuggestion?.comp?.id || '';
+  useEffect(() => {
+    if (view === 'milestones' && msSuggestId && msSeen !== msSuggestId) setMsSeen(msSuggestId);
+  }, [view, msSuggestId, msSeen, setMsSeen]);
+  // How often you open each page here, for the four on top of More (4.0).
+  const [pageOpens, setPageOpens] = useLocalStorage(useMemo(() => myKey('page-opens'), [myKey]), {});
+  const countedView = useRef('');
+  useEffect(() => {
+    if (!four || actor.preview || countedView.current === view) return;
+    countedView.current = view;
+    setPageOpens((c) => bumpOpens(c, view === 'table' ? 'board' : view));
+  }, [four, actor.preview, view, setPageOpens]);
+  const msDot = !!msSuggestId && msSeen !== msSuggestId && view !== 'milestones';
 
   // The table's status buttons: counts under every filter except the
   // statuses themselves (those buttons are what pick the statuses).
@@ -4212,6 +4238,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const phoneTabs = tasksBoth ? views.filter(([id]) => id !== 'table') : views;
   // 4.0: Milestones is a tab of Tasks, so the Tasks tab stays lit there.
   const phoneTab = tasksBoth && view === 'table' ? 'board' : four && view === 'milestones' && phoneTabs.some(([id]) => id === 'board' || id === 'table') ? phoneTabs.find(([id]) => id === 'board' || id === 'table')[0] : view;
+  // Milestones is a tab at the top of Tasks (4.0), so More doesn't list it again.
+  const taskTabHere = phoneTabs.some(([id]) => id === 'board' || id === 'table');
   const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
     <div className={`seg seg-fit${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
@@ -4294,7 +4322,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClick={() => (id === 'milestones' ? setView('milestones') : (setTasksTab(id), view === 'milestones' && openPage('tasks', id)))}
             >
               {label}
-              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
+              {id === 'milestones' && msDot && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
             </button>
           );
         })}
@@ -6314,12 +6342,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               {phoneSheet === 'more' && (
                 <MoreSheet
                   views={phoneTabs}
+                  opens={pageOpens}
+                  hide={four && taskTabHere ? ['milestones'] : []}
                   view={phoneTab}
                   setView={openPhoneTab}
                   four={four}
                   badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
                   live={myShift ? { shifts: true } : undefined}
-                  extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', color: '#be185d', onOpen: wrapped.show }] : []}
+                  extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', onOpen: wrapped.show }] : []}
                   onClose={closeSheet}
                   onEditTabs={() => {
                     closeSheet();

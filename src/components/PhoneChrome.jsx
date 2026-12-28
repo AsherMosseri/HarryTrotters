@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CloseIcon, Overlay } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useEscape } from '../util.js';
+import { topPages } from '../pageOpens.js';
 
 // Phone layout pieces: the bottom tab bar, and sheets that slide up from the bottom.
 export const PHONE_MAIN_COUNT = 4;
@@ -175,9 +176,11 @@ export function BottomNav({ views, view, setView, badges = {}, live = {}, onMore
 }
 
 // extra (4.0): tiles for things that aren't tabs, at the start of Fun
-// ([{ id, label, icon, color, onOpen }], like Season Wrapped while it's open).
-export function MoreSheet({ views, view, setView, badges = {}, live = {}, onClose, four = false, onEditTabs, extra = [] }) {
-  if (four) return <MoreGrid views={views} view={view} setView={setView} badges={badges} live={live} onClose={onClose} onEditTabs={onEditTabs} extra={extra} />;
+// ([{ id, label, icon, onOpen }], like Season Wrapped while it's open).
+// opens (4.0): how often you open each page (pageOpens.js); hide: pages that
+// are a tab of another page already.
+export function MoreSheet({ views, view, setView, badges = {}, live = {}, onClose, four = false, onEditTabs, extra = [], opens = null, hide = [] }) {
+  if (four) return <MoreGrid opens={opens} hide={hide} views={views} view={view} setView={setView} badges={badges} live={live} onClose={onClose} onEditTabs={onEditTabs} extra={extra} />;
   return (
     <Sheet title="More" onClose={onClose}>
       <div className="more-list">
@@ -203,7 +206,7 @@ export function MoreSheet({ views, view, setView, badges = {}, live = {}, onClos
 }
 
 // 4.0's More: the tabs that aren't in the bottom bar as a grid of tiles, in
-// three groups. Team is the everyday team work (what you build, track and
+// three groups, with the four you open most in a row on top. Team is the everyday team work (what you build, track and
 // who's on it), Compete is everything for events and judges, and Fun is the
 // rest (Market, Learn and anything new). Each group keeps your order from
 // Edit tabs; a tab you moved into the bar isn't repeated here.
@@ -212,25 +215,49 @@ const MORE_GROUPS = [
   ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
   ['fun', 'Fun', ['arcade', 'market', 'learn']],
 ];
-// Each tab's tile color (the white icon on each passes 4.5:1).
-const TILE_COLORS = {
-  board: '#2563eb', table: '#2563eb', chat: '#4f46e5', shifts: '#0f766e', milestones: '#c2410c', checklists: '#15803d', team: '#7c3aed',
-  robot: '#475569', parts: '#b45309', wishlist: '#db2777', resources: '#0369a1', runs: '#1d4ed8', scout: '#0e7490', judging: '#a16207',
-  outreach: '#be185d', market: '#9a6b00', learn: '#6d28d9', today: '#14284b', arcade: '#86198f',
-  lablog: '#155e75',
-};
+// One color for each group (the white icon on each passes 4.5:1).
+const GROUP_COLORS = { team: '#1d4ed8', compete: '#b45309', fun: '#7c3aed' };
+const groupOf = (id) => MORE_GROUPS.find((g) => g[2].includes(id))?.[0] || 'fun';
 export const moreGroups = (ids) => {
   const known = new Set(MORE_GROUPS.flatMap((g) => g[2]));
   return MORE_GROUPS.map(([key, title, list]) => [key, title, ids.filter((id) => (key === 'fun' ? list.includes(id) || !known.has(id) : list.includes(id)))]).filter((g) => g[2].length);
 };
 
-function MoreGrid({ views, view, setView, badges, live = {}, onClose, onEditTabs, extra = [] }) {
-  const rest = views.slice(PHONE_MAIN_COUNT);
+function MoreGrid({ views, view, setView, badges, live = {}, onClose, onEditTabs, extra = [], opens = null, hide = [] }) {
+  const rest = views.slice(PHONE_MAIN_COUNT).filter(([id]) => !hide.includes(id));
   const label = Object.fromEntries(rest.map(([id, l]) => [id, tabLabel(id, l)]));
-  const groups = moreGroups(rest.map(([id]) => id));
+  // The row on top is worked out once, when More opens, so nothing moves under
+  // your finger. A page up there isn't repeated in its group.
+  const [top] = useState(() => topPages(opens, rest.map(([id]) => id)));
+  const groups = moreGroups(rest.map(([id]) => id).filter((id) => !top.includes(id)));
   if (extra.length && !groups.some((g) => g[0] === 'fun')) groups.push(['fun', 'Fun', []]);
+  const tile = (id) => (
+    <button
+      key={id}
+      type="button"
+      className={`more4-tile${view === id ? ' on' : ''}`}
+      aria-current={view === id ? 'page' : undefined}
+      aria-label={live?.[id] ? `${label[id]}, ${LIVE_LABELS[id] || 'running'}` : undefined}
+      onClick={() => {
+        setView(id);
+        onClose();
+      }}
+    >
+      <span className="more4-icon" style={{ background: GROUP_COLORS[groupOf(id)] }}>
+        <Icon name={TAB_ICONS[id] || 'more'} size={22} />
+        {badges[id] ? <span className="more4-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : live?.[id] ? <LiveDot className="more4-live" /> : null}
+      </span>
+      <span className="more4-label">{label[id]}</span>
+    </button>
+  );
+  const topIds = top.filter((id) => label[id]);
   return (
     <Sheet title="More" onClose={onClose} className="more4">
+      {topIds.length > 0 && (
+        <section className="more4-group more4-top" aria-label="Opened most">
+          <div className="more4-grid">{topIds.map(tile)}</div>
+        </section>
+      )}
       {groups.map(([key, title, ids]) => (
         <section key={key} className="more4-group" aria-label={title}>
           <h3 className="more4-head">{title}</h3>
@@ -246,31 +273,13 @@ function MoreGrid({ views, view, setView, badges, live = {}, onClose, onEditTabs
                     x.onOpen();
                   }}
                 >
-                  <span className="more4-icon" style={{ background: x.color || '#475569' }}>
-                    <Icon name={x.icon || 'more'} size={24} />
+                  <span className="more4-icon" style={{ background: GROUP_COLORS.fun }}>
+                    <Icon name={x.icon || 'more'} size={22} />
                   </span>
                   <span className="more4-label">{x.label}</span>
                 </button>
               ))}
-            {ids.map((id) => (
-              <button
-                key={id}
-                type="button"
-                className={`more4-tile${view === id ? ' on' : ''}`}
-                aria-current={view === id ? 'page' : undefined}
-                aria-label={live?.[id] ? `${label[id]}, ${LIVE_LABELS[id] || 'running'}` : undefined}
-                onClick={() => {
-                  setView(id);
-                  onClose();
-                }}
-              >
-                <span className="more4-icon" style={{ background: TILE_COLORS[id] || '#475569' }}>
-                  <Icon name={TAB_ICONS[id] || 'more'} size={24} />
-                  {badges[id] ? <span className="more4-badge">{badges[id] > 99 ? '99+' : badges[id]}</span> : live?.[id] ? <LiveDot className="more4-live" /> : null}
-                </span>
-                <span className="more4-label">{label[id]}</span>
-              </button>
-            ))}
+            {ids.map(tile)}
           </div>
         </section>
       ))}

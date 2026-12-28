@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { STATUSES } from '../config.js';
 import { dueInfo, useMedia } from '../util.js';
-import { Avatar, usePeople } from './common.jsx';
+import { Avatar, CloseIcon, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
-import { andList, doneBy, dueChoices, mineGroups, parseQuickAdd, planLines, shortNames, teamGroups, undoDone } from '../../functions/shared/tasks.js';
+import { andList, doneBy, dueChoices, grabTasks, mineGroups, parseQuickAdd, planLines, shortNames, teamGroups, undoDone } from '../../functions/shared/tasks.js';
 import { shortDate } from '../milestones.js';
 import { CaughtUp } from './shell/CaughtUp.jsx';
 
@@ -212,6 +212,7 @@ export function TaskRow({ task, onOpen, showWho = false, tour = false, group = '
 const QA_SHORT = 'Add “Fix intake @Sam fri”';
 export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix intake @Leonard fri”', tour = false, bar = false }) {
   const narrow = useMedia('(max-width: 480px)');
+  const tiny = useMedia('(max-width: 360px)');
   const kit = useTaskKit();
   const people = usePeople();
   const [text, setText] = useState('');
@@ -283,7 +284,7 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
             setText(e.target.value);
             if (!e.target.value) setFix({});
           }}
-          placeholder={narrow ? QA_SHORT : placeholder}
+          placeholder={tiny ? 'Add a task' : narrow ? QA_SHORT : placeholder}
           aria-label="Quick add a task"
           enterKeyHint="done"
           autoCapitalize="sentences"
@@ -393,6 +394,44 @@ function Group({ label, tasks, tone = '', onOpen, showWho, tourFirst }) {
   );
 }
 
+// A team task to pick up (Mine, when you have none): one nobody has gets Take
+// it, someone else's shows who has it. Tapping the row opens the task. No
+// circle here, so a tap can't finish a task that isn't yours.
+function GrabRow({ task, onOpen }) {
+  const kit = useTaskKit();
+  const people = usePeople();
+  const [busy, setBusy] = useState(false);
+  const who = task.assignees || [];
+  const due = dueInfo(task.dueDate, task.status);
+  return (
+    <li className="tk-row" data-flip={task.id}>
+      <div className="tk-face tk-grab">
+        <button type="button" className="tk-main" onClick={() => onOpen(task.id)}>
+          <span className="tk-title">{task.title || 'Untitled'}</span>
+          <span className="tk-sub">{[due?.label, who.length ? who.map((n) => people?.labelOf?.(n) || n).join(', ') : 'No one has it', task.subteam].filter(Boolean).join(' · ')}</span>
+        </button>
+        {!who.length && (
+          <button
+            type="button"
+            className="btn tk-take"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await kit.take(task);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Take it
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 // Tasks just finished stay where they were (with Undo) until Undo runs out.
 function withRecent(tasks, recent) {
   if (!recent.size) return tasks;
@@ -410,6 +449,8 @@ export function MineList({ tasks, onOpen, filter = (t) => t, onTeam }) {
   const empty = !g.overdue.length && !g.week.length && !g.later.length;
   const g0 = empty ? mineGroups(all, kit.me, kit.today, kit.weekStart) : g;
   const none = !g0.overdue.length && !g0.week.length && !g0.later.length;
+  // Nothing of yours: a few of the team's to pick up. (No kit.take: nothing to pick up.)
+  const grab = none ? grabTasks(all, kit.me) : [];
   const firstGroup = g.overdue.length ? 'overdue' : g.week.length ? 'week' : 'later';
   return (
     <div className="tk-mine">
@@ -419,9 +460,24 @@ export function MineList({ tasks, onOpen, filter = (t) => t, onTeam }) {
         <CaughtUp
           me={kit.me}
           className="tk-caught"
-          text="Nothing on your plate. Add one at the bottom, or pick one up from Team."
-          next={onTeam ? { label: 'See Team tasks', onClick: onTeam } : null}
+          text={grab.length ? 'Nothing on your plate. You could pick one of these up.' : 'Nothing on your plate. Add one at the bottom.'}
+          next={onTeam && !grab.length ? { label: 'See Team tasks', onClick: onTeam } : null}
         />
+      )}
+      {grab.length > 0 && (
+        <section className="tk-group">
+          <h3 className="tk-group-head">Open team tasks</h3>
+          <ul className="tk-list">
+            {grab.map((t) => (
+              <GrabRow key={t.id} task={t} onOpen={onOpen} />
+            ))}
+          </ul>
+          {onTeam && (
+            <button type="button" className="link-btn tk-see-team" onClick={onTeam}>
+              See all team tasks
+            </button>
+          )}
+        </section>
       )}
       <Group label="Overdue" tone="bad" tasks={g.overdue} onOpen={onOpen} tourFirst={firstGroup === 'overdue'} />
       <Group label="This week" tasks={g.week} onOpen={onOpen} tourFirst={firstGroup === 'week'} />
@@ -568,6 +624,8 @@ export function WeekPlanCard({ onDone }) {
   const people = usePeople();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  // Closed it's one line and a button; the box to type in opens on a tap.
+  const [open, setOpen] = useState(false);
   const roster = people?.roster || [];
   const lines = planLines(text).map((l) =>
     parseQuickAdd(l, {
@@ -592,6 +650,23 @@ export function WeekPlanCard({ onDone }) {
     if (n) onDone(n);
   };
   const who = (l) => l.assignees.map((n) => (n === kit.me ? 'You' : first(n))).join(', ');
+  if (!open)
+    return (
+      <section className="nn-card wp-card wp-closed" aria-label="This week’s plan">
+        <div className="wp-line">
+          <span className="grow">
+            <b>Plan the week</b>
+            <small>One line for each task</small>
+          </span>
+          <button type="button" className="btn primary" onClick={() => setOpen(true)}>
+            Plan
+          </button>
+          <button type="button" className="icon-btn" aria-label="Not this week" title="Not this week" onClick={() => onDone(0)}>
+            <CloseIcon />
+          </button>
+        </div>
+      </section>
+    );
   return (
     <section className="nn-card wp-card" aria-label="This week’s plan">
       <p className="nn-kicker">Monday plan</p>

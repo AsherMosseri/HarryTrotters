@@ -1172,6 +1172,13 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 /* One line each ("On shift 1h 16m"); on a narrow phone the second button goes under the first instead of squeezing both. */
 .pit-btn { white-space: nowrap; flex: 0 1 auto; justify-content: center; }
 @media (max-width: 480px) { .pit-btn { flex: 1 1 auto; } }
+/* Competition mode while the event is still days away: a small quiet button. */
+@media (max-width: 360px) {
+  /* A narrow phone: the event's name goes under the number, not broken mid-word beside the robot. */
+  .content.today .pit-count { flex-direction: column; align-items: flex-start; padding-right: 0; }
+}
+.pit-btn.far, .t4-band-actions .pit-btn.far { flex: 0 0 auto; height: 32px; min-height: 32px; padding: 0 10px; font-size: 13px; font-weight: 600; margin-left: -10px; background: none; border-color: transparent; color: rgb(255 255 255 / 78%); position: relative; }
+.pit-btn.far::after { content: ''; position: absolute; inset: -6px 0; }
 .pit-robot {
   position: relative; z-index: 0; width: 240px; height: auto; flex: none; align-self: flex-end; margin: -10px 22px -8px 0;
   filter: drop-shadow(0 18px 18px rgb(0 0 0 / 45%));
@@ -6975,6 +6982,13 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-week-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .tk-week-who { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--muted); }
 .wp-text { width: 100%; resize: vertical; font-size: 16px; margin-top: 8px; }
+.wp-card.wp-closed { padding: 10px 8px 10px 14px; }
+.wp-line { display: flex; align-items: center; gap: 8px; }
+.wp-line .grow { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.wp-line b { font-size: 16px; }
+.wp-line small { font-size: 13.5px; color: var(--muted); }
+.wp-line .btn { flex: none; min-height: 40px; }
+.wp-line .icon-btn { flex: none; width: 44px; height: 44px; }
 .wp-lines { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .wp-lines li { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 14px; }
 .wp-lines li span { color: var(--muted); }
@@ -7009,6 +7023,14 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    right edge (Competition mode ran off it; the band has no right padding). */
 @media (max-width: 760px) {
   .content.today .pit-actions, .content.today .pit-labcheck { margin-right: 18px; }
+  /* The team's week too: three equal columns, and the words wrap in theirs
+     ("Tasks done" was cut off at the band's edge). */
+  .content.today .pit-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; max-width: none; margin-right: 18px; }
+  .content.today .pit-stats .ps-item { min-width: 0; padding: 0 0 0 12px; }
+  .content.today .pit-stats .ps-item + .ps-item { margin-left: 8px; }
+  .content.today .pit-stats .ps-item:first-child { padding-left: 0; }
+  .content.today .pit-stats .ps-label { letter-spacing: 0.04em; line-height: 1.3; min-height: 2.6em; }
+  .content.today .pit-stats :is(.ss-up, .ss-down) { white-space: normal; border-radius: 10px; padding: 3px 8px; line-height: 1.3; }
 }
 
 /* ---------- 4.0's one-glance Today (TodayV4.jsx) ----------
@@ -7084,7 +7106,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-row-text b { font-weight: 700; }
 .t4-fact { color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
 .t4-row > svg, .t4-approve-line > svg { flex: none; color: var(--muted); }
-.t4-dot { width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--muted); }
+.t4-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
 .warn > .t4-dot { background: #f0a020; }
 .bad > .t4-dot { background: var(--danger); }
 .good > .t4-dot { background: var(--st-done); }
@@ -7262,7 +7284,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 }
 /* Quick add: a bar stuck to the bottom of the page, over the list, above the bottom nav. */
 .tk-qa-bar { position: sticky; bottom: 0; z-index: 4; margin-inline: -16px; margin-bottom: -24px; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); background: linear-gradient(to bottom, transparent, var(--page-end, var(--bg)) 14px); }
-.phone-shell .tk-qa-bar { padding-bottom: 8px; }
+.phone-shell .tk-qa-bar { padding-bottom: 12px; }
 /* A short list: the bar still sits at the bottom of the screen. */
 /* The header's shift pill under 400px wide (4.0): an icon and the time. */
 .shift-pill-icon { display: none; }
@@ -7274,12 +7296,15 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .content:has(> .tk-qa-bar) { display: flex; flex-direction: column; }
 .content > .tk-qa-bar { margin-top: auto; padding-top: 16px; }
 .shell:not(.phone-shell) .tk-qa-bar { margin-inline: -28px; margin-bottom: -32px; padding-inline: 28px; padding-bottom: 14px; }
+/* The page's own thin line, not a dark outline. */
+.tk-qa-bar .qa-line { border: 1px solid var(--border); }
+.tk-qa-bar .qa-line:focus-within { border-color: var(--accent); }
 .tk-qa-bar .qa { margin: 0; max-width: 760px; }
 .tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
 .qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
 
 /* "All caught up" (shell/CaughtUp.jsx): your pet and one next thing to do. */
-.caught-up { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius, 14px); border: 1px solid var(--border); background: color-mix(in srgb, var(--st-done) 7%, var(--surface)); }
+.caught-up { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--radius, 14px); border: 1px solid var(--border); background: var(--surface); }
 .cu-face { flex: none; width: 64px; height: 64px; display: grid; place-items: center; }
 .cu-check { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--st-done) 22%, var(--surface)); color: var(--st-done); }
 .cu-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -7289,6 +7314,10 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .cu-next svg { vertical-align: -2px; margin-left: 2px; }
 .cu-fact { color: var(--muted); font-weight: 500; }
 .tk-caught { margin-top: 10px; }
+/* Open team tasks to pick up, under it. */
+.tk-grab { padding-left: 14px; }
+.tk-take { flex: none; min-height: 40px; padding: 0 14px; }
+.tk-see-team { min-height: 44px; }
 
 /* ==========================================================================
    Today: Tiles at a glance (4.0, TodayV4.jsx). The rows that need you stay on
@@ -7299,7 +7328,15 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* The winter header scene goes here (a later batch). Empty for now. */
 .t4-scene { height: var(--t4-scene-h, 0); }
 .t4-more { align-self: flex-start; min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 650; }
-.t4-top-rows { border-top: 1px solid var(--border); }
+.t4-top-rows { border: 1px solid var(--border); border-radius: var(--radius, 14px); background: var(--surface); box-shadow: var(--shadow-sm, none); }
+/* The rows among the cards (Unread, Your tasks, Before the event) are in a
+   card of their own, not loose on the page's background. */
+.t4-top-rows .t4-li:last-child { border-bottom: 0; }
+.t4-top-rows .t4-row { min-height: 50px; padding: 8px 14px; }
+/* No colored dot in here (only some rows had one, so the words didn't line up); overdue or blocked says so in red. */
+.t4-top-rows .t4-dot { display: none; }
+.t4-top-rows .t4-row.bad .t4-fact { color: var(--danger-text, var(--danger)); }
+.t4-top-rows .t4-fold { padding: 0 14px 12px; }
 .t4-tiles-wrap { container-type: inline-size; }
 .t4-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .t4-tiles > :last-child:nth-child(2n + 1) { grid-column: span 2; }
@@ -7337,7 +7374,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tt-pet .tt-art { min-height: 60px; }
 .tt-pet.m-sad .tt-sub { color: var(--danger-text, var(--danger)); }
 .tt-pet.m-happy .tt-sub { color: color-mix(in srgb, var(--st-done) 70%, var(--text)); }
-.tt-pet .tt-label { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); }
 /* Team hours: this week (bright) over the same time last week (dim) */
 .tt-bars { display: flex; flex-direction: column; gap: 5px; width: 100%; }
 .tt-bar { display: block; height: 8px; border-radius: 4px; background: var(--accent); }
@@ -7596,7 +7632,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 :root .seg.seg-icons[role='tablist'] > button { padding: 0 10px; }
 /* Tasks' row (Mine, Team, Board, Milestones, then search) on a phone: in line
    with the page's cards (16px, not the computer's 28px), and the iOS tab size
-   (13px). Milestones' dot sits in the tab's top corner, above the word. Each
+   (13px). Milestones' dot sits right after the word, never on it. Each
    word keeps 6px inside its part (Milestones touched the open tab's edge on
    an iPhone 13): the others share what's left equally, a few px narrower. */
 @media (max-width: 760px) {
@@ -7606,7 +7642,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   :root .tk-seg.seg[role='tablist'] > :is(button, [role='tab']) { padding: 0 6px; font-size: 13px; }
   .tk-search-btn { width: 40px; height: 40px; }
 }
-:root .tk-seg .tk-ms-dot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; margin: 0; }
+:root .tk-seg .tk-ms-dot { position: static; flex: none; align-self: flex-start; width: 7px; height: 7px; margin: 8px 0 0 3px; }
 /* A tab row in a toolbar, on the line with worded buttons or a search box
    (Robot's View / Pins / Sandbox / Compare beside Upload and Delete version,
    the Lab log's tabs beside its search and Filters): each tab sized to its
