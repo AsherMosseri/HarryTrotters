@@ -439,6 +439,10 @@ export function beg(bank, now, rng = secureRandom) {
 // MAX_BALANCE): "Slots: won 120 (capped at 1,000,000)". With the rules from
 // before 4.0: cappedText(RULES_OLD), " (capped at a googol)".
 export const CAPPED = cappedText(RULES_V4);
+// A win the ceiling cut to nothing (you were at it already): the card's net is
+// 0, like a tie's, but it was a win. Only the words: what's paid is above.
+export const limitWin = (c) => c?.capped === true && !Number(c.net);
+export const limitWinText = (mine) => (mine ? 'You won, but you’re at the coin limit' : 'Won, but they’re at the coin limit');
 
 // /rob near the ceiling (coins.js MAX_BALANCE): whoever the coins go to (the
 // robber, or the person robbed when the robber is caught and fined) takes in

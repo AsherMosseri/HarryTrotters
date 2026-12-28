@@ -9,6 +9,8 @@ import {
   handValue,
   hlChance,
   hlStep,
+  limitWin,
+  limitWinText,
   minesMultiplier,
   rouletteColor,
 } from '../../../functions/shared/casino.js';
@@ -100,7 +102,7 @@ export function CapNote({ on }) {
   return on ? <div className="muted tiny">Capped: nobody can hold more than {rules.maxText} coins.</div> : null;
 }
 
-function Outcome({ c, reveal = '', held }) {
+function Outcome({ c, mine, reveal = '', held }) {
   if (c.status === 'playing')
     return (
       <div className="muted small">
@@ -120,6 +122,8 @@ function Outcome({ c, reveal = '', held }) {
         <>
           Lost <Amt n={-net} />
         </>
+      ) : limitWin(c) ? (
+        limitWinText(mine)
       ) : (
         'Push: bet back'
       )}
@@ -234,7 +238,7 @@ function Slots({ m, c, mine, held }) {
       </div>
       <div className="cz-line">
         <b className={`${spin ? 'cz-reveal now' : ''}${wait(held)}`}>{c.game.line}</b>
-        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
+        <Outcome c={c} mine={mine} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
@@ -278,7 +282,7 @@ function Dice({ m, c, mine, held }) {
         />
         <BigWin c={c} pop={roll} held={held} />
       </div>
-      <Outcome c={c} reveal={roll ? 'now' : ''} held={held} />
+      <Outcome c={c} mine={mine} reveal={roll ? 'now' : ''} held={held} />
     </div>
   );
 }
@@ -307,7 +311,7 @@ function Coinflip({ m, c, mine, held }) {
       </div>
       <div className="cz-flip-text">
         {c.game.side === 'edge' && <div className={`${spin ? 'cz-reveal now' : ''}${wait(held)}`}>It landed on its EDGE. The house wins.</div>}
-        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
+        <Outcome c={c} mine={mine} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
@@ -337,7 +341,7 @@ function Roulette({ m, c, mine, held }) {
         <div>
           You bet on <b>{c.game.spot}</b>.
         </div>
-        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
+        <Outcome c={c} mine={mine} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
@@ -466,7 +470,7 @@ function Blackjack({ m, c, mine, mv, locked, held }) {
           ) : (
             label && <b className={`${justEnded ? 'cz-reveal now' : ''}${wait(held)}`}>{label}</b>
           )}
-          {!playing && <Outcome c={c} reveal={justEnded ? 'now' : ''} held={held} />}
+          {!playing && <Outcome c={c} mine={mine} reveal={justEnded ? 'now' : ''} held={held} />}
         </div>
       )}
     </div>
@@ -609,7 +613,7 @@ function Crash({ c, mine, mv }) {
               <span className="muted small">(it would have crashed at {c.game.point}×)</span>
             </b>
           )}
-          <Outcome c={c} />
+          <Outcome c={c} mine={mine} />
         </div>
       )}
     </div>
@@ -691,7 +695,7 @@ function Mines({ c, mine, mv }) {
       ) : (
         <div className="cz-controls cz-done">
           <b>{c.status === 'boom' ? 'Boom.' : c.status === 'refunded' ? 'Left alone: bet back.' : `Cashed out at ${g.multiplier}×`}</b>
-          <Outcome c={c} />
+          <Outcome c={c} mine={mine} />
         </div>
       )}
     </div>
@@ -779,7 +783,7 @@ function HighLow({ c, mine, mv }) {
                 ? 'Left alone: bet back.'
                 : `Cashed out at ${g.multiplier}×`}
           </b>
-          <Outcome c={c} />
+          <Outcome c={c} mine={mine} />
         </div>
       )}
     </div>

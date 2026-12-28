@@ -20,7 +20,7 @@
 
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
 import { BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
-import { CASINO, ECONOMY, parseBet } from './casino.js';
+import { CASINO, ECONOMY, parseBet, limitWin } from './casino.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
 import { AWARD_CAPS } from './coins.js';
@@ -533,7 +533,7 @@ export function resultOf(m, me = '') {
     const p = c.game || {};
     const net = Number(c.net) || 0;
     const at = name === 'crash' && c.game?.status === 'cashed' ? ` at ${x(p.at)}` : name === 'mines' && p.status === 'cashed' ? ` at ${x(p.multiplier)}` : '';
-    const line = net > 0 ? `won ${coinsText(net)} on ${nameOf(name)}${at}` : net < 0 ? `lost ${coinsText(-net)} on ${nameOf(name)}` : `got the bet back on ${nameOf(name)}`;
+    const line = net > 0 ? `won ${coinsText(net)} on ${nameOf(name)}${at}` : net < 0 ? `lost ${coinsText(-net)} on ${nameOf(name)}` : limitWin(c) ? `won on ${nameOf(name)}${at}, but hit the coin limit` : `got the bet back on ${nameOf(name)}`;
     return { game: name, icon: iconOf(name), who: by, line, net, win: net > 0, title: nameOf(name) };
   }
   if (ECONOMY.includes(name)) {

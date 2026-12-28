@@ -3,6 +3,7 @@
 // back, the Lounge's filter, the home's lists, the share checks (the server's
 // and demo mode's), old links into the Arcade, and the header's numbers.
 // Run: node scripts/test-arcade.mjs
+import * as casino from '../functions/shared/casino.js';
 import { checks } from './assert.mjs';
 import * as A from '../functions/shared/arcadeHome.js';
 import { AWARD_CAPS } from '../functions/shared/coins.js';
@@ -166,6 +167,16 @@ eq(A.funLaunch(sheet('minesweep', 'expert')), { game: 'minesweep', mode: 'solo',
 // ---------- the Lounge ----------
 const say = (text, extra = {}) => ({ id: `m${Math.random()}`, by: 'Owen Parker', text, at: NOW, ...extra });
 const card = (name, cmd = {}, extra = {}) => say('', { bot: true, cmd: { name, ...cmd }, ...extra });
+// A win at the coin limit pays nothing over the bet: still a win, not a push.
+{
+  const won = (more) => ({ id: 'w1', by: 'Ada', at: 1, cmd: { name: 'dice', status: 'done', bet: 10, payout: 10, net: 0, game: { you: [6, 5], house: [1, 2] }, ...more } });
+  eq(A.resultOf(won({ capped: true }), 'Ada').line, 'won on Dice, but hit the coin limit', 'a win at the coin limit says so');
+  eq(A.resultOf(won({ capped: true }), 'Ada').win, false, 'its look and what counts as a win stay as they were (words only)');
+  eq(A.resultOf(won({}), 'Ada').line, 'got the bet back on Dice', 'a real tie still gives the bet back');
+  eq(A.resultOf(won({ capped: true, net: 4 }), 'Ada').line, 'won 4 on Dice', 'a win the limit only cut shows what it paid');
+  eq([casino.limitWin({ net: 0, capped: true }), casino.limitWin({ net: 0 }), casino.limitWin({ net: 4, capped: true }), casino.limitWin({ net: -4 })], [true, false, false, false], 'which cards say it');
+  eq([casino.limitWinText(true), casino.limitWinText(false)], ['You won, but you’re at the coin limit', 'Won, but they’re at the coin limit'], 'the card’s words, for you and for people watching');
+}
 eq(A.loungeShows(say('who’s up for checkers?')), true, 'people talking: in the Lounge');
 eq(A.loungeShows(say('', { photo: { url: 'x' } })), true, 'a photo: in the Lounge');
 eq(A.loungeShows(card('share', { key: 'result-x' })), true, 'a shared win: in the Lounge');
