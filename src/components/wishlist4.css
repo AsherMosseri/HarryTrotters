@@ -34,10 +34,12 @@
 .wc4-row.dragging { border-radius: 10px; }
 .wc4-row + .wc4-row { border-top: 1px solid var(--border); }
 .wc4-row.dragging { z-index: 2; box-shadow: var(--shadow); }
-.wc4-row.over { box-shadow: inset 0 0 0 2px var(--accent); }
-.wc4-line { display: flex; align-items: center; min-width: 0; padding-left: 6px; }
-.wc4-line .cl-grip { flex: none; width: 36px; height: 44px; touch-action: none; }
-.wc4-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px 6px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+/* Where it will land. Drawn inside the row, so its corners don't show around
+   the dragged row's rounded ones. */
+.wc4-row.over::after { content: ''; position: absolute; inset: 3px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
+.wc4-line { display: flex; align-items: center; min-width: 0; }
+.wc4-line .cl-grip { flex: none; width: 44px; margin: 0; height: 44px; touch-action: none; }
+.wc4-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .wc4-main .icon { flex: none; color: var(--muted); }
 .wc4-main .muted { flex: none; }
 .wc4-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; font-size: 18px; background: color-mix(in srgb, var(--c) 22%, var(--surface)); }

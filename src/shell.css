@@ -7225,6 +7225,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .chip-scroll > * { flex: none; white-space: nowrap; }
 .hit44 { position: relative; }
 .hit44::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* The X of a dialog: the same, 3px past the 38px button (the header's gap is 8px). */
+:is(.panel-head, .dialog-head, .sheet-head) > .icon-btn[aria-label='Close']:not(.small) { position: relative; }
+:is(.panel-head, .dialog-head, .sheet-head) > .icon-btn[aria-label='Close']:not(.small)::after { content: ''; position: absolute; inset: -3px; }
 
 /* Pet games: no best yet says so (not a lone dash). */
 .pg-best .pg-none { font-family: inherit; font-weight: 600; font-size: 14px; color: var(--muted); }

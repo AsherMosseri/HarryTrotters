@@ -171,7 +171,7 @@ function Resources4({ team, diagram, electrical, mine, canEditDiagram, openDiagr
       <div className="ms-header">
         <PageTitle>Resources</PageTitle>
         <span className="spacer" />
-        <button className="btn primary" onClick={() => setForm('add')}>
+        <button className="btn primary hit44" onClick={() => setForm('add')}>
           <PlusIcon /> Add link
         </button>
       </div>
@@ -326,7 +326,7 @@ export default function ResourcesView({ resources, diagram, actor, isManager, ca
         <div className="res-section-head">
           <h2>Our links</h2>
           {!adding && (
-            <button className="btn" onClick={() => setAdding(true)}>
+            <button className="btn hit44" onClick={() => setAdding(true)}>
               <PlusIcon /> Add link
             </button>
           )}

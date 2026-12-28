@@ -634,6 +634,10 @@ div.org-member { cursor: default; }
 .resp { margin: 0; padding-left: 18px; font-size: 14px; }
 .resp li + li { margin-top: 2px; }
 .sub-toggle .dot { background: var(--c); }
+/* 44px to tap, without touching the row above or below. */
+.sub-toggle { position: relative; min-height: 36px; }
+.sub-toggle::after { content: ''; position: absolute; inset: -4px 0; }
+.assignee-picker:has(> .sub-toggle) { gap: 8px; }
 .sub-toggle.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: var(--text); }
 
 /* ---------- robot dance party (the team logo; it used to be a cat) ---------- */
@@ -747,6 +751,7 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-cat.on { background: var(--c); border-color: var(--c); color: #fff; }
 .wish-cat.on strong { opacity: 0.9; }
 .wish-cat-icon { font-size: 14px; line-height: 1; }
+.wish-meta .wish-cat { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .wish-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
 .wish-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .wish-search-row .wish-search { flex: 1 1 auto; min-width: 0; width: auto; max-width: 420px; margin: 0; }
@@ -765,7 +770,8 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 4px; border: 0; background: none; color: var(--text);
   border-bottom: 2px solid color-mix(in srgb, var(--c) 55%, var(--border)); text-align: left;
 }
-.wish-group-head h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.wish-group-head h2 { margin: 0; font-size: 18px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.wish-group-head > :not(h2, .spacer) { flex: none; }
 .wish-group-icon { font-size: 18px; }
 .wish-group-count { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wish-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); margin: 0 6px 0 4px; transition: transform 0.15s; }
@@ -790,6 +796,9 @@ button.wish-name { border: 0; background: none; padding: 0; cursor: pointer; }
 .wish-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
 .wish-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
 .wish-status .dot, .wish-status-pick .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+/* Team management's status menu: 44px to tap, in room of its own between the lines. */
+.wish-status-pick { margin-block: 6px 8px; }
+.wish-status-pick select { inset: -12px 0 -6px; height: calc(100% + 18px); }
 .wish-link { display: inline-flex; align-items: center; gap: 3px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wish-reason { margin: 0; font-size: 13px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--st-blocked) 8%, var(--surface)); overflow-wrap: anywhere; }
 .wish-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; }
@@ -821,7 +830,7 @@ button.wish-name { border: 0; background: none; padding: 0; cursor: pointer; }
 .wish-pick { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wish-pick-label { font-size: 13px; font-weight: 650; color: var(--muted); }
 .wish-cat-picks { display: flex; flex-wrap: wrap; gap: 6px; }
-.wish-cat-chip { min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.wish-cat-chip { min-height: 40px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 600; color: var(--text); min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .wish-cat-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .wish-prio-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .wish-prio-pick .plain-seg { min-height: 42px; padding: 0 8px; white-space: nowrap; }
