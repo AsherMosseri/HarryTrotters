@@ -2011,7 +2011,7 @@ function demoScheduledCheckin() {
   const s = state.settings?.checkinSchedule;
   if (!s?.on || !(s.slots || []).length) return;
   const today = teamDay(Date.now());
-  if (!asksOn(s, today) || Date.now() < teamMidnight(today) + clockMs(s.time)) return;
+  if (!asksOn(s, today) || Date.now() < teamMidnight(today) + (s.newDay ? 0 : clockMs(s.time))) return;
   if ((state.checkins || []).some((c) => c.date === today)) return;
   state.checkins = [
     ...(state.checkins || []),

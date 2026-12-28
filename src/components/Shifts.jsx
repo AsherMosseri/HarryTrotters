@@ -900,7 +900,7 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
       id: back?.id || `auto-${today}`,
       date: today,
       question: back?.question || schedule.question || 'Who’s going to the lab today?',
-      ...(back ? { slots: back.slots, ...(back.off && { off: back.off }) } : scheduledCheckinFields(schedule, today)),
+      ...(back ? { slots: back.slots, ...(back.off && { off: back.off }), ...(back.quiet && { quiet: true }) } : scheduledCheckinFields(schedule, today)),
       by: back?.by || schedule.by || 'Team management',
       byUid: '',
       auto: true,
@@ -979,9 +979,12 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
             <>
               <span className="spacer" />
               <span className="ci-manage">
-                <button className="link-btn small" onClick={onEdit}>
-                  Edit
-                </button>
+                {/* In 4.0 this line is inside the dialog Edit opens. */}
+                {onEdit && (
+                  <button className="link-btn small" onClick={onEdit}>
+                    Edit
+                  </button>
+                )}
                 <button className="link-btn small danger" onClick={() => setStopping(true)}>
                   Stop
                 </button>
@@ -1388,7 +1391,6 @@ function ShiftsFour(props) {
     gradeOf,
     autoTimes,
     checkins,
-    checkinSchedule,
     labCheck,
     onStartMine,
     onEndMine,
@@ -1414,12 +1416,20 @@ function ShiftsFour(props) {
     downloadAll,
     children,
   } = props;
-  const [pane, setPane] = useState('hours');
+  const [pane, setPane] = useState('shift'); // 'shift' | 'hours'
   const [allPlans, setAllPlans] = useState(false);
   const rank = seasonTotals.findIndex(([n]) => n === me);
   const teamWeek = hoursOf(stats.hours.week);
   const teamLast = hoursOf(stats.hours.soFar);
   const plansShown = allPlans ? upcoming : upcoming.slice(0, 3);
+  // Your own switch, for everyone.
+  const notifyItem = {
+    label: 'Shift notifications',
+    icon: shiftNotes ? 'bell' : 'bellOff',
+    note: shiftNotes ? 'On' : 'Off',
+    keep: true,
+    run: () => api.saveProfile(me, { notify: { shifts: shiftNotes ? 'none' : 'all' } }),
+  };
   const exportsMenu = [
     { label: 'Notebook export', icon: 'doc', run: () => setDialog('notebook') },
     { label: 'Export CSV', icon: 'table', run: downloadAll },
@@ -1431,7 +1441,7 @@ function ShiftsFour(props) {
       okLabel: 'End shift',
     })) && api.updateShift(s.id, { end: Date.now() });
 
-  const left = (
+  const shiftTab = (
     <>
       <MyShiftCard
         mine={mine}
@@ -1445,7 +1455,7 @@ function ShiftsFour(props) {
         onStayLater={(at) => api.updateShift(mine.id, { plannedEnd: at })}
       />
 
-      {(checkins.length > 0 || (isManager && checkinSchedule?.on)) && (
+      {checkins.length > 0 && (
         <section className="s4-sec s4-checkins" aria-label="Lab check-in">
           {checkins.map((c) => (
             <CheckinCard
@@ -1464,56 +1474,16 @@ function ShiftsFour(props) {
               onOff={(slot, reason) => api.setCheckinOff(c.id, slot, reason)}
             />
           ))}
-          {isManager && checkinSchedule?.on && (
-            <ScheduleLine schedule={checkinSchedule} checkins={checkins} isManager={isManager} api={api} onEdit={() => setDialog('checkin')} />
-          )}
         </section>
       )}
 
-      <div className="s4-tiles" role="list">
-        <div className="s4-tile" role="listitem">
-          <span>This week</span>
-          <b>
-            {hoursOf(myWeek).toFixed(1)}
-            <small> h</small>
-          </b>
-        </div>
-        <div className="s4-tile" role="listitem" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
-          {/* The shift streak (days at the lab). The Lab log page has the logging streak. */}
-          <span>Shift streak</span>
-          <b>
-            {streak.daily}
-            <small> {streak.daily === 1 ? 'day' : 'days'}</small>
-          </b>
-          <em>
-            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'} in a row
-          </em>
-        </div>
-        <div className="s4-tile" role="listitem">
-          <span>Season rank</span>
-          <b>{rank >= 0 ? `#${rank + 1}` : '–'}</b>
-          <em>{rank >= 0 ? `of ${seasonTotals.length}` : 'no hours yet'}</em>
-        </div>
-      </div>
-
-      <p className="s4-team">
-        Team this week <b>{teamWeek.toFixed(1)}&nbsp;h</b>
-        <span className="muted"> · same time last week {teamLast.toFixed(1)}&nbsp;h</span>
-      </p>
-
       <ShiftRequests requests={requests} shiftsById={savedById} isManager={isManager} me={me} rename={rename} api={api} />
 
+      {running.length > 0 && (
       <section className="s4-sec" aria-labelledby="s4-now-head">
         <div className="s4-sec-head">
           <h2 id="s4-now-head">At the lab now ({running.length})</h2>
-          <span className="spacer" />
-          {isManager && (
-            <button className="btn small-btn" onClick={() => setDialog('clockin')}>
-              Clock in…
-            </button>
-          )}
         </div>
-        {running.length ? (
           <ul className="s4-now">
             {running.map((s) => (
               <li key={s.id}>
@@ -1535,11 +1505,10 @@ function ShiftsFour(props) {
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="muted small">Nobody’s at the lab.</p>
-        )}
       </section>
+      )}
 
+      {plansShown.length > 0 && (
       <section className="s4-sec" aria-labelledby="s4-next-head">
         <div className="s4-sec-head">
           <h2 id="s4-next-head">Up next</h2>
@@ -1550,7 +1519,6 @@ function ShiftsFour(props) {
             </button>
           )}
         </div>
-        {plansShown.length ? (
           <ul className="s4-plans">
             {plansShown.map((p) => {
               const answers = answersByName(p.people, rename);
@@ -1590,106 +1558,117 @@ function ShiftsFour(props) {
               );
             })}
           </ul>
-        ) : (
-          <p className="muted small">{isManager ? 'Nothing planned. Tap Plan.' : 'Nothing planned yet.'}</p>
-        )}
         {upcoming.length > 3 && (
           <button className="link-btn small" onClick={() => setAllPlans(!allPlans)}>
             {allPlans ? 'Show less' : `Show all ${upcoming.length}`}
           </button>
         )}
       </section>
-
+      )}
     </>
   );
 
-  const right = (
-    <section className="s4-pane" aria-label={pane === 'hours' ? 'Hours' : 'Log'}>
-      <div className="segmented s4-seg" role="tablist">
-        {[
-          ['hours', 'Hours'],
-          ['log', 'Log'],
-        ].map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={pane === id} className={`plain-seg${pane === id ? ' on' : ''}`} onClick={() => setPane(id)}>
-            {label}
-          </button>
-        ))}
+  const hoursTab = (
+    <>
+      <div className="s4-tiles" role="list">
+        <div className="s4-tile" role="listitem">
+          <span>This week</span>
+          <b>
+            {hoursOf(myWeek).toFixed(1)}
+            <small> h</small>
+          </b>
+        </div>
+        <div className="s4-tile" role="listitem" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
+          {/* The shift streak (days at the lab). The Lab log page has the logging streak. */}
+          <span>Shift streak</span>
+          <b>
+            {streak.daily}
+            <small> {streak.daily === 1 ? 'day' : 'days'}</small>
+          </b>
+          <em>
+            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'} in a row
+          </em>
+        </div>
+        <div className="s4-tile" role="listitem">
+          <span>Season rank</span>
+          <b>{rank >= 0 ? `#${rank + 1}` : '–'}</b>
+          <em>{rank >= 0 ? `of ${seasonTotals.length}` : 'no hours yet'}</em>
+        </div>
       </div>
-      {pane === 'hours' ? (
-        <>
-          <div className="s4-sec-head">
-            <div className="segmented">
-              {[
-                ['all', 'Season'],
-                ['week', 'This week'],
-              ].map(([id, label]) => (
-                <button key={id} className={`plain-seg${hoursPeriod === id ? ' on' : ''}`} onClick={() => setHoursPeriod(id)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="spacer" />
-            {goal > 0 && <span className="muted small">Season goal: {goal} h</span>}
+
+      <p className="s4-team">
+        Team this week <b>{teamWeek.toFixed(1)}&nbsp;h</b>
+        <span className="muted"> · same time last week {teamLast.toFixed(1)}&nbsp;h</span>
+      </p>
+
+      <section className="s4-sec">
+        <div className="s4-sec-head">
+          <div className="segmented">
+            {[
+              ['all', 'Season'],
+              ['week', 'This week'],
+            ].map(([id, label]) => (
+              <button key={id} className={`plain-seg${hoursPeriod === id ? ' on' : ''}`} aria-pressed={hoursPeriod === id} onClick={() => setHoursPeriod(id)}>
+                {label}
+              </button>
+            ))}
           </div>
-          <HoursBoard totals={totals} barMax={barMax} me={me} />
-        </>
-      ) : (
-        <>
-          <div className="s4-sec-head">
-            <span className="spacer" />
-            <button className="btn small-btn" onClick={() => setDialog({ shift: {} })}>
-              <PlusIcon /> Add a missed shift
-            </button>
-          </div>
-          <ShiftLogList {...props} onEdit={(shift) => setDialog({ shift })} />
-          {isManager && <ShiftChanges edits={edits} rename={rename} />}
-          {/* Exports are in Manage for team management; everyone else keeps them here. */}
-          {!isManager && (
-            <div className="s4-exports">
-              {exportsMenu.map((it) => (
-                <button key={it.label} className="link-btn small" onClick={it.run}>
-                  {it.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </section>
+          <span className="spacer" />
+          {goal > 0 && <span className="muted small">Season goal: {goal} h</span>}
+        </div>
+        <HoursBoard totals={totals} barMax={barMax} me={me} />
+      </section>
+      <section className="s4-sec s4-pane" aria-labelledby="s4-log-head">
+        <div className="s4-sec-head">
+          <h2 id="s4-log-head">Log</h2>
+          <span className="spacer" />
+          <button className="btn small-btn" onClick={() => setDialog({ shift: {} })}>
+            <PlusIcon /> Add a missed shift
+          </button>
+        </div>
+        <ShiftLogList {...props} onEdit={(shift) => setDialog({ shift })} />
+        {isManager && <ShiftChanges edits={edits} rename={rename} />}
+      </section>
+    </>
   );
 
   return (
     <main className="content shifts s4">
       <div className="ms-header s4-head">
         <PageTitle>Shifts</PageTitle>
+        <div className="segmented s4-seg s4-top-seg" role="tablist" aria-label="Shifts">
+          {[
+            ['shift', 'Shift'],
+            ['hours', 'Hours'],
+          ].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={pane === id} className={`plain-seg${pane === id ? ' on' : ''}`} onClick={() => setPane(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
         <span className="spacer" />
-        {isManager && (
+        {isManager ? (
           <RowMenu
             text="Manage"
             label="Manage shifts"
             className="s4-manage"
             items={[
+              { label: 'Clock in…', icon: 'shifts', run: () => setDialog('clockin') },
+              { label: 'Plan a shift', icon: 'plus', run: () => setDialog('plan') },
               { label: 'Lab check-in', icon: 'check', run: () => setDialog('checkin') },
               { label: 'Lab location', icon: 'pin', run: () => setDialog('labspot') },
-              { label: goal ? `Season goal · ${goal} h` : 'Season goal', icon: 'target', run: () => setDialog('goal') },
+              { label: 'Season goal', icon: 'target', note: goal ? `${goal} h` : '', run: () => setDialog('goal') },
               // Days the team meets on a day off, or doesn't on a school day (this card is 4.0's).
               { label: 'Team days', icon: 'milestones', run: () => setDialog('teamdays') },
+              notifyItem,
               ...exportsMenu,
             ]}
           />
+        ) : (
+          <RowMenu label="Shift options" className="s4-manage" items={[notifyItem, ...exportsMenu]} />
         )}
       </div>
-      <div className="s4-panes">
-        <div className="s4-left">{left}</div>
-        <div className="s4-right">{right}</div>
-      </div>
-      <label className="shift-notes-toggle">
-        <input type="checkbox" checked={shiftNotes} onChange={(e) => api.saveProfile(me, { notify: { shifts: e.target.checked ? 'all' : 'none' } })} />
-        <span>
-          Shift notifications
-          <span className="muted small block">When a shift of yours starts, a few minutes before it ends, and to check in at the lab.</span>
-        </span>
-      </label>
+      <div className="s4-body">{pane === 'hours' ? hoursTab : shiftTab}</div>
       {children}
     </main>
   );
@@ -1868,6 +1847,9 @@ export default function ShiftsView({
           schedule={checkinSchedule}
           autoTimes={autoTimes}
           onClose={() => setDialog(null)}
+          scheduleLine={
+            four && isManager && checkinSchedule?.on ? <ScheduleLine schedule={checkinSchedule} checkins={checkins} isManager={isManager} api={api} /> : null
+          }
           onTimes={four ? (times) => api.saveSettings({ autoShiftTimes: times }) : null}
           onDone={async (data) => {
             await api.addCheckin(data);

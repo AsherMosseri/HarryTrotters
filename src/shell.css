@@ -2116,6 +2116,11 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .ci-quick { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ci-skipped { font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .ci-skip-help { margin: 0 0 6px; }
+/* 4.0's Lab check-in: Ask at (New day, or a time), then More options. */
+.ci-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ci-ask .ci-skip-help { flex-basis: 100%; margin: 0; }
+.ci-more { border-top: 1px solid var(--border); margin-top: 10px; }
+.ci4 .ci-more .d4-more { padding: 0 2px; }
 .ci-skip-days { flex-wrap: wrap; }
 .ci-skip-chip.skipped { text-decoration: line-through; color: var(--muted); background: var(--surface-2); border-color: var(--border); }
 /* Times not available (3.2.7): greyed in the answer form, with the reason;
@@ -7422,13 +7427,11 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .row-menu-pop button:hover { background: var(--surface-2); }
 .row-menu-pop button.danger { color: var(--danger-text, var(--danger)); }
 
+.row-menu-note { margin-left: auto; padding-left: 14px; color: var(--muted); font-size: 14px; }
+
 .s4 { container-type: inline-size; }
-.s4-panes { display: flex; flex-direction: column; gap: 0; }
-.s4-left, .s4-right { min-width: 0; }
-@container (min-width: 720px) {
-  .s4-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; }
-  .s4-right { position: sticky; top: calc(var(--sat, 0px) + 12px); }
-}
+/* Two tabs: Shift (your shift, who's there, up next) and Hours (totals, then the log). */
+.s4-body { max-width: 760px; }
 .s4-sec { margin: 0 0 22px; }
 .s4-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .s4-sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -7504,15 +7507,27 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .s4-rsvp { flex: none; }
 .s4-rsvp button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
 
-/* Hours | Log */
-.s4 .s4-seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 0 12px; }
+/* Shift | Hours, beside Manage */
+.shell .s4-head { flex-wrap: nowrap; align-items: center; gap: 10px; }
+.s4 .s4-seg { display: grid; grid-template-columns: 1fr 1fr; flex: 1 1 300px; max-width: 340px; min-width: 0; }
 .s4 .s4-seg button { min-height: 40px; font-weight: 650; }
+.shell:not(.phone-shell) .s4-head { max-width: 760px; margin-bottom: 16px; }
+.phone-shell .s4-head .s4-seg { max-width: none; }
+.phone-shell .s4-head > .spacer { display: none; }
+.s4-body > .s4-tiles { margin-top: 0; }
+@media (max-width: 360px) {
+  .s4 .s4-tile { padding: 9px 8px; }
+  .s4 .s4-tile span { font-size: 12px; letter-spacing: 0; text-transform: none; }
+  .s4 .s4-tile b { font-size: 19px; }
+  .s4 .s4-ci-main { flex-wrap: wrap; }
+  /* The whole name instead of a sliver of a bar. */
+  .s4 .shift-board li { grid-template-columns: 22px 24px minmax(0, 1fr) auto; }
+  .s4 .shift-bar { display: none; }
+}
 .s4-pane .shift-log { margin-top: 6px; }
-.s4-exports { display: flex; gap: 14px; margin-top: 12px; }
 .s4-goal { display: flex; align-items: center; gap: 8px; margin: 10px 0 14px; }
 .s4-goal .input { width: 100px; }
-.s4 .shift-notes-toggle { margin-top: 18px; max-width: 640px; }
-.phone-shell .s4-head { margin-top: 0; margin-bottom: 10px; }
+.phone-shell .s4-head { margin-top: 0; margin-bottom: 14px; }
 .phone-shell .s4-head h1 { display: none; }
 .shift-req-when s, .shift-req-when b { white-space: nowrap; }
 @media (max-width: 560px) { .s4-tile { padding: 10px; } .s4-tile span { font-size: 11px; letter-spacing: 0.03em; } .s4-tile em { white-space: normal; line-height: 1.25; } }

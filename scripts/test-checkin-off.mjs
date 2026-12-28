@@ -6,6 +6,7 @@
 import {
   answeredAll,
   asksOn,
+  askWindow,
   cleanOff,
   offChanges,
   offOf,
@@ -112,6 +113,19 @@ eq(offChanges({ '2026-11-09': { lunch: 'a' } }, {}), [{ day: '2026-11-09', slot:
 eq(offChanges({ '2026-11-09': { lunch: 'a' } }, { '2026-11-09': { lunch: '' } }), [{ day: '2026-11-09', slot: 'lunch', reason: '' }], 'offChanges: reason taken out');
 eq(offChanges({ '2026-11-09': { lunch: 'a' } }, { '2026-11-09': { lunch: 'a' } }), [], 'offChanges: nothing');
 eq(offChanges(undefined, undefined), [], 'offChanges: no schedules');
+
+// "New day" (4.0): asked the first time each person opens the app that day,
+// so it's made at midnight and told to nobody.
+const daily = { on: true, mode: 'days', days: [0, 1, 2, 3, 4, 5, 6], slots: ['lunch'], time: '00:00', newDay: true };
+eq(scheduledCheckinFields(daily, '2026-11-09'), { slots: ['lunch'], quiet: true }, 'New day: the check-in is quiet (no notification)');
+eq(scheduledCheckinFields({ ...daily, newDay: false }, '2026-11-09'), { slots: ['lunch'] }, 'asked at a time: not quiet');
+const MIDNIGHT = 1000 * 3600000;
+const H = 3600000;
+eq([0, 5, 14, 23].map((h) => askWindow(daily, MIDNIGHT, MIDNIGHT + h * H)), [true, true, true, true], 'New day: made whenever the server gets to it that day');
+eq(askWindow({ ...daily, time: '09:00' }, MIDNIGHT, MIDNIGHT), true, '…whatever time was saved before');
+const nine = { ...daily, newDay: false, time: '09:00' };
+eq([8, 9, 15, 16].map((h) => askWindow(nine, MIDNIGHT, MIDNIGHT + h * H)), [false, true, true, false], 'at 9:00: from 9 to 3 PM, and never late at night');
+eq(askWindow({ ...nine, time: 'soon' }, MIDNIGHT, MIDNIGHT + 9 * H), false, 'no real time: never');
 
 console.log(failures ? `${failures} FAILED, ${passes} passed` : `ALL PASSED (${passes})`);
 process.exit(failures ? 1 : 0);

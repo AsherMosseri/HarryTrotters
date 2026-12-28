@@ -1,10 +1,12 @@
 // The lab check-in schedule (settings/team.checkinSchedule), shared by the
 // app and the scheduledCheckin function so both agree on which days it's asked:
-// { on, mode: 'school' | 'days', days: [0-6], time: 'HH:MM', skip: ['YYYY-MM-DD'], question, slots, off }
+// { on, mode: 'school' | 'days', days: [0-6], time: 'HH:MM', newDay?, skip: ['YYYY-MM-DD'], question, slots, off }
 // mode 'school' asks on school days (school.js isTeamDay: team management's
 // meet days too, not school days they marked off); 'days' (or no mode, as saved
 // before school days existed) on the picked weekdays. Days in skip are never asked;
 // off holds single times not asked on a day (below).
+// newDay (4.0): no set time. The day's check-in is there from midnight and tells
+// nobody; the app asks each person the first time they open it that day.
 
 import { isTeamDay } from './school.js';
 import { sameName } from './team.js';
@@ -80,7 +82,20 @@ export const asksOn = (s, day) =>
 // scheduledCheckin and the demo's): its times, and the ones off that day.
 export function scheduledCheckinFields(s, day) {
   const off = scheduleOffOn(s, day);
-  return { slots: s.slots, ...(Object.keys(off).length && { off }) };
+  return { slots: s.slots, ...(Object.keys(off).length && { off }), ...(s.newDay === true && { quiet: true }) };
+}
+
+// Whether to make today's check-in now. At a set time: from then to 6 hours
+// later (so a late deploy doesn't ask at night). New day: any time that day,
+// since it buzzes nobody. at: that time today in ms (the server works it out
+// for the time zone).
+export const ASK_LATE = 6 * 3600000;
+export function askWindow(s, midnight, now, at = null) {
+  if (s?.newDay === true) return now >= midnight;
+  if (!/^\d\d:\d\d$/.test(s?.time || '')) return false;
+  const [h, m] = s.time.split(':').map(Number);
+  const from = at ?? midnight + (h * 60 + m) * 60000;
+  return now >= from && now <= from + ASK_LATE;
 }
 
 // Times off to save on the schedule: only days from today on, known times,

@@ -3,7 +3,8 @@ import { Icon } from './icons.jsx';
 
 // 4.0: a "⋯" button with a small menu of actions (Shifts' Manage menu, and
 // End, Edit or Delete tucked into a row). A tap outside or Escape closes it.
-// items: [{ label, icon?, run, danger?, badge? }] (falsy entries are skipped).
+// items: [{ label, icon?, run, danger?, badge?, note?, keep? }] (falsy entries are skipped).
+// note: a few gray words at the right (On, Off); keep: the menu stays open.
 // btnIcon, btnClass: another look for the button (Chat's New).
 export function RowMenu({ items, label = 'More', text = '', className = '', btnIcon = 'more', btnClass = '', badge = 0 }) {
   const [open, setOpen] = useState(false);
@@ -44,12 +45,13 @@ export function RowMenu({ items, label = 'More', text = '', className = '', btnI
               role="menuitem"
               className={it.danger ? 'danger' : ''}
               onClick={() => {
-                setOpen(false);
+                if (!it.keep) setOpen(false);
                 it.run();
               }}
             >
               {it.icon ? <Icon name={it.icon} size={17} /> : null}
               <span>{it.label}</span>
+              {it.note ? <span className="row-menu-note">{it.note}</span> : null}
               {it.badge > 0 && <span className="sb-add-badge mono">{it.badge}</span>}
             </button>
           ))}
