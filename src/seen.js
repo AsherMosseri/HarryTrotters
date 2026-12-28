@@ -1,6 +1,6 @@
 // "Seen" follows the account, not the device: the welcome, the newest What's
 // new, the first-open flow's steps (firstOpen.js), the look someone picked,
-// the coin season card and the page tips (tour/tips.js). They used to be kept
+// the coin season card and the page tips (tour/chapters.js). They used to be kept
 // only in localStorage, so a new phone, or the app's new web address, showed
 // them all again. No React and no store here, so the test
 // (scripts/test-seen.mjs) runs it in node; useSeen.js wires it up.
