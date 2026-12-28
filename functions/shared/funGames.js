@@ -146,6 +146,16 @@ export function rank(game, a, b) {
   return a.cells - b.cells;
 }
 
+// What giving a race up goes in as: no lines, no squares.
+export const GAVE_UP = { gaveUp: true, finished: false, won: false, lines: 0, cells: 0 };
+// Giving up now, with theirs (the other player's result, if it's in): 'lose'
+// (they win), 'tie' (they got nowhere either: bets back), or 'open' (they're
+// still playing: they win if they finish).
+export function raceGiveUp(game, theirs) {
+  if (!theirs) return 'open';
+  return rank(game, theirs, GAVE_UP) > 0 ? 'lose' : 'tie';
+}
+
 // Coins for a finished game (playing alone or against Trotbot). Races pay
 // RACE_PRIZE to the winner; tournaments pay their pot. All under the
 // 'game' daily cap (AWARD_CAPS in coins.js).

@@ -13,7 +13,7 @@
 
 import { MINUTE, parseBet } from './casino.js';
 import * as bs from './battleship.js';
-import { RACE_COUNTDOWN, RACE_PRIZE, rank, raceLimit } from './funGames.js';
+import { GAVE_UP, RACE_COUNTDOWN, RACE_PRIZE, rank, raceLimit } from './funGames.js';
 import { LEVELS } from './minesweeper.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
@@ -354,6 +354,8 @@ const normalize = (s) =>
     .replace(/[“”]/g, '"')
     .replace(/\s+/g, ' ')
     .trim();
+// A whole-word answer with its spaces left out: PITCREW is PIT CREW.
+const unspaced = (s) => s.replace(/ /g, '');
 const maskOf = (word, guessed) => [...word].map((ch) => (ch === ' ' || guessed.includes(ch) ? ch : '')).join('|');
 const cooldownLeft = (bank, game, now) => Math.max(0, (bank.cooldowns?.[game] || 0) + TIMES.cooldown - now);
 
@@ -629,7 +631,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
       if (!player) return { error: 'You’re not in this race.' };
       if (p.results[me]) return { error: 'You already finished.' };
       if (m === 'resign') {
-        p.results = { ...p.results, [me]: { gaveUp: true, finished: false, won: false, lines: 0, cells: 0 } };
+        p.results = { ...p.results, [me]: { ...GAVE_UP } };
         return p.results[other] ? settleRace() : out();
       }
       if (m !== 'finish' || !verified) return { error: 'Play it from the game screen.' };
@@ -759,14 +761,14 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
     if (key.startsWith('solve:')) {
       const guess = typed;
       if (!guess) return { error: 'Type the whole word.' };
-      if (guess === word) {
-        p.guessed = [...new Set([...p.guessed, ...word.replace(/ /g, '')])];
+      if (unspaced(guess) === unspaced(word)) {
+        p.guessed = [...new Set([...p.guessed, ...unspaced(word)])];
         p.mask = maskOf(word, p.guessed);
         return finish(true, me);
       }
       // The same wrong word again (sent twice because the first answer got
       // lost, or a teammate with the same idea) isn't a second miss.
-      if ((p.wrongSolves || []).some((x) => x.guess === guess.slice(0, 30))) return { error: `${guess.slice(0, 30)} was already guessed.` };
+      if ((p.wrongSolves || []).some((x) => unspaced(x.guess) === unspaced(guess.slice(0, 30)))) return { error: `${guess.slice(0, 30)} was already guessed.` };
       p.misses += 1;
       p.wrongSolves = [...(p.wrongSolves || []), { name: me, guess: guess.slice(0, 30) }];
       return p.misses >= 6 ? finish(false) : out();

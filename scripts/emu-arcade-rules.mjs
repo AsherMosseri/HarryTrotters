@@ -4,7 +4,7 @@
 //   DRAW counts as fast as you made it, a tap before it loses, an app from
 //   before this still works, and no coins move
 // - Hangman: a letter typed into Solve costs one miss like its key, and the
-//   same wrong word twice costs one; a win still pays once
+//   same wrong word twice costs one; spaces don't matter; a win still pays once
 // - the lottery and jackpot answer with your tickets, and charge what they did
 // - a casino bet is settled in the same call as before (what waits is only on
 //   the screen)
@@ -44,7 +44,8 @@ await db.doc('members/u-ava').set({ name: ME, via: 'password' });
 await db.doc('people/ava-lin').set({ name: ME });
 await db.doc('coins/start').set({ type: 'grant', to: ME, amount: 500, by: 'Asher Mosseri', at: Date.now() - 86400000 });
 // Made-up words for Hangman (the real ones live only in Firestore).
-const packed = packBanks(BANKS);
+// Every one two words, for the answer typed without its space.
+const packed = packBanks({ ...BANKS, arcade: { ...BANKS.arcade, words: BANKS.arcade.words.map(([w, ...rest]) => [`PIT ${w.replace(/ /g, '')}`.slice(0, 20), ...rest]) } });
 for (const x of packed.chunks) await db.doc(`${COLLECTION}/${x.id}`).set({ i: x.i, json: x.json });
 await db.doc(`${COLLECTION}/${META_ID}`).set(packed.meta);
 
@@ -98,9 +99,11 @@ await db.doc(`${COLLECTION}/${META_ID}`).set(packed.meta);
   const again = await move(id, 'solve:notthisword');
   eq((await misses()) - m1, 0, 'the same wrong word twice: one miss');
   eq(/already guessed/.test(again.note?.title || ''), true, 'and it says why');
+  await move(id, 'solve:notthis word');
+  eq((await misses()) - m1, 0, 'nor with a space in another place');
   const paidBefore = await lines();
-  const [a, b] = await Promise.all([move(id, `solve:${word}`), move(id, `solve:${word}`)]);
-  eq([a, b].some((x) => x.ok), true, 'solved');
+  const [a, b] = await Promise.all([move(id, `solve:${word.replace(' ', '')}`), move(id, `solve:${word}`)]);
+  eq([a, b].some((x) => x.ok), true, `solved, typed with and without the space (${word})`);
   eq((await card(id)).status, 'done', 'the game is over');
   const paid = (await lines()) - paidBefore;
   eq(paid <= 1, true, `solved from two devices at once: paid once (${paid})`);

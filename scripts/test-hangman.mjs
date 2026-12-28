@@ -74,5 +74,20 @@ eq(misses([ME, 'z'], [ME, 'q'], [ME, 'solve:gear bag']), 3, 'different guesses e
   eq([g.pub.status, g.pub.won, g.pub.misses], ['done', false, 6], 'the sixth miss ends the game');
 }
 
+// Spaces don't matter in a whole-word answer ("GEARBOX" used to cost a miss).
+{
+  for (const w of ['GEAR BOX', 'GEARBOX', 'gearbox', 'g earbox', '  GEAR   BOX ']) {
+    const { g, rs } = play([[ME, `solve:${w}`]]);
+    eq([g.pub.status, g.pub.won, g.pub.misses, g.pub.word], ['done', true, 0, WORD], `"${w}" is ${WORD}`);
+    eq(rs[0].awards, [{ person: ME, amount: 5, label: `Hangman: solved ${WORD}` }], 'and pays the same 5');
+  }
+  for (const w of ['GEARBOXES', 'GEAR', 'BOX GEAR', 'GEAR-BOX', 'GEARBO', 'EGARBOX']) {
+    const { g } = play([[ME, `solve:${w}`]]);
+    eq([g.pub.status, g.pub.misses], ['playing', 1], `"${w}" is still wrong`);
+  }
+  eq(misses([ME, 'solve:gear bag'], [YOU, 'solve:gearbag'], [ME, 'solve:gea rbag']), 1, 'the same wrong word with other spaces: one miss');
+  eq(misses([ME, 'solve:gear bag'], [ME, 'solve:gearbug']), 2, 'another wrong word: another miss');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
