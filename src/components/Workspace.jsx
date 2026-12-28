@@ -100,7 +100,7 @@ import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
 import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
-import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, waitingOn } from '../../functions/shared/arcadeHome.js';
+import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, splitWaiting, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
 import { isDemo } from '../data/store.js';
 import { RequestsDialog } from './Requests.jsx';
@@ -1767,11 +1767,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (!arcadeOn || !store.subscribeLiveGames) return setArcadeLive([]);
     return store.subscribeLiveGames(setArcadeLive, () => {});
   }, [arcadeOn, store]);
+  // Only games a teammate is in count (not practice against Trotbot, and not
+  // your own unfinished blackjack hand): 20 of those looked like 20 messages.
   const arcadeWaiting = useMemo(() => {
     if (!arcadeOn) return 0;
     const by = new Map();
     for (const m of [...arcadeLive, ...(chat.arcade || [])]) by.set(m.id, m);
-    return waitingOn([...by.values()].map((m) => renameMessage(m, rename)), actor.name).length;
+    return splitWaiting(waitingOn([...by.values()].map((m) => renameMessage(m, rename)), actor.name), actor.name).team.length;
   }, [arcadeOn, arcadeLive, chat.arcade, rename, actor.name]);
   const arcadeLoungeNew = unread.arcade ? (unread.arcade.muted ? unread.arcade.mentions : unread.arcade.count) : 0;
   const arcadeCount = arcadeOn ? arcadeLoungeNew + arcadeWaiting : 0;

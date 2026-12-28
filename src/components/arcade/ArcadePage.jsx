@@ -24,11 +24,13 @@ import {
   recentOf,
   resultOf,
   sheetFor,
+  splitWaiting,
   tourneysOf,
   waitingOn,
 } from '../../../functions/shared/arcadeHome.js';
 import { ECONOMY as ACTS } from '../../../functions/shared/casino.js';
 import { LABEL as GAME_LABEL } from '../../../functions/shared/arcade.js';
+import { isBot } from '../../../functions/shared/empire.js';
 import { BEAT_NAMES } from '../../../functions/shared/beatGames.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { GameArt, ArcadeMark } from './art.jsx';
@@ -52,8 +54,9 @@ const WHY = {
   pick: 'Pick your move',
   play: 'Your turn to play',
   turn: 'Your move',
-  finish: 'Finish your game',
 };
+// How many waiting games show before "Show all".
+const WAITING_SHOWN = 5;
 const gameName = (id) => GAME_BY_ID[id]?.name || GAME_LABEL[id] || id;
 const leftText = (until) => {
   const ms = until - Date.now();
@@ -66,7 +69,7 @@ const betOf = (c) => Number(c?.game?.bet ?? c?.bet) || 0;
 const otherOf = (m, me) => {
   const g = m.cmd?.game || {};
   const all = [g.a, g.b, ...(g.crew || []), ...(g.seats || []).map((x) => x?.name)].filter(Boolean);
-  return all.find((n) => n !== me) || m.by || '';
+  return all.find((n) => n !== me && !isBot(n)) || all.find((n) => n !== me) || m.by || '';
 };
 
 function Section({ title, note, children, className = '', tour, action }) {
@@ -191,7 +194,9 @@ export default function ArcadePage({
     return rename ? out.map((m) => renameMessage(m, rename)) : out;
   }, [chatMsgs, liveMsgs, rename, noted]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
-  const waiting = useMemo(() => waitingOn(msgs, me), [msgs, me]);
+  // Teammates' games, and your own against Trotbot (the Continue row).
+  const { team: waiting, solo } = useMemo(() => splitWaiting(waitingOn(msgs, me), me), [msgs, me]);
+  const [allWaiting, setAllWaiting] = useState(false);
   const liveList = useMemo(() => liveNow(msgs, me), [msgs, me]);
   const tourneys = useMemo(() => tourneysOf(msgs).slice(0, 4), [msgs]);
   const recent = useMemo(() => recentOf(msgs, me, 15), [msgs, me]);
@@ -229,7 +234,7 @@ export default function ArcadePage({
     wantNotify.current = !!ask.notify;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask]);
-  // From a notification: the newest game waiting on you opens, once the
+  // From a notification: the newest game a teammate has waiting on you opens, once the
   // lists are in. Nothing waiting: the Lounge if it has something new.
   useEffect(() => {
     if (!wantNotify.current) return;
@@ -334,12 +339,23 @@ export default function ArcadePage({
     </header>
   );
 
-  const waitingSec = (
-    <Section title="Waiting on you" note={waiting.length ? String(waiting.length) : ''} className="arc-waiting">
+  const waitingSec = (waiting.length > 0 || !solo.length) && (
+    <Section
+      title="Waiting on you"
+      note={waiting.length ? String(waiting.length) : ''}
+      className="arc-waiting"
+      action={
+        waiting.length > WAITING_SHOWN && (
+          <button type="button" className="btn arc-btn small" aria-expanded={allWaiting} onClick={() => setAllWaiting(!allWaiting)}>
+            {allWaiting ? 'Show less' : `Show all ${waiting.length}`}
+          </button>
+        )
+      }
+    >
       {waiting.length ? (
         <ul className="arc-rows">
-          {waiting.slice(0, 8).map(({ m, why, until }) => {
-            const who = why === 'finish' ? me : why === 'invite' ? m.cmd.game?.a || m.by : otherOf(m, me);
+          {(allWaiting ? waiting : waiting.slice(0, WAITING_SHOWN)).map(({ m, why, until }) => {
+            const who = why === 'invite' ? m.cmd.game?.a || m.by : otherOf(m, me);
             const bet = betOf(m.cmd);
             return (
               <li key={m.id} className={`arc-row why-${why}`}>
@@ -351,7 +367,7 @@ export default function ArcadePage({
                     {why === 'invite' ? `${first(who)} ${WHY.invite}` : WHY[why]} · {gameName(m.cmd.name)}
                   </b>
                   <span className="arc-row-meta">
-                    {why !== 'invite' && why !== 'finish' && who ? `with ${first(who)} · ` : ''}
+                    {why !== 'invite' && who ? `with ${first(who)} · ` : ''}
                     {bet ? `Bet ${coinsText(bet)}` : 'No bet'}
                     {until ? ` · ${leftText(until)}` : ''}
                   </span>
@@ -366,6 +382,23 @@ export default function ArcadePage({
       ) : (
         <p className="arc-quiet">Nothing’s waiting on you.</p>
       )}
+    </Section>
+  );
+
+  // Your own unfinished games: one row, one button a game (its newest).
+  const continueSec = solo.length > 0 && (
+    <Section title="Continue" className="arc-continue">
+      <ul className="arc-go-on">
+        {solo.map(({ game, m, n }) => (
+          <li key={game}>
+            <button type="button" className="btn arc-btn arc-go-on-btn" onClick={() => setGameId(m.id)} aria-label={`Continue ${gameName(game)}${n > 1 ? `, the newest of ${n}` : ''}`}>
+              <GameArt id={game} size={26} />
+              {gameName(game)}
+              {n > 1 && <span className="arc-go-on-n mono">{n}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 
@@ -622,6 +655,7 @@ export default function ArcadePage({
     <div className="arc-home" ref={homeRef}>
       {header}
       {waitingSec}
+      {continueSec}
       {liveSec}
       {cards}
       <div className="arc-shelves">{shelves}</div>

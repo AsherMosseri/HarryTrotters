@@ -27,6 +27,7 @@ import { AWARD_CAPS } from './coins.js';
 import { coinsText } from './coinText.js';
 import { looksLikeAmount } from './amount.js';
 import { isCup } from './tournament.js';
+import { isBot as isTrotbot } from './empire.js';
 
 export const ARCADE_CONV = 'arcade';
 // The shared card's command name (a server-only card, like the games').
@@ -475,6 +476,22 @@ export function waitingOn(msgs = [], me) {
     .filter((m) => !m.deleted && waitReason(m, me))
     .sort(byNewest)
     .map((m) => ({ m, why: waitReason(m, me), until: leftAt(m) }));
+}
+// The waiting list in two: games a teammate is in (these make the red number,
+// and come first), and your own: against Trotbot, or a casino game you didn't
+// finish. Nobody's waiting on those, and a pile of them buried everything, so
+// they're one Continue row, one entry a game: its newest, with how many.
+export function splitWaiting(waiting = [], me = '') {
+  const team = [];
+  const solo = new Map();
+  for (const w of waiting) {
+    const game = w.m.cmd.name;
+    // An invite is always from someone (you aren't in it yet).
+    if (w.why === 'invite' || playersOf(w.m.cmd).some((n) => n !== me && !isTrotbot(n))) team.push(w);
+    else if (solo.has(game)) solo.get(game).n += 1;
+    else solo.set(game, { ...w, game, n: 1 });
+  }
+  return { team, solo: [...solo.values()] };
 }
 // Live now: games anyone can join or watch, tournaments signing up or going,
 // and your own games waiting on someone else.

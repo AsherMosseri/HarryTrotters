@@ -208,6 +208,35 @@ eq(
   ],
   'Live now: my game on their move, trivia to join, others’ games to watch',
 );
+// The waiting pile: only games with a teammate count in the red number; games
+// against Trotbot and your own casino games are one Continue row, one a game.
+{
+  const bot = (name, id, at, game = {}) => card(name, { status: 'playing', game: { a: ME, b: 'Trotbot', turn: ME, lastAt: at, ...game } }, { id, at });
+  const pile = [
+    bot('chess', 'b1', NOW - 1000),
+    bot('chess', 'b2', NOW - 9000),
+    bot('checkers', 'b3', NOW - 500),
+    bot('duel', 'b4', NOW - 400),
+    card('empire', { status: 'playing', game: { seats: [{ name: ME }, { name: 'Trotbot' }, { name: 'Trotbot 2', bot: true }], turn: ME, lastAt: NOW - 300 } }, { id: 'b5', at: NOW - 300 }),
+    card('empire', { status: 'playing', game: { seats: [{ name: ME }, { name: 'Trotbot' }, { name: 'Owen Parker' }], turn: ME, lastAt: NOW - 200 } }, { id: 'e1', at: NOW - 200 }),
+    ...all,
+  ];
+  const { team, solo } = A.splitWaiting(A.waitingOn(pile, ME), ME);
+  eq(team.map((w) => w.m.id), ['e1', 'c3', 'c1'], 'teammates’ games: the red number counts these three, newest first');
+  eq(
+    solo.map((w) => [w.game, w.m.id, w.n]),
+    [
+      ['empire', 'b5', 1],
+      ['duel', 'b4', 1],
+      ['checkers', 'b3', 1],
+      ['chess', 'b1', 2],
+      ['blackjack', 'c4', 1],
+    ],
+    'Continue: Trotbot’s games and an unfinished hand, one a game (the newest), with how many',
+  );
+  eq(A.splitWaiting(A.waitingOn(pile.slice(0, 5), ME), ME).team.length, 0, 'only Trotbot games: nothing counts');
+  eq(A.splitWaiting([], ME), { team: [], solo: [] }, 'nothing waiting');
+}
 eq(A.waitingOn(all, 'Grace Molina').length, 0, 'Grace’s own invite isn’t waiting on her');
 eq(A.tourneysOf(all).map((m) => m.id), ['t1'], 'tournaments');
 eq(
