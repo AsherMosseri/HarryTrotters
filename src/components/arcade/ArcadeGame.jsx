@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { CommandCard } from '../chat/Commands.jsx';
-import { GAME_BY_ID, cardLive, isPlayer, resultOf, sheetFor } from '../../../functions/shared/arcadeHome.js';
+import { GAME_BY_ID, canReplay, cardLive, resultOf, sheetFor } from '../../../functions/shared/arcadeHome.js';
 import { CASINO } from '../../../functions/shared/casino.js';
 import { ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI } from '../../../functions/shared/arcade.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
@@ -78,7 +78,7 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
   const over = c && c.name !== 'tourney' && !cardLive(m) && (c.status === 'done' || c.net != null || ['declined', 'cancelled', 'expired'].includes(g.how));
   const r = over ? resultOf(m, me) : null;
   const share = c ? shareOf(m, me) : null;
-  const rematch = over && isPlayer(m, me) ? rematchOf(m, me, roster) : null;
+  const rematch = over && canReplay(m, me) ? rematchOf(m, me, roster) : null;
   const icon = c ? (c.name === 'tourney' ? (isCup(c.game) ? 'cup' : 'pets') : c.name) : 'pets';
   if (c && !over) sawLive.current = true;
   const won = !!(r?.win && r.who === me);

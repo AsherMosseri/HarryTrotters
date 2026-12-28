@@ -237,6 +237,18 @@ eq(
   eq(A.splitWaiting(A.waitingOn(pile.slice(0, 5), ME), ME).team.length, 0, 'only Trotbot games: nothing counts');
   eq(A.splitWaiting([], ME), { team: [], solo: [] }, 'nothing waiting');
 }
+// Play again on a finished game: its players, and anyone for the free games the
+// whole team plays (their cards don't list players, so nobody ever got it).
+{
+  const over = (name, game) => card(name, { status: 'done', game }, { id: `o-${name}`, at: NOW, by: 'Owen Parker' });
+  for (const [name, game] of [['hangman', { word: 'GEAR', misses: 6 }], ['trivia', { q: '?', tried: { [ME]: 1 }, answer: 2 }], ['typerace', { results: [{ name: 'Owen Parker', ms: 9000 }] }]]) {
+    eq(A.canReplay(over(name, game), ME), true, `${name}: Play again, whoever started it`);
+    eq(A.isPlayer(over(name, game), ME), false, `${name}: still not on the card as a player (sharing and the lists don’t change)`);
+  }
+  eq(A.canReplay(over('chess', { a: ME, b: 'Trotbot' }), ME), true, 'chess: a player gets it');
+  eq(A.canReplay(over('chess', { a: 'Owen Parker', b: 'Trotbot' }), ME), false, 'chess: someone watching doesn’t');
+  eq(A.canReplay(over('heist', { crew: ['Owen Parker'], bet: 10 }), ME), false, 'a heist takes a bet: only its crew');
+}
 eq(A.waitingOn(all, 'Grace Molina').length, 0, 'Grace’s own invite isn’t waiting on her');
 eq(A.tourneysOf(all).map((m) => m.id), ['t1'], 'tournaments');
 eq(

@@ -14,6 +14,7 @@ import { useControls } from '../../controls.js';
 import { exactCoins } from '../../coinFormat.js';
 import { FlipCoin, ensureCasinoDefs } from './casinoArt.jsx';
 import { useMove } from './useMove.js';
+import { askResign } from './resign.js';
 import { KINDS } from '../../../functions/shared/challenge.js';
 import { GRACE_MS } from '../../../functions/shared/battles.js';
 import { PetBattleCard } from './PetBattleCard.jsx';
@@ -325,7 +326,7 @@ export function TurnBar({ g, me, act, now, onOpen }) {
         </button>
       )}
       {player && (
-        <button className="link-btn small" onClick={() => act('resign')}>
+        <button className="link-btn small" onClick={() => askResign(g, me).then((ok) => ok && act('resign'))}>
           Resign
         </button>
       )}

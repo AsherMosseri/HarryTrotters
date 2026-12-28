@@ -424,6 +424,9 @@ const playersOf = (c) => {
   return [p.a, p.b, ...(Array.isArray(p.crew) ? p.crew : []), ...(Array.isArray(p.seats) ? p.seats.map((s) => s?.name) : [])].filter(Boolean);
 };
 export const isPlayer = (m, me) => playersOf(m?.cmd).includes(me) || (m?.by === me && CASINO.includes(m?.cmd?.name));
+// Who gets Play again on a finished game: its players, and anyone looking at
+// one of the free games the whole team plays (nobody is listed on their cards).
+export const canReplay = (m, me) => isPlayer(m, me) || ['trivia', 'hangman', 'typerace'].includes(m?.cmd?.name);
 // A card that's still going.
 export function cardLive(m) {
   const c = m?.cmd;
