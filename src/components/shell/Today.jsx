@@ -28,6 +28,7 @@ import { readiness } from '../../readiness.js';
 import { mascotState } from '../../../functions/shared/pets.js';
 import { LabCheckLine } from '../LabCheck.jsx';
 import TodayV4 from './TodayV4.jsx';
+import { compModeFar } from '../../../functions/shared/today.js';
 import { isOverdue } from '../../../functions/shared/school.js';
 
 // The first page, like a pit board: the countdown and the robot up top with a
@@ -162,13 +163,16 @@ export default function Today({
         onUsual={() => setUsualOn(teamDay(Date.now()))}
       />
     );
+  // Big only when the event is close: weeks away it's a small button
+  // (shared/today.js compModeFar).
+  const compFar = compModeFar(competition ? daysUntil(competition, compDay || teamDay(Date.now())) : null);
   const pitButton = compOn ? (
     <button className="pit-btn on" onClick={() => setUsualOn('')}>
       <Icon name="trophy" size={16} /> Pit screen
     </button>
   ) : actor.admin && api ? (
-    <button className="pit-btn on" onClick={() => api.saveSettings({ compMode: 'on', compModeAt: Date.now() })}>
-      <Icon name="trophy" size={16} /> Competition mode
+    <button className={`pit-btn on${compFar ? ' far' : ''}`} onClick={() => api.saveSettings({ compMode: 'on', compModeAt: Date.now() })}>
+      <Icon name="trophy" size={compFar ? 14 : 16} /> Competition mode
     </button>
   ) : null;
   // 4.0: the one-glance Today (TodayV4.jsx). Without 4.0, Today as before.
@@ -522,7 +526,12 @@ function UsualToday({
                   {weekHours ? <b className="mono nowrap">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
                   {hourDiff !== 0 && (
                     <span className={hourDiff > 0 ? 'ss-up' : 'ss-down'}>
-                      <span className="mono">{Math.abs(hourDiff)}&nbsp;h</span> {hourDiff > 0 ? 'more' : 'less'} than same time last week
+                      {/* One line, even on the narrowest phones (there the words are only read out). */}
+                      <span className="mono">
+                        {hourDiff > 0 ? '+' : '−'}
+                        {Math.abs(hourDiff)}&nbsp;h
+                      </span>
+                      <span className="ps-vs"> vs last week</span>
                     </span>
                   )}
                 </span>

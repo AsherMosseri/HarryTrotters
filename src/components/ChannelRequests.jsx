@@ -3,6 +3,8 @@ import { Icon } from './shell/icons.jsx';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { promptDialog } from './Dialogs.jsx';
 import { firstName, isTouch, relTime, useEscape } from '../util.js';
+import { useV4 } from '../controls.js';
+import './dialog4.css';
 import {
   MAX_INVITEES,
   MAX_OPEN,
@@ -163,6 +165,8 @@ function MyRequests({ requests, onCancel }) {
 // initialName: from /request channel <name> (RequestForms.jsx).
 export function RequestChannelDialog({ roster, actor, channels, requests, onSend, onCancel, onClose, initialName = '' }) {
   useEscape(onClose);
+  // 4.0: the look of its other small forms (Dialog4.jsx).
+  const four = useV4();
   const [name, setName] = useState(() => cleanChannelName(initialName).slice(0, NAME_MAX));
   const [purpose, setPurpose] = useState('');
   const [kind, setKind] = useState('public');
@@ -190,10 +194,15 @@ export function RequestChannelDialog({ roster, actor, channels, requests, onSend
     setKind('public');
     setInvitees([]);
   };
+  const sendBtn = (
+    <button className={`btn primary${four ? ' d4-go' : ''}`} disabled={!ready || busy || waiting >= MAX_OPEN}>
+      {busy ? 'Sending…' : 'Send request'}
+    </button>
+  );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <form className="dialog cr-dialog" onClick={(e) => e.stopPropagation()} onSubmit={send} aria-label="Request a channel">
+        <form className={`dialog cr-dialog${four ? ' d4' : ''}`} onClick={(e) => e.stopPropagation()} onSubmit={send} aria-label="Request a channel">
           <div className="panel-head">
             <h2>Request a channel</h2>
             <span className="spacer" />
@@ -210,6 +219,7 @@ export function RequestChannelDialog({ roster, actor, channels, requests, onSend
               <Icon name="check" size={16} /> Sent. Team management will look at #{sent}.
             </p>
           )}
+          <div className={four ? 'd4-card' : 'cr-fields'}>
           <label className="field-label" htmlFor="cr-title">
             Channel
           </label>
@@ -249,22 +259,24 @@ export function RequestChannelDialog({ roster, actor, channels, requests, onSend
             </button>
           </div>
           {kind === 'private' && <PeoplePicker names={people} value={invitees} onChange={setInvitees} />}
+          </div>
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
-          <div className="row gap">
-            <span className="spacer" />
-            <button className="btn" type="button" onClick={onClose}>
-              Close
-            </button>
-            <button className="btn primary" disabled={!ready || busy || waiting >= MAX_OPEN}>
-              {busy ? 'Sending…' : 'Send request'}
-            </button>
-          </div>
+          {!four && (
+            <div className="row gap">
+              <span className="spacer" />
+              <button className="btn" type="button" onClick={onClose}>
+                Close
+              </button>
+              {sendBtn}
+            </div>
+          )}
           {waiting >= MAX_OPEN && <p className="muted small">You have {MAX_OPEN} waiting. Cancel one below to ask for another.</p>}
           <MyRequests requests={requests} onCancel={onCancel} />
+          {four && <div className="d4-foot">{sendBtn}</div>}
         </form>
       </div>
     </Overlay>

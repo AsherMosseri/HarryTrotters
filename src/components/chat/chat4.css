@@ -49,60 +49,59 @@
 
 /* ---------- The list of chats ---------- */
 .c4-home { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--surface); container-type: inline-size; }
-/* A narrow list column: the head buttons keep just their icons (their aria-labels say what they do). */
-@container (max-width: 320px) {
-  .c4-head-btn .c4-btn-label { display: none; }
-  .c4-head-btn { padding-left: 10px; padding-right: 10px; }
-}
-.c4-home-head { display: flex; align-items: center; gap: 8px; padding: max(12px, var(--sat, 0px)) 14px 4px 16px; }
-.c4-home-title { margin: 0; font-size: 22px; font-weight: 800; }
-.c4-head-btn { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; border-radius: 20px; padding: 0 14px; position: relative; }
+.c4-home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: max(12px, var(--sat, 0px)) 14px 8px 16px; }
+.c4-home-title { flex: 1 0 100%; margin: 0; font-size: 22px; font-weight: 800; }
+.c4-new .c4-new-btn { min-height: 44px; border-radius: 12px; padding: 0 16px; position: relative; }
+.c4-new .row-menu-pop { z-index: 6; min-width: 190px; }
+.c4-new .sb-add-badge { position: static; }
+.c4-new .row-menu-pop .sb-add-badge { margin-left: auto; }
 .c4-search {
-  display: flex; align-items: center; gap: 8px; margin: 8px 14px 6px 16px; min-height: 42px; padding: 0 12px;
+  display: flex; align-items: center; flex: 1; min-width: 0; gap: 8px; min-height: 44px; padding: 0 12px;
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--muted); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
 }
 .c4-rows { display: flex; flex-direction: column; }
-.c4-rows > * + *::before, .c4-sub > * + *::before { content: ''; display: block; height: 1px; background: var(--hairline); margin-left: 76px; }
+.c4-rows > * + *::before, .c4-sub > * + *::before { content: ''; display: block; height: 1px; background: var(--hairline); margin-left: 70px; }
 .c4-row, .c4-fold { position: relative; touch-action: pan-y; -webkit-touch-callout: none; }
 .c4-row-main {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 70px; padding: 10px 10px 10px 16px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 7px 16px;
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
 .c4-row-main:hover, .c4-fold-main:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.c4-row.on .c4-row-main, .c4-fold.on .c4-fold-main { background: var(--accent-soft); }
+.c4-row.on .c4-row-main { background: var(--accent-soft); }
 .c4-pic { display: grid; place-items: center; flex: none; border-radius: 50%; color: #fff; background: var(--accent); }
-.c4-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.c4-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.c4-row-line { display: flex; align-items: center; min-width: 0; }
+.c4-pin { flex: none; align-self: center; color: var(--muted); }
 .c4-row-top { display: flex; align-items: baseline; gap: 8px; }
 .c4-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 650; }
 .c4-time { flex: none; font-size: 13px; color: var(--muted); }
-.c4-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; color: var(--muted); }
+.c4-last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; color: var(--muted); }
 .c4-last b { font-weight: 650; }
 .c4-row.loud .c4-name { font-weight: 800; }
 .c4-row.loud .c4-last { color: var(--text); }
 .c4-row.loud .c4-time { color: var(--c4-dot); font-weight: 650; }
 .c4-row.muted .c4-name { color: var(--muted); }
 .c4-draft { color: var(--danger); font-weight: 650; }
-.c4-badge { flex: none; width: 34px; display: flex; justify-content: center; align-items: center; color: var(--muted); }
+.c4-badge { flex: none; min-height: 20px; display: flex; justify-content: flex-end; margin-left: 8px; align-items: center; color: var(--muted); }
 .c4-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c4-dot); }
 /* A mention: the unread dot's color and shape, a little bigger, with an @. */
 .c4-at { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 50%; background: var(--c4-dot); color: #fff; font-weight: 800; font-size: 13px; line-height: 1; }
 .c4-fold-main {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 14px 10px 16px;
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 16px;
   border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.c4-fold-icon { flex: none; width: 44px; height: 36px; display: grid; place-items: center; font-size: 22px; color: var(--muted); border-radius: 12px; background: var(--surface-2); }
+.c4-fold-icon { flex: none; width: 42px; height: 34px; display: grid; place-items: center; font-size: 22px; color: var(--muted); border-radius: 12px; background: var(--surface-2); }
 .c4-fold-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; }
 .c4-fold-note { color: var(--muted); font-size: 14px; }
 .c4-fold-count { flex: none; color: var(--c4-dot); font-size: 14px; font-weight: 650; }
 .c4-fold-main > .icon:last-child { flex: none; color: var(--muted); }
 .c4-sub { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
-.c4-sub .c4-row-main { min-height: 62px; }
 .c4-empty { padding: 24px 16px; text-align: center; }
 .c4-tip { margin: 0; padding: 14px 16px 28px; text-align: center; }
 /* The phone header already says Chat. */
 @media (max-width: 760px) {
   .c4-page .c4-home-title { display: none; }
-  .c4-page .c4-home-head { padding-top: 8px; justify-content: flex-end; }
+  .c4-page .c4-home-head { padding-top: 8px; }
 }
 @media (hover: none) {
   .c4-row-main, .c4-fold-main { -webkit-user-select: none; user-select: none; }

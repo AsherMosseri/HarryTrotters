@@ -74,6 +74,9 @@ export function groupsOf(list) {
   return groups;
 }
 
+// 4.0: the ones that are done (their ids) under the rest, each part in order.
+export const doneLast = (items, done) => [...items.filter((i) => !done.has(i.id)), ...items.filter((i) => done.has(i.id))];
+
 // Every item in the order it's shown.
 export const shownItems = (list) => groupsOf(list).flatMap((g) => g.items);
 

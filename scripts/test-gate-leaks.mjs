@@ -212,7 +212,8 @@ eq(['today', 'tasks', 'shifts', 'market'].map((view) => coinPillOn({ four: true,
   eq(/const V4_TABS = \[[^\]]*'lablog'/.test(ws), true, 'Workspace: Lab log is a 4.0 tab');
   eq(/\(id !== 'lablog' \|\| controls\.labLog !== 'off'\)/.test(ws), true, 'Workspace: lab log off: no Lab log tab (the owner’s controls are all on)');
   eq(/const r = labOn \? labRoute\(target, true\) : null;/.test(ws), true, 'Workspace: links go to the page only when it’s on');
-  eq((ws.match(/labLog=\{labOn \? \{/g) || []).length >= 2, true, 'Workspace: the Chats list row only when it’s on');
+  // The phone's list of chats, and the one beside a chat (ChatView): no #lab-log row only while its page is on.
+  eq([/pages=\{\[arcadeOn && 'arcade', labOn && 'lab-log'\]/.test(ws), /labLog=\{labOn \? \{/.test(ws)], [true, true], 'Workspace: #lab-log leaves the list of chats only when its page is on');
   eq(/view === 'lablog' && labOn \?/.test(ws), true, 'Workspace: the page shows only when it’s on');
   eq(/const hiddenConv = \(key\) => [^;]*\(labOn && key === 'lab-log'\)/.test(ws), true, 'Workspace: #lab-log hides only when the page is on');
   const tools = read('functions/labLogTools.js');

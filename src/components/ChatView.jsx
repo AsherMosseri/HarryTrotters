@@ -913,8 +913,7 @@ export default function ChatView({
       {!embedded && !noList && !v4 && <aside className="channel-list">{sideList}</aside>}
       {v4 && !onHome && !lounge && (
         <ChatHome
-          arcade={arcade}
-          labLog={labLog}
+          pages={[arcade && 'arcade', labLog && 'lab-log'].filter(Boolean)}
           convs={convs}
           unread={unread}
           last={lastFor}
@@ -930,7 +929,6 @@ export default function ChatView({
           onNewChannel={isManager ? () => setDialog({ type: 'channel' }) : null}
           onRequestChannel={onRequestChannel}
           chanWaiting={chanWaiting}
-          onChannelSettings={isManager ? (c) => setDialog({ type: 'channel', channel: c }) : null}
           isManager={isManager}
           onToast={onToast}
         />

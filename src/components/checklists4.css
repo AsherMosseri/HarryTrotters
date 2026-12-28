@@ -1,0 +1,40 @@
+/* 4.0's Checklists (ChecklistsView.jsx ListNames4, ListPage4): a page of the
+   lists' names, then one list at a time. */
+.cl4 { max-width: 760px; }
+.shell .cl4 .new-checklist { margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.cl4-names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cl4-row, .cl4-given { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.cl4-row { position: relative; min-width: 0; }
+.cl4-row.dragging { opacity: 0.35; }
+.cl4-row > .cl-grip { margin-left: 6px; }
+.cl4-name, .cl4-given { flex: 1; min-width: 0; width: 100%; min-height: 56px; padding: 8px 14px; gap: 10px; color: var(--text); font: inherit; font-size: 16.5px; font-weight: 650; text-align: left; }
+.cl4-name { display: flex; align-items: center; border: 0; background: none; }
+.cl4-name .grow, .cl4-given .grow { min-width: 0; overflow-wrap: anywhere; }
+.cl4-name > .icon, .cl4-given > .icon { flex: none; color: var(--muted); }
+.cl4-given { box-sizing: border-box; margin-bottom: 14px; }
+.cl4-n { flex: none; font-size: 15px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl4-n.all { color: color-mix(in srgb, var(--st-done) 70%, var(--text)); }
+.cl4-order { min-height: 44px; margin-top: 6px; }
+.cl4-head { display: flex; align-items: center; gap: 4px; min-height: 48px; margin: 4px 0 10px; }
+.shell:not(.phone-shell) .cl4-head { margin-top: 14px; }
+.cl4-back { flex: none; width: 40px; height: 44px; margin-left: -10px; }
+.shell .cl4-head .cl4-title { flex: 1; min-width: 0; margin: 0; font-size: 20px; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+.cl4-head .checklist-count { flex: none; margin: 0 2px; }
+.cl4-head .icon-btn { flex: none; min-width: 40px; height: 44px; }
+.cl4-edit { flex: none; min-height: 36px; padding: 0 12px; }
+.cl4-card { padding: 4px 14px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.cl4-of { margin: 14px 0 8px; font-size: 16px; }
+.cl4-sec { margin: 14px 0 2px; font-size: 13px; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.cl4-list .cl-item { padding: 8px 0; }
+.cl4-list .check-add { margin-top: 8px; }
+.shell .cl4-list .check-add .input { padding-left: 12px; }
+.cl4-none { margin: 10px 0; color: var(--muted); }
+.cl4-foot { display: flex; align-items: center; gap: 12px; }
+.cl4-foot .link-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; }
+@media (max-width: 760px) { .phone-shell .cl4 .ms-header > div:first-child { display: none; } }
+/* A phone: the whole name on its own line, the count and the buttons under it. */
+@media (max-width: 560px) {
+  .cl4-list .cl4-head { flex-wrap: wrap; row-gap: 0; margin-top: 0; }
+  .shell .cl4-list .cl4-head .cl4-title { flex: 1 0 calc(100% - 44px); }
+  .cl4-list .cl4-head .checklist-count { margin: 0 auto 0 2px; }
+}

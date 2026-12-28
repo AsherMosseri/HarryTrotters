@@ -171,6 +171,12 @@ async function open(page, phone, label) {
   if (phone) {
     const b = page.locator('.bottom-nav button').filter({ has: page.locator('.bn-label', { hasText: exact }) });
     if (await b.count()) return b.first().click();
+    // On a phone Milestones is a tab on Tasks, not a page in More.
+    if (label === 'Milestones') {
+      await open(page, phone, 'Tasks');
+      await sleep(450);
+      return page.locator('[role=tab], .seg-tabs button').filter({ hasText: /^\s*Milestones/ }).first().click();
+    }
     await moreBtn(page).click();
     await sleep(450);
     return page.locator('.more4-tile, .more-row').filter({ has: page.locator('.more4-label, .grow', { hasText: exact }) }).first().click();

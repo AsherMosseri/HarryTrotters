@@ -16,6 +16,7 @@ import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
+import { mapChange } from '../data/merge.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
@@ -96,6 +97,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { bumpOpens } from '../pageOpens.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
@@ -115,8 +117,9 @@ import { ChannelRequestsDialog, RequestChannelDialog } from './ChannelRequests.j
 import { BottomNav, MoreSheet, Sheet } from './PhoneChrome.jsx';
 import ShiftsView, { ShiftButton } from './Shifts.jsx';
 import { CheckinGate, PollGate, answerOf } from './Checkin.jsx';
+import Toast from './Toast.jsx';
 import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
-import { endFor } from '../../functions/shared/autoshift.js';
+import { endFor, timesOver } from '../../functions/shared/autoshift.js';
 import { LabCheckLine, LocationAsk, locationPermission, readLocation } from './LabCheck.jsx';
 import ThemeStudio, { AppBackdrop, CUSTOM_DEFAULT, applyThemeVars, themeFromProfile } from './ThemeStudio.jsx';
 import { CHANGELOG, VERSION } from '../changelog.js';
@@ -1535,14 +1538,37 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // is ready (focus), or a message from search is shown (jump).
   const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
   const shownConv =
-    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
-  // 4.0's list: each conversation's newest message, while Chat is open.
+    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? (partsChatOpen && !four ? partsConv : null) : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
+  // 4.0's list: each conversation's newest message, while Chat is open (null
+  // for none; a key that isn't here yet isn't known yet, see chatList.js).
   const [lastMsgs, setLastMsgs] = useState({});
   const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
   useEffect(() => {
     if (!lastKeys) return undefined;
-    const stops = lastKeys.split('|').map((key) => store.subscribeChannel(key, 1, (msgs) => setLastMsgs((all) => (all[key] === msgs[0] ? all : { ...all, [key]: msgs[0] || null })), () => {}));
-    return () => stops.forEach((stop) => stop?.());
+    // The first ones go in together, once every chat has answered (or after a
+    // second), so the list falls into place once instead of row by row.
+    const keys = lastKeys.split('|');
+    const waiting = new Set(keys);
+    let first = {};
+    const put = (got) => setLastMsgs((all) => (Object.keys(got).every((k) => all[k] === got[k]) ? all : { ...all, ...got }));
+    const flush = () => {
+      if (first) put(first);
+      first = null;
+    };
+    const got = (key, m) => {
+      if (!first) return put({ [key]: m });
+      first[key] = m;
+      waiting.delete(key);
+      if (!waiting.size) flush();
+    };
+    const timer = setTimeout(flush, 1000);
+    // A chat that can't be read counts as one with nothing in it.
+    const failed = (key) => (first ? got(key, first[key] || null) : setLastMsgs((all) => (key in all ? all : { ...all, [key]: null })));
+    const stops = keys.map((key) => store.subscribeNewest(key, (m) => got(key, m), () => failed(key)));
+    return () => {
+      clearTimeout(timer);
+      stops.forEach((stop) => stop?.());
+    };
   }, [lastKeys, store]);
 
   // Live chat for every channel and my DMs (for unread counts), plus a team DM
@@ -1741,7 +1767,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (todayCheckin && four ? usualFor(todayCheckin, usualAnswer(actor.name, today, checkins, { rename })) : null),
     [todayCheckin, four, actor.name, today, checkins, rename],
   );
-  const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup);
+  // A quiet one (New day) came with no notification, so the app itself asks,
+  // with your usual already picked, instead of leaving it to Today's card.
+  // Once your last time it asks about is over there's nothing left to answer,
+  // so it's never in your way in the evening (it's still in Shifts).
+  const checkinOver = (c) => Date.now() >= (timesOver(c.date, c, settings.autoShiftTimes, gradeOf(actor.name)) ?? 0);
+  const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup && !todayCheckin.quiet);
   const pendingCheckin =
     controls.isOn('checkins') &&
     !meInactive &&
@@ -1750,6 +1781,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       (c) =>
         c.date === today &&
         openSlots(c).length &&
+        !checkinOver(c) &&
         !answeredAll(c, answerOf(c, actor.name, rename)) &&
         !previewSkipped.includes(`checkin:${c.id}`),
     );
@@ -1958,6 +1990,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         // true once saved, false (after the toast) if it wasn't (the circle puts its row back).
         return ok(store.updateTask(task.id, patch, actor, task));
       },
+      // Take a task nobody has (Mine). false: someone else has it; null: it couldn't be saved.
+      take: async (task) => {
+        touchTask.current(task.id);
+        try {
+          if (await store.takeTask(task.id, actor, task)) return true;
+          setToast({ text: 'Someone just took this one.' });
+          return false;
+        } catch (e) {
+          fail(e);
+          return null;
+        }
+      },
       // One change to a task's checklist or links, on the newest copy (shared/taskLists.js).
       updateList: (task, field, op) => {
         touchTask.current(task.id);
@@ -2047,6 +2091,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       saveSettings: (patch) => store.saveSettings(patch, actor).catch(fail),
+      // The lab check-in schedule, from what was on screen to what it should be:
+      // only what changed is saved, with what's gone taken out (data/merge.js).
+      saveSchedule: async (was, next) => {
+        const change = mapChange(was, next);
+        if (change) await store.saveSettings({ checkinSchedule: change }, actor).catch(fail);
+      },
       saveAdSettings: (cfg) => store.saveAdSettings(JSON.parse(JSON.stringify(cfg)), actor).catch(fail),
       bumpAdStats: (counts) => store.bumpAdStats(counts, actor.name).catch(() => {}),
       // Pictures for ads: GIFs as they are (up to 4 MB), others shrunk to 480 px.
@@ -2572,7 +2622,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     [store, actor, fail, ok, quiet, setFilters, renames, rename, privateDocs],
   );
   const setNotifyLevel = useCallback((c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } }), [api, actor.name]);
-  // 4.0's chat list: your own folds and hides ({ [conv key]: 'fold' | 'hide' |
+  // 4.0's chat list: your own pins and hides ({ [conv key]: 'pin' | 'hide' |
   // 'keep' }), saved on your profile so every device agrees.
   const chatPrefs = useMemo(() => profiles.get(actor.name)?.chatList || {}, [profiles, actor.name]);
   const setChatPref = useCallback(
@@ -2644,6 +2694,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // Quick add: { title, assignees, dueDate, subteam } → saved as To Do.
       add: (data) => api.create({ status: 'todo', priority: 'medium', ...data }, { quiet: true }).then((id) => !!id),
       more: (data) => setNewTask({ status: 'todo', ...data }),
+      // Mine's "Open team tasks": put yourself on one nobody has. If someone
+      // got there first it's theirs: the row says who as soon as it's in.
+      take: (t) => api.take(t),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [actor.name, today, compDay, allRenames, circle.recent, phone, api],
@@ -2675,6 +2728,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (four && actor.admin ? suggestMilestone({ competitions, milestones, today: compDay, skip: Array.isArray(msSkip) ? msSkip : [] }) : null),
     [four, actor.admin, competitions, milestones, compDay, msSkip],
   );
+
+  // The dot on the Milestones tab says there's a suggestion you haven't seen:
+  // looking at Milestones clears it (it's about the competition it's for).
+  const [msSeen, setMsSeen] = useLocalStorage('ms-suggest-seen', '');
+  const msSuggestId = msSuggestion?.comp?.id || '';
+  useEffect(() => {
+    if (view === 'milestones' && msSuggestId && msSeen !== msSuggestId) setMsSeen(msSuggestId);
+  }, [view, msSuggestId, msSeen, setMsSeen]);
+  // How often you open each page here, for the four on top of More (4.0).
+  const [pageOpens, setPageOpens] = useLocalStorage(useMemo(() => myKey('page-opens'), [myKey]), {});
+  const countedView = useRef('');
+  useEffect(() => {
+    if (!four || actor.preview || countedView.current === view) return;
+    countedView.current = view;
+    setPageOpens((c) => bumpOpens(c, view === 'table' ? 'board' : view));
+  }, [four, actor.preview, view, setPageOpens]);
+  const msDot = !!msSuggestId && msSeen !== msSuggestId && view !== 'milestones';
 
   // The table's status buttons: counts under every filter except the
   // statuses themselves (those buttons are what pick the statuses).
@@ -4212,6 +4282,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const phoneTabs = tasksBoth ? views.filter(([id]) => id !== 'table') : views;
   // 4.0: Milestones is a tab of Tasks, so the Tasks tab stays lit there.
   const phoneTab = tasksBoth && view === 'table' ? 'board' : four && view === 'milestones' && phoneTabs.some(([id]) => id === 'board' || id === 'table') ? phoneTabs.find(([id]) => id === 'board' || id === 'table')[0] : view;
+  // Milestones is a tab at the top of Tasks (4.0), so More doesn't list it again.
+  const taskTabHere = phoneTabs.some(([id]) => id === 'board' || id === 'table');
   const openPhoneTab = (id) => ((tasksBoth && id === 'board') || (four && (id === 'board' || id === 'table')) ? openPage('tasks') : setView(id));
   const layoutSeg = (small) => (
     <div className={`seg seg-fit${small ? ' seg-icons' : ''}`} role="tablist" aria-label="Layout">
@@ -4281,7 +4353,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0: one tab row with words, Mine · Team · Board · Milestones, and a
   // search icon at its end that opens the search field (Filter is inside it).
   const tasksSeg = (
-    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}${view === 'milestones' ? ' at-top' : ''}`}>
+    <div className={`tk-seg-row${taskSearch ? ' searching' : ''}`}>
       <div className="seg tk-seg" role="tablist" aria-label="Tasks view" data-tour="tasks-mine">
         {tasksTabs({ milestones: sidebarOn.includes('milestones') }).map(([id, label]) => {
           const on = id === 'milestones' ? view === 'milestones' : view !== 'milestones' && tasksTab === id;
@@ -4294,7 +4366,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onClick={() => (id === 'milestones' ? setView('milestones') : (setTasksTab(id), view === 'milestones' && openPage('tasks', id)))}
             >
               {label}
-              {id === 'milestones' && msSuggestion && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
+              {id === 'milestones' && msDot && <span className="tk-ms-dot" role="img" aria-label="(a suggestion)" />}
             </button>
           );
         })}
@@ -4719,7 +4791,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   </div>
                 )}
 
-                {(taskView || (view === 'milestones' && sidebarOn.includes('tasks'))) && four && tasksSeg}
+                {/* Milestones puts them under its own title, where Tasks has them; phones have the title in the top bar. */}
+                {(taskView || (view === 'milestones' && phone && sidebarOn.includes('tasks'))) && four && tasksSeg}
                 {taskView && four && fourSearch}
                 {taskView && !four && (
                   <div className={`toolbar${phone ? ' phone' : ''}`}>
@@ -4895,6 +4968,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   />
                 ) : view === 'milestones' ? (
                   <MilestonesView
+                    tabs={four && !phone && sidebarOn.includes('tasks') ? tasksSeg : null}
                     milestones={milestones}
                     competitions={competitions}
                     next={nextComp}
@@ -4918,7 +4992,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     }}
                   />
                 ) : view === 'parts' ? (
-                  <div className={`parts-layout${partsConv && partsChatOpen ? '' : ' no-chat'}`}>
+                  <div className={`parts-layout${partsConv && partsChatOpen && !four ? '' : ' no-chat'}`}>
                     <PartsView
                       initialFilter={partsFilter}
                       initialQuery={partsQuery}
@@ -4927,6 +5001,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       tasks={tasks}
                       api={api}
                       onOpenTask={setOpenId}
+                      onOpenChat={partsConv ? () => openConv(partsConv.key) : null}
+                      chatName={partsConv?.name}
+                      chatUnread={partsConv ? unread[partsConv.key] : null}
                       chatToggle={
                         partsConv &&
                         !partsChatOpen && (
@@ -4941,7 +5018,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         )
                       }
                     />
-                    {partsConv && partsChatOpen && (
+                    {/* 4.0 has a button to #parts instead of the chat itself. */}
+                    {partsConv && partsChatOpen && !four && (
                       <ChatView
                         embedded
                         onCollapse={() => setPartsChatOpen(false)}
@@ -5169,8 +5247,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     isManager={actor.admin}
                     currentConv={currentConv}
                     onOpen={(key, o = {}) => openConv(key, { focus: o.focus, jump: o.jumpId })}
-                    arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
-                    labLog={labOn ? { count: labCount, onOpen: () => openLabLog({ tab: 'days' }) } : null}
+                    pages={[arcadeOn && 'arcade', labOn && 'lab-log'].filter(Boolean)}
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
@@ -5767,7 +5844,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {gate === 'checkin' && (
                   <CheckinGate
                     checkin={pendingCheckin}
-                    initial={answerOf(pendingCheckin, actor.name, rename)}
+                    initial={answerOf(pendingCheckin, actor.name, rename) || (pendingCheckin.quiet && pendingCheckin.id === todayCheckin?.id ? myUsual : null)}
                     rename={rename}
                     grade={gradeOf(actor.name)}
                     autoTimes={settings.autoShiftTimes}
@@ -5790,26 +5867,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     <HiddenCoin ask={askHiddenCoin} demo={store.mode === 'demo'} held={!!gate} />
                   </Overlay>
                 )}
-                {toast && (
-                  <Overlay>
-                    <div className="toast" role="alert" onClick={() => setToast(null)}>
-                      <span>{toast.text}</span>
-                      {toast.action && (
-                        <button
-                          className="toast-action"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toast.undone = true;
-                            toast.action.run();
-                            setToast(null);
-                          }}
-                        >
-                          {toast.action.label}
-                        </button>
-                      )}
-                    </div>
-                  </Overlay>
-                )}
+                {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
                 {battleAsk && (
                   <BattleAsk
                     target={battleAsk}
@@ -6314,12 +6372,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               {phoneSheet === 'more' && (
                 <MoreSheet
                   views={phoneTabs}
+                  opens={pageOpens}
+                  hide={four && taskTabHere ? ['milestones'] : []}
                   view={phoneTab}
                   setView={openPhoneTab}
                   four={four}
                   badges={{ chat: unreadTotal, arcade: arcadeCount, lablog: labCount }}
                   live={myShift ? { shifts: true } : undefined}
-                  extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', color: '#be185d', onOpen: wrapped.show }] : []}
+                  extra={wrapped.on ? [{ id: 'wrapped', label: 'Season Wrapped', icon: 'gift', onOpen: wrapped.show }] : []}
                   onClose={closeSheet}
                   onEditTabs={() => {
                     closeSheet();

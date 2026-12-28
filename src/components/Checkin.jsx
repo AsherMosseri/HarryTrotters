@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lunchOf } from '../config.js';
 import { addDays, parseDay, todayISO } from '../milestones.js';
 import { firstName, isTouch } from '../util.js';
@@ -10,6 +10,8 @@ import { answeredAll, cleanOff, cleanSkips, offOf, offText, openSlots, upcomingD
 import { confirmDialog } from './Dialogs.jsx';
 import { RowMenu } from './shell/RowMenu.jsx';
 import { Icon } from './shell/icons.jsx';
+import { useV4 } from '../controls.js';
+import './dialog4.css';
 import { AUTO_WINDOWS, WINDOW_IDS, cleanTimes, shortClock, windowOf, yesText } from '../../functions/shared/autoshift.js';
 
 export const SLOTS = [
@@ -444,12 +446,14 @@ const clock12 = (hhmm) => {
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
 // "every school day at midnight" / "every weekday at 7:00 AM" / "Mon, Wed, Fri at 3:00 PM"
+// New day: "every school day, when you first open the app"
 export function scheduleText(s) {
-  if (s.mode === 'school') return `every school day at ${clock12(s.time)}`;
+  const at = s.newDay ? ', the first time each person opens the app' : ` at ${clock12(s.time)}`;
+  if (s.mode === 'school') return `every school day${at}`;
   const days = [...(s.days || [])].sort();
   const which =
     days.join() === WEEKDAYS.join() ? 'every weekday' : days.length === 7 ? 'every day' : days.map((d) => DAY_NAMES[d]).join(', ');
-  return `${which} at ${clock12(s.time)}`;
+  return `${which}${at}`;
 }
 const repeatOf = (s) =>
   !s?.on || s.mode === 'school' ? 'school' : (s.days || []).join() === WEEKDAYS.join() ? 'weekdays' : 'days';
@@ -459,7 +463,10 @@ const chipDay = (d) => parseDay(d).toLocaleDateString(undefined, { weekday: 'sho
 // A schedule (settings.checkinSchedule, shared/checkin.js) is asked by the
 // server at that time (New York time): every school day (shared/school.js),
 // or on the picked weekdays, except the days picked to skip.
-export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule, onClose }) {
+// 4.0: what most people change is on top; the rest is under More options, with
+// scheduleLine (Shifts.jsx: skip today, ask today, stop) first.
+export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule, onClose, scheduleLine = null }) {
+  const four = useV4();
   const today = teamDay(Date.now());
   const [date, setDate] = useState(todayISO());
   const [question, setQuestion] = useState(schedule?.question || 'Who’s going to the lab today?');
@@ -468,11 +475,29 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
   const [days, setDays] = useState(schedule?.days || WEEKDAYS);
   // Every school day is asked at midnight unless changed.
   const [time, setTime] = useState(schedule?.time || (repeatOf(schedule) === 'school' ? '00:00' : '07:00'));
+  // 4.0: New day (no set time, nobody's phone buzzes), what a new schedule starts with.
+  const [newDay, setNewDay] = useState(() => (schedule?.on ? schedule.newDay === true : four));
+  const [more, setMore] = useState(false);
   const [skip, setSkip] = useState(() => cleanSkips(schedule?.skip, today));
   // Single times not asked on a day (shared/checkin.js).
   const [off, setOff] = useState(() => cleanOff(schedule?.off, today));
   const [addingOff, setAddingOff] = useState(false);
   const [moreDays, setMoreDays] = useState(false);
+  // The buttons in scheduleLine save right away: what's picked here follows, so
+  // saving this doesn't put the old days back.
+  const savedSkip = JSON.stringify(schedule?.skip || []);
+  const savedOff = JSON.stringify(schedule?.off || {});
+  const savedOn = !!schedule?.on;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) return;
+    setSkip(cleanSkips(JSON.parse(savedSkip), today));
+    setOff(cleanOff(JSON.parse(savedOff), today));
+  }, [savedSkip, savedOff, today]);
+  useEffect(() => {
+    if (!first.current && !savedOn) setRepeat('once');
+    first.current = false;
+  }, [savedOn]);
   // Auto shift times (shared/autoshift.js): saved with either button.
   const [times, setTimes] = useState(() => cleanTimes(autoTimes));
   const timesChanged = JSON.stringify(cleanTimes(times)) !== JSON.stringify(cleanTimes(autoTimes));
@@ -489,7 +514,8 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
     on: true,
     mode: repeat === 'school' ? 'school' : 'days',
     days: repeat === 'weekdays' ? WEEKDAYS : days,
-    time,
+    time: newDay ? '00:00' : time,
+    newDay, // off as false: the save merges, so one left out would stay on
     question: question.trim(),
     slots,
     skip: cleanSkips(skip, today),
@@ -502,10 +528,217 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
     upcoming.includes(d) && !skip.includes(d) ? slots.filter((x) => x in v).map((x) => [d, x, v[x]]) : [],
   );
   const offDays = upcoming.filter((d) => !skip.includes(d)).map((d) => [d, chipDay(d)]);
+  const questionField = (
+    <>
+      <label className="field-label" htmlFor="ci-q">
+        Question
+      </label>
+      <input id="ci-q" className="input" value={question} maxLength={120} onChange={(e) => setQuestion(e.target.value)} />
+      <span className="field-label">Repeat</span>
+      <div className="segmented">
+        {[
+          ['once', 'Just once'],
+          ['school', 'Every school day'],
+          ['weekdays', 'Every weekday'],
+          ['days', 'Pick days'],
+        ].map(([id, label]) => (
+          <button
+            key={id}
+            className={`plain-seg${repeat === id ? ' on' : ''}`}
+            aria-pressed={repeat === id}
+            onClick={() => {
+              // Every school day starts out at midnight, so it's waiting when people wake up.
+              if (id === 'school' && repeat !== 'school') {
+                setTime('00:00');
+                if (four) setNewDay(true);
+              }
+              setRepeat(id);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  const dayField = (
+    <>
+      <label className="field-label" htmlFor="ci-date">
+        Day
+      </label>
+      <input id="ci-date" type="date" className="input" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />
+    </>
+  );
+  const daysField = (
+    <>
+      {repeat === 'days' && (
+        <>
+          <span className="field-label">Days</span>
+          <div className="checkin-days">
+            {DAY_NAMES.map((n, d) => (
+              <button
+                key={n}
+                className={`chip${days.includes(d) ? ' on' : ''}`}
+                aria-pressed={days.includes(d)}
+                onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+  const askAtField = four ? (
+    <>
+      <span className="field-label">Ask at</span>
+      <div className="ci-ask">
+        <div className="segmented">
+          <button className={`plain-seg${newDay ? ' on' : ''}`} aria-pressed={newDay} onClick={() => setNewDay(true)}>
+            New day
+          </button>
+          <button
+            className={`plain-seg${newDay ? '' : ' on'}`}
+            aria-pressed={!newDay}
+            onClick={() => {
+              setNewDay(false);
+              if (newDay && time === '00:00') setTime('07:00');
+            }}
+          >
+            A set time
+          </button>
+        </div>
+        {newDay ? (
+          <p className="muted small ci-skip-help">The app asks each person the first time they open it that day. No notification.</p>
+        ) : (
+          <input type="time" className="input" aria-label="Ask at" value={time} onChange={(e) => setTime(e.target.value)} />
+        )}
+      </div>
+    </>
+  ) : (
+    <>
+      <label className="field-label" htmlFor="ci-time">
+        Ask at
+      </label>
+      <input id="ci-time" type="time" className="input" value={time} onChange={(e) => (setNewDay(false), setTime(e.target.value))} />
+    </>
+  );
+  const skipFields = (
+    <>
+      <span className="field-label">Skip</span>
+      <div>
+        <p className="muted small ci-skip-help">Tap the days not to ask.</p>
+        <div className="checkin-days ci-skip-days">
+          {upcoming.map((d) => {
+            const off = skip.includes(d);
+            return (
+              <button
+                key={d}
+                className={`chip ci-skip-chip${off ? ' skipped' : ''}`}
+                aria-pressed={off}
+                aria-label={`${chipDay(d)}${off ? ', skipped' : ''}`}
+                onClick={() => setSkip(off ? skip.filter((x) => x !== d) : [...skip, d])}
+              >
+                <span className="mono">{chipDay(d)}</span>
+              </button>
+            );
+          })}
+          {!upcoming.length && <span className="muted small">No days to ask on.</span>}
+        </div>
+        {!moreDays && upcoming.length >= 10 && (
+          <button className="link-btn small" onClick={() => setMoreDays(true)}>
+            More days
+          </button>
+        )}
+      </div>
+      <span className="field-label">Not available</span>
+      <div className="ci-offs">
+        <p className="muted small ci-skip-help">Not asking about lunch or after school on a day, with a reason if you like.</p>
+        {offList.map(([d, x, why]) => (
+          <OffLine
+            key={`${d}-${x}`}
+            label={`${chipDay(d)}, ${slotById[x]?.label.toLowerCase() || x}`}
+            reason={why}
+            onBack={() => setOff(withOff(off, d, x, null))}
+          />
+        ))}
+        {addingOff ? (
+          <OffEditor
+            days={offDays}
+            slots={slots}
+            onCancel={() => setAddingOff(false)}
+            onSave={({ day, slot, reason }) => {
+              setOff(withOff(off, day, slot, reason));
+              setAddingOff(false);
+            }}
+          />
+        ) : (
+          offDays.length > 0 &&
+          slots.length > 0 && (
+            <button className="link-btn small" onClick={() => setAddingOff(true)}>
+              Mark a time not available
+            </button>
+          )
+        )}
+      </div>
+    </>
+  );
+  const timesField = (
+    <>
+      {/* Auto shift times: only where auto shifts are on (4.0; onTimes). */}
+      {onTimes && (
+        <>
+          <span className="field-label">Shift times</span>
+          <div className="ci-times">
+            <p className="muted small ci-skip-help">Yes starts a shift at the start and ends it at the end. People can end early or stay up to 20 minutes later.</p>
+            {WINDOW_IDS.map((w) => (
+              <div key={w} className="ci-time-row">
+                <span className="small">{AUTO_WINDOWS[w].label}</span>
+                <input
+                  type="time"
+                  className="input"
+                  aria-label={`${AUTO_WINDOWS[w].label} starts`}
+                  value={times[w].start}
+                  onChange={(e) => setTimes({ ...times, [w]: { ...times[w], start: e.target.value } })}
+                />
+                <span className="muted">to</span>
+                <input
+                  type="time"
+                  className="input"
+                  aria-label={`${AUTO_WINDOWS[w].label} ends`}
+                  value={times[w].end}
+                  onChange={(e) => setTimes({ ...times, [w]: { ...times[w], end: e.target.value } })}
+                />
+              </div>
+            ))}
+            {!timesOk && <p className="small danger">Each time has to end after it starts.</p>}
+          </div>
+        </>
+      )}
+    </>
+  );
+  const whenField = (
+    <>
+      <span className="field-label">When</span>
+      <div className="segmented">
+        {SLOTS.map((s) => (
+          <button
+            key={s.id}
+            className={`plain-seg${slots.includes(s.id) ? ' on' : ''}`}
+            aria-pressed={slots.includes(s.id)}
+            onClick={() => toggle(s.id)}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog shift-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Lab check-in">
+        <div className={`dialog shift-dialog${four ? ' ci4' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Lab check-in">
           <div className="panel-head">
             <h2>Lab check-in</h2>
             <span className="spacer" />
@@ -513,170 +746,43 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
               <CloseIcon />
             </button>
           </div>
-          <p className="muted small">
-            Everyone gets a notification, and the app asks them when they open it until they answer.
-            {repeat !== 'once' &&
-              ' On a schedule, it’s asked automatically at that time (New York time), unless there’s already a check-in that day.'}
-          </p>
+          {!(four && repeat !== 'once' && newDay) && (
+            <p className="muted small">
+              Everyone gets a notification, and the app asks them when they open it until they answer.
+              {repeat !== 'once' &&
+                (four ? ' Times are New York time.' : ' On a schedule, it’s asked automatically at that time (New York time), unless there’s already a check-in that day.')}
+            </p>
+          )}
           <div className="fields">
-            <label className="field-label" htmlFor="ci-q">
-              Question
-            </label>
-            <input id="ci-q" className="input" value={question} maxLength={120} onChange={(e) => setQuestion(e.target.value)} />
-            <span className="field-label">Repeat</span>
-            <div className="segmented">
-              {[
-                ['once', 'Just once'],
-                ['school', 'Every school day'],
-                ['weekdays', 'Every weekday'],
-                ['days', 'Pick days'],
-              ].map(([id, label]) => (
-                <button
-                  key={id}
-                  className={`plain-seg${repeat === id ? ' on' : ''}`}
-                  aria-pressed={repeat === id}
-                  onClick={() => {
-                    // Every school day starts out at midnight, so it's waiting when people wake up.
-                    if (id === 'school' && repeat !== 'school') setTime('00:00');
-                    setRepeat(id);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {questionField}
             {repeat === 'once' ? (
-              <>
-                <label className="field-label" htmlFor="ci-date">
-                  Day
-                </label>
-                <input id="ci-date" type="date" className="input" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />
-              </>
+              dayField
             ) : (
               <>
-                {repeat === 'days' && (
-                  <>
-                    <span className="field-label">Days</span>
-                    <div className="checkin-days">
-                      {DAY_NAMES.map((n, d) => (
-                        <button
-                          key={n}
-                          className={`chip${days.includes(d) ? ' on' : ''}`}
-                          aria-pressed={days.includes(d)}
-                          onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <label className="field-label" htmlFor="ci-time">
-                  Ask at
-                </label>
-                <input id="ci-time" type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
-                <span className="field-label">Skip</span>
-                <div>
-                  <p className="muted small ci-skip-help">Tap the days not to ask.</p>
-                  <div className="checkin-days ci-skip-days">
-                    {upcoming.map((d) => {
-                      const off = skip.includes(d);
-                      return (
-                        <button
-                          key={d}
-                          className={`chip ci-skip-chip${off ? ' skipped' : ''}`}
-                          aria-pressed={off}
-                          aria-label={`${chipDay(d)}${off ? ', skipped' : ''}`}
-                          onClick={() => setSkip(off ? skip.filter((x) => x !== d) : [...skip, d])}
-                        >
-                          <span className="mono">{chipDay(d)}</span>
-                        </button>
-                      );
-                    })}
-                    {!upcoming.length && <span className="muted small">No days to ask on.</span>}
-                  </div>
-                  {!moreDays && upcoming.length >= 10 && (
-                    <button className="link-btn small" onClick={() => setMoreDays(true)}>
-                      More days
-                    </button>
-                  )}
-                </div>
-                <span className="field-label">Not available</span>
-                <div className="ci-offs">
-                  <p className="muted small ci-skip-help">Not asking about lunch or after school on a day, with a reason if you like.</p>
-                  {offList.map(([d, x, why]) => (
-                    <OffLine
-                      key={`${d}-${x}`}
-                      label={`${chipDay(d)}, ${slotById[x]?.label.toLowerCase() || x}`}
-                      reason={why}
-                      onBack={() => setOff(withOff(off, d, x, null))}
-                    />
-                  ))}
-                  {addingOff ? (
-                    <OffEditor
-                      days={offDays}
-                      slots={slots}
-                      onCancel={() => setAddingOff(false)}
-                      onSave={({ day, slot, reason }) => {
-                        setOff(withOff(off, day, slot, reason));
-                        setAddingOff(false);
-                      }}
-                    />
-                  ) : (
-                    offDays.length > 0 &&
-                    slots.length > 0 && (
-                      <button className="link-btn small" onClick={() => setAddingOff(true)}>
-                        Mark a time not available
-                      </button>
-                    )
-                  )}
-                </div>
+                {daysField}
+                {askAtField}
+                {!four && skipFields}
               </>
             )}
-            {/* Auto shift times: only where auto shifts are on (4.0; onTimes). */}
-            {onTimes && (
-              <>
-                <span className="field-label">Shift times</span>
-                <div className="ci-times">
-                  <p className="muted small ci-skip-help">Yes starts a shift at the start and ends it at the end. People can end early or stay up to 20 minutes later.</p>
-                  {WINDOW_IDS.map((w) => (
-                    <div key={w} className="ci-time-row">
-                      <span className="small">{AUTO_WINDOWS[w].label}</span>
-                      <input
-                        type="time"
-                        className="input"
-                        aria-label={`${AUTO_WINDOWS[w].label} starts`}
-                        value={times[w].start}
-                        onChange={(e) => setTimes({ ...times, [w]: { ...times[w], start: e.target.value } })}
-                      />
-                      <span className="muted">to</span>
-                      <input
-                        type="time"
-                        className="input"
-                        aria-label={`${AUTO_WINDOWS[w].label} ends`}
-                        value={times[w].end}
-                        onChange={(e) => setTimes({ ...times, [w]: { ...times[w], end: e.target.value } })}
-                      />
-                    </div>
-                  ))}
-                  {!timesOk && <p className="small danger">Each time has to end after it starts.</p>}
-                </div>
-              </>
-            )}
-            <span className="field-label">When</span>
-            <div className="segmented">
-              {SLOTS.map((s) => (
-                <button
-                  key={s.id}
-                  className={`plain-seg${slots.includes(s.id) ? ' on' : ''}`}
-                  aria-pressed={slots.includes(s.id)}
-                  onClick={() => toggle(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+            {!four && timesField}
+            {whenField}
           </div>
+          {four && (repeat !== 'once' || onTimes) && (
+            <div className="ci-more">
+              <button type="button" className="d4-more" aria-expanded={more} onClick={() => setMore(!more)}>
+                More options <Icon name={more ? 'chevronUp' : 'chevronDown'} size={16} />
+              </button>
+              {more && (
+                <>
+                  {savedOn && scheduleLine}
+                  <div className="fields">
+                    {repeat !== 'once' && skipFields}
+                    {timesField}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <div className="row gap">
             <span className="spacer" />
             <button className="btn" onClick={onClose}>
@@ -696,7 +802,7 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
             ) : (
               <button
                 className="btn primary"
-                disabled={!slots.length || !question.trim() || !time || (repeat === 'days' && !days.length) || !timesOk}
+                disabled={!slots.length || !question.trim() || !(newDay || time) || (repeat === 'days' && !days.length) || !timesOk}
                 onClick={async () => {
                   await saveTimes();
                   onSchedule(draft);

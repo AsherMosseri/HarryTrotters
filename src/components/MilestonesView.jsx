@@ -445,7 +445,7 @@ function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onA
 // suggestion (4.0, team management): a milestone suggested from the next
 // competition (shared/tasks.js suggestMilestone); onSuggest(steps) adds it
 // with the ticked steps as its tasks, onSkip sets it aside on this device.
-export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask, suggestion = null, onSuggest, onSkip }) {
+export default function MilestonesView({ milestones, competitions = [], next = null, compDay, onCompetitions, isManager, tasks, roster, api, onOpenTask, onAddTask, suggestion = null, onSuggest, onSkip, tabs = null }) {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(false);
   const today = todayISO();
@@ -486,7 +486,14 @@ export default function MilestonesView({ milestones, competitions = [], next = n
       )}
     </div>
   );
-  const allDoneCard = allDone && (
+  // 4.0: the countdown on top is the one place with the event's name and the
+  // way to Competitions, and there are two ways to make a milestone: New
+  // milestone and the suggestion. With no milestones it's only the empty card
+  // (or the suggestion).
+  const bare = four && !items.length && !suggestion;
+  const allDoneCard = allDone && four ? (
+    <p className="muted ms-all-line">Every milestone is done.</p>
+  ) : allDone && (
     <div className="ms-all-done">
       <span>
         <b>Every milestone is done.</b> <span className="muted">{next ? `What’s next before ${next.name}?` : 'What’s next?'}</span>
@@ -502,6 +509,9 @@ export default function MilestonesView({ milestones, competitions = [], next = n
       <div className="ms-header">
         <div>
           <PageTitle>Milestones</PageTitle>
+          {four && tabs ? null : four ? (
+            <CountLine next={next} left={left} today={compDay || today} onOpen={onCompetitions} canAdd={isManager} />
+          ) : (
           <p className="muted ms-comp">
             {next ? (
               <>
@@ -518,12 +528,21 @@ export default function MilestonesView({ milestones, competitions = [], next = n
               </button>
             )}
           </p>
+          )}
         </div>
         <span className="spacer" />
-        <button className="btn primary" onClick={() => setCreating(true)}>
-          <PlusIcon /> New milestone
-        </button>
+        {!bare && (
+          <button className="btn primary" onClick={() => setCreating(true)}>
+            <PlusIcon /> New milestone
+          </button>
+        )}
       </div>
+      {tabs && (
+        <>
+          {tabs}
+          <CountLine next={next} left={left} today={compDay || today} onOpen={onCompetitions} canAdd={isManager} />
+        </>
+      )}
 
       {suggestion && <SuggestCard key={suggestion.comp.id} s={suggestion} onAdd={onSuggest} onSkip={onSkip} />}
 
@@ -540,7 +559,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
           {allDoneCard}
         </>
       )}
-      {items.length ? null : (
+      {items.length || (four && !bare) ? null : (
         <div className="empty-card">
           <h2>No milestones yet</h2>
           <p className="muted">
@@ -581,6 +600,33 @@ export default function MilestonesView({ milestones, competitions = [], next = n
   );
 }
 
+// 4.0: how long until the next event, the whole line opening Competitions.
+// With none coming up, team management can add one from here.
+function CountLine({ next, left, today, onOpen, canAdd }) {
+  const inner = next ? (
+    <>
+      {left > 0 && <b className="ms-count-n">{left}</b>}
+      <span className="ms-count-text">
+        <b>{left > 0 ? `day${left === 1 ? '' : 's'} until ${next.name}` : `${next.name} is ${next.end && today > next.start ? 'on' : 'today'}`}</b>
+        <small>{compDates(next, left > 0 ? 'long' : 'medium')}</small>
+      </span>
+    </>
+  ) : (
+    <span className="ms-count-text">
+      <b>No competition coming up</b>
+      {canAdd && onOpen && <small>Add the next one</small>}
+    </span>
+  );
+  return onOpen ? (
+    <button type="button" className="ms-count" onClick={onOpen} title="Competitions">
+      {inner}
+      <Icon name="chevron" size={16} />
+    </button>
+  ) : (
+    <p className="ms-count">{inner}</p>
+  );
+}
+
 // 4.0: finished milestones, newest first, under the chart. Tap one to open it.
 function DoneList({ items, onOpen }) {
   return (
@@ -614,7 +660,7 @@ function DoneList({ items, onOpen }) {
   );
 }
 
-// "Before League Meet 2": tap Add it, check the steps (all ticked), tap Add
+// A milestone suggested for the next event (4.0): tap Add it, check the steps (all ticked), tap Add
 // milestone. Two taps for team management.
 function SuggestCard({ s, onAdd, onSkip }) {
   const [open, setOpen] = useState(false);
@@ -628,8 +674,8 @@ function SuggestCard({ s, onAdd, onSkip }) {
           <Icon name="milestones" size={20} />
         </span>
         <div className="grow">
-          <p className="ms-suggest-kicker">Suggested for {s.comp.name}</p>
-          <h2 className="ms-suggest-title">{s.title}</h2>
+          {/* The event's name is in the countdown right above. */}
+          <h2 className="ms-suggest-title">Get ready for the event</h2>
           <p className="muted small">
             Today to {shortDate(s.end)}, the day before · {s.steps.length} steps
           </p>
@@ -668,7 +714,7 @@ function SuggestCard({ s, onAdd, onSkip }) {
         </>
       ) : (
         <div className="row gap">
-          <button className="btn primary" onClick={() => setOpen(true)}>
+          <button className="btn" onClick={() => setOpen(true)}>
             <PlusIcon /> Add it
           </button>
           <button className="link-btn" onClick={onSkip}>

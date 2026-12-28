@@ -1,11 +1,10 @@
-// 4.0 chat home: one list of conversations, like a phone's messages app. A
-// "Search all chats" bar; rows with a picture, the name, the last message, its
-// time, and a dot for unread or an @ when someone mentioned you; mentions and
-// unread first, then the most recent. #arcade folds into one row, #lab-log is
-// a bot row that never counts as unread (with 4.0's Lab log page, a Lab log
-// row that opens the page instead), and channels nobody has posted in
-// lately fold under "Quiet channels". Press and hold a row (or right-click
-// it) to mute, fold or hide it, for you only.
+// 4.0 chat home: one list of conversations, like a phone's messages app.
+// Search and one New button; rows with a picture, the name, the last message,
+// its time, and a dot for unread or an @ when someone mentioned you. The ones
+// you pinned stay on top, then mentions and unread, then the most recent.
+// Chats with nothing new for a month fold into one Older row. #arcade and
+// #lab-log have pages of their own, so they have no row. Press and hold a row
+// (or right-click it) to pin, mute or hide it, for you only.
 // Phones show it as the Chat page (a conversation opens over it); iPads and
 // computers show it as a column beside the open conversation.
 import { useMemo, useState } from 'react';
@@ -15,6 +14,7 @@ import { SUBTEAM_COLORS } from '../../config.js';
 import { sentByMe } from '../../people.js';
 import { useDraftKeys } from '../../drafts.js';
 import { Sheet } from '../PhoneChrome.jsx';
+import { RowMenu } from '../shell/RowMenu.jsx';
 import { chatList, foldedNew, prefOf, previewOf, senderOf } from '../../../functions/shared/chatList.js';
 import { usePress } from './gestures.js';
 import { SearchPanel } from './Panels.jsx';
@@ -41,7 +41,7 @@ export const nameOf = (c) => (c.kind === 'dm' ? c.short : `#${c.name}`);
 const defaultLevel = (c) => (c.kind === 'dm' || c.announce ? 'all' : 'mentions');
 
 // A conversation's picture: the person for a DM, else a colored circle.
-export function ConvPic({ conv, actor, size = 44 }) {
+export function ConvPic({ conv, actor, size = 42 }) {
   if (conv.kind === 'dm') {
     const others = conv.people.filter((n) => n !== actor.name);
     if (others.length === 1) return <Avatar name={others[0]} size={size} showOnline />;
@@ -76,20 +76,24 @@ function Row({ row, actor, current, draft, onOpen, onMenu }) {
         <span className="c4-row-text">
           <span className="c4-row-top">
             <b className="c4-name">{name}</b>
+            {row.pref === 'pin' && <Icon name="pin" size={13} className="c4-pin" />}
             <span className="c4-time">{listTime(row.at)}</span>
           </span>
-          <span className="c4-last">
+          <span className="c4-row-line">
+            <span className="c4-last">
             {draft ? (
               <>
                 <span className="c4-draft">Draft</span> {text && '·'}{' '}
               </>
             ) : null}
             {who && text ? <b>{who}: </b> : null}
-            {text || (conv.topic ? conv.topic : conv.kind === 'dm' ? 'No messages yet' : 'Nothing here yet')}
+            {/* Its newest message isn't here yet: an empty line, not "Nothing here yet". */}
+            {text || (!row.here ? '\u00a0' : conv.topic ? conv.topic : conv.kind === 'dm' ? 'No messages yet' : 'Nothing here yet')}
           </span>
-        </span>
-        <span className="c4-badge" aria-hidden="true">
-          {row.pings > 0 ? <span className="c4-at">@</span> : loud ? <span className="c4-dot" /> : row.muted ? <Icon name="bellOff" size={15} /> : null}
+          <span className="c4-badge" aria-hidden="true">
+            {row.pings > 0 ? <span className="c4-at">@</span> : loud ? <span className="c4-dot" /> : row.muted ? <Icon name="bellOff" size={15} /> : null}
+          </span>
+          </span>
         </span>
       </button>
       {/* For keyboards and screen readers: the same menu as holding the row. */}
@@ -100,12 +104,11 @@ function Row({ row, actor, current, draft, onOpen, onMenu }) {
   );
 }
 
-// A folded group: #arcade, #lab-log, Quiet channels, Hidden, Team messages.
-function FoldRow({ icon, title, note, count, open, onClick, expands = false, current, onMenu }) {
-  const press = usePress({ onHold: onMenu, on: !!onMenu });
+// A folded group: Older, Hidden, Team messages.
+function FoldRow({ icon, title, note, count, open, onClick }) {
   return (
-    <div className={`c4-fold${current ? ' on' : ''}`} {...press}>
-      <button type="button" className="c4-fold-main" onClick={onClick} aria-expanded={expands ? open : undefined}>
+    <div className="c4-fold">
+      <button type="button" className="c4-fold-main" onClick={onClick} aria-expanded={open}>
         <span className="c4-fold-icon" aria-hidden="true">
           {icon}
         </span>
@@ -114,13 +117,8 @@ function FoldRow({ icon, title, note, count, open, onClick, expands = false, cur
           {note && <span className="c4-fold-note"> · {note}</span>}
         </span>
         {count > 0 && <span className="c4-fold-count">{count} new</span>}
-        <Icon name={expands ? (open ? 'chevronUp' : 'chevronDown') : 'chevron'} size={16} />
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
       </button>
-      {onMenu && (
-        <button type="button" className="sr-only" onClick={onMenu}>
-          Options for {title}
-        </button>
-      )}
     </div>
   );
 }
@@ -141,22 +139,18 @@ export default function ChatHome({
   onNewChannel, // team management
   onRequestChannel, // everyone else (null when channel requests are off)
   chanWaiting = 0,
-  onChannelSettings, // team management: (channel) → its settings
   isManager,
   onToast, // ({ text, action }) → the app's toast at the bottom, for Undo
-  // 4.0's Arcade (arcade/ArcadePage.jsx): #arcade's row opens it instead, with
-  // the Lounge's new messages and the games waiting on you. null: #arcade as before.
-  arcade = null, // { count, onOpen }
-  // 4.0's Lab log page (lablog/LabLogPage.jsx): #lab-log's row opens it
-  // instead, with new comments for you. null: #lab-log as before.
-  labLog = null, // { count, onOpen }
+  // Channels with a page of their own (Arcade, Lab log): no row here.
+  pages = [],
 }) {
   const drafts = useDraftKeys();
-  const [openQuiet, setOpenQuiet] = useState(false);
+  const [openOlder, setOpenOlder] = useState(false);
   const [openHidden, setOpenHidden] = useState(false);
   const [openTeam, setOpenTeam] = useState(false);
   const [menu, setMenu] = useState(null); // a row
-  const list = useMemo(() => chatList([...convs.channels, ...convs.dms], { unread, last, prefs }), [convs, unread, last, prefs]);
+  const pageKeys = pages.join(' ');
+  const list = useMemo(() => chatList([...convs.channels, ...convs.dms], { unread, last, prefs, pages: pageKeys ? pageKeys.split(' ') : [] }), [convs, unread, last, prefs, pageKeys]);
   const open = (key) => {
     const conv = [...convs.channels, ...convs.dms].find((c) => c.key === key);
     const canPost = !conv || (conv.kind === 'dm' ? conv.mine : !(conv.private && !conv.mine) && (!conv.announce || isManager));
@@ -164,9 +158,7 @@ export default function ChatHome({
   };
   const rowOf = (r) => <Row key={r.key} row={r} actor={actor} current={current === r.key} draft={drafts.has(r.key) && current !== r.key} onOpen={open} onMenu={setMenu} />;
   const team = isManager ? [...convs.teamPrivate, ...convs.teamDms] : [];
-  const quietNew = foldedNew(list.quiet);
   const level = menu ? levelOf(menu.conv).value : '';
-  const auto = menu && !menu.pref && list.quiet.some((r) => r.key === menu.key);
   const closeMenu = () => setMenu(null);
   // Every change from the hold menu can be undone from the toast.
   const undoable = (text, undo) => onToast?.({ text, action: { label: 'Undo', run: undo } });
@@ -178,7 +170,7 @@ export default function ChatHome({
   const changePref = (conv, to) => {
     const was = prefOf(prefs, conv.key);
     setPref(conv.key, to);
-    const text = { fold: `Folded ${nameOf(conv)} into Quiet channels`, hide: `Hid ${nameOf(conv)}`, keep: `Keeping ${nameOf(conv)} in the list` }[to] || `${nameOf(conv)} is back in the list`;
+    const text = to === 'pin' ? `Pinned ${nameOf(conv)}` : to === 'hide' ? `Hid ${nameOf(conv)}` : was === 'pin' ? `Unpinned ${nameOf(conv)}` : `${nameOf(conv)} is back in the list`;
     undoable(text, () => setPref(conv.key, was));
   };
 
@@ -186,97 +178,64 @@ export default function ChatHome({
     <section className="c4-home" aria-label="Chats">
       <div className="c4-home-head">
         <h2 className="c4-home-title">Chats</h2>
-        <span className="spacer" />
-        {onNewChannel ? (
-          <button type="button" className="btn c4-head-btn" onClick={onNewChannel} aria-label={chanWaiting ? `New channel (${chanWaiting} requests waiting)` : 'New channel'}>
-            <Icon name="plus" size={16} /> <span className="c4-btn-label">Channel</span>
-            {chanWaiting > 0 && <span className="sb-add-badge mono">{chanWaiting}</span>}
+        {onSearch ? (
+          <button type="button" className="c4-search" onClick={onSearch} aria-label="Search all chats">
+            <Icon name="search" size={18} /> <span>Search</span>
           </button>
         ) : (
-          onRequestChannel && (
-            <button type="button" className="btn c4-head-btn" onClick={onRequestChannel} aria-label="Request a channel">
-              <Icon name="plus" size={16} /> <span className="c4-btn-label">Channel</span>
-            </button>
-          )
+          <span className="spacer" />
         )}
-        {onNewDm && (
-          <button type="button" className="btn c4-head-btn" onClick={onNewDm} aria-label="New message">
-            <Icon name="edit" size={16} /> <span className="c4-btn-label">New</span>
-          </button>
-        )}
+        <RowMenu
+          text="New"
+          btnIcon="plus"
+          btnClass="primary c4-new-btn"
+          className="c4-new"
+          badge={onNewChannel ? chanWaiting : 0}
+          items={[
+            onNewDm && { label: 'New message', icon: 'edit', run: onNewDm },
+            onNewChannel ? { label: 'New channel', icon: 'hash', run: onNewChannel, badge: chanWaiting } : onRequestChannel && { label: 'Ask for a channel', icon: 'hash', run: onRequestChannel },
+          ]}
+        />
       </div>
-      {onSearch && (
-        <button type="button" className="c4-search" onClick={onSearch}>
-          <Icon name="search" size={18} /> <span>Search all chats</span>
-        </button>
-      )}
       <div className="c4-rows" data-tour="chat-list">
         {list.main.map(rowOf)}
-        {list.arcade && arcade && (
-          <FoldRow
-            icon={<Icon name="arcade" size={18} />}
-            title="Arcade"
-            note="games, coins and the Lounge"
-            count={list.arcade.muted ? 0 : arcade.count}
-            onClick={arcade.onOpen}
-            onMenu={() => setMenu(list.arcade)}
-          />
+        {list.older.length > 0 && (
+          <FoldRow icon={<Icon name="history" size={18} />} title={`Older (${list.older.length})`} count={foldedNew(list.older)} open={openOlder} onClick={() => setOpenOlder(!openOlder)} />
         )}
-        {list.arcade && !arcade && (
-          <FoldRow
-            icon="🎲"
-            title="#arcade"
-            note="games and casino"
-            count={list.arcade.muted ? 0 : list.arcade.count}
-            current={current === 'arcade'}
-            onClick={(e) => open('arcade', e)}
-            onMenu={() => setMenu(list.arcade)}
-          />
-        )}
-        {list.labLog && labLog && (
-          <FoldRow
-            icon={<Icon name="lablog" size={18} />}
-            title="Lab log"
-            note="everyone’s logs and comments"
-            count={list.labLog.muted ? 0 : labLog.count}
-            onClick={labLog.onOpen}
-            onMenu={() => setMenu(list.labLog)}
-          />
-        )}
-        {list.labLog && !labLog && (
-          <FoldRow
-            icon="🤖"
-            title="#lab-log"
-            note="Trotbot’s daily log, never unread"
-            count={list.labLog.muted ? 0 : list.labLog.count}
-            current={current === 'lab-log'}
-            onClick={(e) => open('lab-log', e)}
-            onMenu={() => setMenu(list.labLog)}
-          />
-        )}
-        {list.quiet.length > 0 && (
-          <FoldRow icon={<Icon name="bellOff" size={18} />} title={`Quiet channels (${list.quiet.length})`} count={quietNew} expands open={openQuiet} onClick={() => setOpenQuiet(!openQuiet)} />
-        )}
-        {openQuiet && <div className="c4-sub">{list.quiet.map(rowOf)}</div>}
+        {openOlder && <div className="c4-sub">{list.older.map(rowOf)}</div>}
         {list.hidden.length > 0 && (
-          <FoldRow icon={<Icon name="eyeOff" size={18} />} title={`Hidden (${list.hidden.length})`} expands open={openHidden} onClick={() => setOpenHidden(!openHidden)} />
+          <FoldRow icon={<Icon name="eyeOff" size={18} />} title={`Hidden (${list.hidden.length})`} count={foldedNew(list.hidden)} open={openHidden} onClick={() => setOpenHidden(!openHidden)} />
         )}
         {openHidden && <div className="c4-sub">{list.hidden.map(rowOf)}</div>}
         {team.length > 0 && (
-          <FoldRow icon={<Icon name="lock" size={18} />} title={`Team messages (${team.length})`} note="view only" expands open={openTeam} onClick={() => setOpenTeam(!openTeam)} />
+          <FoldRow icon={<Icon name="lock" size={18} />} title={`Team messages (${team.length})`} note="view only" open={openTeam} onClick={() => setOpenTeam(!openTeam)} />
         )}
         {openTeam && (
           <div className="c4-sub">
-            {team.map((c) => rowOf({ key: c.key, conv: c, count: 0, pings: 0, muted: false, at: c.lastAt || 0, last: last[c.key] || null, pref: '' }))}
+            {team.map((c) => rowOf({ key: c.key, conv: c, count: 0, pings: 0, muted: false, here: c.key in last, at: c.lastAt || 0, last: last[c.key] || null, pref: '' }))}
           </div>
         )}
-        {!list.main.length && !list.arcade && !list.labLog && !list.quiet.length && <p className="muted small c4-empty">No chats yet.</p>}
+        {!list.main.length && !list.older.length && !list.hidden.length && <p className="muted small c4-empty">No chats yet.</p>}
       </div>
-      <p className="muted tiny c4-tip">Press and hold a chat to mute, fold or hide it. Only you see the change.</p>
+      <p className="muted tiny c4-tip">Press and hold a chat to pin, mute or hide it.</p>
 
       {menu && (
         <Sheet title={nameOf(menu.conv)} onClose={closeMenu} className="c4-menu">
           <div className="more-list">
+            {/* Announcements always stay at the top (chatList.js), so they can't be pinned or hidden. */}
+            {!menu.conv.announce && (
+              <button
+                type="button"
+                className="more-row"
+                onClick={() => {
+                  changePref(menu.conv, menu.pref === 'pin' ? '' : 'pin');
+                  closeMenu();
+                }}
+              >
+                <Icon name="pin" size={20} />
+                <span className="grow">{menu.pref === 'pin' ? 'Unpin' : 'Pin'}</span>
+              </button>
+            )}
             {(menu.conv.kind !== 'dm' || menu.conv.mine) && (
               <button
                 type="button"
@@ -288,39 +247,8 @@ export default function ChatHome({
               >
                 <Icon name={level === 'none' ? 'bell' : 'bellOff'} size={20} />
                 <span className="grow">{level === 'none' ? 'Unmute' : 'Mute'}</span>
-                <span className="muted small">{level === 'none' ? 'Notifications back on' : 'No notifications or unread dot'}</span>
               </button>
             )}
-            {menu.pref === 'fold' || auto ? (
-              <button
-                type="button"
-                className="more-row"
-                onClick={() => {
-                  changePref(menu.conv, auto ? 'keep' : '');
-                  closeMenu();
-                }}
-              >
-                <Icon name="chevronUp" size={20} />
-                <span className="grow">Keep in the list</span>
-              </button>
-            ) : (
-              menu.pref !== 'hide' &&
-              !['arcade', 'lab-log'].includes(menu.key) &&
-              !menu.conv.announce && (
-                <button
-                  type="button"
-                  className="more-row"
-                  onClick={() => {
-                    changePref(menu.conv, 'fold');
-                    closeMenu();
-                  }}
-                >
-                  <Icon name="chevronDown" size={20} />
-                  <span className="grow">Fold into Quiet channels</span>
-                </button>
-              )
-            )}
-            {/* Announcements always stay at the top (chatList.js), so they can't be hidden. */}
             {(!menu.conv.announce || menu.pref === 'hide') && (
               <button
                 type="button"
@@ -331,21 +259,7 @@ export default function ChatHome({
                 }}
               >
                 <Icon name={menu.pref === 'hide' ? 'eye' : 'eyeOff'} size={20} />
-                <span className="grow">{menu.pref === 'hide' ? 'Show in the list' : 'Hide'}</span>
-                {menu.pref !== 'hide' && <span className="muted small">A mention still shows</span>}
-              </button>
-            )}
-            {onChannelSettings && menu.conv.kind !== 'dm' && (
-              <button
-                type="button"
-                className="more-row"
-                onClick={() => {
-                  closeMenu();
-                  onChannelSettings(menu.conv);
-                }}
-              >
-                <Icon name="gear" size={20} />
-                <span className="grow">Channel settings</span>
+                <span className="grow">{menu.pref === 'hide' ? 'Unhide' : 'Hide'}</span>
               </button>
             )}
           </div>
@@ -372,7 +286,6 @@ export function ChatHomePage({ api, roster, teamEmoji, stickers, onReviewChannel
         onNewDm={dmsOn ? () => setDialog({ type: 'dm' }) : null}
         onNewChannel={isManager ? () => setDialog({ type: 'channel' }) : null}
         onRequestChannel={isManager ? null : onRequestChannel}
-        onChannelSettings={isManager ? (c) => setDialog({ type: 'channel', channel: c }) : null}
       />
       {search && currentConv && (
         <SearchPanel

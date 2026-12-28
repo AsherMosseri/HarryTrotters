@@ -50,6 +50,7 @@ import {
   itemId,
   personId,
 } from './diff.js';
+import { withRemoved } from './merge.js';
 import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/polls.js';
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
@@ -584,6 +585,41 @@ export const firebaseStore = {
     return firebaseStore.updateTask(id, { [field]: next }, actor, local);
   },
 
+  // Take it: you on a task nobody has. true once it's yours, false if someone
+  // got there first (or it's gone): checked on the server's copy in the same
+  // transaction, so it never replaces them, whoever you are. With no internet
+  // it waits and adds you beside whoever's on it by then.
+  async takeTask(id, actor, local) {
+    const ref = doc(tasksCol, id);
+    const mine = { assignees: [actor.name] };
+    const log = (prev) => describeChanges(prev, mine).map((c) => ({ ...c, ...actorFields(actor), at: serverTimestamp() }));
+    if (isOnline()) {
+      try {
+        return await runTransaction(db, async (tx) => {
+          const now = (await tx.get(ref)).data();
+          if (!now || now.deletedAt || now.assignees?.length) return false;
+          tx.update(ref, { ...mine, updatedAt: serverTimestamp(), updatedBy: actor.name });
+          for (const c of log(now)) tx.set(doc(collection(ref, 'activity')), c);
+          return true;
+        });
+      } catch (e) {
+        // Look once more to say what happened. Someone's save can land between
+        // this one's look and its save: the rules don't let a member take them
+        // off, so they refuse this one, and a refusal isn't tried again. Or the
+        // connection dropped for a moment, with this one saved or not.
+        const now = (await getDocFromServer(ref).catch(() => null))?.data();
+        if (now?.assignees?.length) return now.assignees.includes(actor.name);
+        // The connection went: save it the offline way below. A refusal is a refusal.
+        if (!['unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted'].includes(e?.code)) throw e;
+      }
+    }
+    const batch = writeBatch(db);
+    batch.update(ref, { assignees: arrayUnion(actor.name), updatedAt: serverTimestamp(), updatedBy: actor.name });
+    for (const c of log(local)) batch.set(doc(collection(ref, 'activity')), c);
+    await batch.commit();
+    return true;
+  },
+
   // "Deleting" moves a task to Recently deleted; it can be restored for 30 days.
   async trashTask(id, actor, restore = false) {
     const ref = doc(tasksCol, id);
@@ -710,8 +746,9 @@ export const firebaseStore = {
     return onSnapshot(settingsDoc, (snap) => cb(snap.exists() ? snap.data() : {}), onError);
   },
 
+  // A merge: a key a map no longer has has to be GONE in the patch (merge.js), not just left out.
   saveSettings(patch, actor) {
-    return setDoc(settingsDoc, { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
+    return setDoc(settingsDoc, { ...withRemoved(patch, deleteField), updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
   },
   // Team management marks someone inactive or keeps them active (Roster);
   // mode '' clears it, back to the 3-week rule (functions/shared/activity.js).
@@ -1520,6 +1557,25 @@ export const firebaseStore = {
   subscribeChannel(conv, count, cb, onError) {
     const q = query(convCol(conv), orderBy('at', 'desc'), limit(count));
     return onSnapshot(q, (snap) => cb(snap.docs.map(readDoc).reverse()), onError);
+  },
+
+  // A conversation's newest message, live: cb(message, or null for none).
+  // Nothing on this device doesn't mean there's none, so with no internet an
+  // empty answer waits for the server's (its own change, so metadata counts).
+  subscribeNewest(conv, cb, onError) {
+    const q = query(convCol(conv), orderBy('at', 'desc'), limit(1));
+    let told = false; // the latest answer was passed on
+    return onSnapshot(
+      q,
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (told && !snap.docChanges().length) return;
+        told = !(snap.empty && snap.metadata.fromCache);
+        if (!told) return;
+        cb(snap.empty ? null : readDoc(snap.docs[0]));
+      },
+      onError,
+    );
   },
 
   // Only what came after `since` (the newest `count` of it), oldest first: a

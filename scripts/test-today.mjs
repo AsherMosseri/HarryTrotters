@@ -197,4 +197,7 @@ eq(T.hoursBars({ hours: 0, last: 0 }), { now: 0, last: 0 }, 'no hours: empty bar
 eq(T.batteryGauge([{ status: 'charged' }, { status: 'robot' }, { status: 'needs' }, { status: 'retired' }]), { charged: 1, robot: 1, total: 3, level: 1 / 3 }, 'retired batteries don’t count');
 eq(T.batteryGauge([{ status: 'retired' }]), null, 'no live batteries: the tile hides');
 
+// Competition mode's button: big close to the event, small weeks away.
+eq([24, 3, 2, 0, -1, null].map(T.compModeFar), [true, true, false, false, true, true], 'Competition mode is small until two days before the event');
+
 done();

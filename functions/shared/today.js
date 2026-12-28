@@ -220,6 +220,10 @@ export function tileSpans(n, cols) {
   if (n && r) spans[n - 1] = c - r + 1;
   return { cols: c, spans };
 }
+// Competition mode's button on Today: big from two days before the event on,
+// small before that (left: days until it, null or negative when none is coming).
+export const COMP_MODE_NEAR = 2;
+export const compModeFar = (left) => !(left >= 0 && left <= COMP_MODE_NEAR && left !== null);
 // The rows on top (what needs you): at most max show, the rest behind "+N more".
 export function topRows(entries = [], max = MAX_NEEDS) {
   const list = (entries || []).filter(Boolean);

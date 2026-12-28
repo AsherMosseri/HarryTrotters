@@ -305,6 +305,13 @@ export function mineGroups(tasks = [], me, today, weekStart = 0) {
   out.doneWeek.sort((a, b) => toMs(b.completedAt) - toMs(a.completedAt));
   return out;
 }
+// A few open tasks to pick up, for someone with none of their own: the ones
+// nobody has first, then other people's, each soonest due first.
+export function grabTasks(tasks = [], me, max = 4) {
+  const list = (tasks || []).filter((t) => open(t) && !(t.assignees || []).includes(me)).sort(bySoonest);
+  const free = list.filter((t) => !(t.assignees || []).length);
+  return [...free, ...list.filter((t) => (t.assignees || []).length)].slice(0, max);
+}
 // Everyone's open tasks by person: [{ name, tasks, overdue }], people with
 // overdue tasks first (most first), then the most open, then by name; a task
 // with two people is under both. Tasks with nobody on them come last, as
