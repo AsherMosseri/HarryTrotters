@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { useMarket } from '../market.js';
+import { usePic } from '../petPics.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 
@@ -27,7 +28,10 @@ const ago = (at) => {
 export function PetSticker({ photo, size = 96, mini = false, pending = false, className = '' }) {
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [photo?.url]);
-  if (!photo?.url || bad) return null;
+  // The little one on a pet in Pet City comes in once it's loaded, and isn't
+  // asked for again each time the city opens (petPics.js).
+  const pic = usePic(mini ? photo?.url : '');
+  if (!photo?.url || bad || (mini && pic !== 'ready')) return null;
   // The frame is as tall as `size` and as wide as the picture is (the server
   // reads the real size from the file), so it never jumps when it loads.
   const ar = photo.w > 0 && photo.h > 0 ? Math.min(1.5, Math.max(0.55, photo.w / photo.h)) : 1;
@@ -62,13 +66,13 @@ export function photoPetOf(market, owner, pet, lead = true) {
 }
 
 // The photo standing in for the drawn pet: the cut-out itself, no frame, as
-// tall as the drawing would be. If it fails to load, the drawing shows instead.
+// tall as the drawing would be. The drawing (fallback) shows until it's loaded,
+// and stays if it fails (petPics.js).
 // fit: stay inside a size x size square (the games' pet box), so a wide photo
 // is shorter instead of wider.
 export function PhotoPet({ photo, size = 92, title, className = '', fallback = null, fit = false }) {
-  const [bad, setBad] = useState(false);
-  useEffect(() => setBad(false), [photo?.url]);
-  if (!photo?.url || bad) return fallback;
+  const pic = usePic(photo?.url);
+  if (pic !== 'ready') return fallback;
   const ar = photo.w > 0 && photo.h > 0 ? Math.min(1.5, Math.max(0.55, photo.w / photo.h)) : 1;
   const h = fit ? Math.round(size / Math.max(1, ar)) : size;
   return (
@@ -78,10 +82,8 @@ export function PhotoPet({ photo, size = 92, title, className = '', fallback = n
         alt={title || (photo.caption ? `${photo.caption}, the real pet` : 'The real pet')}
         width={Math.round(h * ar)}
         height={h}
-        loading="lazy"
-        decoding="async"
+        decoding="sync"
         draggable={false}
-        onError={() => setBad(true)}
       />
     </span>
   );
