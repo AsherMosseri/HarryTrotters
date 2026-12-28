@@ -4,6 +4,7 @@
 import { checks } from './assert.mjs';
 import { bumpOpens, topPages } from '../src/pageOpens.js';
 import { partLine } from '../src/parts.js';
+import * as CL from '../functions/shared/checklists.js';
 import * as K from '../functions/shared/tasks.js';
 
 const { eq, ok, done } = checks();
@@ -50,6 +51,13 @@ const { eq, ok, done } = checks();
   eq(partLine({ vendor: '', qty: 1, unitCost: 0 }), 'No price yet', 'nothing known: says so');
   eq(partLine({ vendor: 'REV', qty: 1000, unitCost: 1234.5 }), 'REV · 1,000 for $1,234,500.00', 'big numbers get commas');
   eq(partLine({ vendor: 'REV' }), 'REV', 'an old part with no numbers');
+}
+
+// ---------- Checklists: finished items at the bottom ----------
+{
+  const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+  eq(CL.doneLast(items, new Set(['a', 'c'])).map((i) => i.id), ['b', 'd', 'a', 'c'], 'done ones go under the rest, each part in its order');
+  eq(CL.doneLast(items, new Set()).map((i) => i.id), ['a', 'b', 'c', 'd'], 'nothing done: the list’s own order');
 }
 
 done();

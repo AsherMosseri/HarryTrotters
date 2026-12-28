@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { STARTER_CHECKLISTS, starterItems } from '../checklists.js';
 import * as CL from '../../functions/shared/checklists.js';
-import { fullTime, relTime, useLocalStorage } from '../util.js';
+import { fullTime, isTouch, relTime, useLocalStorage } from '../util.js';
+import { useV4 } from '../controls.js';
 import { Avatar, CloseIcon, DraftInput, Overlay, PlusIcon } from './common.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import { Sheet } from './PhoneChrome.jsx';
@@ -10,6 +11,7 @@ import { Icon } from './shell/icons.jsx';
 import { useFlip } from '../motion.js';
 import { STATUSES } from '../config.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import './checklists4.css';
 
 // The Checklists tab (3.3): lists with sections, items you tap to edit, drag
 // (by the handle, finger or mouse) within and between lists, a person, note,
@@ -99,7 +101,8 @@ function Grip({ id, handle, label, onKey, hidden }) {
 }
 
 // ---------- one item ----------
-function ItemRow({ list, item, round, api, canDrag, drop, onDetails, task, onOpenTask, flash }) {
+// plain (4.0, not editing): only the box and the words.
+function ItemRow({ list, item, round, api, canDrag, drop, onDetails, task, onOpenTask, flash, plain = false }) {
   const { ref, handle, dragging } = useDragRow(`i:${list.id}:${item.id}`, { type: 'item', listId: list.id, itemId: item.id, secId: item.section || '' }, !canDrag);
   const on = CL.isDone(list, item, round);
   const box = useRef(null);
@@ -136,6 +139,7 @@ function ItemRow({ list, item, round, api, canDrag, drop, onDetails, task, onOpe
       >
         {item.text}
       </button>
+      {!plain && (
       <span className="cl-badges">
         {on && item.doneBy && (
           <span className="cl-by" title={fullTime(item.doneAt)}>
@@ -167,6 +171,7 @@ function ItemRow({ list, item, round, api, canDrag, drop, onDetails, task, onOpe
           <Icon name="more" size={18} />
         </button>
       </span>
+      )}
     </li>
   );
 }
@@ -236,7 +241,8 @@ function ChecklistCard({ list, ctx, fresh, index, count }) {
   useEffect(() => {
     if (!fresh || !box.current) return;
     box.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    box.current.querySelector('.check-add input')?.focus({ preventScroll: true });
+    // (On a phone the keyboard waits for a tap.)
+    if (!isTouch) box.current.querySelector('.check-add input')?.focus({ preventScroll: true });
   }, [fresh]);
   const groups = CL.groupsOf(list);
   const sections = CL.sortedSections(list);
@@ -377,8 +383,183 @@ function ChecklistCard({ list, ctx, fresh, index, count }) {
   );
 }
 
+// ---------- 4.0: one list on its own ----------
+// The page shows only the lists' names; tapping one opens it here. Boxes and
+// words, with the finished ones at the bottom of their part, until Edit shows
+// the handles, the ⋯ on each item, and Add a section. only: just this
+// person's items (Given to you).
+function ListPage4({ list, ctx, onBack, only = '' }) {
+  const { api, round, target, taskById, focusItem } = ctx;
+  const [edit, setEdit] = useState(false);
+  const [text, setText] = useState('');
+  const { items, done } = progressOf(list, round);
+  const doneIds = items.filter((i) => CL.isDone(list, i, round)).map((i) => i.id);
+  // Ticking a few in a row: they stay put, and slide down together once you
+  // stop for a moment, so the next one doesn't move under your finger.
+  const doneSig = doneIds.join('|');
+  const [settled, setSettled] = useState(doneSig);
+  useEffect(() => {
+    if (settled === doneSig) return;
+    const t = setTimeout(() => setSettled(doneSig), 900);
+    return () => clearTimeout(t);
+  }, [doneSig, settled]);
+  const down = new Set(settled ? settled.split('|') : []);
+  const groups = CL.groupsOf(list).map((g) => {
+    const own = only ? g.items.filter((i) => i.who === only) : g.items;
+    return { ...g, items: edit ? own : CL.doneLast(own, down) };
+  });
+  const sections = CL.sortedSections(list);
+  const listRef = useRef(null);
+  useFlip(listRef, `${edit}|${settled}|${items.length}`);
+  const t = target?.listId === list.id ? target : null;
+  const add = (e) => {
+    e.preventDefault();
+    const v = text.trim();
+    if (!v) return;
+    api.addChecklistItem(list, v);
+    setText('');
+  };
+  return (
+    <section className={`cl4-list${edit ? ' editing' : ''}`} data-list={list.id}>
+      {only ? (
+        <h2 className="cl4-of">{list.title || 'Checklist'}</h2>
+      ) : (
+        <header className="cl4-head">
+          <button type="button" className="icon-btn cl4-back" onClick={onBack} aria-label="All checklists">
+            <Icon name="left" size={20} />
+          </button>
+          {edit ? (
+            <DraftInput value={list.title} className="checklist-title cl4-title" placeholder="Checklist name" aria-label="Checklist name" onSave={(v) => v && api.renameChecklist(list, v)} />
+          ) : (
+            <h2 className="cl4-title">{list.title || 'Checklist'}</h2>
+          )}
+          <span className="checklist-count">
+            {done}/{items.length}
+          </span>
+          <button type="button" className="icon-btn cl4-run" onClick={() => ctx.setRun(list.id)} aria-label={`Run ${list.title} full screen`} title="Run it full screen">
+            <Icon name="play" size={18} />
+          </button>
+          <button type="button" className={`btn cl4-edit${edit ? ' primary' : ''}`} onClick={() => setEdit(!edit)} aria-pressed={edit}>
+            {edit ? 'Done' : 'Edit'}
+          </button>
+          <button type="button" className="icon-btn cl-menu-btn" onClick={() => ctx.setMenu(list.id)} aria-label={`More for ${list.title}`}>
+            <Icon name="more" size={18} />
+          </button>
+        </header>
+      )}
+      <div className="cl4-card" ref={listRef}>
+        {groups.map((g, gi) => {
+          if ((only || !edit) && !g.items.length) return null;
+          const sec = g.id ? sections.find((s) => s.id === g.id) : null;
+          const showBody = g.items.length > 0 || !!g.id || (t?.kind === 'end' && t.secId === '') || !sections.length;
+          return (
+            <div key={g.id || 'top'} className="cl-group">
+              {sec &&
+                (edit ? (
+                  <SectionHead
+                    list={list}
+                    sec={sec}
+                    round={round}
+                    api={api}
+                    canDrag
+                    index={gi - 1}
+                    count={sections.length}
+                    drop={t?.kind === 'section' && t.secId === g.id ? (t.after ? 'after' : 'before') : t?.kind === 'into' && t.secId === g.id ? 'into' : null}
+                  />
+                ) : (
+                  <h3 className="cl4-sec">{sec.title}</h3>
+                ))}
+              {showBody && (
+                <GroupBody list={list} group={g} drop={t?.kind === 'end' && t.secId === g.id} empty={!g.items.length ? (g.id ? 'Drag items here' : 'No items yet') : ''}>
+                  {g.items.map((i) => (
+                    <ItemRow
+                      key={i.id}
+                      list={list}
+                      item={i}
+                      round={round}
+                      api={api}
+                      canDrag={edit}
+                      plain={!edit}
+                      drop={t?.kind === 'item' && t.secId === g.id && t.rowId === i.id ? (t.after ? 'after' : 'before') : null}
+                      onDetails={(it) => ctx.setDetails({ listId: list.id, itemId: it.id })}
+                      task={i.taskId ? taskById.get(i.taskId) : null}
+                      onOpenTask={ctx.onOpenTask}
+                      flash={focusItem === i.id}
+                    />
+                  ))}
+                </GroupBody>
+              )}
+            </div>
+          );
+        })}
+        {!items.length && !edit && <p className="cl4-none">No items yet.</p>}
+        {!only && (
+          <form className="check-add" onSubmit={add}>
+            <input className="input" value={text} maxLength={CL.MAX_TEXT} onChange={(e) => setText(e.target.value)} placeholder="+ Add an item" aria-label={`Add an item to ${list.title}`} enterKeyHint="done" />
+          </form>
+        )}
+      </div>
+      {!only && (edit || done > 0) && (
+        <footer className="cl4-foot">
+          {edit && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={async () => {
+                const name = await promptDialog({ title: 'New section', label: 'A heading, like Electrical or Mechanical', maxLength: 80, okLabel: 'Add' });
+                if (name?.trim()) api.addChecklistSection(list, name.trim());
+              }}
+            >
+              <PlusIcon /> Add a section
+            </button>
+          )}
+          <span className="spacer" />
+          {done > 0 && (
+            <button type="button" className="link-btn" onClick={() => api.uncheckAll(list, round)}>
+              Uncheck all
+            </button>
+          )}
+        </footer>
+      )}
+    </section>
+  );
+}
+
+// 4.0's page: a row for each list, its name and how far along it is. order:
+// the handles to put them in another order.
+function ListNames4({ lists, ctx, order, onOpen }) {
+  return (
+    <ul className="cl4-names">
+      {lists.map((c, i) => (
+        <NameRow4 key={c.id} list={c} ctx={ctx} order={order} index={i} count={lists.length} onOpen={onOpen} />
+      ))}
+    </ul>
+  );
+}
+function NameRow4({ list, ctx, order, index, count, onOpen }) {
+  const { api, round, target } = ctx;
+  const { ref, handle, dragging } = useDragRow(`l:${list.id}`, { type: 'list', listId: list.id }, !order);
+  const { items, done } = progressOf(list, round);
+  const t = target?.kind === 'list' && target.listId === list.id ? target : null;
+  const all = items.length > 0 && done === items.length;
+  return (
+    <li ref={ref} data-drop={`l:${list.id}`} className={`cl4-row${dragging ? ' dragging' : ''}${t ? ` cl-card drop-${t.after ? 'after' : 'before'}` : ''}`}>
+      <Grip id={`grip-${list.id}`} handle={handle} hidden={!order} label={`Move the ${list.title} list`} onKey={(d) => index + d >= 0 && index + d < count && api.moveChecklist(list, index + d)} />
+      <button type="button" className="cl4-name" onClick={() => onOpen(list.id)} aria-label={`${list.title || 'Checklist'}, ${done} of ${items.length} done`}>
+        <span className="grow">{list.title || 'Checklist'}</span>
+        <span className={`cl4-n${all ? ' all' : ''}`}>
+          {done}/{items.length}
+        </span>
+        <Icon name="chevron" size={16} />
+      </button>
+    </li>
+  );
+}
+
 // ---------- the list's menu ----------
 function ListMenu({ list, ctx, index, count, onClose }) {
+  const four = useV4();
+  const [resetOpen, setResetOpen] = useState(!four);
   const { api, pinned, isManager, actor } = ctx;
   const mode = CL.resetMode(list);
   const isPinned = pinned.includes(list.id);
@@ -390,49 +571,64 @@ function ListMenu({ list, ctx, index, count, onClose }) {
   const created = typeof list.createdAt === 'number' ? list.createdAt : 0;
   // Team management, or whoever made it in the last 10 minutes (an Undo, or a slip).
   const canDelete = isManager || (list.createdBy === actor.name && created > 0 && Date.now() - created < 10 * 60000);
+  const resetPick = (
+    <div className="cl-reset">
+      <span className="field-label">Reset on its own</span>
+      <div className="cl-seg" role="radiogroup" aria-label="Reset on its own">
+        {['', 'daily', 'match'].map((m) => (
+          <button key={m || 'off'} role="radio" aria-checked={mode === m} className={`cl-seg-btn${mode === m ? ' on' : ''}`} disabled={queue} onClick={() => api.setChecklistReset(list, m)}>
+            {RESET_LABEL[m]}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">
+        {queue
+          ? 'The pit screen runs this list before every match, so it always starts fresh for each match.'
+          : mode === 'daily'
+            ? 'Unchecks everything at midnight. What was done is saved in History first.'
+            : mode === 'match'
+              ? 'Ticks count for the next match only, like Before queueing on the pit screen. Each match’s ticks are saved in History.'
+              : 'Uncheck all saves what was done in History first.'}
+      </p>
+    </div>
+  );
   return (
     <Sheet title={list.title || 'Checklist'} onClose={onClose} className="cl-sheet">
       <div className="cl-menu">
-        <button className="cl-menu-row" onClick={go(() => ctx.setRun(list.id))}>
-          <Icon name="play" /> Run it full screen
-        </button>
+        {/* 4.0: the play button beside this menu runs it. */}
+        {!four && (
+          <button className="cl-menu-row" onClick={go(() => ctx.setRun(list.id))}>
+            <Icon name="play" /> Run it full screen
+          </button>
+        )}
         <button className="cl-menu-row" onClick={go(() => api.pinChecklist(list, !isPinned))}>
           <Icon name="pin" /> {isPinned ? 'Unpin from my Today' : 'Pin to my Today'}
         </button>
         <button className="cl-menu-row" onClick={go(() => ctx.setHistory(list.id))}>
           <Icon name="history" /> History
         </button>
+        {four && (
+          <button className="cl-menu-row" aria-expanded={resetOpen} onClick={() => setResetOpen(!resetOpen)}>
+            <Icon name="repeat" /> <span className="grow">Auto reset</span>
+            <span className="muted small">{RESET_LABEL[mode] || 'Off'}</span>
+          </button>
+        )}
+        {four && resetOpen && resetPick}
         <button className="cl-menu-row" onClick={go(() => api.duplicateChecklist(list))}>
           <Icon name="copy" /> Duplicate
         </button>
-        <div className="cl-menu-moves">
-          <button className="btn" disabled={index <= 0} onClick={() => api.moveChecklist(list, index - 1)}>
-            Move list up
-          </button>
-          <button className="btn" disabled={index >= count - 1} onClick={() => api.moveChecklist(list, index + 1)}>
-            Move list down
-          </button>
-        </div>
-      </div>
-      <div className="cl-reset">
-        <span className="field-label">Reset on its own</span>
-        <div className="cl-seg" role="radiogroup" aria-label="Reset on its own">
-          {['', 'daily', 'match'].map((m) => (
-            <button key={m || 'off'} role="radio" aria-checked={mode === m} className={`cl-seg-btn${mode === m ? ' on' : ''}`} disabled={queue} onClick={() => api.setChecklistReset(list, m)}>
-              {RESET_LABEL[m]}
+        {!four && (
+          <div className="cl-menu-moves">
+            <button className="btn" disabled={index <= 0} onClick={() => api.moveChecklist(list, index - 1)}>
+              Move list up
             </button>
-          ))}
-        </div>
-        <p className="muted small">
-          {queue
-            ? 'The pit screen runs this list before every match, so it always starts fresh for each match.'
-            : mode === 'daily'
-              ? 'Unchecks everything at midnight. What was done is saved in History first.'
-              : mode === 'match'
-                ? 'Ticks count for the next match only, like Before queueing on the pit screen. Each match’s ticks are saved in History.'
-                : 'Uncheck all saves what was done in History first.'}
-        </p>
+            <button className="btn" disabled={index >= count - 1} onClick={() => api.moveChecklist(list, index + 1)}>
+              Move list down
+            </button>
+          </div>
+        )}
       </div>
+      {!four && resetPick}
       {canDelete && (
         <button
           className="link-btn danger cl-delete"
@@ -792,12 +988,13 @@ export function RunMode({ list, round, api, onClose }) {
 // ---------- the page ----------
 // New checklist asks for the name first: one made blank and left without a
 // name stayed behind, and only team management can delete it.
-function NewChecklistCard({ onCreate, onCancel }) {
+// starters (4.0): the ready-made lists it could be instead.
+function NewChecklistCard({ onCreate, onCancel, starters = [], onStarters }) {
   const [name, setName] = useState('');
   const box = useRef(null);
   useEffect(() => {
     box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    box.current?.querySelector('input')?.focus({ preventScroll: true });
+    if (!isTouch) box.current?.querySelector('input')?.focus({ preventScroll: true });
   }, []);
   const submit = (e) => {
     e.preventDefault();
@@ -825,6 +1022,14 @@ function NewChecklistCard({ onCreate, onCancel }) {
           Create
         </button>
       </footer>
+      {starters.length > 0 && (
+        <p className="muted small starter-hint">
+          Or a ready-made one:{' '}
+          <button type="button" className="link-btn" onClick={onStarters}>
+            Add {starters.map((s) => s.title).join(', ')}
+          </button>
+        </p>
+      )}
     </form>
   );
 }
@@ -840,12 +1045,28 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
   const [run, setRun] = useState(null);
   const [focusItem, setFocusItem] = useState(null);
   const round = useChecklistRound(matches, settings, checklists);
-  const newList = () => setNaming(true);
+  // 4.0: the page is the lists' names; open is the one you're in ('mine' for
+  // the items given to you across them). order: the handles on the names.
+  const four = useV4();
+  const [open, setOpen] = useState(null);
+  const [order, setOrder] = useState(false);
+  const page = useRef(null);
+  useLayoutEffect(() => {
+    // A list opens at its top, not as far down as the names were scrolled.
+    const box = page.current?.closest('.app-scroll');
+    if (four && box) box.scrollTop = 0;
+  }, [four, open]);
+  const newList = () => {
+    setOrder(false);
+    setNaming(true);
+  };
   const create = async (title) => {
     setNaming(false);
     const ordered = checklists.filter((c) => typeof c.order === 'number');
     const id = await api.createChecklist({ title, items: {}, ...(ordered.length ? { order: Math.max(...ordered.map((c) => c.order)) + 1 } : {}) });
-    if (id) setFresh(id);
+    if (!id) return;
+    setFresh(id);
+    setOpen(id);
   };
   const sorted = useMemo(() => CL.sortLists(checklists), [checklists]);
   const missingStarters = STARTER_CHECKLISTS.filter((s) => !checklists.some((c) => c.title === s.title));
@@ -856,6 +1077,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
     () => checklists.reduce((n, c) => n + Object.values(c.items || {}).filter((i) => i.who === actor.name && !CL.isDone(c, i, round)).length, 0),
     [checklists, actor.name, round],
   );
+  const openList = four && open && open !== 'mine' ? checklists.find((c) => c.id === open) : null;
   const shownLists = mine ? sorted.filter((c) => Object.values(c.items || {}).some(isMine)) : sorted;
 
   // A notification or a task opened an item: scroll to it and light it up.
@@ -863,6 +1085,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
     if (!focus?.id) return;
     const itemId = focus.id.split('/')[1];
     setMine(false);
+    setOpen(focus.id.split('/')[0]);
     setFocusItem(itemId);
     const t = setTimeout(() => document.querySelector(`[data-item="${itemId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
     const u = setTimeout(() => setFocusItem(null), 2600);
@@ -956,6 +1179,133 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
   const historyList = history && byId.get(history);
   const runList = run && byId.get(run);
 
+  const sheets = (
+    <>
+      {detailItem && <ItemDetails list={detailHome} item={detailItem} ctx={ctx} onClose={() => setDetails(null)} />}
+      {menuList && <ListMenu list={menuList} ctx={ctx} index={sorted.indexOf(menuList)} count={sorted.length} onClose={() => setMenu(null)} />}
+      {historyList && <HistoryDialog list={historyList} api={api} isManager={isManager} onClose={() => setHistory(null)} />}
+      {runList && <RunMode list={runList} round={round} api={api} onClose={() => setRun(null)} />}
+    </>
+  );
+  const empty = (
+    <div className="empty-card">
+      <h2>No checklists yet</h2>
+      <p className="muted">
+        Start with ready-made lists for robot inspection, packing the pit, and competition day, then edit them to fit the team. Check
+        the inspection list against this season's Competition Manual.
+      </p>
+      <div className="row gap center-row">
+        <button className="btn primary" onClick={addStarters}>
+          Add starter checklists
+        </button>
+        <button className="btn" onClick={newList}>
+          Start blank
+        </button>
+      </div>
+    </div>
+  );
+  const dnd = {
+    sensors,
+    collisionDetection: collide,
+    // Scrolls only with the finger near the top or bottom edge (long lists, other lists).
+    autoScroll: { threshold: { x: 0, y: 0.12 }, acceleration: 8 },
+    onDragStart: (e) => {
+      const ev = e.activatorEvent;
+      const t = ev?.touches?.[0] || ev;
+      pointer.current = t && t.clientX != null ? { x: t.clientX, y: t.clientY } : null;
+      setActive(e.active.data.current);
+    },
+    onDragMove: (e) => setTarget(aim(e)),
+    onDragOver: (e) => setTarget(aim(e)),
+    onDragCancel: () => {
+      setActive(null);
+      setTarget(null);
+    },
+    onDragEnd,
+  };
+  const overlay = (
+    <DragOverlay dropAnimation={null}>
+      {active ? (
+        <div className={`cl-overlay ${active.type}`}>
+          <Icon name="grip" size={16} />
+          <span>{activeLabel}</span>
+        </div>
+      ) : null}
+    </DragOverlay>
+  );
+
+  if (four) {
+    const given = sorted.filter((c) => Object.values(c.items || {}).some(isMine));
+    const names = !openList && open !== 'mine';
+    return (
+      <main className="content checklists cl4" ref={page}>
+        {names && (sorted.length > 0 || naming) && (
+          <div className="ms-header">
+            <div>
+              <PageTitle>Checklists</PageTitle>
+            </div>
+            <span className="spacer" />
+            {!naming && (
+              <button className="btn primary" onClick={newList}>
+                <PlusIcon /> New checklist
+              </button>
+            )}
+          </div>
+        )}
+        {names && !sorted.length && !naming && empty}
+        {naming && names && (
+          <NewChecklistCard
+            onCreate={create}
+            onCancel={() => setNaming(false)}
+            starters={missingStarters}
+            onStarters={() => {
+              setNaming(false);
+              addStarters();
+            }}
+          />
+        )}
+        <DndContext {...dnd}>
+          <div className={active ? 'cl-dragging' : undefined}>
+            {openList ? (
+              <ListPage4 key={openList.id} list={openList} ctx={{ ...ctx, mine: false }} onBack={() => setOpen(null)} />
+            ) : open === 'mine' ? (
+              <>
+                <div className="cl4-head">
+                  <button type="button" className="icon-btn cl4-back" onClick={() => setOpen(null)} aria-label="All checklists">
+                    <Icon name="left" size={20} />
+                  </button>
+                  <h2 className="cl4-title">Given to you</h2>
+                </div>
+                {given.map((c) => (
+                  <ListPage4 key={c.id} list={c} ctx={ctx} only={actor.name} />
+                ))}
+                {!given.length && <p className="muted">Nothing on any list is yours now.</p>}
+              </>
+            ) : (
+              <>
+                {given.length > 0 && (
+                  <button type="button" className="cl4-given" onClick={() => setOpen('mine')}>
+                    <span className="grow">Given to you</span>
+                    <span className="cl4-n">{mineLeft ? `${mineLeft} left` : 'All done'}</span>
+                    <Icon name="chevron" size={16} />
+                  </button>
+                )}
+                {sorted.length > 0 && <ListNames4 lists={sorted} ctx={ctx} order={order} onOpen={(id) => !order && setOpen(id)} />}
+                {sorted.length > 1 && (
+                  <button type="button" className="link-btn cl4-order" onClick={() => setOrder(!order)} aria-pressed={order}>
+                    {order ? 'Done' : 'Change the order'}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          {overlay}
+        </DndContext>
+        {sheets}
+      </main>
+    );
+  }
+
   return (
     <main className="content checklists">
       <div className="ms-header">
@@ -980,25 +1330,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
       )}
 
       {sorted.length || naming ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={collide}
-          // Scrolls only with the finger near the top or bottom edge (long lists, other lists).
-          autoScroll={{ threshold: { x: 0, y: 0.12 }, acceleration: 8 }}
-          onDragStart={(e) => {
-            const ev = e.activatorEvent;
-            const t = ev?.touches?.[0] || ev;
-            pointer.current = t && t.clientX != null ? { x: t.clientX, y: t.clientY } : null;
-            setActive(e.active.data.current);
-          }}
-          onDragMove={(e) => setTarget(aim(e))}
-          onDragOver={(e) => setTarget(aim(e))}
-          onDragCancel={() => {
-            setActive(null);
-            setTarget(null);
-          }}
-          onDragEnd={onDragEnd}
-        >
+        <DndContext {...dnd}>
           <div className={`checklist-grid${active ? ' cl-dragging' : ''}`}>
             {shownLists.map((c) => (
               <ChecklistCard key={c.id} list={c} ctx={ctx} fresh={fresh === c.id} index={sorted.indexOf(c)} count={sorted.length} />
@@ -1006,14 +1338,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
             {mine && !shownLists.length && <p className="muted cl-mine-empty">Nothing on any list is yours yet. Open an item’s details (⋯) to give it to someone.</p>}
             {naming && <NewChecklistCard onCreate={create} onCancel={() => setNaming(false)} />}
           </div>
-          <DragOverlay dropAnimation={null}>
-            {active ? (
-              <div className={`cl-overlay ${active.type}`}>
-                <Icon name="grip" size={16} />
-                <span>{activeLabel}</span>
-              </div>
-            ) : null}
-          </DragOverlay>
+          {overlay}
           {missingStarters.length > 0 && !mine && (
             <p className="muted small starter-hint">
               Want a ready-made list?{' '}
@@ -1024,26 +1349,9 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
           )}
         </DndContext>
       ) : (
-        <div className="empty-card">
-          <h2>No checklists yet</h2>
-          <p className="muted">
-            Start with ready-made lists for robot inspection, packing the pit, and competition day, then edit them to fit the team. Check
-            the inspection list against this season's Competition Manual.
-          </p>
-          <div className="row gap center-row">
-            <button className="btn primary" onClick={addStarters}>
-              Add starter checklists
-            </button>
-            <button className="btn" onClick={newList}>
-              Start blank
-            </button>
-          </div>
-        </div>
+        empty
       )}
-      {detailItem && <ItemDetails list={detailHome} item={detailItem} ctx={ctx} onClose={() => setDetails(null)} />}
-      {menuList && <ListMenu list={menuList} ctx={ctx} index={sorted.indexOf(menuList)} count={sorted.length} onClose={() => setMenu(null)} />}
-      {historyList && <HistoryDialog list={historyList} api={api} isManager={isManager} onClose={() => setHistory(null)} />}
-      {runList && <RunMode list={runList} round={round} api={api} onClose={() => setRun(null)} />}
+      {sheets}
     </main>
   );
 }

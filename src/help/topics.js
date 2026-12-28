@@ -51,7 +51,7 @@ const BY_GROUP = {
     { id: 'undo', icon: 'history', title: 'Get back a deleted task', text: 'Tap Undo right after. Later, open Filter on Tasks, then Recently deleted. It keeps tasks for 30 days.', words: 'undo restore trash mistake recover missing', page: 'tasks', pic: [['filter', 'Filter'], 'Recently deleted'] },
     { id: 'milestones', icon: 'milestones', title: 'Milestones', text: 'The big steps before the next competition. Pick one in a task, and its bar fills in as those tasks get done.', words: 'timeline schedule plan deadline progress', page: 'milestones', pic: { big: '🏁', small: '3 of 5 done' } },
     { id: 'checklists', icon: 'checklists', title: 'Checklists', text: 'Shared lists for inspection, the pit and competition day. Tap an item to check it off; everyone sees it.', words: 'inspection packing list tick', page: 'checklists', pic: { big: '☑️', small: 'Everyone shares the boxes' } },
-    { id: 'checklist-more', icon: 'expand', title: 'Run a checklist full screen', text: 'Tap ⋯ on a list. It can also be pinned to your Today, copied, or reset.', words: 'big rows pin history duplicate uncheck', page: 'checklists', pic: ['⋯', 'Run it'] },
+    { id: 'checklist-more', icon: 'expand', title: 'Run a checklist full screen', text: 'Tap a list’s play button. Its ⋯ pins it to your Today, copies it, or resets it on its own.', words: 'big rows pin history duplicate uncheck', page: 'checklists', pic: ['A list', ['play', 'Run']] },
     { id: 'rules', icon: 'flag', title: 'How we use tasks', text: 'Every task has an owner and a due date. Change its status as you work, and log every practice run.', words: 'rules expectations', page: 'tasks', pic: { row: ['Owner', 'Due date', 'Status'] } },
   ],
   chat: [
