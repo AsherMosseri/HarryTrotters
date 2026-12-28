@@ -393,31 +393,89 @@ function ConnectFour({ g, me, act, Name, now, view, onOpen }) {
   );
 }
 
+// How long DRAW! waits for your tap against Trotbot before the phone says you
+// never shot (Trotbot always shoots within 750 ms).
+const SLOW_AFTER = 800;
+
 function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
   const arcade = useArcade();
-  // DRAW! shows the instant it happens (not on the card's next tick). Its
-  // time is secret now: from drawFrom the players' phones keep asking, and
-  // the first ask after it puts drawAt on the card. (A card from before
-  // that has drawAt from the start.)
+  const on = g.status === 'playing';
+  // Against Trotbot the card says when DRAW is (g.timed): this phone shows it
+  // on its own clock and times your tap from the moment it's on the screen,
+  // so a slow connection can neither hide DRAW nor cost you the shot.
+  const timed = !!g.timed && player;
+  const shownAt = useRef(0);
+  const [shot, setShot] = useState(''); // the move this phone sent
+  // DRAW! shows the instant it happens (not on the card's next tick). With a
+  // person its time is secret: from drawFrom the players' phones keep asking,
+  // and the first ask after it puts drawAt on the card.
   const [, redraw] = useState(0);
   useEffect(() => {
-    if (g.status !== 'playing' || !g.drawAt || serverNow() >= g.drawAt) return;
+    if (!on || !g.drawAt || serverNow() >= g.drawAt) return;
     const t = setTimeout(() => redraw((n) => n + 1), g.drawAt - serverNow());
     return () => clearTimeout(t);
-  }, [g.status, g.drawAt]);
-  const drawn = g.status === 'playing' && !!g.drawAt && Math.max(now, serverNow()) >= g.drawAt;
+  }, [on, g.drawAt]);
+  const drawn = on && !!g.drawAt && Math.max(now, serverNow()) >= g.drawAt;
+  const send = (move) => {
+    setShot(move);
+    act(move);
+  };
+  const shoot = () => {
+    if (!timed) return act('shoot');
+    if (shot) return undefined;
+    return send(drawn ? `shoot:${shownAt.current ? Math.round(performance.now() - shownAt.current) : 0}` : 'shoot:early');
+  };
+  // Timed from the frame that shows it (a phone in the background shows no
+  // frames, so DRAW waits there for you).
   useEffect(() => {
-    if (g.status !== 'playing' || g.drawAt || !g.drawFrom || !player) return;
-    const t = setInterval(() => serverNow() >= g.drawFrom && act('peek', true), 200);
-    return () => clearInterval(t);
-  }, [g.status, g.drawAt, g.drawFrom]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Against Trotbot, keep asking once it's DRAW (it shoots on its own time).
+    if (!timed || !drawn) return undefined;
+    const f = requestAnimationFrame(() => {
+      shownAt.current = performance.now();
+    });
+    return () => cancelAnimationFrame(f);
+  }, [timed, drawn]);
   useEffect(() => {
-    if (g.status !== 'playing' || g.b !== BOT || !player || !g.drawAt) return;
-    const t = setInterval(() => serverNow() >= g.drawAt && act('peek', true), 400);
+    if (!timed || !drawn) return undefined;
+    let t = 0;
+    if (!shot) {
+      const wait = () => {
+        const left = shownAt.current ? shownAt.current + SLOW_AFTER - performance.now() : SLOW_AFTER;
+        t = setTimeout(() => (shownAt.current && performance.now() - shownAt.current >= SLOW_AFTER ? send('slow') : wait()), Math.max(20, left));
+      };
+      wait();
+    }
+    return () => clearTimeout(t);
+  }, [timed, drawn, shot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The shot got lost on the way: it goes again by itself, with the same time.
+  useEffect(() => {
+    if (!timed || !on || !shot) return undefined;
+    const t = setInterval(() => act(shot), 3000);
     return () => clearInterval(t);
-  }, [g.status, g.drawAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timed, on, shot]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One ask at a time: on a slow connection they'd pile up, and DRAW would
+  // come later and later.
+  const asked = useRef(0);
+  const ask = () => {
+    if (asked.current && performance.now() - asked.current < 2500) return;
+    const mine = (asked.current = performance.now());
+    act('peek', true).then(() => {
+      if (asked.current === mine) asked.current = 0;
+    });
+  };
+  useEffect(() => {
+    if (!on || g.drawAt || !g.drawFrom || !player) return;
+    const t = setInterval(() => serverNow() >= g.drawFrom && ask(), 200);
+    return () => clearInterval(t);
+  }, [on, g.drawAt, g.drawFrom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A Trotbot game from before the phone timed it: keep asking once it's DRAW
+  // (Trotbot shoots on the server's time).
+  useEffect(() => {
+    if (!on || g.b !== BOT || g.timed || !player || !g.drawAt) return;
+    const t = setInterval(() => serverNow() >= g.drawAt && ask(), 400);
+    return () => clearInterval(t);
+  }, [on, g.drawAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const took = /^shoot:(\d+)$/.exec(shot)?.[1];
   return (
     <div className="arc-duel">
       <Versus g={g} Name={Name} />
@@ -431,13 +489,13 @@ function Duel({ g, me, act, Name, now }) {
         </div>
       )}
       {g.status === 'playing' && player && (
-        <button className={`btn big-btn duel-shoot${drawn ? ' primary' : ''}${arcade ? ' arcm-shoot' : ''}`} onClick={() => act('shoot')}>
-          {drawn ? '🔫 SHOOT!' : 'Wait for it… (shooting early loses)'}
+        <button className={`btn big-btn duel-shoot${drawn && !shot ? ' primary' : ''}${arcade ? ' arcm-shoot' : ''}`} onClick={shoot} disabled={!!shot}>
+          {took ? `You took ${took} ms…` : shot === 'slow' ? 'Too slow…' : shot ? 'Too early…' : drawn ? '🔫 SHOOT!' : 'Wait for it… (shooting early loses)'}
         </button>
       )}
       {/* In the Arcade, DRAW! takes the whole screen and a tap anywhere shoots. */}
-      {arcade && drawn && player && (
-        <button type="button" className="arcm-draw-screen" onClick={() => act('shoot')} aria-label="Draw! Tap to shoot">
+      {arcade && drawn && player && !shot && (
+        <button type="button" className="arcm-draw-screen" onClick={shoot} aria-label="Draw! Tap to shoot">
           <b>DRAW!</b>
           <span>Tap anywhere to shoot</span>
         </button>

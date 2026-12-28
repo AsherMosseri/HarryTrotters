@@ -504,11 +504,11 @@ function startDuel(p, secret, now, rng) {
     secret.botMs = rint(rng, 350, 750);
   } else secret.drawAt = at;
 }
-// How far a phone's clock may be off when it says it saw DRAW.
-const DRAW_SLACK = 1000;
 // A move against Trotbot in a duel the phone times: 'shoot:<ms>' (how long
 // after DRAW you tapped), 'shoot:early', 'slow' (you never tapped), or a plain
-// 'shoot' from an older app, timed when it gets here.
+// 'shoot' from an older app, timed when it gets here. The phone's word is good
+// enough: nothing rides on it (no bet, no prize, no board), and its clock can
+// be a second or two off this one's.
 function timedDuel(p, s, { me, m, now, end, player, nothing }) {
   const botWins = () => {
     p.ms = s.botMs;
@@ -517,10 +517,10 @@ function timedDuel(p, s, { me, m, now, end, player, nothing }) {
   if (m === 'peek') return now >= p.drawAt + TIMES.duelGone ? botWins() : nothing;
   const shot = /^shoot(?::(early|\d{1,6}))?$/.exec(m);
   if (!player || !(shot || m === 'slow')) return { error: 'Only the two of them can shoot.' };
-  const before = now < p.drawAt - (shot && shot[1] == null ? 0 : DRAW_SLACK);
-  if (m === 'slow') return before ? nothing : botWins();
-  if (before || shot[1] === 'early') return end(BOT, 'early');
-  const ms = shot[1] == null ? now - p.drawAt : Number(shot[1]);
+  if (m === 'slow') return botWins();
+  const plain = shot[1] == null;
+  if (shot[1] === 'early' || (plain && now < p.drawAt)) return end(BOT, 'early');
+  const ms = plain ? now - p.drawAt : Number(shot[1]);
   if (ms >= s.botMs) return botWins();
   p.ms = ms;
   return end(me, 'shot');

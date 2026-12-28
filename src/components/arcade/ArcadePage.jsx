@@ -36,6 +36,7 @@ import StartSheet from './StartSheet.jsx';
 import ShareSheet from './ShareSheet.jsx';
 import ArcadeGame from './ArcadeGame.jsx';
 import { ArcadeMode } from './arcadeMode.js';
+import { freshMsg, useNotedCards } from '../chat/liveGames.js';
 import { BegSheet, CoinTiles, DailySheet, RobSheet, WorkSheet } from './CoinActs.jsx';
 import './play.css';
 import './arcade.css';
@@ -178,13 +179,17 @@ export default function ArcadePage({
   }, [loungeShown, onLoungeShown]);
 
   // #arcade's newest page plus every game still going, newest last, with
-  // everyone's current names.
+  // everyone's current names. A move's answer can be ahead of both (the game
+  // on screen shows it at once), so every list here and the game's end panel
+  // read the newest copy too: a finished game used to have no end screen, and
+  // stay in the waiting list, until the chat's copy caught up.
+  const noted = useNotedCards();
   const msgs = useMemo(() => {
     const by = new Map();
-    for (const m of [...(liveMsgs || []), ...(chatMsgs || [])]) by.set(m.id, m);
+    for (const m of [...(liveMsgs || []), ...(chatMsgs || [])]) by.set(m.id, freshMsg(m));
     const out = [...by.values()].sort((a, b) => (a.at || 0) - (b.at || 0));
     return rename ? out.map((m) => renameMessage(m, rename)) : out;
-  }, [chatMsgs, liveMsgs, rename]);
+  }, [chatMsgs, liveMsgs, rename, noted]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
   const waiting = useMemo(() => waitingOn(msgs, me), [msgs, me]);
   const liveList = useMemo(() => liveNow(msgs, me), [msgs, me]);
@@ -194,9 +199,10 @@ export default function ArcadePage({
   const [extra, setExtra] = useState(null);
   useEffect(() => {
     if (!gameId || byId.has(gameId)) return undefined;
-    return api.subscribeMessage('arcade', gameId, (x) => x && setExtra(rename ? renameMessage(x, rename) : x));
-  }, [api, gameId, byId, rename]);
-  const shownGame = gameId ? byId.get(gameId) || (extra?.id === gameId ? extra : null) : null;
+    return api.subscribeMessage('arcade', gameId, (x) => x && setExtra(x));
+  }, [api, gameId, byId]);
+  const extraNow = extra && extra.id === gameId ? freshMsg(extra) : null;
+  const shownGame = gameId ? byId.get(gameId) || (extraNow && rename ? renameMessage(extraNow, rename) : extraNow) : null;
 
   // My pets (a pet battle's "Your pet") and my pet game bests (to share).
   const myPets = useMemo(() => (market?.petsOf ? market.petsOf(me).map((e) => ({ born: e.pet.born, name: e.pet.name })) : []), [market, me]);

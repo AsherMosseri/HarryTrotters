@@ -22,7 +22,8 @@ export function onOpenGameView(fn) {
 const noted = new Map();
 const subs = new Set();
 const RANK = { open: 0, placing: 1, playing: 2 };
-const rankOf = (c) => [isLive(c.status) ? RANK[c.status] ?? 0 : 3, c.game?.n ?? -1];
+// Over: "done", or a casino game with its result (its status is "won", "lost"…).
+const rankOf = (c) => [c.net == null && isLive(c.status) ? RANK[c.status] ?? 0 : 3, c.game?.n ?? -1];
 function newer(a, b) {
   const x = rankOf(a);
   const y = rankOf(b);
@@ -35,14 +36,35 @@ export function noteCard(id, card) {
   noted.set(id, card);
   subs.forEach((fn) => fn());
 }
-// cmd from the message → the newest copy of it.
-export function useFreshCmd(id, cmd) {
-  const [, redraw] = useState(0);
+const merged = (local, cmd) => {
+  const out = { ...cmd, game: local.game, status: local.status };
+  // A casino game's money comes with its end.
+  for (const k of ['bet', 'payout', 'net', 'capped']) if (local[k] !== undefined) out[k] = local[k];
+  return out;
+};
+const freshCmd = (id, cmd) => {
+  const local = noted.get(id);
+  return local && newer(local, cmd) ? merged(local, cmd) : cmd;
+};
+// The message with the newest copy of its game (the same message when it's
+// already the newest).
+export function freshMsg(m) {
+  if (!m?.cmd) return m;
+  const cmd = freshCmd(m.id, m.cmd);
+  return cmd === m.cmd ? m : { ...m, cmd };
+}
+// Redraws when a newer copy of any card arrives; a number that changes with it.
+export function useNotedCards() {
+  const [n, redraw] = useState(0);
   useEffect(() => {
-    const fn = () => redraw((n) => n + 1);
+    const fn = () => redraw((x) => x + 1);
     subs.add(fn);
     return () => subs.delete(fn);
   }, []);
-  const local = noted.get(id);
-  return local && newer(local, cmd) ? { ...cmd, game: local.game, status: local.status } : cmd;
+  return n;
+}
+// cmd from the message → the newest copy of it.
+export function useFreshCmd(id, cmd) {
+  useNotedCards();
+  return freshCmd(id, cmd);
 }

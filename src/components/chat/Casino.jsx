@@ -20,6 +20,7 @@ import { Icon } from '../shell/icons.jsx';
 import { Die } from './Die.jsx';
 import { Bomb, CoinMark, FlipCoin, Gem, PlayingCard, Rocket, RouletteWheel, ensureCasinoDefs } from './casinoArt.jsx';
 import { useMove } from './useMove.js';
+import { noteCard } from './liveGames.js';
 import { GroupFaces } from './MoreCards.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled, exactCoins } from '../../coinFormat.js';
@@ -1360,7 +1361,11 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
   const version = live ? `${c.status}|${c.bet}|${JSON.stringify(c.game)}` : '';
   const send = (move) =>
     Promise.resolve(onMove(move)).then((r) => {
-      if (live && r?.card?.game) setAnswered(r.card);
+      if (live && r?.card?.game) {
+        setAnswered(r.card);
+        // The end, for the Arcade's lists and end panel too (liveGames.js).
+        if (r.card.net != null) noteCard(m.id, r.card);
+      }
       // Mines: a tile the server already opened (the card hadn't caught up).
       // Nothing went wrong: the card shows it in a moment.
       if (c.name === 'mines' && /^Pick a closed tile/.test(r?.note?.title || '')) return { quiet: true };

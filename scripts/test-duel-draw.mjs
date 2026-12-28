@@ -84,8 +84,7 @@ const mv = (g, me, m, now) => A.move('duel', { pub: g.pub, secret: g.secret, me,
   eq([none.pub.how, none.pub.winner, none.pub.ms], ['shot', A.BOT, bot], 'no shot: Trotbot wins');
   const early = mv(g, ME, 'shoot:early', at - 1500);
   eq([early.pub.how, early.pub.winner], ['early', A.BOT], 'a tap before DRAW loses');
-  eq(mv(g, ME, 'shoot:200', T + 100).pub.how, 'early', 'a “fast shot” long before DRAW is early');
-  eq(mv(g, ME, 'slow', T + 100).write, false, 'Trotbot can’t shoot before DRAW either');
+  eq(mv(g, ME, 'shoot:200', at - 1500).pub.winner, ME, 'a phone whose clock runs ahead isn’t called early');
   eq(!!mv(g, 'Sam Lee', 'shoot:200', at + 200).error, true, 'only the player can shoot');
   eq(!!mv(g, ME, 'shoot:abc', at + 200).error, true, 'a shot without a time is refused');
   eq([fast, slow, none, early].every((r) => !r.money.length && !(r.awards || []).length), true, 'nobody is paid or charged');
