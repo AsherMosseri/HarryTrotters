@@ -2,6 +2,7 @@
 // sorted into categories, with a +1 from each person who wants it too. Team
 // management approves, orders and turns them into Parts. The app, the demo
 // and the server (notifications, a part arriving) share these rules.
+import { secureRandom } from './rng.js';
 import { SUBTEAMS } from './team.js';
 
 export const WISH_STATUSES = [
@@ -177,7 +178,7 @@ export const categoryOf = (cats, id) => cats.find((c) => c.id === id) || cats.fi
 // people adding one at the same time don't get the same id.
 export function newCategoryId(taken = []) {
   let id;
-  do id = `c-${Math.random().toString(36).slice(2, 10)}`;
+  do id = `c-${secureRandom().toString(36).slice(2, 10)}`;
   while (taken.includes(id));
   return id;
 }
