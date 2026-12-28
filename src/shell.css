@@ -3090,6 +3090,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .tet-stats > div { display: flex; flex-direction: column; }
 .tet-stats b { font-size: 16px; }
 .tet-board-wrap { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.tet-field { position: relative; flex: none; }
 .tet-board { display: block; border-radius: 6px; box-shadow: 0 0 0 1px var(--border); touch-action: none; }
 .tet-label {
   position: absolute; left: 50%; top: 38%; translate: -50% 0; padding: 6px 12px; border-radius: 10px; pointer-events: none;
@@ -3103,6 +3104,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
   background: rgb(10 14 22 / 72%); color: #fff; border-radius: 6px;
 }
 .tet-paused b { font-size: 22px; }
+/* A plain button takes the text color around it: white here, on its own white. */
+.tet-paused .btn:not(.primary) { color: var(--text); }
 .tet-mini { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .tet-mini canvas { border-radius: 3px; box-shadow: 0 0 0 1px var(--border); }
 .tet-mini.over canvas { opacity: 0.5; }
