@@ -145,6 +145,9 @@ export const CHANGELOG = [
       'In New feedback, the Send bar no longer covers the choices, and Send stays off until you type something.',
       'You can’t buy a toy or a park trip for a pet whose fun is already full, so no coins are wasted.',
       'When the app can’t check your location at a shift, it says so instead of asking if you’re not at the lab.',
+      'Earned and Casino are the same numbers everywhere in Jackson coins, and a reversed line no longer counts as earned.',
+      'The hall of fame’s “Most from tasks and lab hours” and /balance now say exactly what they count.',
+      'In Jackson coins, team management’s Everyone list fits long numbers on any screen.',
     ],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
