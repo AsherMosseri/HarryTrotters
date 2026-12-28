@@ -29,11 +29,12 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { isOwner, memberOk } from './shared/team.js';
 import { OPEN as LOAN_OPEN, seasonClosePatch } from './shared/loans.js';
-import { RESET_WORD, bankAtReset, bankAtUndo, endAtReset, lotteryAtReset, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
+import { RESET_WORD, alreadyOn, bankAtReset, bankAtUndo, endAtReset, lotteryAtReset, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
 import { emptyPot } from './shared/jackpot.js';
 import { SEASON_START } from './shared/coins.js';
 
-const OPEN = { maxInstances: 5, invoker: 'public' };
+// Twice the usual memory: a reset holds every ledger line and open card at once.
+const OPEN = { maxInstances: 5, invoker: 'public', memory: '512MiB' };
 
 export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId, clearCache = () => {} }) {
   const seasonRef = db.doc('settings/coinSeason');
@@ -70,10 +71,12 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     return rows;
   }
 
-  // In the launch's transaction: already on? Then nothing more happens.
+  // In the launch's transaction: already on? Then nothing more happens. This
+  // can be the first answer the owner sees (the one that launched got lost), so
+  // it says which season is on, never that none was started.
   async function launched(tx) {
     if ((await tx.get(controlsRef)).get('v4Live') !== true) return null;
-    return { already: true, ...note('4.0 is already on for everyone.', 'Nothing was changed, and no new coin season was started.') };
+    return { already: true, ...alreadyOn((await tx.get(seasonRef)).get('n')) };
   }
   // The other switches stay as they are.
   const turnOn = (tx, me) => {

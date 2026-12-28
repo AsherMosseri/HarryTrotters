@@ -8,6 +8,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { undoable } from '../undo.js';
 import { useGifSearch } from './chat/Pickers.jsx';
 import { GIPHY_API_KEY } from '../config.js';
+import { freshSeason } from '../../functions/shared/coinSeason.js';
 
 // Asher's Controls (controls.js): turn tabs, channels, and features off for
 // everyone but him, preview what they see, and get to Shutdown and Commands.
@@ -30,6 +31,8 @@ export default function ControlsPage({
   loanSettings = null,
   // The coin season (CoinSeason.jsx CoinSeasonAdmin): the owner's reset.
   coinTools = null,
+  // settings/coinSeason, for the launch's new-season box.
+  season = null,
   // 4.0 (settings/controls v4Live): launch(withReset) → { ok } or { error }.
   // Owner only, and never in Help or the update log.
   launch4 = null,
@@ -44,7 +47,7 @@ export default function ControlsPage({
   const [as, setAs] = useState('');
   // Kept here, not in the section: looking at another tab mid-launch mustn't
   // lose "Launching…" or what went wrong.
-  const [four, setFour] = useState({ asking: false, reset: true, busy: false, msg: '' });
+  const [four, setFour] = useState({ asking: false, reset: null, busy: false, msg: '', failed: false });
   const list = (key) => doc[key] || [];
   // Turn ids on or off in one of the lists (off, tabsOff, channelsOff).
   // Each switch changes the whole team at once, so it offers Undo (puts the list back).
@@ -199,7 +202,7 @@ export default function ControlsPage({
                   </span>
                   <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
                 </div>
-                {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} state={four} setState={setFour} />}
+                {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} season={season} state={four} setState={setFour} />}
               </>
             )}
             {tab === 'tabs' && (
@@ -627,11 +630,18 @@ function GifLookup() {
 // launches it here. Launching can start a new coin season first (everyone
 // starts at 100); if that reset doesn't go through, 4.0 doesn't launch.
 // Turning it back off changes no coins.
-function FourSection({ live, launch, onSave, state, setState }) {
-  const { asking, reset, busy, msg } = state;
+function FourSection({ live, launch, onSave, season, state, setState }) {
+  const { asking, busy, failed } = state;
+  // The new-season box: ticked, unless a season just started (state.reset is
+  // null until the owner touches it).
+  const fresh = freshSeason(season);
+  const reset = state.reset ?? !fresh;
+  // The launch can go through even when its answer gets lost. Once 4.0 is on,
+  // "try again" would be wrong.
+  const msg = live && failed ? `4.0 is on for everyone.${fresh ? ` Coin season ${season.n} is on.` : ''}` : state.msg;
   const put = (patch) => setState((s) => ({ ...s, ...patch }));
   const go = async () => {
-    put({ busy: true, msg: '' });
+    put({ busy: true, msg: '', failed: false });
     let r;
     try {
       r = await launch(reset);
@@ -639,7 +649,7 @@ function FourSection({ live, launch, onSave, state, setState }) {
       r = { error: `4.0 didn’t launch: ${e?.message || 'that didn’t go through.'}` };
     }
     if (r?.ok) put({ busy: false, asking: false, msg: reset ? '4.0 is on for everyone, and a new coin season started.' : '4.0 is on for everyone.' });
-    else put({ busy: false, msg: r?.error || '4.0 didn’t launch. Try again.' });
+    else put({ busy: false, failed: true, msg: r?.error || '4.0 didn’t launch. Try again.' });
   };
   const off = async () => {
     const ok = await confirmDialog({
@@ -649,7 +659,7 @@ function FourSection({ live, launch, onSave, state, setState }) {
       danger: true,
     });
     if (!ok) return;
-    put({ msg: '', asking: false });
+    put({ msg: '', failed: false, asking: false, reset: null });
     await onSave({ v4Live: false });
   };
   return (
@@ -689,6 +699,7 @@ function FourSection({ live, launch, onSave, state, setState }) {
           <label className="cs-check">
             <input type="checkbox" checked={reset} disabled={busy} onChange={(e) => put({ reset: e.target.checked })} /> Start a new coin season at the same time (everyone starts at 100)
           </label>
+          {fresh && <p className="muted small">Coin season {season.n} just started. Ticking this starts another one.</p>}
           {reset && <p className="muted small">Open loans are canceled with the reset. Bought chat extras, shout-outs and perks stay.</p>}
           <div className="row gap wrap">
             <button className="btn primary" disabled={busy} onClick={go}>

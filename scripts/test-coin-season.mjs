@@ -168,5 +168,15 @@ eq(snap.stats.mostPlayed.played, 40, 'most games');
 eq(C.coinSettings({ season: { n: 9, from: 1 } }).season, null, 'a season can’t come from the coin settings team management saves');
 eq(C.coinSettings({}, season).season, season, 'only from the server’s season doc');
 
+// Launch 4.0 when the first answer got lost: say which season is on, never that none started.
+eq(S.alreadyOn(2).note, { title: '4.0 is already on for everyone.', body: 'This press changed nothing. Coin season 2 is on.' }, 'launch again: names the season');
+eq(S.alreadyOn(undefined).note.body, 'This press changed nothing.', 'launch again with no season yet');
+{
+  const now = 100 * 86400000;
+  eq([S.freshSeason(null, now), S.freshSeason({ n: 1, from: now }, now)], [false, false], 'no reset yet: the new-season box is ticked');
+  eq(S.freshSeason({ n: 2, from: now - 60000 }, now), true, 'a season that just started: not offered again by default');
+  eq(S.freshSeason({ n: 2, from: now - 8 * 86400000 }, now), false, 'an older season: offered again');
+}
+
 console.log(failures ? `${failures} FAILED, ${passes} passed` : `${passes} passed, 0 failed`);
 process.exit(failures ? 1 : 0);

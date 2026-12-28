@@ -48,7 +48,8 @@ async function device(name, more = {}) {
     const r = await httpsCallable(fns, 'coinSeason')(data).then((x) => x.data, (e) => ({ error: e.message }));
     return r.ok ? 'ok' : r.note?.title || r.error;
   };
-  return { call, launch: (reset = true) => call({ action: 'launch', confirm: RESET_WORD, reset }) };
+  const again = async () => (await httpsCallable(fns, 'coinSeason')({ action: 'launch', confirm: RESET_WORD, reset: true })).data.note?.body;
+  return { call, again, launch: (reset = true) => call({ action: 'launch', confirm: RESET_WORD, reset }) };
 }
 const OWNER = 'Asher Mosseri';
 const phone = await device(OWNER, { admin: true });
@@ -89,6 +90,8 @@ eq([Object.keys(c).sort(), c.off, c.by, Number.isInteger(c.v4LiveAt)], [['by', '
 eq(await phone.launch(), ALREADY, 'pressed again: refused');
 eq(await laptop.launch(false), ALREADY, 'and from another device');
 eq([await now(), (await controls.get()).get('v4LiveAt')], [LAUNCHED, c.v4LiveAt], 'still one new season, and the launch time stays');
+
+eq(await phone.again(), 'This press changed nothing. Coin season 2 is on.', 'and it names the season (the first answer may have been lost)');
 
 // ---------- two at once ----------
 for (let i = 1; i <= 3; i++) {

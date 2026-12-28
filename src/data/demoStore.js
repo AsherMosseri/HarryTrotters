@@ -4029,7 +4029,7 @@ export const demoStore = {
     const opts = launch ? { ...seasons.resetOptions(req), cancelLoans: true, clearExtras: false } : seasons.resetOptions(req);
     if (!opts.confirmed) return note(`Type ${seasons.RESET_WORD} to start a new season.`);
     // Launch 4.0: once, and with its reset (if asked) in one go.
-    if (launch && state.controls?.v4Live === true) return { already: true, ...note('4.0 is already on for everyone.', 'Nothing was changed, and no new coin season was started.') };
+    if (launch && state.controls?.v4Live === true) return { already: true, ...seasons.alreadyOn(cur?.n) };
     if (launch) state.controls = { ...(state.controls || {}), v4Live: true, v4LiveAt: now, by: actor.name, updatedAt: now };
     if (launch && !req.reset) {
       commit();

@@ -239,7 +239,12 @@ export function linkCard(recent, gone, { conv, msgId, game, net, cardAt }, used 
   const { line } = cardLine(recent, { conv, msgId, game, net, cardAt });
   if (line?.card && line.amount !== net) return { problem: 'The card and their coin history don’t match.', body: 'Nothing was changed. Check it by hand.' };
   const key = line ? lineKey(line) : '';
-  if (line && (used.includes(key) || gone.includes(key))) return { problem: 'Already reversed in their coin history.', body: 'That line was put right from Coins. Nothing more to do.' };
+  if (line && (used.includes(key) || gone.includes(key)))
+    return {
+      problem: 'Already reversed in their coin history.',
+      // An old line doesn't name its card, so this could be a look-alike.
+      body: line.card ? 'That line was put right from Coins. Nothing more to do.' : 'A line with the same amount was put right from Coins. If this is a different game, use Add in Coins.',
+    };
   if (line?.card) return { reverses: key };
   const far = (at) => Math.abs(at - cardAt);
   const fits = gone.filter((k) => {

@@ -6004,11 +6004,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 // The server does both at once (functions/coinSeason.js), and only once.
                 const r = await store
                   .coinSeason({ action: 'launch', confirm: RESET_WORD, reset: withReset }, actor)
-                  .catch((e) => ({ note: { title: `I couldn’t tell if 4.0 launched: ${e?.message || 'no answer'}.`, body: 'Press Launch 4.0 again; it can’t start twice.' } }));
+                  .catch((e) => ({ note: { title: `I couldn’t tell if 4.0 launched: ${e?.message || 'no answer'}.`, body: 'Give it a minute. If this still says 4.0 is only on for you, press Launch 4.0 again; it can’t start twice.' } }));
                 if (r?.ok) return { ok: true };
                 const why = [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
                 return { error: why || '4.0 didn’t launch. Try again.' };
               }}
+              season={coinSeason}
               coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {

@@ -82,6 +82,7 @@ const link = (recent, gone) => linkCard(recent, gone.map(lineKey), card);
 eq(link([mines(1)], []).reverses, lineKey(mines(1)), 'its line');
 eq(link([], []), { reverses: '' }, 'no line left and nothing reversed: the card alone decides');
 eq(link([mines(1)], [mines(1)]).problem, 'Already reversed in their coin history.', 'its line was reversed');
+eq(/use Add in Coins/.test(link([mines(1)], [mines(1)]).body), true, 'an old line could be a look-alike: points to Add');
 eq(link([], [mines(1)]).problem, 'A result like this one was already reversed.', 'reversed, and gone from the history since');
 eq(link([mines(90)], [mines(1)]).problem, 'A result like this one was already reversed.', 'the reversed one is nearer the card than what’s left');
 eq(link([mines(1)], [mines(90)]).reverses, lineKey(mines(1)), 'its own line is nearer: refunded');
