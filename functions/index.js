@@ -2314,15 +2314,17 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       if (n) tickets[me] = (tickets[me] || 0) + n;
       const pot = (lot.pot || 0) + cost;
       const people = Object.keys(tickets).length;
+      // For the Arcade's sheet (casino.ticketLines).
+      const bought = n ? { ticket: { n, mine: tickets[me], drawAt } } : {};
       tx.set(lotteryRef, { pot, tickets, drawAt, round: lot.round || 1, last: lot.last || null, open: open || { conv, id: msgRef.id } });
       if (n)
         tx.set(bankRef(me), casino.bankAfter(myBank, me, -cost, { icon: '🎟️', label: `Lottery: ${n} ticket${n > 1 ? 's' : ''}` }, {}, now));
       if (!open) {
         post(tx, { bought: n || 0, mine: tickets[me] || 0, pot, drawAt, people, last: lot.last || null });
-        return { ok: true };
+        return { ok: true, ...bought };
       }
       tx.update(openRef, { 'cmd.pot': pot, 'cmd.people': people });
-      return { ok: true, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) };
+      return { ok: true, ...bought, note: casino.lotteryNote(n, tickets[me] || 0, pot, open.conv, conv) };
     }
 
     if (game === jackpot.GAME) {
@@ -2348,12 +2350,13 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       tx.set(bankRef(me), casino.bankAfter(myBank, me, -r.cost, casino.holdEntry(jackpot.ICON, jackpot.LABEL, r.cost, jackpot.holdId(day)), {}, now));
       const mine = r.pot.tickets[me];
       const people = jackpot.peopleIn(r.pot);
+      const ticket = jackpot.ticketOf(r, me, data.cfg.jackpot);
       if (!open) {
         post(tx, { day, bought: r.n, mine, pot: r.pot.pot, drawAt: r.pot.drawAt, people });
-        return { ok: true };
+        return { ok: true, ticket };
       }
       tx.update(openRef, { 'cmd.pot': r.pot.pot, 'cmd.people': people });
-      return { ok: true, note: jackpot.boughtNote(r.n, mine, r.pot.pot, open.conv, conv) };
+      return { ok: true, ticket, note: jackpot.boughtNote(r.n, mine, r.pot.pot, open.conv, conv) };
     }
 
     if (isArcade) {

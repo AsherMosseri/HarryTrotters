@@ -291,6 +291,8 @@ export default function ArcadePage({
       return { opened: true };
     }
     const r = await api.play({ action: 'run', game: s.game, args, conv: 'arcade' });
+    // Tickets bought: the sheet says so (its note is news, about the chat's card).
+    if (r?.ok && (s.game === 'lottery' || s.game === 'jackpot')) return { bought: r.ticket || {} };
     if (r?.note) return r;
     setSheet(null);
     if (r?.id) setGameId(r.id);

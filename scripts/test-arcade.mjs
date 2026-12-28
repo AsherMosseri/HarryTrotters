@@ -177,6 +177,18 @@ const card = (name, cmd = {}, extra = {}) => say('', { bot: true, cmd: { name, .
   eq([casino.limitWin({ net: 0, capped: true }), casino.limitWin({ net: 0 }), casino.limitWin({ net: 4, capped: true }), casino.limitWin({ net: -4 })], [true, false, false, false], 'which cards say it');
   eq([casino.limitWinText(true), casino.limitWinText(false)], ['You won, but you’re at the coin limit', 'Won, but they’re at the coin limit'], 'the card’s words, for you and for people watching');
 }
+// Bought tickets (the Arcade's Lottery and Jackpot sheets): good news, in words that make sense outside chat.
+{
+  // Team time (Eastern), whatever this device's clock says. December 2026: the 25th is a Friday.
+  const at = (d, h, m = 0) => Date.UTC(2026, 11, d, h + 5, m);
+  const T = casino.ticketLines;
+  eq(T({ mine: 2, drawAt: at(25, 18) }, at(22, 12)), { title: 'You have 2 tickets', body: 'Draw is Friday.' }, 'the lottery: how many, and when');
+  eq(T({ mine: 1, drawAt: at(25, 18) }, at(22, 12)).title, 'You have 1 ticket', 'just one');
+  eq(T({ mine: 3, drawAt: at(25, 18) }, at(25, 9)).body, 'Draw is today at 6 PM.', 'on the day: the time');
+  eq(T({ mine: 3, drawAt: at(25, 18, 30) }, at(24, 23)).body, 'Draw is tomorrow at 6:30 PM.', 'the day before');
+  eq(T({ mine: 3, drawAt: at(25, 18) }, at(18, 19)).body, 'Draw is next Friday.', 'bought just after a draw: the next one');
+  eq(T({}, at(18, 19)), { title: 'Your tickets are in', body: '' }, 'an answer without the numbers still says it worked');
+}
 // Games can push the talk out of #arcade's newest page: the Lounge goes back
 // for it by itself, and says what it's doing (it used to be blank).
 {

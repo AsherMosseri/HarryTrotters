@@ -167,6 +167,9 @@ export function lookNote(pot, me, cfg) {
   };
 }
 // What buying says when the day's card is already in chat.
+// For the Arcade's sheet (casino.js ticketLines): how many you have now, the
+// draw, and how many more you can buy that day. r: buy()'s answer.
+export const ticketOf = (r, me, cfg) => ({ n: r.n, mine: r.pot.tickets[me], drawAt: r.pot.drawAt, left: Math.max(0, jackpotSettings(cfg).perDay - r.pot.tickets[me]) });
 export function boughtNote(n, mine, pot, openConv, conv) {
   return {
     title: `🎰 Bought ${n} ticket${n > 1 ? 's' : ''}`,
