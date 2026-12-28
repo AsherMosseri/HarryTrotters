@@ -304,12 +304,23 @@ export function tidyParts(parts, wires) {
   });
 }
 
+// How many parts sit on top of another (notes don't count: they can be put anywhere).
+function stacked(parts) {
+  const boxes = parts.filter((p) => p.type !== 'text').map((p) => ({ x: p.x, y: p.y, ...partSize(p) }));
+  let n = 0;
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => (n += a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)));
+  return n;
+}
+
 // What the Tidy up button offers: the tidied parts, or null when there's
 // nothing to improve (it's already tidy, or tidying would cross more wires
-// than now, as they're drawn).
+// than now, as they're drawn). Parts lying on top of each other come first:
+// getting them apart is worth a wire crossing or two.
 export function tidied(parts, wires) {
   const next = tidyParts(parts, wires);
   if (JSON.stringify(next) === JSON.stringify(parts)) return null;
+  const [was, will] = [stacked(parts), stacked(next)];
+  if (will !== was) return will < was ? next : null;
   const drawn = (list) => crossings(list, wires, wireRoutes(list, wires));
   return drawn(next) <= drawn(parts) ? next : null;
 }

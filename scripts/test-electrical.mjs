@@ -115,6 +115,14 @@ eq(tidied(check('our drawing, tidied', d), d.wires), null, 'a tidy diagram: noth
 ok(!!tidied(mixed.parts, mixed.wires), 'a scrambled one: something to offer');
 eq(tidied([], []), null, 'an empty one: nothing');
 {
+  // One motor dragged onto the hub (the tidied drawing crosses no fewer wires): still worth tidying.
+  const tidy = tidyParts(d.parts, d.wires);
+  const hub = tidy.find((p) => p.id === 'ch');
+  const messy = tidy.map((p) => (p.id === 'fl' ? { ...p, x: hub.x + 40, y: hub.y + 80 } : p));
+  const next = tidied(messy, d.wires);
+  ok(!!next && !overlaps(next.filter((p) => p.type !== 'text')).length, 'a part on top of a hub: tidying is offered, and takes it off');
+}
+{
   const both = [...d.wires, { id: 'q', from: ['fl', 'enc'], to: ['eh', 'e3'] }];
   const next = tidied(d.parts, both);
   ok(!next || drawn(next, both) <= drawn(d.parts, both), 'one motor on both hubs: no more crossings than before');
@@ -166,11 +174,12 @@ eq(tidied([], []), null, 'an empty one: nothing');
     if (!next) continue;
     count.offered++;
     if (JSON.stringify(strip(next)) !== JSON.stringify(strip(parts))) count.wiring++;
-    if (drawn(next, wires) > drawn(parts, wires)) count.more++;
+    const flat = (list) => overlaps(list.filter((p) => p.type !== 'text')).length;
+    if (flat(next) >= flat(parts) && drawn(next, wires) > drawn(parts, wires)) count.more++;
     if (tidied(next, wires)) count.again++;
     if (overlaps(next.filter((p) => p.type !== 'text')).length) count.over++;
   }
   ok(count.offered > many / 2, 'thousands of made-up diagrams: most can be tidied', count);
-  eq({ ...count, offered: 0 }, { offered: 0, more: 0, again: 0, wiring: 0, over: 0 }, 'never more crossings, nothing left to do after Keep, no part changed or covered');
+  eq({ ...count, offered: 0 }, { offered: 0, more: 0, again: 0, wiring: 0, over: 0 }, 'never more crossings unless it gets parts off each other, nothing left to do after Keep, no part changed or covered');
 }
 done();
