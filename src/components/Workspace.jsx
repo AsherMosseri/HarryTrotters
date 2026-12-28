@@ -117,6 +117,7 @@ import { ChannelRequestsDialog, RequestChannelDialog } from './ChannelRequests.j
 import { BottomNav, MoreSheet, Sheet } from './PhoneChrome.jsx';
 import ShiftsView, { ShiftButton } from './Shifts.jsx';
 import { CheckinGate, PollGate, answerOf } from './Checkin.jsx';
+import Toast from './Toast.jsx';
 import { answeredAll, openSlots } from '../../functions/shared/checkin.js';
 import { endFor, timesOver } from '../../functions/shared/autoshift.js';
 import { LabCheckLine, LocationAsk, locationPermission, readLocation } from './LabCheck.jsx';
@@ -5864,26 +5865,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     <HiddenCoin ask={askHiddenCoin} demo={store.mode === 'demo'} held={!!gate} />
                   </Overlay>
                 )}
-                {toast && (
-                  <Overlay>
-                    <div className="toast" role="alert" onClick={() => setToast(null)}>
-                      <span>{toast.text}</span>
-                      {toast.action && (
-                        <button
-                          className="toast-action"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toast.undone = true;
-                            toast.action.run();
-                            setToast(null);
-                          }}
-                        >
-                          {toast.action.label}
-                        </button>
-                      )}
-                    </div>
-                  </Overlay>
-                )}
+                {toast && <Toast toast={toast} onClose={() => setToast(null)} />}
                 {battleAsk && (
                   <BattleAsk
                     target={battleAsk}

@@ -2,6 +2,7 @@
 // tasks to pick up, a parts row's words, checklists, the check-in's New day).
 // Run: node scripts/test-daily-pages.mjs
 import { checks } from './assert.mjs';
+import { clearOf } from '../src/toast.js';
 import { bumpOpens, topPages } from '../src/pageOpens.js';
 import { partLine } from '../src/parts.js';
 import * as CL from '../functions/shared/checklists.js';
@@ -58,6 +59,18 @@ const { eq, ok, done } = checks();
   const items = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
   eq(CL.doneLast(items, new Set(['a', 'c'])).map((i) => i.id), ['b', 'd', 'a', 'c'], 'done ones go under the rest, each part in its order');
   eq(CL.doneLast(items, new Set()).map((i) => i.id), ['a', 'b', 'c', 'd'], 'nothing done: the list’s own order');
+}
+
+// ---------- the Undo message over a pop-up's bottom button ----------
+{
+  const at = { left: 40, right: 350, top: 770, bottom: 832 };
+  const btn = (top, bottom, left = 16, right = 374) => ({ left, right, top, bottom });
+  eq(clearOf(at, []), 0, 'no buttons: it stays at the bottom');
+  eq(clearOf(at, [btn(400, 440)]), 0, 'a button further up: it stays');
+  eq(clearOf(at, [btn(790, 828)]), 50, 'over the button at the bottom: 8 above it');
+  eq(clearOf(at, [btn(790, 828), btn(730, 775)]), 110, 'two rows of buttons: above both');
+  eq(clearOf(at, Array.from({ length: 12 }, (_, i) => btn(790 - i * 60, 828 - i * 60))) <= 170, true, 'a page of buttons: not chased to the top');
+  eq(clearOf(at, [btn(790, 828, 360, 380)]), 0, 'a button beside it doesn’t count');
 }
 
 done();
