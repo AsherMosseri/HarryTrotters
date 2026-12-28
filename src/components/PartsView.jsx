@@ -9,9 +9,11 @@ import { undoable } from '../undo.js';
 // The vendor list is shared with the Wishlist's Add to Parts (it guesses the vendor from the link).
 import { VENDORS } from '../../functions/shared/wishlist.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import { useV4 } from '../controls.js';
+import { money, partLine, partTotal } from '../parts.js';
+import './dialog4.css';
+import PartForm4 from './PartForm4.jsx';
 const statusById = Object.fromEntries(PART_STATUSES.map((s) => [s.id, s]));
-const money = (n) => (Number(n) || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-export const partTotal = (p) => (Number(p.qty) || 0) * (Number(p.unitCost) || 0);
 
 // A part's status from its row, with Undo (undo.js).
 export function setPartStatus(api, p, status) {
@@ -225,7 +227,8 @@ function PartDialog({ part, tasks, onClose, onSave, onDelete }) {
 // initialFilter: a status, or 'pending' (needed or ordered: not here yet), when Today's
 // "Before the event" card sends you here.
 // initialQuery: a part's name, when a wish's "In Parts" sends you here.
-export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, chatToggle, initialFilter = '', initialQuery = '' }) {
+export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, chatToggle, onOpenChat = null, chatName = 'parts', chatUnread = null, initialFilter = '', initialQuery = '' }) {
+  const four = useV4();
   const [filter, setFilter] = useState(initialFilter);
   const [q, setQ] = useState(initialQuery);
   const [editing, setEditing] = useState(null);
@@ -248,6 +251,123 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
       .filter((p) => !needle || `${p.name} ${p.vendor} ${p.partNumber} ${p.notes}`.toLowerCase().includes(needle))
       .sort((a, b) => rank[a.status] - rank[b.status] || (b.updatedAt || 0) - (a.updatedAt || 0));
   }, [parts, filter, q]);
+
+  // Add and Edit: the short form in 4.0 (PartForm4.jsx), the full one without.
+  const Form = four ? PartForm4 : PartDialog;
+  const form = editing && (
+    <Form
+      part={editing}
+      tasks={tasks}
+      onOpenTask={(id) => {
+        setEditing(null);
+        onOpenTask(id);
+      }}
+      onOpenWish={onOpenWish}
+      onClose={() => setEditing(null)}
+      onSave={async (data) => {
+        const p = editing;
+        setEditing(null);
+        await (p.id ? api.updatePart(p, data) : api.createPart(data));
+      }}
+      onDelete={
+        editing.id
+          ? async () => {
+              if (
+                !(await confirmDialog({
+                  title: `Delete “${editing.name}”?`,
+                  body: 'It comes off the parts list for everyone.',
+                  okLabel: 'Delete',
+                  danger: true,
+                }))
+              )
+                return;
+              const p = editing;
+              setEditing(null);
+              await api.deletePart(p);
+            }
+          : null
+      }
+    />
+  );
+  const empty = (
+    <div className="empty-card">
+      <h2>No parts yet</h2>
+      <p className="muted">
+        Track what the team needs to buy, what's been ordered, and what has arrived, with a running total of what you've spent. Link a
+        part to a task that's waiting on it.
+      </p>
+      <button className="btn primary" onClick={() => setEditing({})}>
+        <PlusIcon /> Add the first part
+      </button>
+    </div>
+  );
+
+  // 4.0: Add part, the filters in one row, and two lines for each part: its
+  // name and status, then who sells it and what it costs. Tap one for the
+  // rest. #parts is a button, not a chat under the list.
+  if (four)
+    return (
+      <main className="content parts parts4">
+        <div className="ms-header">
+          <div>
+            <PageTitle>Parts &amp; orders</PageTitle>
+            {parts.length > 0 && (
+              <p className="muted">
+                Spent <b className="money">{money(totals.ordered + totals.arrived)}</b> · Still to buy <b className="money">{money(totals.needed)}</b>
+              </p>
+            )}
+          </div>
+          <span className="spacer" />
+          {onOpenChat && (
+            <button type="button" className="btn pt4-chat" onClick={onOpenChat}>
+              Open #{chatName}
+              {chatUnread?.count > 0 && <span className={`chat-toggle-count${chatUnread.mentions ? ' strong' : ''}`}>{chatUnread.count}</span>}
+            </button>
+          )}
+          {parts.length > 0 && (
+            <button className="btn primary" onClick={() => setEditing({})}>
+              <PlusIcon /> Add part
+            </button>
+          )}
+        </div>
+        {parts.length ? (
+          <>
+            <input className="search pt4-search" type="search" placeholder="Search parts…" aria-label="Search parts" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="pt4-filters" role="group" aria-label="Show">
+              {[['', 'All', parts.length], ...PART_STATUSES.map((s) => [s.id, s.label, totals.counts[s.id] || 0])].map(([id, label, n]) => (
+                <button key={id || 'all'} type="button" className={`chip${filter === id ? ' on' : ''}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                  {label} <strong>{n}</strong>
+                </button>
+              ))}
+            </div>
+            {/* From Today's Before the event: needed and ordered together. */}
+            {filter === 'pending' && (
+              <p className="pt4-pending">
+                Parts that aren’t here yet.{' '}
+                <button type="button" className="link-btn" onClick={() => setFilter('')}>
+                  Show all
+                </button>
+              </p>
+            )}
+            <ul className="pt4-list">
+              {rows.map((p) => (
+                <li key={p.id} className={`pt4-row${p.status === 'arrived' ? ' is-arrived' : ''}`}>
+                  <button type="button" className="pt4-main" onClick={() => setEditing(p)}>
+                    <span className="pt4-name">{p.name}</span>
+                    <span className="pt4-line">{partLine(p)}</span>
+                  </button>
+                  <PartStatusSelect value={p.status} onChange={(status) => setPartStatus(api, p, status)} />
+                </li>
+              ))}
+            </ul>
+            {!rows.length && <p className="empty">No parts match.</p>}
+          </>
+        ) : (
+          empty
+        )}
+        {form}
+      </main>
+    );
 
   return (
     <main className="content parts">
@@ -363,48 +483,10 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
           {!rows.length && <p className="empty">No parts match.</p>}
         </div>
       ) : (
-        <div className="empty-card">
-          <h2>No parts yet</h2>
-          <p className="muted">
-            Track what the team needs to buy, what's been ordered, and what has arrived, with a running total of what you've spent. Link a
-            part to a task that's waiting on it.
-          </p>
-          <button className="btn primary" onClick={() => setEditing({})}>
-            <PlusIcon /> Add the first part
-          </button>
-        </div>
+        empty
       )}
 
-      {editing && (
-        <PartDialog
-          part={editing}
-          tasks={tasks}
-          onClose={() => setEditing(null)}
-          onSave={async (data) => {
-            const p = editing;
-            setEditing(null);
-            await (p.id ? api.updatePart(p, data) : api.createPart(data));
-          }}
-          onDelete={
-            editing.id
-              ? async () => {
-                  if (
-                    !(await confirmDialog({
-                      title: `Delete “${editing.name}”?`,
-                      body: 'It comes off the parts list for everyone.',
-                      okLabel: 'Delete',
-                      danger: true,
-                    }))
-                  )
-                    return;
-                  const p = editing;
-                  setEditing(null);
-                  await api.deletePart(p);
-                }
-              : null
-          }
-        />
-      )}
+      {form}
     </main>
   );
 }

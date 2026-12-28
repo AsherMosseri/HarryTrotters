@@ -1536,7 +1536,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // is ready (focus), or a message from search is shown (jump).
   const [chatArrive, setChatArrive] = useState({ focus: false, jump: null, n: 0 });
   const shownConv =
-    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? partsConv : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
+    view === 'chat' ? (chatListShown ? null : currentConv) : view === 'parts' ? (partsChatOpen && !four ? partsConv : null) : view === 'arcade' && arcadeOn && arcadeLounge ? arcadeConv : view === 'lablog' && labOn ? labConv : null;
   // 4.0's list: each conversation's newest message, while Chat is open.
   const [lastMsgs, setLastMsgs] = useState({});
   const lastKeys = four && view === 'chat' ? [...convs.channels, ...convs.dms, ...(actor.admin ? [...convs.teamDms, ...convs.teamPrivate] : [])].map((c) => c.key).join('|') : '';
@@ -4946,7 +4946,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     }}
                   />
                 ) : view === 'parts' ? (
-                  <div className={`parts-layout${partsConv && partsChatOpen ? '' : ' no-chat'}`}>
+                  <div className={`parts-layout${partsConv && partsChatOpen && !four ? '' : ' no-chat'}`}>
                     <PartsView
                       initialFilter={partsFilter}
                       initialQuery={partsQuery}
@@ -4955,6 +4955,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       tasks={tasks}
                       api={api}
                       onOpenTask={setOpenId}
+                      onOpenChat={partsConv ? () => openConv(partsConv.key) : null}
+                      chatName={partsConv?.name}
+                      chatUnread={partsConv ? unread[partsConv.key] : null}
                       chatToggle={
                         partsConv &&
                         !partsChatOpen && (
@@ -4969,7 +4972,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         )
                       }
                     />
-                    {partsConv && partsChatOpen && (
+                    {/* 4.0 has a button to #parts instead of the chat itself. */}
+                    {partsConv && partsChatOpen && !four && (
                       <ChatView
                         embedded
                         onCollapse={() => setPartsChatOpen(false)}

@@ -3,6 +3,7 @@
 // Run: node scripts/test-daily-pages.mjs
 import { checks } from './assert.mjs';
 import { bumpOpens, topPages } from '../src/pageOpens.js';
+import { partLine } from '../src/parts.js';
 import * as K from '../functions/shared/tasks.js';
 
 const { eq, ok, done } = checks();
@@ -39,6 +40,16 @@ const { eq, ok, done } = checks();
   eq(K.grabTasks(list, 'Me', 4).map((x) => x.id), ['free-soon', 'free-late', 'free', 'theirs-soon'], 'tasks nobody has first, soonest due first, then other people’s');
   eq(K.grabTasks(list, 'Me', 2).map((x) => x.id), ['free-soon', 'free-late'], 'only a few');
   eq(K.grabTasks([t('mine', { assignees: ['Me'] })], 'Me'), [], 'never your own');
+}
+
+// ---------- Parts: the second line of a row ----------
+{
+  eq(partLine({ vendor: 'Amazon', qty: 8, unitCost: 0.05 }), 'Amazon · 8 for $0.40', 'who sells it, how many, the total');
+  eq(partLine({ vendor: 'goBILDA', qty: 1, unitCost: 39.99 }), 'goBILDA · $39.99', 'one: just its price');
+  eq(partLine({ vendor: '', qty: 3, unitCost: 0 }), 'Qty 3', 'no store, no price yet');
+  eq(partLine({ vendor: '', qty: 1, unitCost: 0 }), 'No price yet', 'nothing known: says so');
+  eq(partLine({ vendor: 'REV', qty: 1000, unitCost: 1234.5 }), 'REV · 1,000 for $1,234,500.00', 'big numbers get commas');
+  eq(partLine({ vendor: 'REV' }), 'REV', 'an old part with no numbers');
 }
 
 done();
