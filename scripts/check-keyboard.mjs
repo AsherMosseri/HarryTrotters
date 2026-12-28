@@ -549,6 +549,88 @@ const PAGES = [
       check(m.app === FULL && !m.kb, `back, only the visible area reads short: no room kept for a keyboard ${at(m)}`);
     },
   },
+  // Switch apps while typing, and iOS brings the keyboard back by itself: no tap, no key.
+  ...[
+    ['kb-restored', {}, { layer: LEFT }, FULL],
+    ['kb-restored-vv', {}, { vv: LEFT }, FULL],
+    ['kb-restored-pad', { device: 'iPad Pro 11', viewport: { width: 820, height: 1180 } }, { layer: 780 }, 1180],
+    ['kb-restored-pad-vv', { device: 'iPad Pro 11', viewport: { width: 820, height: 1180 } }, { vv: 780 }, 1180],
+  ].map(([id, how, up, full]) => ({
+    id,
+    ...how,
+    view: 'chat',
+    run: async ({ page, look, sim, shot }) => {
+      const top = up.layer || up.vv;
+      const text = () => page.locator(composer).evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sim(up);
+      await sleep(600);
+      const was = await text();
+      await page.evaluate(() => window.__sim.hide());
+      await sim({}); // the keyboard goes away with the app, and iOS says so
+      await sleep(500);
+      await page.evaluate(() => window.__sim.show());
+      await sleep(100);
+      await sim(up);
+      for (const ms of [500, 2600]) {
+        await sleep(ms);
+        const m = await look();
+        const now = await text();
+        check(now <= top && Math.abs(now - was) <= 2 && !m.stuck, `the keyboard comes back with the app: the message box stays above it (box ends at ${now}, before ${was}, keyboard from ${top}) ${at(m)}`);
+      }
+      await shot('after');
+      await page.evaluate(() => document.activeElement.blur());
+      await sim({});
+      await sleep(900);
+      const m = await look();
+      check(m.app === full && !m.kb, `and once it's gone: full ${at(m)}`);
+    },
+  })),
+  {
+    id: 'pad-bar-shrinks', // the iPad shortcut bar, when the page itself ends at it
+    device: 'iPad Pro 11',
+    viewport: { width: 820, height: 1180 },
+    view: 'chat',
+    run: async ({ page, sim }) => {
+      const gap = (end) => page.locator(composer).evaluate((el, h) => Math.round(h - el.getBoundingClientRect().bottom), end);
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sleep(300);
+      const was = await gap(1180);
+      await sim({ layer: 1110 });
+      await sleep(900);
+      const now = await gap(1110);
+      check(Math.abs(now - was) <= 2, `iPad, the page shortened for the shortcut bar: no second gap for it under the message box (${now}, before ${was})`);
+      await sim({ vv: 1110 });
+      await sleep(900);
+      const over = await gap(1110);
+      check(over >= 0 && over <= was + 2, `iPad, the bar over the page: the message box sits on it (${over})`);
+    },
+  },
+  {
+    id: 'always-a-bit-short', // the page is always a status bar shorter than 100lvh
+    start: { layer: 797, lvh: 844, svh: 797 },
+    view: 'chat',
+    run: async ({ page, look, sim }) => {
+      const room = () => page.evaluate(() => document.documentElement.style.getPropertyValue('--kb-bar'));
+      const seen = [];
+      await openChat(page);
+      await page.locator(composer).tap();
+      await sleep(150);
+      seen.push(await room());
+      await sim({ layer: 461, lvh: 844, svh: 797 });
+      await sleep(700);
+      check((await look()).kb, 'a page a status bar short: the keyboard counts as up');
+      await page.evaluate(() => document.activeElement.blur());
+      await sim({ layer: 797, lvh: 844, svh: 797 });
+      for (const ms of [100, 500, 900]) {
+        await sleep(ms);
+        seen.push(await room());
+      }
+      check(!seen.some(Boolean), `and no room is kept for a bar that isn't there (${seen.join(', ') || 'none'})`);
+    },
+  },
   {
     id: 'vv-only',
     run: async ({ look, away }) => {

@@ -32,7 +32,7 @@
 // (fitPage below). When the keyboard counts as up, and what to do about a short
 // page, are rules of their own, in screenFit.js.
 
-import { GRACE, fullHeight, keyboardState, shortPage, STRETCH_AFTER } from './screenFit.js';
+import { BAR_MAX, BAR_MIN, GRACE, fullHeight, keyboardState, shortPage, STRETCH_AFTER } from './screenFit.js';
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
 const NOT_TEXT = /^(button|checkbox|radio|range|color|file|submit|reset|image)$/;
@@ -91,6 +91,7 @@ export function installKeyboardFit() {
   let typedAt = -Infinity; // when a box last had focus
   let wokeAt = Date.now(); // when the app was opened, or last came back
   let touchedAt = 0; // the last tap or key
+  let leastCovered = Infinity; // since then: how little of the page was covered
   let lastInner = window.innerHeight;
   let resizedAt = 0; // when the page's own height last changed
   let fastUntil = 0;
@@ -275,7 +276,9 @@ export function installKeyboardFit() {
   // nobody is left with room kept for a keyboard that isn't there.
   const back = () => {
     if (document.visibilityState === 'hidden') return;
+    update(); // what iOS changed while we were away, by the old rules: a keyboard it still reports counts
     wokeAt = Date.now();
+    leastCovered = Infinity;
     const el = focused();
     if (kind && typingIn(el) && (open || short.act !== 'ok')) el.blur();
     typedAt = -Infinity;
@@ -286,11 +289,6 @@ export function installKeyboardFit() {
 
   function update() {
     const now = Date.now();
-    // A box that has focus with no tap or key since the app opened (it was focused for you)
-    // brings no keyboard on iPhone or iPad.
-    const typing = typingIn(focused()) && (!kind || touchedAt >= wokeAt);
-    if (typing) typedAt = now;
-
     const m = measure();
     const page = pageHeight();
     const full = Math.max(page, m ? m.full : 0);
@@ -298,6 +296,12 @@ export function installKeyboardFit() {
     // How much the keyboard (or the iPad shortcut bar) covers. Pinch-zoom also
     // shrinks the visual viewport (in page pixels), so measure what you see.
     const covered = Math.max(0, full - vv.height * scale);
+    leastCovered = Math.min(leastCovered, covered);
+    // A box that has focus with no tap or key since the app opened (it was focused for you)
+    // brings no keyboard on iPhone or iPad. Unless one comes up now: iOS can bring back the
+    // keyboard you left. A reading that's only stale is short from the start.
+    const typing = typingIn(focused()) && (!kind || touchedAt >= wokeAt || covered - leastCovered > BAR_MAX);
+    if (typing) typedAt = now;
     const wasOpen = open;
     const wasBar = bar;
     if (window.innerHeight !== lastInner) {
@@ -305,6 +309,10 @@ export function installKeyboardFit() {
       resizedAt = now;
     }
     ({ open, bar } = keyboardState({ full, visible: vv.height * scale, typing, sinceTyped: now - typedAt, wasOpen, settling: now - resizedAt < SETTLE }));
+    // The bar covers the page as it is now. Where iOS made the page itself shorter (for the
+    // bar, or always by a status bar's worth), nothing is covered and no room is needed.
+    const over = Math.max(0, (m ? m.height : page) - vv.height * scale);
+    if (over <= BAR_MIN) bar = false;
     // Stretched over a page that stayed short: that keyboard is gone.
     if (!typing && stretched) open = false;
 
@@ -316,13 +324,13 @@ export function installKeyboardFit() {
     } else if (bar) {
       setVar('--vvh', 'h', '');
       setVar('--vvt', 't', '');
-      setVar('--vvb', 'b', `${Math.max(0, Math.round(covered - top))}px`);
+      setVar('--vvb', 'b', `${Math.max(0, Math.round(over - top))}px`);
     } else {
       setVar('--vvh', 'h', '');
       setVar('--vvt', 't', '');
       setVar('--vvb', 'b', '');
     }
-    setVar('--kb-bar', 'bar', bar ? `${Math.round(covered)}px` : '');
+    setVar('--kb-bar', 'bar', bar ? `${Math.round(over)}px` : '');
     // Very little room left (a phone on its side, or a tall keyboard with the form bar): the CSS folds away more.
     const tight = open && vv.height * scale < SHORT;
     if (tight !== root.classList.contains('kb-short')) root.classList.toggle('kb-short', tight);
