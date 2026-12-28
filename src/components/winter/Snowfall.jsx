@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { scrollingNow } from '../../decoMotion.js';
 
 // Falling snow (4.0 winter, src/winter.js), kept cheap: one small canvas,
 // round dots drawn in two passes per frame, at most `count` flakes, the
@@ -54,6 +55,12 @@ export default function Snowfall({ className = '', density = 0.6, count = 60, to
     const frame = (t) => {
       raf = 0;
       if (!visible || document.hidden) return;
+      // Hold still while the page scrolls (the phone has enough to draw).
+      if (scrollingNow()) {
+        last = 0;
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0.016;
       last = t;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -61,8 +61,11 @@ eq(cards.map((c) => c.day), ['2026-12-15', '2026-12-12', '2026-12-01'], 'one car
 eq(cards[0].logs.length, 2, 'both logs of a day on its card');
 
 // ---------- paging ----------
-eq(L.nextWindow('2026-12-01'), { from: '2026-11-03', to: '2026-12-01' }, 'the next page is 28 days before the oldest');
-eq(L.nextWindow('2026-11-10'), { from: '2026-10-28', to: '2026-11-10' }, 'never before the lab log started');
+eq(L.nextWindow('2026-12-01'), { from: '2026-11-17', to: '2026-12-01' }, 'the next page is two weeks before the oldest');
+eq(L.nextWindow('2026-12-20', { back: '2026-11-05' }), { from: '2026-11-05', to: '2026-12-20' }, 'back to a day further away in one go');
+eq(L.nextWindow('2026-12-20', { back: '2026-12-15' }), { from: '2026-12-06', to: '2026-12-20' }, 'a closer day still loads a whole page');
+eq(L.nextWindow('2026-12-20', { back: '2026-01-01' }), { from: '2026-10-28', to: '2026-12-20' }, 'and never before the start');
+eq(L.nextWindow('2026-11-08'), { from: '2026-10-28', to: '2026-11-08' }, 'never before the lab log started');
 eq(L.nextWindow('2026-10-28'), null, 'nothing before the start');
 eq(L.nextWindow('nope'), null, 'not a day');
 eq(L.nextWindow('2026-12-01', { days: 7 }), { from: '2026-11-24', to: '2026-12-01' }, 'page size');
@@ -74,7 +77,7 @@ for (let w = L.nextWindow(oldest); w; w = L.nextWindow(oldest)) {
   oldest = w.from;
   pages++;
 }
-eq([oldest, pages], ['2026-10-28', 2], 'paging from Dec 16 back to Oct 28 takes 2 pages, then stops');
+eq([oldest, pages], ['2026-10-28', 4], 'paging from Dec 16 back to Oct 28 takes 4 pages, then stops');
 const merged = L.mergeLogs([{ id: 'a', v: 1 }, { id: 'b', v: 1 }], [{ id: 'a', v: 2 }]);
 eq(merged.find((l) => l.id === 'a').v, 2, 'mergeLogs: the later list wins (live over an older page)');
 eq(merged.length, 2, 'mergeLogs: no duplicates');
@@ -197,6 +200,36 @@ const wkLogs = [
 ];
 eq(L.weekChoices(now, { count: 3 }), ['2026-12-14', '2026-12-07', '2026-11-30'], 'week picker: Mondays, this week first');
 eq(L.weekChoices(at('2026-11-03', 12)).at(-1), '2026-10-26', 'never before the lab log’s first week');
+// The arrows and the calendar in the week picker, and the week it opens on.
+{
+  const weeks = ['2027-01-04', '2026-12-14', '2026-12-07', '2026-11-30']; // two break weeks aren't listed
+  eq(L.weekToOpen(weeks, wkLogs), '2026-12-14', 'no logs this week: opens on the latest week that has some');
+  eq(L.weekToOpen(weeks, [...wkLogs, log('Emma Novak', '2027-01-05')]), '2027-01-04', 'logs this week: opens on this week');
+  eq(L.weekToOpen(weeks, []), '2027-01-04', 'no logs at all: this week');
+  eq(L.weekToOpen(weeks, [log('Emma Novak', '2026-11-04')]), '2027-01-04', 'logs only in weeks that aren’t listed: this week');
+  eq(L.weekToOpen([], wkLogs), '', 'no weeks: nothing');
+  eq(L.weekStep(weeks, '2027-01-04', -1), '2026-12-14', 'back one skips the break weeks');
+  eq(L.weekStep(weeks, '2026-12-14', 1), '2027-01-04', 'forward one skips them too');
+  eq(L.weekStep(weeks, '2027-01-04', 1), '', 'nothing after this week');
+  eq(L.weekStep(weeks, '2026-11-30', -1), '', 'nothing before the first week');
+  eq(L.weekStep(weeks, '2026-12-28', -1), '2026-12-14', 'from a week that isn’t listed, back');
+  eq(L.weekStep(weeks, '2026-12-28', 1), '2027-01-04', 'and forward');
+  eq(L.weekOfDay(weeks, '2026-12-09'), '2026-12-07', 'a day from the calendar: its week');
+  eq(L.weekOfDay(weeks, '2026-12-20'), '2026-12-14', 'a Sunday belongs to the week before it');
+  eq(L.weekOfDay(weeks, '2026-12-30'), '2026-12-14', 'a day in a break: the last week before it');
+  eq(L.weekOfDay(weeks, '2027-03-01'), '2027-01-04', 'a day after today: this week');
+  eq(L.weekOfDay(weeks, '2026-09-01'), '2026-11-30', 'a day before the lab log: its first week');
+  eq(L.weekOfDay(weeks, 'nope'), '', 'not a day');
+}
+// Day cards are drawn a week at a time; every card is reached in the end.
+{
+  const cards = L.dayCards([log('A B', '2026-12-16'), log('A B', '2026-12-14'), log('A B', '2026-12-04'), log('A B', '2026-12-01'), log('A B', '2026-11-10')]);
+  eq(L.cardsInWeeks(cards, 1), 2, 'the newest week with logs first');
+  eq(L.cardsInWeeks(cards, 2), 4, 'then the next one that has logs (empty weeks don’t count)');
+  eq(L.cardsInWeeks(cards, 3), 5, 'then the rest');
+  eq(L.cardsInWeeks(cards, 9), 5, 'never more than there are');
+  eq(L.cardsInWeeks([], 1), 0, 'none');
+}
 const wk = L.weekSummary({ logs: wkLogs, shifts: wkShifts, mon: '2026-12-14', now });
 eq(wk.sun, '2026-12-20', 'Monday to Sunday');
 eq(wk.hours, 6, 'total hours that week');
