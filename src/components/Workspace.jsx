@@ -847,7 +847,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // that they may have seen already is shown).
   const [newHere, setNewHere] = useLocalStorage(useMemo(() => myKey('new-here'), [myKey]), null);
   const joinedAt = useMemo(() => joinedByName(people, [], rename).get(actor.name) || null, [people, rename, actor.name]);
-  const { who, all: allSeen, loaded: accountIn } = useSeen({
+  const { who, all: allSeen, loaded: accountIn, saveNow } = useSeen({
     store,
     person: actor.name,
     preview: !!actor.preview,
@@ -857,6 +857,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     newHere,
     setNewHere,
   });
+  // Switch user: what's waiting to be saved goes first (on a bad connection it
+  // doesn't hold them up; it's still on this device).
+  const switchUser = async () => {
+    await Promise.race([saveNow(), new Promise((r) => setTimeout(r, 2000))]);
+    return store.leave();
+  };
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -4509,7 +4515,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               title: 'Switch user?',
               body: 'You’ll sign in again with a name and password.',
               okLabel: 'Switch user',
-            })) && store.leave()
+            })) && switchUser()
           }
         >
           Switch user
@@ -4581,7 +4587,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             title: 'Switch user?',
             body: 'You’ll sign in again with a name and password.',
             okLabel: 'Switch user',
-          })) && store.leave()
+          })) && switchUser()
         }
       >
         Switch user

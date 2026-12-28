@@ -3,10 +3,15 @@ import { HEARD_NOTHING, accountKind, deviceSeen, heard, mergeSeen, seenPatch, us
 
 // What someone has seen, on the account and on this device together (seen.js
 // has the rules). Anything the account is missing is saved a little later, in
-// one write (going through the first open is one write, not one per card), or
-// as soon as the app is put away. If that write never makes it, the next open
-// on this device finds the account still missing it and saves it then.
+// one write, or as soon as the app is put away or someone switches user. If
+// that write never makes it, the next open on this device finds the account
+// still missing it and saves it then.
+// The very first save and a look someone picked don't wait as long: a phone
+// closed for good after a few seconds would lose them (moving to the new web
+// address depends on that first save). Each change starts the wait again, so
+// dragging a slider is still one write; whatever else is waiting goes along.
 const SAVE_AFTER = 8000;
+const SAVE_SOON = 1500;
 
 // device: deviceSeen's parts, as they are now. peopleIn, joined: the team list
 // is in, and when this person first joined. newHere, setNewHere: this
@@ -41,23 +46,30 @@ export function useSeen({ store, person, preview = false, device, peopleIn, join
 
   const patch = account.loaded && account.exists && !preview ? seenPatch(all, account.seen) : null;
   const waiting = useRef(null);
-  waiting.current = patch;
+  // After the cleanups below, so what's saved on the way out is the old person's.
+  useEffect(() => {
+    waiting.current = patch;
+  });
   const failed = useRef(false);
   const save = useCallback(() => {
     const p = waiting.current;
-    if (!p || failed.current) return;
+    if (!p || failed.current) return Promise.resolve();
     waiting.current = null;
-    Promise.resolve(store.saveSeen(person, p)).catch((e) => {
+    return Promise.resolve(store.saveSeen(person, p)).catch((e) => {
       failed.current = true; // refused: not over and over
       console.warn('seen', e);
     });
   }, [store, person]);
   const patchText = patch ? JSON.stringify(patch) : '';
+  const soon = !!patch && (!!patch.look || !Object.keys(account.seen || {}).length);
   useEffect(() => {
     if (!patchText) return undefined;
-    const t = setTimeout(save, SAVE_AFTER);
+    const t = setTimeout(save, soon ? SAVE_SOON : SAVE_AFTER);
     return () => clearTimeout(t);
-  }, [patchText, save]);
+  }, [patchText, soon, save]);
+  // Someone else's turn (or the owner's preview): what's waiting is saved
+  // first, under the name it belongs to.
+  useEffect(() => () => void save(), [save]);
   useEffect(() => {
     const away = () => document.visibilityState === 'hidden' && save();
     document.addEventListener('visibilitychange', away);
@@ -68,5 +80,6 @@ export function useSeen({ store, person, preview = false, device, peopleIn, join
     };
   }, [save]);
 
-  return { who, loaded: account.loaded, all };
+  // saveNow: before signing out, while it's still allowed.
+  return { who, loaded: account.loaded, all, saveNow: save };
 }

@@ -1155,6 +1155,7 @@ export const firebaseStore = {
   // Only once the record is there (the app marks chats read on the first
   // open): the rules want it whole, and an empty map here would clear it.
   saveSeen(owner, seen) {
+    if (!auth.currentUser) return Promise.resolve(); // signed out already: it would be refused
     return quietSetDoc(doc(db, 'chatReads', personId(owner)), { owner, seen }, { merge: true });
   },
   subscribeNotes(owner, cb, onError) {
