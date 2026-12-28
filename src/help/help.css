@@ -39,6 +39,9 @@ details[open] > summary > .help-chev { transform: rotate(90deg); }
 .help-foot { display: flex; flex-direction: column; margin-top: 6px; border-top: 1px solid var(--border); }
 .help-foot-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .help-foot-row:hover { background: var(--surface-2); }
+.help-address > .grow { display: flex; flex-direction: column; min-width: 0; }
+.help-address > .grow > .small { overflow-wrap: anywhere; }
+.help-address > :not(.grow) { flex: none; }
 .help-foot .update-check { padding: 6px 4px; }
 @media (max-width: 560px) {
   /* The picture above the words, both the full width. */

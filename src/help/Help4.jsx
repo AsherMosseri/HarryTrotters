@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { REQUESTS_TO } from '../config.js';
 import { useControls } from '../controls.js';
 import { CloseIcon, Overlay } from '../components/common.jsx';
@@ -13,6 +13,57 @@ import './help.css';
 // 4.0's Help: a search bar, then short topics (topics.js) folded by subject.
 // Each opens with a tap to a small picture and a line or two. Members without
 // 4.0 have the older Help (components/Help.jsx).
+
+// The address this app was opened from, in Help's bottom rows: a phone can have
+// more than one icon for the app, from more than one address, and they look the
+// same once open. Only the site itself, not what you had open. Tap to copy.
+const ADDRESS = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname.replace(/index\.html$/, '')}`;
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Some Home Screen apps and older browsers: the old way, from a box off screen.
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.readOnly = true;
+    box.style.cssText = 'position:fixed;top:0;left:-9999px';
+    document.body.append(box);
+    box.select();
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      box.remove();
+    }
+  }
+}
+function AddressRow() {
+  const [said, setSaid] = useState('');
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className="help-foot-row help-address"
+      onClick={async () => {
+        setSaid((await copy(ADDRESS)) ? 'Copied' : 'Couldn’t copy');
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setSaid(''), 2000);
+      }}
+    >
+      <span className="grow">
+        <span>You’re on</span>
+        <span className="muted small">{ADDRESS.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+      </span>
+      <span className="muted small" aria-live="polite">
+        {said || 'Tap to copy'}
+      </span>
+      <Icon name={said === 'Copied' ? 'check' : 'copy'} size={18} className="help-chev" />
+    </button>
+  );
+}
 
 const Chip = ({ item }) => {
   const [icon, label] = Array.isArray(item) ? item : ['', item];
@@ -177,6 +228,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
                   <span className="muted small">{version}</span>
                   <Icon name="chevron" size={18} className="help-chev" />
                 </button>
+                <AddressRow />
                 {update}
               </div>
             </>
