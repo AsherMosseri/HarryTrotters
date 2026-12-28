@@ -33,7 +33,7 @@ async function together(id, first, second) {
   await slow(second);
   await row(second, id).locator('.tk-take').waitFor();
   await row(first, id).locator('.tk-take').click();
-  await sleep(100);
+  while (!(await on(id)).length) await sleep(10);
   await row(second, id).locator('.tk-take').click();
   await sleep(700);
   await second.locator('.toast').first().waitFor({ timeout: 9000 }).catch(() => {});
@@ -73,6 +73,23 @@ try {
     await p.context().unroute(/documents:commit/);
     await db.doc(`tasks/${id}`).delete();
   }
+
+  // The connection drops just as it saves, and comes right back: it looks again
+  // instead of adding them beside whoever got there.
+  await free('drop');
+  await sam.go('board');
+  await row(sam, 'drop').locator('.tk-take').waitFor();
+  let dropped = 0;
+  await sam.context().route(/documents:commit/, async (r) => {
+    if (!dropped++) await db.doc('tasks/drop').update({ assignees: ['Lee Moss'] });
+    await r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 503, status: 'UNAVAILABLE', message: 'gone' } }) });
+  });
+  await row(sam, 'drop').locator('.tk-take').click();
+  await sam.locator('.toast').first().waitFor({ timeout: 15000 }).catch(() => {});
+  await sleep(1500);
+  eq([dropped > 0, await on('drop'), await toasts(sam)], [true, ['Lee Moss'], ['Someone just took this one.']], 'the connection dropped while saving: told the same, and not added beside them');
+  await sam.context().unroute(/documents:commit/);
+  await db.doc('tasks/drop').delete();
 
   // With no internet it waits, and adds them when it's back.
   await free('three');

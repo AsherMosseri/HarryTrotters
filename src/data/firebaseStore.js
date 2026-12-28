@@ -603,15 +603,13 @@ export const firebaseStore = {
           return true;
         });
       } catch (e) {
-        // Someone's save landed between this one's look and its save. The rules
-        // don't let a member take them off, so they refuse this one, and a
-        // refusal isn't tried again: look once more to say what happened.
-        if (e?.code === 'permission-denied') {
-          const now = (await getDocFromServer(ref).catch(() => null))?.data();
-          if (now?.assignees?.length && !now.assignees.includes(actor.name)) return false;
-          throw e;
-        }
-        // The connection went: save it the offline way below.
+        // Look once more to say what happened. Someone's save can land between
+        // this one's look and its save: the rules don't let a member take them
+        // off, so they refuse this one, and a refusal isn't tried again. Or the
+        // connection dropped for a moment, with this one saved or not.
+        const now = (await getDocFromServer(ref).catch(() => null))?.data();
+        if (now?.assignees?.length) return now.assignees.includes(actor.name);
+        // The connection went: save it the offline way below. A refusal is a refusal.
         if (!['unavailable', 'deadline-exceeded', 'failed-precondition', 'aborted'].includes(e?.code)) throw e;
       }
     }
