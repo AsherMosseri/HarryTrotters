@@ -43,7 +43,7 @@ eq(real.groups.map((g) => g.id), ['3.x', '2.x', '1.x'], 'then 3.x, 2.x and 1.x')
 eq(1 + real.rest.length + real.groups.reduce((n, g) => n + g.versions.length, 0), CHANGELOG.length, 'nothing is lost');
 eq(JSON.stringify(logLayout(visibleLog(CHANGELOG, false))).includes('"4.0.0"'), false, 'before launch: no 4.0 anywhere');
 const src = readFileSync(new URL('../src/components/VersionLog.jsx', import.meta.url), 'utf8');
-eq(/Expand all|Collapse all/.test(src), false, 'no Expand all');
+eq(/\{!grouped && \(\s*<button[^{]*onClick=\{[^\n]*\n\s*\{all \? 'Collapse all' : 'Expand all'\}/.test(src), true, 'Expand all only before 4.0, as it was');
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);

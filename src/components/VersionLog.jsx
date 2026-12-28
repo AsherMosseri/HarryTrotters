@@ -63,7 +63,7 @@ function VersionBlock({ v, open, onToggle, current, currentLabel, onTour }) {
           </span>
         </span>
         {current && <span className="version-current">{currentLabel}</span>}
-        <Icon name="chevron" size={20} className="version-chevron" />
+        {getHas4() ? <Icon name="chevron" size={20} className="version-chevron" /> : <span className="version-mark">{open ? '▾' : '▸'}</span>}
       </button>
       {open && <VersionBody v={v} onTour={onTour} />}
     </section>
@@ -146,7 +146,7 @@ function VersionGroup({ group, open, onToggle, children }) {
 // Every version, newest first. `log` can be a newer one (from version.json).
 // onTour(version): replay a version's tour (left out where there's no app to
 // tour). With 4.0: the big version on top and the older ones in folded groups
-// (src/versionGroups.js). Without it: one list, the newest open.
+// (src/versionGroups.js). Without it: one list, the newest open, as it was.
 export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), current, currentLabel = 'Current', onClose, onTour }) {
   useEscape(onClose);
   const grouped = getHas4() === true;
@@ -156,13 +156,19 @@ export function VersionLogDialog({ log = visibleLog(CHANGELOG, getHas4()), curre
     <VersionBlock key={v.version} v={v} open={open.has(v.version)} onToggle={() => toggle(v.version)} current={v.version === current} currentLabel={currentLabel} onTour={onTour} />
   );
   const { top, rest, groups } = logLayout(log);
+  const all = open.size === log.length;
   return (
     <Overlay>
       <div className="panel-backdrop center version-backdrop" onClick={onClose}>
-        <div className="dialog version-log" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="vlog-title">
+        <div className={`dialog version-log${grouped ? ' grouped' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="vlog-title">
           <div className="panel-head">
             <h2 id="vlog-title">Version log</h2>
             <span className="spacer" />
+            {!grouped && (
+              <button className="link-btn small" onClick={() => setOpen(new Set(all ? [] : log.map((v) => v.version)))}>
+                {all ? 'Collapse all' : 'Expand all'}
+              </button>
+            )}
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>

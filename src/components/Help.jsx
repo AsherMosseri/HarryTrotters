@@ -563,6 +563,7 @@ function Help3({ isManager, showRobot, newest, onClose, onVersionLog, onRequests
             </span>
             <span className="link-btn">Version log →</span>
           </button>
+          <UpdateCheck />
           {controls.isOn('requests') && (
             <button className="version-chip idea-chip" onClick={onRequests}>
               <span>
@@ -590,7 +591,7 @@ function Help3({ isManager, showRobot, newest, onClose, onVersionLog, onRequests
               </details>
             ))}
             {isManager && (
-              <details>
+              <details open>
                 <summary>Team management only</summary>
                 <ul>
                   {MANAGER_TIPS.filter((t) => helpShows(t, controls)).map((t) => (
@@ -600,7 +601,6 @@ function Help3({ isManager, showRobot, newest, onClose, onVersionLog, onRequests
               </details>
             )}
           </div>
-          <UpdateCheck />
         </div>
       </div>
     </Overlay>

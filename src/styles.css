@@ -1715,8 +1715,10 @@ h3.md-h { font-size: 16.5px; }
 .version.open { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .version-head { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; color: var(--text); }
 .version-head:hover { background: var(--surface-2); }
-.version-num { flex: none; min-width: 68px; text-align: center; font-weight: 800; font-size: 13px; padding: 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.version-num { flex: none; min-width: 52px; text-align: center; font-weight: 800; font-size: 13px; padding: 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .version-current { font-size: 13px; font-weight: 700; color: var(--st-done); }
+.version-log.grouped .version-num { min-width: 68px; }
+.version-mark { color: var(--muted); }
 .version-chevron { flex: none; color: var(--muted); transition: transform 0.15s; }
 .version-head[aria-expanded='true'] .version-chevron { transform: rotate(90deg); }
 /* The big version on top: its biggest changes, then the rest behind See all. */

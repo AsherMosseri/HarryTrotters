@@ -113,7 +113,8 @@ eq(['zz', 'pfp'].map(enoughTyped), [true, true], 'two letters are a search');
 const win = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8');
 ok(/type="search"/.test(win), 'a search bar');
 ok(/No help for/.test(win), 'and it says so when nothing matches');
-ok(!/<details open>/.test(win), 'Team management starts folded');
+ok(!/<details open>/.test(readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8')), 'Team management starts folded');
+ok(win.indexOf('<UpdateCheck />') < win.indexOf('<b>Request a feature</b>'), 'before 4.0: Check for updates is where it was');
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
