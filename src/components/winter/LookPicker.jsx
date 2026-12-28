@@ -12,8 +12,11 @@ import Snowfall from './Snowfall.jsx';
 // has when). Three steps, each applied live behind it as you tap: the look
 // (in the season Winter and the holiday looks first, then the color themes;
 // yours marked Current), how much decoration (skipped for a color theme), and
-// Light / Dark / Auto. "Keep my current look" on every step puts everything
-// back as it was. One pop-up at a time (gateQueue.js 'look').
+// Light / Dark / Auto. "Keep my current look" puts everything back as it was;
+// it's there only once you've picked something else. While what you have now is
+// selected (Winter, on by default in the season), the main button keeps it and
+// "More choices" goes on, so no two buttons do the same thing. One pop-up at a
+// time (gateQueue.js 'look').
 //
 // current: { look, palette, level, theme } as it was when the picker opened.
 // apply({ look, palette, level, theme }): show that now. onDone / onKeep.
@@ -114,6 +117,9 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
     box.current?.querySelector('h1')?.focus({ preventScroll: true });
   }, [at]);
   const currentId = current.look || `palette:${current.palette}`;
+  // Is what's showing the look they came in with?
+  const same = sel === currentId && (!isLook || level === (current.level || 'medium')) && mode === (current.theme || 'system');
+  const keepNow = same && step === 0;
   const tile = (id, label, sub, preview) => (
     <button key={id} type="button" role="radio" aria-checked={sel === id} className={`lp-tile${sel === id ? ' on' : ''}`} onClick={() => setSel(id)}>
       {preview}
@@ -131,6 +137,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
   // The color themes: the presets, and a custom or profile theme if that's yours.
   const palettes = PALETTES.map((p) => ({ id: `palette:${p.id}`, label: p.label, t: p }));
   if (current.palette && !PALETTES.some((p) => p.id === current.palette) && extra) palettes.push({ id: `palette:${current.palette}`, label: extra.label, t: extra.t });
+  const currentLabel = LOOKS.find((l) => l.id === current.look)?.label || palettes.find((p) => p.id === currentId)?.label || 'this look';
   const titles = {
     look: season ? 'Pick your look for winter' : 'Pick your look',
     level: 'How much decoration?',
@@ -146,13 +153,17 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
       <div className="lp-gate" role="dialog" aria-modal="true" aria-labelledby="lp-title">
         <div className="lp-card-wrap" ref={box}>
           <div className={`lp-top${flow ? ' fo-top' : ''}`}>
-            {/* 4.0's first-open flow: where this is in it ("Step 2 of 5"). */}
-            <FlowStep step={flow} />
-            <span className="lp-steps" aria-label={`${flow ? 'Part' : 'Step'} ${step + 1} of ${steps.length}`}>
-              {steps.map((s, i) => (
-                <i key={s} className={i === step ? 'on' : i < step ? 'done' : ''} />
-              ))}
-            </span>
+            {/* One set of dots: where this is in 4.0's first-open flow ("Step
+                2 of 5"), or, opened by itself, the picker's own steps. */}
+            {flow ? (
+              <FlowStep step={flow} />
+            ) : (
+              <span className="lp-steps" aria-label={`Step ${step + 1} of ${steps.length}`}>
+                {steps.map((s, i) => (
+                  <i key={s} className={i === step ? 'on' : i < step ? 'done' : ''} />
+                ))}
+              </span>
+            )}
           </div>
           <h1 id="lp-title" tabIndex={-1}>
             {titles[at]}
@@ -204,17 +215,25 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
           )}
         </div>
         <div className="lp-foot">
-          <button type="button" className="btn lp-keep" onClick={onKeep}>
-            Keep my current look
-          </button>
+          {keepNow ? (
+            <button type="button" className="btn lp-keep" onClick={() => setStep(1)}>
+              More choices
+            </button>
+          ) : (
+            !same && (
+              <button type="button" className="btn lp-keep" onClick={onKeep}>
+                Keep my current look
+              </button>
+            )
+          )}
           <span className="lp-foot-main">
             {step > 0 && (
               <button type="button" className="btn lp-back" onClick={() => setStep(step - 1)} aria-label="Back">
                 <Icon name="left" size={18} />
               </button>
             )}
-            <button type="button" className="btn primary lp-next" onClick={() => (last ? onDone() : setStep(step + 1))}>
-              {last ? 'Done' : 'Next'}
+            <button type="button" className="btn primary lp-next" onClick={() => (keepNow || last ? onDone() : setStep(step + 1))}>
+              {keepNow ? `Keep ${currentLabel}` : last ? 'Done' : 'Next'}
             </button>
           </span>
         </div>
