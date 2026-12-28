@@ -7040,14 +7040,18 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
    right edge (Competition mode ran off it; the band has no right padding). */
 @media (max-width: 760px) {
   .content.today .pit-actions, .content.today .pit-labcheck { margin-right: 18px; }
-  /* The team's week too: three equal columns, and the words wrap in theirs
-     ("Tasks done" was cut off at the band's edge). */
-  .content.today .pit-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; max-width: none; margin-right: 18px; }
+  /* The team's week too: the first is as wide as its pill ("+1.4 h vs last
+     week"), on one line; the other two share the rest, and their words wrap
+     in it ("Tasks done" was cut off at the band's edge). */
+  .content.today .pit-stats { display: grid; grid-template-columns: max-content repeat(2, minmax(0, 1fr)); align-self: stretch; max-width: none; margin-right: 18px; }
   .content.today .pit-stats .ps-item { min-width: 0; padding: 0 0 0 12px; }
   .content.today .pit-stats .ps-item + .ps-item { margin-left: 8px; }
   .content.today .pit-stats .ps-item:first-child { padding-left: 0; }
   .content.today .pit-stats .ps-label { letter-spacing: 0.04em; line-height: 1.3; min-height: 2.6em; }
-  .content.today .pit-stats :is(.ss-up, .ss-down) { white-space: normal; border-radius: 10px; padding: 3px 8px; line-height: 1.3; }
+}
+/* The narrowest phones: just "+1.4 h" (the rest is still read out). */
+@media (max-width: 374px) {
+  .content.today .pit-stats .ps-vs { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* ---------- 4.0's one-glance Today (TodayV4.jsx) ----------

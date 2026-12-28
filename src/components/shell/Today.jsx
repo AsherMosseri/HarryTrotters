@@ -526,7 +526,12 @@ function UsualToday({
                   {weekHours ? <b className="mono nowrap">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
                   {hourDiff !== 0 && (
                     <span className={hourDiff > 0 ? 'ss-up' : 'ss-down'}>
-                      <span className="mono">{Math.abs(hourDiff)}&nbsp;h</span> {hourDiff > 0 ? 'more' : 'less'} than same time last week
+                      {/* One line, even on the narrowest phones (there the words are only read out). */}
+                      <span className="mono">
+                        {hourDiff > 0 ? '+' : '−'}
+                        {Math.abs(hourDiff)}&nbsp;h
+                      </span>
+                      <span className="ps-vs"> vs last week</span>
                     </span>
                   )}
                 </span>
