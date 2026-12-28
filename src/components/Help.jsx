@@ -4,6 +4,7 @@ import { useControls } from '../controls.js';
 import { getHas4, topVersion, visibleLog } from '../versionGate.js';
 import { CHANGELOG } from '../changelog.js';
 import { CloseIcon, Overlay } from './common.jsx';
+import { Icon } from './shell/icons.jsx';
 import { checkForUpdate } from './UpdateGate.jsx';
 import { FlowCard } from './FirstOpen.jsx';
 import { isTouch, useEscape } from '../util.js';
@@ -354,21 +355,37 @@ function Rules() {
   );
 }
 
-// Shown once per device after joining. In 4.0 it's step 1 of the first-open
-// flow (step: "Step 1 of 5"), in the flow's frame; notifications get a step
-// of their own there, so this one has no button for them.
+// 4.0's welcome: the four places to know, a line each. The rest is in the
+// short tour, the page tips and Help.
+const WELCOME_ROWS = [
+  ['today', 'today', 'Today', 'What needs you now, all on one page.'],
+  ['tasks', 'tasks', 'Tasks', 'Yours come first. Tap the circle when one is done.'],
+  ['chat', 'chat', 'Chat', 'Talk to the whole team, your subteam or one person.'],
+  ['shifts', 'shifts', 'Shifts', 'Your time at the lab, counted for you.'],
+];
+
+// Shown once after joining. In 4.0 it's step 1 of the first-open flow (step:
+// "Step 1 of 5") and short; notifications get a step of their own there.
 export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose, step = null }) {
-  useEscape(onClose, !step);
   const controls = useControls();
+  const short = !!step || controls.v4 === true;
+  useEscape(onClose, !short);
   const [busy, setBusy] = useState(false);
-  if (step)
+  if (short)
     return (
-      <FlowCard step={step} title={`Welcome, ${name.split(' ')[0]}`} sub={`Here’s how the ${TEAM_NAME} task board works.`} primary={['Got it', onClose]} id="welcome-title">
-        <div className="fo-welcome">
-          <TipList four={controls.v4 === true} />
-          <Rules />
-          <p className="muted small">You can see these tips again anytime with Help in your menu.</p>
-        </div>
+      <FlowCard step={step} title={`Welcome, ${name.split(' ')[0]}`} sub={`This is where ${TEAM_NAME} plans, builds and talks.`} primary={['Let’s go', onClose]} id="welcome-title">
+        <ul className="fo-list fo-places">
+          {WELCOME_ROWS.filter(([tab]) => controls.tabOn(tab)).map(([tab, icon, title, line]) => (
+            <li key={tab}>
+              <Icon name={icon} size={22} />
+              <span>
+                <b>{title}</b>
+                <small>{line}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small fo-note">Questions later? Help is in your menu.</p>
       </FlowCard>
     );
   return (

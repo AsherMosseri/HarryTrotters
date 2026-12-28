@@ -3969,7 +3969,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setShowLog(false);
     setPhoneSheet(null);
     setMeMenu(false);
-    setTour({ version, steps, part, chapter: chapter?.label || '', short: !part && steps.length < every.length, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
+    setTour({ version, steps, part, fresh: from === 'fresh', chapter: chapter?.label || '', short: !part && steps.length < every.length, n: Date.now(), at: Number.isInteger(at) && at > 0 && at < steps.length ? at : 0 });
   };
   // The tour puts the screen back while its finish card (or fade) is still
   // up, so the screen they were on is there when the dim lifts; ending it
@@ -5543,10 +5543,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     steps={startSteps(offerSteps > 0 ? tourOffer : flowTour, stepsFor(offerSteps > 0 ? tourOffer : flowTour))}
                     flow={flowStep}
                     title={flowStep ? (upgrading ? 'See what’s new' : 'Take a quick tour') : ''}
+                    fresh={!!flowStep && !upgrading}
                     onStart={(at = 0) => {
                       seenNew();
                       if (flow) finishStep('tour');
-                      startTour((offerSteps > 0 ? tourOffer : flowTour).version, 'welcome', at);
+                      startTour((offerSteps > 0 ? tourOffer : flowTour).version, flowStep && !upgrading ? 'fresh' : 'welcome', at);
                     }}
                     onLater={() => {
                       seenNew();
@@ -6052,8 +6053,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onEnd={endTour}
               phone={phone}
               label={tour.chapter ? `The tour: ${tour.chapter}` : `What’s new in ${shortVersion(tour.version)}`}
-              finishTitle={tour.chapter ? `That’s ${tour.chapter}!` : `That’s ${shortVersion(tour.version)}!`}
-              finishText={tour.short ? 'Other pages have one small tip the first time you open them. The full tour is in Help.' : undefined}
+              finishTitle={tour.fresh ? 'That’s it!' : tour.chapter ? `That’s ${tour.chapter}!` : `That’s ${shortVersion(tour.version)}!`}
+              finishText={!tour.short ? undefined : allSeen.tips?.start ? 'Other pages have one small tip the first time you open them. The full tour is in Help.' : 'The full tour, page by page, is in Help.'}
             />
           )}
           {gate === 'season' && <NewSeasonCard season={coinCfg.season} cfg={coinCfg} onClose={closeSeasonCard} />}

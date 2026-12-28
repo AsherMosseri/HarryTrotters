@@ -13,8 +13,9 @@ import './tour.css';
 // the start; Later and the list both count as seen (the tour stays in the
 // version log and Help). On phones it's a sheet from the bottom, as tall as
 // what's in it; on iPad a card in the middle.
+// fresh: someone new, who has no "changes" to hear about.
 // onStart(at): at is the step to start on (0: the beginning).
-export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList, flow = null, title = '' }) {
+export default function TourWelcome({ version, stops, steps = [], onStart, onLater, onList, flow = null, title = '', fresh = false }) {
   const start = useRef(null);
   useEffect(() => start.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function TourWelcome({ version, stops, steps = [], onStart, onLat
             )}
             <p id="tw-text">
               {pics.tiles.length
-                ? 'The biggest changes, right where they are. Other pages have one small tip the first time you open them.'
+                ? `${fresh ? 'The main pages' : 'The biggest changes'}, right where they are. Other pages have one small tip the first time you open them.`
                 : `A quick look at what’s new, right where it is. ${stops} ${stops === 1 ? 'stop' : 'stops'}, about a minute.`}
             </p>
             <button type="button" className="btn primary tour-start" ref={start} onClick={() => onStart(0)}>

@@ -21,9 +21,6 @@ const PREVIEWS = {
         <span>Going to the lab today?</span>
         <i className="tw-p-btn">Yes, lunch</i>
       </div>
-      <div className="tw-p-line">
-        <b>Your tasks</b> · 3, next due Mon
-      </div>
     </>
   ),
   'lab-log': () => (
