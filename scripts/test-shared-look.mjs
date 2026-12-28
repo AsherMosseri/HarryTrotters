@@ -102,7 +102,7 @@ check(!/--ws-fern/.test(winter + read('src/components/winter/winter-assets.css')
 check(!/--ws-frost-(tr|bl)-(light|dark):/.test(read('src/components/winter/winter-assets.css')), 'the old corner frost images are gone');
 
 // ---------- 3. The bottom bar ----------
-check(/\.bottom-nav::before \{[^}]*top: 0;[^}]*mask: var\(--ws-drift-mask\)/.test(winter) && !/\.bottom-nav::before \{[^}]*top: -11px/.test(winter), "the snow is inside the bar, in the bar's own color (not 11px over the page)");
+check(!/--ws-drift-mask/.test(winter) && /\.bar-snow \{[^}]*top: -17px;[^}]*pointer-events: none/.test(winter), 'the snow on the bar takes no tap and reaches 16px over the page at most (test-bar-snow.mjs)');
 check(/\.app\.arcade-mode \.bottom-nav \{[^}]*--nav-bg: #120f24/.test(read('src/components/arcade/arcade.css')), "the bar under the Arcade is the Arcade's dark");
 check(/padding: 2px 4px max\(6px, calc\(env\(safe-area-inset-bottom\) - 10px\)\)/.test(shell), 'less empty room under the tab labels, still clear of the home indicator');
 

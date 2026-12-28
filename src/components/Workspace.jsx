@@ -6403,6 +6403,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {phone && (
             <>
               {!chatConvFull && <BottomNav
+                snow={winter.on && winter.deco.drifts ? { dark: darkNow || (view === 'arcade' && arcadeOn), still: !winter.deco.snowAll } : null}
                 live={myShift ? { shifts: true } : undefined}
                 views={phoneTabs}
                 view={phoneTab}

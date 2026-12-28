@@ -1,11 +1,12 @@
 /* ==========================================================================
    Winter (4.0, src/winter.js). <html data-season="winter|christmas|hanukkah|
    kwanzaa|newyear" data-deco="subtle|medium|full"> while a look is on.
-   The art is in Scenes.jsx (Today's header), Frost.jsx (the screen's corners)
-   and winter-assets.css (flakes, caps, drifts and each look's corner marks, as
-   small SVG data).
+   The art is in Scenes.jsx (Today's header), Frost.jsx (the screen's corners),
+   BarSnow.jsx (the tab bar) and winter-assets.css (flakes, caps and each
+   look's corner marks, as small SVG data).
    Nothing here takes a tap (pointer-events: none). What moves is only the
-   falling snow (Snowfall.jsx), and only when motion is allowed.
+   falling snow (Snowfall.jsx) and the bar's snow growing, and only when motion
+   is allowed.
    ========================================================================== */
 
 /* ---------- Today's band: the scene on top, the band's content below ---------- */
@@ -89,26 +90,23 @@ html.kb-open .ws-frost { display: none; }
 :root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board),
 html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-image: none; }
 
-/* ---------- Full: a drift of snow along the top of the bottom bar ----------
-   The drift is part of the bar: drawn inside its top 12px (the bar is that
-   much taller, and see-through there between the drifts), in the bar's own
-   color (--nav-bg, shell.css) with a light crest. It sat 11px above the bar,
-   white on a blue bar (a hard line), over the bottom of the page, so the last
-   line of a page and Learn's Skip bar ran under it. */
+/* ---------- Full: snow piling up on the bottom bar (BarSnow.jsx) ----------
+   The bar is 12px taller, see-through there (the page's end shows no line), and
+   the lower half of the pile fills that; only the tops of the highest humps
+   reach further, up to 16px over the page's own empty end. It sat 11px above
+   the bar once, over the last line of a page and Learn's Skip bar: what a page
+   pins to its bottom gets 16px more under it here (scripts/check-look.mjs,
+   bar), but not in an open chat, which has no bar. */
 :root[data-deco='full'] .bottom-nav {
   padding-top: 14px; border-top-color: transparent;
   background: linear-gradient(to bottom, transparent 12px, var(--nav-bg) 12px);
 }
-:root[data-deco='full'] .bottom-nav::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, #fff 75%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px);
-  -webkit-mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
-  mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-deco='full']:not([data-theme='light']) .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
-}
-:root[data-deco='full'][data-theme='dark'] .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
+html:not(.kb-open)[data-deco='full'] .app:not(.c4-conv) .phone-shell .app-scroll :is(.s2-foot, .sc-f-foot, .composer):not(.panel-backdrop *) { border-bottom: 16px solid transparent; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .lq-actions { bottom: 16px; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .app-scroll .tk-qa-bar { padding-bottom: 24px; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .c4-home { padding-bottom: 16px; }
+.bar-snow { position: absolute; left: 0; right: 0; top: -17px; height: 50px; pointer-events: none; }
+.bar-snow canvas { position: absolute; left: 0; top: 0; width: 100%; display: block; }
 
 /* ---------- the theme menu: the season's looks ---------- */
 .season-tiles .st-pic { position: relative; display: block; }
