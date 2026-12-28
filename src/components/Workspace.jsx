@@ -1482,6 +1482,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       .filter(Boolean)
       .join('|');
   }, [convs, view, currentConv, shownConv, chatRead, store]);
+  // #arcade's whole newest page is here, not only what's unread (the Lounge says Loading until then).
+  const [arcadeWhole, setArcadeWhole] = useState(false);
   const chatSubs = useRef(new Map());
   useEffect(() => {
     const want = new Set(liveKeys.split('|').filter(Boolean));
@@ -1493,7 +1495,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     for (const sub of want) {
       if (chatSubs.current.has(sub)) continue;
       const [key, since] = sub.split('>');
-      const got = (msgs) => setChat((all) => ({ ...all, [key]: msgs }));
+      const got = (msgs) => {
+        setChat((all) => ({ ...all, [key]: msgs }));
+        if (key === 'arcade') setArcadeWhole(since === undefined);
+      };
       const onError = key.startsWith('dm:') ? quiet('dm') : loadFail('chat');
       chatSubs.current.set(
         sub,
@@ -4833,6 +4838,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         <ChatView
                           key="lounge"
                           lounge
+                          loaded={arcadeWhole}
                           convs={convs}
                           current={arcadeConv}
                           setCurrent={(key) => (key === 'arcade' ? undefined : openConv(key))}

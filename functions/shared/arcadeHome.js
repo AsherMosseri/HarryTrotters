@@ -10,6 +10,7 @@
 //                           filled in from what was typed (arcadeCommand)
 //   argsFor(game, opts)     a start sheet → the command's words, for play
 //   loungeShows(m)          the Lounge: #arcade's talk without the raw cards
+//   loungeState(...)        whether it's still loading, needs older pages, or is empty
 //   waitingOn / liveNow /   the Arcade home's lists, from the same messages
 //   recentOf
 //   resultOf(m, me)         one line about a finished card ("won 240 on Crash")
@@ -414,6 +415,23 @@ export function loungeShows(m) {
   // A jackpot draw, posted by Trotbot: an announcement.
   if (c.name === 'jackpot' && c.draw) return true;
   return !CARD_NAMES.has(c.name);
+}
+
+// The Lounge reads #arcade's newest page, and a busy day of games fills that
+// with cards it leaves out. It goes back a page at a time until there's
+// something to read (LOUNGE_FEW messages), but not forever (LOUNGE_PAGES).
+// loaded: the newest page is here; more: there are older ones; pages: how many
+// were fetched by themselves; failed: the last one didn't load. Gives what the
+// Lounge should do or say: loading, fetch, shown, empty, quiet or failed.
+export const LOUNGE_FEW = 5;
+export const LOUNGE_PAGES = 10;
+export function loungeState({ loaded, shown, more, pages, failed }) {
+  if (!loaded) return 'loading';
+  if (shown >= LOUNGE_FEW) return 'shown';
+  if (failed) return shown ? 'shown' : 'failed';
+  if (more && pages < LOUNGE_PAGES) return 'fetch';
+  if (shown) return 'shown';
+  return more ? 'quiet' : 'empty';
 }
 
 // ---------- the home's lists ----------

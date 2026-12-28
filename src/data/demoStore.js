@@ -5451,6 +5451,7 @@ export const demoStore = {
     return listen(() => cb([...((state.chat || {})[conv] || [])].sort((a, b) => a.at - b.at).slice(-count)));
   },
   async loadOlderMessages(conv, beforeAt, count) {
+    await demoLag();
     return [...((state.chat || {})[conv] || [])]
       .filter((m) => m.at < beforeAt)
       .sort((a, b) => a.at - b.at)

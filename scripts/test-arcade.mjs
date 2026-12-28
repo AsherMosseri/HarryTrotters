@@ -177,6 +177,21 @@ const card = (name, cmd = {}, extra = {}) => say('', { bot: true, cmd: { name, .
   eq([casino.limitWin({ net: 0, capped: true }), casino.limitWin({ net: 0 }), casino.limitWin({ net: 4, capped: true }), casino.limitWin({ net: -4 })], [true, false, false, false], 'which cards say it');
   eq([casino.limitWinText(true), casino.limitWinText(false)], ['You won, but you’re at the coin limit', 'Won, but they’re at the coin limit'], 'the card’s words, for you and for people watching');
 }
+// Games can push the talk out of #arcade's newest page: the Lounge goes back
+// for it by itself, and says what it's doing (it used to be blank).
+{
+  const L = (o) => A.loungeState({ loaded: true, shown: 0, more: true, pages: 0, failed: false, ...o });
+  eq(L({ loaded: false }), 'loading', 'nothing here yet: loading, not empty');
+  eq(L({}), 'fetch', 'a page of only games: get the page before it');
+  eq(L({ shown: A.LOUNGE_FEW - 1 }), 'fetch', 'one or two messages: a bit more');
+  eq(L({ shown: A.LOUNGE_FEW }), 'shown', 'enough to read: stop');
+  eq(L({ more: false }), 'empty', 'the very beginning and no messages: empty');
+  eq(L({ more: false, shown: 1 }), 'shown', 'the very beginning with one message: that’s all of them');
+  eq(L({ pages: A.LOUNGE_PAGES }), 'quiet', 'a long way back and nothing: stop reading, and say so');
+  eq(L({ pages: A.LOUNGE_PAGES, shown: 1 }), 'shown', 'a long way back with one: show it');
+  eq(L({ failed: true }), 'failed', 'a page that wouldn’t load: say so (the button tries again)');
+  eq(L({ failed: true, shown: 2 }), 'shown', 'and never over messages that did load');
+}
 eq(A.loungeShows(say('who’s up for checkers?')), true, 'people talking: in the Lounge');
 eq(A.loungeShows(say('', { photo: { url: 'x' } })), true, 'a photo: in the Lounge');
 eq(A.loungeShows(card('share', { key: 'result-x' })), true, 'a shared win: in the Lounge');

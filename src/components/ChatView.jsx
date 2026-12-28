@@ -23,7 +23,7 @@ import { GamesPicker, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import { TourneyForm } from './chat/Tourney.jsx';
 import { EmpireBoardEditor } from './chat/EmpireBoard.jsx';
 import { MULTI, isLive } from '../../functions/shared/arcade.js';
-import { loungeShows } from '../../functions/shared/arcadeHome.js';
+import { loungeShows, loungeState } from '../../functions/shared/arcadeHome.js';
 
 const GROUP_MINUTES = 5;
 const PAGE = 60;
@@ -177,6 +177,7 @@ export default function ChatView({
   // no list). arcade: the chat list's Arcade row ({ count, onOpen }).
   // onArcade(route): typed games and coin commands go to the Arcade.
   lounge = false,
+  loaded = true, // the Lounge: #arcade's whole newest page is here (not only what's unread)
   arcade = null,
   onArcade = null,
   // 4.0's Lab log page (lablog/LabLogPage.jsx): the chat list's Lab log row
@@ -240,6 +241,8 @@ export default function ChatView({
   // Older pages of the conversation on screen. done: nothing older is left.
   const [older, setOlder] = useState({ key: current.key, msgs: [], done: false });
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Pages the Lounge fetched by itself, and whether the last one failed.
+  const [back, setBack] = useState({ pages: 0, failed: false });
   const [viewing, setViewing] = useState(null);
   // How many messages came in below while you were scrolled up (0: none; the pill shows the count).
   const [newBelow, setNewBelow] = useState(0);
@@ -705,13 +708,33 @@ export default function ChatView({
     const el = list.current;
     const before = el.scrollHeight;
     const key = conv.key;
-    const more = await api.loadOlderMessages(key, all[0].at);
+    let more;
+    try {
+      more = await api.loadOlderMessages(key, all[0].at);
+      setBack((b) => ({ ...b, failed: false }));
+    } catch (e) {
+      // It used to stay on "Loading…" for good; now the button can try again.
+      console.warn('older messages', e);
+      setBack((b) => ({ ...b, failed: true }));
+      setLoadingOlder(false);
+      return [];
+    }
     // A short page was the last one: the button goes away.
     setOlder((o) => (o.key === key ? { key, msgs: mergeMessages(more, o.msgs), done: more.length < PAGE } : o));
     setLoadingOlder(false);
     requestAnimationFrame(() => setTop(el, el.scrollHeight - before));
     return more;
   };
+
+  // The Lounge: #arcade's newest page can be all game cards, so older ones are
+  // fetched until there's something to read (shared/arcadeHome.js loungeState).
+  const talk = lounge ? loungeState({ loaded, shown: shownMessages.length, more: live.length >= PAGE && !older.done, ...back }) : 'shown';
+  const fetchBack = talk === 'fetch' && !loadingOlder;
+  useEffect(() => {
+    if (!fetchBack) return;
+    setBack((b) => ({ ...b, pages: b.pages + 1 }));
+    loadOlder();
+  }, [fetchBack]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scroll to a message (loading older pages if needed) and flash it.
   const jumpTo = async (id, tries = 0) => {
@@ -1162,12 +1185,25 @@ export default function ChatView({
         {conv.key === 'arcade' && !lounge && arcadeJackpot}
         <div className="msg-list" data-tour={v4 ? 'chat-bubbles' : undefined} ref={list} onScroll={onScroll} onPointerDown={onListPointerDown}>
           {/* Pretend ads, every N messages (Asher's Ads page). */}
-          {live.length >= PAGE && !older.done && (
+          {live.length >= PAGE && !older.done && !(talk === 'fetch' && !shownMessages.length) && (
             <button className="btn ghost load-older" onClick={loadOlder} disabled={loadingOlder}>
               {loadingOlder ? 'Loading…' : 'Load older messages'}
             </button>
           )}
-          {!all.length && (
+          {lounge && !shownMessages.length && (
+            <div className="empty conv-empty" role="status">
+              {talk === 'loading' || talk === 'fetch' ? (
+                <p>Loading messages…</p>
+              ) : talk === 'failed' ? (
+                <p>The messages didn’t load. Check your connection, then tap Load older messages.</p>
+              ) : talk === 'quiet' ? (
+                <p>No messages lately, only games.</p>
+              ) : (
+                <p>No messages yet. Say hi!</p>
+              )}
+            </div>
+          )}
+          {!all.length && !lounge && (
             <div className="empty conv-empty">
               {conv.kind === 'dm' ? <p>No messages with {conv.label} yet.</p> : <p>Nothing in #{conv.name} yet.</p>}
             </div>
