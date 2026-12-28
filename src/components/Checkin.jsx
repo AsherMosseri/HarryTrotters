@@ -515,7 +515,7 @@ export function CheckinDialog({ schedule, autoTimes, onTimes, onDone, onSchedule
     mode: repeat === 'school' ? 'school' : 'days',
     days: repeat === 'weekdays' ? WEEKDAYS : days,
     time: newDay ? '00:00' : time,
-    ...(newDay && { newDay: true }),
+    newDay, // off as false: the save merges, so one left out would stay on
     question: question.trim(),
     slots,
     skip: cleanSkips(skip, today),

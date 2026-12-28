@@ -26,6 +26,7 @@ import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
 import { dayOf, logFields, taskArea } from '../labLog.js';
 import { demoLabPage, seedLabPage } from './demoLabPage.js';
+import { mergeInto } from './merge.js'; // saves the real store merges
 import { demoWrapped } from './demoWrapped.js';
 import * as arcade from '../../functions/shared/arcade.js';
 import * as tourney from '../../functions/shared/tournament.js';
@@ -2799,7 +2800,7 @@ export const demoStore = {
   },
   async updateMilestone(id, patch, actor) {
     const was = (state.milestones || []).find((m) => m.id === id);
-    state.milestones = state.milestones.map((m) => (m.id === id ? { ...m, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : m));
+    state.milestones = state.milestones.map((m) => (m.id === id ? mergeInto(m, { ...patch, updatedAt: Date.now(), updatedBy: actor.name }) : m));
     // The server's shout-out when a milestone is finished (once per milestone).
     if (patch.done === true && was && !was.done) demoMilestoneShout(state.milestones.find((m) => m.id === id));
     commit();
@@ -2864,7 +2865,7 @@ export const demoStore = {
     return listen(() => cb({ ...(state.settings || {}) }));
   },
   async saveSettings(patch) {
-    state.settings = { ...(state.settings || {}), ...patch };
+    state.settings = mergeInto(state.settings, patch);
     commit();
   },
   // Like the real store: settings/team.inactive, one entry per person.
@@ -2929,7 +2930,7 @@ export const demoStore = {
     // An id that isn't saved yet (a candy item turned on) is added under it, like setDoc.
     const had = id && (state.perks || []).some((p) => p.id === id);
     state.perks = had
-      ? (state.perks || []).map((p) => (p.id === id ? { ...p, ...data, by: actor.name, updatedAt: now } : p))
+      ? (state.perks || []).map((p) => (p.id === id ? mergeInto(p, { ...data, by: actor.name, updatedAt: now }) : p))
       : [...(state.perks || []), { id: id || `perk${uid()}`, ...data, by: actor.name, at: now }];
     commit();
   },
@@ -4842,7 +4843,7 @@ export const demoStore = {
     loans.tick(ctx);
   },
   async saveControls(patch, actor) {
-    state.controls = { ...(state.controls || {}), ...patch, by: actor.name, updatedAt: Date.now() };
+    state.controls = mergeInto(state.controls, { ...patch, by: actor.name, updatedAt: Date.now() });
     commit();
   },
   subscribeShutdown(cb) {
@@ -5060,9 +5061,7 @@ export const demoStore = {
   },
   async saveSeen(owner, seen) {
     const id = personId(owner);
-    // Maps inside maps are put together too, like a merge write (the look's parts).
-    const merge = (have, v) => (v && typeof v === 'object' ? Object.fromEntries([...new Set([...Object.keys(have || {}), ...Object.keys(v)])].map((k) => [k, k in v ? merge(have?.[k], v[k]) : have[k]])) : v);
-    state.seen = { ...(state.seen || {}), [id]: merge(state.seen?.[id], seen) };
+    state.seen = { ...(state.seen || {}), [id]: mergeInto(state.seen?.[id], seen) };
     commit();
   },
   subscribeNotes(owner, cb) {
@@ -5243,7 +5242,7 @@ export const demoStore = {
     const was = (state.matches || []).find((m) => m.id === id);
     state.matches = [
       ...(state.matches || []).filter((m) => m.id !== id && m.id !== oldId),
-      { ...was, id, ...data, updatedAt: Date.now(), updatedBy: actor.name },
+      mergeInto(was, { id, ...data, updatedAt: Date.now(), updatedBy: actor.name }),
     ];
     commit();
   },
@@ -5358,7 +5357,7 @@ export const demoStore = {
   async saveScoutTeam({ number, ...data }, actor) {
     const id = String(number);
     const was = (state.scoutTeams || []).find((t) => t.id === id);
-    state.scoutTeams = [...(state.scoutTeams || []).filter((t) => t.id !== id), { ...was, id, number, ...data, updatedAt: Date.now(), updatedBy: actor.name }];
+    state.scoutTeams = [...(state.scoutTeams || []).filter((t) => t.id !== id), mergeInto(was, { id, number, ...data, updatedAt: Date.now(), updatedBy: actor.name })];
     commit();
   },
   async deleteScoutTeam(number) {
@@ -5463,7 +5462,7 @@ export const demoStore = {
     throw new Error('Unknown action.');
   },
   async saveScoutPicks(patch, actor) {
-    state.scoutPicks = { ...(state.scoutPicks || {}), ...patch, updatedAt: Date.now(), updatedBy: actor.name };
+    state.scoutPicks = mergeInto(state.scoutPicks, { ...patch, updatedAt: Date.now(), updatedBy: actor.name });
     commit();
   },
 
@@ -5652,7 +5651,7 @@ export const demoStore = {
   async saveChannel(id, data) {
     const rest = (state.channels || []).filter((c) => c.id !== id);
     const prev = (state.channels || []).find((c) => c.id === id) || {};
-    state.channels = [...rest, { ...prev, ...data, id }];
+    state.channels = [...rest, mergeInto(prev, { ...data, id })];
     commit();
   },
 
@@ -5788,8 +5787,7 @@ export const demoStore = {
   async saveProfile(name, patch) {
     const id = personId(name);
     const prev = (state.profiles || []).find((p) => p.id === id) || {};
-    const merged = { ...prev, ...patch, id, name, updatedAt: Date.now() };
-    if (patch.notify) merged.notify = { ...(prev.notify || {}), ...patch.notify };
+    const merged = mergeInto(prev, { ...patch, id, name, updatedAt: Date.now() });
     state.profiles = [...(state.profiles || []).filter((p) => p.id !== id), merged];
     commit();
   },
@@ -5857,7 +5855,7 @@ export const demoStore = {
   },
   async saveLabLog(id, log, actor) {
     const prev = (state.labLogs || []).find((l) => l.id === id) || {};
-    const merged = { ...prev, ...log, id, updatedAt: Date.now(), updatedBy: actor.name };
+    const merged = mergeInto(prev, { ...log, id, updatedAt: Date.now(), updatedBy: actor.name });
     state.labLogs = [...(state.labLogs || []).filter((l) => l.id !== id), merged];
     const msgId = `labday-${merged.day}`;
     const list = (state.chat || {})['lab-log'] || [];

@@ -857,12 +857,12 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
   const [busy, setBusy] = useState(false);
   const [addingOff, setAddingOff] = useState(false);
   const removed = useRef(new Map());
-  const save = (nextSkip) => api.saveSettings({ checkinSchedule: { ...schedule, skip: cleanSkips(nextSkip, today) } });
+  const save = (nextSkip) => api.saveSchedule(schedule, { ...schedule, skip: cleanSkips(nextSkip, today) });
   const off = cleanOff(schedule.off, today);
   const saveOff = (day, slot, reason) =>
     run(async () => {
       const next = cleanOff(withOff(off, day, slot, reason), today);
-      await api.saveSettings({ checkinSchedule: { ...schedule, off: next } });
+      await api.saveSchedule(schedule, { ...schedule, off: next });
       await applyOff(api, checkins, offChanges(off, next));
     });
   // Upcoming days it asks on (not skipped), to pick from; the times off on them.
@@ -926,7 +926,7 @@ function ScheduleLine({ schedule, checkins, isManager, api, onEdit }) {
           </button>
           <button
             className="btn small-btn danger"
-            onClick={() => api.saveSettings({ checkinSchedule: { ...schedule, on: false } }).then(() => setStopping(false))}
+            onClick={() => api.saveSchedule(schedule, { ...schedule, on: false }).then(() => setStopping(false))}
           >
             Stop
           </button>
@@ -1856,7 +1856,7 @@ export default function ShiftsView({
             setDialog(null);
           }}
           onSchedule={async (sched) => {
-            await api.saveSettings({ checkinSchedule: { ...sched, by: actor.name } });
+            await api.saveSchedule(checkinSchedule, { ...checkinSchedule, ...sched, by: actor.name });
             // Times off changed in the dialog reach a check-in already asked that day.
             await applyOff(api, checkins, offChanges(checkinSchedule?.on ? checkinSchedule.off : {}, sched.off));
             setDialog(null);

@@ -50,6 +50,7 @@ import {
   itemId,
   personId,
 } from './diff.js';
+import { withRemoved } from './merge.js';
 import { checkPicks, myPicks, usesVoteButton } from '../../functions/shared/polls.js';
 import { API_FNS } from '../../functions/shared/api.js';
 import { RUNS_KEPT } from '../../functions/shared/checklists.js';
@@ -710,8 +711,9 @@ export const firebaseStore = {
     return onSnapshot(settingsDoc, (snap) => cb(snap.exists() ? snap.data() : {}), onError);
   },
 
+  // A merge: a key a map no longer has has to be GONE in the patch (merge.js), not just left out.
   saveSettings(patch, actor) {
-    return setDoc(settingsDoc, { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
+    return setDoc(settingsDoc, { ...withRemoved(patch, deleteField), updatedAt: serverTimestamp(), updatedBy: actor.name }, { merge: true });
   },
   // Team management marks someone inactive or keeps them active (Roster);
   // mode '' clears it, back to the 3-week rule (functions/shared/activity.js).

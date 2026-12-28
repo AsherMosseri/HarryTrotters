@@ -16,6 +16,7 @@ import { PALETTES, presetTheme } from '../nitro.js';
 import { daysBetween, mondayOf, parseDay, todayISO } from '../milestones.js';
 import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
+import { mapChange } from '../data/merge.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
@@ -2050,6 +2051,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       saveSettings: (patch) => store.saveSettings(patch, actor).catch(fail),
+      // The lab check-in schedule, from what was on screen to what it should be:
+      // only what changed is saved, with what's gone taken out (data/merge.js).
+      saveSchedule: async (was, next) => {
+        const change = mapChange(was, next);
+        if (change) await store.saveSettings({ checkinSchedule: change }, actor).catch(fail);
+      },
       saveAdSettings: (cfg) => store.saveAdSettings(JSON.parse(JSON.stringify(cfg)), actor).catch(fail),
       bumpAdStats: (counts) => store.bumpAdStats(counts, actor.name).catch(() => {}),
       // Pictures for ads: GIFs as they are (up to 4 MB), others shrunk to 480 px.
