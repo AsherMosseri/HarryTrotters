@@ -1,10 +1,11 @@
 /* ==========================================================================
    Winter (4.0, src/winter.js). <html data-season="winter|christmas|hanukkah|
    kwanzaa|newyear" data-deco="subtle|medium|full"> while a look is on.
-   The art is in Scenes.jsx (Today's header) and winter-assets.css (frost,
-   flakes, caps, drifts and each look's corner marks, as small SVG data).
-   Nothing here takes a tap (pointer-events: none) or moves by itself: snow is
-   a canvas (Snowfall.jsx) that is only drawn when motion is allowed.
+   The art is in Scenes.jsx (Today's header), Frost.jsx (the screen's corners)
+   and winter-assets.css (flakes, caps, drifts and each look's corner marks, as
+   small SVG data).
+   Nothing here takes a tap (pointer-events: none). What moves is only the
+   falling snow (Snowfall.jsx), and only when motion is allowed.
    ========================================================================== */
 
 /* ---------- Today's band: the scene on top, the band's content below ---------- */
@@ -55,22 +56,21 @@
 :root[data-season='newyear'] { --ws-mark: #c9a03a; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='kwanzaa'] .phone-title::after { -webkit-mask: none; mask: none; background: var(--ws-dots3) center / contain no-repeat; width: 0.9em; }
 
-/* ---------- Medium and Full: frost on the sidebar's edge and the page corners ---------- */
-/* The page: frost (or the look's corner mark) sits in the scroll area's own
-   background, behind every card. The frost is a thin fern in the page's
-   margin (right edge at the top, left edge at the bottom), fading in and out
-   at its ends: it was a 180px tangle of fine branches out of each corner, cut
-   off by the header and behind the words at the top and bottom of pages
-   (Judging, Learn, Market). In the margin nothing is ever on top of it. */
-:root[data-deco='medium'], :root[data-deco='full'] {
-  --ws-corner-tr: var(--ws-fern-tr-light); --ws-corner-bl: var(--ws-fern-bl-light);
-  --ws-corner-size: var(--ws-fern-size); --ws-fern-size: 16px 220px;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
-}
-:root[data-deco][data-theme='dark'] { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
-/* Each holiday's own corner mark (top right), with frost in the other corner. */
+/* ---------- Medium and Full: frost out of the corners of the screen ----------
+   Frost.jsx draws it once per page, around whatever is near each corner. It
+   lies over the app's frame (the tab bar is 20) and under pop-ups (40) and the
+   coins (26). While typing (keyboard.js: html.kb-open) there's little room and
+   everything moves: no frost then. The strip under the status bar keeps its one
+   color (statusBand.js), so the frost starts below it (the padding says where). */
+.ws-frost { position: fixed; inset: 0; z-index: 22; padding-top: var(--band-h); pointer-events: none; overflow: hidden; }
+.ws-frost canvas { position: absolute; display: block; }
+.ws-frost .tl { left: 0; top: 0; }
+.ws-frost .tr { right: 0; top: 0; }
+.ws-frost .bl { left: 0; bottom: 0; }
+.ws-frost .br { right: 0; bottom: 0; }
+html.kb-open .ws-frost { display: none; }
+
+/* Each holiday's own mark (top right of the page), with frost in the other corners. */
 :root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px 132px; }
 :root[data-deco][data-season='kwanzaa'] { --ws-corner-tr: var(--ws-kwanzaa); --ws-corner-size: 110px 110px; }
 :root[data-deco][data-season='newyear'] { --ws-corner-tr: var(--ws-newyear); --ws-corner-size: 132px 132px; }
@@ -80,23 +80,14 @@
 }
 :root[data-deco][data-season='hanukkah'][data-theme='dark'] { --ws-corner-tr: var(--ws-hanukkah-dark); }
 :root:is([data-deco='medium'], [data-deco='full']) .app-scroll {
-  background-image: var(--ws-corner-tr), var(--ws-corner-bl);
-  background-repeat: no-repeat, no-repeat;
-  background-position: right top, left bottom;
-  background-size: var(--ws-corner-size), var(--ws-fern-size);
-  background-attachment: scroll, scroll;
+  background-image: var(--ws-corner-tr, none); background-repeat: no-repeat; background-position: right top; background-size: var(--ws-corner-size, auto);
 }
-:root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
 /* Chat and Robot fill the screen with their own header and buttons in that
-   corner: no corner marks there. Nor on the Board, whose columns (and a
-   phone's status chips) run sideways through the margins. */
-:root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll { background-image: none; }
-:root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board) { background-image: none; }
-/* While typing (keyboard.js: html.kb-open) the page is only as tall as what's
-   above the keyboard, so the bottom corner's frost rose up behind the text
-   being read (Guess the score's rules, Call it off): no frost then. */
+   corner: no mark there. Nor on the Board, whose columns (and a phone's
+   status chips) run sideways through the margins, nor while typing. */
+:root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll,
+:root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board),
 html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-image: none; }
-/* The sidebar (iPad and computer) stays plain: frost there sat behind the icons. */
 
 /* ---------- Full: a drift of snow along the top of the bottom bar ----------
    The drift is part of the bar: drawn inside its top 12px (the bar is that

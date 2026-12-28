@@ -149,7 +149,7 @@ export function decoFor(level, { moving = true } = {}) {
     level: lv,
     scene: medium ? 'full' : 'small', // the Today header scene
     accents: true, // small flakes or the look's own little marks
-    frost: medium, // the sidebar edges and the page corners
+    frost: medium, // growing out of the screen's corners
     snowHeader: medium && moving, // snow falling in the Today header
     snowAll: full && moving, // light snow over every screen
     caps: full, // snow on the tab icons

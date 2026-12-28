@@ -96,9 +96,9 @@ check(!emoji.length, `no gray coin emoji left where a coin is drawn${emoji.lengt
 check(/\.jcoin::before \{ content: 'J';/.test(styles), "the coin's J is drawn by CSS (not copied with a number)");
 check(/vertical-align: calc\(0\.36em - var\(--jc\) \/ 2\)/.test(styles) && !/\.cz-coin-mark \{[^}]*vertical-align/.test(read('src/shell.css')), 'a coin in a line of words sits at the middle of its capitals, every size');
 
-// ---------- 2. Frost: a fern in the page's margin ----------
+// ---------- 2. Frost: grown around the page's words (test-frost.mjs) ----------
 const winter = read('src/components/winter/winter.css');
-check(/--ws-corner-tr: var\(--ws-fern-tr-light\)/.test(winter) && /--ws-fern-size: 16px 220px/.test(winter), 'the frost is a thin fern in the page margin (16px), not a 180px corner');
+check(!/--ws-fern/.test(winter + read('src/components/winter/winter-assets.css')) && /html\.kb-open \.ws-frost \{ display: none; \}/.test(winter) && /\.ws-frost \{[^}]*pointer-events: none/.test(winter), 'the fern in the margin is gone; the frost takes no tap and steps aside while typing');
 check(!/--ws-frost-(tr|bl)-(light|dark):/.test(read('src/components/winter/winter-assets.css')), 'the old corner frost images are gone');
 
 // ---------- 3. The bottom bar ----------
