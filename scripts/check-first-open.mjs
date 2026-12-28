@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { OWNER } from '../functions/shared/team.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -90,7 +91,6 @@ const BASE = `http://localhost:${PORT}/`;
 
 // ---------- made-up people and data ----------
 const ME = 'Robin Sample';
-const OWNER = 'Asher Mosseri';
 async function seed(uid, name, four) {
   const day = new Date().toISOString().slice(0, 10);
   const all = [
@@ -196,7 +196,26 @@ try {
     check(!wrongs(p).length, `${id}: Today never said something wrong (${wrongs(p).join(' / ') || 'nothing'})`);
     check(/photo, pet, task|photo, no pet line, task/.test(p.log.at(-1).what), `${id}: and ends with the real thing (${p.log.at(-1).what})`);
     await p.shot(id);
+    // 4.0's loading screen for the season (loading/): the app leaves its note
+    // for the people who have 4.0 and nobody else.
+    const note = () => p.page.evaluate(() => localStorage.getItem('loading-4')).catch(() => '?');
+    check(!!(await note()) === four, `${id}: ${four ? 'the note for 4.0’s loading screen is on the device' : 'no 4.0, so no note for its loading screen'}`);
     check(!p.errors.length, `${id}: no page errors (${p.errors.join(' | ') || 'none'})`);
+    if (four) {
+      // Sign out: the next person on this device gets the plain one.
+      net.set();
+      // (Clicked from the page: the first day's welcome can be on top.)
+      const press = (find) => p.page.waitForFunction((f) => { const e = [...document.querySelectorAll(f[0])].find((x) => !f[1] || x.textContent.trim() === f[1]); e?.click(); return !!e; }, find, { timeout: 15000 });
+      const go = async () => {
+        await press(['.me-btn']);
+        await press(['.me-switch']);
+        await press(['button:not(.me-switch)', 'Switch user']);
+        await p.page.getByText(/Sign in|Who are you|name and password/).first().waitFor({ timeout: 15000 });
+      };
+      await go().catch((e) => check(false, `${id}: signing out (${e.message.split('\n')[0]})`));
+      await p.shot(`${id}-out`);
+      check((await note()) === null, `${id}: signed out, the note is gone`);
+    }
     await p.ctx.close();
   }
 

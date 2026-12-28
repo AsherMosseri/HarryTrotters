@@ -566,6 +566,7 @@ export const firebaseStore = {
       await deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {});
       try {
         localStorage.removeItem(`member-${auth.currentUser.uid}`);
+        localStorage.removeItem('loading-4'); // 4.0's loading screen (splash.js)
       } catch {
         /* private mode */
       }

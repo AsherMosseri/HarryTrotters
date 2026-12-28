@@ -4,7 +4,8 @@ import { Avatar } from './common.jsx';
 import { homeAppUrl } from '../data/push.js';
 import { promptDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
-import { splashFail, splashStep, splashUp, useSplashDone } from '../splash.js';
+import { forgetLoading, splashFail, splashStep, splashUp, useSplashDone } from '../splash.js';
+import { isDemo } from '../data/store.js';
 
 function Shell({ children }) {
   useSplashDone();
@@ -417,6 +418,7 @@ export function WaitingScreen({ name, onLeave }) {
 // account(data) calls the account function ({ ok, member } or { error });
 // signInNames(code) gives { names } or { error }.
 export function SignInScreen({ rename, account, signInNames, saveTicket, current, remembered, notice, onSignedIn }) {
+  useEffect(() => forgetLoading(isDemo), []);
   const known = current || remembered || '';
   // The team's names once the code was right (null: not yet), and that code.
   const [names, setNames] = useState(null);

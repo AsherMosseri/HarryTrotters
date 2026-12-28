@@ -21,8 +21,8 @@ import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
-import { useHeard } from '../data/heard.js';
-import { useSplashReady } from '../splash.js';
+import { useHeard, useSure } from '../data/heard.js';
+import { forgetLoading, noteLoading, useSplashReady } from '../splash.js';
 import { ProfileCard, ProfileEditor } from './People.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import { KudosDialog } from './Kudos.jsx';
@@ -1790,6 +1790,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(() => {
     applyThemeVars(themeKey === 'null' ? null : JSON.parse(themeKey));
   }, [themeKey]);
+  // Next time, index.html knows to show 4.0's loading screen, in these colors.
+  // (Not having 4.0 only counts once the server has said so.)
+  const controlsSure = useSure('Controls');
+  useEffect(() => {
+    if (actor.preview) return;
+    if (four) noteLoading(isDemo);
+    else if (controlsSure) forgetLoading(isDemo);
+  }, [four, controlsSure, themeKey, actor.preview]);
   const gradeOf = useCallback((name) => peopleInfo.get(name)?.grade || 9, [peopleInfo]);
   const today = todayISO();
   // Previewing: required screens you skipped (polls, check-ins, a missing lab log).

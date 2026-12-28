@@ -67,6 +67,7 @@
       .splash-logo { width: 190px; height: auto; margin-bottom: 14px; }
       .splash-mark h1 { margin: 0; font: 700 52px/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; color: var(--text); }
       .splash-mark p { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+      .splash-foot { display: contents; }
       .splash-bar { position: relative; width: 180px; height: 4px; margin-top: 28px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 15%, transparent); overflow: hidden; }
       /* Fills as the app starts, with a sheen running across so it never looks
          stuck. Both only move (transform), so they keep going while the app's
@@ -86,8 +87,8 @@
       .splash-failed .splash-bar, .splash-failed .splash-step { display: none; }
       @media (max-width: 760px) { .splash-logo { width: 150px; } }
       @media (max-height: 480px) { .splash-logo { width: 96px; margin-bottom: 4px; } .splash-mark h1 { font-size: 38px; } .splash-bar { margin-top: 14px; } }
-      @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) #splash *, :root:not([data-motion='on']) #splash *::after { animation: none; transition: none; } }
-      :root[data-motion='off'] #splash *, :root[data-motion='off'] #splash *::after { animation: none; transition: none; }
+      @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .splash-bar span, :root:not([data-motion='on']) .splash-bar span::after { animation: none; transition: none; } }
+      :root[data-motion='off'] .splash-bar span, :root[data-motion='off'] .splash-bar span::after { animation: none; transition: none; }
     </style>
     <!-- Display name fonts (Edit profile → Style). Each font file loads only when someone uses it, and the
          list loads without holding up the first paint (media="print" until it arrives). -->
@@ -153,11 +154,41 @@
         <img class="splash-logo" src="horse.webp" width="190" height="102" fetchpriority="high" alt="" aria-hidden="true" />
         <h1>Harry Trotters</h1>
         <p>FTC 32313</p>
-        <div class="splash-bar" aria-hidden="true"><span></span></div>
-        <p class="splash-step">Opening…</p>
-        <div class="splash-more" hidden><b></b><span></span><button type="button">Reload</button></div>
+        <div class="splash-foot">
+          <div class="splash-bar" aria-hidden="true"><span></span></div>
+          <p class="splash-step">Opening…</p>
+          <div class="splash-more" hidden><b></b><span></span><button type="button">Reload</button></div>
+        </div>
       </div>
     </div>
+    <!--seasons-->
+    <script>
+      // 4.0: the season's own loading screen (loading/seasons.mjs), drawn from
+      // the first paint. This page can't ask who has 4.0, so the app leaves a
+      // note on the device (src/splash.js noteLoading: 4.0, and this person's
+      // colors) and takes it back when they don't have it or sign out. No note,
+      // no season for this month, or anything odd: the plain screen above.
+      (function () {
+        try {
+          var root = document.documentElement;
+          var demo = /[?&]demo(=|&|$)/.test(location.search);
+          var note = JSON.parse(localStorage.getItem(demo ? 'demo-loading-4' : 'loading-4'));
+          var id = note && (/*seasons*/ {})[new Date().getMonth() + 1];
+          var art = id && document.getElementById('season-' + id);
+          if (!art) return;
+          var theme = root.getAttribute('data-theme');
+          var dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+          var el = document.getElementById('splash');
+          el.insertBefore(document.importNode(art.content, true), el.firstChild);
+          var scene = el.querySelector('div[aria-hidden]');
+          if (dark) scene.classList.add('dk');
+          [['--l-a', dark ? note.ad : note.al], ['--l-p', note.p1], ['--l-q', note.p2]].forEach(function (v) {
+            if (/^#[0-9a-f]{3,8}$/i.test(v[1] || '')) el.style.setProperty(v[0], v[1]);
+          });
+          el.classList.add('splash-season');
+        } catch (e) {}
+      })();
+    </script>
     <script>
       // The loading screen, driven from here on by the app (src/splash.js):
       //   step(n)   0 opening, 1 loading the app, 2 connecting, 3 getting ready.

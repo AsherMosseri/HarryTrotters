@@ -33,3 +33,25 @@ export function useSplashReady(ready, nice) {
     return () => clearTimeout(timer);
   }, [ready, nice]);
 }
+
+// 4.0 has a loading screen of its own for the season (loading/seasons.mjs).
+// index.html draws it before it can ask who this is, so the app leaves a note on
+// the device: this person has 4.0, and their colors (on <html>, set by
+// ThemeStudio applyThemeVars). Without 4.0, or signed out: no note, and the
+// plain loading screen.
+const noteKey = (demo) => (demo ? 'demo-loading-4' : 'loading-4');
+export function noteLoading(demo, style = document.documentElement.style) {
+  const v = (name) => style.getPropertyValue(name).trim() || undefined;
+  try {
+    localStorage.setItem(noteKey(demo), JSON.stringify({ al: v('--accent-light') || v('--accent-base'), ad: v('--accent-dark'), p1: v('--p1'), p2: v('--p2') }));
+  } catch {
+    /* private mode: the plain one */
+  }
+}
+export function forgetLoading(demo) {
+  try {
+    localStorage.removeItem(noteKey(demo));
+  } catch {
+    /* private mode */
+  }
+}
