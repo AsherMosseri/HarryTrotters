@@ -44,7 +44,8 @@ export function useMyLook({ myKey, person, rename, renames, preview = false, use
   const [theme, setTheme] = useLocalStorage('theme', 'system');
   const [palette, setPalette] = useLocalStorage('palette', '');
   const [season, setSeason] = useLocalStorage('season-look', null);
-  const [custom, setCustom] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
+  const [savedCustom, setCustom] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
+  const custom = savedCustom || CUSTOM_DEFAULT; // a saved null crashed the app
   const [rec, setRec] = useLocalStorage(key, null);
   const look = useMemo(() => ({ palette, season, theme, custom }), [palette, season, theme, custom]);
 
