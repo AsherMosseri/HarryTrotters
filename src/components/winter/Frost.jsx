@@ -103,11 +103,11 @@ export default function Frost({ dark, page, skip = '' }) {
     const draw = () => {
       timer = 0;
       const app = document.querySelector('#root > .app');
-      if (gone || !img || !app || document.hidden) return;
+      if (gone || !img || !app || !refs.current.box || document.hidden) return; // (no box: it's just been taken away, for the Arcade)
       const root = document.documentElement;
       if (root.classList.contains('kb-open')) return; // hidden, and drawn again after
       const vw = root.clientWidth;
-      const vh = refs.current.box?.offsetHeight || window.innerHeight;
+      const vh = refs.current.box.offsetHeight || window.innerHeight;
       const { rx, ry } = reachFor(vw, vh);
       const strip = parseFloat(getComputedStyle(refs.current.box).paddingTop) || 0; // winter.css: --band-h
       const w = rx + ROOMY;
