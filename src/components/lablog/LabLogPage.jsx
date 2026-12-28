@@ -722,7 +722,7 @@ function WeekPicker({ weeks, mon, setMon }) {
 }
 
 // Team management: one week. Export (at the top of the page) copies it.
-function WeekSummary({ weeks, mon, setMon, s, loading, exportButton }) {
+function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, exportButton }) {
   const top = Math.max(1, ...s.areas.map((a) => a.hours));
   return (
     <section className="chart-card llp-week" aria-label="Weekly summary" data-tour="lablog-week">
@@ -731,7 +731,11 @@ function WeekSummary({ weeks, mon, setMon, s, loading, exportButton }) {
         {exportButton}
         <WeekPicker weeks={weeks} mon={mon} setMon={setMon} />
       </div>
-      {loading ? (
+      {loading && onRetry ? (
+        <button type="button" className="btn" onClick={onRetry}>
+          Couldn’t load that week. Try again
+        </button>
+      ) : loading ? (
         <p className="muted small">Loading that week…</p>
       ) : (
         <>
@@ -871,6 +875,9 @@ export default function LabLogPage({
   const [oldest, setOldest] = useState(liveFrom);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(!nextWindow(liveFrom));
+  // The last load failed: nothing loads by itself until someone tries again,
+  // or picks another day (it retried as fast as it failed).
+  const [failed, setFailed] = useState(false);
   const loadingRef = useRef(false);
   const oldestRef = useRef(liveFrom);
   const loadMore = useCallback(async (back = '') => {
@@ -886,7 +893,9 @@ export default function LabLogPage({
       setOldest(w.from);
       if (!nextWindow(w.from)) setDone(true);
       setStreakFailed(false);
+      setFailed(false);
     } catch {
+      setFailed(true);
       onToast?.('Couldn’t load older logs. Try again.');
       return false;
     } finally {
@@ -896,9 +905,10 @@ export default function LabLogPage({
   }, [loadOlder, onToast]);
   // Load back to a day (a From date, an older week).
   const [want, setWant] = useState('');
+  useEffect(() => setFailed(false), [want]);
   useEffect(() => {
-    if (want && oldest > want && !loading && !done) loadMore(want);
-  }, [want, oldest, loading, done, loadMore]);
+    if (want && oldest > want && !loading && !done && !failed) loadMore(want);
+  }, [want, oldest, loading, done, failed, loadMore]);
 
   const all = useMemo(() => mergeLogs(older, live || []), [older, live]);
   const tasksOf = useCallback((l) => entryTasks(l, tasks), [tasks]);
@@ -1055,8 +1065,8 @@ export default function LabLogPage({
   const settled = liveReady && (all.length > 0 || done);
   useEffect(() => {
     if (shown === 'team' && !picked && settled) setMon(mon);
-    if (shown === 'team' && liveReady && !settled && !loading) loadMore(); // a long break: look further back
-  }, [shown, picked, settled, mon, liveReady, loading, oldest, loadMore]);
+    if (shown === 'team' && liveReady && !settled && !loading && !failed) loadMore(); // a long break: look further back
+  }, [shown, picked, settled, mon, liveReady, loading, failed, oldest, loadMore]);
   useEffect(() => {
     if (shown === 'team') setWant(mon);
   }, [shown, mon]);
@@ -1159,6 +1169,7 @@ export default function LabLogPage({
             setMon={setMon}
             s={summary}
             loading={weekLoading || !settled}
+            onRetry={failed && !loading ? () => loadMore(mon) : null}
             exportButton={phone ? <ExportButton onClick={() => setExporting(true)} /> : null}
           />
         </>

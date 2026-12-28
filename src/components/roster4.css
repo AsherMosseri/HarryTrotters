@@ -2,6 +2,7 @@
    photo, name, grade and a dot for each subteam; a tap has the rest. */
 .rt4-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .rt4-top .btn { flex: none; min-height: 44px; }
+@media (min-width: 761px) { .rt4-top:has(.btn) > .seg-tabs { flex: none; width: auto; margin: 0; } } /* beside the button: as wide as its words */
 @media (max-width: 760px) { .rt4-top { flex-direction: column; align-items: stretch; } .rt4-top .btn { justify-content: center; } }
 .shell .content.team4 { gap: 0; }
 .team4 .join-reqs, .team4 .wr-admin { margin-bottom: 16px; }
