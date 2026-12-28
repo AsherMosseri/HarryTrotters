@@ -3,7 +3,7 @@
 // of separate pop-ups one after another. No React here, so the test
 // (scripts/test-first-open.mjs) runs it in node.
 //
-//   1. hello   Welcome (new on this device) or "4.0 is here" (upgrading)
+//   1. hello   Welcome (a brand new account) or "4.0 is here" (upgrading)
 //   2. look    Pick your look (in season; its own record, look-picker)
 //   3. notify  Turn on notifications, only if this device can and they're off
 //   4. locate  The lab location check, only if it's on and the phone hasn't
@@ -24,11 +24,25 @@ export const FLOW_KEY = 'first-open-v4';
 // The record: { hello, look, notify, locate, tour, done } (times), or {}.
 export const cleanRecord = (r) => (r && typeof r === 'object' && !Array.isArray(r) ? r : {});
 
-// Is this person in the flow now? 4.0 on, not Asher's preview of someone,
-// not finished, and new on this device, upgrading, or already partway in.
-export function inFlow({ four, preview = false, rec, newHere, upgrading }) {
+// This device's record with the steps answered on any device (seen.js). `done`
+// stays the device's own: finished elsewhere, this phone's own questions are
+// all that's left.
+export function withAccount(rec, flow) {
+  const r = { ...cleanRecord(rec) };
+  for (const id of ['hello', 'look', 'tour']) {
+    const t = cleanRecord(flow)[id];
+    if (t && !(r[id] <= t)) r[id] = t;
+  }
+  return r;
+}
+
+// Is this person in the flow now? 4.0 on, not Asher's preview of someone, the
+// account's copy in (held: not yet, or offline; they may have seen it all on
+// another device), not finished here, and brand new, upgrading, or already
+// partway in.
+export function inFlow({ four, preview = false, held = false, rec, newHere, upgrading }) {
   const r = cleanRecord(rec);
-  return !!four && !preview && !r.done && (!!newHere || !!upgrading || !!r.hello);
+  return !!four && !preview && !held && !r.done && (!!newHere || !!upgrading || !!r.hello);
 }
 
 // What each step wants now. push: the device's notifications ('off' means it

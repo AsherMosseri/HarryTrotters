@@ -1139,6 +1139,23 @@ export const firebaseStore = {
   saveChatReads(owner, reads) {
     return quietSetDoc(doc(db, 'chatReads', personId(owner)), { owner, reads }, { merge: true });
   },
+  // What this person has seen (src/seen.js: the welcome, the tour…), on that
+  // same record. The two listeners share one read of it. cb gets { seen, had,
+  // loaded }: loaded is false while it's only this device's offline copy,
+  // which can't say that something was never seen.
+  subscribeSeen(owner, cb, onError) {
+    return onSnapshot(
+      doc(db, 'chatReads', personId(owner)),
+      { includeMetadataChanges: true },
+      (snap) => cb({ seen: snap.data()?.seen || {}, had: snap.exists(), loaded: !snap.metadata.fromCache }),
+      onError,
+    );
+  },
+  // Only once the record is there (the app marks chats read on the first
+  // open): the rules want it whole, and an empty map here would clear it.
+  saveSeen(owner, seen) {
+    return quietSetDoc(doc(db, 'chatReads', personId(owner)), { owner, seen }, { merge: true });
+  },
   subscribeNotes(owner, cb, onError) {
     return onSnapshot(doc(notesCol, personId(owner)), (snap) => cb(snap.exists() ? snap.data().notes || {} : {}), onError);
   },

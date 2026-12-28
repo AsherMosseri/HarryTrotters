@@ -20,6 +20,7 @@ import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { NAME_FAIL, rosterMatch } from '../../functions/shared/signin.js';
 import { REQUESTS_TO } from '../config.js';
+import { isOnline, onConnection } from '../connection.js';
 import { DEMO_GRADES, DEMO_MANAGERS, DEMO_RENAMED, DEMO_ROSTER as ROSTER, demoRoles } from './demoRoster.js';
 import { deliver } from '../adOrders.js';
 import * as casino from '../../functions/shared/casino.js';
@@ -5043,6 +5044,25 @@ export const demoStore = {
   },
   async saveChatReads(owner, reads) {
     state.chatReads = { ...(state.chatReads || {}), ...reads };
+    commit();
+  },
+  // Like the real one, but each demo person has their own (the demo's chat
+  // reads are shared). Offline it never says loaded, like Firestore's copy.
+  subscribeSeen(owner, cb) {
+    const id = personId(owner);
+    const send = () => cb({ seen: { ...(state.seen?.[id] || {}) }, had: !!state.seen?.[id] || !!Object.keys(state.chatReads || {}).length, loaded: isOnline() });
+    const offData = listen(send);
+    const offLine = onConnection(send);
+    return () => {
+      offData();
+      offLine();
+    };
+  },
+  async saveSeen(owner, seen) {
+    const id = personId(owner);
+    const have = { ...(state.seen?.[id] || {}) };
+    for (const [k, v] of Object.entries(seen)) have[k] = v && typeof v === 'object' ? { ...(have[k] || {}), ...v } : v;
+    state.seen = { ...(state.seen || {}), [id]: have };
     commit();
   },
   subscribeNotes(owner, cb) {

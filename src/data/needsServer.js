@@ -89,6 +89,7 @@ const READS = /^(subscribe|watch|get|load|recent|search|list|new|on[A-Z]|ping|is
 const QUIET = new Set([
   'setPresence',
   'saveChatReads',
+  'saveSeen',
   'markInboxRead',
   'deleteProfileFile',
   'bumpLabChips',

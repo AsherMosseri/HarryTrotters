@@ -4,6 +4,7 @@
 // without 4.0. With the queue (gateQueue.js): one card at a time, in order,
 // and a check-in, poll or lab log still where it always was.
 // Run: node scripts/test-first-open.mjs
+import { readFileSync } from 'node:fs';
 import * as F from '../src/firstOpen.js';
 import { GATES, firstGate } from '../src/gateQueue.js';
 
@@ -104,6 +105,11 @@ eq(['checkin', 'poll', 'lablog', 'location', 'season'].every((g) => GATES.indexO
 eq(firstGate({ checkin: true, notify: true }), 'notify', 'one at a time: the flow’s card, then the check-in');
 eq(firstGate({ checkin: true, whatsnew: true }), 'checkin', 'a check-in before the tour, where it always was');
 eq(firstGate({ hello: true, welcome: true }), 'welcome', 'never both Welcome and 4.0 is here');
+
+// Pick your look waits until the flow is ready too: it used to flash up before
+// step 1, while the location question was still being worked out.
+const ws = readFileSync(new URL('../src/components/Workspace.jsx', import.meta.url), 'utf8');
+eq(/^\s*look: lookDue && ready,$/m.test(ws), true, 'the look step never comes before step 1');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
