@@ -67,12 +67,19 @@ function pointsOf(d) {
 const turn = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
 function meets(p, q) {
   let n = 0;
-  for (let i = 1; i < p.length; i++)
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1];
+    const b = p[i];
+    const [left, right] = a[0] < b[0] ? [a[0], b[0]] : [b[0], a[0]];
+    const [top, bottom] = a[1] < b[1] ? [a[1], b[1]] : [b[1], a[1]];
     for (let j = 1; j < q.length; j++) {
-      const [a, b, c, d] = [p[i - 1], p[i], q[j - 1], q[j]];
-      if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) || Math.max(c[0], d[0]) < Math.min(a[0], b[0])) continue;
+      const c = q[j - 1];
+      const d = q[j];
+      // Most pieces are nowhere near each other.
+      if ((c[0] > right && d[0] > right) || (c[0] < left && d[0] < left) || (c[1] > bottom && d[1] > bottom) || (c[1] < top && d[1] < top)) continue;
       if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0) n++;
     }
+  }
   return n;
 }
 
@@ -177,8 +184,11 @@ export function tidyParts(parts, wires) {
   const byId = new Map(parts.map((p) => [p.id, p]));
   const spot = new Map(); // id → { x, y, side? }
   const hubs = parts.filter(isHub).sort((a, b) => a.y - b.y || a.x - b.x);
-  const x0 = snap(hubs[0]?.x ?? Math.min(...parts.map((p) => p.x)));
-  let y = snap(hubs[0]?.y ?? Math.min(...parts.map((p) => p.y)));
+  // With no hub, from the top left part. Not a note: those get moved out from
+  // there, so the next Tidy up would start somewhere else and move everything.
+  const solid = parts.filter((p) => p.type !== 'text');
+  const x0 = snap(hubs[0]?.x ?? Math.min(...(solid.length ? solid : parts).map((p) => p.x)));
+  let y = snap(hubs[0]?.y ?? Math.min(...(solid.length ? solid : parts).map((p) => p.y)));
   let bottom = y;
 
   // Each device goes with the first hub it plugs into, on the side of that port.
@@ -292,4 +302,14 @@ export function tidyParts(parts, wires) {
     if (at.side && p.type !== 'switch') next.side = at.side;
     return next;
   });
+}
+
+// What the Tidy up button offers: the tidied parts, or null when there's
+// nothing to improve (it's already tidy, or tidying would cross more wires
+// than now, as they're drawn).
+export function tidied(parts, wires) {
+  const next = tidyParts(parts, wires);
+  if (JSON.stringify(next) === JSON.stringify(parts)) return null;
+  const drawn = (list) => crossings(list, wires, wireRoutes(list, wires));
+  return drawn(next) <= drawn(parts) ? next : null;
 }

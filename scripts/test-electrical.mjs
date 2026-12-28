@@ -10,7 +10,7 @@ registerHooks({
     url.endsWith('.webp') ? { format: 'module', source: `export default ${JSON.stringify(url)}`, shortCircuit: true } : next(url, context),
 });
 const { defaultDiagram, KINDS, PART_TYPES, ADDABLE, partSize } = await import('../src/electrical.js');
-const { portLists, tidyParts, wireRoutes, crossings } = await import('../src/electricalLayout.js');
+const { portLists, tidied, tidyParts, wireRoutes, crossings } = await import('../src/electricalLayout.js');
 const { eq, ok, done } = checks();
 
 const rowsOf = (d, hub) => portLists(d.parts, d.wires).find((l) => l.hub.id === hub).rows.map((r) => `${r.port}: ${r.to}`);
@@ -108,4 +108,69 @@ check('a full robot', big);
 const loose = [dev('a', 'motor', 1), dev('b', 'motor', 1), { id: 't', type: 'text', x: 5, y: 5, text: 'hi' }];
 eq(overlaps(tidyParts(loose, [])), [], 'no hub: the loose parts still come apart');
 eq(tidyParts([], []), [], 'an empty diagram stays empty');
+
+// What Tidy up offers: never more crossed wires than now, and nothing once it's kept.
+const drawn = (parts, wires) => crossings(parts, wires, wireRoutes(parts, wires));
+eq(tidied(check('our drawing, tidied', d), d.wires), null, 'a tidy diagram: nothing to offer');
+ok(!!tidied(mixed.parts, mixed.wires), 'a scrambled one: something to offer');
+eq(tidied([], []), null, 'an empty one: nothing');
+{
+  const both = [...d.wires, { id: 'q', from: ['fl', 'enc'], to: ['eh', 'e3'] }];
+  const next = tidied(d.parts, both);
+  ok(!next || drawn(next, both) <= drawn(d.parts, both), 'one motor on both hubs: no more crossings than before');
+  eq(next && tidied(next, both), null, 'one motor on both hubs: a second press changes nothing');
+}
+{
+  let seed = 7;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const at = () => ({ x: Math.round((rnd() - 0.5) * 2000), y: Math.round((rnd() - 0.5) * 2000) });
+  const SIDES = ['left', 'right', 'top', 'bottom'];
+  const devices = ADDABLE.filter((t) => !PART_TYPES[t].hub && PART_TYPES[t].ports?.length);
+  // Our robot with some parts moved and up to eight more devices on free ports of either hub.
+  const ours = () => {
+    const parts = d.parts.map((p) => (rnd() < 0.5 ? { ...p, ...at() } : p));
+    const wires = [...d.wires];
+    const used = new Set(wires.flatMap((w) => [w.from.join(), w.to.join()]));
+    for (let i = Math.floor(rnd() * 9); i > 0; i--) parts.push({ id: `n${i}`, type: pick(devices), label: `N${i}`, side: pick(SIDES), ...at() });
+    const free = (kind) =>
+      parts.flatMap((h) => (PART_TYPES[h.type].hub ? PART_TYPES[h.type].ports.filter((q) => q.kind === kind && !used.has(`${h.id},${q.id}`)).map((q) => [h.id, q.id]) : []));
+    for (const p of parts)
+      for (const port of PART_TYPES[p.type].hub ? [] : PART_TYPES[p.type].ports || []) {
+        const to = !used.has(`${p.id},${port.id}`) && rnd() < 0.6 && pick(free(port.kind));
+        if (!to) continue;
+        used.add(to.join());
+        wires.push({ id: `x${wires.length}`, from: [p.id, port.id], to });
+      }
+    return { parts, wires };
+  };
+  // Anything at all, plugged in anywhere.
+  const anything = () => {
+    const parts = Array.from({ length: Math.floor(rnd() * 14) }, (_, i) => {
+      const type = pick(ADDABLE);
+      return { id: `p${i}`, type, label: `P${i}`, ...at(), ...(rnd() < 0.5 && { side: pick(SIDES) }), ...(type === 'text' && { text: 'Two\nlines', size: 10 + Math.floor(rnd() * 38) }) };
+    });
+    const ported = parts.filter((p) => PART_TYPES[p.type].ports?.length);
+    const wires = ported.length ? Array.from({ length: Math.floor(rnd() * parts.length * 1.5) }, (_, i) => ({ id: `w${i}`, from: endOf(pick(ported)), to: endOf(pick(ported)) })) : [];
+    return { parts, wires };
+  };
+  const endOf = (p) => [p.id, pick(PART_TYPES[p.type].ports).id];
+  const count = { offered: 0, more: 0, again: 0, wiring: 0, over: 0 };
+  // MANY=10000 for a longer run.
+  const many = Number(process.env.MANY) || 2000;
+  for (let i = 0; i < many; i++) {
+    const { parts, wires } = i % 2 ? ours() : anything();
+    const was = JSON.stringify([parts, wires]);
+    const next = tidied(parts, wires);
+    if (JSON.stringify([parts, wires]) !== was) count.wiring++;
+    if (!next) continue;
+    count.offered++;
+    if (JSON.stringify(strip(next)) !== JSON.stringify(strip(parts))) count.wiring++;
+    if (drawn(next, wires) > drawn(parts, wires)) count.more++;
+    if (tidied(next, wires)) count.again++;
+    if (overlaps(next.filter((p) => p.type !== 'text')).length) count.over++;
+  }
+  ok(count.offered > many / 2, 'thousands of made-up diagrams: most can be tidied', count);
+  eq({ ...count, offered: 0 }, { offered: 0, more: 0, again: 0, wiring: 0, over: 0 }, 'never more crossings, nothing left to do after Keep, no part changed or covered');
+}
 done();

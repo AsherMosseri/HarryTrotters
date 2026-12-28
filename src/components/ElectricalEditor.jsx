@@ -15,7 +15,7 @@ import {
   wireKind,
   wirePath,
 } from '../electrical.js';
-import { portLists, tidyParts, wireRoutes } from '../electricalLayout.js';
+import { portLists, tidied, wireRoutes } from '../electricalLayout.js';
 import { itemId } from '../data/diff.js';
 import { useV4 } from '../controls.js';
 import { fullTime, useMedia } from '../util.js';
@@ -299,6 +299,13 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   const viewRef = useRef(view);
   viewRef.current = view;
   const [saving, setSaving] = useState('');
+  // Shown there instead for a few seconds, whatever's being saved.
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(''), 4000);
+    return () => clearTimeout(t);
+  }, [note]);
   const [panel, setPanel] = useState(null); // 'history' | 'ports'
   // Hand tool: one finger always moves the view (parts stay put), for a crowded diagram on a tablet.
   const [hand, setHand] = useState(false);
@@ -414,7 +421,12 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   }, [four, narrow, down, sel, tab]);
 
   const { parts, wires } = diagram;
-  const shown = useMemo(() => (tidying ? { parts: tidyParts(parts, wires), wires } : diagram), [tidying, diagram]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Worked out from the drawing as it is now: someone else may save a change meanwhile.
+  const tidyShown = useMemo(() => (tidying ? tidied(parts, wires) : null), [tidying, parts, wires]);
+  const shown = useMemo(() => (tidyShown ? { parts: tidyShown, wires } : diagram), [tidyShown, wires, diagram]);
+  useEffect(() => {
+    if (tidying && !tidyShown) setTidying(false);
+  }, [tidying, tidyShown]);
   const selPart = sel?.kind === 'part' ? parts.find((p) => p.id === sel.id) : null;
   const selWire = sel?.kind === 'wire' ? wires.find((w) => w.id === sel.id) : null;
 
@@ -464,17 +476,17 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   };
 
   const tidy = () => {
-    const next = tidyParts(docRef.current.parts, docRef.current.wires);
     setSel(null);
     setPending(null);
     setPanel(null);
     setAdding(false);
-    if (JSON.stringify(next) === JSON.stringify(docRef.current.parts)) setSaving('Already tidy');
-    else setTidying(true);
+    if (tidied(docRef.current.parts, docRef.current.wires)) setTidying(true);
+    else setNote('Nothing to tidy up');
   };
   // One edit, so one Undo puts it all back.
   const keepTidy = () => {
-    change({ ...docRef.current, parts: tidyParts(docRef.current.parts, docRef.current.wires) });
+    const parts = tidied(docRef.current.parts, docRef.current.wires);
+    if (parts) change({ ...docRef.current, parts });
     setTidying(false);
   };
   // Both of these swap the whole drawing, so they ask first.
@@ -1030,9 +1042,9 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
           <div className="dg4-head">
             <div className="dg4-title">
               <h2>Electrical diagram</h2>
-              {saving && (
+              {(note || saving) && (
                 <span className="muted small" role="status">
-                  {saving}
+                  {note || saving}
                 </span>
               )}
             </div>
