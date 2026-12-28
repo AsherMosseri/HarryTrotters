@@ -6,6 +6,7 @@ import { AnimatedDecoration, CustomDecoration, DecorationBehind } from './decoRe
 import { watchDeco } from '../decoMotion.js';
 import { createPortal } from 'react-dom';
 import { Icon } from './shell/icons.jsx';
+import { isOnline, onConnection } from '../connection.js';
 
 // Profiles, who's online, and each person's subteams, for any component that
 // shows people (set up in Workspace; empty on the join screen).
@@ -48,18 +49,12 @@ const MOVING = new Set(['rainbow', 'neon', 'flame', 'stars', 'gear', 'robot']);
 
 // own: your own picture in a corner of the screen, or a preview while you pick
 // a decoration; it always moves (decoMotion.js).
-// Colored initials as a picture: drawn behind a photo while it loads, so a
-// slow connection shows who it is instead of an empty circle.
-const initialsArt = (name) => {
-  const text = initials(name).replace(/[<>&'"]/g, '');
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='${colorFor(name)}'/><text x='50' y='50' dy='.35em' text-anchor='middle' font-family='system-ui,-apple-system,sans-serif' font-weight='700' font-size='40' fill='${inkFor(name)}'>${text}</text></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") center / cover no-repeat`;
-};
-
 export function Avatar({ name: saved, size = 26, photo, showOnline = false, decoration, decorationCustom, own = false }) {
   const people = usePeople();
   // A photo that wouldn't load: initials instead (an empty circle before).
   const [broken, setBroken] = useState('');
+  // Back online: ask for it again.
+  useEffect(() => (broken ? onConnection(() => isOnline() && setBroken('')) : undefined), [broken]);
   // The current name, even for something saved before a rename.
   const name = people?.rename ? people.rename(saved || '') : saved;
   const got = photo || people?.photoOf(name);
@@ -70,20 +65,25 @@ export function Avatar({ name: saved, size = 26, photo, showOnline = false, deco
       <GifAvatar src={src} name={name} size={size} />
     ) : (
       <img
-        // A new photo is a new img: onLoad clears the initials behind it by
-        // hand, and React wouldn't put them back for the next photo's load.
+        // A new photo is a new img: onLoad clears the plain circle behind it by
+        // hand, and React wouldn't put it back for the next photo's load.
+        // (Not their initials: on a slow connection those stood there for
+        // seconds, as if there were no photo.)
         key={src}
         className="avatar"
         src={src}
         alt={name}
         title={name}
-        style={{ width: size, height: size, background: initialsArt(name || '') }}
+        style={{ width: size, height: size, background: 'var(--surface-2)' }}
         referrerPolicy="no-referrer"
         // Loaded: nothing behind it (a photo with see-through parts).
         onLoad={(e) => (e.currentTarget.style.background = 'transparent')}
         onError={() => setBroken(src)}
       />
     )
+  ) : people?.photosIn === false && !photo && !broken ? (
+    // Nobody's photos are in yet: don't say they have none.
+    <span className="avatar avatar-wait" title={name} style={{ width: size, height: size }} />
   ) : (
     <span className="avatar" title={name} style={{ width: size, height: size, background: colorFor(name), color: inkFor(name), fontSize: size * 0.4 }}>
       {initials(name)}

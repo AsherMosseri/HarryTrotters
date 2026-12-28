@@ -180,7 +180,7 @@ export default function ChatView({
   // no list). arcade: the chat list's Arcade row ({ count, onOpen }).
   // onArcade(route): typed games and coin commands go to the Arcade.
   lounge = false,
-  loaded = true, // the Lounge: #arcade's whole newest page is here (not only what's unread)
+  loaded = true, // the conversation's whole newest page is here (not only what's unread)
   arcade = null,
   onArcade = null,
   // 4.0's Lab log page (lablog/LabLogPage.jsx): the chat list's Lab log row
@@ -1237,7 +1237,13 @@ export default function ChatView({
           )}
           {!all.length && !lounge && (
             <div className="empty conv-empty">
-              {conv.kind === 'dm' ? <p>No messages with {conv.label} yet.</p> : <p>Nothing in #{conv.name} yet.</p>}
+              {!loaded ? (
+                <p>Loading messages…</p>
+              ) : conv.kind === 'dm' ? (
+                <p>No messages with {conv.label} yet.</p>
+              ) : (
+                <p>Nothing in #{conv.name} yet.</p>
+              )}
             </div>
           )}
           {shownMessages.map((m, i) => {

@@ -3,6 +3,7 @@ import { relTime } from '../util.js';
 import { isIOS } from '../data/push.js';
 import { PopupAds } from './Ads.jsx';
 import { Icon } from './shell/icons.jsx';
+import { WhenSure } from './Waiting.jsx';
 
 const ICONS = {
   announcement: 'announce',
@@ -192,7 +193,9 @@ export default function Inbox({ items, pushStatus, onEnablePush, onDisablePush, 
             ))}
             {!items.length && (
               <li className="inbox-empty">
-                Nothing yet. Announcements, @mentions, tasks given to you, and due-tomorrow reminders show up here.
+                <WhenSure of="?Inbox" lines={2}>
+                  Nothing yet. Announcements, @mentions, tasks given to you, and due-tomorrow reminders show up here.
+                </WhenSure>
               </li>
             )}
           </ul>

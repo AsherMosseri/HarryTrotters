@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from './shell/icons.jsx';
+import { Quiet } from './Waiting.jsx';
 import { robotFact } from '../../functions/shared/today.js';
 
 // 4.0's team robot on Today (functions/shared/pets.js mascotState): a
@@ -108,9 +109,22 @@ export function robotLine(m) {
 }
 
 // The team robot box in Today's side column. m: mascotState(...).
-export function TeamRobotCard({ m }) {
+// known: false until the hours, tasks and logs it's made of are in.
+export function TeamRobotCard({ m, known = true }) {
   const [open, setOpen] = useState(false);
   const face = m.onBreak ? 'rest' : m.mood;
+  if (!known)
+    return (
+      <section className="robot-card r-ok" aria-label="Team robot">
+        <div className="robot-main">
+          <RobotArt mood="ok" energy={0} onBreak={false} />
+          <div className="robot-text">
+            <b>Team robot</b>
+            <Quiet lines={2} />
+          </div>
+        </div>
+      </section>
+    );
   return (
     <section className={`robot-card r-${face}`} aria-label="Team robot">
       <div className="robot-main">

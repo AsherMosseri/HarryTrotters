@@ -5,12 +5,22 @@
 // build (vite.config.js fills in MANIFEST and BUILD at build time), so after
 // one online visit the app opens with no internet. Rules, so nobody is ever
 // stuck on an old version:
-// - The page itself (index.html) goes to the network first, and only falls
-//   back to the saved copy when there's no connection (or it's very slow).
+// - Opening the app shows the saved copy at once, whatever the connection (it
+//   used to ask the network for the page first and wait up to 5 seconds, a
+//   white screen on one bar). The check for something newer runs behind it:
+//   the browser looks at this file on every open, and the page asks
+//   version.json (UpdateGate), so a new version still shows its update screen,
+//   newer code still loads quietly, and the next open has it either way.
+// - Asked for a new version (?v=, the Update button and the quiet reload), the
+//   page comes from this worker if it already has that build, else from the
+//   network, falling back to the saved copy.
+// - A saved copy that has been behind the live site for a day (a new one never
+//   finished saving) stops coming first: then the network does (behind(), below).
 // - Code and pictures have hashed names, so they come from the saved copy.
 // - version.json, offline.json and this file are never served from a copy.
-// - Each build saves into its own cache; the old ones are deleted when a new
-//   worker takes over.
+// - Each build saves into its own cache. When a new worker takes over, the
+//   build before it stays too: a page still open on it can need a file it
+//   hasn't loaded yet, and the live site no longer has those. Older ones go.
 // - Kill switch: if offline.json says { "enabled": false } this worker clears
 //   its caches and stops (see docs/3.0-launch.md, "Offline copy").
 // Only the app's own files are touched. Firebase (sign-in, accounts, data,
@@ -33,6 +43,8 @@ const FONTS = `ftc-fonts|${SCOPE_PATH}`;
 const NESTED = SCOPE_PATH + 'next/';
 // Waiting longer than this for the network on a page load falls back to the saved copy.
 const SLOW = 5000;
+// How long the saved copy may be behind the live site and still come first.
+const BEHIND_MAX = 24 * 3600 * 1000;
 
 // Files that never change under the same name, so an older build's copy is as good as a new download.
 const same = (rel) => rel.startsWith('assets/') || rel.startsWith('parts/');
@@ -118,8 +130,12 @@ async function saveExtras() {
 self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
-      // Drop every other build's copy.
-      for (const k of await caches.keys()) if (k.startsWith(PREFIX) && k !== CACHE) await caches.delete(k);
+      // Keep the newest other complete copy (caches.keys() is oldest first):
+      // pages open now came from it. Drop the rest.
+      const others = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== CACHE);
+      let keep = null;
+      for (const k of others) if (await (await caches.open(k)).match(SCOPE)) keep = k;
+      for (const k of others) if (k !== keep) await caches.delete(k);
       await self.clients.claim();
     })(),
   ),
@@ -178,14 +194,41 @@ async function current() {
   return cache;
 }
 
+// Whether the live site has had another build for a day already. Asked behind
+// a page that opened from the saved copy; the answer counts from the next one.
+const BEHIND = SCOPE + 'behind'; // kept in this build's own cache: { code, at }
+async function behind(cache) {
+  try {
+    const { code, at } = await (await cache.match(BEHIND)).json();
+    return !!code && Date.now() - at > BEHIND_MAX;
+  } catch {
+    return false;
+  }
+}
+async function lookAhead(cache) {
+  const res = await fetch(`${SCOPE}version.json?t=${Date.now()}`, { cache: 'no-store' });
+  const code = res.ok ? (await res.json()).code : '';
+  if (!code) return;
+  if (code === BUILD) return void (await cache.delete(BEHIND));
+  if (!(await cache.match(BEHIND))) await cache.put(BEHIND, new Response(JSON.stringify({ code, at: Date.now() })));
+}
+
 async function page(event) {
   const req = event.request;
   const cache = await current();
   if (!cache) return fetch(req); // no copy (kill switch, or still installing)
   event.waitUntil(killCheck(false));
   const saved = () => cache.match(SCOPE, { ignoreSearch: true, ignoreVary: true });
-  // A plain update (?v=) is asked for by hand: give the network longer.
-  const wait = new URL(req.url).searchParams.has('v') ? SLOW * 2 : SLOW;
+  const asked = new URL(req.url).searchParams.get('v');
+  if (asked === BUILD || (!asked && !(await behind(cache)))) {
+    const copy = await saved();
+    if (copy) {
+      event.waitUntil(lookAhead(cache).catch(() => {}));
+      return copy;
+    }
+  }
+  // An update (?v=) is asked for by hand: give the network longer.
+  const wait = asked ? SLOW * 2 : SLOW;
   try {
     const res = await Promise.race([
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }),
@@ -204,11 +247,20 @@ async function file(req, url) {
   if (!cache) return fetch(req);
   // ignoreVary: a host that answers "Vary: Origin" (vite preview does) would
   // otherwise never match the page's own script requests, which carry an Origin.
-  const hit = await cache.match(req, { ignoreSearch: true, ignoreVary: true });
+  const how = { ignoreSearch: true, ignoreVary: true };
+  const hit = await cache.match(req, how);
   if (hit) return hit;
+  const rel = url.pathname.slice(SCOPE_PATH.length);
+  // A page still open on the build before this one.
+  if (same(rel)) {
+    for (const k of await caches.keys()) {
+      const old = k.startsWith(PREFIX) && k !== CACHE && (await (await caches.open(k)).match(req, how));
+      if (old) return old;
+    }
+  }
   const res = await fetch(req);
   // Something from this build that wasn't in the list: keep it for next time.
-  if (res.ok && same(url.pathname.slice(SCOPE_PATH.length))) cache.put(req, res.clone()).catch(() => {});
+  if (res.ok && same(rel)) cache.put(req, res.clone()).catch(() => {});
   return res;
 }
 

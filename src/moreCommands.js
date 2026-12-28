@@ -3,6 +3,7 @@
 // rest and runs them through runMore(); chat/Commands.jsx draws their cards
 // (most use the shared "info" card: a title, rows, lines, code and a citation).
 
+import { chunk } from './chunks.js';
 import { CHEERS, COMPLIMENTS, FACTS, HOT_TAKES, HYPE, JOKES, RIDDLES } from './funContent.js';
 import { EXPLAIN, EXPLAIN_ALIASES, JAVA, JAVA_ALIASES, TIPS, TIP_AREAS } from './learnContent.js';
 import * as R from './robotics.js';
@@ -296,7 +297,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
     // ---------- robotics help ----------
     case 'rule': {
       if (!args) return need('a rule number or a word');
-      const { RULES, MANUAL } = await import('./rulebook.js');
+      const { RULES, MANUAL } = await chunk(() => import('./rulebook.js'));
       const m = RULE_ID.exec(args.trim());
       if (m) {
         const id = `${m[1].toUpperCase()}${m[2]}`;
@@ -320,7 +321,7 @@ export async function runMore({ cmd, args }, ctx, { card: post, need, group = nu
     }
     case 'define': {
       if (!args) return need('a term');
-      const { GLOSSARY, MANUAL } = await import('./rulebook.js');
+      const { GLOSSARY, MANUAL } = await chunk(() => import('./rulebook.js'));
       const q = args.trim().toUpperCase();
       const g =
         GLOSSARY.find((x) => x.term === q || x.term.split('/').includes(q)) ||

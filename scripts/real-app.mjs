@@ -29,7 +29,7 @@ function playwright() {
 }
 
 // firebaseStore.js as it is, pointed at the emulators.
-const toEmulators = {
+export const toEmulators = {
   name: 'to-emulators',
   enforce: 'pre',
   transform(code, id) {
@@ -39,12 +39,13 @@ const toEmulators = {
       if (!out.includes(a)) throw new Error(`real-app.mjs: firebaseStore.js no longer has: ${a}`);
       out = out.replace(a, b);
     };
-    swap('import { getAuth,', 'import { connectAuthEmulator, getAuth,');
+    swap('import {\n  browserLocalPersistence,', 'import {\n  connectAuthEmulator,\n  browserLocalPersistence,');
     swap('import {\n  initializeFirestore,', 'import {\n  connectFirestoreEmulator,\n  initializeFirestore,');
     swap('initializeApp(firebaseConfig)', `initializeApp({ apiKey: 'demo', projectId: '${PROJECT}', appId: 'demo' })`);
+    const signIn = 'if (auth.reloadAndSetCurrentUserOrClear)';
     swap(
-      'const auth = getAuth(app);',
-      `const auth = getAuth(app); connectAuthEmulator(auth, 'http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}', { disableWarnings: true }); onAuthStateChanged(auth, (u) => { window.__uid = u?.uid || null; });`,
+      signIn,
+      `connectAuthEmulator(auth, 'http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}', { disableWarnings: true }); onAuthStateChanged(auth, (u) => { window.__uid = u?.uid || null; }); ${signIn}`,
     );
     const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
     const was = out;

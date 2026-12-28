@@ -1,5 +1,13 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, onAuthStateChanged, signInAnonymously, signOut as fbSignOut } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  browserSessionPersistence,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  onAuthStateChanged,
+  signInAnonymously,
+  signOut as fbSignOut,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   persistentLocalCache,
@@ -9,7 +17,7 @@ import {
   getDoc,
   getDocFromCache,
   getDocFromServer,
-  onSnapshot,
+  onSnapshot as fsOnSnapshot,
   serverTimestamp,
   writeBatch as fsWriteBatch,
   increment,
@@ -59,10 +67,25 @@ import { OTHER as WISH_OTHER, categoryList, mergeCategories, newWish, partFromWi
 import { nameKey } from '../../functions/shared/team.js';
 import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
+import { listening } from './heard.js';
 import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
 
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+// Who this device is signed in as is kept on the device (the same places
+// getAuth uses), so starting never has to wait for the network. Two things
+// made it wait anyway, "Connecting…" for 11 seconds on one bar:
+// - getAuth also sets up sign-in pop-ups, which the app doesn't use: on phones
+//   and in Safari it loads Google's code and a hidden page for them, and
+//   nothing starts until those have come or failed. Not set up here.
+// - it asks the server about the saved account before saying who it is. With
+//   no connection it just goes ahead with the saved one; now it always does.
+//   Nothing is let in by that: the server checks the token on every read, a
+//   token that's no good anymore signs the device out when it's renewed (at
+//   most an hour), and App.jsx checks the device's members doc on each open.
+// scripts/test-open.mjs checks that the SDK still has that step by this name;
+// without it, starting would only be slow again.
+const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
+if (auth.reloadAndSetCurrentUserOrClear) auth.reloadAndSetCurrentUserOrClear = (user) => auth.directlySetCurrentUser(user);
 const storage = getStorage(app);
 // The offline copy of the team's data (IndexedDB, shared by every tab): the
 // last-known schedule, tasks, checklists and chat stay readable with no
@@ -76,6 +99,98 @@ const CACHE_MAX = 100 * 1024 * 1024;
 const db = initializeFirestore(app, {
   localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_MAX }),
 });
+
+// Every listener, followed by heard.js: which lists the app really has, and
+// which it hasn't heard about yet. The first answer usually comes from the
+// offline copy. If that one is empty, it's held back until the server has
+// answered: it may only mean the list was never saved here ("No tasks yet" to
+// someone with ten). With no answer coming (offline, or HOLD is up), it's
+// passed on after all, so a page isn't left on "Loading…".
+const HOLD = 12000;
+const isEmpty = (snap) => (snap.docs ? snap.empty : !snap.exists());
+function onSnapshot(ref, ...rest) {
+  const opts = typeof rest[0] === 'function' ? null : rest.shift();
+  const [next, onError] = rest;
+  const report = listening();
+  // The ones that ask for metadata tell a saved answer from the server's themselves.
+  if (opts?.includeMetadataChanges)
+    return fsOnSnapshot(
+      ref,
+      opts,
+      (snap) => {
+        if (!snap.metadata.fromCache) report('sure');
+        else if (!isEmpty(snap)) report('heard');
+        next(snap);
+      },
+      (e) => {
+        report('sure');
+        onError?.(e);
+      },
+    );
+  let sure = false;
+  let passed = false; // it has been told something already
+  let held = null; // the empty answer waiting
+  let timer = null;
+  let stopAsking = null;
+  const answered = () => {
+    sure = true;
+    clearTimeout(timer);
+    stopAsking?.();
+    stopAsking = null;
+  };
+  const pass = () => {
+    clearTimeout(timer);
+    const snap = held;
+    held = null;
+    passed = true;
+    if (!snap) return;
+    next(snap);
+    if (!sure) report('heard'); // the best there is for now
+  };
+  const got = (snap) => {
+    if (!snap.metadata.fromCache && !sure) answered();
+    if (!sure && !passed && isEmpty(snap)) {
+      held = snap;
+      clearTimeout(timer);
+      timer = setTimeout(pass, browserIsOnline() ? HOLD : 0);
+    } else {
+      clearTimeout(timer);
+      held = null;
+      passed = true;
+      next(snap);
+    }
+    if (sure) report('sure');
+    else if (!isEmpty(snap)) report('heard');
+    // The server saying "yes, that's still right" isn't news to a listener
+    // like this one, so ask to be told that once.
+    if (!sure && !stopAsking)
+      stopAsking = fsOnSnapshot(
+        ref,
+        { includeMetadataChanges: true },
+        (s) => {
+          if (s.metadata.fromCache || sure) return;
+          answered();
+          pass();
+          report('sure');
+        },
+        () => {},
+      );
+  };
+  const failed = (e) => {
+    clearTimeout(timer);
+    stopAsking?.();
+    stopAsking = null;
+    report('sure'); // nothing more is coming: the screen says what it can
+    onError?.(e);
+  };
+  const stop = opts ? fsOnSnapshot(ref, opts, got, failed) : fsOnSnapshot(ref, got, failed);
+  return () => {
+    clearTimeout(timer);
+    stopAsking?.();
+    stopAsking = null;
+    stop();
+  };
+}
 
 // Writes land in the offline copy at once, but the server's "done" only comes
 // with a connection. With none (or Wi-Fi that's connected but dead) a screen
@@ -403,7 +518,7 @@ export const firebaseStore = {
   // Accounts (functions/index.js account): status, create, signIn, change,
   // list, reset. Returns { ok, member } or { error } (or what was asked for).
   async account(data) {
-    const call = callable('account', { offline: 'Needs a connection. Connect to Wi‑Fi and try again.' });
+    const call = callable('account', { offline: 'Needs a connection. Get online and try again.' });
     try {
       return (await call(data)).data;
     } catch (e) {
@@ -417,7 +532,7 @@ export const firebaseStore = {
   // A new device's team code: the server checks it (and limits wrong tries)
   // and gives the team's names to pick from. { names } or { error }.
   async signInNames(code) {
-    const call = callable('signInNames', { offline: 'Needs a connection. Connect to Wi‑Fi and try again.' });
+    const call = callable('signInNames', { offline: 'Needs a connection. Get online and try again.' });
     try {
       return (await call({ code })).data;
     } catch (e) {

@@ -39,6 +39,18 @@ export function registerOffline() {
   else window.addEventListener('load', start, { once: true });
 }
 
+// Whether this device has the whole of a build saved (public/sw.js saves the
+// page last, so a copy with the page in it is complete).
+export async function isSaved(code) {
+  try {
+    const here = new URL('./', location.href);
+    const name = `ftc-${here.pathname}|${code}`;
+    return (await caches.has(name)) && !!(await (await caches.open(name)).match(here.href));
+  } catch {
+    return false;
+  }
+}
+
 // A newer version is out: have the worker look for it and save it now, so it's
 // ready by the time someone taps Update.
 export function checkWorkerNow() {

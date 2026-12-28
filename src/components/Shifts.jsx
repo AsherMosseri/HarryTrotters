@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
+import { WhenSure } from './Waiting.jsx';
 import { SUBTEAMS } from '../config.js';
 import { addDays, mondayOf, parseDay, toISO, todayISO } from '../milestones.js';
 import { firstName } from '../util.js';
@@ -1141,7 +1142,9 @@ function ShiftLogList({ log, period, setPeriod, who, setWho, sub, setSub, moreLo
           })}
         </ul>
       ) : (
-        <p className="muted small">No shifts here yet.</p>
+        <p className="muted small">
+          <WhenSure of="?Shifts">No shifts here yet.</WhenSure>
+        </p>
       )}
       {log.length > moreLog && (
         <button className="link-btn small" onClick={() => setMoreLog(moreLog + 40)}>
@@ -2062,7 +2065,9 @@ export default function ShiftsView({
               ))}
             </ul>
           ) : (
-            <p className="muted small">Nobody’s clocked in.</p>
+            <p className="muted small">
+              <WhenSure of="?Shifts">Nobody’s clocked in.</WhenSure>
+            </p>
           )}
         </section>
 
@@ -2156,7 +2161,9 @@ export default function ShiftsView({
               })}
             </ul>
           ) : (
-            <p className="muted small">{isManager ? 'Nothing planned. Tap Plan a shift.' : 'Nothing planned yet.'}</p>
+            <p className="muted small">
+              <WhenSure of="?ShiftPlans">{isManager ? 'Nothing planned. Tap Plan a shift.' : 'Nothing planned yet.'}</WhenSure>
+            </p>
           )}
           {upcoming.length > 6 && (
             <button className="link-btn small" onClick={() => setMore(!more)}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
+import { WhenSure } from '../Waiting.jsx';
 import { Avatar } from '../common.jsx';
 import { useDraftKeys } from '../../drafts.js';
 import { OfflineTitleTag } from './ConnectionPill.jsx';
@@ -139,7 +140,11 @@ function ConvPop({ anchor, convs, currentConv, page, unread, actor, dmsOn, onOpe
             const n = unread[c.key]?.count || 0;
             return row(c, others.length === 1 ? <Avatar name={others[0]} size={24} /> : <Icon name="team" />, c.short, n, n > 0);
           })}
-          {!convs.dms.length && <p className="sb-hint">No messages yet.</p>}
+          {!convs.dms.length && (
+            <p className="sb-hint">
+              <WhenSure of="?Dms">No messages yet.</WhenSure>
+            </p>
+          )}
         </>
       )}
     </div>
@@ -396,7 +401,11 @@ export default function Sidebar({
                     />
                   );
                 })}
-                {!dms.length && <p className="sb-hint">No messages yet.</p>}
+                {!dms.length && (
+                  <p className="sb-hint">
+                    <WhenSure of="?Dms">No messages yet.</WhenSure>
+                  </p>
+                )}
                 {(allDms ? convs.dms.length > DMS_SHOWN : dms.length < convs.dms.length) && (
                   <button className="sb-more" onClick={() => setAllDms(!allDms)} aria-expanded={allDms}>
                     {allDms ? 'Show fewer' : `Show all ${convs.dms.length}`}

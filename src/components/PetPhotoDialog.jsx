@@ -1,3 +1,4 @@
+import { chunk } from '../chunks.js';
 import { useEffect, useRef, useState } from 'react';
 import { CAPTION_MAX } from '../../functions/shared/petphotos.js';
 import { useMarket } from '../market.js';
@@ -31,7 +32,14 @@ const WHY = {
 // Everything the dialog needs from the image code, loaded together (a separate
 // download from the app, so the app itself stays small).
 let toolsLoad = null;
-const tools = () => (toolsLoad ||= Promise.all([import('../bgRemove.js'), import('../petPhotoImage.js')]).then(([bg, img]) => ({ bg, img })));
+const tools = () =>
+  (toolsLoad ||= Promise.all([chunk(() => import('../bgRemove.js')), chunk(() => import('../petPhotoImage.js'))]).then(
+    ([bg, img]) => ({ bg, img }),
+    (e) => {
+      toolsLoad = null; // asked for again next time
+      throw e;
+    },
+  ));
 
 export default function PetPhotoDialog({ pet, onClose, onToast }) {
   const market = useMarket();

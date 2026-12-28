@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { lazyPage } from './lazyPage.jsx';
 import { useMarket } from '../market.js';
 import { usePic } from '../petPics.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
@@ -12,7 +13,7 @@ import { Icon } from './shell/icons.jsx';
 // The cut-out happens on the device (PetPhotoDialog.jsx, loaded only when
 // someone opens it); the checks are on the server (functions/petphotos.js).
 
-const PetPhotoDialog = lazy(() => import('./PetPhotoDialog.jsx'));
+const PetPhotoDialog = lazyPage(() => import('./PetPhotoDialog.jsx'), { over: true });
 const first = (n = '') => n.split(' ')[0];
 const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const ago = (at) => {

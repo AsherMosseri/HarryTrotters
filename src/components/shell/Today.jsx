@@ -2,6 +2,8 @@ import { useContext, useRef } from 'react';
 import { Avatar, PlainName, usePeople } from '../common.jsx';
 import robot from '../../assets/robot-dance.webp';
 import { Icon } from './icons.jsx';
+import { Quiet } from '../Waiting.jsx';
+import { useHeard, useSure } from '../../data/heard.js';
 import { STATUSES } from '../../config.js';
 import { dueInfo } from '../../util.js';
 import { daysBetween, milestoneProgress, parseDay, todayISO } from '../../milestones.js';
@@ -282,6 +284,15 @@ function UsualToday({
   const ready = readiness({ tasks: all, parts, checklists, runs, goal: settings.runGoal, today, eventDate: competition?.start || '', interviewRuns });
   const showReady = ready.show && tasks != null && !ready.ready;
 
+  // What's really known so far (data/heard.js): nothing here says "none"
+  // before the server has answered.
+  const tasksSure = useSure('Tasks');
+  const shiftsSure = useSure('?Shifts');
+  const photoSure = useSure('?Profiles');
+  const readySure = useSure(['Tasks', '?Parts', '?Checklists', '?Runs']);
+  const weekSure = useSure(['Tasks', '?Shifts', '?Runs']);
+  const robotIn = useHeard(['?Shifts', 'Tasks', '?LabLogs']);
+
   // The board's lines: short notes in plain words, each one tappable.
   const firstOverdue = mine.find((t) => isOverdue(t.dueDate, today));
   const others = atLab.filter((s) => s.person !== actor.name).map((s) => first(s.person));
@@ -327,10 +338,11 @@ function UsualToday({
         : { tone: 'bad', text: `${overdue} of your tasks are overdue`, go: () => onOpenTask(firstOverdue.id) }),
     on.includes('tasks') &&
       overdue === 0 &&
+      (mine.length || tasksSure) &&
       (mine.length
         ? { tone: 'warn', text: `Next up: ${mine[0].title || 'Untitled'}`, go: () => onOpenTask(mine[0].id) }
         : { tone: 'calm', text: 'Nothing on your plate', go: () => onPage('tasks') }),
-    on.includes('shifts') && {
+    on.includes('shifts') && (atLab.length > 0 || shiftsSure) && {
       tone: atLab.length ? 'good' : 'calm',
       text: others.length
         ? `${namesLine(others)} ${others.length === 1 ? 'is' : 'are'} at the lab${myShift ? ' with you' : ''}`
@@ -353,6 +365,7 @@ function UsualToday({
     // Nothing left before the event (the card hides itself).
     ready.show &&
       tasks != null &&
+      readySure &&
       ready.ready && { tone: 'good', text: 'Ready. Nothing left before the event.', go: () => onPage('tasks') },
   ].filter(Boolean);
   // Today's sections.
@@ -445,7 +458,7 @@ function UsualToday({
           ))}
         </ul>
       ) : (
-        <p className="today-empty">Nobody’s clocked in.</p>
+        <p className="today-empty">{shiftsSure ? 'Nobody’s clocked in.' : <Quiet />}</p>
       )}
     </section>
   );
@@ -512,7 +525,12 @@ function UsualToday({
               <LabCheckLine {...labCheck} compact />
             </div>
           )}
-          {on.includes('shifts') && quietWeek && (
+          {on.includes('shifts') && quietWeek && !weekSure && (
+            <span className="pit-quiet">
+              <Quiet />
+            </span>
+          )}
+          {on.includes('shifts') && quietWeek && weekSure && (
             <button className="pit-quiet" onClick={() => onPage('shifts')}>
               Quiet week so far: no lab hours, tasks done or practice runs yet.
               {lastHours > 0 && <> Last week the team put in <span className="mono">{lastHours}</span> h.</>}
@@ -552,7 +570,7 @@ function UsualToday({
 
       <ShoutOuts actor={actor} />
 
-      {noPhoto && (
+      {noPhoto && photoSure && (
         <button className="photo-nudge" onClick={onEditProfile}>
           <Avatar name={actor.name} size={32} />
           <span className="grow">
@@ -593,6 +611,10 @@ function UsualToday({
                     <TaskRow key={t.id} task={t} onOpen={onOpenTask} />
                   ))}
                 </ul>
+              ) : !tasksSure ? (
+                <p className="today-empty">
+                  <Quiet lines={2} />
+                </p>
               ) : (
                 <p className="today-empty">
                   Nothing on your plate.{' '}
@@ -612,7 +634,7 @@ function UsualToday({
         </div>
 
         <div className="today-col side">
-          <MascotCard shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
+          <MascotCard known={robotIn} shifts={shifts} tasks={all} logs={lab?.logs || []} roster={roster} />
           {!eventOn && park}
           {api && <BingoCard actor={actor} api={api} sig={bingoSig} />}
           {api && actor.admin && <RecapRow api={api} />}

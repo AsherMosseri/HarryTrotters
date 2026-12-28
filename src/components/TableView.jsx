@@ -1,4 +1,6 @@
 import { Icon } from './shell/icons.jsx';
+import { Quiet } from './Waiting.jsx';
+import { useSure } from '../data/heard.js';
 import { useMemo, useState } from 'react';
 import { STATUSES, SUBTEAMS, priorityById } from '../config.js';
 import { relTime, fullTime, useLocalStorage, waitingNote } from '../util.js';
@@ -19,6 +21,7 @@ const COLUMNS = [
 export default function TableView({ tasks, api, onOpen, total }) {
   const [sort, setSort] = useLocalStorage('table-sort', { key: 'status', dir: 1 });
   const [quick, setQuick] = useState('');
+  const sure = useSure('Tasks');
 
   const rows = useMemo(() => {
     const col = COLUMNS.find((c) => c.key === sort.key) || COLUMNS[1];
@@ -134,7 +137,7 @@ export default function TableView({ tasks, api, onOpen, total }) {
           ))}
         </tbody>
       </table>
-      {!rows.length && <p className="empty">{total ? 'No tasks match these filters.' : 'No tasks yet. Add the first one above!'}</p>}
+      {!rows.length && <p className="empty">{!total && !sure ? <Quiet lines={2} /> : total ? 'No tasks match these filters.' : 'No tasks yet. Add the first one above!'}</p>}
     </div>
   );
 }

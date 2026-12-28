@@ -11,11 +11,12 @@
 //   wrapped.node     the story while it plays (render it once, anywhere)
 //   wrapped.state    settings/wrapped, for team management's section
 //   wrapped.play(d)  play a story from preview numbers ({ me, team, win, name })
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazyPage } from '../lazyPage.jsx';
 import { onWrappedGo } from './wrappedNav.js';
 import './wrappedBits.css';
 
-const WrappedStory = lazy(() => import('./WrappedStory.jsx'));
+const WrappedStory = lazyPage(() => import('./WrappedStory.jsx'), { over: true });
 // Watched on this device (per person: a shared iPad, or demo mode's two people).
 const SEEN = (sid, who) => `wrapped-watched-${sid}-${String(who).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 const seenHere = (sid, who) => {
