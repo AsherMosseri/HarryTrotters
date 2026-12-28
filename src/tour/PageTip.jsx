@@ -24,11 +24,34 @@ const boxOf = (el) => {
   return { top: r.top, left: r.left, width: r.width, height: r.height };
 };
 // Something else is up: a pop-up, a sheet, the tour, or a box being typed in.
-const BUSY = '[role="dialog"], [aria-modal="true"], .panel-backdrop, .lp-gate, .tour, .sheet, [data-loading]';
+// The small ones that open beside a button (＋ in chat, "…" menus, emoji,
+// GIFs, the @ list, the offline note) aren't dialogs, so they're here by role
+// or by name. floating() below catches one this list doesn't know.
+const BUSY = [
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [aria-modal="true"]',
+  '.panel-backdrop, .lp-gate, .tour, .sheet, [data-loading]',
+  '.composer-more, .suggest, .emoji-picker, .gif-picker, .picker-scrim, .floating-picker, .offline-tag-note, .photo-viewer, .cat-party',
+].join(', ');
 function busy() {
   const a = document.activeElement;
   if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
   return [...document.querySelectorAll(BUSY)].some((el) => !el.closest('.page-tip') && shown(el));
+}
+// Is something floating over the page where the card would go? Anything on a
+// layer of its own counts, but not what always floats there (the ＋ button), or
+// what the tip is about.
+const ALWAYS = '.page-tip, .fab, .hidden-coin, .hidden-coin-found, .topbar, .bottom-nav, .sidebar';
+function floating(box, target) {
+  for (const fx of [0.03, 0.5, 0.97])
+    for (const fy of [0.05, 0.5, 0.95]) {
+      const under = document.elementsFromPoint(box.left + box.width * fx, box.top + box.height * fy).find((el) => !el.closest('.page-tip'));
+      if (!under || under.closest(ALWAYS)) continue;
+      for (let el = under; el && el !== document.body && !el.contains(target); el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (/^(fixed|absolute)$/.test(css.position) && Number(css.zIndex) >= 5) return true;
+      }
+    }
+  return false;
 }
 // Is the thing itself on top at its middle (or near its top, for a tall one)?
 function onTop(el) {
@@ -88,7 +111,7 @@ export default function PageTip({ steps, onSeen }) {
           if (card.current?.dataset.tip === step.id) tall[step.id] = card.current.offsetHeight;
           const h = tall[step.id] || 110;
           const place = tipPlace(target, { w, h }, screen, typed);
-          if (!place) continue;
+          if (!place || floating({ ...place, height: h }, el)) continue;
           const mid = target.left + target.width / 2 - place.left;
           const midY = target.top + target.height / 2 - place.top;
           next = { step, place, sure: !!tall[step.id], arrow: place.side === 'left' || place.side === 'right' ? Math.min(Math.max(18, midY), h - 18) : Math.min(Math.max(20, mid), w - 20) };

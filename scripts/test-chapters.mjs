@@ -2,8 +2,8 @@
 // the whole thing in chapters by page (only from Help), one small tip the
 // first time a page is opened, and nothing owner-only or about the coin reset
 // in any of it. Run: node scripts/test-chapters.mjs
-import { readFileSync } from 'node:fs';
 import { CHANGELOG } from '../src/changelog.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import * as C from '../src/tour/chapters.js';
 import { overlaps, stepProblems, tourSteps } from '../src/tour/steps.js';
 
@@ -67,6 +67,21 @@ for (const [name, r] of [['low', low], ['high', high], ['small', { top: 300, lef
 eq(at({ top: 40, left: 0, width: 390, height: 720 }), null, 'something as big as the screen: no room beside it, so no tip');
 eq(at({ top: 800, left: 0, width: 390, height: 50 }), null, 'off the screen: no tip');
 eq(at(high, [{ top: 150, left: 20, width: 350, height: 44 }]), null, 'it would land on a box you type in: no tip');
+
+// ---- never over something that's open ----
+// Every kind of pop-up in the app is one PageTip.jsx waits for. A new kind of
+// role, or a new small menu in chat, has to be added there.
+{
+  const root = new URL('../src/', import.meta.url);
+  const files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.jsx'));
+  const all = files.map((f) => readFileSync(new URL(f, root), 'utf8')).join('\n');
+  const busy = /const BUSY = \[([\s\S]*?)\]\.join/.exec(readFileSync(new URL('tour/PageTip.jsx', root), 'utf8'))?.[1] || '';
+  const roles = [...new Set([...all.matchAll(/role="(dialog|alertdialog|menu|listbox)"/g)].map((m) => m[1]))].sort();
+  eq(roles.filter((r) => !busy.includes(`[role="${r}"]`)), [], `a tip waits for every ${roles.join(', ')}`);
+  const loose = ['composer-more', 'suggest', 'emoji-picker', 'gif-picker', 'picker-scrim', 'floating-picker', 'offline-tag-note', 'photo-viewer'];
+  eq(loose.filter((c) => !new RegExp(`["\`' ]${c}\\b`).test(all)), [], 'the ones without a role are still called that');
+  eq(loose.filter((c) => !busy.includes(`.${c}`)), [], '…and a tip waits for them');
+}
 
 // ---- the count never wraps ----
 eq(C.dotsOrBar(4), 'dots', 'a few stops: dots');

@@ -42,7 +42,7 @@ const BY_GROUP = {
   ],
   tasks: [
     { id: 'tasks-mine', icon: 'tasks', title: 'Your tasks', text: 'Tasks opens on Mine, soonest due first. Team shows everyone’s, by person.', words: 'my list todo to do assigned overdue', page: 'tasks', pic: 'tasks-mine' },
-    { id: 'quick-add', icon: 'plus', title: 'Add a task', text: 'Type it in one line, like “Fix intake @Leonard fri”, and tap Add. No name means it’s yours. More details opens the full form.', words: 'new task create make assign give quick due date', page: 'tasks', pic: 'quick-add' },
+    { id: 'quick-add', icon: 'plus', title: 'Add a task', text: 'Type it in one line, like “Fix intake @Leonard fri”, and tap Add. No name means it’s yours. The More options button opens the full form.', words: 'new task create make assign give quick due date', page: 'tasks', pic: 'quick-add' },
     { id: 'task-done', icon: 'check', title: 'Finish a task', text: 'Tap its circle, or swipe it right on a phone. Undo shows for a few seconds.', words: 'done complete check off', page: 'tasks', pic: 'task-circle' },
     { id: 'task-edit', icon: 'edit', title: 'Change a task', text: 'Tap it to open it: who, due date, subteam, steps, photos, links and comments. Every change saves by itself.', words: 'edit move deadline reassign comment priority', page: 'tasks', pic: ['Tap a task', 'Change it', 'Saved'] },
     { id: 'task-stuck', icon: 'stuck', title: 'Stuck on a task?', text: 'Set it to Blocked and say why, so someone can help.', words: 'blocked help waiting status', page: 'tasks', pic: ['Open the task', 'Status', 'Blocked'] },
