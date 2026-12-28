@@ -21,7 +21,8 @@ const DARES = ['coinflip', 'dice'];
 const commas = (n) => exactCoins(Math.abs(n));
 const first = (n) => (n || '').split(' ')[0];
 
-export function CardActions({ m, me, onChallenge, onReport, onFix }) {
+// waiting: the game's animation is still going; these come up with its result.
+export function CardActions({ m, me, onChallenge, onReport, onFix, waiting }) {
   const people = usePeople();
   const [asking, setAsking] = useState(false);
   const c = m.cmd;
@@ -39,7 +40,7 @@ export function CardActions({ m, me, onChallenge, onReport, onFix }) {
   const fixes = onFix && final ? rows.filter((x) => !x.tag && x.net) : [];
   if (!(canDare || canReport || tags.length || fixes.length)) return null;
   return (
-    <div className="card-actions">
+    <div className={`card-actions${waiting ? ' cz-wait' : ''}`}>
       {tags.length > 0 && (
         <div className="card-fixed">
           {tags.map((x) => (

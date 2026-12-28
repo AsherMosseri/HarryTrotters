@@ -8,6 +8,7 @@ import { ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI } from '../../../function
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { isCup } from '../../../functions/shared/tournament.js';
 import { VIEW_GAMES } from '../chat/liveGames.js';
+import { useHeld } from '../chat/useReveals.js';
 import { GameArt } from './art.jsx';
 import { ArcadeMode } from './arcadeMode.js';
 import './play.css';
@@ -75,12 +76,15 @@ export default function ArcadeGame({ m, me, roster, api, manager, onPerson, onBa
   const bet = c ? (CASINO.includes(c.name) ? Number(c.bet) || 0 : Number(g.bet) || 0) : 0;
   const players = c && MULTI.includes(c.name) ? [g.a, g.b, ...(g.crew || []), ...(g.seats || []).map((x) => x?.name)].filter(Boolean) : [];
   const pot = bet && players.length > 1 ? bet * new Set(players).size : 0;
-  const over = c && c.name !== 'tourney' && !cardLive(m) && (c.status === 'done' || c.net != null || ['declined', 'cancelled', 'expired'].includes(g.how));
+  // The coin's still in the air, or the reels are turning: how it went waits for them.
+  const held = useHeld(m);
+  const ended = c && c.name !== 'tourney' && !cardLive(m) && (c.status === 'done' || c.net != null || ['declined', 'cancelled', 'expired'].includes(g.how));
+  const over = ended && !held;
   const r = over ? resultOf(m, me) : null;
-  const share = c ? shareOf(m, me) : null;
+  const share = c && !held ? shareOf(m, me) : null;
   const rematch = over && canReplay(m, me) ? rematchOf(m, me, roster) : null;
   const icon = c ? (c.name === 'tourney' ? (isCup(c.game) ? 'cup' : 'pets') : c.name) : 'pets';
-  if (c && !over) sawLive.current = true;
+  if (c && !ended) sawLive.current = true;
   const won = !!(r?.win && r.who === me);
   return (
     <Overlay>

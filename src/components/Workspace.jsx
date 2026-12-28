@@ -155,6 +155,7 @@ import { jackpotDay } from '../../functions/shared/jackpot.js';
 import { addLocalTouch, dayOf, hoursOn, localTouches, logFields, logId, logsSince, missingLogDay, owedDays, payoffLines, previousLog, sameAsLast, touchedOn } from '../labLog.js';
 import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
+import { reveals, useShownWallet } from './chat/useReveals.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
 import { casinoOf, earnedOf } from '../coinStats.js';
@@ -1500,7 +1501,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       );
     }
   }, [liveKeys, store, loadFail, quiet]);
-  useEffect(() => () => chatSubs.current.forEach((stop) => stop()), []);
+  // Cleared too: React's dev mode runs every effect twice, and a stopped
+  // subscription left in the map was never started again (dev only).
+  useEffect(
+    () => () => {
+      chatSubs.current.forEach((stop) => stop());
+      chatSubs.current.clear();
+    },
+    [],
+  );
 
   // People: pictures, statuses, org info, and who's online (rechecked when a dot would change).
   const profiles = useMemo(() => buildProfiles(profileDocs, rename), [profileDocs, rename]);
@@ -2090,7 +2099,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       play: (req) => {
         const sent = Date.now();
-        return store
+        const answer = store
           .play(req, actor, {
             balanceOf: (n) => cmdData.current.wallet(n).balance,
             roster: cmdData.current.roster,
@@ -2098,6 +2107,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           })
           .then((r) => (setServerSkew(r?.serverNow, sent), coinSync.current?.noteServer(r?.balance), r))
           .catch((e) => ({ note: noteFor(e, 'Trotbot couldn’t do that') }));
+        // The coins on screen wait for the spin, the roll or the cards (src/reveals.js).
+        if (req.action === 'run') return reveals.holdCoins(req.game, answer);
+        if (req.action === 'move' && !['peek', 'warm', 'sync'].includes(req.move)) return reveals.holdCoins('', answer, req.msgId);
+        return answer;
       },
       // The Arcade's Share (functions/arcadeShare.js): a card in the Lounge, a channel or a DM.
       arcadeShare: (req) =>
@@ -3437,6 +3450,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const walletOf = useCallback((name) => wallet(name, coinData), [coinData]);
   const myWallet = useMemo(() => walletOf(actor.name), [walletOf, actor.name]);
+  // What the screen shows: the coins from before a bet until its result shows.
+  const shownWallet = useShownWallet(myWallet);
   const sync = useCoinSync(myWallet);
   // The Arcade's header: my bank doc (the /daily streak and the /work, /beg
   // and /rob waits, my old names' too), today's game limit left, my bet limit.
@@ -3939,7 +3954,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Your coins in the top right (off when team management switches coins off).
   const coinPill =
     controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank ? (
-      <CoinPill balance={myWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
+      <CoinPill balance={shownWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
     ) : null;
   // 4.0's header rule (title, shift timer, bell, avatar): the coin pill only on
   // Today and Market (and in the You sheet). Before 4.0, on every page.
@@ -4247,7 +4262,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               </span>
               <b>Jackson coins</b>
               <span className="me-coins">
-                <Coins n={myWallet.balance} />
+                <Coins n={shownWallet.balance} />
               </span>
             </button>
           )}
@@ -4325,7 +4340,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           <button onClick={go('coins', () => setCoinsOpen(true))}>
             Jackson coins{' '}
             <span className="me-coins">
-              <Coins n={myWallet.balance} />
+              <Coins n={shownWallet.balance} />
             </span>
           </button>
         )}
@@ -4849,8 +4864,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           }
                         />
                       }
-                      balance={myWallet.balance}
-                      limit={maxBet(myWallet.balance, coinCfg, controls.rules)}
+                      balance={shownWallet.balance}
+                      limit={maxBet(shownWallet.balance, coinCfg, controls.rules)}
                       gameLeft={arcadeGameLeft}
                       gameCap={AWARD_CAPS.game}
                       myBank={myBankDoc}
@@ -4880,7 +4895,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       board={{
                         rows: ledgerAll
                           ? ranked
-                              .map((name) => ({ name, coins: walletOf(name).balance }))
+                              .map((name) => ({ name, coins: (name === actor.name ? shownWallet : walletOf(name)).balance }))
                               .sort((a, b) => b.coins - a.coins)
                               .slice(0, 5)
                           : null,
@@ -5811,7 +5826,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onToast={(text) => setToast({ text })}
               initialTab={coinsTab}
               actor={actor}
-              wallet={myWallet}
+              wallet={shownWallet}
               roster={roster}
               ranked={ranked}
               data={coinData}

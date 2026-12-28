@@ -21,6 +21,7 @@ import { Die } from './Die.jsx';
 import { Bomb, CoinMark, FlipCoin, Gem, PlayingCard, Rocket, RouletteWheel, ensureCasinoDefs } from './casinoArt.jsx';
 import { useMove } from './useMove.js';
 import { noteCard } from './liveGames.js';
+import { reveals, useHeld } from './useReveals.js';
 import { GroupFaces } from './MoreCards.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled, exactCoins } from '../../coinFormat.js';
@@ -42,9 +43,13 @@ export const LotteryContext = createContext(null);
 // result, and the price and daily limit.
 export const JackpotContext = createContext(null);
 // Animate only when it just happened (not when scrolling back through chat),
-// decided once when the card first shows.
+// decided once when the card first shows; one you left in the middle doesn't
+// play again (its result is out already).
 const fresh = (m) => serverNow() - m.at < 8000;
-const useFresh = (m) => useState(() => fresh(m))[0];
+const useFresh = (m) => useState(() => fresh(m) && !reveals.left(m.id))[0];
+// The result is in, but its animation is still going (held, src/reveals.js):
+// the space is kept, nothing in it is seen or read out.
+const wait = (held) => (held ? ' cz-wait' : '');
 // Things that showed up while the card was on screen (a dealt card, an
 // opened tile) animate in; what was there when it mounted doesn't. A key stays
 // "new" for a moment, so a re-render mid-animation doesn't cut it short.
@@ -68,10 +73,10 @@ function useCelebrate(ref, c, on, delay = 0) {
   }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 // A big win's banner across the table. pop: it just happened.
-function BigWin({ c, pop, delay = '', jackpot }) {
+function BigWin({ c, pop, jackpot, held }) {
   if (!isBig(c)) return null;
   return (
-    <span className={`cz-bigwin${pop ? ` pop ${delay}` : ''}${jackpot ? ' jackpot' : ''}`} aria-hidden="true">
+    <span className={`cz-bigwin${pop && !held ? ' pop' : ''}${jackpot ? ' jackpot' : ''}${wait(held)}`} aria-hidden="true">
       <b>{jackpot ? 'Jackpot' : 'Big win'}</b>
       <span className="mono">×{Math.floor(times(c) * 10) / 10}</span>
     </span>
@@ -95,7 +100,7 @@ export function CapNote({ on }) {
   return on ? <div className="muted tiny">Capped: nobody can hold more than {rules.maxText} coins.</div> : null;
 }
 
-function Outcome({ c, reveal = '' }) {
+function Outcome({ c, reveal = '', held }) {
   if (c.status === 'playing')
     return (
       <div className="muted small">
@@ -104,7 +109,7 @@ function Outcome({ c, reveal = '' }) {
     );
   const net = c.net ?? 0;
   return (
-    <div className={`casino-outcome ${net > 0 ? 'win' : net < 0 ? 'lose' : 'push'}${reveal ? ` cz-reveal ${reveal}` : ''}`}>
+    <div className={`casino-outcome ${net > 0 ? 'win' : net < 0 ? 'lose' : 'push'}${reveal ? ` cz-reveal ${reveal}` : ''}${wait(held)}`}>
       {/* Lead with what came back, so it matches the multiplier next to it:
           5 at 1.95x reads "Got 9 back (+4)" (payouts round down). */}
       {net > 0 ? (
@@ -169,16 +174,17 @@ function StatusLine({ mv, busy, hint }) {
 
 // The symbols that blur past before each reel stops on the server's.
 const REEL_FILL = ['🔩', '⚙️', '🔋', '🔧', '🤖', '🏆', '💎', '⚙️', '🔩', '🔋'];
-function Slots({ m, c, mine }) {
+function Slots({ m, c, mine, held }) {
   const spin = useFresh(m);
   const ref = useRef(null);
   const net = c.net ?? 0;
   const [a, b, d] = c.game.reels;
   const three = a === b && b === d;
+  const lit = !held && net > 0;
   useCelebrate(ref, c, spin && mine, 1100);
   const arcade = useArcade();
   return (
-    <div ref={ref} className={`casino-slots cz-slots${net > 0 ? ' win' : ''}${three ? ' three' : ''}${spin ? ' fresh' : ''}`}>
+    <div ref={ref} className={`casino-slots cz-slots${lit ? ' win' : ''}${three && !held ? ' three' : ''}${spin ? ' fresh' : ''}`}>
       <div className={`cz-table cz-slot-felt${arcade ? ' arcm-cabinet' : ''}`}>
         <div className="cz-machine">
           <span className="cz-marquee" aria-hidden="true">
@@ -192,7 +198,7 @@ function Slots({ m, c, mine }) {
           <div className="cz-glass">
             <div className="slot-reels">
               {c.game.reels.map((r, i) => (
-                <div key={i} className={`slot-reel${(three || (net > 0 && c.game.reels.filter((x) => x === r).length > 1)) ? ' hit' : ''}`}>
+                <div key={i} className={`slot-reel${!held && (three || (net > 0 && c.game.reels.filter((x) => x === r).length > 1)) ? ' hit' : ''}`}>
                   <div className={`slot-strip r${i}${spin ? ' spin' : ''}`}>
                     {spin &&
                       REEL_FILL.map((x, j) => (
@@ -218,7 +224,7 @@ function Slots({ m, c, mine }) {
             <i className="cz-lever-knob" />
           </span>
         </div>
-        <BigWin c={c} pop={spin} delay="late" jackpot={three} />
+        <BigWin c={c} pop={spin} jackpot={three} held={held} />
         {arcade && (
           <span className="arcm-cabinet-base" aria-hidden="true">
             <i className="arcm-coin-slot" />
@@ -227,36 +233,36 @@ function Slots({ m, c, mine }) {
         )}
       </div>
       <div className="cz-line">
-        <b className={spin ? 'cz-reveal late' : ''}>{c.game.line}</b>
-        <Outcome c={c} reveal={spin ? 'late' : ''} />
+        <b className={`${spin ? 'cz-reveal now' : ''}${wait(held)}`}>{c.game.line}</b>
+        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
 }
 
-function DiceSide({ label, dice, win, roll, first }) {
+function DiceSide({ label, dice, win, roll, first, held }) {
   return (
-    <div className={`cz-dice-side${win ? ' won' : ''}${roll ? ' fresh' : ''}`}>
+    <div className={`cz-dice-side${win && !held ? ' won' : ''}${roll ? ' fresh' : ''}`}>
       <div className="cz-label">{label}</div>
       <div className="dice-row">
-        <Die n={dice[0]} i={first} roll={roll} />
-        <Die n={dice[1]} i={first + 1} roll={roll} />
+        <Die n={dice[0]} i={first} roll={roll} held={held} />
+        <Die n={dice[1]} i={first + 1} roll={roll} held={held} />
       </div>
-      <b className={`cz-total mono${roll ? ' cz-reveal mid' : ''}`}>{dice[0] + dice[1]}</b>
+      <b className={`cz-total mono${roll ? ' cz-reveal now' : ''}${wait(held)}`}>{dice[0] + dice[1]}</b>
     </div>
   );
 }
-function Dice({ m, c, mine }) {
+function Dice({ m, c, mine, held }) {
   const roll = useFresh(m);
   const ref = useRef(null);
   const a = c.game.you[0] + c.game.you[1];
   const b = c.game.house[0] + c.game.house[1];
-  useCelebrate(ref, c, roll && mine, 700);
+  useCelebrate(ref, c, roll && mine, 950);
   const arcade = useArcade();
   return (
     <div ref={ref} className="casino-dice">
       <div className={`casino-vs cz-table${arcade ? ' arcm-tray' : ''}`}>
-        <DiceSide label="You" dice={c.game.you} win={a > b} roll={roll} first={0} />
+        <DiceSide label="You" dice={c.game.you} win={a > b} roll={roll} first={0} held={held} />
         <span className={`cz-vs-badge${roll ? ' pop' : ''}`}>vs</span>
         <DiceSide
           label={
@@ -268,19 +274,20 @@ function Dice({ m, c, mine }) {
           win={b > a}
           roll={roll}
           first={2}
+          held={held}
         />
-        <BigWin c={c} pop={roll} delay="mid" />
+        <BigWin c={c} pop={roll} held={held} />
       </div>
-      <Outcome c={c} reveal={roll ? 'mid' : ''} />
+      <Outcome c={c} reveal={roll ? 'now' : ''} held={held} />
     </div>
   );
 }
 
-function Coinflip({ m, c, mine }) {
+function Coinflip({ m, c, mine, held }) {
   const spin = useFresh(m);
   const ref = useRef(null);
-  useCelebrate(ref, c, spin && mine, 1000);
-  const won = (c.net ?? 0) > 0;
+  useCelebrate(ref, c, spin && mine, 1100);
+  const won = !held && (c.net ?? 0) > 0;
   const arcade = useArcade();
   return (
     <div ref={ref} className="cz-flipcard">
@@ -290,47 +297,47 @@ function Coinflip({ m, c, mine }) {
           <b>{c.game.call}</b>
         </div>
         <div className="cz-flip-stage">
-          <FlipCoin side={c.game.side} spin={spin} />
+          <FlipCoin side={c.game.side} spin={spin} held={held} />
           <span className={`cz-flip-shadow${spin ? ' spin' : ''}`} aria-hidden="true" />
         </div>
-        <div className={`cz-plate${won ? ' won' : ''}${spin ? ' cz-reveal late' : ''}`}>
+        <div className={`cz-plate${won ? ' won' : ''}${spin ? ' cz-reveal now' : ''}${wait(held)}`}>
           <span className="cz-label">Landed</span>
           <b>{c.game.side}</b>
         </div>
       </div>
       <div className="cz-flip-text">
-        {c.game.side === 'edge' && <div className={spin ? 'cz-reveal late' : ''}>It landed on its EDGE. The house wins.</div>}
-        <Outcome c={c} reveal={spin ? 'late' : ''} />
+        {c.game.side === 'edge' && <div className={`${spin ? 'cz-reveal now' : ''}${wait(held)}`}>It landed on its EDGE. The house wins.</div>}
+        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
 }
 
-function Roulette({ m, c, mine }) {
+function Roulette({ m, c, mine, held }) {
   const spin = useFresh(m);
   const ref = useRef(null);
-  useCelebrate(ref, c, spin && mine, 1150);
+  useCelebrate(ref, c, spin && mine, 1200);
   const arcade = useArcade();
   return (
     <div ref={ref} className="casino-roulette">
       <div className={`cz-table cz-wheel-felt${arcade ? ' arcm-wheel' : ''}`}>
-        <RouletteWheel n={c.game.n} spin={spin} />
+        <RouletteWheel n={c.game.n} spin={spin} held={held} />
         <div className="cz-wheel-info">
           <span className="cz-label">The ball</span>
-          <span className={`roulette-ball ${c.game.color}${spin ? ' cz-reveal late pop' : ''}`}>
+          <span className={`roulette-ball ${c.game.color}${spin ? ' cz-reveal now pop' : ''}${wait(held)}`}>
             <span className="mono">{c.game.n}</span>
           </span>
           <span className="cz-label">Your bet</span>
           <span className="cz-bet-chip">{c.game.spot}</span>
         </div>
-        <BigWin c={c} pop={spin} delay="late" />
+        <BigWin c={c} pop={spin} held={held} />
       </div>
-      {arcade && <RouletteGrid spot={c.game.spot} n={c.game.n} reveal={spin} />}
+      {arcade && <RouletteGrid spot={c.game.spot} n={held ? null : c.game.n} />}
       <div className="cz-roulette-side">
         <div>
           You bet on <b>{c.game.spot}</b>.
         </div>
-        <Outcome c={c} reveal={spin ? 'late' : ''} />
+        <Outcome c={c} reveal={spin ? 'now' : ''} held={held} />
       </div>
     </div>
   );
@@ -338,7 +345,7 @@ function Roulette({ m, c, mine }) {
 
 // The Arcade's betting grid (4.0): the table the bet was placed on, with
 // your chip on it and the ball's number ringed. Only shows what happened (the
-// bet is picked on the start sheet).
+// bet is picked on the start sheet). n: null while the wheel is still turning.
 const GRID_ROWS = [3, 2, 1].map((r) => Array.from({ length: 12 }, (_, k) => k * 3 + r));
 const OUTSIDE = [
   ['low', '1–18'],
@@ -348,16 +355,16 @@ const OUTSIDE = [
   ['odd', 'Odd'],
   ['high', '19–36'],
 ];
-function RouletteGrid({ spot, n, reveal }) {
+function RouletteGrid({ spot, n }) {
   const onSpot = (k) => spot === String(k) || (k === 0 && spot === 'green');
   const cell = (k) => (
-    <span key={k} className={`arcm-rcell ${rouletteColor(k)}${onSpot(k) ? ' bet' : ''}${n === k ? ` ball${reveal ? ' cz-reveal late' : ''}` : ''}`}>
+    <span key={k} className={`arcm-rcell ${rouletteColor(k)}${onSpot(k) ? ' bet' : ''}${n === k ? ' ball' : ''}`}>
       <span className="mono">{k}</span>
       {onSpot(k) && <i className="arcm-chip" />}
     </span>
   );
   return (
-    <div className="arcm-rgrid" role="img" aria-label={`Your bet: ${spot}. The ball: ${n} ${rouletteColor(n)}.`}>
+    <div className="arcm-rgrid" role="img" aria-label={`Your bet: ${spot}.${n == null ? '' : ` The ball: ${n} ${rouletteColor(n)}.`}`}>
       <div className="arcm-rnums">
         <span className="arcm-rzero">{cell(0)}</span>
         {GRID_ROWS.map((row) => row.map(cell))}
@@ -376,13 +383,14 @@ function RouletteGrid({ spot, n, reveal }) {
 
 // ---------- live games ----------
 
-function Hand({ label, value, cards, hidden, ghost, appeared, prefix, dealAll }) {
+// waiting: the total is of cards still being dealt, so its place is kept but it isn't shown yet.
+function Hand({ label, value, waiting, cards, hidden, ghost, appeared, prefix, dealAll }) {
   const n = cards.length + (hidden ? 1 : 0) + (ghost ? 1 : 0);
   return (
     <div className="bj-hand">
       <span className="cz-label">
         {label}
-        {value != null && <span className={`cz-chip mono${value > 21 ? ' bust' : ''}`}>{value}</span>}
+        {value != null && <span className={`cz-chip mono${value > 21 ? ' bust' : ''}${wait(waiting)}`}>{value}</span>}
       </span>
       <div className={`bj-cards${n > 4 ? ' many' : ''}`}>
         {cards.map((x, i) => (
@@ -395,7 +403,7 @@ function Hand({ label, value, cards, hidden, ghost, appeared, prefix, dealAll })
   );
 }
 
-function Blackjack({ m, c, mine, mv, locked }) {
+function Blackjack({ m, c, mine, mv, locked, held }) {
   const g = c.game;
   const playing = c.status === 'playing';
   const dealAll = useFresh(m) && g.you.length === 2 && g.dealer.length <= 2;
@@ -403,14 +411,17 @@ function Blackjack({ m, c, mine, mv, locked }) {
   const ended = useAppeared([c.status]);
   const ref = useRef(null);
   const justEnded = !playing && ended(c.status);
-  useCelebrate(ref, c, mine && justEnded, 450);
+  useCelebrate(ref, c, mine && justEnded, dealAll ? 750 : 450);
   const label = { blackjack: 'Blackjack! Pays 3:2', bust: 'Bust.', won: 'You win.', lost: 'Dealer wins.', push: 'Push.' }[c.status];
   const dealing = mv.pending === 'hit' || mv.pending === 'double';
   const arcade = useArcade();
+  // Your total follows the cards: until the new one lands, the total from before it.
+  const total = useRef(null);
+  if (!held) total.current = handValue(g.you);
   return (
-    <div ref={ref} className={`casino-bj cz-live ${c.status}`}>
+    <div ref={ref} className={`casino-bj cz-live ${held ? 'playing' : c.status}`}>
       <div className={`cz-table${arcade ? ' arcm-table' : ''}`}>
-        <Hand label="Dealer" value={playing ? null : handValue(g.dealer)} cards={g.dealer} hidden={playing} appeared={appeared} prefix="d" dealAll={dealAll} />
+        <Hand label="Dealer" value={playing ? null : handValue(g.dealer)} waiting={held} cards={g.dealer} hidden={playing} appeared={appeared} prefix="d" dealAll={dealAll} />
         <Hand
           label={
             <>
@@ -418,14 +429,15 @@ function Blackjack({ m, c, mine, mv, locked }) {
               {g.doubled ? ' · doubled' : ''}
             </>
           }
-          value={handValue(g.you)}
+          value={total.current ?? handValue(g.you)}
+          waiting={total.current == null}
           cards={g.you}
           ghost={dealing}
           appeared={appeared}
           prefix="y"
           dealAll={dealAll}
         />
-        <BigWin c={c} pop={justEnded} />
+        <BigWin c={c} pop={justEnded} held={held} />
       </div>
       {playing && mine ? (
         <div className="cz-controls">
@@ -452,9 +464,9 @@ function Blackjack({ m, c, mine, mv, locked }) {
               Bet <Amt n={c.bet} /> · playing…
             </span>
           ) : (
-            label && <b className={justEnded ? 'cz-reveal soon' : ''}>{label}</b>
+            label && <b className={`${justEnded ? 'cz-reveal now' : ''}${wait(held)}`}>{label}</b>
           )}
-          {!playing && <Outcome c={c} reveal={justEnded ? 'soon' : ''} />}
+          {!playing && <Outcome c={c} reveal={justEnded ? 'now' : ''} held={held} />}
         </div>
       )}
     </div>
@@ -1356,6 +1368,8 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
   const arcade = useArcade();
   const mine = m.by === me;
   const live = LIVE.includes(c.name);
+  const now = c === m.cmd ? m : { ...m, cmd: c };
+  const held = useHeld(now, mine);
   useEffect(ensureCasinoDefs, []);
   // What changes when the server moves the game: a new one means the move is in.
   const version = live ? `${c.status}|${c.bet}|${JSON.stringify(c.game)}` : '';
@@ -1385,7 +1399,7 @@ export function CasinoBody({ m, me, Name, onMove, onBuy }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (ECONOMY_CARDS.includes(c.name)) return <Economy c={c} by={m.by} at={m.at} Name={Name} />;
   const locked = lock && LOCKED_GAMES.includes(c.name) ? lock : null;
-  const props = { m: c === m.cmd ? m : { ...m, cmd: c }, c, mine, mv, locked };
+  const props = { m: now, c, mine, mv, locked, held };
   const body = {
     slots: <Slots {...props} />,
     dice: <Dice {...props} />,

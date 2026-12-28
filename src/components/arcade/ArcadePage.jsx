@@ -39,6 +39,7 @@ import ShareSheet from './ShareSheet.jsx';
 import ArcadeGame from './ArcadeGame.jsx';
 import { ArcadeMode } from './arcadeMode.js';
 import { freshMsg, useNotedCards } from '../chat/liveGames.js';
+import { reveals, useRevealTick } from '../chat/useReveals.js';
 import { BegSheet, CoinTiles, DailySheet, RobSheet, WorkSheet } from './CoinActs.jsx';
 import './play.css';
 import './arcade.css';
@@ -199,7 +200,12 @@ export default function ArcadePage({
   const [allWaiting, setAllWaiting] = useState(false);
   const liveList = useMemo(() => liveNow(msgs, me), [msgs, me]);
   const tourneys = useMemo(() => tourneysOf(msgs).slice(0, 4), [msgs]);
-  const recent = useMemo(() => recentOf(msgs, me, 15), [msgs, me]);
+  // A result still being played out (src/reveals.js) isn't in Recent yet, nor its big win post.
+  const shownNow = useRevealTick();
+  const recent = useMemo(() => {
+    const out = new Set(msgs.filter((m) => reveals.waits(m)).map((m) => m.id));
+    return recentOf(out.size ? msgs.filter((m) => !out.has(String(m.id).replace(/^bigwin-/, ''))) : msgs, me, 15);
+  }, [msgs, me, shownNow]); // eslint-disable-line react-hooks/exhaustive-deps
   // A game opened full screen that isn't in the lists yet (a share's Join).
   const [extra, setExtra] = useState(null);
   useEffect(() => {

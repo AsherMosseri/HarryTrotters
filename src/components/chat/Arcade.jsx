@@ -5,6 +5,7 @@ import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { serverNow } from '../../serverTime.js';
 import { FunShare, RaceCard } from './FunCards.jsx';
 import { BattleshipCard, BattleshipView } from './Battleship.jsx';
+import { useHeld } from './useReveals.js';
 import { VIEW_GAMES, noteCard, openGameView, useFreshCmd } from './liveGames.js';
 import { Icon } from '../shell/icons.jsx';
 import { Die } from './Die.jsx';
@@ -201,7 +202,7 @@ export function Result({ g, Name }) {
 
 // /challenge: the same coin flip or dice roll for the same bet, head to head.
 // The server rolls both when the other person accepts.
-function Challenge({ g, me, act, Name, now, mv }) {
+function Challenge({ g, me, act, Name, now, mv, m, c }) {
   const arcade = useArcade();
   const kind = KINDS[g.kind] || KINDS.coinflip;
   // The roll animates only if it happened while the card was on screen.
@@ -209,19 +210,22 @@ function Challenge({ g, me, act, Name, now, mv }) {
   const total = (d) => (d || []).reduce((t, x) => t + x, 0);
   const rolled = g.status === 'done' && g.how === 'rolled';
   const clash = rolled && wasLive;
+  // Who won waits for the coin or the dice to land (src/reveals.js).
+  const held = useHeld(c === m.cmd ? m : { ...m, cmd: c }, me === g.a || me === g.b);
+  const out = rolled && !held;
   const side = (n, k) => {
     const d = rolled && g.kind === 'dice' ? g.rolls[k ? 'b' : 'a'] : null;
     const calls = g.kind === 'coinflip' ? (k ? (g.call === 'heads' ? 'tails' : 'heads') : g.call) : null;
     return (
-      <div key={n} className={`ch-side ${k ? 'b' : 'a'}${rolled && g.winner === n ? ' ch-won' : ''}${rolled && g.winner && g.winner !== n ? ' ch-lost' : ''}`}>
+      <div key={n} className={`ch-side ${k ? 'b' : 'a'}${out && g.winner === n ? ' ch-won' : ''}${out && g.winner && g.winner !== n ? ' ch-lost' : ''}`}>
         <Avatar name={n} size={40} decoration="" />
         <span className="ch-name">{n === BOT ? 'Trotbot' : n.split(' ')[0]}</span>
         {calls && <span className="cz-label">{calls}</span>}
         {d && (
           <span className="dice-row">
-            <Die n={d[0]} i={k * 2} roll={wasLive} />
-            <Die n={d[1]} i={k * 2 + 1} roll={wasLive} />
-            <b className="cz-total mono">{total(d)}</b>
+            <Die n={d[0]} i={k * 2} roll={wasLive} held={held} />
+            <Die n={d[1]} i={k * 2 + 1} roll={wasLive} held={held} />
+            <b className={`cz-total mono${held ? ' cz-wait' : ''}`}>{total(d)}</b>
           </span>
         )}
       </div>
@@ -238,7 +242,7 @@ function Challenge({ g, me, act, Name, now, mv }) {
               <Amt n={g.bet} /> each · pot <Amt n={2 * g.bet} />
             </span>
           )}
-          {rolled && g.kind === 'coinflip' && <FlipCoin side={g.flip} spin={wasLive} />}
+          {rolled && g.kind === 'coinflip' && <FlipCoin side={g.flip} spin={wasLive} held={held} />}
         </span>
         {side(g.b, 1)}
       </div>
@@ -248,15 +252,17 @@ function Challenge({ g, me, act, Name, now, mv }) {
           ? `${g.a.split(' ')[0]} calls ${g.call}, ${g.b.split(' ')[0]} gets ${g.call === 'heads' ? 'tails' : 'heads'}`
           : 'higher roll wins, ties roll again'}
         {rolled && g.kind === 'coinflip' && (
-          <>
+          <span className={held ? 'cz-wait' : undefined}>
             {' '}
             · It’s <b>{g.flip}</b>.
-          </>
+          </span>
         )}
       </div>
       {isLive(g.status) && <Invite g={g} me={me} act={act} game="challenge" now={now} mv={mv} />}
-      {rolled && g.rerolls > 0 && <div className="muted tiny">Tied {g.rerolls === 1 ? 'once' : `${g.rerolls} times`}, so they rolled again.</div>}
-      <Result g={g} Name={Name} />
+      {rolled && g.rerolls > 0 && <div className={`muted tiny${held ? ' cz-wait' : ''}`}>Tied {g.rerolls === 1 ? 'once' : `${g.rerolls} times`}, so they rolled again.</div>}
+      <div className={held ? 'cz-wait' : undefined}>
+        <Result g={g} Name={Name} />
+      </div>
     </div>
   );
 }
@@ -979,7 +985,7 @@ export function ArcadeBody({ m, me, Name, onMove, conv, view: asked = false, onR
   }[c.status];
   usePeekAt(at, live, act);
   const onOpen = () => openGameView({ conv, m });
-  const props = { g, me, act, Name, now, mv, view, onOpen, msgId: m.id, conv, m };
+  const props = { g, me, act, Name, now, mv, view, onOpen, msgId: m.id, conv, m, c };
   // A Tetris or Minesweeper result someone posted (not a race).
   if (c.share) return <FunShare c={c} by={m.by} Name={Name} />;
   const body = {
