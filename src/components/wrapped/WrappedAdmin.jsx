@@ -1,11 +1,14 @@
-// Season Wrapped for team management (4.0, on Roster): pick the day the
+// Season Wrapped for team management (4.0, in the account menu, and on the
+// Roster from April, when the season ends): pick the day the
 // season started, check anyone's numbers (and play their story) before
 // anyone else sees anything, then open it for everyone (asked first), and
 // close it later. Everything goes through the wrapped function
 // (functions/wrapped.js), which checks you're team management.
 import { useState } from 'react';
 import { confirmDialog } from '../Dialogs.jsx';
+import { CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
+import { useEscape } from '../../util.js';
 import { dayText, hoursNum, rangeText } from '../../../functions/shared/wrapped.js';
 import './wrappedBits.css';
 
@@ -51,6 +54,23 @@ const teamRows = (t) =>
         ['Events', t.events?.length ?? 0],
       ]
     : [];
+
+// The same section as a pop-up, from the account menu.
+export function WrappedAdminPage({ onClose, children }) {
+  useEscape(onClose);
+  return (
+    <Overlay>
+      <div className="panel-backdrop center" onClick={onClose}>
+        <div className="dialog wr-admin-page" role="dialog" aria-label="Season Wrapped" onClick={(e) => e.stopPropagation()}>
+          <button className="icon-btn wr-admin-x" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+          {children}
+        </div>
+      </div>
+    </Overlay>
+  );
+}
 
 export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
   const open = state.open === true;

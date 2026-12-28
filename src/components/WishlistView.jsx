@@ -6,6 +6,8 @@ import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
+import WishCategories4, { useCategorySave } from './WishCategories4.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
@@ -23,10 +25,10 @@ import {
   cleanWish,
   filterWishes,
   groupByCategory,
+  linkDetails,
   linkSite,
   moveCategory,
   newCategoryId,
-  saveCategories,
   shownStatus,
   sortWishes,
   voteNames,
@@ -35,6 +37,7 @@ import {
   wishTotals,
 } from '../../functions/shared/wishlist.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import './wishlist4.css';
 
 // Build → Wishlist (functions/shared/wishlist.js has the rules): things the
 // team would like for the robot, in categories, with a +1 from everyone
@@ -233,7 +236,9 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
   useEscape(onClose);
   const [form, setForm] = useState({
     name: wish.name || '',
-    category: wish.category || cats[0]?.id || OTHER,
+    // A new wish starts with none picked (Drivetrain was, so wishes were
+    // filed there by mistake); skipped, it goes in Other.
+    category: wish.category || '',
     why: wish.why || '',
     url: wish.url || '',
     price: wish.price ?? '',
@@ -243,15 +248,26 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
   });
   const [photo, setPhoto] = useState(wish.photo || null);
   const [uploading, setUploading] = useState(false);
-  // 4.0: the name, category and priority up front; the rest folds under
-  // "More details" (open when editing a wish that has any of it).
+  // 4.0: a link to paste, the name, category and priority up front; the rest
+  // folds under "More details" (open when editing a wish that has any of it).
   const four = useV4();
-  const [more, setMore] = useState(!!(wish.why || wish.url || wish.price || wish.qty > 1 || wish.subteam || wish.photo));
+  const [more, setMore] = useState(!!(wish.why || wish.price || wish.qty > 1 || wish.subteam || wish.photo));
   const [error, setError] = useState('');
   const fileRef = useRef(null);
   const set = (patch) => {
     setError('');
     setForm((f) => ({ ...f, ...patch }));
+  };
+  // 4.0: a pasted link names the store, and fills the name in from its address
+  // unless the person wrote one. (Nothing is looked up: the price and photo
+  // aren't in the link.)
+  const link = linkDetails(form.url);
+  const filled = useRef('');
+  const setLink = (url) => {
+    const { name } = linkDetails(url);
+    const ours = !form.name.trim() || form.name === filled.current;
+    if (ours) filled.current = name;
+    set(ours ? { url, name } : { url });
   };
   // Photos uploaded in this dialog: Cancel removes them all; Save removes
   // the ones that were replaced.
@@ -352,18 +368,33 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
           </div>
           {four ? (
             <div className="wish-form4">
-              <input
-                className="input big"
-                autoFocus={!wish.id && !isTouch}
-                value={form.name}
-                maxLength={LIMITS.name}
-                onChange={(e) => set({ name: e.target.value })}
-                placeholder="What do we want? e.g. Mecanum wheels"
-                aria-label="What do we want?"
-              />
+              <label className="wish-pick">
+                <span className="wish-pick-label">
+                  Paste a product link <span className="wish-optional">(optional)</span>
+                </span>
+                <input className="input" value={form.url} onChange={(e) => setLink(e.target.value)} placeholder="gobilda.com/…" inputMode="url" autoCapitalize="off" autoCorrect="off" autoComplete="off" />
+                {link.site && (
+                  <span className="wish-link-note">
+                    From <b>{link.site}</b>
+                    {filled.current && form.name === filled.current ? '. Check the name below.' : '.'}
+                  </span>
+                )}
+              </label>
+              <label className="wish-pick">
+                <span className="wish-pick-label">What do we want?</span>
+                <input
+                  className="input big"
+                  autoFocus={!wish.id && !isTouch}
+                  value={form.name}
+                  maxLength={LIMITS.name}
+                  onChange={(e) => set({ name: e.target.value })}
+                  placeholder="e.g. Mecanum wheels"
+                  autoComplete="off"
+                />
+              </label>
               <div className="wish-pick">
                 <span className="wish-pick-label" id="wish-cat-label">
-                  Category
+                  Category <span className="wish-optional">(skip it for Other)</span>
                 </span>
                 <div className="wish-cat-picks" role="radiogroup" aria-labelledby="wish-cat-label">
                   {cats.map((c) => (
@@ -373,7 +404,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                       role="radio"
                       aria-checked={form.category === c.id}
                       className={`chip wish-cat-chip${form.category === c.id ? ' on' : ''}`}
-                      onClick={() => set({ category: c.id })}
+                      onClick={() => set({ category: form.category === c.id ? '' : c.id })}
                     >
                       <span aria-hidden="true">{c.icon}</span> {c.name}
                     </button>
@@ -394,17 +425,13 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
               </div>
               <button type="button" className="text-btn wish-more-btn" aria-expanded={more} onClick={() => setMore(!more)}>
                 <Icon name={more ? 'chevronUp' : 'chevronDown'} size={15} />
-                {more ? 'Fewer details' : 'More details: why, link, price, photo'}
+                {more ? 'Fewer details' : 'More details: why, price, photo'}
               </button>
               {more && (
                 <div className="wish-more">
                   <label className="wish-pick">
                     <span className="wish-pick-label">Why</span>
                     <textarea className="input" rows={2} maxLength={LIMITS.why} value={form.why} onChange={(e) => set({ why: e.target.value })} placeholder="What it would help with" />
-                  </label>
-                  <label className="wish-pick">
-                    <span className="wish-pick-label">Link</span>
-                    <input className="input" value={form.url} onChange={(e) => set({ url: e.target.value })} placeholder="Product page" inputMode="url" autoCapitalize="off" autoCorrect="off" />
                   </label>
                   <div className="wish-pick">
                     <label className="wish-pick-label" htmlFor="wish-price">
@@ -438,7 +465,8 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                 value={form.name}
                 maxLength={LIMITS.name}
                 onChange={(e) => set({ name: e.target.value })}
-                placeholder="What do we want? e.g. Mecanum wheels"
+                placeholder="e.g. Mecanum wheels"
+                autoComplete="off"
                 aria-label="What do we want?"
               />
               <div className="fields">
@@ -446,6 +474,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                   Category
                 </label>
                 <select id="wish-cat" className="input" value={form.category} onChange={(e) => set({ category: e.target.value })}>
+                  {(!wish.id || !form.category) && <option value="">Pick one (or Other)</option>}
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.icon} {c.name}
@@ -566,28 +595,13 @@ function VotersDialog({ wish, onClose }) {
 function CategoriesDialog({ cats, wishes, api, onClose }) {
   useEscape(onClose);
   const [list, setList] = useState(cats);
-  const [busy, setBusy] = useState(false);
+  const { save, remove, busy } = useCategorySave({ cats, wishes, api, onClose, askAgain: true });
   const counts = useMemo(() => {
     const c = {};
     for (const w of wishes) c[w.category] = (c[w.category] || 0) + 1;
     return c;
   }, [wishes]);
   const edit = (id, patch) => setList((l) => l.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const save = async () => {
-    const { cats: next, moves } = saveCategories(list, wishes);
-    if (moves.length) {
-      const ok = await confirmDialog({
-        title: `Move ${moves.length} ${moves.length === 1 ? 'wish' : 'wishes'} to Other?`,
-        body: 'They’re in a category you removed. Nothing else about them changes.',
-        okLabel: 'Save',
-      });
-      if (!ok) return;
-    }
-    setBusy(true);
-    await api.saveWishCategories(next, moves);
-    setBusy(false);
-    onClose();
-  };
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -625,7 +639,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
                     ↓
                   </button>
                   {c.id !== OTHER ? (
-                    <button type="button" className="icon-btn" onClick={() => setList((l) => l.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.name}`}>
+                    <button type="button" className="icon-btn" onClick={async () => (await remove(c, counts[c.id] || 0)) && setList((l) => l.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.name}`}>
                       <CloseIcon />
                     </button>
                   ) : (
@@ -655,7 +669,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
               className="btn small-btn wish-cat-add"
               onClick={() =>
                 setList((l) => {
-                  const id = newCategoryId('new', l.map((c) => c.id));
+                  const id = newCategoryId(l.map((c) => c.id));
                   const at = l.findIndex((c) => c.id === OTHER);
                   const fresh = { id, name: 'New category', color: CATEGORY_COLORS[l.length % CATEGORY_COLORS.length], icon: '⚙️' };
                   return at < 0 ? [...l, fresh] : [...l.slice(0, at), fresh, ...l.slice(at)];
@@ -670,7 +684,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
             <button type="button" className="btn ghost" onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={save}>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => save(list)}>
               Save
             </button>
           </div>
@@ -685,7 +699,8 @@ const NO_FILTERS = { cats: [], status: '', priority: '', subteam: '', mine: fals
 // focus: { id, at } from a notification: show that wish (filters cleared) and flash it.
 // tasks, onOrder, onOpenTask (4.0): "Order it" on a wish makes a task to order
 // it (the task remembers the wish: wishId), then the button opens that task.
-export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart, tasks = [], onOrder = null, onOpenTask }) {
+export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart, tasks = [], onOrder = null, onOpenTask, loaded = true }) {
+  const four = useV4();
   const cats = useMemo(() => categoryList(savedCats), [savedCats]);
   const orderTasks = useMemo(() => new Map(onOrder ? tasks.filter((t) => t.wishId && !t.deletedAt).map((t) => [t.wishId, t]) : []), [tasks, onOrder]);
   const partsById = useMemo(() => Object.fromEntries(parts.map((p) => [p.id, p])), [parts]);
@@ -754,38 +769,8 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
     />
   );
 
-  return (
-    <main className="content wishlist">
-      <div className="ms-header">
-        <div>
-          <PageTitle>Wishlist</PageTitle>
-          <p className="muted">
-            {totals.open} {totals.open === 1 ? 'wish' : 'wishes'} · Approved, not bought yet <b className="money">{money(totals.approved)}</b>
-          </p>
-        </div>
-        <span className="spacer" />
-        {lead && (
-          <button className="btn" onClick={() => setCatsOpen(true)}>
-            Categories
-          </button>
-        )}
-        <button className="btn primary" onClick={() => setEditing({})}>
-          <PlusIcon /> Add a wish
-        </button>
-      </div>
-
-      <div className="wish-cats chip-scroll" role="group" aria-label="Categories">
-        {cats.map((c) => (
-          <CatChip
-            key={c.id}
-            cat={c}
-            count={catCounts[c.id] || 0}
-            on={f.cats.includes(c.id)}
-            onClick={() => set({ cats: f.cats.includes(c.id) ? f.cats.filter((x) => x !== c.id) : [...f.cats, c.id] })}
-          />
-        ))}
-      </div>
-
+  const sheets = (
+    <>
       {filterSheet && (
         <Overlay>
           <div className="panel-backdrop center" onClick={() => setFilterSheet(false)}>
@@ -819,34 +804,51 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
                     ))}
                   </select>
                 </label>
-                <label className="wish-filter-field">
-                  <span>Priority</span>
-                  <select className="input wish-select" value={f.priority} onChange={(e) => set({ priority: e.target.value })} aria-label="Priority">
-                    <option value="">Any priority</option>
-                    {WISH_PRIORITIES.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="wish-filter-field">
-                  <span>Subteam</span>
-                  <select className="input wish-select" value={f.subteam} onChange={(e) => set({ subteam: e.target.value })} aria-label="Subteam">
-                    <option value="">Any subteam</option>
-                    {SUBTEAMS.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <button className={`chip${f.mine ? ' on' : ''}`} onClick={() => set({ mine: !f.mine })} aria-pressed={f.mine}>
-                  Mine
-                </button>
-                {!f.status && (
-                  <button className={`chip${f.showClosed ? ' on' : ''}`} onClick={() => set({ showClosed: !f.showClosed })} aria-pressed={f.showClosed}>
-                    Show got it and not now <strong>{totals.closed}</strong>
-                  </button>
+                {/* 4.0 has only Sort, Status, Mine and finished ones. */}
+                {!four && (
+                  <>
+                    <label className="wish-filter-field">
+                      <span>Priority</span>
+                      <select className="input wish-select" value={f.priority} onChange={(e) => set({ priority: e.target.value })} aria-label="Priority">
+                        <option value="">Any priority</option>
+                        {WISH_PRIORITIES.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="wish-filter-field">
+                      <span>Subteam</span>
+                      <select className="input wish-select" value={f.subteam} onChange={(e) => set({ subteam: e.target.value })} aria-label="Subteam">
+                        <option value="">Any subteam</option>
+                        {SUBTEAMS.map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
                 )}
+                <div className="wish-switches">
+                  <label className="wish-switch">
+                    <span>Mine</span>
+                    <span className="switch">
+                      <input type="checkbox" checked={f.mine} onChange={(e) => set({ mine: e.target.checked })} />
+                      <span />
+                    </span>
+                  </label>
+                  {!f.status && (
+                    <label className="wish-switch">
+                      <span>
+                        Show finished <span className="muted">({totals.closed})</span>
+                      </span>
+                      <span className="switch">
+                        <input type="checkbox" checked={f.showClosed} onChange={(e) => set({ showClosed: e.target.checked })} />
+                        <span />
+                      </span>
+                    </label>
+                  )}
+                </div>
               </div>
               <div className="wish-filter-foot">
                 {sheetCount > 0 && (
@@ -863,70 +865,157 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
           </div>
         </Overlay>
       )}
-      <div className="wish-filters">
-        {/* Search with Filter beside it (sort and the filters live in one sheet). */}
-        <div className="wish-search-row">
-          {searchBox}
-          <button className={`chip wish-filter-btn${sheetCount ? ' on' : ''}`} onClick={() => setFilterSheet(true)} aria-haspopup="dialog">
-            <Icon name="filter" size={15} /> Filter{sheetCount ? ` · ${sheetCount}` : ''}
-          </button>
-          {anyFilter ? (
-            <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
-              Clear
-            </button>
-          ) : null}
-        </div>
-        {/* The layout: the shared tab style, full width with equal parts. */}
-        <div className="seg-tabs wish-layout" role="group" aria-label="Layout">
-          <button className={layout === 'group' ? 'on' : ''} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
-            By category
-          </button>
-          <button className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')} aria-pressed={layout === 'list'}>
-            List
-          </button>
-        </div>
-      </div>
-
-      {!wishes.length ? (
-        <div className="empty-card">
-          <h2>No wishes yet</h2>
-          <p className="muted">
-            Put anything the team would like for the robot here: parts, tools, spares, team gear. Teammates can +1 what they want too, and team management
-            approves and orders.
-          </p>
-          <button className="btn primary" onClick={() => setEditing({})}>
-            <PlusIcon /> Add the first wish
-          </button>
-        </div>
-      ) : !rows.length ? (
-        <p className="empty">No wishes match.</p>
-      ) : layout === 'list' ? (
-        <ul className="wish-list">{rows.map((w) => card(w, true))}</ul>
-      ) : (
-        groups.map(({ cat, items, total }) => {
-          const shut = !!folded[cat.id];
-          return (
-            <section key={cat.id} className="wish-group" style={{ '--c': cat.color }}>
-              <button className="wish-group-head" onClick={() => setFolded((x) => ({ ...x, [cat.id]: !shut }))} aria-expanded={!shut}>
-                <span className="wish-group-icon" aria-hidden="true">
-                  {cat.icon}
-                </span>
-                <h2>{cat.name}</h2>
-                <span className="wish-group-count">{items.length}</span>
-                <span className="spacer" />
-                {total > 0 && <span className="money muted">{money(total)}</span>}
-                <span className={`wish-chev${shut ? '' : ' open'}`} aria-hidden="true" />
-              </button>
-              {!shut && <ul className="wish-list">{items.map((w) => card(w, false))}</ul>}
-            </section>
-          );
-        })
-      )}
-
       {editing && <WishDialog wish={editing} cats={cats} actor={actor} api={api} onClose={() => setEditing(null)} />}
       {voters && <VotersDialog wish={wishes.find((w) => w.id === voters.id) || voters} onClose={() => setVoters(null)} />}
-      {catsOpen && <CategoriesDialog cats={cats} wishes={wishes} api={api} onClose={() => setCatsOpen(false)} />}
+      {catsOpen && (four ? <WishCategories4 cats={cats} wishes={wishes} api={api} onClose={() => setCatsOpen(false)} /> : <CategoriesDialog cats={cats} wishes={wishes} api={api} onClose={() => setCatsOpen(false)} />)}
       {photo && <PhotoViewer photos={[photo.photo]} index={0} onIndex={() => {}} onClose={() => setPhoto(null)} />}
+    </>
+  );
+  const bar = (
+    <div className="wish-filters">
+      {/* Search with Filter beside it (sort and the filters live in one sheet). */}
+      <div className="wish-search-row">
+        {searchBox}
+        <button className={`chip wish-filter-btn${sheetCount ? ' on' : ''}`} onClick={() => setFilterSheet(true)} aria-haspopup="dialog">
+          <Icon name="filter" size={15} /> Filter{sheetCount ? ` · ${sheetCount}` : ''}
+        </button>
+        {anyFilter ? (
+          <button className="link-btn" onClick={() => setF((x) => ({ ...NO_FILTERS, showClosed: x.showClosed }))}>
+            Clear
+          </button>
+        ) : null}
+      </div>
+      {/* The layout: the shared tab style, full width with equal parts. */}
+      <div className="seg-tabs wish-layout" role="group" aria-label="Layout">
+        <button className={layout === 'group' ? 'on' : ''} onClick={() => setLayout('group')} aria-pressed={layout === 'group'}>
+          By category
+        </button>
+        <button className={layout === 'list' ? 'on' : ''} onClick={() => setLayout('list')} aria-pressed={layout === 'list'}>
+          List
+        </button>
+      </div>
+    </div>
+  );
+  const list = !wishes.length ? (
+    <div className="empty-card">
+      <h2>No wishes yet</h2>
+      <p className="muted">
+        Put anything the team would like for the robot here: parts, tools, spares, team gear. Teammates can +1 what they want too, and team management
+        approves and orders.
+      </p>
+      <button className="btn primary" onClick={() => setEditing({})}>
+        <PlusIcon /> Add the first wish
+      </button>
+    </div>
+  ) : !rows.length ? (
+    <p className="empty">No wishes match.</p>
+  ) : layout === 'list' ? (
+    <ul className="wish-list">{rows.map((w) => card(w, true))}</ul>
+  ) : (
+    groups.map(({ cat, items, total }) => {
+      const shut = !!folded[cat.id];
+      return (
+        <section key={cat.id} className="wish-group" style={{ '--c': cat.color }}>
+          <button className="wish-group-head" onClick={() => setFolded((x) => ({ ...x, [cat.id]: !shut }))} aria-expanded={!shut}>
+            <span className="wish-group-icon" aria-hidden="true">
+              {cat.icon}
+            </span>
+            <h2>{cat.name}</h2>
+            <span className="wish-group-count">{items.length}</span>
+            <span className="spacer" />
+            {total > 0 && <span className="money muted">{money(total)}</span>}
+            <span className={`wish-chev${shut ? '' : ' open'}`} aria-hidden="true" />
+          </button>
+          {!shut && <ul className="wish-list">{items.map((w) => card(w, false))}</ul>}
+        </section>
+      );
+    })
+  );
+  if (four) {
+    const add = (label) => (
+      <button className="btn primary" onClick={() => setEditing({})}>
+        <PlusIcon /> {label}
+      </button>
+    );
+    // Nothing on it yet: only the card that says so, with its one button.
+    if (!wishes.length)
+      return (
+        <main className="content wishlist wish4">
+          <div className="ms-header">
+            <PageTitle>Wishlist</PageTitle>
+          </div>
+          {loaded ? (
+            <div className="empty-card">
+              <h2>No wishes yet</h2>
+              <p className="muted">Parts, tools, spares, team gear: anything you’d like for the team. Teammates can +1 what they want too.</p>
+              {add('Add a wish')}
+            </div>
+          ) : (
+            <p className="muted">Loading…</p>
+          )}
+          {sheets}
+        </main>
+      );
+    return (
+      <main className="content wishlist wish4">
+        <div className="ms-header">
+          <PageTitle>Wishlist</PageTitle>
+        </div>
+        <div className="wish4-top">
+          <p className="muted">
+            {totals.open} {totals.open === 1 ? 'wish' : 'wishes'}
+            {totals.approved > 0 && (
+              <>
+                {' · '}
+                <b className="money">{money(totals.approved)}</b> approved, not bought
+              </>
+            )}
+          </p>
+          {add('Add a wish')}
+          {lead && <RowMenu label="More for the wishlist" items={[{ label: 'Categories', icon: 'edit', run: () => setCatsOpen(true) }]} />}
+        </div>
+        {bar}
+        {list}
+        {sheets}
+      </main>
+    );
+  }
+
+  return (
+    <main className="content wishlist">
+      <div className="ms-header">
+        <div>
+          <PageTitle>Wishlist</PageTitle>
+          <p className="muted">
+            {totals.open} {totals.open === 1 ? 'wish' : 'wishes'} · Approved, not bought yet <b className="money">{money(totals.approved)}</b>
+          </p>
+        </div>
+        <span className="spacer" />
+        {lead && (
+          <button className="btn" onClick={() => setCatsOpen(true)}>
+            Categories
+          </button>
+        )}
+        <button className="btn primary" onClick={() => setEditing({})}>
+          <PlusIcon /> Add a wish
+        </button>
+      </div>
+
+      <div className="wish-cats chip-scroll" role="group" aria-label="Categories">
+        {cats.map((c) => (
+          <CatChip
+            key={c.id}
+            cat={c}
+            count={catCounts[c.id] || 0}
+            on={f.cats.includes(c.id)}
+            onClick={() => set({ cats: f.cats.includes(c.id) ? f.cats.filter((x) => x !== c.id) : [...f.cats, c.id] })}
+          />
+        ))}
+      </div>
+
+      {bar}
+      {list}
+      {sheets}
     </main>
   );
 }

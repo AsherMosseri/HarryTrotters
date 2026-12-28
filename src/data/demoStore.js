@@ -5028,10 +5028,13 @@ export const demoStore = {
     commit();
     return part.id;
   },
-  async saveWishCategories(categories, moves) {
-    state.wishCats = categories;
-    state.wishes = (state.wishes || []).map((w) => (moves.includes(w.id) ? { ...w, category: wishlist.OTHER } : w));
+  async saveWishCategories({ start, mine }) {
+    const { cats, gone, full } = wishlist.mergeCategories(start, mine, wishlist.categoryList(state.wishCats));
+    if (full) return { full };
+    state.wishCats = cats;
+    state.wishes = (state.wishes || []).map((w) => (gone.includes(w.category) ? { ...w, category: wishlist.OTHER } : w));
     commit();
+    return { full };
   },
 
   subscribeResources(cb) {
@@ -5861,11 +5864,12 @@ export const demoStore = {
   // The lab log. The real app's onLabLog function makes #lab-log's day post;
   // the demo does it here.
   subscribeLabLogs(sinceDay, cb) {
-    return listen(() => cb((state.labLogs || []).filter((l) => l.day >= sinceDay)));
+    return listen(() => cb((state.labLogs || []).filter((l) => l.day >= sinceDay), !isOnline()));
   },
   // Older logs, a window at a time (the Lab log page pages them in, like the real store).
   async loadLabLogs(from, to) {
-    return (state.labLogs || []).filter((l) => l.day >= from && l.day < to).map((l) => ({ ...l }));
+    const logs = (state.labLogs || []).filter((l) => l.day >= from && l.day < to).map((l) => ({ ...l }));
+    return isOnline() ? logs : Object.assign(logs, { partial: true });
   },
   async saveLabLog(id, log, actor) {
     const prev = (state.labLogs || []).find((l) => l.id === id) || {};

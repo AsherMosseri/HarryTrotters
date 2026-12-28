@@ -365,7 +365,8 @@ eq(buyCheck('gear:cat-ears', { me: 'Mia Chen', balance: 100, now, v4: true }).pr
   eq(/if \(to && \(await v4For\(to\)\)\) notes\.push/.test(fn), true, 'server: only 4.0 people get the notification');
   const ws = read('src/components/Workspace.jsx');
   eq(/useWrapped\(\{ store, actor, four,/.test(ws), true, 'app: Wrapped gets the 4.0 switch');
-  eq(/wrapped=\{four && actor\.admin && store\.wrapped \?/.test(ws), true, 'app: the management section only with 4.0, for team management');
+  eq(/const wrappedAdmin =\s+four && actor\.admin && store\.wrapped \?[\s\S]{0,200}\) : null;/.test(ws), true, 'app: the management section only with 4.0, for team management');
+  eq(/wrapped=\{wrappedSeason\(Date\.now\(\)\) \? wrappedAdmin : null\}/.test(ws) && /\{wrappedPage && wrappedAdmin && \(/.test(ws), true, 'app: …on the Roster and from the account menu alike');
   const hub = read('src/components/wrapped/WrappedHub.jsx');
   eq(/const can = four && !!store\.subscribeWrapped/.test(hub), true, 'app: without 4.0, Wrapped isn’t even read');
   eq(/const on = can && state\.open === true/.test(hub), true, 'app: nothing shows until it’s open');

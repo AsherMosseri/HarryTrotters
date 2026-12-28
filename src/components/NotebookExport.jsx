@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
+import { useConnection } from '../connection.js';
 import { useEscape } from '../util.js';
 import { AREAS } from '../labLog.js';
 import { buildNotebook, fileStem, notebookCsv, notebookMarkdown, presetRange } from '../notebook.js';
@@ -9,6 +10,8 @@ import { buildNotebook, fileStem, notebookCsv, notebookMarkdown, presetRange } f
 // for the engineering notebook, grouped by week and day. Everyone can use it
 // (the lab log is open to the whole team); it all happens on this device from
 // data the app already reads. Voice notes and photos are only counted.
+// week: the Lab log's Team tab passes the week it shows ({ from, to, label,
+// text }): Dates starts on it, and the week's summary can be copied too.
 
 const PRESETS = [
   ['4w', 'Last 4 weeks'],
@@ -44,21 +47,38 @@ export async function copyText(text, box) {
   }
 }
 
-export default function NotebookExport({ api, actor, roster, shifts, tasks, milestones, rename, onClose }) {
+export default function NotebookExport({ api, actor, roster, shifts, tasks, milestones, rename, week = null, onClose }) {
   useEscape(onClose);
-  const [preset, setPreset] = useState('4w');
-  const [range, setRange] = useState(() => presetRange('4w'));
+  const [preset, setPreset] = useState(week ? 'week' : '4w');
+  const [range, setRange] = useState(() => (week ? { from: week.from, to: week.to } : presetRange('4w')));
+  const presets = week ? [['week', week.label], ...PRESETS] : PRESETS;
   const [area, setArea] = useState('');
   // Team management starts with everyone; everyone else starts with their own.
   const [person, setPerson] = useState(actor.admin ? '' : actor.name);
   const [rawLogs, setRawLogs] = useState(null);
+  // partial: only what this device has saved so far. failed: they couldn't be read.
+  const [partial, setPartial] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const offline = useConnection() === 'offline';
+  const short = partial || offline;
   const [note, setNote] = useState('');
   const box = useRef(null);
 
   // Lab logs from the start of the range (the page itself only holds the last month).
   useEffect(() => {
     setRawLogs(null);
-    return api.subscribeLabLogs(range.from, setRawLogs);
+    setFailed(false);
+    return api.subscribeLabLogs(
+      range.from,
+      (logs, only) => {
+        setRawLogs(logs);
+        setPartial(!!only);
+      },
+      (e) => {
+        console.warn('lab log export', e);
+        setFailed(true);
+      },
+    );
   }, [api, range.from]);
   const logs = useMemo(
     () =>
@@ -80,7 +100,7 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
 
   const pick = (id) => {
     setPreset(id);
-    setRange(presetRange(id));
+    setRange(id === 'week' ? { from: week.from, to: week.to } : presetRange(id));
     setNote('');
   };
   const setDate = (patch) => {
@@ -105,8 +125,8 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
           <div className="nb-form">
             <div className="nb-field wide">
               <span className="mf-label">Dates</span>
-              <div className="segmented" role="radiogroup" aria-label="Dates">
-                {PRESETS.map(([id, label]) => (
+              <div className={week ? 'seg-tabs' : 'segmented'} role="radiogroup" aria-label="Dates">
+                {presets.map(([id, label]) => (
                   <button key={id} type="button" role="radio" aria-checked={preset === id} className={`plain-seg${preset === id ? ' on' : ''}`} onClick={() => pick(id)}>
                     {label}
                   </button>
@@ -151,7 +171,9 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
           <div className="nb-sum" role="status">
             {!valid ? (
               <span>Pick a start date that comes before the end date.</span>
-            ) : !nb ? (
+            ) : failed ? (
+              <span>Couldn’t load the lab log. Close this and try again.</span>
+            ) : !nb || (short && !offline && !nb.days) ? (
               <span>Loading the lab log…</span>
             ) : nb.days ? (
               <span>
@@ -159,9 +181,15 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
                 <b className="mono">{nb.hours.toFixed(1)} h</b> · <b className="mono">{nb.finished}</b> {nb.finished === 1 ? 'task' : 'tasks'} finished
               </span>
             ) : (
-              <span>Nothing was logged in this range.</span>
+              <span>{short ? 'No logs from this range are saved on this device.' : 'Nothing was logged in this range.'}</span>
             )}
           </div>
+          {valid && nb && !failed && short && (
+            <p className="nb-short" role="alert">
+              <Icon name="cloudOff" size={16} />
+              {offline ? 'You’re offline, so this may be missing logs. It only has the ones saved on this device.' : 'Still loading, so this may be missing logs.'}
+            </p>
+          )}
 
           <div className="nb-actions">
             <button
@@ -171,6 +199,11 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
             >
               <Icon name="copy" size={16} /> Copy
             </button>
+            {week && preset === 'week' && (
+              <button className="btn" onClick={async () => setNote((await copyText(week.text)) ? 'Copied the week’s summary.' : 'Couldn’t copy.')}>
+                <Icon name="copy" size={16} /> Copy the summary
+              </button>
+            )}
             <button className="btn" disabled={!valid || !nb?.days} onClick={() => download(`${fileStem(nb)}.md`, md, 'text/markdown')}>
               <Icon name="drop" size={16} /> Download .md
             </button>

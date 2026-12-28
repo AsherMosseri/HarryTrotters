@@ -1,0 +1,51 @@
+/* The electrical diagram in 4.0 (ElectricalEditor.jsx): it opens to look at.
+   Phone: the drawing and the port list are two full-screen tabs. Wider: the
+   drawing with the port list, or whatever is picked, beside it. */
+.dg4-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 16px; background: var(--surface); }
+.dg4-title { flex: 1; min-width: 0; line-height: 1.2; }
+.dg4-title h2 { margin: 0; font-size: 18px; }
+.dg4-head .btn, .dg4-tools .btn { min-height: 40px; }
+.dg4-head .icon-btn { width: 44px; height: 44px; flex: none; }
+.dg4-tabs { padding: 0 16px 10px; background: var(--surface); }
+.dg4-tools { display: flex; align-items: center; gap: 6px; padding: 0 16px 10px; background: var(--surface); }
+.dg4-tools .btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px; white-space: nowrap; }
+.dg4-keep p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; }
+.dg4-body { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--border); }
+.dg4-body.wide { grid-template-columns: minmax(0, 1fr) 340px; }
+.dg4-drawing { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.dg4-drawing .dg-canvas { flex: 1; }
+.dg4-foot { display: flex; align-items: center; gap: 12px; padding: 8px 16px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
+.dg4-foot .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.dg4-key { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 13px; color: var(--muted); }
+.dg4-key li { display: inline-flex; align-items: center; white-space: nowrap; }
+
+/* The port list */
+.dg4-list { overflow-y: auto; background: var(--bg, var(--surface)); padding: 14px 16px max(20px, env(safe-area-inset-bottom)); }
+.dg4-list > h2 { margin: 0 0 10px; font-size: 16px; }
+.dg4-body:not(.wide) > .dg4-list { position: absolute; inset: 0; }
+.dg4-ports { display: flex; flex-direction: column; gap: 18px; max-width: 620px; margin: 0 auto; }
+.dg4-hub h3 { margin: 0 0 8px; font-size: 16px; }
+.dg4-hub ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.dg4-hub li + li { border-top: 1px solid var(--hairline, var(--border)); }
+.dg4-hub button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; padding: 6px 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; }
+.dg4-hub .dg-swatch { margin: 0; }
+.dg4-port { flex: 0 0 92px; color: var(--muted); }
+.dg4-to { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.dg4-to small { display: block; font-weight: 500; color: var(--danger-text); }
+.dg4-hub .icon { flex: none; color: var(--muted); }
+
+/* What's picked, Add, Versions and the rest */
+.dg4-side.dg-side { position: relative; padding: 16px; }
+.dg4-body.wide > .dg4-side { border-left: 1px solid var(--border); max-height: none; }
+.dg4-side-x { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; }
+.dg4-side h3 { padding-right: 44px; }
+.dg4-body:not(.wide) > .dg-side { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; max-height: 58%; border-top: 1px solid var(--border); border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.dg4-side .btn { min-height: 44px; }
+.dg4-side .dg-conns { list-style: none; padding: 0; }
+.dg4-side .dg-conns .link-btn { min-height: 36px; text-align: left; }
+.dg4-add { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dg4-add button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 78px; padding: 8px 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+.dg4-add img { height: 26px; }
+.dg4-add small { font-size: 12px; font-weight: 500; color: var(--muted); }
+@media (hover: hover) { .dg4-add button:hover, .dg4-hub button:hover { background: var(--surface-2); } }
+@media (max-width: 760px) { .dg4-tools:not(.dg4-keep) .btn { flex: 1 1 auto; padding: 0 6px; font-size: 14.5px; } }

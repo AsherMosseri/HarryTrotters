@@ -18,7 +18,8 @@ export const HUB_W = 460;
 // (an outer and inner color, like a two-conductor cable).
 export const KINDS = {
   power: { label: 'Power (XT30)', outer: '#111827', inner: '#ef4444' },
-  motor: { label: 'Motor power', outer: '#111827', inner: '#dc2626' },
+  // Pink: next to Power's red, the old darker red looked the same.
+  motor: { label: 'Motor power', outer: '#831843', inner: '#f472b6' },
   encoder: { label: 'Encoder', outer: '#0f766e', inner: '#5eead4' },
   servo: { label: 'Servo', outer: '#78350f', inner: '#facc15' },
   rs485: { label: 'RS485', outer: '#1d4ed8', inner: '#ffffff' },
@@ -116,7 +117,7 @@ export const PART_TYPES = {
   odometry: { name: 'Odometry pod', icon: 'wheel', ports: [{ id: 'enc', kind: 'encoder', label: '' }] },
   camera: { name: 'Camera', icon: 'camera', ports: [{ id: 'usb', kind: 'usb', label: '' }] },
   led: { name: 'LED / other', icon: 'bulb', ports: [{ id: 'sig', kind: 'servo', label: '' }] },
-  text: { name: 'Text', ports: [] },
+  text: { name: 'Text', icon: 'text', ports: [] },
 };
 export const ADDABLE = [
   'motor',

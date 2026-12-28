@@ -1,22 +1,24 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
 import PhotoViewer from '../PhotoViewer.jsx';
-import NotebookExport, { copyText } from '../NotebookExport.jsx';
+import NotebookExport from '../NotebookExport.jsx';
 import { LabLogCard } from '../NeedsNow.jsx';
 import { VoicePlayer } from '../LabLog.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
+import { isOnline, onConnection, useConnection } from '../../connection.js';
 import { relTime, useEscape, useMedia } from '../../util.js';
 import { personId } from '../../data/diff.js';
 import { AREAS, MIN_SHIFT, areaById, dayLabel, dayOf, entryAreas, entryTasks, hoursOn, outcomeById } from '../../labLog.js';
-import { buildNotebook, notebookMarkdown } from '../../notebook.js';
 import {
   COMMENT_MAX,
+  LAB_LOG_START_DAY,
   LAB_REACTIONS,
   anyFilter,
   canEditComment,
   canRemoveComment,
+  cardsInWeeks,
   dayCards,
   dayWords,
   filterLogs,
@@ -25,6 +27,7 @@ import {
   logStreakState,
   streakShown,
   mergeLogs,
+  missingFrom,
   missingLogs,
   nextWindow,
   openBlockers,
@@ -33,8 +36,11 @@ import {
   threadsOf,
   activeWeeks,
   weekChoices,
+  weekOfDay,
+  weekStep,
   weekSummary,
   weekText,
+  weekToOpen,
   weekWords,
 } from '../../../functions/shared/labPage.js';
 import { addDay, weekStart } from '../../../functions/shared/streaks.js';
@@ -98,14 +104,13 @@ const saveNudged = (today, ids) => {
   }
 };
 const hText = (h) => `${Math.round(h * 10) / 10} h`;
-// Day cards drawn at first, and how many more each time the list's end comes
-// into view (about two weeks of lab days). Drawing every loaded day at once
-// (two months by the Team tab) made scrolling stutter on phones.
-const CARDS_AT_ONCE = 10;
 // How long the streak waits for the shifts and recent logs before it shows
 // what it has instead of "…".
 const STREAK_WAIT = 12000;
+// How long a link's log has to come in before the page says it isn't there.
+const OPEN_WAIT = 2000;
 const NONE = [];
+const EVERY_WEEK = 1000; // no limit on the weeks listed (the arrows and the calendar reach them all)
 // Same items in the same order (the lists hold the same objects until one changes).
 const sameItems = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
 // The value from last time while same(last, value) holds. The ref is
@@ -117,6 +122,36 @@ function useSame(value, same) {
     ref.current = kept;
   });
   return kept;
+}
+// The reactions and comments of some logs, live. A log that's drawn later is
+// added on its own: listening again to every log each time a few more came in
+// read them all over again. subscribe: (logIds, cb) → unsubscribe.
+function useThreads(subscribe, ids, on) {
+  const [lists, setLists] = useState({}); // one list per batch of logs
+  const live = useRef(null);
+  useEffect(() => {
+    const s = { have: new Set(), offs: [] };
+    live.current = s;
+    setLists({});
+    return () => {
+      s.offs.forEach((off) => off?.());
+      live.current = null;
+    };
+  }, [subscribe, on]);
+  useEffect(() => {
+    const s = live.current;
+    const fresh = subscribe && on && s ? ids.filter((id) => !s.have.has(id)) : [];
+    if (!fresh.length) return;
+    const n = s.offs.length;
+    fresh.forEach((id) => s.have.add(id));
+    s.offs.push(null);
+    s.offs[n] = subscribe(fresh, (list) => {
+      if (live.current !== s) return;
+      // Nothing changed: keep the old list (no redraw).
+      setLists((was) => (JSON.stringify(was[n]) === JSON.stringify(list) ? was : { ...was, [n]: list }));
+    });
+  }, [subscribe, on, ids]);
+  return useMemo(() => Object.values(lists).flat(), [lists]);
 }
 // "Thursday, Dec 10" for each day, worked out once (it ran twice per card
 // on every redraw).
@@ -140,23 +175,39 @@ function CommentText({ m }) {
   );
 }
 
-// The reactions row under a log: the five, with counts; tap to add yours.
+// The reactions under a log: the ones people left, with counts (tap one to
+// add yours or take it back), and one button that opens the five to pick from.
 function Reactions({ entry, me, onReact, busy, showNames = false, off = false }) {
-  const rows = reactionsOf(entry, me);
+  const [picking, setPicking] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!picking) return;
+    const away = (e) => !box.current?.contains(e.target) && setPicking(false);
+    const esc = (e) => e.key === 'Escape' && setPicking(false);
+    document.addEventListener('pointerdown', away);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [picking]);
   if (off) return null;
+  const rows = reactionsOf(entry, me);
+  const left = rows.filter((r) => r.count);
   return (
-    <div className="llp-reacts">
-      {rows.map((r) => (
+    <div className="llp-reacts" ref={box}>
+      {(picking ? rows : left).map((r) => (
         <button
           key={r.emoji}
           type="button"
           className={`llp-react hit44${r.mine ? ' mine' : ''}${r.count ? ' has' : ''}`}
           aria-pressed={r.mine}
-          aria-label={`${r.emoji} ${r.count ? `${r.count}: ${r.names.join(', ')}` : ''}`}
+          aria-label={`${r.emoji}${r.count ? ` ${r.count}: ${r.names.join(', ')}` : ''}`}
           title={r.names.join(', ')}
           disabled={busy}
           onClick={(e) => {
             e.stopPropagation();
+            setPicking(false);
             onReact(r.emoji, !r.mine);
           }}
         >
@@ -164,15 +215,28 @@ function Reactions({ entry, me, onReact, busy, showNames = false, off = false })
           {r.count > 0 && <b className="mono">{r.count}</b>}
         </button>
       ))}
-      {showNames && rows.some((r) => r.count) && (
+      {!picking && (
+        <button
+          type="button"
+          className="llp-react llp-react-add hit44"
+          aria-label="React"
+          aria-expanded={false}
+          disabled={busy}
+          onClick={(e) => {
+            e.stopPropagation();
+            setPicking(true);
+          }}
+        >
+          <Icon name="smilePlus" size={18} />
+        </button>
+      )}
+      {showNames && left.length > 0 && (
         <ul className="llp-who muted small">
-          {rows
-            .filter((r) => r.count)
-            .map((r) => (
-              <li key={r.emoji}>
-                {r.emoji} {r.names.map(first).join(', ')}
-              </li>
-            ))}
+          {left.map((r) => (
+            <li key={r.emoji}>
+              {r.emoji} {r.names.map(first).join(', ')}
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -200,12 +264,14 @@ const LogEntry = memo(function LogEntry({ log, ctx, hours, full = false, onOpen 
         <button className="avatar-btn" onClick={(e) => ctx.onPerson?.(log.person, e)} aria-label={log.person}>
           <Avatar name={log.person} size={full ? 34 : 28} />
         </button>
-        <DisplayName as="button" name={log.person} className="name-btn" onClick={ctx.onPerson ? (e) => ctx.onPerson(log.person, e) : undefined} />
-        {hours ? <span className="chip lablog-hours">{hours}<span className="llp-unit">h</span></span> : null}
-        {full && <span className="muted small">{labelOf(log.day)}</span>}
-        <span className="spacer" />
+        {/* The name wraps in its own box, so Edit stays in the corner. */}
+        <span className="llp-entry-who">
+          <DisplayName as="button" name={log.person} className="name-btn" onClick={ctx.onPerson ? (e) => ctx.onPerson(log.person, e) : undefined} />
+          {hours ? <span className="chip lablog-hours">{hours}<span className="llp-unit">h</span></span> : null}
+          {full && <span className="muted small">{labelOf(log.day)}</span>}
+        </span>
         {canEdit && (
-          <button className="link-btn small hit44" onClick={() => ctx.onEdit(log)}>
+          <button className="link-btn small hit44 llp-entry-edit" onClick={() => ctx.onEdit(log)}>
             Edit
           </button>
         )}
@@ -298,13 +364,6 @@ const DayCard = memo(function DayCard({ day, logs, dayShifts = NO_SHIFTS, ctx, o
   const filtered = ctx.filtered;
   return (
     <section className="llp-day" aria-label={labelOf(day)}>
-      <div className="llp-post-head">
-        <span className="llp-bot" aria-hidden="true">
-          🧪
-        </span>
-        <b>Trotbot</b>
-        <span className="muted small">Lab log</span>
-      </div>
       <div className="lablog-day">
         <div className="lablog-day-head">
           <h2 className="cmd-big llp-day-title">{labelOf(day)}</h2>
@@ -386,7 +445,7 @@ function CommentBox({ roster, me, mentionsOn, initial = '', onSend, onCancel, la
           rows={1}
           value={text}
           maxLength={COMMENT_MAX}
-          placeholder={mentionsOn ? 'Add a comment. @ to mention someone' : 'Add a comment'}
+          placeholder={mentionsOn ? 'Comment (@ to mention)' : 'Add a comment'}
           aria-label="Comment"
           autoFocus={autoFocus}
           onChange={(e) => {
@@ -558,8 +617,20 @@ function Filters({ f, setF, roster, people }) {
   );
 }
 
+// Something didn't load: what, and the button that tries again.
+function Retry({ text, onRetry }) {
+  return (
+    <div className="llp-retry" role="status">
+      <p className="muted small">{text}</p>
+      <button type="button" className="btn" onClick={onRetry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 // Team management: missing logs, with a nudge.
-function MissingLogs({ rows, mode, me, onNudge, nudged }) {
+function MissingLogs({ rows, ready, onRetry, offline, mode, me, onNudge, nudged }) {
   const [busy, setBusy] = useState('');
   const title = mode === 'optional' ? 'No log (optional)' : 'Missing logs';
   return (
@@ -570,7 +641,11 @@ function MissingLogs({ rows, mode, me, onNudge, nudged }) {
         {/* On a day off a nudge waits in their inbox (functions/labLogTools.js). */}
         {!isTeamDay(dayOf(Date.now())) && ' No school today, so a nudge goes to their inbox without a buzz.'}
       </p>
-      {!rows.length ? (
+      {!ready && onRetry ? (
+        <Retry text={offline ? 'You’re offline, so this can’t be checked right now.' : 'Couldn’t load all of those logs.'} onRetry={onRetry} />
+      ) : !ready ? (
+        <p className="muted small">{offline ? 'You’re offline, so this can’t be checked right now.' : 'Loading…'}</p>
+      ) : !rows.length ? (
         <p className="muted small">Everyone’s logged. Nice.</p>
       ) : (
         <ul className="llp-rows">
@@ -613,30 +688,77 @@ function MissingLogs({ rows, mode, me, onNudge, nudged }) {
   );
 }
 
-// Team management: one week, with Copy buttons.
-function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook }) {
-  const top = Math.max(1, ...s.areas.map((a) => a.hours));
+// The page's one Export (NotebookExport.jsx).
+function ExportButton({ icon = false, onClick }) {
+  return (
+    <button type="button" className={`btn llp-export${icon ? ' icon-only' : ''}`} aria-label="Export" onClick={onClick}>
+      <Icon name="doc" size={icon ? 18 : 16} />
+      {!icon && ' Export'}
+    </button>
+  );
+}
+
+// The summary's week: an arrow each way, and a tap on the dates opens a
+// calendar (the date field sits invisibly on top, like DateField's).
+function WeekPicker({ weeks, mon, setMon }) {
+  const ref = useRef(null);
   const thisMon = weekStart(dayOf(Date.now()));
+  const older = weekStep(weeks, mon, -1);
+  const newer = weekStep(weeks, mon, 1);
+  const near = mon === thisMon ? 'This week' : mon === addDay(thisMon, -7) ? 'Last week' : '';
+  const jump = (day) => {
+    const w = weekOfDay(weeks, day);
+    if (w) setMon(w);
+  };
+  return (
+    <div className="llp-week-pick" role="group" aria-label="Week">
+      <button type="button" className="icon-btn" aria-label="Earlier week" disabled={!older} onClick={() => setMon(older)}>
+        <Icon name="left" size={20} />
+      </button>
+      <label className="llp-week-date">
+        <b aria-live="polite">{near || weekWords(mon)}</b>
+        {near && <span className="muted small">{weekWords(mon)}</span>}
+        <input
+          ref={ref}
+          type="date"
+          value={mon}
+          min={weeks.at(-1)}
+          max={dayOf(Date.now())}
+          aria-label="Pick a week by date"
+          onClick={() => {
+            try {
+              ref.current?.showPicker?.();
+            } catch {
+              /* Not allowed here; the tap still reaches the field. */
+            }
+          }}
+          onChange={(e) => jump(e.target.value)}
+        />
+      </label>
+      <button type="button" className="icon-btn" aria-label="Later week" disabled={!newer} onClick={() => setMon(newer)}>
+        <Icon name="right" size={20} />
+      </button>
+    </div>
+  );
+}
+
+// Team management: one week. Export (at the top of the page) copies it.
+function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, offline, exportButton }) {
+  const top = Math.max(1, ...s.areas.map((a) => a.hours));
   return (
     <section className="chart-card llp-week" aria-label="Weekly summary" data-tour="lablog-week">
       <div className="llp-week-head">
         <h2>Weekly summary</h2>
-        <label className="llp-field llp-week-pick">
-          <span className="sr-only">Week</span>
-          <select value={mon} onChange={(e) => setMon(e.target.value)}>
-            {/* Break weeks with nothing in them aren't listed (shared/labPage.js weekChoices). */}
-            {weeks.map((w) => (
-              <option key={w} value={w}>
-                {w === thisMon ? `This week (${weekWords(w)})` : w === addDay(thisMon, -7) ? `Last week (${weekWords(w)})` : weekWords(w)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {exportButton}
+        <WeekPicker weeks={weeks} mon={mon} setMon={setMon} />
       </div>
-      {loading ? (
+      {loading && onRetry ? (
+        <Retry text={offline ? 'That week needs a connection.' : 'Couldn’t load that week.'} onRetry={onRetry} />
+      ) : loading ? (
         <p className="muted small">Loading that week…</p>
       ) : (
         <>
+          {offline && <p className="muted small">You’re offline, so this only counts what’s saved on this device.</p>}
           <div className="stat-tiles llp-tiles">
             <div className="stat">
               <span>Hours at the lab</span>
@@ -681,7 +803,7 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook })
               ))}
             </p>
           ) : (
-            <p className="muted small">Nobody logged this week.</p>
+            <p className="muted small">{offline ? 'No logs from this week are saved here.' : 'Nobody logged this week.'}</p>
           )}
           {s.unlogged.length > 0 && <p className="muted small">No log on a lab day: {s.unlogged.map((p) => `${first(p.name)} (${p.days})`).join(', ')}</p>}
           {s.done.length > 0 && (
@@ -710,14 +832,6 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onCopy, onCopyNotebook })
               </ul>
             </>
           )}
-          <div className="llp-week-actions">
-            <button type="button" className="btn" onClick={onCopy}>
-              <Icon name="copy" size={16} /> Copy as text
-            </button>
-            <button type="button" className="btn" onClick={onCopyNotebook}>
-              <Icon name="doc" size={16} /> Copy for the notebook
-            </button>
-          </div>
         </>
       )}
     </section>
@@ -775,39 +889,62 @@ export default function LabLogPage({
   const tabs = TABS.filter(([id]) => id !== 'team' || isManager);
   const shown = tabs.some(([id]) => id === tab) ? tab : 'days';
 
-  // Older logs, a few weeks at a time (shared/labPage.js nextWindow).
+  // Older logs, two weeks at a time (shared/labPage.js nextWindow), or back
+  // to a day in one go.
   const [older, setOlder] = useState([]);
   const [oldest, setOldest] = useState(liveFrom);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(!nextWindow(liveFrom));
+  // Why the last load didn't work: 'offline', 'error', or ''. While it's set,
+  // nothing loads by itself (it retried as fast as it failed): Try again
+  // does, and coming back online.
+  const [failed, setFailed] = useState('');
+  const offline = useConnection() === 'offline';
   const loadingRef = useRef(false);
   const oldestRef = useRef(liveFrom);
-  const loadMore = useCallback(async () => {
+  const loadMore = useCallback(async (back = '') => {
     if (loadingRef.current) return;
-    const w = nextWindow(oldestRef.current);
+    const w = nextWindow(oldestRef.current, { back });
     if (!w) return setDone(true);
     loadingRef.current = true;
     setLoading(true);
     try {
       const got = await loadOlder(w.from, w.to);
-      setOlder((x) => mergeLogs(x, got));
+      if (got.partial) {
+        // No connection: that's only what this device has saved, which can be
+        // nothing. Show all of it, and don't count those weeks as loaded.
+        const saved = await loadOlder(LAB_LOG_START_DAY, w.to);
+        setOlder((x) => mergeLogs(x, saved));
+        setFailed('offline');
+        return;
+      }
+      setOlder((x) => mergeLogs(x.filter((l) => l.day < w.from || l.day >= w.to), got));
       oldestRef.current = w.from;
       setOldest(w.from);
       if (!nextWindow(w.from)) setDone(true);
-      setStreakFailed(false);
-    } catch {
-      onToast?.('Couldn’t load older logs. Try again.');
-      return false;
+      setFailed('');
+    } catch (e) {
+      console.warn('older lab logs', e);
+      setFailed('error');
     } finally {
       loadingRef.current = false;
       setLoading(false);
     }
-  }, [loadOlder, onToast]);
+  }, [loadOlder]);
+  // Back online: carry on.
+  useEffect(() => {
+    if (!failed) return;
+    let was = isOnline();
+    return onConnection(() => {
+      if (isOnline() && !was) setFailed('');
+      was = isOnline();
+    });
+  }, [failed]);
   // Load back to a day (a From date, an older week).
   const [want, setWant] = useState('');
   useEffect(() => {
-    if (want && oldest > want && !loading && !done) loadMore();
-  }, [want, oldest, loading, done, loadMore]);
+    if (want && oldest > want && !loading && !done && !failed) loadMore(want);
+  }, [want, oldest, loading, done, failed, loadMore]);
 
   const all = useMemo(() => mergeLogs(older, live || []), [older, live]);
   const tasksOf = useCallback((l) => entryTasks(l, tasks), [tasks]);
@@ -815,31 +952,21 @@ export default function LabLogPage({
   const taskById = useMemo(() => new Map((tasks || []).map((t) => [t.id, t])), [tasks]);
   const filtered = useMemo(() => filterLogs(all, f, { tasksOf, areasOf }), [all, f, tasksOf, areasOf]);
   const days = useMemo(() => dayCards(filtered), [filtered]);
-  // Day cards drawn so far (more as you scroll, before loading older logs).
-  const [limit, setLimit] = useState(CARDS_AT_ONCE);
-  useEffect(() => setLimit(CARDS_AT_ONCE), [f]);
+  // Day cards drawn so far: the newest week with logs, and another week each
+  // time the end comes near (before loading older logs). Drawing every loaded
+  // day at once made scrolling stutter on phones. A transition, so drawing
+  // the next week never holds up a scroll that's under way.
+  const [weeksDrawn, setWeeksDrawn] = useState(1);
+  useEffect(() => setWeeksDrawn(1), [f]);
+  const limit = useMemo(() => cardsInWeeks(days, weeksDrawn), [days, weeksDrawn]);
   const moreCards = limit < days.length;
-  const showMore = useCallback(() => setLimit((n) => n + CARDS_AT_ONCE), []);
+  const showMore = useCallback(() => startTransition(() => setWeeksDrawn((n) => n + 1)), []);
   useEffect(() => setWant(f.from || ''), [f.from]);
 
-  // Reactions and comments for the logs loaded.
-  const [msgs, setMsgs] = useState([]);
-  const idsKey = useMemo(
-    () =>
-      all
-        .map((l) => l.id)
-        .sort()
-        .join('|'),
-    [all],
-  );
-  useEffect(() => {
-    if (!subscribeThreads || !idsKey || (!reactionsOn && !commentsOn)) return setMsgs([]);
-    return subscribeThreads(idsKey.split('|'), (list) => {
-      const next = list.map((m) => (m.by && rename ? { ...m, by: rename(m.by), mentions: (m.mentions || []).map(rename) } : m));
-      // Unchanged reactions and comments: keep the old list (no redraw).
-      setMsgs((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
-    });
-  }, [subscribeThreads, idsKey, rename, reactionsOn, commentsOn]);
+  // Reactions and comments, for the logs drawn so far and the one that's open.
+  const drawn = useMemo(() => [...days.slice(0, limit).flatMap((d) => d.logs.map((l) => l.id)), ...(openId ? [openId] : [])], [days, limit, openId]);
+  const got = useThreads(subscribeThreads, drawn, reactionsOn || commentsOn);
+  const msgs = useMemo(() => got.map((m) => (m.by && rename ? { ...m, by: rename(m.by), mentions: (m.mentions || []).map(rename) } : m)), [got, rename]);
   const threads = useMemo(() => threadsOf(msgs), [msgs]);
 
   // A link that asked for a tab or a log (notifications, old #lab-log links).
@@ -854,15 +981,20 @@ export default function LabLogPage({
     if (openId && !all.some((l) => l.id === openId)) setWant(openId.slice(0, 10));
   }, [openId, all]);
 
+  // Every log there is has loaded: only then can the page say there are none.
+  const complete = done && !offline;
+  const tryAgain = failed && !loading ? () => loadMore(want) : null;
+
   // The list's end: load older logs when it comes into view.
   const end = useRef(null);
   useEffect(() => {
     const el = end.current;
-    if (!el || (done && !(shown === 'days' && moreCards)) || typeof IntersectionObserver !== 'function') return;
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (shown === 'days' && moreCards ? showMore() : loadMore()), { rootMargin: '600px 0px' });
+    const draw = shown === 'days' && moreCards;
+    if (!el || (!draw && (done || failed)) || typeof IntersectionObserver !== 'function') return;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && (draw ? showMore() : loadMore()), { rootMargin: '600px 0px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [done, loadMore, oldest, shown, moreCards, showMore, limit]);
+  }, [done, failed, loadMore, oldest, shown, moreCards, showMore, limit]);
 
   // What every card reads, kept the same object between redraws (cards only
   // redraw when their own logs, shifts, reactions or comments change; they
@@ -927,27 +1059,21 @@ export default function LabLogPage({
   // logs it came out too low (2, then 11 once older weeks had loaded).
   const streakNow = useMemo(() => logStreakState(actor.name, { shifts, logs: all, loadedFrom: done ? null : oldest }), [actor.name, shifts, all, done, oldest]);
   const streakReady = shiftsReady && liveReady;
-  // Loading older logs for it failed (it stops trying until a load works,
-  // e.g. "Load older logs"), or the shifts or recent logs haven't come after
-  // a while: the badge shows what it has ("6+") instead of "…" forever.
-  const [streakFailed, setStreakFailed] = useState(false);
+  // Loading older logs for it failed, or the shifts or recent logs haven't
+  // come after a while: the badge shows what it has ("6+") instead of "…"
+  // forever.
   const [stalled, setStalled] = useState(false);
   useEffect(() => {
     if (streakReady) return setStalled(false);
     const t = setTimeout(() => setStalled(true), STREAK_WAIT);
     return () => clearTimeout(t);
   }, [streakReady]);
-  // Back online: try again.
   useEffect(() => {
-    if (!streakFailed) return;
-    const again = () => setStreakFailed(false);
-    window.addEventListener('online', again);
-    return () => window.removeEventListener('online', again);
-  }, [streakFailed]);
-  useEffect(() => {
-    if (streakReady && !streakNow.known && !done && !loading && !streakFailed) loadMore().then((ok) => ok === false && setStreakFailed(true));
-  }, [streakReady, streakNow.known, done, loading, loadMore, streakFailed]);
-  const shownStreak = streakShown(streakNow, { ready: streakReady, shiftsReady, failed: streakFailed, stalled });
+    if (streakReady && !streakNow.known && !done && !loading && !failed) loadMore();
+    // oldest: a page that comes back at once (demo mode, a cached one) never
+    // shows as loading, and the count stopped there ("…" for good).
+  }, [streakReady, streakNow.known, done, loading, oldest, loadMore, failed]);
+  const shownStreak = streakShown(streakNow, { ready: streakReady, shiftsReady, failed: !!failed, stalled });
   const streak = shownStreak?.n ?? null;
   const mine = useMemo(() => lastLogOf(actor.name, all), [actor.name, all]);
   const myHours = mine ? hoursOn(mine.day, shifts)[actor.name] : 0;
@@ -963,15 +1089,37 @@ export default function LabLogPage({
   const [nudged, setNudged] = useState(() => readNudged(today));
   // Weeks with team days, and break weeks that had lab time or logs.
   const active = useMemo(() => activeWeeks({ shifts, logs: all }), [shifts, all]);
-  const weeks = useMemo(() => weekChoices(Date.now(), { has: (w) => active.has(w) }), [active]);
-  const [mon, setMon] = useState(weeks[0]);
+  const weeks = useMemo(() => weekChoices(Date.now(), { count: EVERY_WEEK, has: (w) => active.has(w) }), [active]);
+  // It opens on this week, or the latest one with logs when nobody has logged
+  // this week. Picked once, when the tab opens, so a log that comes in
+  // while you read doesn't switch the week.
+  const [picked, setMon] = useState('');
+  const mon = picked || weekToOpen(weeks, all);
+  const settled = liveReady && (all.length > 0 || done);
   useEffect(() => {
-    if (shown === 'team') setWant(mon);
-  }, [shown, mon]);
+    if (shown === 'team' && !picked && settled) setMon(mon);
+    if (shown === 'team' && liveReady && !settled && !loading && !failed) loadMore(); // a long break: look further back
+  }, [shown, picked, settled, mon, liveReady, loading, failed, oldest, loadMore]);
+  // Who's missing a log is only known once those weeks have loaded.
+  const checkFrom = missingFrom(today);
+  const missingReady = shiftsReady && liveReady && !offline && (done || oldest <= checkFrom);
+  useEffect(() => {
+    if (shown === 'team') setWant(mon < checkFrom ? mon : checkFrom);
+  }, [shown, mon, checkFrom]);
   const weekLoading = shown === 'team' && oldest > mon && !done;
-  const summary = useMemo(() => weekSummary({ logs: all, shifts, mon, tasksOf, areasOf, taskById }), [all, shifts, mon, tasksOf, areasOf, taskById]);
+  const summary = useMemo(() => (shown === 'team' ? weekSummary({ logs: all, shifts, mon, tasksOf, areasOf, taskById }) : null), [shown, all, shifts, mon, tasksOf, areasOf, taskById]);
 
   const openLog = openId ? all.find((l) => l.id === openId) : null;
+  // A link's log that isn't here: still loading, couldn't be loaded, or gone.
+  // Not "gone" at once: a brand-new log can take a moment to come in.
+  const [openWaited, setOpenWaited] = useState(false);
+  useEffect(() => {
+    setOpenWaited(false);
+    const t = setTimeout(() => setOpenWaited(true), OPEN_WAIT);
+    return () => clearTimeout(t);
+  }, [openId]);
+  const openDayLoaded = liveReady && (done || oldest <= String(openId).slice(0, 10));
+  const noLog = openId && !openLog && (openDayLoaded && !offline ? (openWaited ? 'gone' : 'loading') : failed || offline ? 'failed' : 'loading');
   const isMineOpen = openLog && logIsBy(openLog.id, personId(actor.name));
 
   const list = (
@@ -981,7 +1129,7 @@ export default function LabLogPage({
           days.slice(0, limit).map((d) => <DayCard key={d.day} day={d.day} logs={d.logs} dayShifts={shiftsByDay.get(d.day)} tick={d.day === today ? minute : 0} ctx={ctx} onOpen={setOpenId} />)
         ) : (
           !loading &&
-          done && (
+          complete && (
             <div className="empty-card">
               <h2>{anyFilter(f) ? 'No logs match' : 'No logs yet'}</h2>
               <p className="muted">{anyFilter(f) ? 'Try another person, area or date, or clear the filters.' : 'Logs show up here after each lab day.'}</p>
@@ -993,7 +1141,7 @@ export default function LabLogPage({
           <h2>Open blockers</h2>
           <p className="muted small">Things people got stuck on that aren’t done yet, newest first.</p>
           {!blockers.length ? (
-            <p className="muted small">Nothing’s blocked right now.</p>
+            <p className="muted small">{complete ? 'Nothing’s blocked right now.' : 'None in the logs loaded so far.'}</p>
           ) : (
             <ul className="llp-rows">
               {blockers.map((b) => (
@@ -1038,7 +1186,7 @@ export default function LabLogPage({
           </div>
         ) : (
           !loading &&
-          done && (
+          complete && (
             <div className="empty-card">
               <h2>No photos{anyFilter(f) ? ' match' : ' yet'}</h2>
               <p className="muted">Add a photo when you log, and it shows up here.</p>
@@ -1049,6 +1197,9 @@ export default function LabLogPage({
         <>
           <MissingLogs
             rows={missing}
+            ready={missingReady}
+            onRetry={tryAgain}
+            offline={offline || failed === 'offline'}
             mode={mode}
             me={actor.name}
             nudged={nudged}
@@ -1066,12 +1217,10 @@ export default function LabLogPage({
             mon={mon}
             setMon={setMon}
             s={summary}
-            loading={weekLoading}
-            onCopy={async () => onToast?.((await copyText(weekText(summary))) ? 'Copied.' : 'Couldn’t copy.')}
-            onCopyNotebook={async () => {
-              const nb = buildNotebook({ logs: all, shifts, tasks: tasks || [], milestones: milestones || [], from: summary.mon, to: summary.sun });
-              onToast?.((await copyText(notebookMarkdown(nb))) ? 'Copied for the notebook.' : 'Couldn’t copy.');
-            }}
+            loading={weekLoading || !settled}
+            onRetry={tryAgain}
+            offline={offline || failed === 'offline'}
+            exportButton={phone ? <ExportButton onClick={() => setExporting(true)} /> : null}
           />
         </>
       )}
@@ -1083,10 +1232,16 @@ export default function LabLogPage({
             </button>
           ) : loading ? (
             <p className="muted small">Loading older logs…</p>
-          ) : done ? (
+          ) : complete ? (
             (days.length > 0 || shown !== 'days') && <p className="muted small">That’s every log since the lab log started.</p>
+          ) : done ? (
+            <p className="muted small">You’re offline. These are the logs saved on this device.</p>
+          ) : offline || failed === 'offline' ? (
+            <Retry text={`You’re offline. ${all.length ? 'These are the logs saved on this device' : 'No logs are saved on this device'}; the rest need a connection.`} onRetry={() => loadMore(want)} />
+          ) : failed ? (
+            <Retry text="Couldn’t load older logs." onRetry={() => loadMore(want)} />
           ) : (
-            <button type="button" className="btn" onClick={loadMore}>
+            <button type="button" className="btn" onClick={() => loadMore()}>
               Load older logs
             </button>
           )}
@@ -1097,16 +1252,41 @@ export default function LabLogPage({
 
   return (
     <main className="content lablog-page" data-tour="lablog-page">
-      <div className="ms-header llp-header">
-        <div>
-          <PageTitle>Lab log</PageTitle>
-          <p className="muted small">What everyone did at the lab, day by day.</p>
+      {/* A phone's title is in the app's header, and Export sits beside Filters. */}
+      {!phone && (
+        <div className="ms-header llp-header">
+          <div>
+            <PageTitle>Lab log</PageTitle>
+            <p className="muted small">What everyone did at the lab, day by day.</p>
+          </div>
+          <span className="spacer" />
+          <ExportButton onClick={() => setExporting(true)} />
         </div>
-        <span className="spacer" />
-        <button className="btn" onClick={() => setExporting(true)} aria-label="Export for the notebook" title="Export for the notebook">
-          <Icon name="doc" size={16} /> <span className="llp-btn-label">Export for the notebook</span>
-        </button>
-      </div>
+      )}
+
+      {noLog && (
+        <div className="llp-note" role="status">
+          <p>
+            {noLog === 'gone'
+              ? 'That log isn’t there. It may have been deleted.'
+              : noLog === 'loading'
+                ? 'Opening that log…'
+                : offline || failed === 'offline'
+                  ? 'You’re offline, and that log isn’t saved on this device.'
+                  : 'Couldn’t load that log.'}
+          </p>
+          {noLog === 'failed' && tryAgain && (
+            <button type="button" className="btn" onClick={tryAgain}>
+              Try again
+            </button>
+          )}
+          {noLog !== 'loading' && (
+            <button type="button" className="icon-btn" onClick={() => setOpenId(null)} aria-label="Dismiss">
+              <CloseIcon />
+            </button>
+          )}
+        </div>
+      )}
 
       <section className="llp-you" aria-label="You">
         {owed?.length > 0 && <LabLogCard owed={owed} sameFor={sameFor} onLog={onLog} onSame={onSame} onCatchUp={onCatchUp} compact />}
@@ -1165,7 +1345,7 @@ export default function LabLogPage({
             <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => setTab(id)}>
               {label}
               {id === 'blockers' && blockers.length > 0 && <span className="llp-tab-count mono">{blockers.length}</span>}
-              {id === 'team' && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
+              {id === 'team' && missingReady && missing.length > 0 && <span className="llp-tab-count mono">{missing.length}</span>}
             </button>
           ))}
         </div>
@@ -1180,21 +1360,21 @@ export default function LabLogPage({
               <Icon name="filter" size={16} /> Filters
               {filterCount > 0 && <span className="llp-tab-count mono">{filterCount}</span>}
             </button>
+            {phone && <ExportButton icon onClick={() => setExporting(true)} />}
           </div>
         )}
       </div>
       {shown !== 'team' && filtersOpen && <Filters f={f} setF={setF} roster={roster} people={people} />}
       {anyFilter(f) && shown !== 'team' && oldest > (f.from || '') && !done && (
-        <p className="muted tiny llp-scope">Showing logs since {dayWords(oldest)}. Older ones load as you scroll.</p>
+        <p className="muted tiny llp-scope">{failed ? 'Some older logs haven’t loaded, so this may be missing some.' : `Showing logs since ${dayWords(oldest)}. Older ones load as you scroll.`}</p>
       )}
 
       <div className="llp-layout">{list}</div>
 
       {openLog && <LogSheet key={openLog.id} log={openLog} ctx={ctx} phone={phone} onClose={() => setOpenId(null)} mine={isMineOpen} />}
-      {openId && !openLog && (loading || !done) && <p className="sr-only">Loading that log…</p>}
       {viewer && <PhotoViewer photos={viewer.photos} index={viewer.index} onIndex={(index) => setViewer((v) => ({ ...v, index }))} onClose={() => setViewer(null)} />}
       {exporting && (
-        <NotebookExport api={exportApi} actor={actor} roster={roster} shifts={shifts} tasks={tasks || []} milestones={milestones || []} rename={rename} onClose={() => setExporting(false)} />
+        <NotebookExport api={exportApi} actor={actor} roster={roster} shifts={shifts} tasks={tasks || []} milestones={milestones || []} rename={rename} week={shown === 'team' && !weekLoading && settled ? { from: summary.mon, to: summary.sun, label: weekWords(mon), text: weekText(summary) } : null} onClose={() => setExporting(false)} />
       )}
     </main>
   );

@@ -271,7 +271,9 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .shell .res-item { border-color: var(--hairline); padding: 10px 0; }
 .shell .res-item:first-child { padding-top: 10px; }
 .shell .res-text a { color: var(--text); font-weight: 600; }
-.shell .res-text a:hover { color: var(--accent); text-decoration: none; }
+/* Only with a mouse: a finger scrolling past left the title blue until the next tap. */
+.shell .res-text a:hover { text-decoration: none; }
+@media (hover: hover) { .shell .res-text a:hover { color: var(--accent); } }
 /* Empty chat: one quiet line. */
 .shell .conv-empty { text-align: left; padding: 24px 20px; color: var(--muted); }
 
@@ -571,7 +573,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .pd-who:hover h2 { color: var(--accent); }
 .roster-pic { border: 0; background: none; padding: 0; border-radius: 50%; }
 .roster-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; }
-.roster-name:hover { color: var(--accent); }
+@media (hover: hover) { .roster-name:hover { color: var(--accent); } }
 
 /* ---------- splash (starting up) ---------- */
 .gate.splash { min-height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); }
@@ -3485,6 +3487,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .nb-field .segmented button { min-height: 40px; padding: 0 14px; font-size: 14.5px; }
 .nb-sum { font-size: 14px; color: var(--muted); }
 .nb-sum b { color: var(--text); }
+.nb-short { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--p-high-bg); color: var(--p-high); font-size: 14px; font-weight: 600; }
+.nb-short .icon { flex: none; }
 .nb-out { width: 100%; min-height: 260px; height: 38vh; resize: vertical; padding: 12px 14px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; }
 .nb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nb-actions .btn { min-height: 42px; }
@@ -7223,6 +7227,9 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .chip-scroll > * { flex: none; white-space: nowrap; }
 .hit44 { position: relative; }
 .hit44::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* The X of a dialog: the same, 3px past the 38px button (the header's gap is 8px). */
+:is(.panel-head, .dialog-head, .sheet-head) > .icon-btn[aria-label='Close']:not(.small) { position: relative; }
+:is(.panel-head, .dialog-head, .sheet-head) > .icon-btn[aria-label='Close']:not(.small)::after { content: ''; position: absolute; inset: -3px; }
 
 /* Pet games: no best yet says so (not a lone dash). */
 .pg-best .pg-none { font-family: inherit; font-weight: 600; font-size: 14px; color: var(--muted); }

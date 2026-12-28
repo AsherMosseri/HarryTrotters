@@ -57,6 +57,13 @@
 .llp-filter-bar .llp-search { flex: 1; min-width: 0; }
 .llp-filter-btn { min-height: 44px; flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .llp-filter-btn.on { border-color: var(--accent); color: var(--accent); }
+/* iPad portrait: the search takes the second line, so the tabs take the
+   first one whole, in equal parts, like on a phone. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  :root .llp-toolbar > .llp-tabs.segmented[role='tablist'] { flex: 1 0 100%; width: 100%; max-width: none; grid-auto-columns: minmax(max-content, 1fr); }
+}
+.llp-export { min-height: 44px; flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.llp-export.icon-only { width: 44px; padding: 0; justify-content: center; }
 /* The filters: one row of small fields, two on a phone. */
 .llp-filters {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; align-items: end; gap: 10px;
@@ -65,15 +72,15 @@
 @media (max-width: 760px) { .llp-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .llp-clear { grid-column: 1 / -1; } }
 .llp-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 650; color: var(--muted); min-width: 0; }
 .llp-field select, .llp-field input { min-height: 44px; font: inherit; font-size: 16px; color: var(--text); width: 100%; min-width: 0; }
-.llp-filters .llp-field select, .llp-filters .llp-field input, .llp-week-head select {
+.llp-filters .llp-field select, .llp-filters .llp-field input {
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; color: var(--text);
 }
-.llp-filters .llp-field select, .llp-week-head select {
+.llp-filters .llp-field select {
   -webkit-appearance: none; appearance: none; padding: 0 36px 0 12px; font-weight: 600; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a94a6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 14px center; background-size: 12px 8px;
 }
-.llp-filters .llp-field select:focus-visible, .llp-week-head select:focus-visible { border-color: var(--accent); outline: none; }
+.llp-filters .llp-field select:focus-visible { border-color: var(--accent); outline: none; }
 .llp-search {
   flex-direction: row; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px;
   background: var(--surface); border: 1px solid var(--border); color: var(--muted);
@@ -108,9 +115,13 @@
   padding: 12px 14px 14px; border-radius: var(--radius, 14px); background: var(--surface-2);
   border: 1px solid var(--border); min-width: 0;
 }
-.llp-post-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.llp-bot { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); font-size: 15px; }
 .llp-day-title { margin: 0; font-size: 20px; }
+/* The name and hours wrap in their own box; Edit stays in the top corner. */
+.llp-entry .lablog-entry-head { flex-wrap: nowrap; align-items: flex-start; }
+.llp-entry-who { flex: 1; min-width: 0; min-height: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.llp-entry.full .llp-entry-who { min-height: 34px; }
+.llp-entry-who .name-btn { min-width: 0; text-align: left; overflow-wrap: anywhere; }
+.llp-entry-edit { flex: none; min-height: 28px; }
 .llp-entry { min-width: 0; }
 .llp-entry.full { background: transparent; padding: 0; }
 .llp-body-tap { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
@@ -128,13 +139,12 @@
   background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font: inherit; cursor: pointer;
   color: var(--text);
 }
-.llp-react:not(.has):not(.mine) span { filter: grayscale(0.35); opacity: 0.8; }
 .llp-react span { font-size: 16px; line-height: 1; }
 .llp-react b { font-size: 13px; }
 .llp-react.has { background: var(--surface-2); border-color: var(--border); }
 .llp-react.mine { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.llp-react:hover { background: var(--surface-2); }
-.llp-react:hover span { filter: none; opacity: 1; }
+@media (hover: hover) { .llp-react:hover { background: var(--surface-2); } }
+.llp-react-add { color: var(--muted); border-color: var(--border); }
 .llp-react:disabled { cursor: progress; }
 .llp-who { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .llp-comments-btn {
@@ -144,6 +154,7 @@
 
 /* A log opened, and its comments */
 .llp-dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.llp-dialog .llp-dialog-head { padding-top: 6px; }
 .llp-dialog-head { display: flex; align-items: center; gap: 8px; }
 .llp-dialog-head h2 { margin: 0; font-size: 18px; flex: 1; min-width: 0; }
 .llp-sheet-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -194,7 +205,15 @@
 .llp-missing h2, .llp-week h2, .llp-blockers h2 { margin: 0 0 2px; font-size: 18px; }
 .llp-week-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
 .llp-week-head h2 { flex: 1; }
-.llp-week-pick { min-width: min(260px, 100%); }
+.llp-week-pick { display: flex; align-items: center; gap: 4px; }
+.llp-week-pick .icon-btn { width: 44px; height: 44px; flex: none; }
+.llp-week-pick .icon-btn:disabled { opacity: 0.35; }
+.llp-week-date {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; min-width: 150px; min-height: 44px;
+  padding: 2px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); line-height: 1.25; white-space: nowrap;
+}
+.llp-week-date:focus-within { border-color: var(--accent); }
+.llp-week-date input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; border: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
 .llp-tiles { margin: 6px 0 4px; }
 .llp-tiles .stat b { font-size: 22px; }
 .llp-sub { margin: 14px 0 6px; font-size: 14px; }
@@ -205,17 +224,16 @@
 .llp-bar i.none { background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .llp-people { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; }
 .llp-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; }
-.llp-week-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.llp-week-actions .btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
 
 .llp-end { display: flex; justify-content: center; padding: 6px 0 20px; text-align: center; }
 .llp-end .btn { min-height: 44px; }
 
 @media (max-width: 760px) {
-  .llp-header p { display: none; }
-  .llp-header { justify-content: flex-end; margin-bottom: 8px; }
-  .llp-header .btn { min-height: 40px; font-size: 14px; }
-  .llp-header h1 { font-size: 22px; }
+  .llp-week-pick { width: 100%; }
+  /* A tab's count is a plain number here, so Blockers and its count fit on
+     one line in an equal part. */
+  .llp-tabs .llp-tab-count, .llp-tabs .plain-seg.on .llp-tab-count { min-width: 0; height: auto; padding: 0; background: none; color: inherit; }
+  .llp-filter-bar .llp-filter-btn { padding-inline: 12px; }
   .llp-day { padding: 10px 10px 12px; }
   .llp-foot { gap: 4px; }
   .llp-reacts { gap: 2px; }
@@ -224,3 +242,15 @@
   .llp-dialog { width: 100%; }
 }
 :root[data-motion='off'] .llp-react { transition: none; }
+/* Export's Dates row, with the shown week in it: its own full height (the
+   column squeezed it to half) and no gap under its label. */
+.nb-field > .seg-tabs { flex: none; margin: 0; max-width: none; }
+/* What didn't load, and Try again. */
+.llp-retry { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }
+.llp-retry p { margin: 0; }
+.llp-retry .btn { min-height: 44px; }
+.chart-card .llp-retry { justify-content: flex-start; }
+/* A link's log that's still loading, or isn't there. */
+.llp-note { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-bottom: 14px; padding: 2px 6px 2px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.llp-note p { flex: 1; min-width: 0; margin: 0; }
+.llp-note .btn, .llp-note .icon-btn { flex: none; min-height: 44px; }

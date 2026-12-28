@@ -1,3 +1,4 @@
+import './electrical4.css';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ADDABLE,
@@ -14,10 +15,14 @@ import {
   wireKind,
   wirePath,
 } from '../electrical.js';
+import { portLists, tidied, wireRoutes } from '../electricalLayout.js';
 import { itemId } from '../data/diff.js';
-import { fullTime } from '../util.js';
+import { useV4 } from '../controls.js';
+import { fullTime, useMedia } from '../util.js';
+import { confirmDialog } from './Dialogs.jsx';
 import { CloseIcon, MinusIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
 
 const SNAP = 10;
 const snap = (v) => Math.round(v / SNAP) * SNAP;
@@ -68,9 +73,11 @@ function Hub({ part, selected, dim }) {
   );
 }
 
-function Device({ part, selected, dim }) {
+// big: 4.0's larger name, with a smaller picture so it fits.
+function Device({ part, selected, dim, big }) {
   const t = PART_TYPES[part.type];
   const lines = labelLines(part.label || t.name);
+  const [pic, nameX, size] = big ? [22, 31, 17] : [34, 40, 12.5];
   return (
     <g data-part={part.id} transform={`translate(${part.x},${part.y})`} opacity={dim ? 0.45 : 1} className="dg-part">
       <rect
@@ -82,15 +89,24 @@ function Device({ part, selected, dim }) {
         strokeWidth={selected ? 3 : 1.5}
       />
       {t.photo ? (
-        <image href={t.photo} x="5" y="4" width="34" height={DEV_H - 8} preserveAspectRatio="xMidYMid meet" />
+        <image href={t.photo} x="5" y="4" width={pic} height={DEV_H - 8} preserveAspectRatio="xMidYMid meet" />
       ) : (
         // A line icon (also drawn into Save PNG, so its color is set right here).
-        <g transform={`translate(9 ${DEV_H / 2 - 11})`} color="#475569">
-          <Icon name={t.icon || 'chip'} size={22} />
+        <g transform={big ? `translate(6 ${DEV_H / 2 - 10})` : `translate(9 ${DEV_H / 2 - 11})`} color="#475569">
+          <Icon name={t.icon || 'chip'} size={big ? 20 : 22} />
         </g>
       )}
       {lines.map((l, i) => (
-        <text key={i} x="40" y={DEV_H / 2 + 5 + (i - (lines.length - 1) / 2) * 15} fontSize="12.5" fontWeight="650" fill="#111827">
+        <text
+          key={i}
+          x={nameX}
+          y={DEV_H / 2 + size * 0.36 + (i - (lines.length - 1) / 2) * size * 1.2}
+          fontSize={size}
+          fontWeight="650"
+          fill="#111827"
+          // A long word is squeezed to stay inside the box.
+          {...(big && l.length > 9 ? { textLength: DEV_W - nameX - 9, lengthAdjust: 'spacingAndGlyphs' } : {})}
+        >
           {l}
         </text>
       ))}
@@ -134,11 +150,12 @@ function TextPart({ part, selected }) {
   );
 }
 
-function Wire({ parts, wire, selected, dim }) {
+// route: the way it goes around, when that isn't the usual one (wireRoutes).
+function Wire({ parts, wire, selected, dim, route }) {
   const a = portPos(parts.find((p) => p.id === wire.from[0]) || {}, wire.from[1]);
   const b = portPos(parts.find((p) => p.id === wire.to[0]) || {}, wire.to[1]);
   if (!a || !b) return null;
-  const d = wirePath(a, b);
+  const d = route || wirePath(a, b);
   const { kind, mismatch } = wireKind(parts, wire);
   const k = KINDS[kind] || KINDS.usb;
   const outer = wire.color ? (wire.color === '#111827' ? '#475569' : '#111827') : k.outer;
@@ -154,8 +171,10 @@ function Wire({ parts, wire, selected, dim }) {
 }
 
 // The drawing itself. Plain colors (no CSS variables) so it exports as a PNG.
-function DiagramSvg({ diagram, view, sel, pending, ptr, focusPart, svgRef, handlers = {}, className = '' }) {
+function DiagramSvg({ diagram, view, sel, pending, ptr, focusPart, svgRef, handlers = {}, className = '', fit }) {
   const { parts, wires } = diagram;
+  const four = useV4();
+  const routes = useMemo(() => (four ? wireRoutes(parts, wires) : null), [four, parts, wires]);
   const focusWires = focusPart ? new Set(wires.filter((w) => w.from[0] === focusPart || w.to[0] === focusPart).map((w) => w.id)) : null;
   const focusParts = focusWires
     ? new Set([focusPart, ...wires.filter((w) => focusWires.has(w.id)).flatMap((w) => [w.from[0], w.to[0]])])
@@ -167,6 +186,7 @@ function DiagramSvg({ diagram, view, sel, pending, ptr, focusPart, svgRef, handl
       ref={svgRef}
       className={`dg-svg ${className}`}
       viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+      preserveAspectRatio={fit}
       xmlns="http://www.w3.org/2000/svg"
       fontFamily="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif"
       {...handlers}
@@ -184,7 +204,9 @@ function DiagramSvg({ diagram, view, sel, pending, ptr, focusPart, svgRef, handl
             key={w.id}
             parts={parts}
             wire={w}
-            selected={sel?.kind === 'wire' && sel.id === w.id}
+            route={routes?.get(w.id)}
+            // 4.0: a picked part's own wires light up too.
+            selected={(sel?.kind === 'wire' && sel.id === w.id) || !!(four && focusWires?.has(w.id))}
             dim={focusWires && !focusWires.has(w.id)}
           />
         ))}
@@ -194,7 +216,7 @@ function DiagramSvg({ diagram, view, sel, pending, ptr, focusPart, svgRef, handl
           if (PART_TYPES[p.type]?.hub) return <Hub key={p.id} part={p} selected={selected} dim={dim} />;
           if (p.type === 'text') return <TextPart key={p.id} part={p} selected={selected} />;
           if (!PART_TYPES[p.type]) return null;
-          return <Device key={p.id} part={p} selected={selected} dim={dim} />;
+          return <Device key={p.id} part={p} selected={selected} dim={dim} big={four} />;
         })}
       </g>
       {pendFrom && ptr && (
@@ -217,8 +239,11 @@ const asDiagram = (d) => (d?.parts ? { parts: d.parts, wires: d.wires || [] } : 
 // A small, read-only picture of the diagram (Resources tab card).
 export function DiagramPreview({ diagram }) {
   const d = asDiagram(diagram);
-  const b = bounds(d.parts, 30);
-  return <DiagramSvg diagram={d} view={b} className="dg-preview" />;
+  const four = useV4();
+  const b = bounds(d.parts, four ? 44 : 30);
+  // 4.0: as wide as the card, from the top (the rest is a tap away). A drawing
+  // much wider than it's tall still shows whole.
+  return <DiagramSvg diagram={d} view={b} className="dg-preview" fit={four && b.w < b.h * 1.6 ? 'xMidYMin slice' : undefined} />;
 }
 
 // Everything drawn (parts and the cables between them, which can curve
@@ -233,8 +258,8 @@ function drawnBounds(el, parts, pad) {
   return bounds(parts, pad);
 }
 
-function fitView(parts, el) {
-  const b = drawnBounds(el, parts, 40);
+function fitView(parts, el, pad = 40) {
+  const b = drawnBounds(el, parts, pad);
   const r = el?.getBoundingClientRect();
   const aspect = r && r.height ? r.width / r.height : 1.4;
   // Grow one side so the whole diagram fits the box's shape.
@@ -248,7 +273,17 @@ function fitView(parts, el) {
 
 // The full-screen editor. Electrical and team management edit; everyone
 // else can look, zoom, and tap parts to see what's plugged in where.
-export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClose }) {
+// 4.0: it opens to look at, with Edit to change it. On a phone the drawing and
+// the port list are two full-screen tabs.
+export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClose, startTab = 'drawing' }) {
+  const four = useV4();
+  const narrow = useMedia('(max-width: 760px)');
+  const [edit, setEdit] = useState(false);
+  const [tab, setTab] = useState(startTab); // 'drawing' | 'ports' (4.0, phone)
+  // Tidy up shows the tidied drawing first. Nothing changes until Keep.
+  const [tidying, setTidying] = useState(false);
+  const [down, setDown] = useState(false); // a finger is on the drawing (4.0)
+  const editing = canEdit && (!four || (edit && !tidying));
   const [diagram, setDiagram] = useState(() => asDiagram(remote));
   const docRef = useRef(diagram);
   docRef.current = diagram;
@@ -264,6 +299,13 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   const viewRef = useRef(view);
   viewRef.current = view;
   const [saving, setSaving] = useState('');
+  // Shown there instead for a few seconds, whatever's being saved.
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(''), 4000);
+    return () => clearTimeout(t);
+  }, [note]);
   const [panel, setPanel] = useState(null); // 'history' | 'ports'
   // Hand tool: one finger always moves the view (parts stay put), for a crowded diagram on a tablet.
   const [hand, setHand] = useState(false);
@@ -284,9 +326,10 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   }, [remote]);
 
   // Fit to the screen once the canvas has a size.
+  const pad = four ? 14 : 40;
   useEffect(() => {
-    setView(fitView(docRef.current.parts, svgRef.current));
-  }, []);
+    setView(fitView(docRef.current.parts, svgRef.current, pad));
+  }, [tidying]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flush = async () => {
     clearTimeout(saveTimer.current);
@@ -357,16 +400,33 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
 
   // Picking a part or wire shows its settings (closes Port list / Versions).
   useEffect(() => {
-    if (sel) setPanel(null);
-  }, [sel]);
+    if (!sel) return;
+    setPanel(null);
+    if (four) setAdding(false);
+  }, [sel, four]);
   // The panel under the drawing (Versions, Port list, a part's settings, How
   // to edit) shows one thing at a time in the same scroll box: each opens at its top.
   const sideRef = useRef(null);
   useLayoutEffect(() => {
     if (sideRef.current) sideRef.current.scrollTop = 0;
-  }, [panel, sel?.kind, sel?.id]);
+  }, [panel, adding, sel?.kind, sel?.id]);
+
+  // 4.0, phone: the panel comes up over the drawing. A part it would cover moves up above it.
+  useLayoutEffect(() => {
+    if (!four || !narrow || down || !sel || !sideRef.current || !svgRef.current) return;
+    const el = [...svgRef.current.querySelectorAll(`[data-${sel.kind}]`)].find((x) => x.dataset[sel.kind] === sel.id);
+    const [box, all] = [el?.getBoundingClientRect(), svgRef.current.getBoundingClientRect()];
+    const under = box ? box.bottom + 16 - sideRef.current.getBoundingClientRect().top : 0;
+    if (under > 0 && box.height < all.height / 3) setView((v) => ({ ...v, y: v.y + (under / all.height) * v.h }));
+  }, [four, narrow, down, sel, tab]);
 
   const { parts, wires } = diagram;
+  // Worked out from the drawing as it is now: someone else may save a change meanwhile.
+  const tidyShown = useMemo(() => (tidying ? tidied(parts, wires) : null), [tidying, parts, wires]);
+  const shown = useMemo(() => (tidyShown ? { parts: tidyShown, wires } : diagram), [tidyShown, wires, diagram]);
+  useEffect(() => {
+    if (tidying && !tidyShown) setTidying(false);
+  }, [tidying, tidyShown]);
   const selPart = sel?.kind === 'part' ? parts.find((p) => p.id === sel.id) : null;
   const selWire = sel?.kind === 'wire' ? wires.find((w) => w.id === sel.id) : null;
 
@@ -415,6 +475,28 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
     setSel({ kind: 'part', id: p.id });
   };
 
+  const tidy = () => {
+    setSel(null);
+    setPending(null);
+    setPanel(null);
+    setAdding(false);
+    if (tidied(docRef.current.parts, docRef.current.wires)) setTidying(true);
+    else setNote('Nothing to tidy up');
+  };
+  // One edit, so one Undo puts it all back.
+  const keepTidy = () => {
+    const parts = tidied(docRef.current.parts, docRef.current.wires);
+    if (parts) change({ ...docRef.current, parts });
+    setTidying(false);
+  };
+  // Both of these swap the whole drawing, so they ask first.
+  const swapIn = async (next, title, okLabel) => {
+    if (!(await confirmDialog({ title, body: 'This replaces the drawing and its wires for everyone. You can undo it while this screen is open.', okLabel }))) return;
+    change(next);
+    setSel(null);
+    if (four) setEdit(true); // where Undo is
+  };
+
   // Pointer: drag parts, tap a port then another port to wire, drag the
   // background to pan, pinch or scroll to zoom.
   const toSvg = (e) => {
@@ -458,6 +540,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
 
   const onPointerDown = (e) => {
     const svg = svgRef.current;
+    if (four) setDown(true);
     svg.setPointerCapture?.(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2) {
@@ -481,7 +564,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
     const partId = e.target.closest?.('[data-part]')?.dataset.part;
     const wireId = e.target.closest?.('[data-wire]')?.dataset.wire;
     // Hand tool, or nothing to edit: a drag anywhere moves the view; a tap still picks a part or wire.
-    if (handRef.current || !canEdit) {
+    if (handRef.current || !editing) {
       if (partId) setSel({ kind: 'part', id: partId });
       else if (wireId) setSel({ kind: 'wire', id: wireId });
       else setSel(null);
@@ -489,7 +572,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
       drag.current = { mode: 'pan', sx: e.clientX, sy: e.clientY, view0: viewRef.current };
       return;
     }
-    if (port && canEdit) {
+    if (port && editing) {
       if (pending && pending.from[0] !== port[0]) connect(pending.from, port);
       else {
         setPending({ from: port });
@@ -502,7 +585,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
       setSel({ kind: 'part', id: partId });
       if (pending) setPending(null);
       const p = docRef.current.parts.find((x) => x.id === partId);
-      if (canEdit && p)
+      if (editing && p)
         drag.current = { mode: 'part', id: partId, start: toSvg(e), orig: { x: p.x, y: p.y }, before: docRef.current, moved: false };
       return;
     }
@@ -547,6 +630,7 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
   };
   const onPointerUp = (e) => {
     pointers.current.delete(e.pointerId);
+    if (four && !pointers.current.size) setDown(false);
     const g = drag.current;
     drag.current = pointers.current.size ? drag.current : null;
     if (!g) return;
@@ -568,15 +652,17 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
       if (e.target.closest?.('input, textarea, select')) return;
       const mod = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape') {
-        if (pending) setPending(null);
+        if (document.querySelector('.dg-screen .row-menu-pop')) return; // the menu closes itself
+        if (tidying) setTidying(false);
+        else if (pending) setPending(null);
         else if (adding || panel) (setAdding(false), setPanel(null));
         else if (sel) setSel(null);
         else onClose();
-      } else if (canEdit && mod && e.key.toLowerCase() === 'z') {
+      } else if (editing && mod && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
-      } else if (canEdit && (e.key === 'Delete' || e.key === 'Backspace') && sel) {
+      } else if (editing && (e.key === 'Delete' || e.key === 'Backspace') && sel) {
         e.preventDefault();
         removeSelected();
       }
@@ -585,27 +671,13 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
     return () => window.removeEventListener('keydown', key);
   });
 
-  const hubs = parts.filter((p) => PART_TYPES[p.type]?.hub);
-  const portList = useMemo(
-    () =>
-      hubs.map((h) => ({
-        hub: h,
-        rows: PART_TYPES[h.type].ports
-          .map((port) => {
-            const w = wires.find((x) => touches(x, [h.id, port.id]));
-            if (!w) return null;
-            const other = w.from[0] === h.id ? w.to : w.from;
-            const op = parts.find((p) => p.id === other[0]);
-            return op && { port: portName(h, port), to: op.label || PART_TYPES[op.type]?.name, kind: port.kind };
-          })
-          .filter(Boolean),
-      })),
-    [parts, wires], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const portList = useMemo(() => portLists(parts, wires), [parts, wires]);
 
   const exportPng = async () => {
     const b = drawnBounds(svgRef.current, parts, 30);
     const svg = svgRef.current.cloneNode(true);
+    // A picked part grays out the rest on screen; the picture has all of it.
+    for (const el of svg.querySelectorAll('[data-part], [data-wire]')) el.removeAttribute('opacity');
     svg.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`);
     svg.setAttribute('width', String(b.w * 2));
     svg.setAttribute('height', String(b.h * 2));
@@ -650,6 +722,469 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
     const def = PART_TYPES[p?.type]?.ports.find((x) => x.id === end[1]);
     return p ? `${p.label || PART_TYPES[p.type].name} · ${portName(p, def)}` : '?';
   };
+
+
+  // What the panel beside (or under) the drawing can show.
+  const portsPanel = (
+    <>
+      <h3>Port list</h3>
+      <p className="muted small">What’s plugged in where. Handy for setting up the robot configuration.</p>
+      {portList.map(({ hub, rows }) => (
+        <div key={hub.id} className="dg-portlist">
+          <h4>{hub.label || PART_TYPES[hub.type].name}</h4>
+          {rows.length ? (
+            <table>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}>
+                    <td>
+                      <span className="dg-swatch" style={{ background: KINDS[r.kind].inner, borderColor: KINDS[r.kind].outer }} />
+                      {r.port}
+                    </td>
+                    <td>{r.to}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p className="muted small">Nothing plugged in.</p>
+          )}
+        </div>
+      ))}
+    </>
+  );
+  const historyPanel = (
+    <>
+      <h3>Versions</h3>
+      <p className="muted small">The diagram before each editing session. Restoring is undoable.</p>
+      {(base.current?.history || []).length ? (
+        <ul className="dg-history">
+          {base.current.history.map((h, i) => (
+            <li key={i}>
+              <span>
+                {h.by || 'Someone'} · {h.at ? fullTime(h.at) : 'earlier'}
+                <br />
+                <span className="muted small">
+                  {h.parts.length} parts, {h.wires.length} wires
+                </span>
+              </span>
+              <button className="btn" onClick={() => swapIn({ parts: h.parts, wires: h.wires }, `Go back to ${h.by || 'the'}${h.by ? '’s' : ''} version${h.at ? ` from ${fullTime(h.at)}` : ''}?`, 'Restore')}>
+                Restore
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">No earlier versions yet.</p>
+      )}
+      {canEdit && (
+        <button className="btn" onClick={() => swapIn(defaultDiagram(), 'Start over from our drawing?', 'Start over')}>
+          Start over from our drawing
+        </button>
+      )}
+    </>
+  );
+  const partPanel = selPart && (
+    <>
+      <h3>{PART_TYPES[selPart.type]?.name}</h3>
+      {editing && selPart.type === 'text' ? (
+        <>
+          <textarea
+            className="input"
+            rows={3}
+            value={selPart.text || ''}
+            onChange={(e) => patchPart(selPart.id, { text: e.target.value }, `text-${selPart.id}`)}
+            aria-label="Text"
+          />
+          <label className="studio-range">
+            <span>Size</span>
+            <input
+              type="range"
+              min="10"
+              max="48"
+              value={selPart.size || 18}
+              onChange={(e) => patchPart(selPart.id, { size: Number(e.target.value) }, `size-${selPart.id}`)}
+            />
+          </label>
+          <div className="row gap wrap">
+            {['#b91c1c', '#111827', '#1d4ed8', '#15803d', '#7c3aed'].map((c) => (
+              <button
+                key={c}
+                className={`swatch${(selPart.color || '#b91c1c') === c ? ' on' : ''}`}
+                style={{ background: c }}
+                aria-label={c}
+                onClick={() => patchPart(selPart.id, { color: c })}
+              />
+            ))}
+          </div>
+        </>
+      ) : editing ? (
+        <input
+          className="input"
+          value={selPart.label || ''}
+          maxLength={40}
+          onChange={(e) => patchPart(selPart.id, { label: e.target.value }, `label-${selPart.id}`)}
+          placeholder="Label"
+          aria-label="Label"
+        />
+      ) : (
+        <p className="dg-name">{selPart.label || selPart.text}</p>
+      )}
+      {editing && !PART_TYPES[selPart.type]?.hub && !['text', 'switch'].includes(selPart.type) && (
+        <div className="dg-field">
+          <span className="field-label">Wires come out of</span>
+          <div className="segmented">
+            {['left', 'right', 'top', 'bottom'].map((s) => (
+              <button
+                key={s}
+                className={`plain-seg${(selPart.side || 'right') === s ? ' on' : ''}`}
+                onClick={() => patchPart(selPart.id, { side: s })}
+              >
+                {s[0].toUpperCase() + s.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {selPart.type !== 'text' && (
+        <div className="dg-field">
+          <span className="field-label">Plugged into</span>
+          {conns.length ? (
+            <ul className="dg-conns">
+              {conns.map((c) => (
+                <li key={c.wire}>
+                  <button className="link-btn" onClick={() => setSel({ kind: 'wire', id: c.wire })}>
+                    {c.text}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted small">{editing ? 'Nothing yet. Tap one of its ports, then a port on a hub.' : 'Nothing.'}</p>
+          )}
+        </div>
+      )}
+      {editing && (
+        <div className="row gap">
+          <button className="btn" onClick={duplicate}>
+            <Icon name="copy" size={16} /> Duplicate
+          </button>
+          <button className="btn danger-btn" onClick={removeSelected}>
+            Delete
+          </button>
+        </div>
+      )}
+    </>
+  );
+  const wirePanel = selWire && (
+    <>
+      <h3>Wire</h3>
+      <p className="small">
+        {endText(selWire.from)}
+        <br />↔ {endText(selWire.to)}
+      </p>
+      <p className="muted small">{KINDS[wireInfo.kind]?.label}</p>
+      {wireInfo.mismatch && <p className="form-error">The two ends are different kinds of ports. Check this one.</p>}
+      {editing && (
+        <>
+          <span className="field-label">Color</span>
+          <div className="row gap wrap">
+            <button
+              className={`btn${!selWire.color ? ' on-btn' : ''}`}
+              onClick={() => change({ ...diagram, wires: wires.map((w) => (w.id === selWire.id ? { ...w, color: null } : w)) })}
+            >
+              Auto
+            </button>
+            {WIRE_COLORS.map((c) => (
+              <button
+                key={c}
+                className={`swatch${selWire.color === c ? ' on' : ''}`}
+                style={{ background: c }}
+                aria-label={c}
+                onClick={() => change({ ...diagram, wires: wires.map((w) => (w.id === selWire.id ? { ...w, color: c } : w)) })}
+              />
+            ))}
+          </div>
+          <button className="btn danger-btn" onClick={removeSelected}>
+            Unplug
+          </button>
+        </>
+      )}
+    </>
+  );
+  const howTo = (
+    <>
+      <h3>{canEdit ? 'How to edit' : 'How to read it'}</h3>
+      <ul className="dg-tips small">
+        {canEdit && four ? (
+          <>
+            <li>Tap Edit first. Add puts a part in the middle; drag parts to move them.</li>
+            <li>To wire: tap a port, then the port to plug it into (or drag from one to the other).</li>
+            <li>Tap a part to rename it or pick which side its wires come out of.</li>
+            <li>Drag the background to move around, and pinch to zoom. Fit to screen shows all of it again.</li>
+            <li>Tidy up lines up the parts so the wires don’t cross. It never changes what’s plugged in where.</li>
+            <li>Changes save on their own. Versions brings back older ones.</li>
+          </>
+        ) : canEdit ? (
+          <>
+            <li>Add puts a part in the middle. Drag parts to move them.</li>
+            <li>To wire: tap a port, then the port to plug it into (or drag from one to the other).</li>
+            <li>Tap a part to rename it or pick which side its wires come out of.</li>
+            <li>Drag the background (or scroll) to move around; pinch to zoom, or use the zoom buttons.</li>
+            <li>Changes save on their own. Versions brings back older ones.</li>
+          </>
+        ) : (
+          <>
+            <li>Tap a part to see what it’s plugged into.</li>
+            <li>Port list shows every port in one table.</li>
+            <li>Drag (or scroll) to move around; pinch to zoom.</li>
+            <li>Electrical and team management can edit it.</li>
+          </>
+        )}
+      </ul>
+    </>
+  );
+  const wireColors = (
+    <>
+      <h4 className="field-label">Wire colors</h4>
+      <ul className="dg-legend small">
+        {Object.entries(KINDS).map(([k, v]) => (
+          <li key={k}>
+            <span className="dg-swatch" style={{ background: v.inner, borderColor: v.outer }} />
+            {v.label}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+  const lastChanged = (
+    <>
+      {remote?.updatedBy && (
+        <p className="muted tiny">
+          Last changed by {remote.updatedBy}
+          {remote.updatedAt ? ` · ${fullTime(remote.updatedAt)}` : ''}
+        </p>
+      )}
+    </>
+  );
+
+  if (four) {
+    const showPanel = (what) => {
+      setSel(null);
+      setAdding(false);
+      setTab('drawing');
+      setPanel(what);
+    };
+    // A row of the port list: that part, lit up on the drawing.
+    const showRow = (r) => {
+      const hub = PART_TYPES[parts.find((p) => p.id === r.part)?.type]?.hub;
+      setTab('drawing');
+      setSel(hub ? { kind: 'wire', id: r.wire } : { kind: 'part', id: r.part });
+    };
+    const ports4 = (
+      <div className="dg4-ports">
+        {!portList.length && <p className="muted">There’s no hub on the drawing yet.</p>}
+        {portList.map(({ hub, rows }) => (
+          <section key={hub.id} className="dg4-hub">
+            <h3>{hub.label || PART_TYPES[hub.type].name}</h3>
+            {!rows.length && <p className="muted small">Nothing plugged in.</p>}
+            <ul>
+              {rows.map((r) => (
+                <li key={`${r.wire}-${r.port}-${r.part}`}>
+                  <button onClick={() => showRow(r)}>
+                    <span className="dg-swatch" style={{ background: KINDS[r.kind].inner, borderColor: KINDS[r.kind].outer }} />
+                    <span className="dg4-port">{r.port}</span>
+                    <span className="dg4-to">
+                      {r.to}
+                      {r.mismatch && <small>Different kinds of ports. Check this one.</small>}
+                    </span>
+                    <Icon name="chevron" size={16} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {lastChanged}
+      </div>
+    );
+    const used = new Set(shown.wires.map((w) => wireKind(shown.parts, w).kind));
+    const open = adding ? (
+      <>
+        <h3>Add a part</h3>
+        <div className="dg4-add">
+          {ADDABLE.map((type) => (
+            <button key={type} onClick={() => add(type)}>
+              {PART_TYPES[type].hub ? <img src={PART_TYPES[type].photo} alt="" /> : <Icon name={PART_TYPES[type].icon} size={22} />}
+              <span>{PART_TYPES[type].name}</span>
+              {PART_TYPES[type].hint && <small>{PART_TYPES[type].hint}</small>}
+            </button>
+          ))}
+        </div>
+      </>
+    ) : panel === 'history' ? (
+      historyPanel
+    ) : panel === 'help' ? (
+      howTo
+    ) : panel === 'colors' ? (
+      wireColors
+    ) : (
+      partPanel || wirePanel || null
+    );
+    const closeSide = () => {
+      setSel(null);
+      setPanel(null);
+      setAdding(false);
+    };
+    return (
+      <Overlay>
+        <div className="dg-screen dg4" role="dialog" aria-label="Electrical diagram">
+          <div className="dg4-head">
+            <div className="dg4-title">
+              <h2>Electrical diagram</h2>
+              {(note || saving) && (
+                <span className="muted small" role="status">
+                  {note || saving}
+                </span>
+              )}
+            </div>
+            {canEdit && !tidying && (
+              <button
+                className={`btn${edit ? ' primary' : ''}`}
+                onClick={() => {
+                  setEdit(!edit);
+                  setTab('drawing');
+                  setPending(null);
+                  setAdding(false);
+                  setSaving('');
+                }}
+              >
+                {edit ? 'Done' : 'Edit'}
+              </button>
+            )}
+            {!tidying && (
+              <RowMenu
+                label="More for the diagram"
+                items={[
+                  canEdit && { label: 'Versions', icon: 'history', run: () => showPanel('history') },
+                  { label: 'Save picture', icon: 'drop', run: exportPng },
+                  { label: canEdit ? 'How to edit' : 'How to read it', icon: 'info', run: () => showPanel('help') },
+                  { label: 'Wire colors', icon: 'bolt', run: () => showPanel('colors') },
+                ]}
+              />
+            )}
+            <button className="icon-btn dg-close" onClick={onClose} aria-label="Close">
+              <CloseIcon />
+            </button>
+          </div>
+          {narrow && !tidying && (
+            <div className="dg4-tabs">
+              <div className="seg-tabs" role="group" aria-label="Show">
+                {[
+                  ['drawing', 'Drawing'],
+                  ['ports', 'Port list'],
+                ].map(([id, label]) => (
+                  <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {tidying ? (
+            <div className="dg4-tools dg4-keep">
+              <p>
+                This is how it would look. <b>The wiring is the same</b>, and nothing’s saved yet.
+              </p>
+              <button className="btn" onClick={() => setTidying(false)}>
+                Put back
+              </button>
+              <button className="btn primary" onClick={keepTidy}>
+                Keep
+              </button>
+            </div>
+          ) : (
+            edit &&
+            canEdit &&
+            (!narrow || tab === 'drawing') && (
+              <div className="dg4-tools">
+                <button
+                  className={`btn${adding ? ' on-btn' : ''}`}
+                  aria-expanded={adding}
+                  onClick={() => {
+                    setSel(null);
+                    setPanel(null);
+                    setAdding(!adding);
+                  }}
+                >
+                  <PlusIcon /> Add
+                </button>
+                <button className="btn" onClick={undo} disabled={!past.length}>
+                  <Icon name="rotateCcw" size={16} /> Undo
+                </button>
+                <button className="btn" onClick={redo} disabled={!future.length}>
+                  <Icon name="rotateCw" size={16} /> Redo
+                </button>
+                <button className="btn" onClick={tidy}>
+                  Tidy up
+                </button>
+              </div>
+            )
+          )}
+          <div className={`dg4-body${narrow ? '' : ' wide'}`}>
+            <div className="dg4-drawing" inert={(narrow && tab === 'ports') || undefined}>
+              <div className="dg-canvas">
+                <DiagramSvg
+                  diagram={shown}
+                  view={view}
+                  sel={sel}
+                  pending={pending}
+                  ptr={ptr}
+                  // Nothing grays out for a part that isn't plugged in yet: its port is next.
+                  focusPart={conns.length && !PART_TYPES[selPart.type]?.hub ? selPart.id : null}
+                  svgRef={svgRef}
+                  handlers={{ onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp }}
+                />
+                {pending && <div className="dg-hint">Now tap the port to plug it into</div>}
+              </div>
+              <div className="dg4-foot">
+                <ul className="dg4-key" aria-label="Wire colors">
+                  {Object.entries(KINDS)
+                    .filter(([k]) => used.has(k))
+                    .map(([k, v]) => (
+                      <li key={k}>
+                        <span className="dg-swatch" style={{ background: v.inner, borderColor: v.outer }} />
+                        {v.label}
+                      </li>
+                    ))}
+                </ul>
+                <button className="btn" onClick={() => setView(fitView(shown.parts, svgRef.current, pad))}>
+                  <Icon name="expand" size={16} /> Fit to screen
+                </button>
+              </div>
+            </div>
+            {/* On a phone it waits for the finger to lift, so it never covers a part being dragged,
+                or the port a wire goes to. */}
+            {open && !(narrow && (down || pending)) && (!narrow || tab === 'drawing') ? (
+              <aside className="dg-side dg4-side" ref={sideRef}>
+                <button className="icon-btn dg4-side-x" onClick={closeSide} aria-label="Close this panel">
+                  <CloseIcon />
+                </button>
+                {open}
+              </aside>
+            ) : (
+              (!narrow || tab === 'ports') && (
+                <div className={`dg4-list${narrow ? '' : ' dg4-side'}`}>
+                  {!narrow && <h2>Port list</h2>}
+                  {ports4}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      </Overlay>
+    );
+  }
 
   return (
     <Overlay>
@@ -743,227 +1278,17 @@ export default function ElectricalEditor({ remote, canEdit, actor, onSave, onClo
             {pending && <div className="dg-hint">Now tap the port to plug it into · Esc to cancel</div>}
           </div>
           <aside className="dg-side" ref={sideRef}>
-            {panel === 'ports' ? (
-              <>
-                <h3>Port list</h3>
-                <p className="muted small">What’s plugged in where. Handy for setting up the robot configuration.</p>
-                {portList.map(({ hub, rows }) => (
-                  <div key={hub.id} className="dg-portlist">
-                    <h4>{hub.label || PART_TYPES[hub.type].name}</h4>
-                    {rows.length ? (
-                      <table>
-                        <tbody>
-                          {rows.map((r, i) => (
-                            <tr key={i}>
-                              <td>
-                                <span className="dg-swatch" style={{ background: KINDS[r.kind].inner, borderColor: KINDS[r.kind].outer }} />
-                                {r.port}
-                              </td>
-                              <td>{r.to}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    ) : (
-                      <p className="muted small">Nothing plugged in.</p>
-                    )}
-                  </div>
-                ))}
-              </>
-            ) : panel === 'history' ? (
-              <>
-                <h3>Versions</h3>
-                <p className="muted small">The diagram before each editing session. Restoring is undoable.</p>
-                {(base.current?.history || []).length ? (
-                  <ul className="dg-history">
-                    {base.current.history.map((h, i) => (
-                      <li key={i}>
-                        <span>
-                          {h.by || 'Someone'} · {h.at ? fullTime(h.at) : 'earlier'}
-                          <br />
-                          <span className="muted small">
-                            {h.parts.length} parts, {h.wires.length} wires
-                          </span>
-                        </span>
-                        <button className="btn" onClick={() => change({ parts: h.parts, wires: h.wires })}>
-                          Restore
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="muted small">No earlier versions yet.</p>
-                )}
-                {canEdit && (
-                  <button className="btn" onClick={() => change(defaultDiagram())}>
-                    Start over from our drawing
-                  </button>
-                )}
-              </>
-            ) : selPart ? (
-              <>
-                <h3>{PART_TYPES[selPart.type]?.name}</h3>
-                {canEdit && selPart.type === 'text' ? (
-                  <>
-                    <textarea
-                      className="input"
-                      rows={3}
-                      value={selPart.text || ''}
-                      onChange={(e) => patchPart(selPart.id, { text: e.target.value }, `text-${selPart.id}`)}
-                      aria-label="Text"
-                    />
-                    <label className="studio-range">
-                      <span>Size</span>
-                      <input
-                        type="range"
-                        min="10"
-                        max="48"
-                        value={selPart.size || 18}
-                        onChange={(e) => patchPart(selPart.id, { size: Number(e.target.value) }, `size-${selPart.id}`)}
-                      />
-                    </label>
-                    <div className="row gap wrap">
-                      {['#b91c1c', '#111827', '#1d4ed8', '#15803d', '#7c3aed'].map((c) => (
-                        <button
-                          key={c}
-                          className={`swatch${(selPart.color || '#b91c1c') === c ? ' on' : ''}`}
-                          style={{ background: c }}
-                          aria-label={c}
-                          onClick={() => patchPart(selPart.id, { color: c })}
-                        />
-                      ))}
-                    </div>
-                  </>
-                ) : canEdit ? (
-                  <input
-                    className="input"
-                    value={selPart.label || ''}
-                    maxLength={40}
-                    onChange={(e) => patchPart(selPart.id, { label: e.target.value }, `label-${selPart.id}`)}
-                    placeholder="Label"
-                    aria-label="Label"
-                  />
-                ) : (
-                  <p className="dg-name">{selPart.label || selPart.text}</p>
-                )}
-                {canEdit && !PART_TYPES[selPart.type]?.hub && !['text', 'switch'].includes(selPart.type) && (
-                  <div className="dg-field">
-                    <span className="field-label">Wires come out of</span>
-                    <div className="segmented">
-                      {['left', 'right', 'top', 'bottom'].map((s) => (
-                        <button
-                          key={s}
-                          className={`plain-seg${(selPart.side || 'right') === s ? ' on' : ''}`}
-                          onClick={() => patchPart(selPart.id, { side: s })}
-                        >
-                          {s[0].toUpperCase() + s.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {selPart.type !== 'text' && (
-                  <div className="dg-field">
-                    <span className="field-label">Plugged into</span>
-                    {conns.length ? (
-                      <ul className="dg-conns">
-                        {conns.map((c) => (
-                          <li key={c.wire}>
-                            <button className="link-btn" onClick={() => setSel({ kind: 'wire', id: c.wire })}>
-                              {c.text}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="muted small">{canEdit ? 'Nothing yet. Tap one of its ports, then a port on a hub.' : 'Nothing.'}</p>
-                    )}
-                  </div>
-                )}
-                {canEdit && (
-                  <div className="row gap">
-                    <button className="btn" onClick={duplicate}>
-                      <Icon name="copy" size={16} /> Duplicate
-                    </button>
-                    <button className="btn danger-btn" onClick={removeSelected}>
-                      Delete
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : selWire ? (
-              <>
-                <h3>Wire</h3>
-                <p className="small">
-                  {endText(selWire.from)}
-                  <br />↔ {endText(selWire.to)}
-                </p>
-                <p className="muted small">{KINDS[wireInfo.kind]?.label}</p>
-                {wireInfo.mismatch && <p className="form-error">The two ends are different kinds of ports. Check this one.</p>}
-                {canEdit && (
-                  <>
-                    <span className="field-label">Color</span>
-                    <div className="row gap wrap">
-                      <button
-                        className={`btn${!selWire.color ? ' on-btn' : ''}`}
-                        onClick={() => change({ ...diagram, wires: wires.map((w) => (w.id === selWire.id ? { ...w, color: null } : w)) })}
-                      >
-                        Auto
-                      </button>
-                      {WIRE_COLORS.map((c) => (
-                        <button
-                          key={c}
-                          className={`swatch${selWire.color === c ? ' on' : ''}`}
-                          style={{ background: c }}
-                          aria-label={c}
-                          onClick={() => change({ ...diagram, wires: wires.map((w) => (w.id === selWire.id ? { ...w, color: c } : w)) })}
-                        />
-                      ))}
-                    </div>
-                    <button className="btn danger-btn" onClick={removeSelected}>
-                      Unplug
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                <h3>{canEdit ? 'How to edit' : 'How to read it'}</h3>
-                <ul className="dg-tips small">
-                  {canEdit ? (
+            {panel === 'ports'
+              ? portsPanel
+              : panel === 'history'
+                ? historyPanel
+                : partPanel || wirePanel || (
                     <>
-                      <li>Add puts a part in the middle. Drag parts to move them.</li>
-                      <li>To wire: tap a port, then the port to plug it into (or drag from one to the other).</li>
-                      <li>Tap a part to rename it or pick which side its wires come out of.</li>
-                      <li>Drag the background (or scroll) to move around; pinch to zoom, or use the zoom buttons.</li>
-                      <li>Changes save on their own. Versions brings back older ones.</li>
-                    </>
-                  ) : (
-                    <>
-                      <li>Tap a part to see what it’s plugged into.</li>
-                      <li>Port list shows every port in one table.</li>
-                      <li>Drag (or scroll) to move around; pinch to zoom.</li>
-                      <li>Electrical and team management can edit it.</li>
+                      {howTo}
+                      {wireColors}
+                      {lastChanged}
                     </>
                   )}
-                </ul>
-                <h4 className="field-label">Wire colors</h4>
-                <ul className="dg-legend small">
-                  {Object.entries(KINDS).map(([k, v]) => (
-                    <li key={k}>
-                      <span className="dg-swatch" style={{ background: v.inner, borderColor: v.outer }} />
-                      {v.label}
-                    </li>
-                  ))}
-                </ul>
-                {remote?.updatedBy && (
-                  <p className="muted tiny">
-                    Last changed by {remote.updatedBy}
-                    {remote.updatedAt ? ` · ${fullTime(remote.updatedAt)}` : ''}
-                  </p>
-                )}
-              </>
-            )}
           </aside>
         </div>
       </div>

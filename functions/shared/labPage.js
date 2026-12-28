@@ -8,7 +8,7 @@
 //   labRoute(target)        old links (chat:lab-log, view:lablog) and the
 //                           page's own (labpage:log/<id>) → where to open it
 //   filterLogs / dayCards   the Days list: filters, newest day first
-//   nextWindow              paging older logs in, a few weeks at a time
+//   nextWindow              paging older logs in, two weeks at a time
 //   openBlockers, photosOf  the Blockers and Photos tabs
 //   threadsOf, reactionsOf  reactions and comments, read from #lab-log's
 //                           messages (a Trotbot "entry" message per log holds
@@ -47,7 +47,7 @@ export const COMMENT_MAX = 500;
 export const MISSING_DAYS = 14;
 export const MISSING_TEAM_DAYS = 10;
 // Older logs page in this many days at a time.
-export const PAGE_DAYS = 28;
+export const PAGE_DAYS = 14;
 export const AREA_LABEL = Object.fromEntries(RECAP_AREAS);
 export const AREA_IDS = RECAP_AREAS.map(([id]) => id);
 
@@ -139,11 +139,26 @@ export function dayCards(logs = []) {
 
 // The next older days to load, before `oldest` (the oldest day loaded):
 // { from, to } (to is not included), never before the lab log started.
-// null when there's nothing older.
-export function nextWindow(oldest, { start = LAB_LOG_START_DAY, days = PAGE_DAYS } = {}) {
+// null when there's nothing older. back: a day to reach in one go (a From
+// date, an older week), when it's further away than one page.
+export function nextWindow(oldest, { start = LAB_LOG_START_DAY, days = PAGE_DAYS, back = '' } = {}) {
   if (!isDay(oldest) || oldest <= start) return null;
-  const from = addDay(oldest, -days);
+  let from = addDay(oldest, -days);
+  if (isDay(back) && back < from) from = back;
   return { from: from < start ? start : from, to: oldest };
+}
+
+// How many of the day cards (dayCards) are in the newest `weeks` weeks that
+// have logs. The page draws a week of them at a time.
+export function cardsInWeeks(cards = [], weeks = 1) {
+  const seen = new Set();
+  let n = 0;
+  for (const c of cards) {
+    seen.add(weekStart(c.day));
+    if (seen.size > weeks) break;
+    n++;
+  }
+  return n;
 }
 
 // Merge pages of logs by id; later lists win (the live one goes last).
@@ -336,6 +351,24 @@ export function weekChoices(now = Date.now(), { dayOf = localDay, count = 8, sta
     mon = addDay(mon, -7);
   }
   return out;
+}
+// The week the summary opens on: this week, or the latest one with logs when
+// nobody has logged this week (weeks: weekChoices', newest first).
+export function weekToOpen(weeks = [], logs = []) {
+  const have = new Set((logs || []).filter((l) => l && isDay(l.day)).map((l) => weekStart(l.day)));
+  return weeks.find((w) => have.has(w)) || weeks[0] || '';
+}
+// The arrows: the listed week before (-1) or after (1) this one, so break
+// weeks are skipped. '' at either end.
+export function weekStep(weeks = [], mon, dir) {
+  return (dir < 0 ? weeks.find((w) => w < mon) : weeks.filter((w) => w > mon).at(-1)) || '';
+}
+// A day picked on the calendar: its week, or the closest listed one before
+// it (a break), or the first one.
+export function weekOfDay(weeks = [], day) {
+  if (!isDay(day)) return '';
+  const mon = weekStart(day);
+  return weeks.find((w) => w <= mon) || weeks.at(-1) || '';
 }
 // The Mondays of the weeks that had a shift or a log (weekChoices' has).
 export function activeWeeks({ shifts = [], logs = [], dayOf = localDay } = {}) {

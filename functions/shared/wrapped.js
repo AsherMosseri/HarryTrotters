@@ -47,6 +47,12 @@ const first = (n) => String(n || '').split(' ')[0];
 // The FTC season the app already uses (shared/matches.js seasonOf): it turns
 // over in August, so a season's earliest start is August 1.
 export const seasonFloor = (now) => `${seasonOf(now)}-08-01`;
+// Is the season done, or close to it (April through July, the team's days)?
+// Until then team management's Wrapped card is only in the account menu.
+export const wrappedSeason = (now) => {
+  const month = Number(teamDay(now).slice(5, 7));
+  return month >= 4 && month <= 7;
+};
 // The default start: the first day anyone clocked in this season (the shifts),
 // or August 1 when there's no shift yet. Team management can change it in the
 // preview before opening.

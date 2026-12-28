@@ -395,4 +395,11 @@ eq(W.openNote({ sid: '2026' }).open, 'wrapped', 'the notification opens Wrapped'
   eq((await api.wrapped({ action: 'mine' }, mem)).note.title, 'Coming soon.', 'demo: Coming soon without 4.0');
 }
 
+// ---------- when team management's card is on the Roster ----------
+eq(W.wrappedSeason(Date.parse('2026-12-28T12:00:00-05:00')), false, 'mid season: only in the account menu');
+eq(W.wrappedSeason(Date.parse('2027-03-31T23:30:00-04:00')), false, 'March 31, late at night here: not yet');
+eq(W.wrappedSeason(Date.parse('2027-04-01T00:30:00-04:00')), true, 'from April 1: on the Roster too');
+eq(W.wrappedSeason(Date.parse('2027-07-31T23:30:00-04:00')), true, 'to the end of July');
+eq(W.wrappedSeason(Date.parse('2027-08-01T00:30:00-04:00')), false, 'August 1: a new season');
+
 done();

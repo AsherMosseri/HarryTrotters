@@ -1,0 +1,56 @@
+/* 4.0's Wishlist (WishlistView.jsx) and its category editor
+   (WishCategories4.jsx). */
+
+/* Add a wish and ⋯ on one line, then search and Filter, then the two layouts. */
+.wish4-top { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.wish4-top p { flex: 1; min-width: 0; margin: 0; }
+.wish4-top .btn.primary { min-height: 44px; flex: none; justify-content: center; }
+.wish4 .wish-search { min-height: 44px; font-size: 16px; }
+.wish4 .wish-search-row .wish-search { max-width: none; margin: 0; }
+.shell .wish4 .wish-filter-btn { min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 14.5px; font-weight: 600; color: var(--text); }
+.shell .wish4 .wish-filter-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 760px) {
+  .wish4 > .ms-header { display: none; } /* the app's header has the title */
+  .wish4-top { flex-wrap: wrap; }
+  .wish4-top p { flex: 1 0 100%; }
+  .wish4-top .btn.primary { flex: 1; }
+}
+
+/* Add a wish: what the pasted link filled in. */
+.wish-link-note { margin: 0; font-size: 13.5px; color: var(--muted); }
+.wish-link-note b { color: var(--text); }
+.wish-optional { font-weight: 500; }
+
+/* Sort and filter: Mine and Show finished are switches, one to a line. */
+.wish-switches { flex: 1 0 100%; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.wish-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 14px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.wish-switch + .wish-switch { border-top: 1px solid var(--border); }
+
+/* Categories */
+.wc4-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.wc4-row { position: relative; background: var(--surface); }
+.wc4-row:first-child { border-radius: 14px 14px 0 0; }
+.wc4-row:last-child { border-radius: 0 0 14px 14px; }
+.wc4-row.dragging { border-radius: 10px; }
+.wc4-row + .wc4-row { border-top: 1px solid var(--border); }
+.wc4-row.dragging { z-index: 2; box-shadow: var(--shadow); }
+/* Where it will land. Drawn inside the row, so its corners don't show around
+   the dragged row's rounded ones. */
+.wc4-row.over::after { content: ''; position: absolute; inset: 3px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
+.wc4-line { display: flex; align-items: center; min-width: 0; }
+.wc4-line .cl-grip { flex: none; width: 44px; margin: 0; height: 44px; touch-action: none; }
+.wc4-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.wc4-main .icon { flex: none; color: var(--muted); }
+.wc4-main .muted { flex: none; }
+.wc4-icon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; font-size: 18px; background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
+.wc4-name { flex: 1; min-width: 0; font-weight: 650; font-size: 16px; overflow-wrap: anywhere; }
+.wc4-edit { display: flex; flex-direction: column; gap: 14px; padding: 4px 14px 14px; }
+.wc4-icons, .wc4-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.wc4-icons button { height: 44px; border: 2px solid transparent; border-radius: 10px; background: var(--surface-2); font-size: 20px; cursor: pointer; }
+.wc4-icons button.on { border-color: var(--accent); background: var(--accent-soft); }
+.wc4-colors button { height: 44px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.wc4-colors button::before { content: ''; width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
+.wc4-colors button.on::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
+.wc4-delete { align-self: flex-start; min-height: 44px; }
+.wc4-keep { margin: 0; }
+.wc4-add { align-self: flex-start; min-height: 44px; }

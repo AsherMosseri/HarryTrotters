@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FIND_ASK_MS, FIND_SHOW_MS } from '../../functions/shared/hiddenCoins.js';
 import { coinStyled } from '../coinFormat.js';
+import { scrollingNow, onScrollEnd } from '../decoMotion.js';
 
 // Hidden coins (3.2): now and then a little coin shows up somewhere in the
 // app. Tap it to pick it up. The server decides when one shows (a token, at
@@ -47,8 +48,9 @@ function clearAt(x, y, self) {
     [-PAD, SIZE / 2], [SIZE / 2, SIZE / 2], [SIZE + PAD, SIZE / 2],
     [-PAD, SIZE + PAD], [SIZE / 2, SIZE + PAD], [SIZE + PAD, SIZE + PAD],
   ]) {
-    const els = document.elementsFromPoint(x + dx, y + dy).filter((el) => el !== self && !self?.contains(el));
-    const top = els[0];
+    // Only the coin itself needs the slow full list (what's under it).
+    let top = document.elementFromPoint(x + dx, y + dy);
+    if (self && top && self.contains(top)) top = document.elementsFromPoint(x + dx, y + dy).find((el) => !self.contains(el));
     if (!top || top.closest(KEEP_CLEAR) || onText(top, x + dx, y + dy)) return false;
     // Inside a dialog or sheet that's open: those are busy, leave them be.
     if (top.closest('[role="dialog"], .overlay, .sheet')) return false;
@@ -128,11 +130,14 @@ export default function HiddenCoin({ ask, demo = false, held = false }) {
 
   // While it's showing: gone when its time is up; moves (or hides) if
   // something it would cover scrolls under it or the keyboard comes up.
+  // It looks once the scrolling stops: looking on every scroll event tried
+  // up to 60 spots each time, and on a page full of words (the Lab log) that
+  // made scrolling stutter for as long as a coin waited for a free spot.
   useEffect(() => {
     if (!coin) return undefined;
     const check = () => {
       if (Date.now() > Math.min(coin.exp - 5000, coin.until || Infinity)) return setCoin(null);
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || scrollingNow()) return;
       if (!visibleArea() || waiting()) return setCoin((c) => (c && !c.hidden ? { ...c, hidden: true } : c));
       if (!coin.placed) {
         const spot = findSpot(el.current);
@@ -145,11 +150,11 @@ export default function HiddenCoin({ ask, demo = false, held = false }) {
       } else if (coin.hidden) setCoin((c) => (c ? { ...c, hidden: false } : c));
     };
     const t = setInterval(check, coin.placed ? 900 : 2000);
-    window.addEventListener('scroll', check, true);
+    const off = onScrollEnd(check);
     window.visualViewport?.addEventListener('resize', check);
     return () => {
       clearInterval(t);
-      window.removeEventListener('scroll', check, true);
+      off();
       window.visualViewport?.removeEventListener('resize', check);
     };
   }, [coin]);

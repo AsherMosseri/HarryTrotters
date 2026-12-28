@@ -107,7 +107,8 @@ import { onArcadeGo } from './arcade/arcadeNav.js';
 import { CityNavContext, cityTrips, tripTo } from '../cityNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
-import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
+import WrappedAdmin, { WrappedAdminPage } from './wrapped/WrappedAdmin.jsx';
+import { wrappedSeason } from '../../functions/shared/wrapped.js';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
 import { GAME_BY_ID, arcadeRoute, gameLimitLeft, loungeShows, splitWaiting, waitingOn } from '../../functions/shared/arcadeHome.js';
 import { withOldCooldowns } from '../../functions/shared/casino.js';
@@ -171,7 +172,7 @@ import { coinInput, coinSettings, wallet } from '../coins.js';
 import { casinoOf, earnedOf } from '../coinStats.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
-import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
+import { LIMITS as WISH_LIMITS, WISH_STATUSES } from '../../functions/shared/wishlist.js';
 import { buddyView, setBuddyLock } from '../buddy.js';
 import { useCoinSync } from '../coinSync.js';
 import { hoursOf, mergedMs } from '../../functions/shared/hours.js';
@@ -725,6 +726,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [parts, setParts] = useState([]);
   // Robot wishlist: the wishes, and team management's categories (null: the starting list).
   const [wishes, setWishes] = useState([]);
+  const [wishesIn, setWishesIn] = useState(false); // they've arrived once (an empty list before that isn't "No wishes yet")
   const [wishCats, setWishCats] = useState(null);
   const [checklists, setChecklists] = useState([]);
   const checklistsRef = useRef(checklists);
@@ -1178,7 +1180,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   useEffect(() => store.subscribeParts(setParts, loadFail('parts')), [store, loadFail]);
   // The wishlist: quiet on failure (works before the new rules are published).
-  useEffect(() => store.subscribeWishes(setWishes, (e) => console.warn('wishes', e)), [store]);
+  useEffect(
+    () =>
+      store.subscribeWishes(
+        (list) => {
+          setWishes(list);
+          setWishesIn(true);
+        },
+        (e) => {
+          console.warn('wishes', e);
+          setWishesIn(true);
+        },
+      ),
+    [store],
+  );
   useEffect(() => store.subscribeWishCategories(setWishCats, (e) => console.warn('wish categories', e)), [store]);
   useEffect(() => store.subscribeChecklists(setChecklists, loadFail('checklists')), [store, loadFail]);
   // Resources: quiet on failure (works before the new rules are published).
@@ -2164,7 +2179,17 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           fail(e);
         }
       },
-      saveWishCategories: (cats, moves) => store.saveWishCategories(cats, moves, actor).catch(fail),
+      // { start, mine, now, wishes } → true once saved; false keeps the editor open.
+      saveWishCategories: async (change) => {
+        try {
+          const { full } = await store.saveWishCategories(change, actor);
+          if (full) setToast({ text: `Someone else added a category while you were editing, and there’s only room for ${WISH_LIMITS.cats}. Delete one, then save again.` });
+          return !full;
+        } catch (e) {
+          fail(e);
+          return false;
+        }
+      },
       createChecklist: (data) => store.createChecklist(data, actor).catch(fail),
       addResource: (data) => store.addResource(data, actor).catch(fail),
       updateResource: (id, patch) => store.updateResource(id, patch, actor).catch(fail),
@@ -2539,7 +2564,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       retireBattery: (b, on) => store.changeBatteries([{ id: b.id, patch: statusPatch(b, on ? 'retired' : 'needs', { by: actor.name }) }]).catch(fail),
       deleteBattery: (b) => store.deleteBattery(b.id).catch(fail),
       // Lab logs from a day on, for the notebook export (the page itself reads the last 30 days).
-      subscribeLabLogs: (since, cb) => store.subscribeLabLogs(since, cb, (e) => console.warn('lab log', e)),
+      // Export: cb(logs, partial), partial while it's only what this device has saved.
+      subscribeLabLogs: (since, cb, onError) => store.subscribeLabLogs(since, cb, onError, true),
       // A tick on the pit's "before queueing" list counts for this round only.
       tickQueueItem: (list, item, done, round) =>
         store
@@ -3020,7 +3046,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     },
     [rename],
   );
-  const loadOlderLogs = useCallback(async (from, to) => ((await store.loadLabLogs?.(from, to)) || []).map(renameLog), [store, renameLog]);
+  const loadOlderLogs = useCallback(
+    async (from, to) => {
+      const got = (await store.loadLabLogs?.(from, to)) || [];
+      return Object.assign(got.map(renameLog), got.partial && { partial: true });
+    },
+    [store, renameLog],
+  );
   const subscribeLabThreads = useCallback(
     (ids, cb) => (store.subscribeLabThreads ? store.subscribeLabThreads(ids, cb, (e) => console.warn('lab log comments', e)) : (cb([]), () => {})),
     [store],
@@ -3280,19 +3312,22 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         : undefined,
     [arcadeOn, openArcade],
   );
-  // Tapped a phone notification: it opens the site with ?open=…, or messages an open tab.
+  // Tapped a phone notification: it opens the site with ?open=…, or messages
+  // an open tab. A link into the Lab log or the Arcade waits until Controls
+  // are in: before that 4.0 looks off, and the link opened nothing.
+  const linksReady = controlsIn || loadWaitOver;
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const target = params.get('open');
-    if (target) {
-      goTo(target);
-      const rest = location.search
-        .slice(1)
-        .split('&')
-        .filter((p) => p && !p.startsWith('open='))
-        .join('&');
-      history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
-    }
+    const target = new URLSearchParams(location.search).get('open');
+    if (!target || (!linksReady && (labRoute(target) || arcadeRoute(target, true)))) return;
+    goTo(target);
+    const rest = location.search
+      .slice(1)
+      .split('&')
+      .filter((p) => p && !p.startsWith('open='))
+      .join('&');
+    history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  }, [goTo, linksReady]);
+  useEffect(() => {
     const sw = navigator.serviceWorker;
     if (!sw) return;
     const onMessage = (e) => e.data?.type === 'open' && goTo(e.data.open);
@@ -3456,6 +3491,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const [shutdownPage, setShutdownPage] = useState(false);
   const [controlsPage, setControlsPage] = useState(false);
   const [usagePage, setUsagePage] = useState(false);
+  const [wrappedPage, setWrappedPage] = useState(false); // team management's Season Wrapped (4.0)
   // 4.0: Me → Notifications, every chat's switch on one page.
   const [notifyPage, setNotifyPage] = useState(false);
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -3661,6 +3697,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const wrappedToast = useCallback((text) => setToast({ text }), []);
   const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: wrappedToast });
   wrappedShow.current = wrapped.open;
+  const wrappedAdmin =
+    four && actor.admin && store.wrapped ? (
+      <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} />
+    ) : null;
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
   const hiddenCoinsOn = !!store.hiddenCoin && controls.isOn('coins') && controls.isOn('hiddenCoins');
@@ -4500,7 +4540,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   const meList4 = (close, onPhone, go) => {
     const coinsOn = controls.isOn('coins');
-    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner;
+    const wrappedRow = actor.admin && !!store.wrapped;
+    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner || wrappedRow;
     return (
       <div className="me4">
         <button className="me4-card" onClick={go('card', () => setProfileFor(actor.name), actor.name)}>
@@ -4563,6 +4604,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         {ownerRows && (
           <section className="me4-group">
             <div className="me-list">
+              {wrappedRow && <button onClick={go('wrappedAdmin', () => setWrappedPage(true))}>Season Wrapped</button>}
               {ownsReports && coinsOn && (
                 <button onClick={go('disputes', () => setDisputesOpen(true))}>
                   Casino reports {openDisputes > 0 && <span className="me-badge">{openDisputes}</span>}
@@ -5062,6 +5104,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 ) : view === 'wishlist' ? (
                   <WishlistView
                     wishes={wishes}
+                    loaded={wishesIn}
                     savedCats={wishCats}
                     parts={parts}
                     actor={actor}
@@ -5477,7 +5520,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     managers={managers}
                     rename={rename}
                     onPerson={openPerson}
-                    wrapped={four && actor.admin && store.wrapped ? <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} /> : null}
+                    me={actor.name}
+                    wrapped={wrappedSeason(Date.now()) ? wrappedAdmin : null}
                   />
                 ) : (
                   <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
@@ -6243,6 +6287,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 goBack('notifications');
               }}
             />
+          )}
+          {wrappedPage && wrappedAdmin && (
+            <WrappedAdminPage
+              onClose={() => {
+                setWrappedPage(false);
+                goBack('wrappedAdmin');
+              }}
+            >
+              {wrappedAdmin}
+            </WrappedAdminPage>
           )}
           {usagePage && isOwner && (
             <UsagePage

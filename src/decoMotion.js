@@ -4,6 +4,9 @@
 //    CSS turns into animation-play-state: paused),
 //  - at most a few move at once (your own picture in the corner always does),
 //    the ones nearest the middle of the screen first,
+//  - while a page scrolls, the moving ones hold still (your own picture
+//    doesn't scroll, so it carries on): moving art inside a moving list is
+//    what a phone draws slowest,
 //  - after the app comes back from the background, a rotation, or a pop-up
 //    that covered the page, they get a nudge: iPad Safari can leave animations
 //    frozen until their layer is redrawn.
@@ -18,11 +21,23 @@ const seen = new Set(); // every watched element
 const onScreen = new Set(); // the ones in or near the viewport
 let io = null;
 let timer = 0;
+let scrolling = 0; // the timer that ends a scroll; 0 when nothing scrolls
+const enders = new Set();
+
+// Is a page or list scrolling right now?
+export const scrollingNow = () => !!scrolling;
+// Runs fn each time a scroll has stopped. Returns what takes it off again.
+export function onScrollEnd(fn) {
+  installDecoMotion();
+  enders.add(fn);
+  return () => enders.delete(fn);
+}
 
 const kindOf = (el) => (el.classList.contains('deco') ? 'deco' : 'text');
 
 function plan() {
   timer = 0;
+  if (scrolling) return; // looked at again when it stops
   const cx = innerWidth / 2;
   const cy = innerHeight / 2;
   const by = { deco: [], text: [] };
@@ -115,12 +130,16 @@ export function installDecoMotion() {
   window.addEventListener('orientationchange', () => kick(350));
   window.addEventListener('resize', () => kick(400));
   // Scrolling changes which ones are nearest the middle; look again when it settles.
-  let scrolling = 0;
   document.addEventListener(
     'scroll',
     () => {
+      if (!scrolling) for (const el of onScreen) if (!el.dataset.decoOwn && !el.dataset.still) el.dataset.still = '1';
       clearTimeout(scrolling);
-      scrolling = setTimeout(() => soon(0), 180);
+      scrolling = setTimeout(() => {
+        scrolling = 0;
+        soon(0);
+        for (const fn of [...enders]) fn();
+      }, 180);
     },
     { capture: true, passive: true },
   );

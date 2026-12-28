@@ -2,6 +2,7 @@
 // sorted into categories, with a +1 from each person who wants it too. Team
 // management approves, orders and turns them into Parts. The app, the demo
 // and the server (notifications, a part arriving) share these rules.
+import { secureRandom } from './rng.js';
 import { SUBTEAMS } from './team.js';
 
 export const WISH_STATUSES = [
@@ -12,7 +13,7 @@ export const WISH_STATUSES = [
   { id: 'notnow', label: 'Not now', color: 'var(--st-blocked)' },
 ];
 export const STATUS_IDS = WISH_STATUSES.map((s) => s.id);
-// Finished: hidden until "Show got it and not now" is on.
+// Finished: hidden until "Show finished" is on.
 export const CLOSED = ['got', 'notnow'];
 // The usual next step for team management's one-tap button.
 export const NEXT_STATUS = { wished: 'approved', approved: 'ordered', ordered: 'got' };
@@ -51,6 +52,12 @@ export function normalizeUrl(raw) {
   if (!url) return '';
   if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
   if (!/^https?:\/\/[^\s/]+\.[^\s/]+\S*$/i.test(url) || url.length > LIMITS.url) return '';
+  // The browser has the last word: "javascript:a.b" passes the check above.
+  try {
+    new URL(url);
+  } catch {
+    return '';
+  }
   return url;
 }
 
@@ -85,6 +92,50 @@ export function linkSite(url) {
   } catch {
     return '';
   }
+}
+
+// What a pasted product link says by itself, with nothing looked up: the
+// store ("goBILDA", or its web address) and a name read from the address
+// (…/mecanum-wheel-set/ → "Mecanum wheel set"), '' when it only has a code.
+const NOT_A_NAME = new Set(['products', 'product', 'collections', 'collection', 'categories', 'category', 'item', 'items', 'shop', 'store', 'catalog', 'search', 'ref', 'index']);
+export function linkDetails(raw) {
+  const none = { site: '', name: '' };
+  const url = normalizeUrl(raw);
+  if (!url || /\s/.test(String(raw).trim())) return none;
+  let parts;
+  try {
+    parts = new URL(url).pathname.split('/').filter(Boolean);
+  } catch {
+    return none;
+  }
+  const site = guessVendor(url) || linkSite(url);
+  let best = '';
+  let most = 0;
+  for (const part of parts) {
+    let text;
+    try {
+      text = decodeURIComponent(part);
+    } catch {
+      continue;
+    }
+    if (/^rev-\d{2}-\d{4}$/i.test(text)) return { site, name: text.toUpperCase() };
+    text = text
+      .replace(/\.(html?|php|aspx?)$/i, '')
+      .replace(/[-_+\s]+/g, ' ')
+      .trim();
+    // Words, not codes: "limelight 3a" has one, B0ABCD1234 and ref=sr_1_3 none.
+    const words = text.split(' ').filter((w) => /^\p{L}{3,}$/u.test(w));
+    if (!words.length || /[=&]/.test(text) || NOT_A_NAME.has(text.toLowerCase())) continue;
+    // The longest one; the later one when they tie (…/tools/drill-kit).
+    if (words.length >= most) {
+      best = text;
+      most = words.length;
+    }
+  }
+  // Too long: up to a whole word, or cut short when it's all one word (never
+  // through the middle of a character that counts as two).
+  if (best.length > LIMITS.name) best = best.slice(0, LIMITS.name + 1).replace(/\s+\S*$/, '').slice(0, LIMITS.name).replace(/[\uD800-\uDBFF]$/, '');
+  return { site, name: best && best[0].toUpperCase() + best.slice(1) };
 }
 
 const money2 = (n) => Math.round(n * 100) / 100;
@@ -123,42 +174,97 @@ export function categoryList(saved) {
 }
 export const categoryOf = (cats, id) => cats.find((c) => c.id === id) || cats.find((c) => c.id === OTHER) || DEFAULT_CATEGORIES.at(-1);
 
-// A new category's id (stays the same when it's renamed).
-export const newCategoryId = (name, taken) => {
-  const base =
-    'c-' +
-    (String(name || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 20) || 'new');
-  let id = base;
-  for (let i = 2; taken.includes(id); i++) id = `${base}-${i}`;
+// A new category's id (stays the same when it's renamed). Random, so two
+// people adding one at the same time don't get the same id.
+export function newCategoryId(taken = []) {
+  let id;
+  do id = `c-${secureRandom().toString(36).slice(2, 10)}`;
+  while (taken.includes(id));
   return id;
-};
+}
 
-// The category editor's Save: the new list (checked), and the wishes that
-// have to move to Other because their category was removed.
-export function saveCategories(next, wishes) {
-  const cats = categoryList(next);
-  const ids = new Set(cats.map((c) => c.id));
-  const moves = wishes.filter((w) => !ids.has(w.category)).map((w) => w.id);
-  return { cats, moves };
+// The ids that kept their order between two lists: the longest run of `ids`
+// that's still in the order `was` had them. The rest are the ones moved.
+function kept(ids, was) {
+  const at = ids.map((id) => was.indexOf(id));
+  const len = ids.map(() => 1);
+  const prev = ids.map(() => -1);
+  let end = -1;
+  at.forEach((v, i) => {
+    for (let j = 0; j < i; j++)
+      if (at[j] < v && len[j] + 1 > len[i]) {
+        len[i] = len[j] + 1;
+        prev[i] = j;
+      }
+    if (end < 0 || len[i] > len[end]) end = i;
+  });
+  const out = new Set();
+  for (let i = end; i >= 0; i = prev[i]) out.add(ids[i]);
+  return out;
 }
-// One category removed: the list without it, and the wishes that move to Other.
-export function removeCategory(cats, id, wishes) {
-  if (id === OTHER) return { cats, moves: [] };
-  return saveCategories(
-    cats.filter((c) => c.id !== id),
-    wishes,
+
+// The category editor's Save. Someone else may have saved while it was open,
+// so only what this person did goes onto the newest list: start is the list
+// the editor opened with, mine what it says now, now the newest saved one.
+//   - what I added, renamed, recolored, moved or deleted is applied to `now`
+//   - what they added, renamed, recolored, moved or deleted stays that way
+//   - the same name (or color, or icon) changed by both: the last Save wins
+// Returns { cats, gone, full }. gone: the categories I deleted, whose wishes
+// move to Other. full: with theirs and mine there'd be more than there's
+// room for, so nothing should be saved.
+export function mergeCategories(start, mine, now) {
+  const [s, m, n] = [start, mine, now].map(categoryList);
+  const ids = (list) => list.map((c) => c.id);
+  const was = new Map(s.map((c) => [c.id, c]));
+  const gone = ids(s).filter((id) => !ids(m).includes(id));
+  const theirs = new Set(ids(n));
+  const stayed = kept(
+    ids(m).filter((id) => was.has(id)),
+    ids(s),
   );
+  // Mine, in my order. One they deleted meanwhile stays deleted.
+  const use = m.filter((c) => theirs.has(c.id) || !was.has(c.id));
+  const placed = new Set(use.filter((c) => !theirs.has(c.id) || (was.has(c.id) && !stayed.has(c.id))).map((c) => c.id));
+  const cats = n
+    .filter((c) => !gone.includes(c.id) && !placed.has(c.id))
+    .map((c) => {
+      const [a, b] = [was.get(c.id), m.find((x) => x.id === c.id)];
+      return a && b ? withMine(c, a, b) : c;
+    });
+  // The ones I added or moved go after the one they follow in my list.
+  use.forEach((c, i) => {
+    if (!placed.has(c.id)) return;
+    const fresh = was.has(c.id) ? withMine(n.find((x) => x.id === c.id), was.get(c.id), c) : c;
+    const after = i ? cats.findIndex((x) => x.id === use[i - 1].id) + 1 : 0;
+    cats.splice(after, 0, fresh);
+  });
+  return { cats, gone, full: cats.length > LIMITS.cats };
 }
+// Their copy of a category, with the fields I changed.
+function withMine(theirs, was, mine) {
+  const out = { ...theirs };
+  for (const k of ['name', 'color', 'icon']) if (mine[k] !== was[k]) out[k] = mine[k];
+  return out;
+}
+// The wishes in these categories (they move to Other when the categories go).
+export const wishesIn = (wishes, gone) => wishes.filter((w) => gone.includes(w.category)).map((w) => w.id);
+
 export function moveCategory(cats, id, by) {
   const i = cats.findIndex((c) => c.id === id);
   const j = i + by;
   if (i < 0 || j < 0 || j >= cats.length) return cats;
   const out = [...cats];
   [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
+
+// Dragged: the category takes the place of the one it was dropped on.
+export function placeCategory(cats, id, overId) {
+  const from = cats.findIndex((c) => c.id === id);
+  const to = cats.findIndex((c) => c.id === overId);
+  if (from < 0 || to < 0 || from === to) return cats;
+  const out = [...cats];
+  out.splice(to, 0, ...out.splice(from, 1));
   return out;
 }
 
