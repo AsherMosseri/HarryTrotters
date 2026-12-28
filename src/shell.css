@@ -4307,6 +4307,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 }
 .chan-new { flex: none; }
 .chan-new .sb-add-badge { top: -6px; right: -4px; }
+.cr-fields { display: contents; }
 .cr-dialog { width: min(520px, 100%); }
 .cr-dialog .field-label { margin-bottom: -6px; }
 .cr-lead { margin: 0; }

@@ -19,6 +19,15 @@
   .d4-foot { background: var(--top, var(--surface)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); }
 }
 
+/* New message: the whole row picks someone, with a round check at its right. */
+.d4-card.d4-people { list-style: none; margin: 0; padding: 0; gap: 0; }
+.d4-people > li + li { border-top: 1px solid var(--hairline, var(--border)); }
+.d4-person { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 8px 14px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; }
+.d4-person .grow { min-width: 0; overflow-wrap: anywhere; }
+.d4-check { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--border); border-radius: 50%; color: #fff; }
+.d4-person[aria-checked='true'] .d4-check { border-color: var(--accent); background: var(--accent); }
+.d4-name { min-height: 44px; font-size: 16px; }
+
 /* Parts */
 .pt4-search { width: 100%; box-sizing: border-box; min-height: 44px; margin-bottom: 10px; }
 .pt4-filters, .pt4-status { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: 6px; }

@@ -6,6 +6,8 @@ import { Avatar, CloseIcon, DisplayName, Nameplate, Overlay, usePeople } from '.
 import { renderRich } from './format.jsx';
 import { timeOf } from './Message.jsx';
 import { isTouch, useEscape } from '../../util.js';
+import { useV4 } from '../../controls.js';
+import Dialog4, { Field4 } from '../Dialog4.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 
 const dateOf = (ms) => new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -241,6 +243,73 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
   const slug = slugChannel(name);
   const taken = channels.some((c) => c.name === slug && c.id !== channel?.id);
   const fixed = channel && ['announcements', 'general'].includes(channel.id);
+  const four = useV4();
+  const askDelete = async () =>
+    (await confirmDialog({
+      title: `Delete #${channel.name}?`,
+      body: 'Its messages will be hidden.',
+      okLabel: 'Delete channel',
+      danger: true,
+    })) && onDelete();
+  if (four)
+    return (
+      <Dialog4
+        title={channel ? `#${channel.name} settings` : 'New channel'}
+        onClose={onClose}
+        go={channel ? 'Save' : 'Create channel'}
+        ready={!!slug && !taken}
+        onSubmit={() => onSave({ name: slug, topic: topic.trim().slice(0, 120), subteam })}
+      >
+        {waiting > 0 && onReview && (
+          <button type="button" className="cr-banner" onClick={onReview}>
+            <Icon name="hash" size={16} />
+            <span className="grow">
+              <b className="mono">{waiting}</b> channel {waiting === 1 ? 'request is' : 'requests are'} waiting
+            </span>
+            <span className="cr-banner-go">Review</span>
+          </button>
+        )}
+        <div className="d4-card">
+          <Field4 label="Name" id="ch-title">
+            <input id="ch-title" className="input" autoFocus={!isTouch} value={name} onChange={(e) => setName(e.target.value)} placeholder="like build-log or outreach" />
+            {/* Only when it isn't what they typed. */}
+            {slug && slug !== name && !taken && <span className="muted small">Shows as #{slug}</span>}
+            {taken && <span className="form-error">There's already a #{slug}.</span>}
+          </Field4>
+          <Field4 label="Topic (optional)" id="ch-topic">
+            <input id="ch-topic" className="input" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What this channel is for" />
+          </Field4>
+          {!channel?.announce && (
+            <Field4 label="Subteam (sets its color)" id="ch-sub">
+              <select id="ch-sub" className="input" value={subteam} onChange={(e) => setSubteam(e.target.value)}>
+                <option value="">None (whole team)</option>
+                {SUBTEAMS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </Field4>
+          )}
+        </div>
+        {channel && (
+          <div className="row gap">
+            <span className="small">Position</span>
+            <button type="button" className="btn" onClick={() => onMove(-1)}>
+              ↑ Up
+            </button>
+            <button type="button" className="btn" onClick={() => onMove(1)}>
+              ↓ Down
+            </button>
+          </div>
+        )}
+        {channel && !fixed && (
+          <button type="button" className="link-btn danger-text d4-delete" onClick={askDelete}>
+            Delete channel
+          </button>
+        )}
+      </Dialog4>
+    );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -322,14 +391,7 @@ export function ChannelDialog({ channel, channels, onSave, onDelete, onMove, onC
               <button
                 type="button"
                 className="btn danger"
-                onClick={async () =>
-                  (await confirmDialog({
-                    title: `Delete #${channel.name}?`,
-                    body: 'Its messages will be hidden.',
-                    okLabel: 'Delete channel',
-                    danger: true,
-                  })) && onDelete()
-                }
+                onClick={askDelete}
               >
                 Delete channel
               </button>
@@ -352,6 +414,27 @@ export function NewDmDialog({ roster, actor, onStart, onClose }) {
   const [name, setName] = useState('');
   const others = roster.filter((n) => n !== actor.name);
   const toggle = (n) => setPicked(picked.includes(n) ? picked.filter((x) => x !== n) : [...picked, n]);
+  const start = () => onStart([actor.name, ...picked], picked.length > 1 ? name.trim() : '');
+  const go = picked.length > 1 ? `Start group (${picked.length + 1} people)` : 'Message';
+  if (useV4())
+    return (
+      <Dialog4 title="New message" onClose={onClose} onSubmit={start} go={go} ready={picked.length > 0}>
+        {picked.length > 1 && <input className="input d4-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Group name (optional)" aria-label="Group name (optional)" />}
+        <ul className="d4-card d4-people">
+          {others.map((n) => (
+            <li key={n}>
+              <button type="button" className="d4-person" role="checkbox" aria-checked={picked.includes(n)} onClick={() => toggle(n)}>
+                <Avatar name={n} size={34} showOnline />
+                <span className="grow">{n}</span>
+                <span className="d4-check" aria-hidden="true">
+                  {picked.includes(n) && <Icon name="check" size={15} />}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Dialog4>
+    );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -378,9 +461,9 @@ export function NewDmDialog({ roster, actor, onStart, onClose }) {
           <button
             className="btn primary big-btn"
             disabled={!picked.length}
-            onClick={() => onStart([actor.name, ...picked], picked.length > 1 ? name.trim() : '')}
+            onClick={start}
           >
-            {picked.length > 1 ? `Start group (${picked.length + 1} people)` : 'Message'}
+            {go}
           </button>
         </div>
       </div>

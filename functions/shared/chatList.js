@@ -3,11 +3,10 @@
 // into bubbles. Pure, with no imports, so the app, the demo and the tests
 // (scripts/test-chat-list.mjs) share it.
 
-export const ARCADE = 'arcade';
 export const LAB_LOG = 'lab-log';
-// A channel whose newest message is older than this folds under "Quiet
-// channels" on its own (unless you keep it in the list).
-export const QUIET_DAYS = 7;
+// A chat with nothing new for this long folds into the "Older" row on its own
+// (unless you pinned it, or there's something in it you haven't read).
+export const OLD_DAYS = 30;
 // Messages from the same person this close together share one bubble group.
 export const GROUP_MINUTES = 5;
 const DAY = 86400000;
@@ -22,36 +21,37 @@ export function countsAsUnread(m, conv) {
   return true;
 }
 
-// Your own choice for a conversation in the list: 'fold' (under Quiet
-// channels), 'hide' (under Hidden at the very bottom), 'keep' (always in the
-// main list, even when it's quiet), or '' (the app decides).
-export const LIST_PREFS = ['fold', 'hide', 'keep'];
+// Your own choice for a conversation in the list: 'pin' (always at the top),
+// 'hide' (under Hidden at the very bottom), or '' (the app decides). Two older
+// choices still count: 'fold' (under Older) and 'keep' (never under Older).
+export const LIST_PREFS = ['pin', 'hide', 'fold', 'keep'];
 export const prefOf = (prefs, key) => (prefs && typeof prefs === 'object' && LIST_PREFS.includes(prefs[key]) ? prefs[key] : '');
 
 const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 
 // One row per conversation, sorted and split:
 //   main    announcement channels (always first, never folded or hidden), then
-//           someone mentioned you, then unread, then the most recent first
-//   arcade  #arcade, always one folded row ("games and casino · 12 new")
-//   labLog  #lab-log, a bot row that never counts as unread
-//   quiet   folded under "Quiet channels": channels you folded, and channels
-//           nobody has posted in for QUIET_DAYS (you can keep one in the list)
+//           the ones you pinned, then someone mentioned you, then unread,
+//           then the most recent first
+//   older   one folded row: chats with nothing new for OLD_DAYS
 //   hidden  conversations you hid
-// A mention always comes back to the top of the main list, wherever the
-// conversation is folded or hidden.
-// convs: [{ key, kind: 'channel' | 'dm', order?, lastAt? }]
+// A mention always comes back to the main list, wherever the conversation is
+// folded or hidden.
+// convs: [{ key, kind: 'channel' | 'dm', order?, lastAt?, updatedAt? }]
 // unread: { [key]: { count, pings, muted } } (pings: messages that mention
 //   you, @everyone or one of your subteams)
 // last: { [key]: newest message known ({ at, … }) }
-// prefs: { [key]: 'fold' | 'hide' | 'keep' }
-export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now = Date.now(), quietDays = QUIET_DAYS } = {}) {
-  const out = { main: [], arcade: null, labLog: null, quiet: [], hidden: [] };
+// prefs: { [key]: 'pin' | 'hide' | 'fold' | 'keep' }
+// pages: channels with a page of their own (4.0's Arcade and Lab log), which
+//   count and open there, so they have no row here
+export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now = Date.now(), oldDays = OLD_DAYS, pages = [] } = {}) {
+  const out = { main: [], older: [], hidden: [] };
   const seen = new Set();
   const rows = [];
   (Array.isArray(convs) ? convs : []).forEach((conv, i) => {
     if (!conv || typeof conv.key !== 'string' || !conv.key || seen.has(conv.key)) return;
     seen.add(conv.key);
+    if (conv.kind !== 'dm' && pages.includes(conv.key)) return;
     const u = unread?.[conv.key] || {};
     const msg = last?.[conv.key] || null;
     const at = Math.max(num(msg?.at), num(conv.lastAt));
@@ -62,21 +62,22 @@ export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now =
   // Unread that you'd want to see: muted conversations only for a mention.
   const loud = (r) => r.pings > 0 || (r.count > 0 && !r.muted);
   const tier = (r) => (r.pings > 0 ? 0 : loud(r) ? 1 : 2);
-  // Announcement channels always lead the list, whatever is unread.
-  const pin = (r) => (r.conv.announce && r.conv.kind !== 'dm' ? 0 : 1);
+  // Announcement channels always lead the list, whatever is unread; then your pins.
+  const pin = (r) => (r.conv.announce && r.conv.kind !== 'dm' ? 0 : r.pref === 'pin' ? 1 : 2);
+  // Old: nothing new in a month. A channel with nothing in it yet counts from
+  // when it was made, so a new one doesn't start out under Older.
+  const old = (r) => now - Math.max(r.at, num(r.conv.updatedAt), num(r.conv.createdAt)) >= oldDays * DAY;
   const byTier = (a, b) => pin(a) - pin(b) || tier(a) - tier(b) || b.at - a.at || a.order - b.order || a.i - b.i;
   for (const r of rows) {
     if (r.conv.announce && r.conv.kind !== 'dm') out.main.push(r);
     else if (r.pings > 0) out.main.push(r);
     else if (r.pref === 'hide') out.hidden.push(r);
-    else if (r.key === ARCADE && r.conv.kind !== 'dm') out.arcade = r;
-    else if (r.key === LAB_LOG && r.conv.kind !== 'dm') out.labLog = r;
-    else if (r.pref === 'fold') out.quiet.push(r);
-    else if (r.pref !== 'keep' && r.conv.kind !== 'dm' && !loud(r) && (!r.at || now - r.at > quietDays * DAY)) out.quiet.push(r);
+    else if (r.pref === 'fold') out.older.push(r);
+    else if (!r.pref && !loud(r) && old(r)) out.older.push(r);
     else out.main.push(r);
   }
   out.main.sort(byTier);
-  out.quiet.sort(byTier);
+  out.older.sort(byTier);
   out.hidden.sort(byTier);
   return out;
 }

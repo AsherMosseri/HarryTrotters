@@ -3,8 +3,9 @@ import { Icon } from './icons.jsx';
 
 // 4.0: a "⋯" button with a small menu of actions (Shifts' Manage menu, and
 // End, Edit or Delete tucked into a row). A tap outside or Escape closes it.
-// items: [{ label, icon?, run, danger? }] (falsy entries are skipped).
-export function RowMenu({ items, label = 'More', text = '', className = '' }) {
+// items: [{ label, icon?, run, danger?, badge? }] (falsy entries are skipped).
+// btnIcon, btnClass: another look for the button (Chat's New).
+export function RowMenu({ items, label = 'More', text = '', className = '', btnIcon = 'more', btnClass = '', badge = 0 }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const list = (items || []).filter(Boolean);
@@ -24,14 +25,15 @@ export function RowMenu({ items, label = 'More', text = '', className = '' }) {
     <span className={`row-menu ${className}`} ref={box}>
       <button
         type="button"
-        className={text ? 'btn row-menu-btn has-text' : 'icon-btn row-menu-btn'}
+        className={`${text ? 'btn row-menu-btn has-text' : 'icon-btn row-menu-btn'}${btnClass ? ` ${btnClass}` : ''}`}
         aria-label={text ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="more" size={18} />
+        <Icon name={btnIcon} size={18} />
         {text ? <span>{text}</span> : null}
+        {badge > 0 && <span className="sb-add-badge mono">{badge}</span>}
       </button>
       {open && (
         <span className="row-menu-pop" role="menu" aria-label={text || label}>
@@ -48,6 +50,7 @@ export function RowMenu({ items, label = 'More', text = '', className = '' }) {
             >
               {it.icon ? <Icon name={it.icon} size={17} /> : null}
               <span>{it.label}</span>
+              {it.badge > 0 && <span className="sb-add-badge mono">{it.badge}</span>}
             </button>
           ))}
         </span>

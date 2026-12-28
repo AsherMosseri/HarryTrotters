@@ -1,6 +1,6 @@
 // Chat (functions/shared/chatList.js): Trotbot's #lab-log day cards never
 // count as unread (for everyone), the 4.0 conversation list's order and its
-// folded rows (#arcade, #lab-log, Quiet channels, Hidden), the one-line
+// folded rows (Older, Hidden) and your pins, the one-line
 // preview, and how messages group into bubbles.
 // Run: node scripts/test-chat-list.mjs
 import { checks } from './assert.mjs';
@@ -62,19 +62,24 @@ const unread = {
   arcade: { count: 12, pings: 0 },
   'lab-log': { count: 0, pings: 0 },
 };
-let L = C.chatList(convs, { unread, last, now: NOW });
-eq(keys(L.main), ['general', 'dm:asher--leonard', 'cad', 'announcements', 'programming', 'dm:asher--grace', 'dm:asher--old'], 'mentions first, then unread (newest first), then the most recent');
-eq(L.arcade?.key, 'arcade', '#arcade is its own folded row');
-eq(C.foldedNew(L.arcade), 12, '…saying how many are new');
-eq(L.labLog?.key, 'lab-log', '#lab-log is its own bot row');
-eq(keys(L.quiet), ['parts', 'electrical'], 'channels nobody posted in for a week, or ever, are quiet');
+const PAGES = ['arcade', 'lab-log']; // their own pages in 4.0
+let L = C.chatList(convs, { unread, last, now: NOW, pages: PAGES });
+eq(keys(L.main), ['general', 'dm:asher--leonard', 'cad', 'announcements', 'programming', 'dm:asher--grace'], 'mentions first, then unread (newest first), then the most recent');
+eq(keys(L.older), ['parts', 'dm:asher--old', 'electrical'], 'nothing new for a month, or ever: Older, people as well as channels');
 eq(L.hidden, [], 'nothing hidden');
 eq(L.main[0].pings, 1, 'the row knows it has a mention (the @)');
-ok(!keys(L.main).includes('arcade') && !keys(L.main).includes('lab-log'), '#arcade and #lab-log aren’t in the main list');
-eq(keys(C.chatList(convs, { unread, last, now: NOW, quietDays: 60 }).quiet), ['electrical'], 'a longer quiet time keeps more channels in the list');
+ok(![...L.main, ...L.older].some((r) => PAGES.includes(r.key)), '#arcade and #lab-log have their own pages, so no rows here');
+ok(keys(C.chatList(convs, { unread, last, now: NOW }).main).includes('arcade'), '…with those pages off, they are channels like any other');
+eq(keys(C.chatList([ch('parts', 2)], { last: { parts: { at: NOW - 29 * DAY } }, now: NOW }).main), ['parts'], '29 days isn’t a month');
+eq(keys(C.chatList([ch('build', 2, { updatedAt: NOW - DAY })], { now: NOW }).main), ['build'], 'a channel made yesterday with nothing in it yet stays in the list');
+eq(keys(C.chatList([ch('parts', 2)], { unread: { parts: { count: 2 } }, last: { parts: { at: NOW - 40 * DAY } }, now: NOW }).main), ['parts'], 'something you haven’t read never goes under Older');
 
-// DMs never fold on their own, however old.
-ok(keys(L.main).includes('dm:asher--old'), 'an old DM stays in the list');
+// ---------- Pins ----------
+L = C.chatList([...convs, ch('news', 9, { announce: true })], { unread, last: { ...last, news: { at: NOW - DAY } }, prefs: { parts: 'pin', 'dm:asher--grace': 'pin' }, now: NOW, pages: PAGES });
+eq(keys(L.main).slice(0, 4), ['news', 'dm:asher--grace', 'parts', 'general'], 'pinned ones stay on top (under announcements), above a mention, however old');
+L = C.chatList(convs, { unread, last, prefs: { arcade: 'pin' }, now: NOW, pages: PAGES });
+ok(!keys(L.main).includes('arcade'), 'a page can’t be pinned as a chat');
+
 // Ties: the channel order decides.
 L = C.chatList([ch('b', 2), ch('a', 1), ch('c', 3)], { last: { a: { at: NOW }, b: { at: NOW }, c: { at: NOW } }, now: NOW });
 eq(keys(L.main), ['a', 'b', 'c'], 'the same time: channel order');
@@ -83,36 +88,32 @@ L = C.chatList([ch('general', 0), dm('dm:x', NOW - MIN)], { last: { general: { a
 eq(keys(L.main), ['dm:x', 'general'], 'a DM’s last time comes from the DM itself');
 
 // ---------- Muted ----------
-L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last, now: NOW });
-eq(L.main.find((r) => r.key === 'cad') && keys(L.main), ['general', 'dm:asher--leonard', 'cad', 'announcements', 'programming', 'dm:asher--grace', 'dm:asher--old'], 'a muted channel’s unread doesn’t lift it: it’s placed by its time');
-L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last: { ...last, cad: { at: NOW - 4 * DAY } }, now: NOW });
+L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last, now: NOW, pages: PAGES });
+eq(L.main.find((r) => r.key === 'cad') && keys(L.main), ['general', 'dm:asher--leonard', 'cad', 'announcements', 'programming', 'dm:asher--grace'], 'a muted channel’s unread doesn’t lift it: it’s placed by its time');
+L = C.chatList(convs, { unread: { ...unread, cad: { count: 2, pings: 0, muted: true } }, last: { ...last, cad: { at: NOW - 4 * DAY } }, now: NOW, pages: PAGES });
 eq(keys(L.main).slice(0, 4), ['general', 'dm:asher--leonard', 'announcements', 'programming'], '…below newer conversations, unread or not');
 L = C.chatList(convs, { unread: { ...unread, programming: { count: 1, pings: 1, muted: true } }, last, now: NOW });
 eq(keys(L.main).slice(0, 2), ['general', 'programming'], 'a mention in a muted channel still goes to the top');
-L = C.chatList(convs, { unread: { ...unread, parts: { count: 4, pings: 0, muted: true } }, last: { ...last, parts: { at: NOW - 9 * DAY } }, now: NOW });
-ok(keys(L.quiet).includes('parts'), 'a muted quiet channel stays folded');
-eq(C.foldedNew(L.quiet), 0, '…and its messages aren’t counted as new');
+L = C.chatList(convs, { unread: { ...unread, parts: { count: 4, pings: 0, muted: true } }, last: { ...last, parts: { at: NOW - 39 * DAY } }, now: NOW });
+ok(keys(L.older).includes('parts'), 'a muted quiet channel stays folded');
+eq(C.foldedNew(L.older), 0, '…and its messages aren’t counted as new');
 
 // ---------- Your choices: fold, hide, keep ----------
 L = C.chatList(convs, { unread, last, prefs: { cad: 'fold', programming: 'hide', parts: 'keep' }, now: NOW });
-ok(keys(L.quiet).includes('cad') && !keys(L.main).includes('cad'), 'a folded channel goes under Quiet channels, unread or not');
-eq(C.foldedNew(L.quiet), 2, '…and the Quiet row counts its new messages');
+ok(keys(L.older).includes('cad') && !keys(L.main).includes('cad'), 'a channel you folded before stays folded, unread or not');
+eq(C.foldedNew(L.older), 2, '…and the Older row counts its new messages');
 eq(keys(L.hidden), ['programming'], 'a hidden channel goes under Hidden');
-ok(keys(L.main).includes('parts') && !keys(L.quiet).includes('parts'), 'a kept channel stays in the list even when it’s quiet');
+ok(keys(L.main).includes('parts') && !keys(L.older).includes('parts'), 'a kept channel stays in the list even when it’s quiet');
 L = C.chatList(convs, { unread, last, prefs: { general: 'hide', 'dm:asher--grace': 'fold' }, now: NOW });
 eq(L.main[0].key, 'general', 'a mention brings a hidden channel back to the top');
-ok(keys(L.quiet).includes('dm:asher--grace'), 'you can fold a DM yourself');
-L = C.chatList(convs, { unread, last, prefs: { arcade: 'hide', 'lab-log': 'hide' }, now: NOW });
-eq([L.arcade, L.labLog, keys(L.hidden)], [null, null, ['arcade', 'lab-log']], '#arcade and #lab-log can be hidden too');
-L = C.chatList(convs, { unread: { ...unread, arcade: { count: 5, pings: 1 } }, last, now: NOW });
-eq([L.arcade, keys(L.main).slice(0, 2)], [null, ['arcade', 'general']], 'a mention in #arcade lifts it out of its fold, to the top with the other mention');
-L = C.chatList([dm('arcade', NOW)], { now: NOW });
-eq([L.arcade, keys(L.main)], [null, ['arcade']], 'only the channel is #arcade');
+ok(keys(L.older).includes('dm:asher--grace'), 'a folded DM stays folded too');
+L = C.chatList([dm('arcade', NOW)], { now: NOW, pages: PAGES });
+eq(keys(L.main), ['arcade'], 'only the channel is #arcade');
 
 // ---------- Bad input ----------
-eq(C.chatList(), { main: [], arcade: null, labLog: null, quiet: [], hidden: [] }, 'nothing: an empty list');
+eq(C.chatList(), { main: [], older: [], hidden: [] }, 'nothing: an empty list');
 L = C.chatList([null, { kind: 'channel' }, ch('general', 0), ch('general', 1), { key: 5 }], { unread: { general: { count: -3, pings: 'x' } }, last: { general: { at: 'soon' } }, now: NOW });
-eq([keys(L.quiet), L.quiet[0]?.count, L.quiet[0]?.pings], [['general'], 0, 0], 'holes, repeats, keyless rows and junk counts are cleaned up');
+eq([keys(L.older), L.older[0]?.count, L.older[0]?.pings], [['general'], 0, 0], 'holes, repeats, keyless rows and junk counts are cleaned up');
 L = C.chatList([ch('general', 0)], { unread: { general: { count: 2.9 } }, last: { general: { at: NOW } }, now: NOW });
 eq(L.main[0].count, 2, 'a fractional count rounds down');
 
@@ -145,14 +146,14 @@ eq(runs([]), [], 'no messages');
 eq(runs([m('Sam', 1)]), ['FL'], 'one message is a whole group');
 eq(C.bubbleRuns(null), [], 'not a list');
 
-// Announcement channels always lead the list: above mentions and unread, never quiet, folded or hidden.
+// Announcement channels always lead the list: above mentions and unread, never older, folded or hidden.
 {
   const ann = ch('announcements', 0, { announce: true });
   const convs2 = [ch('general', 1), ann, dm('dm:x', NOW - MIN)];
   const old = { announcements: { at: NOW - 30 * DAY }, general: { at: NOW } };
   let A = C.chatList(convs2, { last: old, unread: { general: { count: 5, pings: 2 }, 'dm:x': { count: 1, pings: 0 } }, now: NOW });
   eq(keys(A.main), ['announcements', 'general', 'dm:x'], 'announcements first, above a mention and unread');
-  eq(A.quiet, [], 'an old announcements channel is never quiet');
+  eq(A.older, [], 'an old announcements channel is never under Older');
   A = C.chatList(convs2, { last: old, prefs: { announcements: 'hide' }, now: NOW });
   eq(keys(A.main)[0], 'announcements', 'hiding it (an old choice) still keeps it on top');
   A = C.chatList(convs2, { last: old, prefs: { announcements: 'fold' }, now: NOW });

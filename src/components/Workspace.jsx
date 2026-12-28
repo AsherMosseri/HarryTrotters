@@ -5201,8 +5201,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     isManager={actor.admin}
                     currentConv={currentConv}
                     onOpen={(key, o = {}) => openConv(key, { focus: o.focus, jump: o.jumpId })}
-                    arcade={arcadeOn ? { count: arcadeCount, onOpen: () => openArcade({ tab: 'home' }) } : null}
-                    labLog={labOn ? { count: labCount, onOpen: () => openLabLog({ tab: 'days' }) } : null}
+                    pages={[arcadeOn && 'arcade', labOn && 'lab-log'].filter(Boolean)}
                     onRequestChannel={requestsOn ? () => setChanDlg('request') : null}
                     chanWaiting={chanWaiting}
                     onReviewChannels={() => setChanDlg('review')}
