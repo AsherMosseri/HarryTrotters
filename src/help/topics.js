@@ -9,7 +9,7 @@
 //   steps, or { icon, small: line } ({ odds: 58, small } draws a red and blue
 //   win bar). The app's own icons only: no emoji in Help (Asher)
 // - page: hidden with that page; on: hidden with that switch (controls.js);
-//   loans: hidden while loans are off
+//   loans: hidden while loans are off; tour: hidden when there's no tour
 // The owner's own tools never go here, for anyone.
 import { REQUESTS_TO } from '../config.js';
 
@@ -34,6 +34,7 @@ const BY_GROUP = {
   start: [
     { id: 'around', icon: 'board', title: 'Find your way around', text: 'On a phone, the tabs are at the bottom and More has the rest. On an iPad or computer, every page is in the sidebar.', words: 'menu navigate page where tab sidebar', pic: { row: [['today', 'Today'], ['tasks', 'Tasks'], ['chat', 'Chat'], ['more', 'More']] } },
     { id: 'today', icon: 'today', title: 'Today', text: 'What needs you now is at the top, one tap each. The boxes under it open your goals, your pet, the team’s hours and more.', words: 'home first page', pic: 'today' },
+    { id: 'tour', icon: 'flag', title: 'Take the tour', text: 'It’s at the top of Help. Do the whole thing, or pick one part.', words: 'tutorial walkthrough show around intro start over again tips', tour: true, pic: ['Help', ['play', 'Take the tour']] },
     { id: 'install', icon: 'touch', title: 'Put the app on your phone', text: 'On an iPhone or iPad, open the site in Safari, tap Share, then Add to Home Screen. Notifications need this.', words: 'install download iphone ipad icon app', pic: [['share', 'Share'], ['plus', 'Add to Home Screen']] },
     { id: 'notify-on', icon: 'bell', title: 'Turn on notifications', text: 'Tap the bell, then Turn on, and allow them. Do it once on each device. Still nothing? Check the app is allowed in your phone’s Settings.', words: 'alerts push ping buzz not getting notification', pic: [['bell', 'The bell'], 'Turn on', 'Allow'] },
     { id: 'notify-pick', icon: 'bellOff', title: 'Choose what pings you', text: 'Me → Notifications has a switch for shifts, Kudos and every chat. The … in a chat changes just that one.', words: 'too many notifications stop quiet mentions', pic: [ME, ['bell', 'Notifications']] },
@@ -72,7 +73,7 @@ const BY_GROUP = {
     { id: 'kudos', icon: 'heart', title: 'Give Kudos', text: 'Tap a teammate, then Kudos, and write one line about what they did. It stays on their profile.', words: 'thank thanks compliment praise nice', pic: { icon: 'heart', small: 'Just thanks, no coins' } },
   ],
   shifts: [
-    { id: 'shift-start', icon: 'shifts', title: 'Clock in and out', text: 'On Shifts, tap Start shift when you get to the lab and End when you leave.', words: 'check in sign in timer clock begin stop hours', page: 'shifts', pic: [['shifts', 'Shifts'], 'Start shift', 'End'] },
+    { id: 'shift-start', icon: 'shifts', title: 'Clock in and out', text: 'On Shifts, tap Start shift when you get to the lab and End when you leave.', words: 'check in sign in timer clock clok begin stop hours', page: 'shifts', pic: [['shifts', 'Shifts'], 'Start shift', 'End'] },
     { id: 'auto-shifts', icon: 'timer', title: 'Shifts that start by themselves', text: 'Say Yes on the lab check-in, and your shift starts and ends on its own. Stay later adds 10 or 20 minutes.', words: 'automatic auto leave early', page: 'shifts', on: 'checkins', pic: 'auto-shifts' },
     { id: 'checkin', icon: 'check', title: 'The lab check-in', text: 'It asks if you’re going to the lab. Your usual answer is one button on Today, and Change fixes it later.', words: 'going today lunch after school yes no', page: 'shifts', on: 'checkins', pic: 'checkin-today' },
     { id: 'location', icon: 'pin', title: 'Why it asks for your location', text: 'To tell you’re at the lab when a shift starts, while the app is open. It keeps how far away you were, never where you are.', words: 'gps privacy track tracking location off', page: 'shifts', pic: [['pin', 'Allow location'], 'At the lab'] },
@@ -134,7 +135,7 @@ const BY_GROUP = {
     { id: 'look', icon: 'sparkle', title: 'Colors, dark mode and winter looks', text: 'Appearance has light and dark, color themes, and the winter looks. Snow and motion turn off there too.', words: 'theme black background christmas hanukkah kwanzaa new year snow animations calm custom', pic: [ME, 'Appearance'] },
     { id: 'tabs', icon: 'order', title: 'Pick your tabs', text: 'On a phone, Edit tabs in your menu. Your first four are the bar at the bottom.', words: 'reorder move bottom bar customize', pic: [ME, 'Edit tabs'] },
     { id: 'password', icon: 'lock', title: 'Change your password', text: `Change password is in your menu. Forgot it? Ask ${OWNER} to reset it.`, words: 'forgot login log in sign in cant', pic: [ME, 'Change password'] },
-    { id: 'switch', icon: 'swap', title: 'Use someone else’s device', text: 'Switch user in your menu signs you out, so the next person can sign in. Do it when you’re done.', words: 'log out sign out logout shared ipad account', pic: [ME, 'Switch user'] },
+    { id: 'switch', icon: 'swap', title: 'Use someone else’s device', text: 'Switch user in your menu signs you out, so the next person can sign in. Do it when you’re done.', words: 'logout shared ipad account', pic: [ME, 'Switch user'] },
     { id: 'roster', icon: 'team', title: 'Who’s on the team', text: 'The Roster has everyone, with a dot for each subteam. Tap a person for their role, tasks and profile, or Subteams to see who’s on each.', words: 'members people org chart contact leader captain', page: 'team', pic: [['team', 'Roster'], 'Tap a person'] },
     { id: 'orders', icon: 'ship', title: 'Orders & bookings', text: 'Things you ordered from the ads around the app, with tracking. The ads are just for fun.', words: 'ads ad advertisement remove hide', on: 'ads', pic: [ME, 'Orders & bookings'] },
   ],
@@ -167,12 +168,13 @@ const list = (x) => (Array.isArray(x) ? x : x ? [x] : []);
 
 // The ones this person can use. pages: the pages they can open ('tasks' for
 // the board too); isOn: controls.js switches; manager: on team management.
-export const topicsFor = ({ pages, isOn, manager = false, loansOn = true, labLogOn = true }) =>
+export const topicsFor = ({ pages, isOn, manager = false, loansOn = true, labLogOn = true, tour = true }) =>
   TOPICS.filter(
     (t) =>
       (t.group !== 'manage' || manager) &&
       (!t.page || pages.includes(t.page)) &&
       (t.page !== 'lablog' || labLogOn) &&
       (!t.loans || loansOn) &&
+      (!t.tour || tour) &&
       list(t.on).every((id) => isOn(id)),
   );

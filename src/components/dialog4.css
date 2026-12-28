@@ -11,8 +11,6 @@
 .d4-more .icon { color: var(--muted); }
 .d4-delete { align-self: center; min-height: 44px; }
 .d4-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 8px; margin: auto -20px 0; padding: 12px 20px 20px; background: var(--surface); }
-/* Typing on a phone: right down to the keyboard, over the pop-up's own bottom padding (the form showed through a strip under it). */
-@media (max-width: 760px) { html.kb-open .d4-foot { bottom: -12px; padding-bottom: 12px; } }
 .d4-go { width: 100%; justify-content: center; min-height: 48px; font-size: 16px; }
 /* (Said three times to win over the themes' own button colors, light and dark.) */
 :root:root:root .btn.primary.d4-go:disabled { opacity: 1; background: var(--surface-2); border-color: transparent; color: var(--muted); box-shadow: none; }

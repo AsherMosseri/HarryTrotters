@@ -81,6 +81,9 @@ export function installStatusBand() {
   ink.setAttribute('aria-hidden', 'true');
   document.body.append(probe, ink);
   let timer = 0;
+  // While a pop-up dims the top, topDim.js has it. Taking the dim off changes
+  // <html>'s style, which brings us back here.
+  const setTop = (c) => root.hasAttribute('data-top-dim') || meta?.setAttribute('content', `rgb(${c.join(', ')})`);
   const settle = () => {
     const live = getComputedStyle(probe).backgroundColor;
     // Plain rgb() where it can be (a color-mix reads as 'color(srgb …)'),
@@ -94,7 +97,7 @@ export function installStatusBand() {
     if (!pinned) {
       // A first visit: the strip and the browser's top come along with the theme.
       if (solid && band && !homeScreen) band.style.backgroundColor = `rgb(${solid.join(', ')})`;
-      if (solid && !homeScreen) meta?.setAttribute('content', `rgb(${solid.join(', ')})`);
+      if (solid && !homeScreen) setTop(solid);
       return;
     }
     const p = rgb(pinned);
@@ -107,7 +110,7 @@ export function installStatusBand() {
     // The browser's top: the header's color (the pinned one, or the new one
     // once the pinned one stopped reading).
     const head = readable ? p : solid;
-    if (head) meta?.setAttribute('content', `rgb(${head.join(', ')})`);
+    if (head) setTop(head);
   };
   const save = () => {
     clearTimeout(timer);

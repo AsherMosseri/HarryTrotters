@@ -309,15 +309,13 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 :root .app.arcade-mode .bottom-nav button { color: #bdb6e3; }
 :root .app.arcade-mode .bottom-nav button.on { color: #f5f3ff; }
 .app.arcade-mode .app-scroll { overflow: hidden; overflow: clip; }
-html.kb-open:has(.app.arcade-mode) { --behind: #120f24; }
+html.kb-open:has(.app.arcade-mode) { --kb-behind: #120f24; } /* styles.css, "on-screen keyboard" */
 .app.arcade-mode { height: 100vh; height: var(--vvh, 100dvh); min-height: 0; }
 
 /* Phones: start and share sheets rise from the bottom and fit what's in them. */
 @media (max-width: 760px) {
   /* (over the phone's full-screen pop-up rules in styles.css and shell.css, which load after this file) */
   html:root:root .panel-backdrop.center.arc-backdrop:not(:has(> .dialog.profile-card)) { align-items: flex-end; padding: var(--band-h, 11px) 0 0; background: rgb(5 3 15 / 62%); }
-  /* Behind the keyboard: the sheet's own dark. */
-  html.kb-open:root .panel-backdrop.center.arc-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 var(--vvh) 0 0 #1c1736, 0 calc(var(--vvh) * 2) 0 0 #1c1736, 0 0 0 100vmax rgb(5 3 15 / 62%); }
   .arc-sheet {
     width: 100%; max-height: calc(var(--vvh, 100dvh) - var(--band-h, 11px) - 24px); border-radius: 20px 20px 0 0; border-bottom: 0;
   }

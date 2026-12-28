@@ -3253,8 +3253,10 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 html.kb-open #root { position: fixed; left: 0; right: 0; top: var(--vvt); height: var(--vvh); }
 /* iOS shows what's behind the keyboard's rounded, see-through top, and past the page's end when
    it made the page shorter: the page's own color, not a white block. */
-html.kb-open { --behind: var(--page-end, var(--surface)); background: var(--behind); }
-html.kb-open #root { box-shadow: 0 0 0 100vmax var(--behind); }
+html.kb-open { background: var(--kb-behind, var(--page-end, var(--surface))); }
+html.kb-open #root { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
+/* (--kb-behind is for the page or the pop-up that sets it: a pop-up doesn't take over its page's.) */
+.panel-backdrop { --kb-behind: initial; }
 html.kb-open .panel-backdrop,
 html.kb-open .checkin-gate,
 html.kb-open .sc-table,
@@ -3266,13 +3268,19 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
 /* Phone: full-screen pop-ups reach right down to the keyboard, with no strip of page
    between them. The top keeps its status-bar room. */
 @media (max-width: 760px) {
-  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; box-shadow: 0 0 0 100vmax var(--page-end, var(--surface)); }
-  /* A sheet at the bottom, and a panel, run on down behind it in their own color. */
-  html.kb-open .panel-backdrop:not(.center) { box-shadow: 0 var(--vvh) 0 0 var(--surface), 0 calc(var(--vvh) * 2) 0 0 var(--surface), 0 0 0 100vmax rgb(10 12 20 / 40%); }
-  /* (Its own shadow, only above it.) */
+  /* What a pop-up shows behind the keyboard: its page's color, unless it sets --kb-behind.
+     A sheet over a page that's still showing sets it: its own color, or the dim that's already there. */
+  html .panel-backdrop:not(.center) { --kb-behind: var(--surface); }
+  html .panel-backdrop.center.arc-backdrop { --kb-behind: var(--arc-surface, #1c1736); }
+  html .panel-backdrop.center:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.delete-msgs, .ll-quick, .ll-payoff))) { --kb-behind: rgb(10 12 20 / 40%); }
+  html.kb-open .panel-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; }
+  /* (A sheet's own shadow, only above it: not on the strip behind the keyboard.) */
   html.kb-open .panel-backdrop:not(.center) > .sheet { box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 30%); }
   /* …and their own color goes on behind it: the dim showed as a gray block around the keyboard's corners and while it slid. */
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { max-height: none; height: 100%; padding-bottom: 12px; }
+  /* These have their own pinned button row, flush on the keyboard: no form showing under it. */
+  html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.d4 { padding-bottom: 0; }
 }
 html.kb-open .bottom-nav,
 html.kb-open .fab,
