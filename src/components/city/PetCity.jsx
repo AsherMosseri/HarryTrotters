@@ -630,7 +630,8 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onFull, o
       )}
       <CityScene ev={ev} mode={mode} onPick={onPick} onDoor={onDoor} doorName={doorName} paused={paused || !!games || shop || door} />
       <div className="city-bar">
-        <CityButtons open={open} arcade={!!nav?.arcade} chat={!!nav?.chat} />
+        {/* With no pet the town stays at the start, and the green house is out of sight on a phone. */}
+        <CityButtons open={open} adopt={mode === 'full' && !mine.length && !!nav?.adopt} arcade={!!nav?.arcade} chat={!!nav?.chat} />
         {onFull && (
           <button className="btn small" onClick={onFull}>
             <Icon name="expand" size={16} /> Full screen
@@ -740,9 +741,14 @@ function ChessDoor({ onClose, onGo }) {
 
 // One button for each place, by the name on its door. The pet games have their
 // own (they were behind "Arcade" until it opened the Arcade).
-function CityButtons({ open, arcade, chat }) {
+function CityButtons({ open, adopt, arcade, chat }) {
   return (
     <span className="city-btns">
+      {adopt && (
+        <button className="btn small primary" onClick={() => open('home')}>
+          <Icon name="plus" size={16} /> Adopt a pet
+        </button>
+      )}
       {[arcade && ['arcade', 'arcade'], ['games', arcade ? 'paw' : 'game'], ['food', 'food'], chat && ['chat', 'hash']].filter(Boolean).map(([id, icon]) => (
         <button key={id} className="btn small" onClick={() => open(id)}>
           <Icon name={icon} size={16} /> {OPENS[id]}

@@ -142,6 +142,18 @@ for (const snow of [false, true]) {
     if (Math.hypot(p.x - to.x, p.y - to.y) > 3) lost++;
   }
   ok(lost === 0, `every open spot can be reached${snow ? ' in the snow' : ''} (${lost} can't)`);
+  // And from anywhere a pet can be, one tap on a door gets it there.
+  let far = 0;
+  let k = 0;
+  for (let x = 12; x < WORLD.w; x += 24)
+    for (let y = 12; y < WORLD.h; y += 12) {
+      if (blocked(x, y)) continue;
+      const d = DOORS[k++ % DOORS.length];
+      let p = { x, y, path: findPath({ x, y }, d.stand) };
+      for (let n = 0; n < 1500 && p.path.length; n++) p = followPath(p, p.path, 230, 1 / 60);
+      if (doorAt(p.x, p.y)?.id !== d.id) far++;
+    }
+  ok(k > 1000 && far === 0, `every door can be reached from every spot${snow ? ' in the snow' : ''} (${far} of ${k} can't)`);
   // From inside anything solid, the first step gets you out (never stuck).
   let stuck = 0;
   for (const c of [...LAMPS, ...TREES, FOUNTAIN, SNOWMAN, ...[...BENCHES, ...BEDS, ...BUILDINGS].map((q) => ({ x: q.x + q.w / 2, y: q.y + q.h / 2 }))]) {

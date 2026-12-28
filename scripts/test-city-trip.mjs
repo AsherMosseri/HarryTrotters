@@ -145,12 +145,13 @@ function fakeLoader() {
 {
   const l = fakeLoader();
   let online = true;
-  const pics = createPics(l.make, () => online);
+  let clock = 0;
+  const pics = createPics(l.make, () => online, () => clock);
   pics.watch('b.png', () => {});
   l.made[0].done(false);
   pics.watch('b.png', () => {});
   pics.retry();
-  eq([pics.state('b.png'), l.made.length], ['bad', 1], 'a picture that fails keeps the plain pet for good');
+  eq([pics.state('b.png'), l.made.length], ['bad', 1], 'a picture that fails keeps the plain pet, and isn’t asked for over and over');
   // Asked for with no connection: that says nothing about the picture.
   online = false;
   const told = [];
@@ -162,6 +163,13 @@ function fakeLoader() {
   eq([l.made.length, pics.state('b.png')], [3, 'bad'], 'back online: only that one is asked for again');
   l.made[2].done(true);
   eq([pics.state('c.png'), told.at(-1)], ['ready', 'ready'], 'and the photo comes in');
+  // A pet with the failed one shows up again a while later: one more try.
+  clock = 61000;
+  pics.watch('b.png', () => {});
+  eq([pics.state('b.png'), l.made.length], ['wait', 4], 'over a minute later, a pet with it opens again: one more try');
+  pics.watch('b.png', () => {});
+  l.made[3].done(true);
+  eq([pics.state('b.png'), l.made.length], ['ready', 4], 'and it comes in, asked for once');
 }
 eq(createPics(() => ({})).state(''), 'bad', 'no picture at all: the plain pet');
 

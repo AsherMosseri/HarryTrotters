@@ -73,7 +73,9 @@ export const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 // of it would look like it stands on the water: its shape is stretched by a
 // pet's size, and the whole pet stays off it.
 const SOLID = [
-  ...BUILDINGS.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h, round: 0 })),
+  // (The strip between a house and the edge of the map is too narrow to turn
+  // around in, so the house goes on past the edge.)
+  ...BUILDINGS.map((b) => ({ x: b.x, y: b.y, w: WORLD.w - b.x - b.w < 4 * PET_R ? WORLD.w + 300 - b.x : b.w, h: b.h, round: 0 })),
   ...BENCHES.map((b) => ({ ...b, round: 0 })),
   // (Round ends, and a pet's toes may touch the edge.)
   ...BEDS.map((b) => ({ x: b.x + 11, y: b.y + 11, w: b.w - 22, h: 0, round: 6 })),
@@ -207,9 +209,13 @@ export function lineClear(a, b, r = PET_R) {
   return !solids.some((q) => lineToBox(a, b, q) < (r + q.round - 0.01) ** 2);
 }
 
+// Where your pet starts: on the plaza side of the main street.
+export const START = { x: 560, y: 610 };
+
 // ---------- finding the way ----------
 export const COLS = Math.ceil(WORLD.w / CELL);
 export const ROWS = Math.ceil(WORLD.h / CELL);
+const cellOf = (x, y) => clamp(Math.floor(y / CELL), 0, ROWS - 1) * COLS + clamp(Math.floor(x / CELL), 0, COLS - 1);
 const cellCenter = (i) => ({ x: (i % COLS) * CELL + CELL / 2, y: Math.floor(i / COLS) * CELL + CELL / 2 });
 // Which grid cells a pet can stand in (worked out once, and again when the
 // snowman comes or goes).
@@ -219,7 +225,21 @@ const openGrid = () => {
     const c = cellCenter(i);
     g[i] = blocked(c.x, c.y, PET_R) ? 0 : 1;
   }
-  return g;
+  // Only the cells you can walk to from the start: one shut in between a wall
+  // and a lamp is no use as the first step of the way out.
+  const on = new Uint8Array(g.length);
+  const todo = [cellOf(START.x, START.y)];
+  on[todo[0]] = 1;
+  while (todo.length) {
+    const i = todo.pop();
+    const cx = i % COLS;
+    for (const j of [cx > 0 ? i - 1 : -1, cx < COLS - 1 ? i + 1 : -1, i - COLS, i + COLS]) {
+      if (!g[j] || on[j]) continue;
+      on[j] = 1;
+      todo.push(j);
+    }
+  }
+  return on;
 };
 export let OPEN = openGrid();
 export let OPEN_CELLS = [...OPEN.keys()].filter((i) => OPEN[i]);
@@ -234,7 +254,6 @@ export function setSnow(on) {
   OPEN_CELLS = [...OPEN.keys()].filter((i) => OPEN[i]);
   clearCells.clear();
 }
-const cellOf = (x, y) => clamp(Math.floor(y / CELL), 0, ROWS - 1) * COLS + clamp(Math.floor(x / CELL), 0, COLS - 1);
 
 // The open cell nearest to (x, y).
 export function nearestOpen(x, y) {
@@ -601,8 +620,6 @@ export function wanderStep(w, dt, { speed = WANDER_SPEED, range = 320 } = {}) {
   return w;
 }
 
-// Where your pet starts: on the plaza side of the main street.
-export const START = { x: 560, y: 610 };
 // The strip the small Today card shows (the main street with the arcade and
 // the food shop above it).
 export const TODAY_AREA = { x: 40, y: 430, w: 1360, h: 200 };

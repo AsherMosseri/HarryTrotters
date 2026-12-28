@@ -5,7 +5,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 // so every opening of Pet City fetched them all again and the pets were only
 // a shadow and a name meanwhile. Here a picture is loaded once and kept, and
 // a pet shows as its plain drawn self until it's ready. One that fails keeps
-// the drawn pet for good (or, with no connection, until there's one again).
+// the drawn pet, and is asked for again when the connection is back or when a
+// pet with it shows up again a while later (one bad moment isn't for good).
 const load = (url, done) => {
   const img = new Image();
   img.decoding = 'async';
@@ -20,8 +21,9 @@ const load = (url, done) => {
   return img; // kept: the browser reuses it for every <img> with this address
 };
 
-export function createPics(make = load, online = () => typeof navigator === 'undefined' || navigator.onLine !== false) {
-  const pics = new Map(); // address -> { state, img, subs, away }
+const AGAIN = 60000;
+export function createPics(make = load, online = () => typeof navigator === 'undefined' || navigator.onLine !== false, now = Date.now) {
+  const pics = new Map(); // address -> { state, img, subs, away, failed }
   const ask = (url, p) => {
     p.state = 'wait';
     p.away = false;
@@ -30,6 +32,7 @@ export function createPics(make = load, online = () => typeof navigator === 'und
       if (!ok) {
         p.img = null;
         p.away = !online();
+        p.failed = now();
       }
       p.subs.forEach((fn) => fn());
     });
@@ -47,9 +50,10 @@ export function createPics(make = load, online = () => typeof navigator === 'und
     state: (url) => (url ? get(url).state : 'bad'),
     watch(url, fn) {
       if (!url) return () => {};
-      const { subs } = get(url);
-      subs.add(fn);
-      return () => subs.delete(fn);
+      const p = get(url);
+      p.subs.add(fn);
+      if (p.state === 'bad' && now() - p.failed > AGAIN) ask(url, p);
+      return () => p.subs.delete(fn);
     },
     // Back online: ask again for the ones that failed without a connection.
     retry: () => pics.forEach((p, url) => p.state === 'bad' && p.away && ask(url, p)),

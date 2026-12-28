@@ -148,7 +148,7 @@
 }
 .app.arcade-mode .city-back { background: #120f24; border-bottom-color: #3b3372; color: #f5f3ff; }
 .city-back:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-:not(.phone-top) + .city-back, .city-back:first-child { padding-top: var(--sat, 0px); }
+:not(.phone-top) + .city-back, .city-back:first-child { padding-top: var(--sat, 0px); min-height: calc(44px + var(--sat, 0px)); }
 :not(.phone-top) + .city-back + .app-scroll, .city-back:first-child + .app-scroll { --sat: 0px; }
 
 /* The whole screen. */
