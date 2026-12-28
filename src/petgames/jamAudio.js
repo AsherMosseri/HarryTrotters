@@ -8,6 +8,7 @@
 // at the speed played (practice at 0.5x is twice as long). startEndless(track)
 // plays Infinite's endless song (shared/petjamInf.js), a part at a time.
 
+import { soundSession } from './soundSession.js';
 import { COUNT_IN_BEATS, STEPS_PER_BEAT, bandOf, degreeToMidi, layoutOf } from '../../functions/shared/petjam.js';
 
 const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
@@ -36,15 +37,10 @@ export class JamAudio {
     this.frozen = null;
     this.timer = 0;
     this.newBus();
-    // iPhones: play through the ring/silent switch, like a game should.
-    try {
-      if (navigator.audioSession) {
-        this.hadSession = navigator.audioSession.type;
-        navigator.audioSession.type = 'playback';
-      }
-    } catch {
-      /* not there */
-    }
+    // iPhones: play through the ring/silent switch, like a game should, and
+    // stop with the screen off or in another app.
+    this.asleep = false;
+    this.leave = soundSession.add(this);
   }
 
   newBus(style = null) {
@@ -102,7 +98,7 @@ export class JamAudio {
   // Never while paused on purpose: a tap or Resume during the countdown
   // would start the song early (resume() starts it when the countdown ends).
   unlock() {
-    if (this.held) return Promise.resolve();
+    if (this.held || this.asleep) return Promise.resolve();
     if (this.ctx.state !== 'running') return this.ctx.resume().catch(() => {});
     return Promise.resolve();
   }
@@ -243,6 +239,19 @@ export class JamAudio {
     return c.currentTime - (c.outputLatency || 0) - (c.baseLatency || 0);
   }
 
+  // The app went away (another app, the lock button), and came back. A song a
+  // game paused stays paused until its Resume.
+  sleep() {
+    this.asleep = true;
+    this.frozen = this.songTime();
+    this.ctx.suspend().catch(() => {});
+  }
+  wake() {
+    this.asleep = false;
+    this.k = null;
+    if (!this.held) this.ctx.resume().catch(() => {});
+  }
+
   pause() {
     this.frozen = this.songTime();
     this.held = true;
@@ -260,7 +269,7 @@ export class JamAudio {
     // (stopped while paused: the next song starts straight away)
     if (this.held) {
       this.held = false;
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state === 'suspended' && !this.asleep) this.ctx.resume().catch(() => {});
     }
     this.events = null;
     this.track = null;
@@ -283,11 +292,7 @@ export class JamAudio {
 
   close() {
     this.stopMusic();
-    try {
-      if (navigator.audioSession && this.hadSession) navigator.audioSession.type = this.hadSession;
-    } catch {
-      /* not there */
-    }
+    this.leave();
     setTimeout(() => this.ctx.close().catch(() => {}), 150);
   }
 

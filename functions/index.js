@@ -648,6 +648,7 @@ export const onLabLog = onDocumentWritten('labLogs/{id}', async (event) => {
   });
 });
 
+// Every 15 minutes: ends shifts left running past midnight and asks about long ones.
 export const shiftChecks = onSchedule({ schedule: 'every 15 minutes', timeZone: TIME_ZONE }, async () => {
   const now = Date.now();
   const rename = await renamer();

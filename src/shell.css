@@ -5632,6 +5632,8 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .app-scroll:has(> .coin-slot) .page-head,
 .app-scroll:has(> .coin-slot) .chat-head,
 .app-scroll:has(> .coin-slot) .content.chat.with-side > .chat-side .chat-side-head { padding-right: var(--coin-room, 112px); }
+/* Match day’s band has its own padding, and "Usual Today" at the right. */
+.app-scroll:has(> .coin-slot) .pm-top-row { padding-right: calc(var(--coin-room, 112px) - 36px); }
 .app-scroll:has(> .coin-slot) .ms-header,
 .app-scroll:has(> .coin-slot) .mk-head { padding-right: calc(var(--coin-room, 112px) - 28px); }
 /* The embedded parts chat puts its header under the pill instead (above). */

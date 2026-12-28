@@ -190,6 +190,8 @@ export const CHANGELOG = [
       'A link to a lab log or an Arcade game works even when it’s what opens the app.',
       'Pop-ups keep their title in place when you pull down, and nothing gray shows behind the keyboard.',
       'Adding someone on the Roster no longer crashes the page.',
+      'On a competition day, the coins no longer cover the Usual Today button on an iPad.',
+      'Pet Jam stops when you lock your phone or iPad, and its player no longer stays on the lock screen.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],

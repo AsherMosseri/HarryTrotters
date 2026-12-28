@@ -1,0 +1,84 @@
+// The one sound setting Pet Jam's players share (src/petgames/soundSession.js).
+// A teammate's iPad had the app's music player stuck on its lock screen.
+// Run: node scripts/test-sound-session.mjs
+import { createSoundSession } from '../src/petgames/soundSession.js';
+
+let pass = 0;
+let fail = 0;
+const eq = (got, want, msg) => {
+  if (got === want) pass++;
+  else {
+    fail++;
+    console.log(`FAIL ${msg}: got ${got}, want ${want}`);
+  }
+};
+const target = () => {
+  const ls = new Set();
+  return { hidden: false, ls, addEventListener: (t, f) => ls.add(`${t}`) && (ls[t] = f), removeEventListener: (t) => ls.delete(t), fire(t) { if (ls.has(t)) ls[t](); } };
+};
+const sound = () => ({ asleep: 0, awake: 0, sleep() { this.asleep++; }, wake() { this.awake++; } });
+const setup = (type = 'auto') => {
+  const nav = { type };
+  const doc = target();
+  const win = target();
+  return { nav, doc, win, S: createSoundSession({ session: () => nav, doc, win }) };
+};
+
+{
+  const { nav, S } = setup();
+  const leave = S.add(sound());
+  eq(nav.type, 'playback', 'open: plays through the silent switch');
+  leave();
+  eq(nav.type, 'auto', 'closed: back to normal');
+}
+{
+  // The bug: the beat check is still open when the game's own sound opens.
+  const { nav, S } = setup();
+  const a = S.add(sound());
+  const b = S.add(sound());
+  a();
+  eq(nav.type, 'playback', 'the game still open: still playing');
+  b();
+  eq(nav.type, 'auto', 'overlapping sounds closed: back to normal, not stuck as a music player');
+  b();
+  a();
+  eq(nav.type, 'auto', 'closing twice changes nothing');
+  const c = S.add(sound());
+  eq(nav.type, 'playback', 'and it opens again');
+  c();
+  eq(nav.type, 'auto', 'and closes again');
+}
+{
+  const { nav, doc, win, S } = setup('ambient');
+  const x = sound();
+  const y = sound();
+  const lx = S.add(x);
+  const ly = S.add(y);
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  win.fire('pagehide');
+  eq(`${x.asleep}${y.asleep}`, '11', 'locked: every sound stops, once');
+  eq(nav.type, 'ambient', 'locked: not a music player');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  win.fire('pageshow');
+  eq(`${x.awake}${y.awake}`, '11', 'back: every sound wakes, once');
+  eq(nav.type, 'playback', 'back: through the silent switch again');
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  lx();
+  ly();
+  eq(nav.type, 'ambient', 'closed while locked: back to what it was');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  eq(nav.type, 'ambient', 'nothing open: coming back changes nothing');
+  eq(doc.ls.size + win.ls.size, 0, 'nothing left listening');
+}
+{
+  const S = createSoundSession({ session: () => null });
+  const leave = S.add(sound());
+  leave();
+  eq(S.size, 0, 'no such setting on this device: fine');
+}
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
