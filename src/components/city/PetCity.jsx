@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  BUILDINGS,
   DOORS,
   KEY_NAMES,
+  OPENS,
   PET_R,
   START,
   TODAY_AREA,
@@ -11,14 +11,19 @@ import {
   WORLD,
   cameraFor,
   doorAt,
+  doorOpens,
+  doorStep,
+  doorUnder,
   easeCamera,
   findPath,
   followPath,
   keyDir,
   newWanderer,
+  setSnow,
   spin,
   stepMove,
   tapTarget,
+  townFor,
   wanderStep,
   zoomFor,
 } from '../../city.js';
@@ -33,7 +38,7 @@ import { useParty } from '../PetPark.jsx';
 import { PetGamesHost } from '../petgames/PetGamesCard.jsx';
 import { Icon } from '../shell/icons.jsx';
 import './city.css';
-import CityArt from './CityArt.jsx';
+import CityArt, { CityLamps } from './CityArt.jsx';
 import Snowfall from '../winter/Snowfall.jsx';
 import { useWinter } from '../../winter.js';
 import FoodShop from './FoodShop.jsx';
@@ -42,10 +47,12 @@ import { setDraft } from '../../drafts.js';
 import { ChessPiece } from '../chat/Chess.jsx';
 import { BOARD_LIST, openGames } from '../chat/GamesPicker.jsx';
 import { useV4 } from '../../controls.js';
+import { CityNavContext } from '../../cityNav.js';
 
 // Pet City (3.10): the park's field became a little town you walk around as
-// your lead pet. The arcade opens the pet games, the food shop the same pet
-// items as Market, Pets; everyone else's pets stroll around on their own
+// your lead pet. The Arcade opens the Arcade (without 4.0, the pet games), the
+// food shop the same pet items as Market, Pets, the Lab opens Shifts and the
+// green house your own pet; everyone else's pets stroll around on their own
 // (on your device: nobody's walking is sent anywhere). The map, bumping,
 // way-finding and camera are in src/city.js.
 //
@@ -89,7 +96,7 @@ function useFatMap() {
 // mode: 'card' (Today: still, zoomed out), 'inline' (Market, Pets) or 'full'
 // (the whole screen). onDoor(door) when your pet walks in a door (or you tap
 // one you're standing at). paused: something is open over the city.
-export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, paused = false, moving = 12, initial = 24 }) {
+export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, doorName = (d) => d.name, paused = false, moving = 12, initial = 24 }) {
   const market = useMarket();
   const all = usePetList(market);
   const fatMap = useFatMap();
@@ -111,10 +118,22 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
   }, [all, lead, cap]);
   const size = card ? CARD_PET : PET_SIZE;
 
-  // The live state, kept out of React so the loop never re-renders.
+  // Snow in town (4.0 winter): for whoever has a seasonal look on, on their
+  // own screen only. Falling snow on Medium and Full while things may move
+  // (Full already snows over every screen). The snowman is only there then.
+  const winter = useWinter();
+  const snowy = winter.on;
+  const falling = snowy && winter.deco.snowHeader && !winter.deco.snowAll;
+  setSnow(snowy);
+
+  // The live state, kept out of React so the loop never re-renders. Where
+  // everyone stands is the town's (city.js townFor), so full screen, closing
+  // it and coming back from a door's page find your pet where you left it.
   const sim = useRef(null);
-  if (!sim.current)
-    sim.current = { me: { x: START.x, y: START.y, path: [], dir: 1, moving: false }, pets: new Map(), cam: null, keys: new Set(), atDoor: null, z: 1, vw: 0, vh: 0, els: new Map(), run: false, last: 0, wake: null };
+  if (!sim.current) {
+    const { me: at, pets } = card ? { me: { ...START, path: [], dir: 1, moving: false }, pets: new Map() } : townFor(me);
+    sim.current = { me: at, pets, cam: null, keys: new Set(), z: 1, vw: 0, vh: 0, els: new Map(), run: false, last: 0, wake: null };
+  }
   const s = sim.current;
   const playerKey = player?.key || null;
   // Each pet's element, for the loop to move (stable, so the pets' drawings
@@ -125,7 +144,7 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
 
   // Each shown pet that isn't yours walks (the first `moving` of them).
   const walkers = useMemo(() => new Set(shown.filter((e) => e.key !== playerKey).slice(0, moving).map((e) => e.key)), [shown, playerKey, moving]);
-  for (const e of shown) if (e.key !== playerKey && !s.pets.has(e.key)) s.pets.set(e.key, newWanderer(e.key, card ? TODAY_AREA : null));
+  for (const e of shown) if (e.key !== playerKey && !s.pets.has(e.key)) s.pets.set(e.key, card ? newWanderer(e.key, TODAY_AREA, CARD_PET / PET_SIZE) : newWanderer(e.key));
 
   // Fat levels of your pets (0 for everyone else's: theirs look as usual).
   const fatOf = (e) => (e.owner === me ? fatLevelOf(e.pet.adoptedAt, fatMap) : 0);
@@ -224,14 +243,11 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
           me.moving = me.path.length > 0;
         } else me.moving = false;
         // Walked into a door: in you go (once, until you step away).
-        const d = doorAt(me.x, me.y);
-        if (d && s.atDoor !== d.id) {
-          s.atDoor = d.id;
-          me.path = [];
-          me.moving = false;
+        const d = doorStep(me);
+        if (d) {
           s.keys.clear();
           onDoorRef.current?.(d);
-        } else if (!d) s.atDoor = null;
+        }
       }
       let busy = !!(playerKey && (me.moving || s.keys.size));
       if (s.motion)
@@ -310,23 +326,43 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
     s.me.path = findPath(s.me, pt);
     wake();
   };
+  // Through a door: straight in when your pet is at it (or you have no pet to
+  // walk there), else your pet walks over and in.
+  const enter = (d) => {
+    if (playerKey && doorAt(s.me.x, s.me.y)?.id !== d.id) {
+      s.me.door = null;
+      goTo(d.stand);
+      return;
+    }
+    s.me.path = [];
+    s.me.door = d.id;
+    onDoorRef.current?.(d);
+  };
+  // A tap on a pet: its card. Your own pet in front of a door doesn't take the
+  // tap from the door behind it (a teammate's pet always opens its card).
+  const pickRef = useRef(null);
+  pickRef.current = (entry, ev) => {
+    const p = entry.key === playerKey && ev?.detail > 0 ? toWorld(ev.clientX, ev.clientY) : null;
+    const d = p && doorUnder(p.x, p.y);
+    if (d) enter(d);
+    else onPick?.(entry);
+  };
+  const pickPet = useCallback((entry, ev) => pickRef.current(entry, ev), []);
   const hold = useRef(null);
   const onPointerDown = (e) => {
-    if (card || !playerKey || e.button > 0) return;
+    pressed.current = null;
+    if (card || e.button > 0) return;
     if (e.target.closest('button, a, input')) return;
+    const at = toWorld(e.clientX, e.clientY);
+    const under = tapTarget(at.x, at.y).door;
+    if (under && (!playerKey || doorAt(s.me.x, s.me.y)?.id === under.id)) pressed.current = { door: under.id };
+    if (!playerKey) return;
     // Pressing on the city: keep the page from selecting or scrolling.
     if (mode === 'full') e.preventDefault();
-    const p = toWorld(e.clientX, e.clientY);
-    const hit = tapTarget(p.x, p.y);
+    const hit = tapTarget(at.x, at.y);
     if (hit.door) {
-      // Standing at it already: straight in. Else walk there (and in).
-      if (doorAt(s.me.x, s.me.y)?.id === hit.door.id) {
-        s.me.path = [];
-        onDoorRef.current?.(hit.door);
-        return;
-      }
-      s.atDoor = null;
-      goTo(hit.door.stand);
+      // Walk there and in; standing at it already, the tap goes in (onClick).
+      if (doorAt(s.me.x, s.me.y)?.id !== hit.door.id) enter(hit.door);
       return;
     }
     if (hit.building) {
@@ -342,7 +378,27 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
       /* not capturable */
     }
   };
+  // A tap on a building whose door you're standing at, or with no pet to walk
+  // there: straight in. (On the click, so scrolling the page over the town
+  // never opens a door.)
+  const pressed = useRef(null);
+  const onClick = (e) => {
+    if (card) {
+      if (onOpen && !e.target.closest('button')) onOpen();
+      return;
+    }
+    if (e.target.closest('button, a, input') || !pressed.current) return;
+    const p = toWorld(e.clientX, e.clientY);
+    const d = tapTarget(p.x, p.y).door;
+    if (d && d.id === pressed.current.door) enter(d);
+  };
   const onPointerMove = (e) => {
+    // A mouse over something that opens gets the hand; the rest of the town
+    // is only somewhere to walk.
+    if (e.pointerType === 'mouse' && !card) {
+      const p = toWorld(e.clientX, e.clientY);
+      e.currentTarget.style.cursor = tapTarget(p.x, p.y).door ? 'pointer' : '';
+    }
     const h = hold.current;
     if (!h || h.id !== e.pointerId) return;
     // Holding and dragging: follow the finger (a new way every so often).
@@ -387,13 +443,6 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
     };
   }, [mode, onKey, s]);
 
-  // Snow in town (4.0 winter): for whoever has a seasonal look on, on their
-  // own screen only. Falling snow on Medium and Full while things may move
-  // (Full already snows over every screen).
-  const winter = useWinter();
-  const snowy = winter.on;
-  const falling = snowy && winter.deco.snowHeader && !winter.deco.snowAll;
-
   const top = ev ? Math.max(-1, ...Object.keys(ev.reached || {}).map(Number)) : -1;
   const last = ev?.tiers?.[top] || null;
   const myFat = player ? fatOf(player) : 0;
@@ -414,10 +463,11 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
         onKeyDown={mode === 'full' ? undefined : (e) => onKey(e, true)}
         onKeyUp={mode === 'full' ? undefined : (e) => onKey(e, false)}
         onBlur={mode === 'full' ? undefined : () => s.keys.clear()}
-        onClick={card && onOpen ? (e) => !e.target.closest('button') && onOpen() : undefined}
+        onClick={onClick}
       >
         <div ref={world} className="city-world" style={{ width: WORLD.w, height: WORLD.h }}>
           <CityArt />
+          <CityLamps />
           {shown.map((e, i) => {
             const mine = e.key === playerKey;
             const fat = fatOf(e);
@@ -436,7 +486,7 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
                 big={fs * size * s.z > Math.min(box.w || 1, box.h || 1) * 0.6}
                 photo={photoPetOf(market, e.owner, e.pet, e.lead)}
                 sticker={card ? null : (e.lead ? market.photos?.of(e.owner) : market.photos?.ofPet?.(e.owner, e.pet, false)) || null}
-                onPick={onPick}
+                onPick={pickPet}
                 reg={reg}
               />
             );
@@ -449,13 +499,8 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
                 type="button"
                 className="city-door"
                 style={{ left: d.zone.x, top: d.zone.y - 70, width: d.zone.w, height: 78 }}
-                aria-label={`Go in: ${d.name}`}
-                onClick={() => {
-                  if (playerKey && doorAt(s.me.x, s.me.y)?.id !== d.id) {
-                    s.atDoor = null;
-                    goTo(d.stand);
-                  } else onDoorRef.current?.(d);
-                }}
+                aria-label={`Go in: ${doorName(d)}`}
+                onClick={() => enter(d)}
               />
             ))}
         </div>
@@ -500,7 +545,7 @@ const Sprite = memo(function Sprite({ e, mine, card, size, party, still, fat, fs
       type="button"
       className={`city-pet${mine ? ' me' : ''}${big ? ' huge' : ''}`}
       style={{ '--ps': `${size}px`, '--pd': `${-(spin(key) % 40) / 10}s` }}
-      onClick={() => onPick?.(e)}
+      onClick={(ev) => onPick(e, ev)}
       aria-label={`${e.pet.name}, ${e.owner}’s ${e.pet.species}, level ${e.st.level}${mine ? ' (you)' : ''}`}
     >
       <span className="city-shadow" aria-hidden="true" />
@@ -524,30 +569,48 @@ const Sprite = memo(function Sprite({ e, mine, card, size, party, still, fat, fs
 });
 
 // ---------- the city with its doors ----------
-// The scene plus what its doors open: the pet games (arcade), the food shop,
-// and #arcade chat (when there is a way there). Also the quick buttons, so
-// you can go straight in without walking.
-export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeChat, onFull, onClose, paused = false }) {
+// The scene plus what its doors open: the pet games, the food shop and your own
+// pet's card here in town, and the pages (the Arcade, its chat, Shifts,
+// adopting) through CityNavContext, which brings you back. Also the quick
+// buttons, so you can go straight in without walking.
+export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onFull, onClose, paused = false }) {
   const market = useMarket();
+  const nav = useContext(CityNavContext);
   const four = useV4();
   const mine = market.petsOf(market.me);
   const [games, setGames] = useState(null);
   const [shop, setShop] = useState(false);
   const [door, setDoor] = useState(false);
   const [note, setNote] = useState('');
-  const open = (what) => {
+  // To a page of the app: full screen closes first (it's opened again when you
+  // come back).
+  const leave = (where, game) => {
+    onClose?.();
+    nav.go(where, { full: mode === 'full', game });
+  };
+  const open = (place) => {
+    const what = doorOpens(place, nav || {});
     setNote('');
+    if (what === 'arcade') return leave('arcade');
     if (what === 'chat') {
-      // 3.11: the # door opens on a little landing: #arcade, or a chess game.
-      if (onArcadeChat) setDoor(true);
-      else setNote('#arcade is in Chat.');
+      // 3.11: the chat door opens on a little landing: #arcade, or a game.
+      if (nav?.chat) setDoor(true);
+      else setNote('The Arcade chat is off right now.');
+      return;
+    }
+    if (what === 'lab') {
+      if (nav?.lab) leave('lab');
+      else setNote('Shifts is off right now.');
       return;
     }
     if (what === 'food') return setShop(true);
-    if (!mine.length) return setNote('Adopt a pet in Market, Pets to play the pet games.');
+    if (what === 'home' && mine.length) return onPick?.({ key: `${market.me}:${mine[0].pet.adoptedAt}`, owner: market.me, pet: mine[0].pet, st: mine[0].st, lead: true });
+    if (what === 'home' && nav?.adopt) return leave('adopt');
+    if (!mine.length) return setNote(what === 'home' ? 'Adopt a pet in Market, Pets and this is its house.' : 'Adopt a pet in Market, Pets to play the pet games.');
     setGames({});
   };
   const onDoor = (d) => open(d.open);
+  const doorName = (d) => OPENS[doorOpens(d.open, nav || {})];
   // Opened over the whole screen, or used on the Pets shelf (scrolling past
   // it there doesn't count): a day in Pet City.
   const { visitCity } = market;
@@ -565,9 +628,9 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
           </button>
         </div>
       )}
-      <CityScene ev={ev} mode={mode} onPick={onPick} onDoor={onDoor} paused={paused || !!games || shop || door} />
+      <CityScene ev={ev} mode={mode} onPick={onPick} onDoor={onDoor} doorName={doorName} paused={paused || !!games || shop || door} />
       <div className="city-bar">
-        <CityButtons open={open} chat={!!onArcadeChat} />
+        <CityButtons open={open} arcade={!!nav?.arcade} chat={!!nav?.chat} />
         {onFull && (
           <button className="btn small" onClick={onFull}>
             <Icon name="expand" size={16} /> Full screen
@@ -579,14 +642,14 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
       </div>
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
       {shop && <FoodShop balance={balance} onClose={() => setShop(false)} />}
-      {door && onArcadeChat && (
+      {door && nav?.chat && (
         <ArcadeDoor
           four={four}
           onClose={() => setDoor(false)}
           onGo={(draft, game) => {
             setDoor(false);
             if (draft) setDraft('arcade', draft);
-            onArcadeChat();
+            leave('chat');
             // 3.15: a board game opens the games picker on it, in #arcade.
             if (game) openGames({ game });
           }}
@@ -596,7 +659,7 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onArcadeC
   );
 }
 
-// The Arcade's # door (3.11): straight into #arcade, or (3.15) into it with
+// The Arcade's chat door (3.11): straight into #arcade, or (3.15) into it with
 // the board games picker open on the game you tapped (Trotbot or a teammate).
 // The game starts on the server, like any game command.
 // Without 4.0 (the board games came with it) it's the 3.11 door: chess only.
@@ -606,17 +669,17 @@ function ArcadeDoor({ onClose, onGo, four }) {
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog city-door" role="dialog" aria-label="The #arcade door" onClick={(e) => e.stopPropagation()}>
+        <div className="dialog city-door" role="dialog" aria-label={OPENS.chat} onClick={(e) => e.stopPropagation()}>
           <div className="panel-head">
-            <h2>#arcade</h2>
+            <h2>{OPENS.chat}</h2>
             <span className="spacer" />
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
           </div>
-          <p className="muted small">The chat for games and coins. Go in, or pick a board game.</p>
+          <p className="muted small">#arcade, the chat for games and coins. Go in, or pick a board game.</p>
           <button className="btn primary city-door-go" onClick={() => onGo('')}>
-            <Icon name="hash" size={16} /> Go to #arcade
+            <Icon name="hash" size={16} /> Go to the chat
           </button>
           <div className="city-door-chess">
             <span className="fun-cap">
@@ -641,17 +704,17 @@ function ChessDoor({ onClose, onGo }) {
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog city-door" role="dialog" aria-label="The #arcade door" onClick={(e) => e.stopPropagation()}>
+        <div className="dialog city-door" role="dialog" aria-label={OPENS.chat} onClick={(e) => e.stopPropagation()}>
           <div className="panel-head">
-            <h2>#arcade</h2>
+            <h2>{OPENS.chat}</h2>
             <span className="spacer" />
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
           </div>
-          <p className="muted small">The chat for games and coins. Go in, or set up a chess game: it starts when you send it.</p>
+          <p className="muted small">#arcade, the chat for games and coins. Go in, or set up a chess game: it starts when you send it.</p>
           <button className="btn primary city-door-go" onClick={() => onGo('')}>
-            <Icon name="hash" size={16} /> Go to #arcade
+            <Icon name="hash" size={16} /> Go to the chat
           </button>
           <div className="city-door-chess">
             <span className="fun-cap">
@@ -675,27 +738,22 @@ function ChessDoor({ onClose, onGo }) {
   );
 }
 
-function CityButtons({ open, chat }) {
-  const named = (id) => BUILDINGS.find((b) => b.id === id)?.name;
+// One button for each place, by the name on its door. The pet games have their
+// own (they were behind "Arcade" until it opened the Arcade).
+function CityButtons({ open, arcade, chat }) {
   return (
     <span className="city-btns">
-      <button className="btn small" onClick={() => open('games')}>
-        <Icon name="game" size={16} /> {named('arcade')}
-      </button>
-      <button className="btn small" onClick={() => open('food')}>
-        <Icon name="food" size={16} /> {named('food')}
-      </button>
-      {chat && (
-        <button className="btn small" onClick={() => open('chat')}>
-          <Icon name="hash" size={16} /> arcade
+      {[arcade && ['arcade', 'arcade'], ['games', arcade ? 'paw' : 'game'], ['food', 'food'], chat && ['chat', 'hash']].filter(Boolean).map(([id, icon]) => (
+        <button key={id} className="btn small" onClick={() => open(id)}>
+          <Icon name={icon} size={16} /> {OPENS[id]}
         </button>
-      )}
+      ))}
     </span>
   );
 }
 
 // ---------- the whole screen ----------
-export function CityFull({ ev, actor, balance, onPick, onArcadeChat, onClose }) {
+export function CityFull({ ev, actor, balance, onPick, onClose }) {
   useEscape(onClose);
   // No page scrolling under it.
   useEffect(() => {
@@ -715,13 +773,6 @@ export function CityFull({ ev, actor, balance, onPick, onArcadeChat, onClose }) 
           actor={actor}
           balance={balance}
           onPick={onPick}
-          onArcadeChat={
-            onArcadeChat &&
-            (() => {
-              onClose();
-              onArcadeChat();
-            })
-          }
           onClose={onClose}
         />
       </div>

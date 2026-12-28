@@ -56,7 +56,7 @@ function scoreText(t, n) {
   return m ? `${m}:${(n - m * 60).toFixed(1).padStart(4, '0')}` : `${n.toFixed(1)} s`;
 }
 
-export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoins, roster, onOpenArcade }) {
+export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoins, roster }) {
   const market = useMarket();
   const [savedShelf, setShelf] = useLocalStorage('market-shelf', 'pets');
   // The candy shop came with 4.0 (controls.js useV4): no Candy tab without it.
@@ -108,7 +108,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
           </button>
         ))}
       </div>
-      {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} onArcadeChat={onOpenArcade} />}
+      {shelf === 'pets' && <PetsShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} roster={roster} />}
       {shelf === 'candy' && <CandyShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'perks' && <PerksShelf actor={actor} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {shelf === 'perks' && !four && <YourCandy actor={actor} onToast={onToast} />}

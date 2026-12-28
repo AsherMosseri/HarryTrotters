@@ -96,6 +96,7 @@ import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../
 import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import ArcadePage from './arcade/ArcadePage.jsx';
 import { onArcadeGo } from './arcade/arcadeNav.js';
+import { CityNavContext, cityTrips, tripTo } from '../cityNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
 import WrappedAdmin from './wrapped/WrappedAdmin.jsx';
@@ -670,6 +671,9 @@ function matchesFilters(t, filters, me, view) {
   return true;
 }
 
+// Once the page just asked for is drawn.
+const afterDraw = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+
 const TRASH_DAYS = 30;
 const CHAT_PAGE = 60;
 
@@ -677,7 +681,7 @@ const EMPTY_PINS = [];
 const EMPTY_FILTERS = { q: '', person: '', subteam: '', priority: '', statuses: [], hideDone: false, dueBefore: '' };
 
 // What components deep in the app read: people (profiles, who's online) and the lab log.
-function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petReq, taskKit, children }) {
+function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petReq, taskKit, city, children }) {
   return (
     <ControlsContext.Provider value={controls}>
       <TaskKitContext.Provider value={taskKit}>
@@ -687,7 +691,9 @@ function Contexts({ people, lab, lottery, jackpot, controls, market, daily, petR
           <JackpotContext.Provider value={jackpot}>
             <MarketContext.Provider value={market}>
               <DailyContext.Provider value={daily}>
-                <PetRequestContext.Provider value={petReq}>{children}</PetRequestContext.Provider>
+                <PetRequestContext.Provider value={petReq}>
+                  <CityNavContext.Provider value={city}>{children}</CityNavContext.Provider>
+                </PetRequestContext.Provider>
               </DailyContext.Provider>
             </MarketContext.Provider>
           </JackpotContext.Provider>
@@ -3765,6 +3771,59 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setChatHome(false);
     setChatArrive((a) => ({ focus: !!arrive.focus, jump: arrive.jump || null, n: a.n + 1 }));
   };
+  // Pet City's doors (cityNav.js): to a page, and back from it to the same
+  // spot in town, with the Back button over that page or the phone's own back.
+  const cityWay = useRef(null);
+  if (!cityWay.current) cityWay.current = cityTrips(window.history);
+  const [cityTrip, setCityTrip] = useState(null);
+  const [cityReopen, setCityReopen] = useState(''); // the page whose full-screen city opens again
+  const cityHas = { arcade: arcadeOn, chat: arcadeOn || (!!arcadeConv && sidebarOn.includes('chat')), lab: sidebarOn.includes('shifts'), adopt: sidebarOn.includes('market') };
+  const cityGo = useRef(() => {});
+  cityGo.current = (where, { full = false, game = '' } = {}) => {
+    const to = tripTo(where, cityHas);
+    if (to !== view) {
+      const trip = { view, full, top: scrollRef.current?.scrollTop || 0, to };
+      cityWay.current.leave(trip);
+      setCityTrip(trip);
+    }
+    if (where === 'arcade') openArcade({ tab: 'home' });
+    // The chat itself (the Arcade's Lounge), not the Arcade's front page. A
+    // board game opens on the front page (openGames, right after this).
+    else if (where === 'chat') arcadeOn ? openArcade({ tab: game ? 'home' : 'lounge' }) : openConv('arcade');
+    else if (where === 'lab') setView('shifts');
+    else {
+      setMarketShelf('pets');
+      setView('market');
+      afterDraw(() => document.getElementById('pet-adopt')?.scrollIntoView({ block: 'start' }));
+    }
+  };
+  const cityBack = useCallback(
+    (trip) => {
+      if (!trip) return;
+      setCityTrip(null);
+      setCityReopen(trip.full ? trip.view : '');
+      setView(trip.view);
+      // …and as far down as the page was, once it's drawn again.
+      afterDraw(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = trip.top;
+      });
+    },
+    [setView],
+  );
+  useEffect(() => {
+    const back = () => cityBack(cityWay.current.popped());
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [cityBack]);
+  // Went somewhere else from there: that's the end of the trip.
+  useEffect(() => {
+    if (cityWay.current.seen(view)) setCityTrip(null);
+  }, [view]);
+  const cityReopened = useCallback(() => setCityReopen(''), []);
+  const cityNav = useMemo(
+    () => ({ arcade: cityHas.arcade, chat: cityHas.chat, lab: cityHas.lab, adopt: cityHas.adopt, go: (...a) => cityGo.current(...a), reopen: cityReopen, reopened: cityReopened }),
+    [cityHas.arcade, cityHas.chat, cityHas.lab, cityHas.adopt, cityReopen, cityReopened],
+  );
   // Today's "Before the event" card: the tasks page with a filter on (and the table, if asked and on).
   const showTasks = (patch = {}, mode = '') => {
     setFilters({ ...EMPTY_FILTERS, ...patch });
@@ -4427,7 +4486,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     </div>
   );
   return (
-    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq} taskKit={taskKit}>
+    <Contexts people={peopleCtx} lab={labCtx} lottery={lottery} jackpot={jackpot} controls={controls} market={market} daily={dailyCtx} petReq={petReq} taskKit={taskKit} city={cityNav}>
       <WinterContext.Provider value={winterShown}>
       <AdsProvider value={ads.value}>
         <XpPop />
@@ -4491,6 +4550,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               )}
               <TakeoverStrip />
               <AdBanner position="top" />
+              {cityTrip && cityTrip.to === view && (
+                <button type="button" className="city-back" onClick={() => cityBack(cityWay.current.back())}>
+                  <Icon name="left" size={18} /> Back to Pet City
+                </button>
+              )}
               {/* Only this area scrolls; the header stays put above it. */}
               <div className="app-scroll" ref={scrollRef}>
                 {/* iPad and computer: the coin pill rides at the top right of the page (a zero-height sticky slot, so no page moves). */}
@@ -5129,7 +5193,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     roster={roster}
                     onToast={(text) => setToast({ text })}
                     onOpenCoins={() => setCoinsOpen(true)}
-                    onOpenArcade={() => openConv('arcade')}
                     onPlay={(t) => {
                       // The game command in #arcade, ready to send (the
                       // composer picks up the draft when it opens).

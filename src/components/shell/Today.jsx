@@ -253,7 +253,7 @@ function UsualToday({
         onPage('market');
       }
     : null;
-  const park = <ParkCardToday onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />;
+  const park = <ParkCardToday onOpen={openPark} actor={actor} balance={balance} />;
   // Rows ease in and out and slide into place as tasks change (Moving things).
   const gridRef = useRef(null);
   useFlip(gridRef, tasks);

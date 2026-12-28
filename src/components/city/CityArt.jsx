@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { AVENUE, BUILDINGS, FOUNTAIN, PLAZA, SIDE_DOORS, STREET, TREES, WALK, WORLD } from '../../city.js';
+import { AVENUE, BEDS, BENCHES, BUILDINGS, FOUNTAIN, LAMPS, OPENS, PLAZA, SIDE_DOORS, SNOWMAN, STREET, TREES, WALK, WORLD } from '../../city.js';
 
 // The town itself, drawn once as one SVG (original art, in the app's soft
 // style): grass, two streets with sidewalks and crossings, the plaza with
@@ -105,10 +105,10 @@ function Arcade() {
         </g>
       ))}
       <Door x={door} bottom={bottom - 6} w={60} h={70} glass />
-      {/* The side door to #arcade chat. */}
-      <rect x={side - 34} y={y + roofH + 24} width="68" height="26" rx="9" fill="#2a1b5c" className="ca-sign" />
-      <text x={side} y={y + roofH + 43} textAnchor="middle" fontSize="16" fontWeight="800" fill="#7ff3e4">
-        # chat
+      {/* The side door to the Arcade chat (#arcade). */}
+      <rect x={side - 47} y={y + roofH + 24} width="94" height="26" rx="9" fill="#2a1b5c" className="ca-sign" />
+      <text x={side} y={y + roofH + 42} textAnchor="middle" fontSize="14" fontWeight="800" fill="#7ff3e4">
+        {OPENS.chat}
       </text>
       <Door x={side} bottom={bottom - 6} w={40} h={58} color="#2a1b5c" />
     </g>
@@ -203,8 +203,10 @@ const HOUSE_LOOK = {
   house2: { wall: '#cfeedd', roof: '#4e8f6b' },
   house3: { wall: '#f6d3e4', roof: '#a8557f' },
 };
+// A house you can go in (yours) has a door with a sign over it; the others are
+// scenery: two windows and a hedge, and no door.
 function House({ id }) {
-  const { x, y, w, h } = b(id);
+  const { x, y, w, h, door } = b(id);
   const look = HOUSE_LOOK[id];
   const roofH = 70;
   const bottom = y + h;
@@ -217,8 +219,19 @@ function House({ id }) {
       <path className="ca-roof-snow" d={`M${x + 4} ${y + roofH * 0.62} L${x + 23} ${y + 2} H${x + w - 23} L${x + w - 4} ${y + roofH * 0.62} Q${x + w * 0.78} ${y + roofH * 0.74} ${x + w * 0.56} ${y + roofH * 0.62} T${x + w * 0.22} ${y + roofH * 0.66} Q${x + 12} ${y + roofH * 0.7} ${x + 4} ${y + roofH * 0.62} Z`} />
       <rect x={x + w - 44} y={y + 6} width="18" height="26" fill={look.roof} stroke="#0002" />
       <Window x={x + 16} y={y + roofH + 12} w={36} h={30} />
-      <Door x={x + w - 40} bottom={bottom - 2} w={30} h={46} color={look.roof} />
+      {door ? (
+        <>
+          <Door x={door} bottom={bottom - 2} w={30} h={42} color={look.roof} />
+          <rect x={door - 26} y={y + roofH + 5} width="52" height="18" rx="7" fill={look.roof} className="ca-sign" />
+          <text x={door} y={y + roofH + 18.5} textAnchor="middle" fontSize="12.5" fontWeight="800" fill="#fff">
+            Home
+          </text>
+        </>
+      ) : (
+        <Window x={x + w - 52} y={y + roofH + 12} w={36} h={30} />
+      )}
       <rect className="ca-base" x={x + 6} y={bottom - 6} width={w - 12} height="6" />
+      {!door && range(6).map((i) => <circle key={i} className={i % 2 ? 'ca-tree2' : 'ca-tree'} cx={x + 22 + i * ((w - 44) / 5)} cy={bottom - 8} r="13" />)}
     </g>
   );
 }
@@ -243,15 +256,18 @@ function Tree({ x, y, r }) {
   );
 }
 
-function Lamp({ x, y }) {
-  return (
-    <g>
-      <rect className="ca-pole" x={x - 2.5} y={y - 50} width="5" height="50" rx="2" />
-      <circle className="ca-glow" cx={x} cy={y - 52} r="16" />
-      <circle className="ca-lamp" cx={x} cy={y - 52} r="7" />
-    </g>
-  );
-}
+// The street lamps, each its own little drawing that stands among the pets
+// (z-index by its foot, like theirs): in front of the building behind it, and
+// a pet walking past goes behind the pole or in front of it.
+export const CityLamps = memo(function CityLamps() {
+  return LAMPS.map(({ x, y }) => (
+    <svg key={`${x} ${y}`} className="city-art city-lamp" width="40" height="72" viewBox="-20 -70 40 72" style={{ left: x - 20, top: y - 70, zIndex: y }} aria-hidden="true" focusable="false">
+      <rect className="ca-pole" x="-2.5" y="-50" width="5" height="50" rx="2" />
+      <circle className="ca-glow" cx="0" cy="-52" r="16" />
+      <circle className="ca-lamp" cx="0" cy="-52" r="7" />
+    </svg>
+  ));
+});
 
 function Bench({ x, y }) {
   return (
@@ -264,6 +280,11 @@ function Bench({ x, y }) {
   );
 }
 
+const BED_COLORS = [
+  ['#ff7aa8', '#ffd166', '#ffffff'],
+  ['#9b8cff', '#ffd166', '#ff8f6b'],
+  ['#ff7aa8', '#ffffff'],
+];
 function Flowers({ x, y, w, colors }) {
   return (
     <g>
@@ -276,7 +297,7 @@ function Flowers({ x, y, w, colors }) {
 }
 
 // A snowman on the grass (4.0 winter only, shown by .city[data-snow]).
-// Just decoration: pets walk past it like the grass patches.
+// Just decoration: pets walk around it.
 function Snowman({ x, y }) {
   return (
     <g className="ca-snow-only">
@@ -355,7 +376,7 @@ function CityArt() {
       ))}
       {/* Paths to the doors. */}
       {BUILDINGS.filter((q) => q.door).map((q) => (
-        <rect key={q.id} className="ca-walk" x={q.door - 32} y={q.y + q.h - 4} width="64" height={q.id === 'lab' ? 0 : 34} />
+        <rect key={q.id} className="ca-walk" x={q.door - 32} y={q.y + q.h - 4} width="64" height={q.id === 'lab' ? 0 : 34} rx={q.id === 'house2' ? 10 : 0} />
       ))}
       <rect className="ca-walk" x={SIDE_DOORS[0].x - 26} y={b('arcade').y + b('arcade').h - 4} width="52" height="34" />
       {/* The lab's path down to the street (its door faces south, so round the side). */}
@@ -370,19 +391,11 @@ function CityArt() {
       <circle className="ca-ripple" cx={F.x} cy={F.y} r={F.r - 44} />
       <circle className="ca-stone" cx={F.x} cy={F.y} r="14" />
       <circle className="ca-spray" cx={F.x} cy={F.y - 6} r="8" />
-      <Bench x={P.x + 40} y={P.y + 40} />
-      <Bench x={P.x + P.w - 96} y={P.y + 40} />
-      <Bench x={P.x + 40} y={P.y + P.h - 70} />
-      <Bench x={P.x + P.w - 96} y={P.y + P.h - 70} />
-      <Flowers x={P.x + 150} y={P.y + 18} w={200} colors={['#ff7aa8', '#ffd166', '#ffffff']} />
-      <Flowers x={P.x + 150} y={P.y + P.h - 40} w={200} colors={['#9b8cff', '#ffd166', '#ff8f6b']} />
-      <Flowers x={b('food').x + 10} y={b('food').y - 34} w={140} colors={['#ff7aa8', '#ffffff']} />
-      {/* Street lamps. */}
-      {[120, 420, 620, 860, 1220, 1380].map((lx) => (
-        <Lamp key={`n${lx}`} x={lx} y={y0 - 8} />
+      {BENCHES.map((q) => (
+        <Bench key={`${q.x} ${q.y}`} {...q} />
       ))}
-      {[120, 620, 860, 1220].map((lx) => (
-        <Lamp key={`s${lx}`} x={lx} y={y1 + WALK - 2} />
+      {BEDS.map((q, i) => (
+        <Flowers key={i} {...q} colors={BED_COLORS[i]} />
       ))}
       <Arcade />
       <FoodShop />
@@ -393,7 +406,7 @@ function CityArt() {
       {TREES.map((t, i) => (
         <Tree key={i} {...t} />
       ))}
-      <Snowman x={1222} y={166} />
+      <Snowman {...SNOWMAN} />
     </svg>
   );
 }

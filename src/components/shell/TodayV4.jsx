@@ -373,7 +373,7 @@ export default function TodayV4({
       </Tile>
     ),
     bingo: <BingoCard key="bingo" tile actor={actor} api={api} sig={bingoSig} />,
-    city: <ParkCardToday key="city" tile onOpen={openPark} actor={actor} balance={balance} onArcadeChat={on.includes('chat') ? () => onOpenConv('arcade') : undefined} />,
+    city: <ParkCardToday key="city" tile onOpen={openPark} actor={actor} balance={balance} />,
   };
 
   // The side column's boxes (they were one-line rows under "Everything
