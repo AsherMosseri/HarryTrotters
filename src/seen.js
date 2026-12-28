@@ -10,7 +10,7 @@
 // can read or write it, so this adds no read, and one write when something
 // changes:
 //   { welcome: ms, version: '4.0.0', flow: { hello, look, tour }, coin: n,
-//     look: { first, season, at, pick }, tips: { [id]: ms } }
+//     look: { first, season, picks }, tips: { [id]: ms } }
 // This device keeps its own copy too: nothing flashes while the account's
 // loads, and what was seen before this existed is carried over once.
 //
@@ -19,19 +19,9 @@
 //
 // What the map holds and how two are put together is in functions/shared/seen.js:
 // the server does the same when someone is renamed on the Roster.
-import { cleanSeen, isMap, mergeSeen, some } from '../functions/shared/seen.js';
+import { LOOK_PARTS, cleanSeen, isMap, mergeSeen, some } from '../functions/shared/seen.js';
 
 export { cleanSeen, mergeSeen };
-
-// A look saved as text (myLook.js lookText), as a look again (null: not one).
-export function readPick(text) {
-  try {
-    const p = JSON.parse(text);
-    return isMap(p) ? { palette: typeof p.palette === 'string' ? p.palette : '', season: isMap(p.season) ? p.season : null, theme: ['light', 'dark'].includes(p.theme) ? p.theme : 'system', custom: isMap(p.custom) ? p.custom : null } : null;
-  } catch {
-    return null;
-  }
-}
 
 // Has this person used the app on this device before? Their own last version
 // seen (its key carries their name; personalKeys.js) says so.
@@ -60,7 +50,12 @@ export function seenPatch(all, account) {
     some('flow', Object.fromEntries(Object.entries(all.flow || {}).filter(([k]) => !have.flow?.[k]))),
     some('tips', Object.fromEntries(Object.entries(all.tips || {}).filter(([k, v]) => !(have.tips?.[k] >= v)))),
   );
-  const look = Object.fromEntries(Object.entries(all.look || {}).filter(([k, v]) => have.look?.[k] !== v));
+  // The look: only the parts that aren't there yet, or are surer here.
+  const { picks = {}, ...rest } = all.look || {};
+  const look = {
+    ...Object.fromEntries(Object.entries(rest).filter(([k, v]) => have.look?.[k] !== v)),
+    ...some('picks', Object.fromEntries(LOOK_PARTS.filter((p) => picks[p] && JSON.stringify(picks[p]) !== JSON.stringify(have.look?.picks?.[p])).map((p) => [p, picks[p]]))),
+  };
   if (Object.keys(look).length) out.look = look;
   return Object.keys(out).length ? out : null;
 }

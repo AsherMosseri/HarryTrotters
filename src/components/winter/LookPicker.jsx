@@ -19,7 +19,9 @@ import Snowfall from './Snowfall.jsx';
 // time (gateQueue.js 'look').
 //
 // current: { look, palette, level, theme } as it was when the picker opened.
-// apply({ look, palette, level, theme }): show that now. onDone / onKeep.
+// apply({ look, palette, level, theme }): show that now. onDone(picked): the
+// parts of the look they tapped, even if it was the one already on (on a
+// shared iPad only those are theirs; src/myLook.js). onKeep().
 
 // A tiny Today: the band (with its scene for a look) over a tinted page with
 // two cards. t: the color theme (nitro.js shape).
@@ -102,6 +104,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
   const [level, setLevel] = useState(current.level || 'medium');
   const [mode, setMode] = useState(current.theme || 'system');
   const [step, setStep] = useState(0);
+  const tapped = useRef({});
   const isLook = !sel.startsWith('palette:');
   const steps = pickerSteps(isLook ? sel : '');
   const at = steps[Math.min(step, steps.length - 1)];
@@ -120,8 +123,13 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
   // Is what's showing the look they came in with?
   const same = sel === currentId && (!isLook || level === (current.level || 'medium')) && mode === (current.theme || 'system');
   const keepNow = same && step === 0;
+  const pick = (what, set) => {
+    tapped.current[what] = true;
+    set();
+  };
+  const done = () => onDone([...(!tapped.current.look ? [] : isLook ? ['season'] : season ? ['palette', 'season'] : ['palette']), ...(tapped.current.mode ? ['theme'] : [])]);
   const tile = (id, label, sub, preview) => (
-    <button key={id} type="button" role="radio" aria-checked={sel === id} className={`lp-tile${sel === id ? ' on' : ''}`} onClick={() => setSel(id)}>
+    <button key={id} type="button" role="radio" aria-checked={sel === id} className={`lp-tile${sel === id ? ' on' : ''}`} onClick={() => pick('look', () => setSel(id))}>
       {preview}
       <span className="lp-tile-label">
         <b>{label}</b>
@@ -188,7 +196,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
           {at === 'level' && (
             <div className="lp-levels" role="radiogroup" aria-label="How much decoration">
               {LEVELS.map((lv) => (
-                <button key={lv.id} type="button" role="radio" aria-checked={level === lv.id} className={`lp-level${level === lv.id ? ' on' : ''}`} onClick={() => setLevel(lv.id)}>
+                <button key={lv.id} type="button" role="radio" aria-checked={level === lv.id} className={`lp-level${level === lv.id ? ' on' : ''}`} onClick={() => pick('look', () => setLevel(lv.id))}>
                   <LookPreview look={sel} t={LOOKS.find((l) => l.id === sel)} level={lv.id} year={year} moving={moving} nav />
                   <span className="lp-tile-label">
                     <b>{lv.label}</b>
@@ -206,7 +214,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
           {at === 'mode' && (
             <div className="lp-modes" role="radiogroup" aria-label="Light or dark">
               {MODES.map(([id, label]) => (
-                <button key={id} type="button" role="radio" aria-checked={mode === id} className={`lp-mode${mode === id ? ' on' : ''}`} onClick={() => setMode(id)}>
+                <button key={id} type="button" role="radio" aria-checked={mode === id} className={`lp-mode${mode === id ? ' on' : ''}`} onClick={() => pick('mode', () => setMode(id))}>
                   <ModeArt id={id} />
                   <b>{label}</b>
                 </button>
@@ -232,7 +240,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
                 <Icon name="left" size={18} />
               </button>
             )}
-            <button type="button" className="btn primary lp-next" onClick={() => (keepNow || last ? onDone() : setStep(step + 1))}>
+            <button type="button" className="btn primary lp-next" onClick={() => (keepNow || last ? done() : setStep(step + 1))}>
               {keepNow ? `Keep ${currentLabel}` : last ? 'Done' : 'Next'}
             </button>
           </span>

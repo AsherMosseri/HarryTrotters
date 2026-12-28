@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CUSTOM_DEFAULT } from './components/ThemeStudio.jsx';
-import { LOOK_KEY, changed, idsOf, interrupted, laterNow, lookText, missed, othersHere, restored, startRecord, trying } from './myLook.js';
+import { LOOK_KEY, idsOf, interrupted, othersHere, settle, startRecord, undone } from './myLook.js';
 import { readPickerRecord } from './winter.js';
 import { useLocalStorage } from './util.js';
 
@@ -72,7 +72,17 @@ export function useMyLook({ myKey, person, rename, renames, preview = false, use
     },
     [setPalette, setSeason, setTheme, setCustom],
   );
-  return { theme, setTheme, palette, setPalette, season, setSeason, custom, setCustom, look, rec, setRec, show, last, ids, alone, usedAtStart, blank, preview };
+  // Undo: these parts of the look as they were, and whose pick that is. from:
+  // what the account and this device knew before the change.
+  const undo = useCallback(
+    (parts, from, best) => {
+      const next = { ...last.current, ...parts };
+      show(next);
+      setRec((r) => undone(r, from, { look: next, best }));
+    },
+    [show, setRec],
+  );
+  return { theme, setTheme, palette, setPalette, season, setSeason, custom, setCustom, look, rec, setRec, show, undo, last, ids, alone, usedAtStart, blank, preview };
 }
 
 // Once what the account knows is in (useSeen.js): who is 'new', 'known' or
@@ -80,26 +90,16 @@ export function useMyLook({ myKey, person, rename, renames, preview = false, use
 // this device is still being put right, so Pick your look waits for it.
 export function useLookSync(my, { who, best, four, themesOn }) {
   const { look, rec, setRec, show, last, ids, alone, usedAtStart, blank, preview } = my;
-  const start = !rec && !preview ? startOf({ alone, ids, used: usedAtStart.current, blank: blank.current, look }) : null;
-  const take = preview ? null : (who === 'known' && restored(rec || start, { alone, best, look })) || laterNow(rec, { four, themesOn, look });
-  const busy = !!rec?.before;
+  const start = (from) => startOf({ alone, ids, used: usedAtStart.current, blank: blank.current, look: from });
+  const next = preview ? null : settle(rec, { was: last.current, look, alone, best, known: who === 'known', four, themesOn, start });
   useEffect(() => {
     if (preview) return;
-    if (start) setRec(start);
-    else if (busy) {
-      last.current = look;
-      setRec((r) => trying(r, look));
-    } else if (last.current !== look && lookText(last.current) !== lookText(look)) {
-      const was = last.current;
-      last.current = look;
-      setRec((r) => changed(r, { was, now: look, alone, best }));
-    } else if (missed(rec, { look, alone })) setRec((r) => (missed(r, { look, alone }) ? changed(r, { now: look, alone, best }) : r));
-    else if (take) {
-      if (take.look) show(take.look);
-      setRec(take.rec);
-    }
+    last.current = look;
+    if (!next) return;
+    if (next.look) show(next.look);
+    setRec(next.rec);
   });
-  return !!take;
+  return !!next?.look;
 }
 // The record to start with: one kept under the name they had before, or a new one.
 function startOf({ alone, ids, used, blank, look }) {

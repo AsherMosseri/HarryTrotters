@@ -5060,9 +5060,9 @@ export const demoStore = {
   },
   async saveSeen(owner, seen) {
     const id = personId(owner);
-    const have = { ...(state.seen?.[id] || {}) };
-    for (const [k, v] of Object.entries(seen)) have[k] = v && typeof v === 'object' ? { ...(have[k] || {}), ...v } : v;
-    state.seen = { ...(state.seen || {}), [id]: have };
+    // Maps inside maps are put together too, like a merge write (the look's parts).
+    const merge = (have, v) => (v && typeof v === 'object' ? Object.fromEntries([...new Set([...Object.keys(have || {}), ...Object.keys(v)])].map((k) => [k, k in v ? merge(have?.[k], v[k]) : have[k]])) : v);
+    state.seen = { ...(state.seen || {}), [id]: merge(state.seen?.[id], seen) };
     commit();
   },
   subscribeNotes(owner, cb) {

@@ -20,19 +20,52 @@ export function cmpVersion(a, b) {
 
 const FLOW_STEPS = ['hello', 'look', 'tour'];
 export const isMap = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+export const some = (key, m) => (Object.keys(m).length ? { [key]: m } : {});
 const isTime = (x) => typeof x === 'number' && x > 0;
 const times = (m, keys = null) => Object.fromEntries(Object.entries(isMap(m) ? m : {}).filter(([k, v]) => isTime(v) && (!keys || keys.includes(k))));
 
-function cleanLook(l) {
+// A look someone picked, in three parts that are kept and put together one by
+// one: the colors, the season's look, and light or dark. Each is { v, at }: v
+// is the value as text (so saving it replaces the old one whole), and `at`
+// says how sure it is that it's theirs. The higher one wins:
+//   a time   they picked it, then
+//   2 or so  it was on a device only they use, from before picks had a time
+//   1        the same, and it's what everyone starts with: they may never have picked it
+//   0        a guess: it was on a device other people may have used too
+export const GUESS = 0;
+export const STARTING = 1;
+export const CARRIED = 2;
+export const LOOK_PARTS = ['palette', 'season', 'theme'];
+const cleanPicks = (m) => Object.fromEntries(LOOK_PARTS.filter((p) => isMap(m?.[p]) && typeof m[p].v === 'string' && m[p].at >= 0).map((p) => [p, { v: m[p].v, at: m[p].at }]));
+
+// A look as its three parts of text, and one part back again. A custom theme
+// too long to save goes without its colors: a new device shows Team navy.
+const MAX = 2000;
+export function lookValues({ palette = '', season = null, theme = 'system', custom = null } = {}) {
+  const colors = palette === 'custom' && custom ? JSON.stringify({ custom }) : '';
+  return { palette: colors && colors.length <= MAX ? colors : JSON.stringify(palette || ''), season: JSON.stringify(season || null), theme: JSON.stringify(theme || 'system') };
+}
+export function readValue(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+// A whole look kept as one text (`pick`, with one time) is read as three parts.
+function wholePick({ pick, at }) {
+  const look = typeof pick === 'string' ? readValue(pick) : null;
+  const v = isMap(look) ? lookValues(look) : {};
+  return Object.fromEntries(Object.entries(v).map(([p, text]) => [p, { v: text, at: isTime(at) ? at : CARRIED }]));
+}
+export function cleanLook(l) {
   if (!isMap(l)) return {};
   return {
     ...(l.first === true && { first: true }),
     ...(typeof l.season === 'string' && l.season && { season: l.season }),
-    ...(isTime(l.at) && { at: l.at }),
-    ...(typeof l.pick === 'string' && { pick: l.pick }),
+    ...some('picks', mergePicks(cleanPicks(l.picks), wholePick(l))),
   };
 }
-export const some = (key, m) => (Object.keys(m).length ? { [key]: m } : {});
 
 // The map as saved, with anything of the wrong kind left out.
 export function cleanSeen(s) {
@@ -59,14 +92,19 @@ function latest(a = {}, b = {}) {
   for (const k of Object.keys(b)) out[k] = Math.max(a[k] || 0, b[k]);
   return out;
 }
-// The last look picked wins. With no times (looks from before there were any),
-// the account's stays.
+// Each part of the look: the surer one, or the later pick. The same on both
+// sides: the account's stays.
+function mergePicks(a = {}, b = {}) {
+  const out = {};
+  for (const p of LOOK_PARTS) {
+    const part = a[p] && !(b[p]?.at >= a[p].at) ? a[p] : b[p];
+    if (part) out[p] = part;
+  }
+  return out;
+}
 function mergeLook(a = {}, b = {}) {
-  const [from, other] = (a.at || 0) > (b.at || 0) ? [a, b] : [b, a];
   const season = [a.season, b.season].filter(Boolean).sort().at(-1);
-  const at = Math.max(a.at || 0, b.at || 0);
-  const pick = from.pick ?? other.pick;
-  return cleanLook({ first: !!(a.first || b.first), season, at, pick });
+  return cleanLook({ first: !!(a.first || b.first), season, picks: mergePicks(a.picks, b.picks) });
 }
 
 // Both together: something seen on either is seen.

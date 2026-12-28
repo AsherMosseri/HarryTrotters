@@ -175,14 +175,14 @@ const moved = await until(async () => {
 eq(moved?.seen, { welcome: 50, version: '4.0.0', flow: { hello: 60, tour: 70 }, tips: { shifts: 7, chat: 80 } }, 'a new name keeps what was seen');
 
 // The new name already has a record of its own (they signed in with it first).
-await db.doc('chatReads/mia-holt').set({ owner: 'Mia Holt', reads: { general: 100, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', at: 90, pick: 'newer' }, coin: 2, tips: { start: 4, chat: 6 } } });
-await db.doc('chatReads/mia-hale').set({ owner: 'Mia Hale', reads: { general: 200 }, seen: { version: '3.12.0', look: { at: 40, pick: 'older' }, tips: { chat: 9, shifts: 8 } } });
+await db.doc('chatReads/mia-holt').set({ owner: 'Mia Holt', reads: { general: 100, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', picks: { palette: { v: 'newer', at: 90 }, theme: { v: 'guess', at: 0 } } }, coin: 2, tips: { start: 4, chat: 6 } } });
+await db.doc('chatReads/mia-hale').set({ owner: 'Mia Hale', reads: { general: 200 }, seen: { version: '3.12.0', look: { picks: { palette: { v: 'older', at: 40 }, season: { v: 'only here', at: 2 }, theme: { v: 'carried', at: 2 } } }, tips: { chat: 9, shifts: 8 } } });
 await db.doc('settings/names').set({ renames: { [RORY]: 'Rory Vane', 'Mia Holt': 'Mia Hale' } });
 await until(async () => !(await db.doc('chatReads/mia-holt').get()).exists);
 eq(
   (await db.doc('chatReads/mia-hale').get()).data(),
-  { owner: 'Mia Hale', reads: { general: 200, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', at: 90, pick: 'newer' }, coin: 2, tips: { start: 4, chat: 9, shifts: 8 } } },
-  'the new name had a record too: seen under either name is seen, and the last look picked stays',
+  { owner: 'Mia Hale', reads: { general: 200, build: 7 }, seen: { welcome: 5, version: '4.0.0', flow: { hello: 1, look: 2, tour: 3 }, look: { first: true, season: '2026', picks: { palette: { v: 'newer', at: 90 }, season: { v: 'only here', at: 2 }, theme: { v: 'carried', at: 2 } } }, coin: 2, tips: { start: 4, chat: 9, shifts: 8 } } },
+  'the new name had a record too: seen under either name is seen, and each part of the look is the last one picked (never a guess over a real one)',
 );
 
 console.log(`${pass} passed, ${fail} failed`);

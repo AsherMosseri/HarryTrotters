@@ -43,8 +43,13 @@ eq(S.mergeSeen({ tips: { a: 1 } }, { tips: { b: 2 } }).tips, { a: 1, b: 2 }, 'ti
 eq(S.mergeSeen({ tips: { start: 9, a: 5 } }, { tips: { start: 1, a: 2 } }).tips, { start: 9, a: 5 }, 'tips: the latest time (showing them again moves the start)');
 eq(S.mergeSeen({ coin: 1 }, { coin: 3 }).coin, 3, 'the newest coin season card');
 eq(S.mergeSeen({ look: { first: true, season: '2027' } }, { look: { first: true, season: '2026' } }).look, { first: true, season: '2027' }, 'the newest winter answered');
-eq(S.mergeSeen({ look: { at: 9, pick: 'new' } }, { look: { at: 5, pick: 'old' } }).look.pick, 'new', 'the last look picked wins');
-eq(S.mergeSeen({ look: { pick: 'device' } }, { look: { pick: 'account' } }).look.pick, 'account', 'no times: the account’s stays');
+const colors = (v, at) => ({ look: { picks: { palette: { v, at } } } });
+eq(S.mergeSeen(colors('new', 9), colors('old', 5)).look, colors('new', 9).look, 'the last look picked wins');
+eq(S.mergeSeen(colors('device', 2), colors('account', 2)).look, colors('account', 2).look, 'no times: the account’s stays');
+eq(S.mergeSeen(colors('device', 2), colors('guess', 0)).look, colors('device', 2).look, '…unless that was only a guess');
+eq(S.seenPatch(S.mergeSeen(colors('guess', 0), colors('theirs', 2)), colors('theirs', 2)), null, 'a guess never replaces a look that’s there');
+eq(S.seenPatch(S.mergeSeen(colors('guess', 0), {}), {}), colors('guess', 0), '…and is saved when there’s none');
+eq(S.cleanSeen({ look: { picks: { palette: { v: 5, at: 1 }, theme: { v: 'x' }, other: { v: 'x', at: 1 }, season: 'x' } } }), {}, 'a look of the wrong kind is left out');
 
 // ---- carrying it over: only what the account is missing ----
 const device = { welcome: NOW, version: '3.12.0' };

@@ -3289,7 +3289,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const lookName = (look, pal) =>
     look ? LOOKS.find((l) => l.id === look)?.label : pal === 'profile' ? 'My profile' : pal === 'custom' ? 'Custom' : PALETTES.find((p) => p.id === pal)?.label || 'Team navy';
   const switchLook = (next) => {
-    const before = { palette, choice: seasonChoice };
+    const before = { palette, season: seasonChoice };
+    const from = allSeen.look;
     const was = lookName(winter.look, palette);
     const nextLook = next.choice ? (LOOKS.some((l) => l.id === next.choice.look) ? next.choice.look : null) : winter.look;
     const now = lookName(nextLook, next.palette ?? palette);
@@ -3298,10 +3299,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (four && now !== was)
       undoable({
         text: `Switched to ${now}`,
-        undo: () => {
-          setPalette(before.palette);
-          setSeasonChoice(before.choice);
-        },
+        undo: () => myLook.undo(before, from, allSeen.look),
       });
   };
   const themeMenuProps = {
@@ -5519,7 +5517,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {gate === 'look' &&
                   (() => {
                     const { look: was, winter: wasOn } = lookBefore;
-                    const finish = (look) => myLook.setRec((r) => answeredWith(r, { look, done: pickerDone(winter.day), best: allSeen.look }));
+                    const finish = (look, picked) => myLook.setRec((r) => answeredWith(r, { look, done: pickerDone(winter.day), alone: myLook.alone, picked, best: allSeen.look }));
                     return (
                       <LookPicker
                         day={winter.day}
@@ -5535,10 +5533,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           setTheme(th);
                         }}
                         flow={flowStep}
-                        onDone={() => finish(myLook.look)}
+                        onDone={(picked) => finish(myLook.look, picked)}
                         onKeep={() => {
                           myLook.show(was);
-                          finish(was);
+                          finish(was, null);
                         }}
                       />
                     );
