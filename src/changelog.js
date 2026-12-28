@@ -165,7 +165,16 @@ export const CHANGELOG = [
       'Pets with photos show as drawn pets until the photo is ready, so nobody is only a shadow in Pet City.',
       'Back to Pet City brings you back from a door to the same spot, and your pet keeps its place in full screen.',
       'In Pet City, pets stay off the fountain, benches, and lamps, and tapping a door works even with your pet in front of it.',
+      'The 4.0 tour is four quick stops: Today, your tasks, your chats and the Arcade. Every other page shows one small tip the first time you open it, and the full tour is in Help.',
+      'Help has a search bar and short answers that open with a tap.',
+      'The version log puts the newest version’s biggest changes on top, and older versions fold away.',
+      'What you’ve already seen follows your account, so a new phone or iPad doesn’t show it all again.',
+      'Your look follows your account too: sign in on a new device and your colors, and light or dark, are already there.',
+      'Reloading in the middle of Pick your look keeps the look you had.',
+      'Saying Not now to sharing your location lasts for the whole shift, even if you close the app.',
     ],
+    // The version log's biggest changes (tour ids).
+    big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],
     // The tour after updating (src/tour/steps.js says how a step works).
     // More 4.0 steps (judging practice, outreach log, match timer, Scout
     // partner) are just more entries here, plus data-tour on the real element.
