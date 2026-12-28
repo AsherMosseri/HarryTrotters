@@ -81,6 +81,7 @@ export const TIMES = {
   race: 90000,
   afterFirst: 15000, // a type race ends this long after someone finishes
   duelIdle: 30000, // nobody shot: bets back
+  duelGone: 15000, // against Trotbot, no shot ever came: it wins (long enough for one still on its way)
   cooldown: MINUTE, // between starting trivia / hangman / type races
   abandoned: 30 * MINUTE, // a board game nobody touches ends: whoever's turn it was loses
   placing: 5 * MINUTE, // to place your Battleship fleet
@@ -486,13 +487,43 @@ function startRace(game, p, now, rng) {
 // the card only says the window (drawFrom..drawBy), and the first peek after
 // the secret time shows DRAW (p.drawAt: when it was shown). Trotbot's
 // reflexes count from then.
+// Against Trotbot (never a bet, never a prize) the card has the time from the
+// start and the phone times the shot itself (p.timed): it shows DRAW on its
+// own clock and sends how long you took. When the server timed it, Trotbot's
+// 350 to 750 ms started at the peek, so on a slow connection it had already
+// shot by the time DRAW reached the phone, and nobody ever saw it.
 export const DRAW_FROM = 2500;
 export const DRAW_BY = 6000;
 function startDuel(p, secret, now, rng) {
   p.status = 'playing';
   p.drawFrom = now + DRAW_FROM;
   p.drawBy = now + DRAW_BY;
-  secret.drawAt = now + rint(rng, DRAW_FROM, DRAW_BY);
+  const at = now + rint(rng, DRAW_FROM, DRAW_BY);
+  if (p.b === BOT) {
+    Object.assign(p, { timed: true, drawAt: at });
+    secret.botMs = rint(rng, 350, 750);
+  } else secret.drawAt = at;
+}
+// How far a phone's clock may be off when it says it saw DRAW.
+const DRAW_SLACK = 1000;
+// A move against Trotbot in a duel the phone times: 'shoot:<ms>' (how long
+// after DRAW you tapped), 'shoot:early', 'slow' (you never tapped), or a plain
+// 'shoot' from an older app, timed when it gets here.
+function timedDuel(p, s, { me, m, now, end, player, nothing }) {
+  const botWins = () => {
+    p.ms = s.botMs;
+    return end(BOT, 'shot');
+  };
+  if (m === 'peek') return now >= p.drawAt + TIMES.duelGone ? botWins() : nothing;
+  const shot = /^shoot(?::(early|\d{1,6}))?$/.exec(m);
+  if (!player || !(shot || m === 'slow')) return { error: 'Only the two of them can shoot.' };
+  const before = now < p.drawAt - (shot && shot[1] == null ? 0 : DRAW_SLACK);
+  if (m === 'slow') return before ? nothing : botWins();
+  if (before || shot[1] === 'early') return end(BOT, 'early');
+  const ms = shot[1] == null ? now - p.drawAt : Number(shot[1]);
+  if (ms >= s.botMs) return botWins();
+  p.ms = ms;
+  return end(me, 'shot');
 }
 
 // ---------- moves ----------
@@ -552,6 +583,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
       return rpsPick(p, s, me, m, now);
     }
     if (game === 'duel') {
+      if (p.timed) return timedDuel(p, s, { me, m, now, end, player, nothing });
       const other = me === p.a ? p.b : p.a;
       // Not shown yet: the first look after the secret time shows DRAW. A
       // shot before it's shown is too early (nobody could have seen it).
@@ -707,6 +739,11 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
 
   if (game === 'hangman') {
     if (m === 'peek') return nothing;
+    // One letter in the Solve box is that letter, the same as tapping its key.
+    // It used to be a wrong word that left the key untouched, so trying the
+    // key next cost a second miss for the one wrong guess.
+    const typed = m.startsWith('solve:') ? normalize(m.slice(6)).toUpperCase() : '';
+    const key = /^[A-Z]$/.test(typed) ? typed : m;
     const word = s.word;
     const finish = (won, solver) => {
       const found = p.found;
@@ -719,19 +756,22 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
       Object.assign(p, { status: 'done', won, word, solver: solver || '' });
       return out([], awards);
     };
-    if (m.startsWith('solve:')) {
-      const guess = normalize(m.slice(6)).toUpperCase();
+    if (key.startsWith('solve:')) {
+      const guess = typed;
       if (!guess) return { error: 'Type the whole word.' };
       if (guess === word) {
         p.guessed = [...new Set([...p.guessed, ...word.replace(/ /g, '')])];
         p.mask = maskOf(word, p.guessed);
         return finish(true, me);
       }
+      // The same wrong word again (sent twice because the first answer got
+      // lost, or a teammate with the same idea) isn't a second miss.
+      if ((p.wrongSolves || []).some((x) => x.guess === guess.slice(0, 30))) return { error: `${guess.slice(0, 30)} was already guessed.` };
       p.misses += 1;
       p.wrongSolves = [...(p.wrongSolves || []), { name: me, guess: guess.slice(0, 30) }];
       return p.misses >= 6 ? finish(false) : out();
     }
-    const letter = m.toUpperCase();
+    const letter = key.toUpperCase();
     if (!/^[A-Z]$/.test(letter)) return { error: 'Pick a letter.' };
     if (p.guessed.includes(letter)) return { error: `${letter} was already guessed.` };
     p.guessed = [...p.guessed, letter];
