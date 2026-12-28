@@ -1,30 +1,12 @@
-// Fix batch E2: the logic behind the everyday pages (More's most-opened row,
-// tasks to pick up, a parts row's words, checklists, the check-in's New day).
+// Fix batch E2: the logic behind the everyday pages (tasks to pick up, a parts row's words, checklists, the check-in's New day).
 // Run: node scripts/test-daily-pages.mjs
 import { checks } from './assert.mjs';
 import { clearOf } from '../src/toast.js';
-import { bumpOpens, topPages } from '../src/pageOpens.js';
 import { partLine } from '../src/parts.js';
 import * as CL from '../functions/shared/checklists.js';
 import * as K from '../functions/shared/tasks.js';
 
 const { eq, ok, done } = checks();
-
-// ---------- More: the pages you open most ----------
-{
-  let c = {};
-  for (const p of ['parts', 'market', 'parts', 'team', 'parts', 'market', 'runs', 'today']) c = bumpOpens(c, p);
-  eq(c, { parts: 3, market: 2, team: 1, runs: 1, today: 1 }, 'opens are counted by page');
-  eq(topPages(c, ['wishlist', 'team', 'runs', 'market', 'parts', 'scout']), ['parts', 'market', 'team', 'runs'], 'most opened first, ties in the tabs’ order');
-  eq(topPages({ today: 9 }, ['a', 'b', 'c', 'd', 'e']), ['a', 'b', 'c', 'd'], 'nothing opened yet: the first four');
-  eq(topPages({}, ['a', 'b', 'c', 'd']), [], 'four or fewer pages: no row of their own');
-  eq(topPages(null, ['a', 'b', 'c', 'd', 'e']).length, 4, 'nothing saved is fine');
-  let old = {};
-  for (let i = 0; i < 300; i++) old = bumpOpens(old, 'parts');
-  ok(old.parts < 200, 'old habits fade, so a new one can pass them');
-  for (let i = 0; i < 200; i++) old = bumpOpens(old, 'team');
-  eq(topPages(old, ['parts', 'team', 'x', 'y', 'z'])[0], 'team', 'a new habit comes first');
-}
 
 // ---------- Tasks: some to pick up when you have none ----------
 {

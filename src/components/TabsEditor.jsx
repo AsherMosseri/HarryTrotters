@@ -7,7 +7,7 @@ import { Icon } from './shell/icons.jsx';
 // Edit tabs: everyone puts the tabs in their own order (saved to their
 // profile, so it follows them to every device). The owner (Asher) can also
 // turn tabs off for the whole team.
-export default function TabsEditor({ all, order, hidden, canHide, onSave, onClose }) {
+export default function TabsEditor({ all, order, hidden, canHide, grouped = false, onSave, onClose }) {
   useEscape(onClose);
   const [list, setList] = useState(order);
   const [off, setOff] = useState(new Set(hidden));
@@ -84,6 +84,7 @@ export default function TabsEditor({ all, order, hidden, canHide, onSave, onClos
           </div>
           <p className="muted small">
             Drag your tabs into the order you like. It’s just for you, on all your devices. On a phone, your first four are the tab bar.
+            {grouped && ' More keeps the rest in groups.'}
             {canHide && ' The switches turn a tab off for the whole team.'}
           </p>
           <ol className="tabs-list" ref={listRef}>

@@ -490,7 +490,7 @@ for (const run of RUNS) {
     await sleep(800);
     await closePopups(page);
     await openHelp(page, run.phone);
-    const row = page.locator('.help-tour > summary');
+    const row = page.locator('button.help-tour');
     const every = page.locator('.help-chapters button', { hasText: /^All of it$/ });
     check(await row.count(), `${run.name}: Help has the tour`);
     await row.click();
