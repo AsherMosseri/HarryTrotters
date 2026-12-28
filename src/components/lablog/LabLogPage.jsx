@@ -107,6 +107,8 @@ const hText = (h) => `${Math.round(h * 10) / 10} h`;
 // How long the streak waits for the shifts and recent logs before it shows
 // what it has instead of "…".
 const STREAK_WAIT = 12000;
+// How long a link's log has to come in before the page says it isn't there.
+const OPEN_WAIT = 2000;
 const NONE = [];
 const EVERY_WEEK = 1000; // no limit on the weeks listed (the arrows and the calendar reach them all)
 // Same items in the same order (the lists hold the same objects until one changes).
@@ -1109,8 +1111,15 @@ export default function LabLogPage({
 
   const openLog = openId ? all.find((l) => l.id === openId) : null;
   // A link's log that isn't here: still loading, couldn't be loaded, or gone.
+  // Not "gone" at once: a brand-new log can take a moment to come in.
+  const [openWaited, setOpenWaited] = useState(false);
+  useEffect(() => {
+    setOpenWaited(false);
+    const t = setTimeout(() => setOpenWaited(true), OPEN_WAIT);
+    return () => clearTimeout(t);
+  }, [openId]);
   const openDayLoaded = liveReady && (done || oldest <= String(openId).slice(0, 10));
-  const noLog = openId && !openLog && (openDayLoaded && !offline ? 'gone' : failed || offline ? 'failed' : 'loading');
+  const noLog = openId && !openLog && (openDayLoaded && !offline ? (openWaited ? 'gone' : 'loading') : failed || offline ? 'failed' : 'loading');
   const isMineOpen = openLog && logIsBy(openLog.id, personId(actor.name));
 
   const list = (
