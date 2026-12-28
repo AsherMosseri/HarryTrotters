@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { REQUESTS_TO, TEAM_NAME } from '../config.js';
 import { useControls } from '../controls.js';
 import { getHas4, topVersion, visibleLog } from '../versionGate.js';
@@ -7,6 +7,7 @@ import { CloseIcon, Overlay } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { checkForUpdate } from './UpdateGate.jsx';
 import { FlowCard } from './FirstOpen.jsx';
+import Help4 from '../help/Help4.jsx';
 import { isTouch, useEscape } from '../util.js';
 
 const QUICK_TIPS = [
@@ -322,15 +323,10 @@ const MANAGER_TIPS = [
   'DMs: you can read every DM (under Team messages in the sidebar, or Team DMs on a phone) but can’t post in other people’s. You can change anyone’s profile picture and custom status from their profile (Edit profile → Status), and clear anyone’s display name (Edit profile → Profile → Clear display name; they’re told).',
 ];
 
-// 4.0 calls feature requests Feedback (bugs, ideas and changes, with area tags).
-const FEEDBACK_TIP = [
-  'Found a bug, or have an idea?',
-  `Open your menu (your name at the bottom of the sidebar, or your picture on a phone), then Feedback. Pick Bug, Idea or Change something, and up to 3 areas. It goes straight to ${REQUESTS_TO.split(' ')[0]}.`,
-];
-function TipList({ four = false }) {
+function TipList() {
   return (
     <ul className="tips">
-      {QUICK_TIPS.map((tip) => (four && tip[0] === 'Have an idea for the app?' ? FEEDBACK_TIP : tip)).map(([title, text]) => (
+      {QUICK_TIPS.map(([title, text]) => (
         <li key={title}>
           <div>
             <b>{title}</b>
@@ -394,7 +390,7 @@ export function WelcomeCard({ name, showRobot, pushStatus, onEnablePush, onClose
         <div className="dialog welcome" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="welcome-title">
           <h2 id="welcome-title">Welcome, {name.split(' ')[0]}</h2>
           <p className="muted">Here’s how the {TEAM_NAME} task board works.</p>
-          <TipList four={controls.v4 === true} />
+          <TipList />
           <Rules />
           <p className="muted small">You can see these tips again anytime with Help in your menu.</p>
           {pushStatus === 'off' ? (
@@ -532,51 +528,24 @@ const BEFORE_V4 = [
   [/^Pets: adopt one if you want\./, 'Pets: adopt one if you want. It grows with XP (never with coins), needs food and fun, and shows on your profile and next to your name. Don’t see the animal you want? Tap Request a pet under the adopt screen; it goes in the feature requests so others can 👍 it.'],
   [/^Market: see the candy owed/, 'Market: add perks (or pick from the ideas), approve or decline purchases, and start tournaments (the entry takes short amounts like 2.5k). Canceling one refunds every entry, and can delete it from the list too; finished ones can be deleted. In a tournament’s results you can void anyone’s result, and Clear or Void runs that need a check.'],
 ];
-// With 4.0 the games and coins moved from #arcade into the Arcade: those
-// lines say where things are now (the old #arcade words are for everyone else).
-const inArcade = (line) => line.replace(/ in #arcade\b/g, ' in the Arcade').replace(/^Games in #arcade/, 'Games in the Arcade');
-const FOR_V4 = [
-  [
-    /^Casino and coins: in #arcade/,
-    () =>
-      'Casino and coins: in the Arcade, tap a casino game (Slots, Blackjack, Crash, Mines, High-low, Roulette, Dice, Coin flip, or the Friday Lottery), pick your bet and tap Start. Typing a game anywhere, like /slots 20 or /chess @name, opens its start sheet in the Arcade, filled in. /daily (5 coins, plus 1 for each day in a row, up to 15), /work (only while you’re clocked in), /beg and /rob are tiles at the top of the Arcade; typed anywhere, they run there too and open their tile’s screen with the result. /give, /request for coins, /loan, /balance and /leaderboard go in the Arcade’s Lounge. The server rolls everything.',
-  ],
-  [/^Daily jackpot: in #arcade/, (line) => line.replace('in #arcade, /jackpot 2 buys', 'the Jackpot card in the Arcade buys tickets (or type /jackpot 2 for two). /jackpot 2 buys').replace('the strip at the top of #arcade shows both', 'the card shows both')],
-  [/^This week’s casino board/, (line) => line.replace('in #arcade. See it in #arcade or', 'in the Lounge. See it in the Arcade or')],
-  [/^Games in #arcade: challenge anyone/, (line) => inArcade(line).replace('challenge anyone (or @Trotbot) to', 'tap a game on a shelf, or challenge anyone (or @Trotbot) to') + ' The Arcade shows how much is left today.'],
-  [/^Games in #arcade, chess:/, inArcade],
-  [/^Games in #arcade, board games:/, (line) => inArcade(line).replace('tap 🎲 Board games at the top of #arcade (or type /games) to see them all', 'the Board games shelf in the Arcade has them all')],
-  [/^Tournaments: team management can start one/, (line) => inArcade(line).replace('from 🎲 Board games (or /tournament)', 'from the Tournaments card in the Arcade').replace('Sign up on the pinned card in the Arcade', 'Sign up on the Tournaments card in the Arcade')],
-  [
-    /^Chats list:/,
-    (line) =>
-      line
-        .replace('#arcade folds into one row that says how many are new', 'the Arcade has its own row, with how many Lounge messages are new and how many games wait on you')
-        .replace('Trotbot’s #lab-log never counts as unread', 'the Lab log row opens the Lab log page'),
-  ],
-  // 4.0's Lab log page takes the place of #lab-log.
-  [/^Under 15 minutes at the lab\?/, (line) => line.replace('Each lab day gets one card in #lab-log with everyone’s logs.', 'Each lab day gets one card on the Lab log page with everyone’s logs.')],
-  [/^Lab log: ending your shift asks/, (line) => line.replace('#lab-log has one Trotbot card per lab day', 'the Lab log page has one card per lab day')],
-  [/^Just for fun: Tetris and Minesweeper/, (line) => line.replace('Battleship is in #arcade', 'Battleship is in the Arcade')],
-  [/^Pet battles:/, inArcade],
-];
-const helpLine = (line, four) =>
-  four ? FOR_V4.find(([re]) => re.test(line))?.[1](line) || line : BEFORE_V4.find(([re]) => re.test(line))?.[1] || line;
+const helpLine = (line) => BEFORE_V4.find(([re]) => re.test(line))?.[1] || line;
 const helpShows = (line, controls) =>
   LINE_FEATURES.every(([re, id]) => !re.test(line) || controls.isOn(id)) &&
   (controls.v4 || !V4_LINES.some((re) => re.test(line))) &&
   !(controls.labLog === 'off' && /^Lab log page/.test(line));
 
-// tour: { label, run } when a version's tour can be replayed ("Show me what's new").
-export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequests, tour = null }) {
+// With 4.0: search and short topics (help/Help4.jsx). Without it: this one, as
+// it was, until 4.0 is on for everyone.
+// pages: the pages this person can open. tour: 4.0's tour, by chapter (or null).
+export function HelpDialog(props) {
+  const four = useControls().v4 === true;
+  const newest = visibleLog(CHANGELOG, four)[0];
+  return four ? <Help4 {...props} version={newest?.version} update={<UpdateCheck />} /> : <Help3 {...props} newest={newest} />;
+}
+
+function Help3({ isManager, showRobot, newest, onClose, onVersionLog, onRequests }) {
   const controls = useControls();
-  // The version log as this person sees it (no 4.0 until it's on for them).
-  const newest = visibleLog(CHANGELOG, controls.v4 === true)[0];
-  useEffect(() => {
-    const esc = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -594,62 +563,44 @@ export function HelpDialog({ isManager, showRobot, onClose, onVersionLog, onRequ
             </span>
             <span className="link-btn">Version log →</span>
           </button>
-          {tour && (
-            <button className="version-chip tour-chip" onClick={tour.run}>
-              <span>
-                <b>{tour.label}</b> · a quick tour, right on the screen
-              </span>
-              <span className="link-btn">Start →</span>
-            </button>
-          )}
-          <UpdateCheck />
           {controls.isOn('requests') && (
             <button className="version-chip idea-chip" onClick={onRequests}>
               <span>
-                {controls.v4 ? (
-                  <>
-                    <b>Feedback</b> · bugs and ideas go straight to {REQUESTS_TO.split(' ')[0]}
-                  </>
-                ) : (
-                  <>
-                    <b>Request a feature</b> · ideas go straight to {REQUESTS_TO.split(' ')[0]}
-                  </>
-                )}
+                <b>Request a feature</b> · ideas go straight to {REQUESTS_TO.split(' ')[0]}
               </span>
               <span className="link-btn">Send →</span>
             </button>
           )}
-          <TipList four={controls.v4 === true} />
+          <TipList />
           <Rules />
           <div className="help-sections">
             {SECTIONS.filter(
               ([title, items]) =>
                 (showRobot || title !== 'Robot (3D)') && controls.tabOn(SECTION_TABS[title]) && items.some((t) => helpShows(t, controls)),
-            ).map(
-              ([title, items]) => (
-                <details key={title}>
-                  <summary>{title}</summary>
-                  <ul>
-                    {items
-                      .filter((t) => helpShows(t, controls))
-                      .map((t) => (
-                        <li key={t}>{helpLine(t, controls.v4)}</li>
-                      ))}
-                  </ul>
-                </details>
-              ),
-            )}
+            ).map(([title, items]) => (
+              <details key={title}>
+                <summary>{title}</summary>
+                <ul>
+                  {items
+                    .filter((t) => helpShows(t, controls))
+                    .map((t) => (
+                      <li key={t}>{helpLine(t)}</li>
+                    ))}
+                </ul>
+              </details>
+            ))}
             {isManager && (
-              <details open>
+              <details>
                 <summary>Team management only</summary>
                 <ul>
                   {MANAGER_TIPS.filter((t) => helpShows(t, controls)).map((t) => (
-                    <li key={t}>{helpLine(t, controls.v4)}</li>
+                    <li key={t}>{helpLine(t)}</li>
                   ))}
                 </ul>
               </details>
             )}
           </div>
+          <UpdateCheck />
         </div>
       </div>
     </Overlay>

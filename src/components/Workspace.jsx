@@ -1020,6 +1020,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const shownViews = allViews.filter(([id]) => controls.tabOn(id));
   const byRank = (list) => [...list].sort((a, b) => rank(a[0]) - rank(b[0]));
   const views = byRank(shownViews.length ? shownViews : allViews);
+  // The pages Help talks about (Board and Table are both Tasks).
+  const helpPages = views.map(([id]) => (id === 'board' || id === 'table' ? 'tasks' : id));
   const [editTabs, setEditTabs] = useState(false);
   const [meMenu, setMeMenu] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -5519,6 +5521,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   <HelpDialog
                     isManager={actor.admin}
                     showRobot={showRobot}
+                    pages={helpPages}
+                    loansOn={loans.cfg.on || controls.exempt}
                     onClose={() => {
                       setShowHelp(false);
                       goBack('help');
