@@ -1,4 +1,4 @@
-// The coin reset (owner only): coinSeason({ action: 'reset' | 'undo' }).
+// The coin reset (owner only): coinSeason({ action: 'reset' | 'undo' | 'launch' }).
 // The pure part is shared/coinSeason.js; how balances count a season is in
 // shared/coins.js (wallet, seasonBank).
 //
@@ -10,27 +10,35 @@
 //      Nothing bought or bet with old-season coins pays in the new one: every
 //      game going on (gameSecrets) ends with no payout (held bets go back to
 //      the old season), the Friday lottery and the daily jackpot start over
-//      empty, and open market tournaments close with no prizes or refunds;
-//   3. then, if ticked: every open loan is closed (no coins move: the old
-//      debts were in numbers that meant nothing), and bought chat extras and
-//      perks are taken down (candy owed is real candy: never touched).
+//      empty, and open market tournaments close with no prizes or refunds.
+//      If ticked, every open loan is closed (no coins move: the old debts
+//      were in numbers that meant nothing);
+//   3. then, if ticked, bought chat extras and perks are taken down (candy
+//      owed is real candy: never touched).
 // undo(): the season before comes back (settings/coinSeason), and every bank
 //   doc's net that was moved aside is put back. Loans and extras closed by
 //   the reset stay closed. The saved hall of fame is marked undone.
+// launch({ confirm: 'RESET', reset }): Launch 4.0 in Controls. Turns 4.0 on for
+//   everyone, with a reset (loans closed, extras kept) if asked, in the same
+//   transaction: both happen or neither, so after an error it can just be
+//   pressed again. Refused once 4.0 is on, so a second press (or one from
+//   another device) never starts a second season.
 // Nothing here ever deletes a coin line, a task, a shift or a bank line.
 
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { isOwner, memberOk } from './shared/team.js';
 import { OPEN as LOAN_OPEN, seasonClosePatch } from './shared/loans.js';
-import { RESET_WORD, bankAtReset, bankAtUndo, endAtReset, lotteryAtReset, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
+import { RESET_WORD, alreadyOn, bankAtReset, bankAtUndo, endAtReset, lotteryAtReset, nextSeason, previousSeason, resetOptions, seasonSnapshot } from './shared/coinSeason.js';
 import { emptyPot } from './shared/jackpot.js';
 import { SEASON_START } from './shared/coins.js';
 
-const OPEN = { maxInstances: 5, invoker: 'public' };
+// Twice the usual memory: a reset holds every ledger line and open card at once.
+const OPEN = { maxInstances: 5, invoker: 'public', memory: '512MiB' };
 
 export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId, clearCache = () => {} }) {
   const seasonRef = db.doc('settings/coinSeason');
+  const controlsRef = db.doc('settings/controls');
   const note = (title, body = '') => ({ note: { title, body } });
 
   async function caller(req) {
@@ -63,6 +71,20 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     return rows;
   }
 
+  // In the launch's transaction: already on? Then nothing more happens. This
+  // can be the first answer the owner sees (the one that launched got lost), so
+  // it says which season is on, never that none was started.
+  async function launched(tx) {
+    if ((await tx.get(controlsRef)).get('v4Live') !== true) return null;
+    return { already: true, ...alreadyOn((await tx.get(seasonRef)).get('n')) };
+  }
+  // The other switches stay as they are.
+  const turnOn = (tx, me) => {
+    const at = Date.now();
+    tx.set(controlsRef, { v4Live: true, v4LiveAt: at, by: me, updatedAt: at }, { merge: true });
+  };
+
+  // opts.launch: 4.0 goes on in the same transaction.
   async function reset(me, data, opts) {
     const now = Date.now();
     const cur = (await seasonRef.get()).data() || null;
@@ -71,16 +93,19 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
     const snap = seasonSnapshot(rows, { n: ending, from: cur?.from || null, to: now, by: me });
     const banksQ = db.collection('bank');
     const out = await db.runTransaction(async (tx) => {
+      const on = opts.launch ? await launched(tx) : null;
+      if (on) return on;
       // Reads first: the season (nobody else reset in between), every bank
       // doc, and everything still going on that holds old-season coins.
       const again = (await tx.get(seasonRef)).data() || null;
       if ((again?.n || 0) !== (cur?.n || 0)) return note('Someone just changed the season.', 'Open it again and look first.');
-      const [banks, secrets, lottery, pots, tours] = await Promise.all([
+      const [banks, secrets, lottery, pots, tours, open] = await Promise.all([
         tx.get(banksQ),
         tx.get(db.collection('gameSecrets')),
         tx.get(db.doc('lottery/current')),
         tx.get(db.collection('jackpot').where('drawAt', '>=', now - 2 * 86400000)),
         tx.get(db.collection('tournaments').where('status', '==', 'open')),
+        opts.cancelLoans ? tx.get(db.collection('loans').where('status', 'in', LOAN_OPEN)) : { docs: [], size: 0 },
       ]);
       const cardRef = (d) => (d.get('where')?.conv ? db.doc(`channels/${d.get('where').conv}/messages/${d.id}`) : null);
       const gameCards = secrets.docs.map(cardRef);
@@ -90,7 +115,7 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
       const read = toRead.length ? await tx.getAll(...toRead) : [];
       const card = new Map(read.map((c) => [c.ref.path, c]));
       // One transaction holds at most 500 writes.
-      if (banks.size + 2 * secrets.size + 2 * livePots.length + tours.size + 4 > 480)
+      if (banks.size + 2 * secrets.size + 2 * livePots.length + tours.size + open.size + 5 > 480)
         return note('Too much is going on to reset right now.', 'Try again when fewer games are being played.');
       for (const d of banks.docs) {
         const next = bankAtReset(d.data(), doc.n);
@@ -116,27 +141,15 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
       });
       // Market tournaments: closed, no prizes and no entries back.
       for (const t of tours.docs) tx.update(t.ref, { status: 'done', cancelled: true, cancelledBy: 'season', winners: [], paid: [], paidAt: now, season: doc.n });
+      for (const l of open.docs) tx.update(l.ref, seasonClosePatch(l.data(), now));
       tx.set(db.doc(`coinSeasons/${ending}`), { ...snap, undone: false });
       tx.set(seasonRef, doc);
-      return { ok: true, n: doc.n, ended: ending, banks: banks.size, games, tournaments: tours.size };
+      if (opts.launch) turnOn(tx, me);
+      return { ok: true, n: doc.n, ended: ending, banks: banks.size, games, tournaments: tours.size, loans: open.size };
     });
     clearCache();
     if (!out.ok) return out;
-    let loans = 0;
     let extras = 0;
-    if (opts.cancelLoans) {
-      const open = await db.collection('loans').where('status', 'in', LOAN_OPEN).get();
-      for (const d of open.docs) {
-        await db
-          .runTransaction(async (tx) => {
-            const s = await tx.get(d.ref);
-            if (!s.exists || !LOAN_OPEN.includes(s.get('status'))) return;
-            tx.update(d.ref, seasonClosePatch(s.data(), now));
-            loans += 1;
-          })
-          .catch((e) => logger.warn('season loan', d.id, e.message));
-      }
-    }
     if (opts.clearExtras) {
       const list = await db.collection('purchases').get();
       for (const d of list.docs) {
@@ -152,7 +165,7 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
           .catch((e) => logger.warn('season extra', d.id, e.message));
       }
     }
-    return { ...out, loans, extras };
+    return { ...out, extras };
   }
 
   async function undo(me) {
@@ -185,16 +198,18 @@ export function coinSeasonFunctions({ db, coinData, freshCoins, owner, personId,
       return reset(me, data, opts);
     }
     if (d.action === 'undo') return undo(me);
+    if (d.action === 'launch') {
+      if (!resetOptions(d).confirmed) return note(`Type ${RESET_WORD} to start a new season.`);
+      if (d.reset === true) return reset(me, data, { cancelLoans: true, clearExtras: false, launch: true });
+      return db.runTransaction(async (tx) => {
+        const on = await launched(tx);
+        if (on) return on;
+        turnOn(tx, me);
+        return { ok: true };
+      });
+    }
     throw new HttpsError('invalid-argument', 'Unknown action.');
   });
 
-  // The reset for the scheduled 4.0 launch (functions/launch.js): the same as
-  // the owner's Launch 4.0 with "Start a new coin season" ticked (loans
-  // closed, extras kept), done in the owner's name.
-  async function launchReset() {
-    const data = await coinData();
-    return reset(data.rename(owner), data, { cancelLoans: true, clearExtras: false });
-  }
-
-  return { coinSeason, launchReset };
+  return { coinSeason };
 }

@@ -587,6 +587,7 @@ function loanItem(name, x) {
 // Casino and economy commands (daily, work, bets…), from the person's bank
 // doc, which only the server writes: its latest entries, plus one line for
 // everything older so the total matches.
+export const EARLIER_LABEL = 'Earlier casino and economy';
 export function bankItems(name, bank = {}, season = null) {
   const b = seasonBank(bank[name], season);
   if (!b) return [];
@@ -607,7 +608,7 @@ export function bankItems(name, bank = {}, season = null) {
       at: Math.min(...recent.map((x) => x.at), b.since || 1) - 1,
       amount: older,
       icon: '🎰',
-      label: 'Earlier casino and economy',
+      label: EARLIER_LABEL,
     });
   return recent;
 }
@@ -637,17 +638,6 @@ export function wallet(name, data) {
   return { balance: sumCoins(history), earned: sumCoins(earned), history };
 }
 
-// Which part of the history an entry belongs to (the Everyone view's chips).
-export function historyGroup(x) {
-  if (x.kind === 'casino' || (x.kind === 'refund' && x.game)) return 'casino';
-  if (x.kind === 'gift-in' || x.kind === 'gift-out') return 'gifts';
-  if (x.kind === 'prize') return 'prizes';
-  if (x.kind === 'loan') return 'loans';
-  if (x.kind === 'refund' || (x.kind === 'spend' && (x.what === 'market' || x.what === 'tournament'))) return 'market';
-  if (x.kind === 'spend') return 'spent';
-  return 'earned'; // tasks, hours, awards, bonuses
-}
-
 // Where a balance comes from: entries and coins by kind, for comparing the
 // app's numbers with the server's (the coinCheck function) category by
 // category. Kinds with nothing in them are left out.
@@ -668,14 +658,15 @@ export function breakdownGaps(app, server) {
     .filter((r) => !coinsAgree(r.app, r.server) || r.appN !== r.serverN);
 }
 
-// Who earned the most (tasks, hours, and bonuses; gifts don't count).
+// Who earned the most by working (tasks, hours, and bonuses; gifts don't
+// count, and a reversal only counts if the line it undoes did).
 export function leaderboard(roster, data, since = 0) {
   // Never before the coin season started.
   const season = data.cfg?.season;
   if (season) since = Math.max(since, season.from + 1);
   return roster
     .map((name) => {
-      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant')];
+      const items = [...withBoosts(name, earnedItems(name, data), data.ledger), ...ledgerItems(name, data.ledger).filter((x) => x.kind === 'grant' && (!x.reverses || /^(task|hours|grant)[|:]/.test(x.reverses)))];
       return { name, coins: items.filter((x) => x.at >= since).reduce((t, x) => t + x.amount, 0) };
     })
     .sort((a, b) => b.coins - a.coins);
@@ -1004,5 +995,6 @@ export function prizeEntry(name, { what, amount, label }, { ledger, gameCap, now
 
 // A history line's identity, for the owner's Reverse (CoinsEveryone.jsx): a
 // grant that reverses a line stores this key, so the line shows as reversed
-// and can't be reversed twice by mistake.
-export const historyKey = (x) => `${x.kind || ''}|${x.at || 0}|${x.amount || 0}|${String(x.label || '').slice(0, 120)}`;
+// and can't be reversed twice by mistake. A task's says which task: two
+// finished together have the same time, and a title can change.
+export const historyKey = (x) => `${x.kind === 'task' && x.id ? `task:${x.id}` : x.kind || ''}|${x.at || 0}|${x.amount || 0}|${String(x.label || '').slice(0, 120)}`;

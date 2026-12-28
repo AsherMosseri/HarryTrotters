@@ -1276,7 +1276,7 @@ function Economy({ c, by, at, Name }) {
             </div>
             <div className="cmd-stats">
               <span className="cz-pill">
-                <CoinNum n={c.earned} as="b" className="mono" /> earned
+                <CoinNum n={c.earned} as="b" className="mono" /> from tasks and lab hours
               </span>
               <span className="cz-pill">
                 <b className={`mono ${c.casino > 0 ? 'cz-up' : c.casino < 0 ? 'cz-down' : ''}`} title={f.title(c.casino)}>

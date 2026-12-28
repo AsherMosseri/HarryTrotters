@@ -151,3 +151,11 @@ export function resetOptions(d = {}) {
     clearExtras: d.clearExtras === true,
   };
 }
+
+// Launch 4.0 pressed when it's already on: what the owner reads.
+export const alreadyOn = (n) => ({ note: { title: '4.0 is already on for everyone.', body: `This press changed nothing.${n >= 2 ? ` Coin season ${n} is on.` : ''}` } });
+
+// A season that started this recently most likely came with the launch, so
+// launching again (after turning 4.0 off) doesn't offer another one by default.
+const FRESH_SEASON = 7 * 86400000;
+export const freshSeason = (season, now = Date.now()) => !!season && season.n >= 2 && now - (season.from || 0) < FRESH_SEASON;

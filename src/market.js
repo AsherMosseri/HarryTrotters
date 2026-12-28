@@ -4,6 +4,7 @@
 // same checks in demoStore.js). Nothing here decides what anything costs or
 // pays: the server does.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { teamDay } from '../functions/shared/coins.js';
 import { activeExtras, listedTournaments } from '../functions/shared/market.js';
 import { eventGearItem, giftOpen, mergePetDocs, petState, petsIn, petsInOrder } from '../functions/shared/pets.js';
 import { earnedIds, shownEvents, unseenIds } from '../functions/shared/events.js';
@@ -245,6 +246,16 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
   // games are open, so the listener isn't on all the time.
   const watchGames = useCallback((cb) => store.subscribePetGames?.(cb) || (() => {}), [store]);
 
+  // A day you walked around Pet City, for the owner's Usage page: once a day
+  // from each device (cityVisits, the way labTouches notes the tasks you open).
+  const visited = useRef('');
+  const visitCity = useCallback(() => {
+    const day = teamDay(Date.now());
+    if (actor.preview || visited.current === `${day} ${actor.name}`) return;
+    visited.current = `${day} ${actor.name}`;
+    store.addCityVisit?.(day, actor.name);
+  }, [store, actor]);
+
   // A pet's battle record ({ w, l, d } or null), by its owner and when it came to them.
   const battleRecord = useCallback((owner, born) => recordFor(battleDocs, owner, born, rename), [battleDocs, rename]);
 
@@ -253,7 +264,7 @@ export function useMarketData(store, { actor, rename, renames, shifts, balanceOf
   const deletePerk = useCallback((id) => store.deletePerk(id), [store]);
 
   return useMemo(
-    () => ({ perks, purchases, pets, tournaments, extras, petOf, petsOf, gifts, run, now, coinsOn, savePerk, deletePerk, events, allEvents: rawEvents, unlocks, askEvents: ask, petEvent, photos, death, watchGames, battleDocs, battleRecord, me: actor.name, rename }),
-    [perks, purchases, pets, tournaments, extras, petOf, petsOf, gifts, run, now, coinsOn, savePerk, deletePerk, events, rawEvents, unlocks, ask, petEvent, photos, death, watchGames, battleDocs, battleRecord, actor.name, rename],
+    () => ({ perks, purchases, pets, tournaments, extras, petOf, petsOf, gifts, run, now, coinsOn, savePerk, deletePerk, events, allEvents: rawEvents, unlocks, askEvents: ask, petEvent, photos, death, watchGames, visitCity, battleDocs, battleRecord, me: actor.name, rename }),
+    [perks, purchases, pets, tournaments, extras, petOf, petsOf, gifts, run, now, coinsOn, savePerk, deletePerk, events, rawEvents, unlocks, ask, petEvent, photos, death, watchGames, visitCity, battleDocs, battleRecord, actor.name, rename],
   );
 }

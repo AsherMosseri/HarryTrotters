@@ -36,7 +36,7 @@ import { skipReason as moveSkip } from '../../functions/shared/moveArcade.js';
 import { FIND } from '../../functions/shared/hiddenCoins.js';
 import * as coinAsk from '../../functions/shared/coinRequests.js';
 import * as seasons from '../../functions/shared/coinSeason.js';
-import { buildUsage, gameTotals, gameUsage, playOf } from '../../functions/shared/usage.js';
+import { buildUsage, gameUsage, learnEvents, marketEvents, playOf, playTotals, usageTeam } from '../../functions/shared/usage.js';
 import { doneTodayText, milestoneShout, taskUsageEvents } from '../../functions/shared/tasks.js';
 import * as goalsLib from '../../functions/shared/goals.js';
 import * as loanRules from '../../functions/shared/loans.js';
@@ -1008,6 +1008,24 @@ if (!state.chat40Seeded) {
   state.chat40Seeded = 1;
 }
 
+// The owner's Usage page: a few days in Pet City and some practice in Learn.
+if (!state.usageSeeded) {
+  const dayAgo = (n) => teamDay(Date.now() - n * 86400000);
+  const visits = [
+    ['Grace Molina', 0],
+    ['Leonard Brandt', 1],
+    ['Grace Molina', 3],
+    ['Leonard Brandt', 9],
+  ];
+  const seeded = visits.map(([person, n]) => [`${dayAgo(n)}_${personId(person)}`, { day: dayAgo(n), person, at: Date.now() - n * 86400000 }]);
+  state.cityVisits = { ...Object.fromEntries(seeded), ...state.cityVisits };
+  const answers = { 'Grace Molina': { [dayAgo(0)]: 6, [dayAgo(2)]: 11, [dayAgo(8)]: 4 }, 'Leonard Brandt': { [dayAgo(1)]: 3, [dayAgo(12)]: 9 } };
+  const blank = { banks: {}, pending: {}, stats: {}, auto: {}, daily: {}, secrets: {} };
+  state.quiz = { ...state.quiz };
+  for (const [name, days] of Object.entries(answers)) state.quiz[name] = { ...blank, ...state.quiz[name], days: { ...days, ...state.quiz[name]?.days } };
+  state.usageSeeded = 1;
+}
+
 // 3.7: the robot wishlist (functions/shared/wishlist.js): a handful of
 // wishes across the categories, with votes and every status. The servo is
 // linked both ways to the Smart Robot Servo in Parts (ordered).
@@ -1919,13 +1937,10 @@ function demoLine({ who, conv, msgId, game, net, cardAt }) {
   const recent = (state.bank || {})[who]?.recent || [];
   const note = (title, body = '') => ({ note: { title, body } });
   if (recent.some((x) => x.hold === msgId)) return { problem: note('Their bet in that game is still held.', 'Finish or cancel the game first.') };
-  const { line } = dispute.cardLine(recent, { conv, msgId, game, net, cardAt });
-  if (line?.card && line.amount !== net) return { problem: note('The card and their coin history don’t match.', 'Nothing was changed. Check it by hand.') };
-  if (!line) return { reverses: '' };
-  const key = dispute.lineKey(line);
-  if ((state.coins || []).some((x) => x.reverses === key && (x.to === who || x.person === who)))
-    return { problem: note('Already reversed in their coin history.', 'That line was put right from Coins. Nothing more to do.') };
-  return { reverses: key };
+  const theirs = (state.coins || []).filter((x) => x.reverses && (x.to === who || x.person === who));
+  const gone = theirs.filter((x) => x.type === 'grant').map((x) => x.reverses);
+  const link = dispute.linkCard(recent, gone, { conv, msgId, game, net, cardAt }, theirs.map((x) => x.reverses));
+  return link.problem ? { problem: note(link.problem, link.body) } : link;
 }
 // A handled casino report: the owner's "X reported a … result" notification
 // goes away (by its report id; older ones by who sent it and when).
@@ -3960,7 +3975,15 @@ export const demoStore = {
     }
     for (const x of state.shifts || []) events.push({ name: x.person, feature: 'shifts', at: Number(x.start) });
     for (const x of state.labLogs || []) events.push({ name: x.person, feature: 'lablogs', day: x.day });
-    for (const x of state.purchases || []) events.push({ name: x.person, feature: 'market', at: Number(x.at) });
+    events.push(...marketEvents(state.coins || []));
+    events.push(
+      ...learnEvents({
+        daily: Object.values(state.dailyAnswers || {}),
+        ledger: state.coins || [],
+        states: Object.entries(state.quiz || {}).map(([name, q]) => ({ name, days: q.days })),
+      }),
+    );
+    for (const x of Object.values(state.cityVisits || {})) events.push({ name: x.person, feature: 'city', day: x.day });
     for (const x of state.scoutEntries || []) events.push({ name: x.createdBy, feature: 'scouting', at: Number(x.createdAt) });
     events.push(...taskUsageEvents(state.tasks || [], state.milestones || []));
     // Barely used games: game cards and draws in #arcade, open rounds, all-time plays (like the server).
@@ -3968,8 +3991,9 @@ export const demoStore = {
     for (const p of Object.values(state.jackpot || {})) if (!p.drawn && jackpotLib.peopleIn(p)) plays.push({ game: 'jackpot', at: p.lastAt || now, n: jackpotLib.peopleIn(p) });
     const lotPeople = Object.keys(state.lottery?.tickets || {}).length;
     if (lotPeople) plays.push({ game: 'lottery', at: ((state.chat || {}).arcade || []).find((m) => m.id === state.lottery?.open?.id)?.at || now, n: lotPeople });
-    const games = gameUsage(plays, { now, totals: gameTotals(Object.values(state.bank || {})) });
-    return { ok: true, at: now, cached: false, usage: { ...buildUsage(events, { now, people: demoNames() }), games } };
+    const games = gameUsage(plays, { now, totals: playTotals(plays) });
+    const { team, others } = usageTeam({ people: state.people || [], roles: [...ROSTER.map((name) => ({ name })), ...(state.roles || [])], managers: [OWNER] });
+    return { ok: true, at: now, cached: false, usage: { ...buildUsage(events, { now, people: team, others }), games } };
   },
   // Your goals docs for today and this week (functions/goals.js writes them on the server).
   subscribeGoals(name, day, mon, cb) {
@@ -4000,9 +4024,17 @@ export const demoStore = {
       commit();
       return { ok: true };
     }
-    if (req?.action !== 'reset') return note('Unknown action.');
-    const opts = seasons.resetOptions(req);
+    const launch = req?.action === 'launch';
+    if (req?.action !== 'reset' && !launch) return note('Unknown action.');
+    const opts = launch ? { ...seasons.resetOptions(req), cancelLoans: true, clearExtras: false } : seasons.resetOptions(req);
     if (!opts.confirmed) return note(`Type ${seasons.RESET_WORD} to start a new season.`);
+    // Launch 4.0: once, and with its reset (if asked) in one go.
+    if (launch && state.controls?.v4Live === true) return { already: true, ...seasons.alreadyOn(cur?.n) };
+    if (launch) state.controls = { ...(state.controls || {}), v4Live: true, v4LiveAt: now, by: actor.name, updatedAt: now };
+    if (launch && !req.reset) {
+      commit();
+      return { ok: true };
+    }
     const { ending, doc } = seasons.nextSeason(cur, { now, by: actor.name });
     const names = [...new Set([...demoNames(), ...Object.keys(state.bank || {})].filter(Boolean))];
     const rows = names.map((name) => {
@@ -4147,7 +4179,7 @@ export const demoStore = {
         return note('There’s no loss to refund.', live && !live.final ? 'The game isn’t finished yet. Wait for it to settle, or dismiss.' : 'That card doesn’t show them losing coins.');
       const seen = dispute.historyCheck(state.bank?.[x.by]?.recent || [], x.cmd, refund, kept.cardAt || x.at);
       if (seen === 'missing') return note('I can’t find that loss in their coin history.', 'Dismiss it, or add the coins yourself as a bonus.');
-      const link = demoLine({ who: x.by, conv: x.conv, msgId: x.msgId, game: x.cmd, net: -refund, cardAt: kept.cardAt || x.at });
+      const link = demoLine({ who: x.by, conv: x.conv, msgId: x.msgId, game: x.cmd, net: -refund, cardAt: kept.cardAt || m?.at || x.at });
       if (link.problem) return link.problem;
       if (ctx.balanceOf && overCeiling(ctx.balanceOf(x.by) + (ctx.paid?.[x.by] || 0), refund, demoRules(x.by))) {
         const c = ceilingNote(x.by, 'Nobody can hold more than that. Nothing was refunded.', demoRules(x.by));
@@ -4390,6 +4422,27 @@ export const demoStore = {
     const note = (title, body = '') => ({ note: { title, body } });
     if (!actor.admin || actor.name !== REQUESTS_TO) return note(`Only ${REQUESTS_TO.split(' ')[0]} can do that.`);
     const { conv, msgId, person, mode } = req || {};
+    // Reverse on a history line with no card, like the server's reverseLine:
+    // once per line, for the amount the history has.
+    if (mode === 'line') {
+      const who = String(person || '').trim();
+      const history = ctx.historyOf?.(who) || [];
+      if ((state.coins || []).some((x) => x.reverses === req.line && (x.to === who || x.person === who))) return note('That line was already reversed.', 'Each line is put right once.');
+      const check = dispute.reverseCheck(history, req.line, { now });
+      if (check.problem) return note(check.problem, check.body);
+      // A gift's card (Undo) and its lines don't both move the coins.
+      const side = { 'gift-out': 'from', 'gift-in': 'to' }[check.line.kind];
+      const batches = side ? (state.coins || []).filter((x) => x.type === 'gift' && x[side] === who && x.at === check.line.at).map((x) => x.batch || x.key).filter(Boolean) : [];
+      if (batches.some((b) => (state.coins || []).some((x) => x.id === `undo-${b}-from`))) return note('That gift was already undone.', 'The coins went back when its card was undone.');
+      const entry = dispute.reverseEntry(check.line, { person: who, by: actor.name, now });
+      if (entry.amount > 0 && overCeiling(sumCoins(history), entry.amount, demoRules(who))) {
+        const c = ceilingNote(who, 'Nobody can hold more than that. Nothing was refunded.', demoRules(who));
+        return note(c.error, c.body);
+      }
+      state.coins = [...(state.coins || []), { id: uid(), ...entry }];
+      commit();
+      return { ok: true, mode: 'line', amount: entry.amount, person: who };
+    }
     const m = ((state.chat || {})[conv] || []).find((y) => y.id === msgId);
     if (!m?.cmd) return note('That game is gone.');
     // Undo on a /give card, the way the ownerRefund function does it.
@@ -4398,8 +4451,11 @@ export const demoStore = {
       if (c.name !== 'give') return note('That gift is gone.');
       if (!c.batch) return note('This gift can’t be undone from its card.', 'It was sent before Undo existed. Reverse it from their coin history instead.');
       if (c.undone) return note('That gift was already undone.');
+      const sent = (state.coins || []).filter((x) => x.type === 'gift' && (x.batch === c.batch || x.key === c.batch) && x.from === m.by);
+      const lineUndone = (x) => sent.some((g) => (x.to === g.to && x.reverses.startsWith(`gift-in|${g.at}|`)) || (x.to === g.from && x.reverses.startsWith(`gift-out|${g.at}|`)));
+      if ((state.coins || []).some((x) => x.reverses && lineUndone(x))) return note('Part of that gift was already reversed.', 'It was put right from their coin history, so undoing it all would move those coins twice. Reverse the rest from there too.');
       const boss = REQUESTS_TO.split(' ')[0];
-      const list = (state.coins || []).filter((x) => x.type === 'gift' && (x.batch === c.batch || x.key === c.batch) && x.from === m.by);
+      const list = sent;
       if (!list.length) return note('I can’t find that gift in the coin history.', 'Nothing was changed.');
       const total = sumCoins(list);
       // Like the server: the giver never goes past a googol.
@@ -5836,6 +5892,12 @@ export const demoStore = {
     if ((all[key] || []).includes(taskId)) return;
     // Only today's are useful; drop older days.
     state.labTouches = Object.fromEntries([...Object.entries(all).filter(([k]) => k.startsWith(day)), [key, [...(all[key] || []), taskId]]]);
+    commit();
+  },
+  async addCityVisit(day, name) {
+    const key = `${day}_${personId(name)}`;
+    if ((state.cityVisits || {})[key]) return;
+    state.cityVisits = { ...(state.cityVisits || {}), [key]: { day, person: name, at: Date.now() } };
     commit();
   },
   subscribeShifts(cb) {

@@ -4258,7 +4258,10 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .cv-people li.cv-head { display: flex; }
 .cv-head, .cv-person { display: flex; align-items: center; gap: 10px; }
 .cv-head { padding: 0 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-.cv-head span:not(.grow), .cv-person > :nth-child(n+3) { width: 56px; text-align: right; flex: none; }
+/* Wide enough for the longest number a column shows (9 characters, CoinsEveryone COL_MAX). */
+.cv-col { width: 82px; text-align: right; flex: none; white-space: nowrap; }
+.cv-person .cv-col { font-size: 13.5px; }
+.cv-person .cv-col-name { display: none; }
 .cv-person { width: 100%; min-height: 48px; padding: 6px 10px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .cv-person:hover { background: color-mix(in srgb, var(--accent) 10%, var(--surface-2)); }
 .cv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4269,8 +4272,21 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .cv-chips .chip { min-height: 34px; padding: 0 12px; }
 .cv-amt { display: flex; flex-direction: column; align-items: flex-end; flex: none; line-height: 1.25; }
 .cv-total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 8px 4px 0; border-top: 2px solid var(--border); font-size: 13.5px; }
-@media (max-width: 420px) {
-  .cv-head span:not(.grow), .cv-person > :nth-child(n+3) { width: 44px; font-size: 13px; }
+/* Phones: three columns of numbers don't fit beside a name, so Earned and
+   Casino go on a second line with their names, under it. */
+@media (max-width: 520px) {
+  .cv-head .cv-col { width: auto; }
+  .cv-head .cv-col:nth-child(n+3) { display: none; }
+  /* The second column is as wide as the longest Earned, so Casino starts at the same place in every row. */
+  .cv-person { display: grid; grid-template-columns: 28px 120px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; }
+  .cv-person > :first-child { grid-row: 1 / 3; }
+  .cv-person .cv-name { grid-column: 2 / 4; }
+  .cv-person .cv-col { width: auto; }
+  .cv-person > :nth-child(3) { grid-column: 4; font-size: 15px; }
+  .cv-person > :nth-child(n+4) { grid-row: 2; text-align: left; font-size: 12.5px; font-weight: 500; }
+  .cv-person > :nth-child(4) { grid-column: 2; }
+  .cv-person > :nth-child(5) { grid-column: 3 / 5; }
+  .cv-person .cv-col-name { display: inline; }
 }
 /* ---------- Channel requests: ask for a channel, and team management's list ---------- */
 .sb-add, .chan-new { position: relative; }

@@ -10,6 +10,7 @@
 //                                                 or every one from one person, each checked like disputeDecide
 //   ownerRefund({ conv, msgId, person, mode })     the owner only, from the card in chat (3.1.1):
 //                                                 'refund' a loss or 'takeback' a win, report or not
+//   ownerRefund({ person, line, mode: 'line' })    the owner only, Reverse on a history line with no card
 // A refund that would put the person over a googol (MAX_BALANCE, 3.1.5)
 // is refused and nothing changes; Refund all skips it and it stays waiting.
 //
@@ -29,7 +30,17 @@
 // already reversed that line from coin history (a grant that names it), they
 // refuse; if not, the refund names the line, so it shows as Reversed there
 // and can't be reversed again.
+//
+// Reverse on a history line with no card (a gift, a buy, an older casino
+// line) is worked out here too (reverseLine): the app sends which line, the
+// amount comes from the person's history as the server counts it, and each
+// line has a key doc in refundKeys, so two taps, two tabs or two devices at
+// the same moment write it once.
+//
+// A key doc is looked for under every name the person has had, so a rename
+// between two refunds doesn't make the second one look like the first.
 
+import { createHash } from 'node:crypto';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldPath } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
@@ -69,22 +80,33 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
     }
     return [...seen.values()];
   };
+  // The once-only key of a card and person, under any name they've had: the
+  // one that exists, or the one to write. (Reads, so before any write.)
+  async function keyOf(tx, msgId, who, rename) {
+    const ids = [...new Set([who, ...rename.aliases(who).slice(0, 30)].map((n) => d.refundKeyId(msgId, n)))];
+    const snaps = await Promise.all(ids.map((id) => tx.get(db.doc(`refundKeys/${id}`))));
+    return snaps.find((s) => s.exists) || snaps[0];
+  }
   // Inside a transaction: the person's history line for this card's result,
-  // and whether it was already reversed from coin history. { line, reverses }
-  // or { problem }.
+  // and whether it was already reversed from coin history. { reverses } or
+  // { problem }.
   async function lineFor(tx, banks, { who, aliases, conv, msgId, game, net, cardAt }) {
     const recent = banks.flatMap((b) => (b.exists ? b.get('recent') || [] : []));
     if (recent.some((x) => x.hold === msgId)) return { problem: note('Their bet in that game is still held.', 'Finish or cancel the game first.') };
-    const { line, candidates } = d.cardLine(recent, { conv, msgId, game, net, cardAt });
-    if (line?.card && line.amount !== net) return { problem: note('The card and their coin history don’t match.', 'Nothing was changed. Check it by hand.') };
-    if (!line) return { line: null, reverses: '' };
+    // The reversals that could be about this card: of the lines it could be,
+    // and of casino lines from around its time that aren't in the list any more.
+    const { candidates } = d.cardLine(recent, { conv, msgId, game, net, cardAt });
     const keys = [...new Set(candidates.map(d.lineKey))].slice(0, 30);
-    const used = (await tx.get(db.collection('coins').where('reverses', 'in', keys))).docs
-      .filter((x) => aliases.includes(x.get('to') || x.get('person') || ''))
-      .map((x) => x.get('reverses'));
-    const key = d.lineKey(line);
-    if (used.includes(key)) return { problem: note('Already reversed in their coin history.', `That line was put right from Coins. Nothing more to do.`) };
-    return { line, reverses: key };
+    const [from, to] = d.goneRange(cardAt);
+    const coins = db.collection('coins');
+    const found = await Promise.all([
+      ...(keys.length ? [tx.get(coins.where('reverses', 'in', keys))] : []),
+      tx.get(coins.where('reverses', '>=', from).where('reverses', '<=', to)),
+    ]);
+    const theirs = found.flatMap((q) => q.docs).filter((x) => aliases.includes(x.get('to') || x.get('person') || ''));
+    const gone = theirs.filter((x) => x.get('type') === 'grant').map((x) => x.get('reverses'));
+    const link = d.linkCard(recent, gone, { conv, msgId, game, net, cardAt }, theirs.map((x) => x.get('reverses')));
+    return link.problem ? { problem: note(link.problem, link.body) } : link;
   }
 
   const dispute = onCall(OPEN, async (req) => {
@@ -215,8 +237,7 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
       // The card as it is now (the server's own record); if it's gone, what the
       // report kept when it was made.
       const mref = (validConv(x.conv) && validId(x.msgId) ? msgDoc(x.conv, x.msgId) : db.doc('channels/none/messages/none'));
-      const keyRef = db.doc(`refundKeys/${d.refundKeyId(x.msgId, who)}`);
-      const [m, key, ...whoBanks] = await Promise.all([tx.get(mref), tx.get(keyRef), ...bankRefsOf(who, data.rename).map((r) => tx.get(r))]);
+      const [m, key, ...whoBanks] = await Promise.all([tx.get(mref), keyOf(tx, x.msgId, who, data.rename), ...bankRefsOf(who, data.rename).map((r) => tx.get(r))]);
       if (key.exists) return note(key.get('mode') === 'takeback' ? 'That win was already taken back.' : 'That result was already refunded.');
       const live = m.exists && m.get('cmd') ? d.cardLoss(m.get('cmd'), who, data.rename) : null;
       const kept = x.snapshot || {};
@@ -238,13 +259,13 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
         msgId: x.msgId,
         game: x.cmd,
         net: -loss,
-        cardAt: kept.cardAt || x.at,
+        cardAt: kept.cardAt || (m.exists && m.get('at')) || x.at,
       });
       if (link.problem) return link.problem;
       const over = await ceilingCheck(tx, who, loss, data);
       if (over) return over.problem;
-      tx.set(keyRef, { dispute: id, via: 'report', mode: 'refund', person: who, amount: loss, by: me, at: now });
-      tx.set(db.collection('coins').doc(`dispute-${id}`), d.refundEntry(who, loss, x.cmd, id, now, link.reverses));
+      tx.set(key.ref, { dispute: id, via: 'report', mode: 'refund', person: who, amount: loss, by: me, at: now });
+      tx.create(db.collection('coins').doc(), d.refundEntry(who, loss, x.cmd, id, now, link.reverses));
       tx.update(dref, { status: 'refunded', handledBy: me, handledAt: now, refund: loss, resolutionNote: resolution, history: seen });
       // The card says so too (everyone sees "Refunded by Asher").
       if (m.exists && m.get('cmd'))
@@ -375,6 +396,12 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
       if (key.exists || msg.get('cmd.undone')) return note('That gift was already undone.');
       const list = gifts.filter((g) => g.exists && g.get('type') === 'gift' && data.rename(g.get('from') || '') === giver).map((g) => g.data());
       if (!list.length) return note('I can’t find that gift in the coin history.', 'Nothing was changed.');
+      // A line of it that was reversed from coin history already moved coins back.
+      const lines = [...new Set(list.map((x) => x.at))].flatMap((at) => [`gift-in|${at}|`, `gift-out|${at}|`]);
+      const undone = (await Promise.all(lines.map((k) => tx.get(db.collection('coins').where('reverses', '>=', k).where('reverses', '<=', `${k}~`))))).flatMap((q) => q.docs);
+      const takers = new Set(list.map((x) => data.rename(x.to || '')));
+      if (undone.some((x) => (x.get('reverses').startsWith('gift-out') ? data.rename(x.get('to') || '') === giver : takers.has(data.rename(x.get('to') || '')))))
+        return note('Part of that gift was already reversed.', 'It was put right from their coin history, so undoing it all would move those coins twice. Reverse the rest from there too.');
       const total = sumCoins(list);
       // The giver gets it all back, but never past a googol (MAX_BALANCE).
       const over = await ceilingCheck(tx, giver, total, data);
@@ -382,14 +409,14 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
       const toWhat = c.group || list[0].to;
       tx.set(keyRef, { via: 'gift', mode: 'undogift', batch, giver, total, n: list.length, by: me, at: now });
       for (const x of list)
-        tx.set(db.collection('coins').doc(`undo-${batch}-${nameKey(x.to)}`), {
+        tx.create(db.collection('coins').doc(), {
           type: 'refund',
           person: x.to,
           amount: -x.amount,
           label: `Gift undone by ${ownerFirst}: from ${x.from}`,
           at: now,
         });
-      tx.set(db.collection('coins').doc(`undo-${batch}-from`), {
+      tx.create(db.collection('coins').doc(), {
         type: 'refund',
         person: giver,
         amount: total,
@@ -419,11 +446,54 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
     return { ok: true, mode: 'undogift', total: out.total, n: out.list.length };
   }
 
+  // The gifts (their batch, the id Undo uses) a history line is about.
+  async function giftsOf(tx, line, rename, who) {
+    if (line.kind !== 'gift-out' && line.kind !== 'gift-in') return [];
+    const side = line.kind === 'gift-out' ? 'from' : 'to';
+    const found = await tx.get(db.collection('coins').where('at', '==', line.at));
+    const ids = found.docs
+      .filter((x) => x.get('type') === 'gift' && rename(x.get(side) || '') === who)
+      .map((x) => x.get('batch') || (x.id.startsWith('gift-') ? x.id.slice(5, -(nameKey(x.get('to')).length + 1)) : ''));
+    return [...new Set(ids)].filter((b) => /^[\w-]{8,90}$/.test(b)).slice(0, 10);
+  }
+
+  // The owner's Reverse on one line of someone's coin history.
+  async function reverseLine({ person, key, me, data }) {
+    if (typeof person !== 'string' || !person.trim() || person.length > 80) return note('Whose line?');
+    if (typeof key !== 'string' || !key || key.length > 300) return note('Which line?');
+    const who = data.rename(person.trim());
+    const aliases = data.rename.aliases(who).slice(0, 30);
+    // One key doc per person and line, where the app can't write: a second try finds it.
+    const ref = db.doc(`refundKeys/line-${createHash('sha256').update(`${nameKey(who)}|${key}`).digest('hex').slice(0, 40)}`);
+    return db.runTransaction(async (tx) => {
+      const now = Date.now();
+      const [done, bank, used] = await Promise.all([tx.get(ref), tx.get(bankRef(who)), tx.get(db.collection('coins').where('reverses', '==', key))]);
+      const again = () => note('That line was already reversed.', 'Each line is put right once.');
+      if (done.exists || used.docs.some((x) => aliases.includes(x.get('to') || x.get('person') || ''))) return again();
+      const { history } = await freshCoins(who, bank.data() || {}, data);
+      const check = d.reverseCheck(history, key, { now });
+      if (check.problem) return note(check.problem, check.body);
+      const gifts = await giftsOf(tx, check.line, data.rename, who);
+      const undone = await Promise.all(gifts.map((b) => tx.get(db.doc(`refundKeys/gift-${b}`))));
+      if (undone.some((s) => s.exists)) return note('That gift was already undone.', 'The coins went back when its card was undone.');
+      const entry = d.reverseEntry(check.line, { person: who, by: me, now });
+      if (entry.amount > 0) {
+        const over = await ceilingCheck(tx, who, entry.amount, data);
+        if (over) return over.problem;
+      }
+      const coin = db.collection('coins').doc();
+      tx.create(ref, { via: 'line', mode: 'line', person: who, line: key, amount: entry.amount, coin: coin.id, by: me, at: now });
+      tx.create(coin, entry);
+      return { ok: true, mode: 'line', amount: entry.amount, person: who };
+    });
+  }
+
   const ownerRefund = onCall(OPEN, async (req) => {
     const ctx = await caller(req);
     const { me, data } = ctx;
     if (!isOwner(ctx)) throw new HttpsError('permission-denied', `Only ${ownerFirst} can do that.`);
     const { conv, msgId, person, mode } = req.data || {};
+    if (mode === 'line') return reverseLine({ person, key: req.data?.line, me, data });
     if (!validConv(conv) || !validId(msgId)) return note('Which game?');
     if (mode === 'undogift') return undoGift({ conv, msgId, me, data });
     if (mode !== 'refund' && mode !== 'takeback') return note('Refund or take back?');
@@ -431,11 +501,10 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
     const who = data.rename(person.trim());
     const aliases = data.rename.aliases(who).slice(0, 30);
     const mref = msgDoc(conv, msgId);
-    const keyRef = db.doc(`refundKeys/${d.refundKeyId(msgId, who)}`);
     const dref = db.doc(`disputes/${d.reportId(msgId, who)}`);
     const bankRefs = bankRefsOf(who, data.rename);
     const out = await db.runTransaction(async (tx) => {
-      const [m, key, rep, ...banks] = await Promise.all([tx.get(mref), tx.get(keyRef), tx.get(dref), ...bankRefs.map((r) => tx.get(r))]);
+      const [m, key, rep, ...banks] = await Promise.all([tx.get(mref), keyOf(tx, msgId, who, data.rename), tx.get(dref), ...bankRefs.map((r) => tx.get(r))]);
       const msg = m.exists ? { id: m.id, ...m.data() } : null;
       if (!msg?.cmd) return note('That game is gone.');
       const check = d.fixCheck(msg, who, mode, data.rename);
@@ -450,9 +519,9 @@ export function disputeFunctions({ db, coinData, freshCoins, notify, bankRef, ow
         const over = await ceilingCheck(tx, who, amount, data);
         if (over) return over.problem;
       }
-      tx.set(keyRef, { via: 'card', mode, person: who, amount, by: me, conv, msgId, at: now });
-      tx.set(
-        db.collection('coins').doc(`card-${msgId}-${nameKey(who)}`),
+      tx.set(key.ref, { via: 'card', mode, person: who, amount, by: me, conv, msgId, at: now });
+      tx.create(
+        db.collection('coins').doc(),
         d.fixEntry({ person: who, mode, amount, game: check.game, msgId, by: me, now, reverses: link.reverses }),
       );
       tx.update(mref, new FieldPath('cmd', 'adjust', nameKey(who)), d.adjustTag({ person: who, mode, amount, by: me, now }));

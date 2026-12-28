@@ -1630,7 +1630,7 @@ const seasons = coinSeasonFunctions({
 export const { coinSeason } = seasons;
 
 // The owner's Usage page (functions/usage.js).
-export const { usage } = usageFunctions({ db, coinData, owner: REQUESTS_TO });
+export const { usage } = usageFunctions({ db, renamer });
 
 // The weekly casino board's Monday post (functions/weekly.js).
 const weekly = weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone: TIME_ZONE, v4State: () => v4.state() });

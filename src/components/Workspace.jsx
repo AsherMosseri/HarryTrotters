@@ -157,6 +157,7 @@ import { OrderTracker, OrdersDialog, orderActive } from './AdOrders.jsx';
 import { setServerSkew } from '../serverTime.js';
 import { AdBlockWall, GameDialog, PrizeWheel, VideoAd } from './AdGames.jsx';
 import { coinInput, coinSettings, wallet } from '../coins.js';
+import { casinoOf, earnedOf } from '../coinStats.js';
 import { ArcadeWeekStrip, CoinSeasonAdmin, NewSeasonCard } from './CoinSeason.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { WISH_STATUSES } from '../../functions/shared/wishlist.js';
@@ -2073,7 +2074,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       disputeDecide: (req) => store.disputeDecide(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       disputeRefundAll: (req) => store.disputeRefundAll(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       // The owner's Refund / Take back on a game card (CardActions.jsx, and coin history's Reverse).
-      ownerRefund: (req) => store.ownerRefund(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
+      ownerRefund: (req) => store.ownerRefund(req, actor, { balanceOf: (n) => cmdData.current.wallet(n).balance, historyOf: (n) => cmdData.current.history(n) }).catch((e) => ({ note: noteFor(e, 'That didn’t go through') })),
       // Gambling buddy (CoinStats.jsx, functions/buddy.js).
       buddy: (req) =>
         store.buddy
@@ -3549,10 +3550,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           .map((x) => ({ name: rename(x.person || ''), since: x.start }))
           .sort((a, b) => a.since - b.since),
     },
+    history: (name) => walletOf(name).history,
     wallet: (name) => {
       const w = walletOf(name);
-      const b = coinData.bank[name];
-      return { balance: w.balance, earned: w.earned, casino: b?.net || 0, stats: b?.stats || {} };
+      // /balance: Earned and Casino the way Stats counts them (coinStats.js).
+      return { balance: w.balance, earned: earnedOf(w.history), casino: casinoOf(w.history), stats: coinData.bank[name]?.stats || {} };
     },
     // Inactive members aren't on it (functions/shared/activity.js).
     richest: () =>
@@ -5999,15 +6001,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               account={(data) => store.account(data)}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
               launch4={async (withReset) => {
-                // The coin reset first (if asked); if it doesn't go through, 4.0 doesn't launch.
-                if (withReset) {
-                  if (!store.coinSeason) return { error: 'The coin reset isn’t available here, so 4.0 didn’t launch.' };
-                  const r = await store.coinSeason({ action: 'reset', confirm: RESET_WORD, cancelLoans: true, clearExtras: false }, actor).catch((e) => ({ note: { title: e?.message || 'That didn’t go through.' } }));
-                  if (!r?.ok) return { error: `4.0 didn’t launch: the coin reset didn’t go through. ${[r?.note?.title, r?.note?.body].filter(Boolean).join(' ')}`.trim() };
-                }
-                await store.saveControls({ v4Live: true, v4LiveAt: Date.now() }, actor);
-                return { ok: true };
+                // The server does both at once (functions/coinSeason.js), and only once.
+                const r = await store
+                  .coinSeason({ action: 'launch', confirm: RESET_WORD, reset: withReset }, actor)
+                  .catch((e) => ({ note: { title: `I couldn’t tell if 4.0 launched: ${e?.message || 'no answer'}.`, body: 'Give it a minute. If this still says 4.0 is only on for you, press Launch 4.0 again; it can’t start twice.' } }));
+                if (r?.ok) return { ok: true };
+                const why = [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
+                return { error: why || '4.0 didn’t launch. Try again.' };
               }}
+              season={coinSeason}
               coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {

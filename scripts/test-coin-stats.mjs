@@ -3,8 +3,8 @@
 // the per-game numbers match the casino lines, and the chart scale copes
 // with balances up to a googol.
 // Run: node scripts/test-coin-stats.mjs
-import { balanceSeries, classify, coinScale, coinStats } from '../src/coinStats.js';
-import { coinInput, coinSettings, coinsAgree, sumCoins, teamDay, wallet } from '../functions/shared/coins.js';
+import { balanceSeries, casinoOf, classify, coinScale, coinStats, earnedOf, inChip } from '../src/coinStats.js';
+import { coinInput, coinSettings, coinsAgree, historyKey, leaderboard, sumCoins, teamDay, wallet } from '../functions/shared/coins.js';
 import { bankAfter, holdEntry } from '../functions/shared/casino.js';
 import { moneyLine } from '../functions/shared/arcade.js';
 
@@ -127,6 +127,47 @@ eq(s.loans.lent, 60, 'lent');
 eq(s.loans.gotBack, 60, 'got back');
 eq(s.loans.net, 200 - 110 - 60 + 60, 'loan net');
 eq(s.earned.total, s.earned.parts.reduce((n, p) => n + p.coins, 0), 'earned total');
+
+// ---------- one meaning of Earned (and of Casino) everywhere ----------
+// The Everyone list, a person's header, its Earned chip, /balance and Stats
+// all show the same number. (The list used to add up only tasks and lab hours
+// while its note promised quizzes and bonuses too.)
+const chipSum = (id) => sumCoins(w.history.filter((x) => inChip(x, id)));
+eq(earnedOf(w.history), s.earned.total, 'the Everyone column is Stats’ Earned');
+eq(chipSum('earned'), s.earned.total, 'so is the sum of the lines under the Earned chip');
+ok(earnedOf(w.history) !== w.earned, 'and it’s more than tasks and lab hours here');
+eq(casinoOf(w.history), s.gambling.net + s.gambling.earlier, 'the Casino column is Stats’ gambling, with the older lines');
+eq(chipSum('casino'), casinoOf(w.history), 'and its chip');
+eq(w.history.filter((x) => inChip(x, 'earned') && inChip(x, 'casino')).length, 0, 'no line is in both');
+eq(chipSum('all'), w.balance, 'All is the balance');
+for (const x of w.history) {
+  const chips = ['earned', 'spent', 'casino', 'gifts', 'loans', 'market'].filter((id) => inChip(x, id));
+  eq(chips.length, 1, `${x.kind} "${x.label}" is under one chip (Prizes is a part of Earned)`);
+}
+ok(inChip({ kind: 'prize', amount: 5, label: 'Wheel' }, 'prizes') && inChip({ kind: 'prize', amount: 5, label: 'Wheel' }, 'earned'), 'a prize is under Prizes, and earned');
+ok(inChip({ kind: 'refund', game: 'slots', amount: 5, label: 'Refund' }, 'casino') && !inChip({ kind: 'refund', game: 'slots', amount: 5, label: 'Refund' }, 'market'), 'a card’s refund is under Casino');
+ok(inChip({ kind: 'refund', amount: 5, label: 'Refund' }, 'market'), 'a Market refund under Market');
+const undo = { kind: 'grant', amount: 40, label: 'Reversed: Slots: lost 40', reverses: 'casino|5|-40|Slots: lost 40' };
+ok(inChip(undo, 'casino') && !inChip(undo, 'earned'), 'a casino loss given back isn’t earned');
+const lb = leaderboard([ME], { tasks: [], shifts: [], bank: {}, cfg: coinSettings({}), ledger: [{ type: 'grant', to: ME, amount: 7, at: now - 5 }, { type: 'grant', to: ME, amount: 40, at: now - 4, reverses: undo.reverses }] });
+// A reversed line of any kind is filed with what it undoes, so a refunded buy
+// or a returned gift isn't earned.
+const rev = (key) => classify({ kind: 'grant', amount: 5, label: 'Reversed', reverses: key }).source;
+eq(
+  ['spend|1|-5|Hat', 'refund|1|5|Hat', 'gift-out|1|-5|To Bo', 'gift-in|1|5|From Bo', 'loan|1|-5|Loan to Bo', 'task|1|15|CAD', 'hours|1|8|2 h', 'award|1|3|Quiz', 'prize|1|5|Wheel'].map(rev).join(' '),
+  'refund refund gift-out gift-in loan grant grant grant grant',
+  'reversals are filed with their line',
+);
+for (const label of ['Work: fixed a printer', 'Begging', 'Robbed Bo Li', 'Caught robbing Bo Li', 'Bo Li paid you a fine', 'Slots: lost 40', 'Lottery: 2 tickets', 'Earlier casino and economy']) {
+  const orig = { kind: 'casino', at: now - 50, amount: -20, label };
+  const both = [orig, { kind: 'grant', at: now, amount: 20, label: `Reversed: ${label}`, reverses: historyKey(orig) }];
+  eq([earnedOf(both), casinoOf(both)].join(' '), '0 0', `“${label}” reversed: Earned and Casino are both back at 0`);
+}
+const taken = { kind: 'refund', at: now - 50, amount: 20, label: 'Refund: Mines (Asher refunded)', game: 'mines' };
+eq(casinoOf([taken, { kind: 'grant', at: now, amount: -20, label: 'Reversed', reverses: historyKey(taken) }]), 0, 'a card’s refund, reversed: Casino is back at 0');
+const board = (reverses) => leaderboard([ME], { tasks: [], shifts: [], bank: {}, cfg: coinSettings({}), ledger: [{ type: 'grant', to: ME, amount: 5, at: now, reverses }] })[0].coins;
+eq(['spend|1|-5|Hat', 'gift-out|1|-5|To Bo', 'prize|1|-5|x', 'task|1|15|CAD', 'hours|1|8|2 h', 'grant|1|5|Bonus'].map(board).join(' '), '0 0 0 5 5 5', 'on the board only when the line counted there');
+eq(lb[0].coins, 7, 'nor on the Earned by working board (it says casino doesn’t count)');
 
 // ---------- days ----------
 ok(s.days.best && s.days.best.net > 0, 'a best day');

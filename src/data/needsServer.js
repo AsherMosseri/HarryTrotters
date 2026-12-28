@@ -93,6 +93,7 @@ const QUIET = new Set([
   'deleteProfileFile',
   'bumpLabChips',
   'addLabTouch',
+  'addCityVisit',
   'setRaceLive',
   'bumpAdStats',
   'useWallets',

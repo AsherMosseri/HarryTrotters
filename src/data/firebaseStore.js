@@ -1986,7 +1986,8 @@ export const firebaseStore = {
   },
   // The owner's reset and its undo (functions/coinSeason.js): { ok, … } or { note }.
   async coinSeason(req) {
-    return (await callable('coinSeason')(req)).data;
+    // Longer than the function itself may run (60 s), so a slow launch still gets its answer.
+    return (await callable('coinSeason', { timeout: 70000 })(req)).data;
   },
   // Your goals docs for today and this week (goals/{key}_{day}, goals/{key}_w{mon}; functions/goals.js).
   subscribeGoals(name, day, mon, cb) {
@@ -2291,6 +2292,11 @@ export const firebaseStore = {
       { day, person: name, taskIds: arrayUnion(taskId), at: Date.now() },
       { merge: true },
     ).catch(() => {});
+  },
+
+  // A day you walked around Pet City (the owner's Usage page counts the days).
+  addCityVisit(day, name) {
+    return quietSetDoc(doc(db, 'cityVisits', `${day}_${personId(name)}`), { day, person: name, at: Date.now() }).catch(() => {});
   },
 
   subscribeShifts(cb, onError) {

@@ -2,13 +2,14 @@
 // (team management only) everyone's coin history.
 import { useMemo, useState } from 'react';
 import { useControls } from '../controls.js';
-import { EXACT_LIMIT, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyGroup, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
+import { EXACT_LIMIT, breakdown, breakdownGaps, ceilingNote, coinsAgree, historyKey, overCeiling, setParts, sumCoins, wallet as walletOf } from '../coins.js';
 import { Avatar, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
-import { useCoinFormat } from './CoinNum.jsx';
+import { CoinNum, useCoinFormat } from './CoinNum.jsx';
+import { casinoOf, earnedOf, inChip } from '../coinStats.js';
 import { coinLabel, exactCoins, coinStyled, withExact } from '../coinFormat.js';
-import { FIXABLE, gameLabel } from '../../functions/shared/disputes.js';
+import { FIXABLE, gameLabel, reverseCheck, reversedIn } from '../../functions/shared/disputes.js';
 import { REQUESTS_TO } from '../config.js';
 import { amountTip, readAmount } from '../../functions/shared/amount.js';
 
@@ -147,6 +148,10 @@ const CHIPS = [
   ['market', 'Market'],
 ];
 
+// The most characters a number takes in the list's columns; a longer one is
+// written short (the exact number on hover).
+const COL_MAX = 9;
+
 // Team management: everyone's coins. A list of people, then one person's full history.
 export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
   const f = useCoinFormat();
@@ -157,12 +162,13 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
     () =>
       roster
         .filter((n) => n.toLowerCase().includes(q.trim().toLowerCase()))
-        .map((name) => ({ name, w: wallets[name], casino: data.bank[name]?.net || 0 }))
+        .map((name) => ({ name, w: wallets[name], earned: earnedOf(wallets[name].history), casino: casinoOf(wallets[name].history) }))
         .sort((a, b) => b.w.balance - a.w.balance || a.name.localeCompare(b.name)),
-    [roster, wallets, data, q],
+    [roster, wallets, q],
   );
+  const start = data.cfg?.season?.start || 0;
   if (who && wallets[who])
-    return <Person name={who} w={wallets[who]} casino={data.bank[who]?.net || 0} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} onBack={() => setWho(null)} />;
+    return <Person name={who} w={wallets[who]} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} onBack={() => setWho(null)} />;
   return (
     <>
       <label className="cv-search">
@@ -172,9 +178,9 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
       <ul className="cv-people">
         <li className="cv-head" aria-hidden="true">
           <span className="grow">Person</span>
-          <span>Balance</span>
-          <span>Earned</span>
-          <span>Casino</span>
+          <span className="cv-col">Balance</span>
+          <span className="cv-col">Earned</span>
+          <span className="cv-col">Casino</span>
         </li>
         {rows.map((r) => (
           <li key={r.name}>
@@ -183,20 +189,30 @@ export function EveryoneCoins({ roster, data, cfg, onCheck, onAdjust, onFix }) {
               <span className="grow cv-name">
                 <PlainName name={r.name} />
               </span>
-              <b className="mono" title={f.title(r.w.balance)}>{f.n(r.w.balance)}</b>
-              <span className="mono muted" title={f.title(r.w.earned)}>{f.n(r.w.earned)}</span>
-              <span className={`mono ${r.casino < 0 ? 'coins-minus' : r.casino > 0 ? 'coins-plus' : 'muted'}`}>{f.signed(r.casino)}</span>
+              <CoinNum as="b" className="mono cv-col" n={r.w.balance} max={COL_MAX} />
+              {/* Phones show these two on a second line, with their names. */}
+              <span className="cv-col muted">
+                <span className="cv-col-name">Earned </span>
+                <CoinNum className="mono" n={r.earned} max={COL_MAX} />
+              </span>
+              <span className="cv-col muted">
+                <span className="cv-col-name">Casino </span>
+                <CoinNum className={`mono ${r.casino < 0 ? 'coins-minus' : r.casino > 0 ? 'coins-plus' : ''}`} n={r.casino} signed max={COL_MAX} />
+              </span>
             </button>
           </li>
         ))}
         {!rows.length && <li className="muted">Nobody by that name.</li>}
       </ul>
-      <p className="muted tiny">Balance is everything counted now. Earned is tasks, lab hours, quizzes and bonuses. Casino is the net from /slots, /daily and the other commands.</p>
+      <p className="muted tiny">
+        Balance is everything counted now. Earned is tasks, lab hours, games and quizzes, prizes, bonuses, and /work, /beg and /rob
+        {start > 0 ? `, plus the ${start} coins everyone started this season with` : ''}, like Earned in Stats. Casino is won minus lost. Gifts, loans and Market buys are in the balance only.
+      </p>
     </>
   );
 }
 
-function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
+function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
   const f = useCoinFormat();
   const [chip, setChip] = useState('all');
   // The balance after each entry: start from today's and walk back. Past
@@ -225,7 +241,9 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
     }
     return out;
   }, [w]);
-  const shown = chip === 'all' ? all : all.filter((x) => historyGroup(x) === chip);
+  const shown = chip === 'all' ? all : all.filter((x) => inChip(x, chip));
+  const earned = useMemo(() => earnedOf(w.history), [w]);
+  const casino = useMemo(() => casinoOf(w.history), [w]);
   const rev = useReverse(name, w.history, onAdjust, onFix);
   const total = sumCoins(shown);
   return (
@@ -241,7 +259,7 @@ function Person({ name, w, casino, cfg, onCheck, onAdjust, onFix, onBack }) {
           </b>
           <span className="muted tiny">
             <span className="mono" title={f.title(w.balance)}>{f.n(w.balance)}</span> now ·{' '}
-            <span className="mono" title={f.title(w.earned)}>{f.n(w.earned)}</span> earned ·{' '}
+            <span className="mono" title={f.title(earned)}>{f.n(earned)}</span> earned ·{' '}
             <span className="mono">{f.signed(casino)}</span> casino
           </span>
         </span>
@@ -404,27 +422,33 @@ const GAME_LINE = new RegExp(`^(${[...new Set(FIXABLE.map((g) => (g === 'heist' 
 
 // The owner only: tap a history line to reverse it. A loss is refunded, a
 // gain is taken away, as a grant that names the line (historyKey), so the
-// balance and the history still add up, the line shows "Reversed", and it
-// can't be reversed twice. onAdjust is null for everyone else.
-// A game's line (3.1.1 on) names its card: that goes through the card instead
-// (onFix: the ownerRefund function), so the card and coin history share one
-// refund key and can't both pay. A bet still held in a live game can't be
+// balance and the history still add up, and the line shows "Reversed". The
+// server does it (onFix: the ownerRefund function), from the line as it counts
+// it and once per line, so two taps, tabs or devices can't both pay. onAdjust
+// is null for everyone else.
+// A game's line (3.1.1 on) names its card: that goes through the card instead,
+// so the card and coin history share one refund key and can't both pay. A bet still held in a live game can't be
 // reversed (the game's end pays it).
 export function useReverse(name, history, onAdjust, onFix) {
   const rules = useControls().rulesFor(name);
-  const reversed = useMemo(() => new Set(history.filter((x) => x.reverses).map((x) => x.reverses)), [history]);
+  const isReversed = useMemo(() => reversedIn(history), [history]);
   const [busy, setBusy] = useState('');
-  const can = (x) => !!onAdjust && x.amount !== 0 && !x.reverses && !x.held && !reversed.has(historyKey(x));
+  const can = (x) => !!onAdjust && !!onFix && x.amount !== 0 && !x.reverses && !x.held && !isReversed(x);
   const reverse = async (x) => {
     if (!can(x) || busy) return;
     const key = historyKey(x);
     const refund = x.amount < 0;
     const n = coinStyled(Math.abs(x.amount));
     const first = name.split(' ')[0];
-    const viaCard = !!(x.card && onFix);
+    const viaCard = !!x.card;
     const [conv, msgId] = viaCard ? String(x.card).split('/') : [];
-    // A refund written from here (a grant) can't put them over their ceiling
-    // either (the card's refund is checked by the server).
+    // Said before asking (the server checks again): lines that are still
+    // changing, and a refund that would put them over their ceiling.
+    const check = viaCard ? {} : reverseCheck(history, key);
+    if (check.problem) {
+      await alertDialog({ title: check.problem, body: check.body || '' });
+      return;
+    }
     if (refund && !viaCard && overCeiling(sumCoins(history), -x.amount, rules)) {
       const c = ceilingNote(name, undefined, rules);
       await alertDialog({ title: c.error, body: c.body });
@@ -443,13 +467,11 @@ export function useReverse(name, history, onAdjust, onFix) {
     });
     if (!ok) return;
     setBusy(key);
-    if (viaCard) {
-      const r = await onFix({ conv, msgId, person: name, mode: refund ? 'refund' : 'takeback' });
-      if (!r?.ok) await alertDialog({ title: r?.note?.title || 'That didn’t go through.', body: r?.note?.body || '' });
-    } else await onAdjust({ to: name, amount: -x.amount, note: `Reversed: ${x.label}`.slice(0, 140), reverses: key, at: Date.now() });
+    const r = await onFix(viaCard ? { conv, msgId, person: name, mode: refund ? 'refund' : 'takeback' } : { person: name, mode: 'line', line: key });
+    if (!r?.ok) await alertDialog({ title: r?.note?.title || 'That didn’t go through.', body: r?.note?.body || '' });
     setBusy('');
   };
-  return { can, reverse, isReversed: (x) => reversed.has(historyKey(x)), busy: (x) => busy === historyKey(x) };
+  return { can, reverse, isReversed, busy: (x) => busy === historyKey(x) };
 }
 
 // What a history row gets when the owner can reverse it: tap (or Enter) to reverse.
