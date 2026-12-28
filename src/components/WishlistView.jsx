@@ -975,7 +975,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
             {totals.approved > 0 && (
               <>
                 {' · '}
-                <b className="money">{money(totals.approved)}</b> approved, not bought yet
+                <b className="money">{money(totals.approved)}</b> approved, not bought
               </>
             )}
           </p>

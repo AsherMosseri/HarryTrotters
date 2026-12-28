@@ -242,3 +242,6 @@
   .llp-dialog { width: 100%; }
 }
 :root[data-motion='off'] .llp-react { transition: none; }
+/* Export's Dates row, with the shown week in it: its own full height (the
+   column squeezed it to half) and no gap under its label. */
+.nb-field > .seg-tabs { flex: none; margin: 0; max-width: none; }

@@ -230,6 +230,28 @@ await step('wishlist', kim, async () => {
   eq([(await get(`wishes/${w.id}`)).category, (await get(`wishes/${w.id}`)).name], ['other', 'Mecanum wheel set'], 'the deleted category’s wish is in Other');
 });
 
+// The same fixes for everyone who doesn't have 4.0 yet.
+await step('before4', ola, async () => {
+  await db.doc('settings/controls').set({ v4Live: false });
+  await db.doc('roles/ola-reed').update({ subteams: ['CAD', 'Electrical'] });
+  await kim.go('team');
+  ok(await until(async () => !(await kim.locator('.rt4-row').count()), 20000), 'without 4.0: the Roster as it was');
+  await kim.locator('main button', { hasText: 'Add person' }).click();
+  await kim.locator('.dialog input.input').first().fill('Sam Birch');
+  await kim.locator('.dialog button', { hasText: 'Add to team' }).click();
+  ok(!!(await until(async () => (await all('roles')).find((x) => x.name === 'Sam Birch'))), 'without 4.0: a person can be added too');
+  await ola.go('resources');
+  await click(ola, '.res-diagram-pic');
+  await ola.locator('.dg-screen').waitFor();
+  const was = JSON.stringify(await get('diagrams/electrical'));
+  await ola.locator('.dg-screen button', { hasText: 'Versions' }).click();
+  await ola.locator('.dg-history button').last().click();
+  await sleep(500);
+  await ola.locator('.dialog').last().getByRole('button', { name: 'Cancel' }).click();
+  await sleep(2500);
+  eq(JSON.stringify(await get('diagrams/electrical')), was, 'without 4.0: Restore asks first too, and Cancel changes nothing');
+});
+
 for (const [n, p] of [['Kim', kim], ['Ola', ola]]) ok(!p.errors.length, `no errors on ${n}’s pages`, p.errors);
 await app.close();
 done();
