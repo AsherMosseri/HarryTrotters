@@ -1742,7 +1742,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (todayCheckin && four ? usualFor(todayCheckin, usualAnswer(actor.name, today, checkins, { rename })) : null),
     [todayCheckin, four, actor.name, today, checkins, rename],
   );
-  const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup);
+  // A quiet one (New day) came with no notification, so the app itself asks,
+  // with your usual already picked, instead of leaving it to Today's card.
+  const checkinCard = !!(todayCheckin && four && myUsual && !controls.doc?.checkinPopup && !todayCheckin.quiet);
   const pendingCheckin =
     controls.isOn('checkins') &&
     !meInactive &&
@@ -5798,7 +5800,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {gate === 'checkin' && (
                   <CheckinGate
                     checkin={pendingCheckin}
-                    initial={answerOf(pendingCheckin, actor.name, rename)}
+                    initial={answerOf(pendingCheckin, actor.name, rename) || (pendingCheckin.quiet && pendingCheckin.id === todayCheckin?.id ? myUsual : null)}
                     rename={rename}
                     grade={gradeOf(actor.name)}
                     autoTimes={settings.autoShiftTimes}
