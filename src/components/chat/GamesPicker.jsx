@@ -4,7 +4,7 @@ import { Icon } from '../shell/icons.jsx';
 import { BOT } from '../../../functions/shared/arcade.js';
 
 // The board games picker (3.15): /games, the Board games button at the top
-// of #arcade, and Pet City's # door. Every board game in one list; pick one
+// of #arcade, and Pet City's Arcade chat door. Every board game in one list; pick one
 // to play Trotbot (easy, medium or hard: just for fun, no bet) or to
 // challenge a teammate (a bet is optional). The game starts on the server,
 // like typing the command.
@@ -30,7 +30,7 @@ const LEVELS = [
 ];
 
 // openGames({ game, tab }): game opens that game's row. Asked for before
-// the chat is there (Pet City's # door goes to #arcade first), it waits for it.
+// the chat is there (Pet City's Arcade chat door goes to #arcade first), it waits for it.
 const listeners = new Set();
 let waiting = null;
 export const openGames = (o = {}) => {

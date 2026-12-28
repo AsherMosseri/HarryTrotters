@@ -56,7 +56,7 @@ const SLOT_NAME = { ...Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s.name]))
 const SWATCH = { sunset: 'linear-gradient(135deg, #ffb36b, #f0627f)', midnight: 'linear-gradient(135deg, #5a6bd8, #1c2552)', crimson: 'linear-gradient(135deg, #f0707a, #8c1530)', golden: 'linear-gradient(135deg, #ffe27a, #d9a21b)' };
 
 // ---------- the Pets shelf ----------
-export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onArcadeChat }) {
+export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
   const market = useMarket();
   const list = market.petsOf(actor.name);
   const { incoming, outgoing } = market.gifts;
@@ -84,13 +84,13 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [], onA
         </section>
       )}
 
-      <ParkSection actor={actor} balance={balance} onArcadeChat={onArcadeChat} />
+      <ParkSection actor={actor} balance={balance} />
 
       {list.length > 0 && <PetGamesSection actor={actor} petName={list[0].pet.name} onOpen={setGames} />}
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
 
       {!list.length ? (
-        <section className="mk-sec">
+        <section className="mk-sec" id="pet-adopt">
           <div className="sec-head">
             <h2>Adopt a pet</h2>
           </div>

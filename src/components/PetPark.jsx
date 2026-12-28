@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { EVENT_GEAR, SPECIES, cleanGear, eventGearItem, gearItem, moodLine, titleOf } from '../../functions/shared/pets.js';
 import { anyReached, eventView, leftLabel, statusOf, MIN_HOURS } from '../../functions/shared/events.js';
 import { teamDay } from '../../functions/shared/coins.js';
@@ -16,6 +16,7 @@ import { BattleButton, BattleRecord } from './PetBattle.jsx';
 import { Tile, TodayRow } from './shell/TodayRow.jsx';
 import { petCityFact } from '../../functions/shared/today.js';
 import { XpBar } from './Pet.jsx';
+import { CityNavContext } from '../cityNav.js';
 
 // The pet park and team events (3.0.4). The park (Pet City since 3.10,
 // city/PetCity.jsx) has every teammate's pets in it; an event is a meter the whole team's lab time fills,
@@ -198,14 +199,27 @@ export function EventMeter({ ev, compact = false }) {
   );
 }
 
+// Is the full-screen city open? Coming back from a page one of its doors led
+// to (cityNav.js), it's open again from the start.
+function useCityFull(view) {
+  const nav = useContext(CityNavContext);
+  const back = nav?.reopen === view;
+  const [full, setFull] = useState(back);
+  const { reopened } = nav || {};
+  useEffect(() => {
+    if (back) reopened();
+  }, [back, reopened]);
+  return [full, setFull];
+}
+
 // ---------- on the Pets shelf ----------
 // Pet City (3.10) took the field's place: walk around it as your pet, with
 // the arcade and the food shop to walk into. actor and balance are for the
-// pet games and the shop; onArcadeChat opens #arcade (the arcade's side door).
-export function ParkSection({ actor, balance, onArcadeChat }) {
+// pet games and the shop.
+export function ParkSection({ actor, balance }) {
   const market = useMarket();
   const [pick, setPick] = useState(null);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useCityFull('market');
   const lead = market.events[0];
   return (
     <section className="mk-sec" id="pet-park">
@@ -218,8 +232,8 @@ export function ParkSection({ actor, balance, onArcadeChat }) {
       {market.events.map((ev) => (
         <EventMeter key={ev.id} ev={ev} />
       ))}
-      <PetCity ev={lead} mode="inline" actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onFull={() => setFull(true)} paused={full} />
-      {full && <CityFull ev={lead} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
+      <PetCity ev={lead} mode="inline" actor={actor} balance={balance} onPick={setPick} onFull={() => setFull(true)} paused={full} />
+      {full && <CityFull ev={lead} actor={actor} balance={balance} onPick={setPick} onClose={() => setFull(false)} />}
       {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
     </section>
   );
@@ -231,10 +245,10 @@ export function ParkSection({ actor, balance, onArcadeChat }) {
 // row: 4.0's Today, one line ("Pet City · Warm-up reached, 5 h to Halfway")
 // that opens Market, Pets (or walks around town when the Market is off).
 // tile: 4.0 Today's tile (opens the town to walk around).
-export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = false, tile = false }) {
+export function ParkCardToday({ onOpen, actor, balance, row = false, tile = false }) {
   const market = useMarket();
   const [pick, setPick] = useState(null);
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useCityFull('today');
   if (!market) return null;
   const ev = market.events.find((e) => ['live', 'upcoming'].includes(statusOf(e, market.now))) || market.events[0];
   if (!ev && !market.pets.size) return null;
@@ -259,7 +273,7 @@ export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = fals
             <Icon name="paw" size={26} />
           )}
         </Tile>
-        {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
+        {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onClose={() => setFull(false)} />}
         {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
       </>
     );
@@ -269,7 +283,7 @@ export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = fals
     return (
       <>
         <TodayRow label="Pet City" fact={petCityFact(v, market.pets.size)} onClick={onOpen || (actor ? () => setFull(true) : undefined)} />
-        {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
+        {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onClose={() => setFull(false)} />}
         {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
       </>
     );
@@ -293,7 +307,7 @@ export function ParkCardToday({ onOpen, actor, balance, onArcadeChat, row = fals
           </button>
         )}
       </div>
-      {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onArcadeChat={onArcadeChat} onClose={() => setFull(false)} />}
+      {full && <CityFull ev={ev} actor={actor} balance={balance} onPick={setPick} onClose={() => setFull(false)} />}
       {pick && <ParkCard entry={pick} onClose={() => setPick(null)} />}
     </section>
   );
