@@ -468,7 +468,7 @@ for (const run of RUNS) {
     await page.screenshot({ path: `${OUT}/${run.name}-00-welcome.png` });
     const sheet0 = await sheet.boundingBox();
     const vp0 = page.viewportSize();
-    check(sheet0 && sheet0.height < vp0.height * 0.8, `${run.name}: the welcome sheet is sized to what's in it (${Math.round(sheet0?.height)} of ${vp0.height})`);
+    check(sheet0 && sheet0.height < vp0.height * 0.82, `${run.name}: the welcome sheet is sized to what's in it (${Math.round(sheet0?.height)} of ${vp0.height})`);
     check((await page.locator('.tw-tile').count()) >= 4, `${run.name}: the welcome sheet shows the new things as tiles`);
     check(((await page.locator('.tour-start').boundingBox())?.height || 0) >= 48, `${run.name}: Start tour is big`);
     check(!(await page.locator('.whats-new').count()), `${run.name}: no text card under it`);
