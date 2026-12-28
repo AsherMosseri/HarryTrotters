@@ -251,18 +251,26 @@ function Challenge({ g, me, act, Name, now, mv, m, c }) {
         {g.kind === 'coinflip'
           ? `${g.a.split(' ')[0]} calls ${g.call}, ${g.b.split(' ')[0]} gets ${g.call === 'heads' ? 'tails' : 'heads'}`
           : 'higher roll wins, ties roll again'}
-        {rolled && g.kind === 'coinflip' && (
-          <span className={held ? 'cz-wait' : undefined}>
-            {' '}
-            · It’s <b>{g.flip}</b>.
-          </span>
-        )}
+        {rolled &&
+          g.kind === 'coinflip' &&
+          (held ? (
+            <span className="cz-wait"> · It’s {g.flip}.</span>
+          ) : (
+            <>
+              {' '}
+              · It’s <b>{g.flip}</b>.
+            </>
+          ))}
       </div>
       {isLive(g.status) && <Invite g={g} me={me} act={act} game="challenge" now={now} mv={mv} />}
       {rolled && g.rerolls > 0 && <div className={`muted tiny${held ? ' cz-wait' : ''}`}>Tied {g.rerolls === 1 ? 'once' : `${g.rerolls} times`}, so they rolled again.</div>}
-      <div className={held ? 'cz-wait' : undefined}>
+      {held ? (
+        <div className="cz-wait">
+          <Result g={g} Name={Name} />
+        </div>
+      ) : (
         <Result g={g} Name={Name} />
-      </div>
+      )}
     </div>
   );
 }
