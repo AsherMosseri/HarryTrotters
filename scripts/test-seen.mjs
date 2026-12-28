@@ -33,9 +33,6 @@ eq(S.deviceSeen({ version: '3.12.0', welcomed: true, newHere: 'due', now: NOW })
 eq(S.deviceSeen({ version: '4.0.0', welcomed: true, newHere: 'seen', now: NOW }).welcome, NOW, 'new here, and you saw it');
 eq(S.deviceSeen({ version: '4.0.0', welcomed: true, flow: { hello: 1, look: 2, notify: 3, locate: 4, tour: 5, done: 5 }, now: NOW }).flow, { hello: 1, look: 2, tour: 5 }, 'the phone’s own questions (notifications, location) stay on the device');
 eq(S.deviceSeen({ version: '4.0.0', look: { first: true, season: '2026' }, welcomed: true, now: NOW }).look, { first: true, season: '2026' }, 'an answered look picker');
-eq(S.deviceSeen({ version: null, look: { first: true, season: '2026' }, welcomed: true, now: NOW }).look, undefined, 'a look someone else answered on a shared iPad isn’t yours');
-eq(S.deviceSeen({ version: '3.12.0', welcomed: true, pick: { palette: 'ocean', season: null, theme: 'dark' }, now: NOW }).look, { pick: '{"palette":"ocean","season":null,"theme":"dark"}' }, 'colors picked before 4.0 come along, without marking the picker answered');
-eq(S.deviceSeen({ version: '3.12.0', welcomed: true, pick: { palette: '', season: null, theme: 'system' }, now: NOW }).look, undefined, 'the look everyone starts with isn’t a pick');
 eq(S.deviceSeen({ version: '4.0.0', welcomed: true, coin: 2, tips: { shifts: 9 }, now: NOW }), { welcome: NOW, version: '4.0.0', coin: 2, tips: { shifts: 9 } }, 'the coin season card and page tips');
 
 // ---- together: the furthest of the two ----

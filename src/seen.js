@@ -47,13 +47,7 @@ export function cleanSeen(s) {
   };
 }
 
-// The colors on this device as text (null: what everyone starts with, so not
-// a pick). Text, so saving a new pick replaces the old one whole.
-export function pickText({ palette = '', season = null, theme = 'system', custom = null } = {}) {
-  if (!palette && !season && (!theme || theme === 'system')) return null;
-  const text = JSON.stringify({ palette, season, theme, ...(palette === 'custom' && custom && { custom }) });
-  return text.length <= 2000 ? text : null;
-}
+// A look saved as text (myLook.js lookText), as a look again (null: not one).
 export function readPick(text) {
   try {
     const p = JSON.parse(text);
@@ -67,15 +61,14 @@ export function readPick(text) {
 // seen (its key carries their name; personalKeys.js) says so.
 export const usedHere = ({ version = null, flow = null } = {}) => !!version || !!(isMap(flow) && flow.hello);
 
-// What this device says this person has seen. The welcome and the look have
-// no name on them (one per device), so on a shared iPad they count only for
-// someone who has used it before. newHere: 'due' for someone brand new here
-// who hasn't closed the welcome, 'seen' once they have.
-export function deviceSeen({ version = null, welcomed = false, newHere = null, flow = null, look = null, pick = null, coin = 0, tips = null, now = Date.now() } = {}) {
+// What this device says this person has seen. The welcome has no name on it
+// (one per device), so on a shared iPad it counts only for someone who has
+// used it before. The look is their own record (myLook.js). newHere: 'due' for
+// someone brand new here who hasn't closed the welcome, 'seen' once they have.
+export function deviceSeen({ version = null, welcomed = false, newHere = null, flow = null, look = null, coin = 0, tips = null, now = Date.now() } = {}) {
   const mine = usedHere({ version, flow });
   const saw = newHere === 'seen' || (!newHere && mine && !!welcomed);
-  const picked = mine && newHere !== 'due' ? { ...(isMap(look) ? look : {}), ...(!look?.pick && pick && pickText(pick) && { pick: pickText(pick) }) } : {};
-  return cleanSeen({ welcome: saw ? now : 0, version, flow, look: picked, coin, tips });
+  return cleanSeen({ welcome: saw ? now : 0, version, flow, look, coin, tips });
 }
 
 const earliest = (a, b) => (a && b ? Math.min(a, b) : a || b);
@@ -90,6 +83,8 @@ function latest(a = {}, b = {}) {
   for (const k of Object.keys(b)) out[k] = Math.max(a[k] || 0, b[k]);
   return out;
 }
+// The last look picked wins. With no times (looks from before there were any),
+// the account's stays.
 function mergeLook(a = {}, b = {}) {
   const [from, other] = (a.at || 0) > (b.at || 0) ? [a, b] : [b, a];
   const season = [a.season, b.season].filter(Boolean).sort().at(-1);

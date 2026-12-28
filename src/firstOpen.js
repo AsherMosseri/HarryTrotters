@@ -4,7 +4,7 @@
 // (scripts/test-first-open.mjs) runs it in node.
 //
 //   1. hello   Welcome (a brand new account) or "4.0 is here" (upgrading)
-//   2. look    Pick your look (in season; its own record, look-picker)
+//   2. look    Pick your look (in season; the person’s own record, myLook.js)
 //   3. notify  Turn on notifications, only if this device can and they're off
 //   4. locate  The lab location check, only if it's on and the phone hasn't
 //              been asked yet

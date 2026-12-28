@@ -94,8 +94,10 @@ import PageTip from '../tour/PageTip.jsx';
 import { chaptersOf, cleanTour, startSteps, tipsFor } from '../tour/chapters.js';
 import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, markDone, stepOf, withAccount } from '../firstOpen.js';
-import { pickText, readPick } from '../seen.js';
+import { usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { answeredWith, opened } from '../myLook.js';
+import { useLookSync, useMyLook } from '../useMyLook.js';
 import { latestTour, parseView, shortVersion, tourSteps, tourVersion } from '../tour/steps.js';
 import { closeGames, onOpenGames, openGames } from './chat/GamesPicker.jsx';
 import ArcadePage from './arcade/ArcadePage.jsx';
@@ -191,8 +193,8 @@ import { BattleAsk } from './PetBattle.jsx';
 import { XpPop } from './Pet.jsx';
 import { setUndoSink, undoable } from '../undo.js';
 import { useGateQueue } from '../gateQueue.js';
-import { WinterContext, readPickerRecord, useWinterState } from '../winter.js';
-import { LEVELS, LOOKS, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
+import { WinterContext, useWinterState } from '../winter.js';
+import { LEVELS, LOOKS, activeLook, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
@@ -813,15 +815,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0's first-open flow (src/firstOpen.js), step by step.
   const [firstRec, setFirstRec] = useLocalStorage(useMemo(() => myKey(FLOW_KEY), [myKey]), null);
   // The look on this device: light or dark, the color theme, the season's
-  // look, the custom theme (the theme menu and the season's code are below).
-  const [theme, setTheme] = useLocalStorage('theme', 'system');
-  const [palette, setPalette] = useLocalStorage('palette', '');
-  const [seasonChoice, setSeasonChoice] = useLocalStorage('season-look', null);
-  const [customTheme, setCustomTheme] = useLocalStorage('custom-theme', CUSTOM_DEFAULT);
-  // Pick your look (4.0): answered (pickerDone), and how everything was when
-  // it opened ("Keep my current look" puts it back).
-  const [pickerRecord, setPickerRecord] = useLocalStorage('look-picker', null);
-  const pickSnap = useRef(null);
+  // look, the custom theme (the theme menu and the season's code are below),
+  // and this person's own record of what they picked (myLook.js).
+  const myLook = useMyLook({
+    myKey,
+    person: actor.name,
+    rename,
+    renames,
+    preview: !!actor.preview,
+    used: usedHere({ version: seenVersion, flow: firstRec }),
+    welcomed: !!welcomed,
+    previews: actor.name === REQUESTS_TO,
+  });
+  const { theme, setTheme, palette, setPalette, season: seasonChoice, setSeason: setSeasonChoice, custom: customTheme, setCustom: setCustomTheme } = myLook;
   const [seasonSeen, setSeasonSeen] = useState(() => {
     try {
       return Number(localStorage.getItem(myKey('coin-season-seen')) || 0);
@@ -837,12 +843,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // that they may have seen already is shown).
   const [newHere, setNewHere] = useLocalStorage(useMemo(() => myKey('new-here'), [myKey]), null);
   const joinedAt = useMemo(() => joinedByName(people, [], rename).get(actor.name) || null, [people, rename, actor.name]);
-  const lookHere = pickSnap.current ? { palette: pickSnap.current.palette, season: pickSnap.current.choice, theme: pickSnap.current.theme, custom: customTheme } : { palette, season: seasonChoice, theme, custom: customTheme };
   const { who, all: allSeen } = useSeen({
     store,
     person: actor.name,
     preview: !!actor.preview,
-    device: { version: seenVersion, welcomed: !!welcomed, flow: firstRec, look: pickerRecord, pick: lookHere, coin: seasonSeen, tips: tipsSeen },
+    device: { version: seenVersion, welcomed: !!welcomed, flow: firstRec, look: myLook.rec, coin: seasonSeen, tips: tipsSeen },
     peopleIn: people.length > 0,
     joined: joinedAt,
     newHere,
@@ -945,32 +950,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (who !== 'known') return;
     if (!welcomed) setWelcomed(true);
     if (allSeen.version && isNewer(allSeen.version, seenVersion)) setSeenVersion(allSeen.version);
-    if (allSeen.look?.first && !(pickerRecord?.first && (pickerRecord.season || '') >= (allSeen.look.season || ''))) setPickerRecord({ ...(pickerRecord || {}), first: true, season: allSeen.look.season || null });
     if (Object.entries(allSeen.tips || {}).some(([id, at]) => !(tipsSeen[id] >= at))) setTipsSeen(allSeen.tips);
-  }, [who, welcomed, setWelcomed, allSeen, seenVersion, setSeenVersion, pickerRecord, setPickerRecord, tipsSeen, setTipsSeen]);
-  // A look changed later (the theme menu) is the account's newest pick too.
-  const lookNow = pickText(lookHere) || '';
-  const lookWas = useRef(lookNow);
-  useEffect(() => {
-    if (pickSnap.current || lookNow === lookWas.current) return;
-    lookWas.current = lookNow;
-    if (!actor.preview) setPickerRecord((r) => (r?.first ? { ...r, at: Date.now(), pick: lookNow } : r));
-  }, [lookNow, setPickerRecord, actor.preview]);
-  // A device nobody has used yet starts with the look you picked (4.0). One
-  // that has its own look, or that someone else uses, keeps it.
-  const blankDevice = useRef(!welcomed && !pickerRecord && !lookNow);
-  const accountPick = allSeen.look?.pick;
-  useEffect(() => {
-    if (who !== 'known' || !four || !blankDevice.current || !controls.isOn('themes')) return;
-    blankDevice.current = false;
-    const p = accountPick && readPick(accountPick);
-    if (!p) return;
-    lookWas.current = accountPick;
-    setPalette(p.palette === 'custom' && !p.custom ? '' : p.palette);
-    if (p.custom) setCustomTheme({ ...CUSTOM_DEFAULT, ...p.custom });
-    setSeasonChoice(p.season);
-    setTheme(p.theme);
-  }, [who, four, controls, accountPick, setPalette, setCustomTheme, setSeasonChoice, setTheme]);
+  }, [who, welcomed, setWelcomed, allSeen, seenVersion, setSeenVersion, tipsSeen, setTipsSeen]);
+  // A look changed here is their newest pick; a device nobody has used yet
+  // starts with the one on the account (useMyLook.js).
+  const lookSettling = useLookSync(myLook, { who, best: allSeen.look, four, themesOn: controls.isOn('themes') });
   const whatsNew = who !== 'known'
     ? null
     : first30
@@ -4026,7 +4010,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // on another device counts here too (seen.js), all but the phone's own questions.
   const brandNew = who === 'new';
   const flowRec = useMemo(() => withAccount(firstRec, allSeen.flow), [firstRec, allSeen.flow]);
-  const lookDue = who !== 'wait' && pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: allSeen.look || pickerRecord });
+  const lookDue = who !== 'wait' && !lookSettling && pickerDue({ four, themesOn: controls.isOn('themes'), preview: !!actor.preview, day: winter.day, record: allSeen.look });
   const upgrading = who === 'known' && isNewer('4.0.0', seen);
   const flow = inFlow({ four, preview: !!actor.preview, held: who === 'wait', rec: flowRec, newHere: brandNew, upgrading });
   // Whether the phone has been asked for its location yet (only asked about
@@ -4073,6 +4057,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     // The coin season card waits until the first-open flow is over.
     season: showSeasonCard && !tour && controls.isOn('coins') && !flow,
     whatsnew: (whatsNew?.length > 0 || (due.tour && ready)) && !showLog && !tour,
+  });
+  // Pick your look: how everything was when it opened ("Keep my current look"
+  // puts it back, and it's what "Current" means). Kept on this device until
+  // it's answered, so closing the app in the middle loses nothing (myLook.js).
+  const before = myLook.rec?.before || null;
+  const lookBefore = useMemo(() => {
+    const look = before ? { ...myLook.look, palette: before.palette, season: before.season, theme: before.theme } : myLook.look;
+    return { look, winter: activeLook({ four, themesOn: controls.isOn('themes'), day: winter.day, palette: look.palette, choice: look.season }) };
+  }, [before, myLook.look, four, controls, winter.day]);
+  useEffect(() => {
+    if (actor.preview) return;
+    if (gate === 'look' && !before) myLook.setRec((r) => (r?.before ? r : opened(r, myLook.look)));
+    // Answered on another device while it was open here.
+    else if (before && !lookDue) {
+      myLook.show(lookBefore.look);
+      myLook.setRec(({ before: _b, ...r }) => r);
+    }
   });
   // Which flow step is up, and "Step 2 of 5" for it (only while in the flow).
   const flowId = !flow ? null : { welcome: 'hello', hello: 'hello', look: 'look', notify: 'notify', locate: 'locate', whatsnew: due.tour ? 'tour' : null }[gate] || null;
@@ -5483,21 +5484,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 )}
                 {gate === 'look' &&
                   (() => {
-                    // How it was when the picker opened, for "Keep my current look".
-                    if (!pickSnap.current) pickSnap.current = { palette, choice: seasonChoice, theme, look: winter.look, level: winter.level };
-                    const snap = pickSnap.current;
-                    const finish = (look) => {
-                      pickSnap.current = null;
-                      const pick = pickText({ ...look, custom: customTheme }) || '';
-                      lookWas.current = pick;
-                      setPickerRecord({ ...pickerDone(winter.day), at: Date.now(), pick });
-                    };
+                    const { look: was, winter: wasOn } = lookBefore;
+                    const finish = (look) => myLook.setRec((r) => answeredWith(r, { look, done: pickerDone(winter.day), best: allSeen.look }));
                     return (
                       <LookPicker
                         day={winter.day}
                         moving={winter.moving}
-                        current={{ look: snap.look, palette: snap.palette, level: snap.level, theme: snap.theme }}
-                        extra={snap.palette === 'custom' ? { label: 'Custom', t: { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 } } : snap.palette === 'profile' ? { label: 'My profile', t: { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 } } : null}
+                        current={{ look: wasOn?.look || null, palette: was.palette, level: wasOn?.level || null, theme: was.theme }}
+                        extra={was.palette === 'custom' ? { label: 'Custom', t: { accent: customTheme.colors?.[0], colors: customTheme.colors || CUSTOM_DEFAULT.colors, tint: 22 } } : was.palette === 'profile' ? { label: 'My profile', t: { accent: profileTheme.colors[0], colors: profileTheme.colors, tint: 22 } } : null}
                         apply={({ look, palette: pal, level, theme: th }) => {
                           if (look) setSeasonChoice(lookChoice(look, level, winter.day));
                           else {
@@ -5507,12 +5501,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                           setTheme(th);
                         }}
                         flow={flowStep}
-                        onDone={() => finish({ palette, season: seasonChoice, theme })}
+                        onDone={() => finish(myLook.look)}
                         onKeep={() => {
-                          setPalette(snap.palette);
-                          setSeasonChoice(snap.choice);
-                          setTheme(snap.theme);
-                          finish({ palette: snap.palette, season: snap.choice, theme: snap.theme });
+                          myLook.show(was);
+                          finish(was);
                         }}
                       />
                     );

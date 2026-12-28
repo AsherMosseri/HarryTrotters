@@ -7,7 +7,8 @@
 // Stored on this device:
 //   season-look   { look, level, season }  the pick in the theme menu or the
 //                                           picker (lookChoice), this season only
-//   look-picker   { first, season }        Pick your look was answered (pickerDone)
+//   look-picker   { first, season }        Pick your look was answered, before that
+//                                           was kept with the person (myLook.js)
 // Shown to CSS on <html>: data-season="winter|christmas|…" and
 // data-deco="subtle|medium|full" while a look is on (winter.css).
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
