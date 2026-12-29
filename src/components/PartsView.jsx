@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { SUBTEAMS } from '../config.js';
 import { PART_STATUSES } from '../data/diff.js';
 import { relTime, useEscape, isTouch } from '../util.js';
@@ -290,6 +291,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
     />
   );
   const empty = (
+    <WhenSure of="?Parts" lines={3}>
     <div className="empty-card">
       <h2>No parts yet</h2>
       <p className="muted">
@@ -300,6 +302,7 @@ export default function PartsView({ parts, tasks, api, onOpenTask, onOpenWish, c
         <PlusIcon /> Add the first part
       </button>
     </div>
+    </WhenSure>
   );
 
   // 4.0: Add part, the filters in one row, and two lines for each part: its

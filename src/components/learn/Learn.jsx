@@ -497,12 +497,12 @@ export default function LearnView({ api, isManager, onOpenDaily, dailyToday }) {
               <span className="lq-card-stats">
                 {g.key === 'auto' ? (
                   <span>
-                    best <b className="mono">{p?.auto?.best ?? 0}</b> pts
+                    best <b className="mono">{p ? p.auto?.best ?? 0 : '–'}</b> pts
                   </span>
                 ) : (
                   <>
                     <span>
-                      <b className="mono">{s?.answered || 0}</b> answered
+                      <b className="mono">{p ? s?.answered || 0 : '–'}</b> answered
                     </span>
                     {s?.answered > 0 && (
                       <span>
@@ -511,7 +511,7 @@ export default function LearnView({ api, isManager, onOpenDaily, dailyToday }) {
                     )}
                     {total ? (
                       <span className="muted">
-                        <span className="mono">{Math.min(s?.seen || 0, total)}</span>/<span className="mono">{total}</span> seen
+                        <span className="mono">{p ? Math.min(s?.seen || 0, total) : '–'}</span>/<span className="mono">{total}</span> seen
                       </span>
                     ) : null}
                   </>

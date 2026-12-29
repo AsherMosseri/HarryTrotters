@@ -37,7 +37,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       };
       return {
         match: async (r, o) => m.get(key(r, o))?.clone(),
-        put: async (r, res) => void m.set(key(r), res),
+        put: async (r, res) => {
+          if (store.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+          m.set(key(r), res);
+        },
         delete: async (r) => m.delete(key(r)),
         keys: async () => [...m.keys()].map((url) => ({ url })),
       };
@@ -49,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       caches: { open: async (n) => cacheOf(n), has: async (n) => store.has(n), keys: async () => [...store.keys()], delete: async (n) => store.delete(n) },
       fetch: (r) => net(typeof r === 'string' ? r : r.url),
     };
-    vm.runInNewContext(read('public/sw.js').replace("/*__BUILD__*/ ''", JSON.stringify(build)).replace('/*__MANIFEST__*/ []', '["assets/a.js"]'), ctx);
+    vm.runInNewContext(read('public/sw.js').replace("/*__BUILD__*/ ''", JSON.stringify(build)).replace('/*__MANIFEST__*/ []', JSON.stringify(['assets/a.js', `assets/index-${build}.js`])).replace("/*__ENTRY__*/ ''", JSON.stringify(`assets/index-${build}.js`)), ctx);
     const fire = async (type, more = {}) => {
       const waits = [];
       let res;
@@ -60,14 +63,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     return { fire, open: async (path = '') => fire('fetch', { request: { url: HOME + path, method: 'GET', mode: 'navigate' } }), file: (path) => fire('fetch', { request: { url: HOME + path, method: 'GET', mode: 'no-cors' } }) };
   };
-  const text = async (r) => r.out && (await r.out.text());
+  const text = async (r) => r.out && (await r.out.text()).split('\n')[0];
   const never = () => new Promise(() => {});
   // The live site at one build; version.json says which.
   const live = (code) => async (url) => {
     const p = new URL(url).pathname;
     if (p === '/version.json') return new Response(JSON.stringify({ code }));
     if (p === '/offline.json') return new Response('{"enabled":true}');
-    if (p === '/') return new Response(`page ${code}`);
+    if (p === '/') return new Response(`page ${code}\n<script src="./assets/index-${code}.js">`);
     return new Response(`file ${code}`);
   };
   const store = new Map();
@@ -109,6 +112,79 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await (await off.open()).settle();
   await sleep(5);
   ok(!store.size, 'worker: the kill switch still clears it all');
+
+  // ----- a deploy goes out: the new worker is there, the page is still the old one -----
+  const device = async () => {
+    const st = new Map();
+    const w = worker('one', st, live('one'), clock);
+    await (await w.fire('install')).settle();
+    return st;
+  };
+  const has = (st, code) => st.get(`ftc-/|${code}`)?.has(HOME);
+  const quiet = (f) => f.catch(() => {});
+  const edge = (st, busts) => async (url) => (new URL(url).pathname === '/' && !(busts && /[?&]v=/.test(url)) ? live('one') : live('two'))(url);
+  {
+    const st = await device();
+    const w = worker('two', st, edge(st, false), clock);
+    await quiet((await w.fire('install')).settle());
+    ok(!has(st, 'two') && has(st, 'one'), 'worker, half a deploy: the old page is never saved as the new version');
+    ok((await text(await worker('one', st, never, clock).open())) === 'page one', 'worker, half a deploy: the old copy still opens');
+    const later = worker('two', st, live('two'), clock);
+    await quiet((await later.fire('install')).settle());
+    ok(has(st, 'two') && (await text(await worker('two', st, never, clock).open())) === 'page two', 'worker, half a deploy: a later try saves it');
+    const st2 = await device();
+    await quiet((await worker('two', st2, edge(st2, true), clock).fire('install')).settle());
+    ok(has(st2, 'two') && (await text(await worker('two', st2, never, clock).open())) === 'page two', 'worker, half a deploy: an address the server in between hasn’t seen gets the new page at once');
+    // A copy that is already wrong.
+    const bad = await device();
+    await quiet((await worker('two', bad, live('two'), clock).fire('install')).settle());
+    bad.get('ftc-/|two').set(HOME, await live('one')(HOME));
+    const heal = worker('two', bad, live('two'), clock);
+    const got = await heal.open();
+    ok((await text(got)) === 'page two', 'worker: a copy with the wrong page in it isn’t opened');
+    await (await heal.fire('message', { data: { type: 'ensure' } })).settle();
+    ok((await text(await worker('two', bad, never, clock).open())) === 'page two', 'worker: and it’s put right on the next visit');
+    bad.get('ftc-/|two').set(HOME, await live('one')(HOME));
+    ok((await text(await worker('two', bad, async () => Promise.reject(new Error('offline')), clock).open())) === 'page one', 'worker: with no connection the version before it opens instead');
+  }
+
+  // ----- Update tapped, and the new version isn't saved whole yet -----
+  {
+    const st = await device();
+    const w = worker('one', st, live('two'), clock);
+    const tap = await w.open('?v=two');
+    ok((await text(tap)) === 'page two', 'worker: Update gets the new version');
+    await tap.settle();
+    ok((await text(await worker('one', st, live('two'), clock).open())) === 'page two', 'worker: opened again: still the new version, not Update all over again');
+    ok((await text(await worker('one', st, never, clock).open())) === 'page one', 'worker: and the saved copy when the network doesn’t answer');
+    const st2 = await device();
+    const same1 = await worker('one', st2, async (u) => (/version/.test(u) ? live('two') : live('one'))(u), clock).open('?v=two');
+    await same1.settle();
+    ok((await text(await worker('one', st2, never, clock).open())) === 'page one' && !st2.get('ftc-/|one').has(`${HOME}behind`), 'worker: Update that only got the old page again changes nothing');
+  }
+
+  // ----- the storage is full -----
+  {
+    const st = await device();
+    st.set('ftc-/|half', new Map([[`${HOME}assets/x.js`, new Response('x')]]));
+    // Full until something is thrown away.
+    let room = false;
+    Object.defineProperty(st, 'full', { get: () => !room && st.has('ftc-/|half') });
+    await (await worker('one', st, live('two'), clock).open()).settle();
+    ok(!st.has('ftc-/|half') && st.get('ftc-/|one').has(`${HOME}behind`), 'worker, storage full: a half-saved copy makes room for the note that this one is behind');
+    const st2 = await device();
+    st2.full = true;
+    await (await worker('one', st2, live('two'), clock).open()).settle();
+    ok((await text(await worker('one', st2, live('two'), clock).open())) === 'page two', 'worker, storage full: no room for the note at all: the network comes first');
+    ok((await text(await worker('one', st2, never, clock).open())) === 'page one', 'worker, storage full: and the saved copy when it doesn’t answer');
+    st2.full = false;
+    await (await worker('one', st2, live('one'), clock).open()).settle();
+    ok((await text(await worker('one', st2, never, clock).open())) === 'page one' && st2.get('ftc-/|one').has(`${HOME}first`), 'worker: room again and up to date: the saved copy comes first again');
+    const st3 = await device();
+    st3.full = true;
+    await quiet((await worker('two', st3, live('two'), clock).fire('install')).settle());
+    ok(!st3.has('ftc-/|two') && has(st3, 'one'), 'worker, storage full: a new version that doesn’t fit doesn’t leave its half behind');
+  }
 }
 
 // ---------- pieces of the app's code ----------
@@ -172,11 +248,88 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok(store.saveTask() === 'saved', 'heard: everything else goes straight through');
   forget();
   ok(!isSure('Pets'), 'heard: forgotten');
+  // Nothing saved here and no answer: that's not an answer, however long it takes.
+  const { isStuck, forgetLists } = await import('../src/data/heard.js');
+  const { simulateOffline } = await import('../src/connection.js');
+  const waiting = {};
+  const two = hearing(Object.fromEntries(['subscribeParts', 'subscribeGoals', 'subscribeRuns', 'subscribeWishes', 'subscribeKudos'].map((n) => [n, (...a) => ((waiting[n] = listening()), () => {})])));
+  two.subscribeParts(() => {});
+  waiting.subscribeParts('stuck');
+  ok(!isSure('Parts') && !hasHeard('Parts') && isStuck(), 'heard: no answer for a good while, nothing saved: still not known, and it says so');
+  waiting.subscribeParts('sure', true);
+  ok(isSure('Parts') && !isStuck(), 'heard: the answer comes after all: known, and the notice goes');
+  two.subscribeRuns(() => {});
+  waiting.subscribeRuns('refused');
+  ok(isSure('Runs') && !isStuck(), 'heard: a list the server won’t give: no placeholder forever');
+  // Offline: an empty list the server has answered before was empty; one it never has isn't known.
+  two.subscribeGoals('a', '2026-01-05', () => {});
+  waiting.subscribeGoals('sure', true);
+  two.subscribeKudos(() => {});
+  waiting.subscribeKudos('sure', false);
+  forget();
+  two.subscribeParts(() => {});
+  waiting.subscribeParts('stuck');
+  two.subscribeWishes(() => {});
+  waiting.subscribeWishes('stuck');
+  two.subscribeKudos(() => {});
+  waiting.subscribeKudos('stuck');
+  two.subscribeGoals('a', '2026-01-06', () => {});
+  waiting.subscribeGoals('stuck');
+  ok(!isSure('Parts'), 'heard: online and not answered: what it said last time isn’t today’s answer');
+  simulateOffline(true);
+  ok(!isStuck(), 'heard: just gone offline: nothing said yet');
+  await sleep(4100);
+  ok(isSure('Parts'), 'heard: offline, a list the server said was empty: still its last known answer');
+  ok(!isSure('Wishes') && isStuck(), 'heard: offline, one it never answered here: not known, and it says so');
+  ok(!isSure('Kudos'), 'heard: offline, one that had something in it last time: what was saved is gone, so not known');
+  ok(!isSure('Goals'), 'heard: offline, a new day’s: yesterday’s answer says nothing about it');
+  forgetLists();
+  ok(!isSure('Parts'), 'heard: signed out: the next person’s lists are other lists');
+  simulateOffline(false);
+  forget();
   // Each of the store's listeners goes through the one that's followed.
   const src = read('src/data/firebaseStore.js');
   const direct = [...src.matchAll(/fsOnSnapshot\(/g)].length;
   const inside = [.../\nfunction onSnapshot\([\s\S]*?\n\}\n/.exec(src)[0].matchAll(/fsOnSnapshot\(/g)].length;
   ok(direct === inside && inside > 0, `heard: firebaseStore has no listener of its own that isn't followed (${direct - inside})`);
+}
+
+// ---------- is this device still signed in? ----------
+{
+  const { askAbout, watchSignIn } = await import('../src/data/signInCheck.js');
+  const user = (...answers) => ({ uid: 'u', asks: 0, async reload() { this.asks++; const a = answers.length > 1 ? answers.shift() : answers[0]; if (a) throw Object.assign(new Error(a), { code: a }); }, async getIdToken() { if (this.pass) throw Object.assign(new Error(this.pass), { code: this.pass }); } });
+  for (const c of ['user-disabled', 'user-token-expired', 'user-not-found', 'invalid-refresh-token']) ok((await askAbout(user(`auth/${c}`))) === 'refused', `sign-in: ${c}: the server said no`);
+  const TROUBLE = ['network-request-failed', 'timeout', 'too-many-requests', 'quota-exceeded', 'internal-error', 'error-code:-47', 'web-storage-unsupported', 'app-deleted', 'operation-not-allowed'];
+  for (const c of TROUBLE) ok((await askAbout(user(`auth/${c}`))) === 'unknown', `sign-in: ${c}: says nothing about the sign-in`);
+  ok((await askAbout({ reload: async () => { throw new TypeError('Load failed'); } })) === 'unknown', 'sign-in: an error with no code: says nothing');
+  ok((await askAbout(user(null))) === 'good', 'sign-in: fine');
+  ok((await askAbout(user('auth/invalid-user-token', null))) === 'good', 'sign-in: only the short-lived pass was no good: a new one settles it');
+  ok((await askAbout(Object.assign(user('auth/invalid-user-token'), { pass: 'auth/network-request-failed' }))) === 'unknown', 'sign-in: and if the new one can’t be fetched: not known');
+  ok((await askAbout(Object.assign(user('auth/invalid-user-token'), { pass: 'auth/invalid-refresh-token' }))) === 'refused', 'sign-in: and if the server won’t give one: refused');
+  // The app: signed out for a no, never for trouble, and asked again after it.
+  const run = async (u, { online = true, ms = 60 } = {}) => {
+    let outs = 0;
+    const on = {};
+    const el = { addEventListener: (t, f) => (on[t] = f) };
+    let now = u;
+    const net = { on: online };
+    watchSignIn({ current: () => now, out: () => ((outs += 1), (now = null)), online: () => net.on, first: 5, again: 15, win: el, doc: { ...el, visibilityState: 'visible' } });
+    await sleep(ms);
+    return { outs, on, net, u };
+  };
+  ok((await run(user('auth/invalid-refresh-token'))).outs === 1, 'sign-in: refused: signed out, once');
+  for (const c of TROUBLE) {
+    const r = await run(user(`auth/${c}`));
+    ok(!r.outs && r.u.asks > 1, `sign-in: ${c}: stays in, and it's asked again (${r.u.asks})`);
+  }
+  const off = await run(user('auth/user-disabled'), { online: false });
+  ok(!off.outs && !off.u.asks, 'sign-in: offline: not asked');
+  off.net.on = true;
+  off.on.online();
+  await sleep(20);
+  ok(off.outs === 0 && off.u.asks === 1, 'sign-in: back online: asked');
+  const fine = await run(user(null));
+  ok(!fine.outs && fine.u.asks === 1, 'sign-in: a good one is asked once');
 }
 
 // ---------- index.html ----------

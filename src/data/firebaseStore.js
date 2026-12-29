@@ -67,7 +67,8 @@ import { OTHER as WISH_OTHER, categoryList, mergeCategories, newWish, partFromWi
 import { nameKey } from '../../functions/shared/team.js';
 import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
-import { listening } from './heard.js';
+import { forgetLists, listening } from './heard.js';
+import { watchSignIn } from './signInCheck.js';
 import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
 
 const app = initializeApp(firebaseConfig);
@@ -79,13 +80,29 @@ const app = initializeApp(firebaseConfig);
 //   nothing starts until those have come or failed. Not set up here.
 // - it asks the server about the saved account before saying who it is. With
 //   no connection it just goes ahead with the saved one; now it always does.
-//   Nothing is let in by that: the server checks the token on every read, a
-//   token that's no good anymore signs the device out when it's renewed (at
-//   most an hour), and App.jsx checks the device's members doc on each open.
+//   Nothing is let in by that: the server checks the token on every read,
+//   App.jsx checks the device's members doc on each open, and the question
+//   itself is asked a few seconds later, behind the app (signInCheck.js).
 // scripts/test-open.mjs checks that the SDK still has that step by this name;
 // without it, starting would only be slow again.
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence] });
 if (auth.reloadAndSetCurrentUserOrClear) auth.reloadAndSetCurrentUserOrClear = (user) => auth.directlySetCurrentUser(user);
+watchSignIn({
+  current: () => auth.currentUser,
+  // The same as leaving, without asking a server that has already said no:
+  // no more notifications here, and Sign in comes up.
+  out: () => {
+    saveToken('');
+    forgetLists();
+    try {
+      localStorage.removeItem(`member-${auth.currentUser?.uid}`);
+      localStorage.removeItem('loading-4'); // 4.0's loading screen (splash.js)
+    } catch {
+      /* private mode */
+    }
+    return fbSignOut(auth);
+  },
+});
 const storage = getStorage(app);
 // The offline copy of the team's data (IndexedDB, shared by every tab): the
 // last-known schedule, tasks, checklists and chat stay readable with no
@@ -113,20 +130,31 @@ function onSnapshot(ref, ...rest) {
   const [next, onError] = rest;
   const report = listening();
   // The ones that ask for metadata tell a saved answer from the server's themselves.
-  if (opts?.includeMetadataChanges)
-    return fsOnSnapshot(
+  const started = Date.now();
+  const holdFor = () => (browserIsOnline() ? Math.max(0, HOLD - (Date.now() - started)) : 0);
+  if (opts?.includeMetadataChanges) {
+    let wait = null;
+    const stop = fsOnSnapshot(
       ref,
       opts,
       (snap) => {
-        if (!snap.metadata.fromCache) report('sure');
+        clearTimeout(wait);
+        if (!snap.metadata.fromCache) report('sure', isEmpty(snap));
         else if (!isEmpty(snap)) report('heard');
+        else wait = setTimeout(() => report('stuck'), holdFor());
         next(snap);
       },
       (e) => {
-        report('sure');
+        clearTimeout(wait);
+        report('refused');
         onError?.(e);
       },
     );
+    return () => {
+      clearTimeout(wait);
+      stop();
+    };
+  }
   let sure = false;
   let passed = false; // it has been told something already
   let held = null; // the empty answer waiting
@@ -145,21 +173,21 @@ function onSnapshot(ref, ...rest) {
     passed = true;
     if (!snap) return;
     next(snap);
-    if (!sure) report('heard'); // the best there is for now
+    if (!sure) report('stuck'); // not an answer: nothing is saved here and nobody has said
   };
   const got = (snap) => {
     if (!snap.metadata.fromCache && !sure) answered();
     if (!sure && !passed && isEmpty(snap)) {
       held = snap;
       clearTimeout(timer);
-      timer = setTimeout(pass, browserIsOnline() ? HOLD : 0);
+      timer = setTimeout(pass, holdFor());
     } else {
       clearTimeout(timer);
       held = null;
       passed = true;
       next(snap);
     }
-    if (sure) report('sure');
+    if (sure) report('sure', isEmpty(snap));
     else if (!isEmpty(snap)) report('heard');
     // The server saying "yes, that's still right" isn't news to a listener
     // like this one, so ask to be told that once.
@@ -171,7 +199,7 @@ function onSnapshot(ref, ...rest) {
           if (s.metadata.fromCache || sure) return;
           answered();
           pass();
-          report('sure');
+          report('sure', isEmpty(s));
         },
         () => {},
       );
@@ -180,7 +208,7 @@ function onSnapshot(ref, ...rest) {
     clearTimeout(timer);
     stopAsking?.();
     stopAsking = null;
-    report('sure'); // nothing more is coming: the screen says what it can
+    report('refused'); // nothing more is coming: the screen says what it can
     onError?.(e);
   };
   const stop = opts ? fsOnSnapshot(ref, opts, got, failed) : fsOnSnapshot(ref, got, failed);
@@ -508,6 +536,7 @@ export const firebaseStore = {
   // This device was signed out by the server: stop pushes it would get.
   forgetDevice() {
     saveToken('');
+    forgetLists();
   },
   // New names waiting to be let in (team management only; the account
   // function's approve / turnAway answers them).
@@ -562,6 +591,7 @@ export const firebaseStore = {
     const token = savedToken();
     if (token) await deleteDoc(doc(pushTokensCol, token)).catch(() => {});
     saveToken('');
+    forgetLists();
     if (auth.currentUser) {
       await deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {});
       try {

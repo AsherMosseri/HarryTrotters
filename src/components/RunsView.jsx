@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { shortDate, todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -516,7 +517,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
               <WhoDidWhat runs={shown} />
             </>
           ) : (
-            <p className="empty">No runs of this type yet.</p>
+            <p className="empty"><WhenSure of="?Runs">No runs of this type yet.</WhenSure></p>
           )}
 
           {short.length > 0 && (
@@ -572,6 +573,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
           </div>
         </>
       ) : (
+        <WhenSure of="?Runs" lines={3}>
         <div className="empty-card">
           <h2>No runs logged yet</h2>
           <p className="muted">
@@ -582,6 +584,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
             <PlusIcon /> Log the first run
           </button>
         </div>
+        </WhenSure>
       )}
 
       {debrief && <Debrief match={debrief.match} next={debrief.next} api={api} onClose={() => setDebrief(null)} />}

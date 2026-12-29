@@ -10,13 +10,24 @@
 //   a photo, "Adopt a pet" to someone with one, "Nothing needs you")
 // - old copy + new deploy: the old one opens, nothing of it goes missing, and
 //   the new one is what opens next (and what a quiet update loads)
+// - a deploy caught halfway (the new worker, still the old page), on both
+//   addresses, for a quiet update and for one with an Update screen, and from
+//   the app before this one (--today REF, a commit): never stuck on the old one
+// - Update tapped before the new version could be saved, full storage, and the
+//   20 minutes a quiet update waits to be saved
 // - offline, and a first visit
+// - nothing saved here and a server that doesn't answer: it says so, and says
+//   nothing it doesn't know; the one-moment screen has a way out
+// - dark or light from the first frame, whatever the phone is set to, and
+//   storage turned off or full
+// - a sign-in the server refuses is signed out; one it only couldn't check isn't
 // All names and data are made up. Run (its own emulator ports):
 //   node scripts/check-first-open.mjs            starts the emulators itself
 //   --only reopen,deploy     some of the runs    --keep  keep the two builds
 //   --shots DIR              pictures along the way
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +53,8 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
 const { build } = await import('vite');
 const { SlowNet, playwright, recorder, site, sleep } = await import('./first-open-kit.mjs');
 const { toEmulators, db, idOf } = await import('./real-app.mjs');
+const fns = createRequire(new URL('../functions/package.json', import.meta.url));
+const auth = fns('firebase-admin/auth').getAuth(fns('firebase-admin/app').getApps()[0]);
 const ONLY = opt('only') ? opt('only').split(',') : null;
 const SHOTS = opt('shots');
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -75,13 +88,38 @@ const pointed = {
     };
   },
 };
-async function make(name) {
+const codeOf = (name) => `${name}000000000000`.slice(0, 12);
+const stamp = (name) => ({ name: 'stamp', transform: (code, id) => (/src\/(main|components\/RobotView|components\/Judging)\.jsx$/.test(id) ? { code: `${code}\nglobalThis.__build = ${JSON.stringify(name)};`, map: null } : null) });
+// release: a version with an Update screen (as if src/updateNow.js had changed), not only newer code.
+async function make(name, release = false) {
   const outDir = join(DIR, name);
   if (existsSync(join(outDir, 'sw.js'))) return outDir;
-  process.env.GITHUB_SHA = `${name}000000000000`.slice(0, 12);
-  const stamp = { name: 'stamp', transform: (code, id) => (/src\/(main|components\/RobotView|components\/Judging)\.jsx$/.test(id) ? { code: `${code}\nglobalThis.__build = ${JSON.stringify(name)};`, map: null } : null) };
-  await build({ root, logLevel: 'error', plugins: [pointed, stamp], build: { outDir, emptyOutDir: true } });
+  process.env.GITHUB_SHA = codeOf(name);
+  await build({ root, logLevel: 'error', plugins: [pointed, stamp(name)], build: { outDir, emptyOutDir: true }, ...(release && { define: { __NOW_ID__: JSON.stringify(name), __BUILD_ID__: JSON.stringify(`r${name}`) } }) });
+  if (release) {
+    const f = join(outDir, 'version.json');
+    writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), now: name, version: `r${name}` }));
+  }
   return outDir;
+}
+// The app as it was at a commit, built with its own files (only its opening
+// and updating matter here, so it isn't pointed at anything: it stays on its
+// first screen).
+async function makeAt(ref, name) {
+  const outDir = join(DIR, name);
+  if (existsSync(join(outDir, 'sw.js'))) return outDir;
+  const src = join(DIR, `${name}-src`);
+  rmSync(src, { recursive: true, force: true });
+  mkdirSync(src, { recursive: true });
+  const r = spawnSync('bash', ['-c', `git archive "${ref}" | tar -x -C "${src}"`], { cwd: root });
+  if (r.status || !existsSync(join(src, 'package.json'))) return null;
+  symlinkSync(join(root, 'node_modules'), join(src, 'node_modules'));
+  // (Its config reads files from the folder it runs in.)
+  const js = `import { build } from 'vite'; const name = ${JSON.stringify(name)}; await build({ logLevel: 'error', plugins: [{ name: 'stamp', transform: (c, id) => (/src\\/main\\.jsx$/.test(id) ? { code: c + '\\nglobalThis.__build = ' + JSON.stringify(name) + ';', map: null } : null) }], build: { outDir: ${JSON.stringify(outDir)}, emptyOutDir: true } });`;
+  writeFileSync(join(src, 'build-it.mjs'), js);
+  const b = spawnSync(process.execPath, ['build-it.mjs'], { cwd: src, stdio: 'inherit', env: { ...process.env, GITHUB_SHA: codeOf(name) } });
+  rmSync(src, { recursive: true, force: true });
+  return b.status ? null : outDir;
 }
 const oldBuild = await make('old');
 const newBuild = await make('new');
@@ -131,13 +169,13 @@ async function phone() {
     await r.abort().catch(() => {});
   });
   // Opens the app from closed; back once `until` is in the log (or the time's up).
-  p.open = async (path = '', { until = /^app: (?!Loading)/, stay = 0, max = 60000 } = {}) => {
+  p.open = async (path = '', { until = /^app: (?!Loading)/, stay = 0, max = 60000, base = BASE } = {}) => {
     p.log = [];
     p.errors = [];
     p.page = await ctx.newPage();
     p.page.on('pageerror', (e) => p.errors.push(e.message));
     p.t0 = Date.now();
-    p.page.goto(`${BASE}?home=3${path}`, { waitUntil: 'commit' }).catch(() => {});
+    p.page.goto(`${base}?home=3${path}`, { waitUntil: 'commit' }).catch(() => {});
     while (Date.now() - p.t0 < max && !p.log.some((e) => until.test(e.what))) await sleep(50);
     if (stay) await sleep(stay);
     return p.log;
@@ -270,6 +308,162 @@ try {
     await p.ctx.close();
   }
 
+  // ---------- a deploy caught halfway, and updates that can't finish ----------
+  const at = (page) => page.evaluate(() => ({ build: globalThis.__build, update: !!document.querySelector('.update-gate') })).catch(() => ({}));
+  const say = (s) => `${s.build}${s.update ? ' with its Update screen' : ''}`;
+  const savedCopy = (page, code, ms = 30000) =>
+    page.waitForFunction(async (c) => { for (const k of await caches.keys()) if (k.endsWith(`|${c}`) && (await (await caches.open(k)).match(new URL('./', location.href).href))) return true; return false; }, codeOf(code), { timeout: ms }).then(() => true, () => false);
+  // What someone does: Update if it's asked, else put the app away and open it again.
+  const update = async (page) => {
+    if (await page.locator('.update-gate button.primary').count()) await page.locator('.update-gate button.primary').first().click();
+    else
+      await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    await sleep(3000);
+  };
+  if (wants('halfdeploy')) {
+    const release = await make('release', true);
+    const today = await makeAt(opt('today', '8db45f5'), 'today');
+    if (!today) console.log('     (halfdeploy: the app before this one isn’t in this copy of the repository: skipped)');
+    const dirs = { old: oldBuild, new: newBuild, release, today };
+    for (const under of ['/', '/HarryTrotters/'])
+      for (const chain of [['old', 'new'], ['old', 'release'], ...(today ? [['today', 'old', 'release'], ['today', 'old', 'new']] : [])]) {
+        net.set();
+        live.under = under;
+        live.over = {};
+        live.deploy(dirs[chain[0]]);
+        const base = `${BASE.slice(0, -1)}${under}`;
+        const p = await phone();
+        const go = async (stay) => (await p.open('', { until: /^(card|app)|loading screen: Something|blank/, base, max: 3000 }), await sleep(stay));
+        await go(1500);
+        let ok = await savedCopy(p.page, chain[0]);
+        const seen = [chain[0]];
+        await p.close();
+        for (const to of chain.slice(1)) {
+          const from = seen.at(-1).split(' ')[0];
+          live.deploy(dirs[to]);
+          live.over = { 'index.html': dirs[from] };
+          await go(5000);
+          await p.close();
+          await go(1500);
+          const wrong = await p.page.evaluate(async ([c, main]) => { const k = (await caches.keys()).find((x) => x.endsWith(`|${c}`)); const page = k && (await (await caches.open(k)).match(new URL('./', location.href).href)); return !!page && !(await page.text()).includes(main); }, [codeOf(to), /assets\/index-[\w-]+\.js/.exec(readFileSync(join(dirs[to], 'index.html'), 'utf8'))[0]]);
+          if (wrong) ok = false;
+          live.over = {}; // the deploy is through
+          await update(p.page);
+          await p.close();
+          await go(3500);
+          await update(p.page);
+          await p.close();
+          await go(2500);
+          const now = await at(p.page);
+          seen.push(say(now) + (wrong ? ' (the old page saved as the new version)' : ''));
+          await p.close();
+          await go(1500);
+          const again = await at(p.page);
+          ok &&= now.build === to && !now.update && again.build === to && !again.update;
+          await p.close();
+        }
+        check(ok, `halfdeploy, ${under}, ${chain.join(' then ')}: ends on the new version each time (${seen.join(' → ')})`);
+        await p.ctx.close();
+      }
+    live.under = '/';
+    live.over = {};
+  }
+  if (wants('tapped')) {
+    const release = await make('release', true);
+    net.set();
+    live.deploy(oldBuild);
+    const p = await phone();
+    const go = async (stay) => (await p.open('', { until: /^card: /, max: 20000 }), await sleep(stay));
+    await go(1500);
+    await savedCopy(p.page, 'old');
+    await p.close();
+    // The new version's last files take forever: it's never saved whole.
+    live.deploy(release);
+    live.slow = (rel) => (/assets\/(RobotView|Scout|Learn)-/.test(rel) ? sleep(60000) : null);
+    await go(2500);
+    const first = await at(p.page);
+    await update(p.page);
+    const after = await at(p.page);
+    const opens = [];
+    for (let i = 0; i < 3; i++) {
+      await p.close();
+      await go(2000);
+      opens.push(await at(p.page));
+    }
+    check(first.build === 'old' && first.update && after.build === 'release', `tapped: the old copy opens with its Update screen, and Update gets the new one (${say(first)} → ${say(after)})`);
+    check(opens.every((o) => o.build === 'release' && !o.update), `tapped: opened again, before it could be saved whole: still the new one (${opens.map(say).join(' | ')})`);
+    // The network is down to nothing: the saved one, not a blank page.
+    await p.close();
+    live.hold = 30000;
+    await go(0);
+    const slow = await at(p.page);
+    check(slow.build === 'old', `tapped: and the saved one when the network doesn't answer (${say(slow)}, ${p.at(/^loading screen/)} ms)`);
+    live.hold = 0;
+    live.slow = null;
+    await p.ctx.close();
+  }
+  if (wants('limit')) {
+    // Newer code that can't be saved whole: put away, the app waits for it, but
+    // not longer than 20 minutes (the page's own clock, moved on by hand).
+    net.set();
+    live.deploy(oldBuild);
+    const p = await phone();
+    await p.open('', { until: /^card: /, max: 20000, stay: 1500 });
+    await savedCopy(p.page, 'old');
+    await p.close();
+    live.deploy(newBuild);
+    live.slow = (rel) => (/assets\/(RobotView|Scout|Learn)-/.test(rel) ? sleep(600000) : null);
+    await p.ctx.clock.install();
+    await p.open('', { until: /^card: /, max: 20000, stay: 4000 });
+    const away = (on) =>
+      p.page.evaluate((h) => {
+        Object.defineProperty(document, 'visibilityState', { get: () => (h ? 'hidden' : 'visible'), configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      }, on);
+    const builds = [];
+    for (const minutes of [0, 10, 11]) {
+      await away(false);
+      await p.page.clock.fastForward(minutes * 60000).catch(() => {});
+      await sleep(1500);
+      await away(true);
+      await sleep(4000);
+      builds.push((await at(p.page)).build);
+    }
+    check(builds.join() === 'old,old,new', `limit: put away with the new version not saved: at once, after 10 minutes, after 21: ${builds.join(', ')}`);
+    live.slow = null;
+    await p.ctx.close();
+  }
+  if (wants('full')) {
+    const release = await make('release', true);
+    net.set();
+    live.deploy(oldBuild);
+    const p = await phone();
+    const go = async (stay) => (await p.open('', { until: /^card: /, max: 20000 }), await sleep(stay));
+    await go(1500);
+    await savedCopy(p.page, 'old');
+    await sleep(3000); // the part pictures
+    const cdp = await p.ctx.newCDPSession(p.page);
+    const origin = BASE.slice(0, -1);
+    const { usage } = await cdp.send('Storage.getUsageAndQuota', { origin });
+    await cdp.send('Storage.overrideQuotaForOrigin', { origin, quotaSize: Math.round(usage) + 10 });
+    live.deploy(release);
+    const keep = p.page; // (the limit lasts as long as this one is open)
+    const opens = [];
+    for (let i = 0; i < 4; i++) {
+      await go(4000);
+      opens.push(await at(p.page));
+      if (opens.at(-1).update) await update(p.page), opens.push(await at(p.page));
+      await p.close();
+    }
+    const left = await keep.evaluate(async () => { const out = []; for (const k of await caches.keys()) if (k.startsWith('ftc-/|')) out.push(`${k.split('|')[1]}${(await (await caches.open(k)).match(new URL('./', location.href).href)) ? '' : ' (half)'}`); return out.join(); });
+    check(opens.slice(-2).every((o) => o.build === 'release' && !o.update), `full: no room for the new version: Update still sticks (${opens.map(say).join(' | ')})`);
+    check(!/half/.test(left), `full: and no half-saved copy is left behind (${left})`);
+    await p.ctx.close();
+  }
+
   // ---------- one bar, an old copy, a new deploy half-way in ----------
   if (wants('deployslow')) {
     const p = await regular();
@@ -329,6 +523,160 @@ try {
     check(!said.length, `offline: nothing wrong said (${said.join(' / ') || 'nothing'})`);
     net.offline(false);
     await p.ctx.close();
+  }
+
+  // ---------- nothing saved here, and a server that doesn't answer ----------
+  if (wants('silent')) {
+    for (const four of [false, true]) {
+      const id = four ? 'silent4' : 'silent';
+      const p = await regular(four ? OWNER : ME, four);
+      // What the app keeps of the team's data is gone (iOS clears it), the sign-in isn't.
+      await p.open('', { stay: 0 });
+      await p.page.goto(`${BASE}icon-512.png`);
+      await p.page.evaluate(async () => { for (const d of await indexedDB.databases()) if (/^firestore/.test(d.name)) await new Promise((r) => Object.assign(indexedDB.deleteDatabase(d.name), { onsuccess: r, onerror: r, onblocked: r })); });
+      await p.close();
+      const held = [];
+      const toStore = new RegExp(`:${fsPort}/`);
+      await p.ctx.route(toStore, (r) => void held.push(r));
+      await p.open('', { stay: 20000 });
+      p.show(`${id}: signed in, nothing saved, the server never answers`);
+      const text = () => p.page.evaluate(() => document.body.innerText);
+      const notice = () => p.page.evaluate(() => document.querySelector('.cant-reach')?.innerText.replace(/\s+/g, ' ') || '');
+      const said = await text();
+      check(/^app:/.test(p.log.at(-1).what) && !wrongs(p).some((w) => /ADOPT|NOTHING/.test(w)), `${id}: the app is up and never said "nothing" or "adopt a pet" (${p.log.at(-1).what})`);
+      check(!/None yet|Quiet week|caught up|No tasks/i.test(said), `${id}: nor anything else it can't know (${(/None yet|Quiet week|caught up|No tasks/i.exec(said) || ['nothing'])[0]})`);
+      check(/Can.t reach the team.s data/.test(await notice()) && !/Wi-?Fi/i.test(said), `${id}: it says so plainly (${(await notice()) || 'no notice'})`);
+      await p.shot(id);
+      await p.ctx.unroute(toStore);
+      for (const r of held) await r.abort().catch(() => {});
+      const came = await p.page.waitForFunction(() => /Charge the spare/.test(document.body.innerText) && !document.querySelector('.cant-reach') && !document.querySelector('.today .quiet-wait'), null, { timeout: 60000 }).then(() => true, () => false);
+      check(came, `${id}: the server is back: the real thing, no notice and no stand-ins left (${came ? 'yes' : `no: ${await notice()}`})`);
+      await p.ctx.close();
+    }
+  }
+
+  // ---------- the one-moment screen has a way out ----------
+  if (wants('moment')) {
+    const p = await regular();
+    const held = [];
+    await p.ctx.route(new RegExp(`:${fsPort}/`), (r) => void held.push(r));
+    let next = false; // this sign-in is refused, the new one after it isn't
+    await p.ctx.route(new RegExp(`:${authPort}/.*accounts:signUp`), (r) => ((next = true), r.continue()));
+    await p.ctx.route(new RegExp(`:${authPort}/.*accounts:lookup`), (r) => next ? r.continue() : r.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{"error":{"code":400,"message":"USER_DISABLED"}}' }));
+    await p.open('', { stay: 0 });
+    const start = await p.page.waitForFunction(() => /One moment/.test(document.body.innerText) && document.body.innerText.replace(/\s+/g, ' ').slice(0, 80), null, { timeout: 15000 }).then((h) => h.jsonValue(), () => 'it never came');
+    await sleep(8800);
+    p.show(`moment: signed out by the server, which then doesn’t answer (${start})`);
+    const end = await p.page.evaluate(() => ({ text: document.body.innerText.replace(/\s+/g, ' '), reload: [...document.querySelectorAll('button')].some((b) => /^Reload$/.test(b.innerText.trim()) && b.getClientRects().length) }));
+    check(/One moment/.test(start) && /longer than usual/.test(end.text) && end.reload, `moment: it says it's taking longer, with Reload (${end.text.slice(0, 120)})`);
+    await p.shot('moment');
+    await p.ctx.close();
+  }
+
+  // ---------- the server's word on the saved sign-in ----------
+  if (wants('refused')) {
+    const p = await regular();
+    const ACCOUNT = new RegExp(`:${authPort}/.*accounts:lookup`);
+    const NEW = new RegExp(`:${authPort}/.*accounts:signUp`);
+    const PASS = new RegExp(`:${authPort}/.*securetoken.*/token`);
+    const no = (status, message) => (r) => r.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ error: { code: status, message, errors: [{ message }] } }) });
+    const state = () => p.page.evaluate(() => (document.querySelector('.gate .gate-card') ? `card: ${document.querySelector('.gate .gate-card').innerText.replace(/\s+/g, ' ').slice(0, 50)}` : /Charge the spare/.test(document.body.innerText) ? 'in the app' : 'something else'));
+    const run = async (account, pass) => {
+      let asked = 0;
+      let next = false; // signed out: the next sign-in is a new one, and fine
+      await p.ctx.route(NEW, (r) => ((next = true), r.continue()));
+      await p.ctx.route(ACCOUNT, (r) => ((asked += 1), next ? r.continue() : account(r)));
+      if (pass) await p.ctx.route(PASS, (r) => (next ? r.continue() : pass(r)));
+      await p.open('', { stay: 7000 });
+      const said = await state();
+      await p.close();
+      await p.ctx.unroute(ACCOUNT);
+      await p.ctx.unroute(NEW);
+      if (pass) await p.ctx.unroute(PASS);
+      return { said, asked };
+    };
+    const bad = no(400, 'INVALID_ID_TOKEN');
+    for (const [what, account, pass] of [
+      ['503', no(503, 'Service Unavailable')],
+      ['429', no(429, 'TOO_MANY_ATTEMPTS_TRY_LATER')],
+      ['a quota', no(403, 'QUOTA_EXCEEDED : Exceeded quota for verifying passwords.')],
+      ['a login page instead of the server', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<html>Accept the terms</html>' })],
+      ['no answer', () => {}],
+      ['a dropped connection', (r) => r.abort()],
+      ['the short pass refused, and a new one can’t be fetched (503)', bad, no(503, 'Service Unavailable')],
+      ['the short pass refused, and a new one can’t be fetched (429)', bad, no(429, 'TOO_MANY_ATTEMPTS_TRY_LATER')],
+    ]) {
+      const r = await run(account, pass);
+      check(r.said === 'in the app' && r.asked > 0, `refused: ${what}: stays signed in (${r.said}, asked ${r.asked})`);
+    }
+    const r = await run(bad, no(400, 'INVALID_REFRESH_TOKEN'));
+    check(/^card.*Sign in/.test(r.said), `refused: INVALID_REFRESH_TOKEN: signed out (${r.said})`);
+    await p.open('', { stay: 1500 });
+    check(/^card/.test(await state()), `refused: and it stays signed out (${await state()})`);
+    await p.ctx.close();
+    // For real: the account is turned off, or gone.
+    for (const [what, act] of [['turned off', (uid) => auth.updateUser(uid, { disabled: true })], ['deleted', (uid) => auth.deleteUser(uid)]]) {
+      const q = await regular();
+      const uid = await (await q.open('', { stay: 0 }), q.page.evaluate(() => window.__uid));
+      await q.close();
+      await act(uid);
+      await q.open('', { stay: 7000 });
+      const said = await q.page.evaluate(() => !!document.querySelector('.gate .gate-card'));
+      check(said, `refused: the account was ${what}: signed out (${said ? 'on the sign-in card' : 'still in the app'})`);
+      await q.ctx.close();
+    }
+  }
+
+  // ---------- light or dark, and storage turned off: from the very first paint ----------
+  if (wants('settings')) {
+    net.set();
+    live.deploy(oldBuild);
+    for (const [app, device] of [['dark', 'light'], ['light', 'dark'], [null, 'dark'], [null, 'light']]) {
+      const ctx = await browser.newContext({ ...PHONE, colorScheme: device, serviceWorkers: 'block' });
+      await ctx.route(/^https:\/\//, (r) => r.abort());
+      if (app) await ctx.addInitScript((t) => localStorage.setItem('theme', JSON.stringify(t)), app);
+      // What each frame looks like, from the first one with the page in it.
+      await ctx.addInitScript(() => {
+        window.__seen = [];
+        const look = () => {
+          const el = document.querySelector('#splash') || document.querySelector('.gate') || document.querySelector('.app');
+          if (el && document.body) {
+            const light = (c) => { const [r, g, b, a = 1] = (c.match(/[\d.]+/g) || []).map(Number); return a < 0.5 ? null : (r * 3 + g * 6 + b) / 10; };
+            const bg = [el, document.body, document.documentElement].map((e) => light(getComputedStyle(e).backgroundColor)).find((x) => x != null);
+            // (The app's page is a picture on some looks: its words tell which it is.)
+            const now = `${(bg == null ? light(getComputedStyle(el).color) > 140 : bg < 110) ? 'dark' : 'light'} ${el.id || el.className}`;
+            if (window.__seen.at(-1) !== now) window.__seen.push(now);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      const page = await ctx.newPage();
+      await page.goto(`${BASE}?demo`);
+      await page.waitForFunction(() => document.querySelector('.app') && !document.getElementById('splash'), null, { timeout: 30000 });
+      const seen = await page.evaluate(() => window.__seen);
+      const want = app || device;
+      check(seen.length > 1 && seen.every((s) => s.startsWith(want)), `settings: app ${app || 'as the phone'}, phone ${device}: ${want} from the first frame on (${seen.map((s) => s.slice(0, 30)).join(' → ')})`);
+      await ctx.close();
+    }
+    for (const what of ['blocked', 'full']) {
+      const ctx = await browser.newContext(PHONE);
+      await ctx.route(/^https:\/\//, (r) => r.abort());
+      await ctx.addInitScript((w) => {
+        if (w === 'full') Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
+        else for (const n of ['localStorage', 'sessionStorage']) Object.defineProperty(window, n, { configurable: true, get() { throw new DOMException('The operation is insecure.', 'SecurityError'); } });
+      }, what);
+      for (const [path, up] of [['?demo', '.app'], ['?home=3', '.gate .gate-card']]) {
+        const page = await ctx.newPage();
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.goto(`${BASE}${path}`);
+        const ok = await page.waitForFunction((s) => document.querySelector(s) && !document.getElementById('splash'), up, { timeout: 20000 }).then(() => true, () => false);
+        check(ok && !errors.length, `settings: storage ${what}: ${path === '?demo' ? 'the app' : 'Sign in'} opens (${errors[0] || (ok ? 'no errors' : 'stuck on the loading screen')})`);
+        await page.close();
+      }
+      await ctx.close();
+    }
   }
 
   // ---------- a phone that has never had the app ----------

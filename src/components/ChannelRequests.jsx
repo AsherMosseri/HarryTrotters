@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { promptDialog } from './Dialogs.jsx';
@@ -407,7 +408,7 @@ export function ChannelRequestsDialog({ requests, roster, channels, onDecide, on
               ))}
             </ul>
           ) : (
-            <p className="muted cr-empty">No requests waiting.</p>
+            <p className="muted cr-empty"><WhenSure of="?ChannelRequests">No requests waiting.</WhenSure></p>
           )}
           <div className="row gap">
             <span className="spacer" />

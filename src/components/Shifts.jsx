@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './shell/icons.jsx';
-import { WhenSure } from './Waiting.jsx';
+import { useHeard } from '../data/heard.js';
+import { Quiet, WhenHeard, WhenSure } from './Waiting.jsx';
 import { SUBTEAMS } from '../config.js';
 import { addDays, mondayOf, parseDay, toISO, todayISO } from '../milestones.js';
 import { firstName } from '../util.js';
@@ -816,6 +817,7 @@ function inPeriod(s, period) {
 // week against the same time last week (shared/stats.js).
 const round1 = (x) => Math.round(x * 10) / 10;
 export function SeasonStrip({ stats }) {
+  const inYet = [useHeard('?Shifts'), useHeard('Tasks'), useHeard('?Runs')];
   // This week so far against last week up to the same weekday and time.
   const hourDiff = round1(hoursOf(stats.hours.week) - hoursOf(stats.hours.soFar));
   const items = [
@@ -827,14 +829,18 @@ export function SeasonStrip({ stats }) {
     <section className="season-strip" aria-labelledby="season-strip-h">
       <h2 id="season-strip-h">Team this season</h2>
       <div className="ss-items">
-        {items.map(([label, season, week, diff]) => (
+        {items.map(([label, season, week, diff], i) => (
           <div key={label} className="ss-item">
-            <b className="mono">{season}</b>
+            <b className="mono">{inYet[i] ? season : '–'}</b>
             <span className="ss-label">{label}</span>
-            <span className="ss-week">
-              <span className="mono">{week}</span> this week,{' '}
-              <span className={diff > 0 ? 'ss-up' : diff < 0 ? 'ss-down' : ''}>{versusLastWeek(diff)}</span>
-            </span>
+            {inYet[i] ? (
+              <span className="ss-week">
+                <span className="mono">{week}</span> this week,{' '}
+                <span className={diff > 0 ? 'ss-up' : diff < 0 ? 'ss-down' : ''}>{versusLastWeek(diff)}</span>
+              </span>
+            ) : (
+              <Quiet />
+            )}
           </div>
         ))}
       </div>
@@ -1579,31 +1585,39 @@ function ShiftsFour(props) {
         <div className="s4-tile" role="listitem">
           <span>This week</span>
           <b>
-            {hoursOf(myWeek).toFixed(1)}
-            <small> h</small>
+            <WhenHeard of="?Shifts" wait="–">
+              {hoursOf(myWeek).toFixed(1)}
+              <small> h</small>
+            </WhenHeard>
           </b>
         </div>
         <div className="s4-tile" role="listitem" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
           {/* The shift streak (days at the lab). The Lab log page has the logging streak. */}
           <span>Shift streak</span>
           <b>
-            {streak.daily}
-            <small> {streak.daily === 1 ? 'day' : 'days'}</small>
+            <WhenHeard of="?Shifts" wait="–">
+              {streak.daily}
+              <small> {streak.daily === 1 ? 'day' : 'days'}</small>
+            </WhenHeard>
           </b>
           <em>
-            {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'} in a row
+            <WhenHeard of="?Shifts">
+              {streak.weekly} {streak.weekly === 1 ? 'week' : 'weeks'} in a row
+            </WhenHeard>
           </em>
         </div>
         <div className="s4-tile" role="listitem">
           <span>Season rank</span>
           <b>{rank >= 0 ? `#${rank + 1}` : '–'}</b>
-          <em>{rank >= 0 ? `of ${seasonTotals.length}` : 'no hours yet'}</em>
+          <em>{rank >= 0 ? `of ${seasonTotals.length}` : <WhenSure of="?Shifts">no hours yet</WhenSure>}</em>
         </div>
       </div>
 
       <p className="s4-team">
-        Team this week <b>{teamWeek.toFixed(1)}&nbsp;h</b>
-        <span className="muted"> · same time last week {teamLast.toFixed(1)}&nbsp;h</span>
+        <WhenHeard of="?Shifts">
+          Team this week <b>{teamWeek.toFixed(1)}&nbsp;h</b>
+          <span className="muted"> · same time last week {teamLast.toFixed(1)}&nbsp;h</span>
+        </WhenHeard>
       </p>
 
       <section className="s4-sec">
@@ -1621,7 +1635,9 @@ function ShiftsFour(props) {
           <span className="spacer" />
           {goal > 0 && <span className="muted small">Season goal: {goal} h</span>}
         </div>
-        <HoursBoard totals={totals} barMax={barMax} me={me} />
+        <WhenHeard of="?Shifts" lines={3}>
+          <HoursBoard totals={totals} barMax={barMax} me={me} />
+        </WhenHeard>
       </section>
       <section className="s4-sec s4-pane" aria-labelledby="s4-log-head">
         <div className="s4-sec-head">
@@ -1988,21 +2004,23 @@ export default function ShiftsView({
       <div className="stat-tiles">
         <div className="stat">
           <span>Your hours this week</span>
-          <b>{hoursOf(myWeek).toFixed(1)}</b>
+          <b><WhenHeard of="?Shifts" wait="–">{hoursOf(myWeek).toFixed(1)}</WhenHeard></b>
         </div>
         <div className="stat">
           <span>Your hours, season</span>
           <b>
-            {hoursOf(myAll).toFixed(1)}
+            <WhenHeard of="?Shifts" wait="–">{hoursOf(myAll).toFixed(1)}</WhenHeard>
             {goal ? <small> of {goal}</small> : null}
           </b>
         </div>
         <div className="stat" title="Days in a row with a shift, and weeks in a row. Weekends and breaks never break your streak, and a shift on one still counts.">
           <span>Your shift streaks</span>
           <b>
-            {streak.daily}
-            <small> {streak.daily === 1 ? 'day' : 'days'}</small> · {streak.weekly}
-            <small> {streak.weekly === 1 ? 'week' : 'weeks'}</small>
+            <WhenHeard of="?Shifts" wait="–">
+              {streak.daily}
+              <small> {streak.daily === 1 ? 'day' : 'days'}</small> · {streak.weekly}
+              <small> {streak.weekly === 1 ? 'week' : 'weeks'}</small>
+            </WhenHeard>
           </b>
         </div>
       </div>
@@ -2223,7 +2241,9 @@ export default function ShiftsView({
             Export CSV
           </button>
         </div>
-        <HoursBoard totals={totals} barMax={barMax} me={me} />
+        <WhenHeard of="?Shifts" lines={3}>
+          <HoursBoard totals={totals} barMax={barMax} me={me} />
+        </WhenHeard>
       </section>
 
       <section className="chart-card">

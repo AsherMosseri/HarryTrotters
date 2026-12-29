@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { lazyPage } from './lazyPage.jsx';
 import { useMarket } from '../market.js';
 import { usePic } from '../petPics.js';
@@ -278,7 +279,7 @@ export function PetPhotoReview({ onToast }) {
       <p className="muted small">Cut-outs of teammates’ real pets. Nobody sees one until you approve it.</p>
       <ul className="mk-list pp-review-list">
         {photos.waiting.map((p) => card(p, true))}
-        {!photos.waiting.length && <li className="muted small">Nothing waiting.</li>}
+        {!photos.waiting.length && <li className="muted small"><WhenSure of="?PetPhotos">Nothing waiting.</WhenSure></li>}
       </ul>
       {photos.showing.length > 0 && (
         <details className="pp-showing">

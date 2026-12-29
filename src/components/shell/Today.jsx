@@ -288,6 +288,7 @@ function UsualToday({
   // before the server has answered.
   const tasksSure = useSure('Tasks');
   const shiftsSure = useSure('?Shifts');
+  const runsSure = useSure('?Runs');
   const photoSure = useSure('?Profiles');
   const readySure = useSure(['Tasks', '?Parts', '?Checklists', '?Runs']);
   const weekSure = useSure(['Tasks', '?Shifts', '?Runs']);
@@ -541,8 +542,8 @@ function UsualToday({
               <span className="ps-item">
                 <span className="ps-label">Team this week</span>
                 <span className="ps-val">
-                  {weekHours ? <b className="mono nowrap">{weekHours.toFixed(1)} h</b> : <span className="ps-none">None yet</span>}
-                  {hourDiff !== 0 && (
+                  {weekHours ? <b className="mono nowrap">{weekHours.toFixed(1)} h</b> : shiftsSure ? <span className="ps-none">None yet</span> : <Quiet />}
+                  {hourDiff !== 0 && shiftsSure && (
                     <span className={hourDiff > 0 ? 'ss-up' : 'ss-down'}>
                       {/* One line, even on the narrowest phones (there the words are only read out). */}
                       <span className="mono">
@@ -556,11 +557,11 @@ function UsualToday({
               </span>
               <span className="ps-item">
                 <span className="ps-label">{stats.tasks.week === 1 ? 'Task done' : 'Tasks done'}</span>
-                <span className="ps-val">{stats.tasks.week ? <b className="mono">{stats.tasks.week}</b> : <span className="ps-none">None yet</span>}</span>
+                <span className="ps-val">{stats.tasks.week ? <b className="mono">{stats.tasks.week}</b> : tasksSure ? <span className="ps-none">None yet</span> : <Quiet />}</span>
               </span>
               <span className="ps-item">
                 <span className="ps-label">{stats.runs.week === 1 ? 'Practice run' : 'Practice runs'}</span>
-                <span className="ps-val">{stats.runs.week ? <b className="mono">{stats.runs.week}</b> : <span className="ps-none">None yet</span>}</span>
+                <span className="ps-val">{stats.runs.week ? <b className="mono">{stats.runs.week}</b> : runsSure ? <span className="ps-none">None yet</span> : <Quiet />}</span>
               </span>
             </button>
           )}

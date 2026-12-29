@@ -643,7 +643,7 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onFull, o
           </button>
         )}
         <p className="muted small city-hint" role="status">
-          {note || (mine.length ? `Tap or hold where to go${isTouch ? '' : ' (arrow keys and WASD work too)'}. Walk in a door to go in.` : 'Adopt a pet to walk around town. The buttons work without one.')}
+          {note || (mine.length ? `Tap or hold where to go${isTouch ? '' : ' (arrow keys and WASD work too)'}. Walk in a door to go in.` : <WhenSure of="?Pets">Adopt a pet to walk around town. The buttons work without one.</WhenSure>)}
         </p>
       </div>
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />

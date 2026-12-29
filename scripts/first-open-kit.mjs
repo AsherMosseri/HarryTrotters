@@ -29,13 +29,21 @@ export async function site(dir) {
   let root = dir;
   const zipped = new Map();
   const hits = [];
-  const at = { hold: 0 }; // the page itself comes this late
+  // hold: the page itself comes this late. under: the folder the app is in on
+  // the live address. over: { 'index.html': dir } a file still served from an
+  // older deploy. slow(rel): waits before that file.
+  const at = { hold: 0, under: '/', over: {}, slow: null };
   const server = createServer(async (req, res) => {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = join(root, path.endsWith('/') ? `${path}index.html` : path);
+    const whole = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (!whole.startsWith(at.under)) return void res.writeHead(404).end('not found');
+    const path = `/${whole.slice(at.under.length)}`;
+    const rel = path.endsWith('/') ? `${path}index.html`.slice(1) : path.slice(1);
+    const from = at.over[rel] || root;
+    const file = join(from, rel);
     hits.push(path);
     if (path === '/' && at.hold) await sleep(at.hold);
-    if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) return void res.writeHead(404).end('not found');
+    await at.slow?.(rel);
+    if (!file.startsWith(from) || !existsSync(file) || statSync(file).isDirectory()) return void res.writeHead(404).end('not found');
     if (!zipped.has(file)) zipped.set(file, /\.(html|js|css|json|webmanifest|svg)$/.test(file) ? gzipSync(readFileSync(file)) : readFileSync(file));
     const gz = /\.(html|js|css|json|webmanifest|svg)$/.test(file);
     res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'max-age=600', ...(gz && { 'content-encoding': 'gzip' }) });

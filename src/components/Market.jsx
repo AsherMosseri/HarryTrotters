@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { WhenHeard, WhenSure } from './Waiting.jsx';
 import {
   CHAT_EXTRAS,
   PERK_IDEAS,
@@ -93,7 +94,9 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
         </div>
         <button className="mk-balance" onClick={onOpenCoins} title="Your coins">
           <span className="muted tiny">You have</span>
-          <Coins n={balance} size={20} />
+          <WhenHeard of={['?Shifts', '?Coins', '?MyCoins', '?Bank']} wait="–">
+            <Coins n={balance} size={20} />
+          </WhenHeard>
         </button>
       </header>
       {!market.coinsOn && <p className="mk-off">Jackson coins are off right now, so the market is closed.</p>}
@@ -265,7 +268,7 @@ function PerksShelf({ actor, balance, buy, busy, onToast }) {
             })}
           </ul>
         ) : (
-          <p className="muted">{isManager ? 'No perks yet. Add one, or pick from the ideas below.' : 'No perks yet. Team management adds them.'}</p>
+          <p className="muted"><WhenSure of="?Perks">{isManager ? 'No perks yet. Add one, or pick from the ideas below.' : 'No perks yet. Team management adds them.'}</WhenSure></p>
         )}
         {isManager && ideas.length > 0 && (
           <div className="mk-ideas">
@@ -578,7 +581,7 @@ function GamesShelf({ actor, balance, onToast, onPlay }) {
             ))}
           </ul>
         ) : (
-          !form && <p className="muted">No tournaments right now.{isManager ? ' Start one.' : ' Team management starts them.'}</p>
+          !form && <p className="muted"><WhenSure of="?Tournaments">No tournaments right now.{isManager ? ' Start one.' : ' Team management starts them.'}</WhenSure></p>
         )}
       </section>
       {done.length > 0 && (

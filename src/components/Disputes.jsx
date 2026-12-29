@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { DISPUTABLE, GAME_LABEL, LIMITS, REASONS, cardLoss, reportProblem } from '../../functions/shared/disputes.js';
 import { relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
@@ -243,7 +244,7 @@ export function DisputesDialog({ list, api, wallet, onToast, onClose }) {
           )}
           <div className="coins-body disputes-body">
             {shown.length === 0 && (
-              <p className="muted">{tab === 'open' ? 'Nothing waiting. Reports show up here.' : 'Nothing handled yet.'}</p>
+              <p className="muted"><WhenSure of="?Disputes">{tab === 'open' ? 'Nothing waiting. Reports show up here.' : 'Nothing handled yet.'}</WhenSure></p>
             )}
             {shown.map((x) => (
               <Report key={x.id} x={x} api={api} wallet={wallet} onToast={onToast} />

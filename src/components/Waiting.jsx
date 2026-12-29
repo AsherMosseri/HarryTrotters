@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useHeard, useSure } from '../data/heard.js';
+import { useHeard, useStuck, useSure } from '../data/heard.js';
 
 // A quiet stand-in for something that hasn't come in yet (data/heard.js): soft
 // gray lines, no words, so nothing on the screen says "none" before it's known.
@@ -41,4 +41,20 @@ export function useSureOnce(of) {
     return () => clearTimeout(timer);
   }, [sure, key]);
   return settled.has(key);
+}
+
+// Nothing saved here and no answer for a good while: the placeholders stay, and
+// this one line over the page says why. It goes by itself when the data comes.
+export function CantReach() {
+  if (!useStuck()) return null;
+  return (
+    <div className="cant-reach" role="status">
+      <span>
+        <b>Can’t reach the team’s data.</b> Some of this page hasn’t come in yet. It keeps trying, and fills in by itself.
+      </span>
+      <button type="button" className="btn small" onClick={() => location.reload()}>
+        Reload
+      </button>
+    </div>
+  );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { useNow } from './Shifts.jsx';
 import { useEscape } from '../util.js';
@@ -524,7 +525,7 @@ export function OrdersDialog({ orders, onOpen, onClose }) {
               <CloseIcon />
             </button>
           </div>
-          {!sorted.length && <p className="muted">Nothing yet.</p>}
+          {!sorted.length && <p className="muted"><WhenSure of="?AdOrders">Nothing yet.</WhenSure></p>}
           {active.length > 0 && <h4>On the way</h4>}
           {active.map(row)}
           {past.length > 0 && <h4>Done</h4>}

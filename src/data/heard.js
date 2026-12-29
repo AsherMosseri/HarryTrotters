@@ -10,7 +10,11 @@
 //          something is NOT there. (An empty answer from the saved copy never
 //          counts as either: it may only mean it was never saved.)
 // With no connection there's nobody to ask: after a while offline, the last
-// known answer is the best there is, and `sure` says yes to it (useSure).
+// known answer is the best there is, and `sure` says yes to it (useSure). For
+// an empty one that's only so if the server has answered this question on this
+// device before (`before`, kept on the device): then it really was empty.
+// Otherwise nothing is known, however long it takes: the screens keep their
+// placeholders, and one line says the team's data can't be reached (useStuck).
 //
 // firebaseStore.js tells it about each listener it starts while subscribeX
 // runs (listening()); a store that has none (demo) counts as sure when it answers.
@@ -33,6 +37,48 @@ const of = (name) => {
   if (!known.has(name)) known.set(name, { calls: new Set(), heard: false, sure: false });
   return known.get(name);
 };
+// What the server last said to each question on this device, on any visit:
+// 1 there was nothing, 0 there was something. An empty list that had something
+// in it isn't empty: what was saved of it is gone.
+const BEFORE = 'heard-lists';
+const readBefore = () => {
+  try {
+    return new Map(JSON.parse(localStorage.getItem(BEFORE) || '[]'));
+  } catch {
+    return new Map();
+  }
+};
+let before = readBefore();
+let saving = null;
+function remember(part, empty) {
+  // The newest answers go last, so the oldest are the ones let go.
+  for (const [key, was] of [[part.key, empty ? 1 : 0], ...(part.kind === part.key ? [] : [[part.kind, 1]])]) before.delete(key), before.set(key, was);
+  saving ||= setTimeout(() => {
+    saving = null;
+    try {
+      localStorage.setItem(BEFORE, JSON.stringify([...before].slice(-500)));
+    } catch {
+      /* private mode or full: only known on this visit */
+    }
+  }, 1000);
+}
+// Signed out: the next person's lists are other lists.
+export function forgetLists() {
+  before = new Map();
+  clearTimeout(saving);
+  saving = null;
+  try {
+    localStorage.removeItem(BEFORE);
+  } catch {
+    /* private mode */
+  }
+}
+// One question: its name and what it asks for. kind: the same question on any
+// day (today's goals): new every morning, so yesterday's answer can't tell what's
+// in today's, but offline that's no reason to say the data can't be reached.
+const keyOf = (name, args) => [name, ...args.filter((a) => typeof a === 'string' || typeof a === 'number').map((a) => (typeof a === 'number' ? '#' : a))].join('|');
+const kindOf = (key) => key.replace(/\d{4}-\d\d-\d\d/g, 'day');
+
 // Some run once per conversation (subscribeUnread): all of them have to have answered.
 function work(name) {
   const k = of(name);
@@ -46,17 +92,23 @@ function work(name) {
 
 // The subscribeX that is starting right now, for its listeners to report to.
 let now = null;
-// A listener is starting: a report to call with 'heard' or 'sure'. Every
-// listener of one subscribeX has to answer before it counts.
+// A listener is starting: a report to call with 'heard', 'sure', 'refused' (it
+// won't be answered: as good as sure, on this visit) or 'stuck' (nothing saved
+// here, and no answer for a good while). Every listener of one subscribeX has
+// to answer before it counts. empty: the server said there's nothing.
 export function listening() {
   const call = now;
   if (!call) return () => {};
-  const mine = { heard: false, sure: false };
+  const key = `${call.key}#${call.parts.length}`;
+  const mine = { key, kind: kindOf(key), heard: false, sure: false, stuck: false, empty: null };
   call.parts.push(mine);
-  return (what) => {
-    if (what === 'sure' ? mine.sure : mine.heard) return;
-    if (what === 'sure') mine.sure = true;
-    mine.heard = true;
+  return (what, empty = false) => {
+    if (what === 'sure' && mine.empty !== empty) remember(mine, (mine.empty = empty));
+    const sure = what === 'sure' || what === 'refused';
+    if (sure ? mine.sure : mine.sure || mine[what]) return;
+    if (what === 'stuck') mine.stuck = true;
+    else mine.heard = true;
+    if (sure) (mine.sure = true), (mine.stuck = false);
     call.heard = call.parts.every((p) => p.heard);
     call.sure = call.parts.every((p) => p.sure);
     work(call.name);
@@ -72,7 +124,7 @@ export function hearing(store) {
       if (typeof fn !== 'function' || typeof name !== 'string' || !name.startsWith('subscribe')) return fn;
       if (made.get(name)?.fn === fn) return made.get(name).wrapped;
       const wrapped = function (...args) {
-        const call = { name, parts: [], heard: false, sure: false };
+        const call = { name, key: keyOf(name, args), parts: [], heard: false, sure: false };
         of(name).calls.add(call);
         // No listeners of its own (demo): its answer is the answer.
         const i = args.findIndex((a) => typeof a === 'function');
@@ -126,8 +178,17 @@ const every = (list, test) =>
     const k = known.get(`subscribe${n.replace('?', '')}`);
     return k ? test(k) : n.startsWith('?');
   });
-export const hasHeard = (list) => every(list, (k) => k.heard);
-export const isSure = (list) => every(list, (k) => k.sure || (k.heard && longOffline()));
+// Offline for a while: what's saved here, or nothing if the server said so last time.
+const lastKnown = (c) => c.heard || (c.parts.length > 0 && c.parts.every((p) => p.heard || before.get(p.key) === 1));
+const offlineAnswer = (k) => longOffline() && (k.calls.size ? [...k.calls].every(lastKnown) : k.heard);
+export const hasHeard = (list) => every(list, (k) => k.heard || offlineAnswer(k));
+export const isSure = (list) => every(list, (k) => k.sure || offlineAnswer(k));
+// Something on the screen can't be known: nothing saved here, no answer.
+export const isStuck = () => {
+  if (offlineSince && !longOffline()) return false;
+  const known1 = (p) => offlineSince && (before.get(p.key) ?? before.get(p.kind)) === 1;
+  return [...known.values()].some((k) => [...k.calls].some((c) => c.parts.some((p) => p.stuck && !p.sure && !known1(p))));
+};
 
 const subscribe = (f) => {
   subs.add(f);
@@ -136,6 +197,7 @@ const subscribe = (f) => {
 // useHeard('Pets'), useSure(['Tasks', 'Checkins']): the names without "subscribe".
 export const useHeard = (list) => useSyncExternalStore(subscribe, () => hasHeard(list));
 export const useSure = (list) => useSyncExternalStore(subscribe, () => isSure(list));
+export const useStuck = () => useSyncExternalStore(subscribe, isStuck);
 
 // For the tests.
 export const forget = () => (known.clear(), tell());

@@ -9,6 +9,26 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
+      // Storage turned off (Safari's Block All Cookies): even asking for it is
+      // an error, and the app never got past this screen. A stand-in that lasts
+      // for the visit, before anything asks.
+      ['localStorage', 'sessionStorage'].forEach(function (name) {
+        try {
+          if (window[name]) return;
+        } catch (e) {}
+        var kept = {};
+        var box = {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(kept, k) ? kept[k] : null; },
+          setItem: function (k, v) { kept[k] = String(v); },
+          removeItem: function (k) { delete kept[k]; },
+          clear: function () { kept = {}; },
+          key: function (i) { return Object.keys(kept)[i] || null; },
+        };
+        try {
+          Object.defineProperty(box, 'length', { get: function () { return Object.keys(kept).length; } });
+          Object.defineProperty(window, name, { value: box, configurable: true });
+        } catch (e) {}
+      });
       // The saved light/dark choice, before the first paint: iPadOS takes the
       // status bar's color from .status-bar-band once (see index.html body).
       try {

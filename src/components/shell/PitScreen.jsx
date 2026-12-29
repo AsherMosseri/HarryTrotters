@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -710,7 +711,7 @@ function EventSheetBody({ start, list, teamInfo, eventCode, now, ranksAt, pulled
           })}
         </ul>
       ) : (
-        <p className="today-empty">{list.length ? 'No match has that team.' : 'No matches yet.'}</p>
+        <p className="today-empty"><WhenSure of="?Matches">{list.length ? 'No match has that team.' : 'No matches yet.'}</WhenSure></p>
       )}
       <p className="muted small">
         {pulled ? `Every match from FTC Events, pulled ${clock(pulled)}.` : 'Only our matches until team management taps Pull from FTC Events.'}
@@ -1067,9 +1068,7 @@ function Schedule({ matches, next, now, isManager, event, delay, field, settings
           )}
         </ul>
       ) : (
-        <p className="today-empty">
-          {isManager ? 'No matches yet. Add them as the schedule comes out, or pull them from FTC Events below.' : 'No matches yet. Team management adds them when the schedule is out.'}
-        </p>
+        <p className="today-empty"><WhenSure of="?Matches">{isManager ? 'No matches yet. Add them as the schedule comes out, or pull them from FTC Events below.' : 'No matches yet. Team management adds them when the schedule is out.'}</WhenSure></p>
       )}
       <button className="btn pm-event-btn" onClick={onEvent}>
         <Icon name="trophy" size={16} /> Rankings & all matches

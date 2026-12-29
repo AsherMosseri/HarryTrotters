@@ -1,4 +1,6 @@
 import { WEEKLY_GOALS, dailyGoals, goalRows } from '../../functions/shared/goals.js';
+import { useSure } from '../data/heard.js';
+import { Quiet } from './Waiting.jsx';
 import { nameKey } from '../../functions/shared/team.js';
 import { examWeek, isExamDay, isTeamDay, teamDaysInWeek } from '../../functions/shared/school.js';
 import { CoinNum } from './CoinNum.jsx';
@@ -14,6 +16,7 @@ export function goalsToday(name, day, docs) {
 }
 
 export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
+  const known = useSure('?Goals'); // until then, how far you are isn't known
   const daily = goalRows(dailyGoals(nameKey(name), day), docs?.day);
   const weekly = goalRows(WEEKLY_GOALS, docs?.week);
   const doneToday = daily.filter((g) => g.done).length;
@@ -41,7 +44,7 @@ export function GoalsCard({ name, day, docs, compact = false, onOpen }) {
       <div className="sec-head">
         <h2>Today’s goals</h2>
         <span className="muted tiny">
-          {doneToday} of {daily.length} done
+          {known ? `${doneToday} of ${daily.length} done` : <Quiet />}
         </span>
         {onOpen && (
           <button className="link-btn small gl-open" onClick={onOpen}>

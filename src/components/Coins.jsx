@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { ceilingNote, earnBalance, leaderboard, overCeiling, overMax, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
 import { useControls } from '../controls.js';
 import { mondayOf } from '../milestones.js';
@@ -207,7 +208,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   ))}
                 </ul>
               ) : (
-                <p className="muted">Nothing yet. Finish a task someone gave you, or clock in at the lab.</p>
+                <p className="muted"><WhenSure of={['?MyCoins', '?Coins']}>Nothing yet. Finish a task someone gave you, or clock in at the lab.</WhenSure></p>
               ))}
             {tab === 'wallet' && onCheck && <CompareWithServer name={actor.name} mine={wallet} onCheck={onCheck} />}
 

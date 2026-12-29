@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
+import { WhenHeard, WhenSure } from './Waiting.jsx';
 import { EVENT_GEAR, SPECIES, cleanGear, eventGearItem, gearItem, moodLine, titleOf } from '../../functions/shared/pets.js';
 import { anyReached, eventView, leftLabel, statusOf, MIN_HOURS } from '../../functions/shared/events.js';
 import { teamDay } from '../../functions/shared/coins.js';
@@ -226,7 +227,9 @@ export function ParkSection({ actor, balance }) {
       <div className="sec-head">
         <h2>Pet City</h2>
         <span className="muted tiny mono">
-          {market.pets.size} {market.pets.size === 1 ? 'owner' : 'owners'}
+          <WhenHeard of="?Pets" wait={null}>
+            {market.pets.size} {market.pets.size === 1 ? 'owner' : 'owners'}
+          </WhenHeard>
         </span>
       </div>
       {market.events.map((ev) => (
@@ -366,7 +369,7 @@ export function EventsAdmin({ onToast }) {
             </li>
           );
         })}
-        {!list.length && <li className="muted small">No events yet.</li>}
+        {!list.length && <li className="muted small"><WhenSure of="?PetEvents">No events yet.</WhenSure></li>}
       </ul>
       {form && <EventForm ev={form.id ? form : null} onClose={() => setForm(null)} onToast={onToast} />}
     </section>

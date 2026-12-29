@@ -289,6 +289,8 @@ export default function TodayV4({
   // like wait for the server's word; numbers wait for the last known ones.
   const caughtSure = useSureOnce(['Tasks', 'Channels', '?Dms', '?ChatReads', '?Unread', '?Checkins', '?Shifts', '?LabLogs', '?Pets']);
   const petsSure = useSure('?Pets');
+  const goalsIn = useSure('?Goals');
+  const settingsIn = useHeard('?Settings');
   const photoSure = useSure('?Profiles');
   const shiftsIn = useHeard('?Shifts');
   const readySure = useSure(['Tasks', '?Parts', '?Checklists', '?Runs']);
@@ -330,9 +332,9 @@ export default function TodayV4({
         label="Goals"
         tour="goals"
         className="tt-goals"
-        num={goalsCount ? `${goalsCount.done}/${goalsCount.total}` : null}
-        sub={goalsCount && goalsCount.done >= goalsCount.total ? 'All done today' : 'done today'}
-        ariaLabel={goalsCount ? `Goals: ${F.goalsFact(goalsCount)}. Open your goals` : 'Goals'}
+        num={goalsCount && goalsIn ? `${goalsCount.done}/${goalsCount.total}` : null}
+        sub={!goalsIn ? <Quiet /> : goalsCount && goalsCount.done >= goalsCount.total ? 'All done today' : 'done today'}
+        ariaLabel={goalsCount && goalsIn ? `Goals: ${F.goalsFact(goalsCount)}. Open your goals` : 'Goals'}
         onClick={onGoals || undefined}
       >
         <svg viewBox="0 0 44 44" width="52" height="52" className="tt-ring">
@@ -508,9 +510,9 @@ export default function TodayV4({
             </span>
           </div>
         )}
-        {(pitButton || (!competition && admin && onCompetitions)) && (
+        {(pitButton || (!competition && admin && onCompetitions && settingsIn)) && (
           <div className="t4-band-actions">
-            {!competition && admin && onCompetitions && (
+            {!competition && admin && onCompetitions && settingsIn && (
               <button type="button" className="pit-btn on" onClick={onCompetitions}>
                 <Icon name="plus" size={16} /> Add the next competition
               </button>
