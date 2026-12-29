@@ -276,6 +276,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   /* ---------- playing it ---------- */
   let ac = null, muteG = null, run = null, muted = false, blocked = false, base = 0, clock = 0, raf = 0, veil = 0, veilAt = -9, frozen = false, away = 0, started = false;
   const timers = new Set();
+  let waking = null; // the first play's sound, already on its way
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
   const to = (m) => { if (mode === m) return; mode = m; onMode?.(m); };
   const tell = () => onSound?.({ muted, blocked });
@@ -314,7 +315,8 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   async function play(from = 0) {
     frozen = false; audioOn(); cancelAnimationFrame(raf); saidIx = -1; time = from; to('play'); draw();
     // Start the picture with the sound.
-    const ok = await wake();
+    const ok = await (waking || wake());
+    waking = null;
     if (gone || mode !== 'play') return;
     blocked = !ok && !!ac; base = from; clock = now();
     if (document.hidden) away = now();
@@ -373,9 +375,12 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   // happens before the clock starts, not in the middle.
   later(async () => {
     try {
-      await Promise.race([document.fonts?.load(`800 100px ${getComputedStyle(el.h1).fontFamily}`).catch(() => {}), wait(600)]);
-      if (gone) return;
+      const font = Promise.race([document.fonts?.load(`800 100px ${getComputedStyle(el.h1).fontFamily}`).catch(() => {}), wait(600)]);
+      if (test.t == null) { audioOn(); waking = wake(); }
       ro.observe(root); layout(); robotOn();
+      await font;
+      if (gone) return;
+      layout();
       if (test.t != null) return seek(test.t);
       await play(test.from || 0);
     } catch (e) { if (!gone) onFail?.(e); }

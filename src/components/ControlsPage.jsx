@@ -754,7 +754,8 @@ function FilmSection({ film, live, box, state, setState }) {
       </p>
       {at > 0 && <p className="muted small">Anyone who hasn’t seen it sees it once, next time they open the app, for 14 days.</p>}
       <div className="row gap wrap">
-        <button className="btn" disabled={!!busy} onClick={() => run('watch', box.watch, '')}>
+        {/* Not off while it loads: a button that goes off lets go of the focus it gets back after. */}
+        <button className="btn" disabled={!!busy && busy !== 'watch'} onClick={() => busy || run('watch', box.watch, '')}>
           Watch it first
         </button>
         {!asking && (
