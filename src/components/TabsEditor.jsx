@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import './you.css';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEscape } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { TAB_ICONS } from './PhoneChrome.jsx';
@@ -21,8 +22,9 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     setList(next);
   };
 
-  // Drag a row (finger or mouse) to move it. The row follows the pointer and
-  // trades places with a neighbor once it passes that neighbor's middle.
+  // Drag a row by its dots to move it (a swipe anywhere else scrolls the list,
+  // and never moves a tab). The row follows the pointer and trades places with
+  // a neighbor once it passes that neighbor's middle.
   const [dragging, setDragging] = useState(null);
   const rows = useRef({});
   const listRef = useRef(null);
@@ -45,16 +47,22 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     }
   }, [list, dragging]);
   const startDrag = (e, id) => {
-    if (e.button > 0 || e.target.closest('.switch, button')) return;
+    if (e.button > 0) return;
     const el = rows.current[id];
     grab.current = { offset: e.clientY - el.getBoundingClientRect().top, top: el.offsetTop };
-    el.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointerY.current = e.clientY;
     setDragging(id);
   };
+  const pointerY = useRef(0);
   const moveDrag = (e) => {
+    pointerY.current = e.clientY;
+    dragTo();
+  };
+  const dragTo = () => {
     if (!dragging) return;
     const el = rows.current[dragging];
-    const top = e.clientY - listRef.current.getBoundingClientRect().top - grab.current.offset;
+    const top = pointerY.current - listRef.current.getBoundingClientRect().top - grab.current.offset;
     grab.current.top = top;
     const i = list.indexOf(dragging);
     const prev = rows.current[list[i - 1]];
@@ -68,6 +76,24 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     rows.current[dragging].style.transform = '';
     setDragging(null);
   };
+  // The list is longer than a phone: held near the top or bottom, it scrolls.
+  const dragNow = useRef(dragTo);
+  dragNow.current = dragTo;
+  useEffect(() => {
+    if (!dragging) return undefined;
+    const box = listRef.current.closest('.dialog');
+    let frame = requestAnimationFrame(function step() {
+      const { top, bottom } = box.getBoundingClientRect();
+      const up = top + 110 - pointerY.current;
+      const down = pointerY.current - (bottom - 130);
+      const by = up > 0 ? -Math.min(12, up / 5) : down > 0 ? Math.min(12, down / 5) : 0;
+      const was = box.scrollTop;
+      if (by) box.scrollTop += by;
+      if (box.scrollTop !== was) dragNow.current();
+      frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [dragging]);
   const shown = list.filter((id) => !off.has(id));
   // Phones show Table inside the Tasks tab (when Board is on), not as a tab.
   const phoneTabs = shown.filter((id) => id !== 'table' || !shown.includes('board'));
@@ -83,7 +109,7 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
             </button>
           </div>
           <p className="muted small">
-            Drag your tabs into the order you like. It’s just for you, on all your devices. On a phone, your first four are the tab bar.
+            Drag a tab by its dots to move it. It’s just for you, on all your devices. The marked ones are your phone’s tab bar.
             {grouped && ' More keeps the rest in groups.'}
             {canHide && ' The switches turn a tab off for the whole team.'}
           </p>
@@ -93,15 +119,15 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
                 key={id}
                 ref={(el) => (rows.current[id] = el)}
                 className={`${off.has(id) ? 'off' : ''}${dragging === id ? ' dragging' : ''}`}
-                onPointerDown={(e) => startDrag(e, id)}
-                onPointerMove={moveDrag}
-                onPointerUp={endDrag}
-                onPointerCancel={endDrag}
               >
                 <span
                   className="tabs-grip"
                   role="button"
                   tabIndex={0}
+                  onPointerDown={(e) => startDrag(e, id)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
+                  onPointerCancel={endDrag}
                   aria-label={`Move ${label[id]} (use the up and down arrow keys)`}
                   onKeyDown={(e) => {
                     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -139,7 +165,7 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
               </li>
             ))}
           </ol>
-          <div className="row gap">
+          <div className="row gap tabs-foot">
             <button className="link-btn small" onClick={() => setList(all.map(([id]) => id))}>
               Reset order
             </button>

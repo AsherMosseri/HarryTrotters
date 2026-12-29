@@ -46,3 +46,12 @@
 .cs-games4-ic { flex: none; width: 24px; text-align: center; font-size: 18px; }
 .coins4 .coins-plus { color: var(--cs-up); }
 @media (max-width: 360px) { .me4-tile b { font-size: 12px; } .me4-tile { padding: 8px; } }
+
+/* ---------- Edit tabs ---------- */
+/* Only the dots move a tab, so the rest of a row scrolls like any list. */
+.tabs-editor .tabs-list li { cursor: default; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.tabs-editor .tabs-grip { cursor: grab; }
+/* Save and Cancel are always in view. */
+.panel-backdrop.center > .dialog.tabs-editor { padding-bottom: 0; }
+.tabs-foot { position: sticky; bottom: 0; z-index: 3; align-items: center; margin: auto -20px 0; padding: 12px 20px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+@media (max-width: 760px) { .tabs-foot { background: var(--top, var(--surface)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); } }

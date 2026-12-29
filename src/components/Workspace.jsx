@@ -6002,7 +6002,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     all={allViews}
                     order={byRank(allViews).map(([id]) => id)}
                     hidden={hiddenTabs}
-                    canHide={actor.admin && actor.name === REQUESTS_TO}
+                    // 4.0: tabs for the whole team are in Controls, Tabs.
+                    canHide={isOwner && !four}
                     onSave={(order, hidden) => {
                       api.saveProfile(actor.name, { tabOrder: order });
                       if (isOwner && hidden.join() !== hiddenTabs.join()) {
