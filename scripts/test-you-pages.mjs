@@ -6,7 +6,8 @@ import { BINGO_ICONS, bingoShows } from '../src/bingoLook.js';
 import { cardSquares } from '../functions/shared/bingo.js';
 import { VIEW_AREAS, guessArea } from '../src/feedbackArea.js';
 import { ALL_TAGS } from '../functions/shared/feedback.js';
-import { nameChange } from '../src/profileName.js';
+import { mergeInto } from '../src/data/merge.js';
+import { nameChange, themeToSave } from '../src/profileSave.js';
 import { levelWord, levelsFor } from '../src/notifyLevels.js';
 import { boardPlaces, interestWords } from '../src/coinStats.js';
 
@@ -86,5 +87,12 @@ eq(guessArea('table'), ['Tasks'], 'Table is Tasks too');
 eq(guessArea('today'), [], 'Today is about anything: no guess');
 eq(guessArea('nonsense'), [], 'nor for a page it doesn’t know');
 eq(Object.values(VIEW_AREAS).filter((t) => !ALL_TAGS.includes(t)), [], 'every guess is an area that can be saved');
+
+// Profile colors save with merge, which keeps any color the save leaves out.
+const was = { theme: { a: '#111111', m: '#222222', b: '#333333' } };
+const kept = (theme) => mergeInto(was, { theme: themeToSave(theme) }).theme;
+eq(kept({ a: '#111111', b: '#333333' })?.m || '', '', 'the middle color taken off stays off');
+eq(kept({ a: '#111111', m: '#444444', b: '#333333' }).m, '#444444', 'and a new one is saved');
+eq(kept(null), null, 'Reset clears them all');
 
 done();

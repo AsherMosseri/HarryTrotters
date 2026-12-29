@@ -596,21 +596,22 @@ export const firebaseStore = {
 
   // Forget this device; it gets a fresh anonymous account and must re-enter the code.
   // hurry: a promise that resolves when they'd rather not wait (switchUser.js).
-  // With no Wi-Fi a delete is answered only once it's back, so waiting for it
-  // could hold up signing out for good.
   async leave({ hurry = new Promise(() => {}) } = {}) {
+    const enough = Promise.race([hurry, new Promise((r) => setTimeout(r, isOnline() ? SAVE_WAIT : 0))]).then(() => false);
+    const offline = auth.currentUser ? Promise.race([deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {}), hurry]) : null;
     // Stop sending this person's notifications to a device they've left.
     const token = savedToken();
     if (token) {
-      const gone = deleteDoc(doc(pushTokensCol, token)).then(() => true, () => true);
-      // Not waited for: end this device's subscription instead, so what's
-      // still sent to it reaches nobody.
-      if (!(await Promise.race([gone, hurry.then(() => false)]))) await Promise.race([endPushHere(), new Promise((r) => setTimeout(r, 1000))]);
+      const gone = fsDeleteDoc(doc(pushTokensCol, token)).then(() => true, () => false);
+      // The server hasn't said it's gone, and once they're signed out this
+      // device can't ask again: end its subscription, so what's still sent to
+      // it reaches nobody.
+      if (!(await Promise.race([gone, enough]))) await Promise.race([endPushHere(), new Promise((r) => setTimeout(r, 1000))]);
     }
     saveToken('');
     forgetLists();
+    await offline;
     if (auth.currentUser) {
-      await Promise.race([deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {}), hurry]);
       try {
         localStorage.removeItem(`member-${auth.currentUser.uid}`);
       } catch {

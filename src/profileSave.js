@@ -12,3 +12,8 @@ export function nameChange(typed, had) {
   const over = Array.from(display).length - DISPLAY_MAX;
   return over > 0 ? { tooLong: over } : { action: 'set', display };
 }
+
+// Profile colors as they're saved. A save that merges keeps any key left out
+// (data/merge.js), so no middle color says so by name: left out, the old one
+// came right back.
+export const themeToSave = (theme) => (theme ? { ...theme, m: theme.m || '' } : null);

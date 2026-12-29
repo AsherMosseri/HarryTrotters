@@ -1,4 +1,5 @@
 import './you.css';
+import { useV4 } from '../controls.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useEscape } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
@@ -9,6 +10,7 @@ import { Icon } from './shell/icons.jsx';
 // profile, so it follows them to every device). The owner (Asher) can also
 // turn tabs off for the whole team.
 export default function TabsEditor({ all, order, hidden, canHide, grouped = false, onSave, onClose }) {
+  const four = useV4();
   useEscape(onClose);
   const [list, setList] = useState(order);
   const [off, setOff] = useState(new Set(hidden));
@@ -109,7 +111,9 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
             </button>
           </div>
           <p className="muted small">
-            Drag a tab by its dots to move it. It’s just for you, on all your devices. The marked ones are your phone’s tab bar.
+            Drag a tab by its dots to move it. It’s just for you, on all your devices.{' '}
+            {/* Not always the first four: Table can be among them, and has no button there. */}
+            {four ? 'The marked ones are your phone’s tab bar.' : 'On a phone, your first four are the tab bar.'}
             {grouped && ' More keeps the rest in groups.'}
             {canHide && ' The switches turn a tab off for the whole team.'}
           </p>

@@ -24,7 +24,7 @@ import { useEscape } from '../util.js';
 import { profileView, useControls, useV4 } from '../controls.js';
 import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, partsOf, usePeople } from './common.jsx';
 import { DAILY_CHANGES, DISPLAY_MAX, shownName } from '../../functions/shared/displayNames.js';
-import { nameChange } from '../profileName.js';
+import { nameChange, themeToSave } from '../profileSave.js';
 import './you.css';
 import DecorationEditor from './DecorationEditor.jsx';
 import { DEFAULT_DECO } from './decoRender.jsx';
@@ -828,7 +828,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
   };
   const save = (change) =>
     run('save', async () => {
-      const patch = { ...look, about: look.about.trim().slice(0, 190), pronouns: look.pronouns.trim().slice(0, 40) };
+      const patch = { ...look, theme: themeToSave(look.theme), about: look.about.trim().slice(0, 190), pronouns: look.pronouns.trim().slice(0, 40) };
       // Status: yours, or anyone's for team management. Only saved when changed, so its "clear after" time is kept.
       const statusChanged = emoji !== (current?.emoji || '') || text.trim() !== (current?.text || '') || clearAfter !== 'never';
       if (statusChanged)
