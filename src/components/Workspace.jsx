@@ -22,6 +22,7 @@ import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
 import { useHeard } from '../data/heard.js';
+import { CantReach } from './Waiting.jsx';
 import { useSplashReady } from '../splash.js';
 import { ProfileCard, ProfileEditor } from './People.jsx';
 import ProfilePage from './ProfilePage.jsx';
@@ -1317,6 +1318,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The coin pill waits until everything the balance is counted from has
   // arrived once, so it never shows a 0 and then jumps.
   const [coinsSeen, setCoinsSeen] = useState({});
+  const coinsIn = useHeard(['?Shifts', '?Coins', '?MyCoins', '?Bank']);
   const seenCoins = useCallback((k) => setCoinsSeen((s) => (s[k] ? s : { ...s, [k]: true })), []);
   useEffect(
     () =>
@@ -1724,8 +1726,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Whether anyone's photo is known yet (until then a plain circle, not initials).
   const photosIn = useHeard('Profiles');
   // The loading screen goes once the first page has something to show.
-  const aroundIn = useHeard(['?Pets', '?Shifts', '?Channels', '?Checkins', '?Settings']);
-  useSplashReady(tasks !== null || !!tasksError, photosIn && aroundIn);
+  useSplashReady(tasks !== null || !!tasksError);
   const peopleCtx = useMemo(
     () => ({
       // Every lookup takes old names too (anything saved before a rename).
@@ -4273,7 +4274,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   // Your coins in the top right (off when team management switches coins off).
   const coinPill =
-    controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank ? (
+    controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank && coinsIn ? (
       <CoinPill balance={shownWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
     ) : null;
   // 4.0's header rule (title, shift timer, bell, avatar): the coin pill only on
@@ -4914,6 +4915,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 )}
 
                 <PageAds view={view} spot="top" />
+                <CantReach />
                 {tasks === null ? (
                   <main className="content">
                     {tasksError ? (

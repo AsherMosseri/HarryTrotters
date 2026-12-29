@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
@@ -183,7 +184,7 @@ function BatterySheet({ battery, batteries, matches, isManager, api, onClose, on
 
           <div className="bat-hist">
             <span className="bat-hist-h">Ran in</span>
-            <span className="mono">{ran.length ? ran.join(', ') : 'No matches yet'}</span>
+            <span className="mono"><WhenSure of={['?Runs', '?Matches']}>{ran.length ? ran.join(', ') : 'No matches yet'}</WhenSure></span>
           </div>
           {hist.length > 0 && (
             <ul className="bat-log">
@@ -398,7 +399,9 @@ export function BatteryStrip({ batteries, matches, api, isManager }) {
           <Status batteries={batteries} />
         </>
       ) : (
-        <p className="today-empty">{isManager ? 'No batteries yet. Add them on the Match log page.' : 'No batteries yet. Team management adds them.'}</p>
+        <p className="today-empty">
+          <WhenSure of="?Batteries">{isManager ? 'No batteries yet. Add them on the Match log page.' : 'No batteries yet. Team management adds them.'}</WhenSure>
+        </p>
       )}
       {sheet.open && (
         <BatterySheet
@@ -479,7 +482,9 @@ export function BatteriesSection({ batteries, matches, api, isManager }) {
           <ul className="bat-cards">{mine.map(card)}</ul>
         </>
       ) : (
-        <p className="muted">{isManager ? 'No batteries yet. Add the numbered packs the team has, then tap one to put it on the robot or start charging.' : 'No batteries yet. Team management adds them.'}</p>
+        <p className="muted">
+          <WhenSure of="?Batteries">{isManager ? 'No batteries yet. Add the numbered packs the team has, then tap one to put it on the robot or start charging.' : 'No batteries yet. Team management adds them.'}</WhenSure>
+        </p>
       )}
       {old.length > 0 && (
         <>

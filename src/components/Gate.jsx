@@ -4,6 +4,7 @@ import { Avatar } from './common.jsx';
 import { homeAppUrl } from '../data/push.js';
 import { promptDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
+import { browserIsOnline } from '../connection.js';
 import { splashFail, splashStep, splashUp, useSplashDone } from '../splash.js';
 
 function Shell({ children }) {
@@ -52,11 +53,32 @@ export function LoadingScreen({ error, step = 1, offline = false }) {
           </button>
         </div>
       ) : (
-        <p className="muted" role="status">
-          One moment…
-        </p>
+        <OneMoment />
       )}
     </Shell>
+  );
+}
+
+// Later in the visit, while the server is asked something. Usually a blink; after
+// about 10 seconds it says so and offers a reload, like the loading screen does.
+const LONG = 8000;
+function OneMoment() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <p className="muted" role="status">
+        {!long ? 'One moment…' : browserIsOnline() ? 'This is taking longer than usual. Your connection may be slow.' : 'You’re offline. This opens by itself once you’re back online.'}
+      </p>
+      {long && (
+        <button className="btn primary" onClick={() => location.reload()}>
+          Reload
+        </button>
+      )}
+    </>
   );
 }
 

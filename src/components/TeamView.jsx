@@ -1,4 +1,5 @@
 import './roster4.css';
+import { WhenSure } from './Waiting.jsx';
 import { useMemo, useState } from 'react';
 import {
   DEFAULT_GRADE,
@@ -579,7 +580,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
           {members.map((p) => (
             <MemberChip key={p.name} p={p} onEdit={onEdit} onPerson={onTap} />
           ))}
-          {!members.length && <span className="muted small">No one yet</span>}
+          {!members.length && <span className="muted small"><WhenSure of={['?People', '?Profiles']}>No one yet</WhenSure></span>}
         </div>
       </div>
     );
@@ -619,7 +620,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
               {g.members.map((p) => (
                 <MemberChip key={p.name} p={p} onEdit={onEdit} onPerson={onTap} />
               ))}
-              {!g.members.length && <span className="muted small">No one yet</span>}
+              {!g.members.length && <span className="muted small"><WhenSure of={['?People', '?Profiles']}>No one yet</WhenSure></span>}
             </div>
           </div>
         ))}
@@ -756,7 +757,7 @@ export default function TeamView({ roster, activity = new Map(), joinRequests = 
                       ))}
                     </ul>
                   ) : (
-                    <p className="muted">No one yet</p>
+                    <p className="muted"><WhenSure of={['?People', '?Profiles']}>No one yet</WhenSure></p>
                   )}
                 </section>
               ))}

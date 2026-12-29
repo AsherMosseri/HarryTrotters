@@ -15,21 +15,18 @@ export function useSplashDone() {
   useLayoutEffect(splashDone, []);
 }
 
-// The app itself: ready once it has something real to show, so nobody watches
-// Today fill in from nothing. ready: the first page can be drawn. nice: so can
-// what's around it (photos, the pet), worth a blink but no more. If the first
-// data isn't on this device it can take a while; the app opens without it.
+// The app itself: gone the moment the first page has something real to show.
+// (It once waited up to 350 ms more for the photos and the pet: on a good
+// connection that made opening slower than having no loading screen. Until
+// they're in, a quiet stand-in holds their place.) If the first data isn't on
+// this device it can take a while; the app opens without it.
 const LONGEST = 1500;
-const NICE = 350;
-export function useSplashReady(ready, nice) {
+export function useSplashReady(ready) {
   useEffect(() => {
     const timer = setTimeout(splashDone, LONGEST);
     return () => clearTimeout(timer);
   }, []);
-  useEffect(() => {
-    if (!ready) return undefined;
-    if (nice) return void splashDone();
-    const timer = setTimeout(splashDone, NICE);
-    return () => clearTimeout(timer);
-  }, [ready, nice]);
+  useLayoutEffect(() => {
+    if (ready) splashDone();
+  }, [ready]);
 }

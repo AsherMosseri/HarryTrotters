@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
+import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { RobotScene } from '../robot/scene.js';
 import { loadModel, diffModels } from '../robot/model.js';
@@ -294,6 +296,7 @@ function PartsTree({ model, hidden, selected, onToggle, onSelect, expanded, setE
 }
 
 export default function RobotView({ robot, tasks, parts, actor, isManager, api, onOpenTask, onMakeTask, theme }) {
+  const robotSure = useSure('?Robot');
   const versions = useMemo(() => [...robot.versions].sort((a, b) => (b.at || 0) - (a.at || 0)), [robot.versions]);
   const [versionId, setVersionId] = useState(() => {
     try {
@@ -513,7 +516,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
           aria-label="Robot version"
           disabled={!versions.length}
         >
-          {!versions.length && <option value="">No versions yet</option>}
+          {!versions.length && <option value="">{robotSure ? 'No versions yet' : 'Loading…'}</option>}
           {versions.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
@@ -567,6 +570,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
       </div>
 
       {!versions.length ? (
+        <WhenSure of="?Robot" lines={3}>
         <div className="empty-card">
           <h2>No robot model yet</h2>
           <p className="muted">
@@ -577,6 +581,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
             <PlusIcon /> Upload the first version
           </button>
         </div>
+        </WhenSure>
       ) : null}
 
       <div className={`robot-body${versions.length ? '' : ' hidden-body'}${mode === 'compare' ? ' comparing' : ''}`}>
@@ -695,7 +700,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
                   )}
                 </div>
               ))}
-              {!versionPins.length && <p className="muted small">No pins on this version yet.</p>}
+              {!versionPins.length && <p className="muted small"><WhenSure of="?Robot">No pins on this version yet.</WhenSure></p>}
             </div>
           )}
 
@@ -816,7 +821,7 @@ export default function RobotView({ robot, tasks, parts, actor, isManager, api, 
                   )}
                 </div>
               ))}
-              {!versionLayouts.length && <p className="muted small">No saved layouts for this version.</p>}
+              {!versionLayouts.length && <p className="muted small"><WhenSure of="?Robot">No saved layouts for this version.</WhenSure></p>}
             </div>
           )}
 

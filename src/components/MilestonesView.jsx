@@ -1,4 +1,5 @@
 import { Icon } from './shell/icons.jsx';
+import { WhenSure } from './Waiting.jsx';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS, SUBTEAM_COLORS, STATUSES } from '../config.js';
 import {
@@ -560,6 +561,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
         </>
       )}
       {items.length || (four && !bare) ? null : (
+        <WhenSure of="?Milestones" lines={3}>
         <div className="empty-card">
           <h2>No milestones yet</h2>
           <p className="muted">
@@ -570,6 +572,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
             <PlusIcon /> Add the first milestone
           </button>
         </div>
+        </WhenSure>
       )}
 
       {open && (

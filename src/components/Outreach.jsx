@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
@@ -344,6 +345,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
       {!raw ? (
         <p className="empty">Loading…</p>
       ) : !events.length ? (
+        <WhenSure of="?Outreach" lines={3}>
         <div className="empty-card">
           <h2>No outreach logged yet</h2>
           <p className="muted">After a demo, a school visit or helping another team, log who went and for how long. The season’s hours and people reached add up here for the portfolio.</p>
@@ -351,6 +353,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
             <PlusIcon /> Log the first event
           </button>
         </div>
+        </WhenSure>
       ) : (
         <>
           <div className="stat-tiles ftc-stats" data-tour="outreach-totals">

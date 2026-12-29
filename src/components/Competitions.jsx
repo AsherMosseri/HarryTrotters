@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { useEscape, isTouch } from '../util.js';
@@ -317,7 +318,7 @@ export default function CompetitionsDialog({ list, today, isManager, api, onToas
                 </ul>
               ) : (
                 <div className="cm-empty">
-                  <p className="muted">{isManager ? 'Nothing on the calendar. Add the next competition, or pull the team’s events from FTC Events.' : 'Nothing on the calendar yet. Team management adds competitions here.'}</p>
+                  <p className="muted"><WhenSure of="?Settings">{isManager ? 'Nothing on the calendar. Add the next competition, or pull the team’s events from FTC Events.' : 'Nothing on the calendar yet. Team management adds competitions here.'}</WhenSure></p>
                   {isManager && (
                     <button className="btn" onClick={() => setEditing({})}>
                       <PlusIcon /> Add the next competition

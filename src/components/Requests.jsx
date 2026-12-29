@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { REQUESTS_TO } from '../config.js';
 import { firstName, isTouch, relTime } from '../util.js';
 import { Avatar, CloseIcon, DisplayName, Overlay } from './common.jsx';
@@ -271,7 +272,7 @@ function IdeasDialog({ requests, actor, api, focusId, onMakeTask, onClose }) {
               <RequestItem key={r.id} r={r} actor={actor} api={api} focused={r.id === focusId} onMakeTask={onMakeTask} />
             ))}
             {!shown.length && (
-              <li className="request-empty muted">{tab === 'open' ? 'No open ideas yet. Be the first!' : 'Nothing here yet.'}</li>
+              <li className="request-empty muted"><WhenSure of="?Requests">{tab === 'open' ? 'No open ideas yet. Be the first!' : 'Nothing here yet.'}</WhenSure></li>
             )}
           </ul>
         </div>
@@ -558,7 +559,7 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
             ))}
             {!shown.length && (
               <li className="request-empty fb-empty">
-                <p className="muted">{filtered ? 'Nothing matches these filters.' : tab === 'open' ? 'No feedback yet. Found a bug or have an idea?' : 'Nothing here yet.'}</p>
+                <p className="muted"><WhenSure of="?Requests">{filtered ? 'Nothing matches these filters.' : tab === 'open' ? 'No feedback yet. Found a bug or have an idea?' : 'Nothing here yet.'}</WhenSure></p>
                 {filtered ? (
                   <button
                     className="btn"

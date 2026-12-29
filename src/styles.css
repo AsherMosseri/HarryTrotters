@@ -3901,5 +3901,9 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .quiet-wait i { display: block; height: 10px; width: min(70%, 220px); border-radius: 5px; background: currentColor; opacity: 0.13; }
 .quiet-wait i:nth-child(2) { width: min(45%, 140px); }
 .quiet-wait i:nth-child(3) { width: min(58%, 180px); }
+.cant-reach { display: flex; align-items: center; gap: 12px; margin: 10px auto 0; padding: 10px 12px 10px 14px; width: min(100% - 32px, 1056px); border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 14px; line-height: 1.4; }
+.cant-reach > span { flex: 1; min-width: 0; }
+.cant-reach .btn { flex: none; }
+.rd-row > .quiet-wait { flex: none; width: 40px; }
 .cu-blank { width: 52px; height: 52px; border-radius: 50%; background: currentColor; opacity: 0.1; }
 .avatar-wait { background: var(--surface-2); }

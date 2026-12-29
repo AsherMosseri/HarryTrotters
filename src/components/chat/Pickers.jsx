@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { GIPHY_API_KEY, ORG_GROUPS } from '../../config.js';
 import { AutoTextarea, Avatar, AvatarStack, CloseIcon, Overlay, PlusIcon, usePeople } from '../common.jsx';
 import { MAX_CHOICES, MAX_PEOPLE, MAX_PICK, optionLimit, personOptionId, pickRule, privacyOf, votesFit } from '../../../functions/shared/polls.js';
@@ -306,7 +307,7 @@ export function EmojiManager({ teamEmoji, api, onClose }) {
                 </button>
               </div>
             ))}
-            {!teamEmoji.length && <p className="muted small">No team emoji yet.</p>}
+            {!teamEmoji.length && <p className="muted small"><WhenSure of="?Emoji">No team emoji yet.</WhenSure></p>}
           </div>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Avatar } from '../common.jsx';
 import {
   HL_NAMES,
@@ -1086,7 +1087,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
               <Icon name="clock" size={14} /> Draw {today ? '6 PM' : 'tomorrow 6 PM'}
             </span>
             <span>
-              <Icon name="ticket" size={14} /> You: {mine}/{cfg.perDay}
+              <Icon name="ticket" size={14} /> You: <WhenSure of="?Jackpot" wait="…">{mine}</WhenSure>/{cfg.perDay}
             </span>
             {lastText && <span>Last: {lastText}</span>}
           </span>
@@ -1108,7 +1109,7 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
           <b>{today ? 'Today’s jackpot' : 'Tomorrow’s jackpot'}</b> <Amt n={pot?.pot || 0} />
         </span>
         <span className="muted tiny jp-strip-sub">
-          You: {mine}/{cfg.perDay} · Draw {today ? '6 PM' : 'tomorrow 6 PM'}
+          You: <WhenSure of="?Jackpot" wait="…">{mine}</WhenSure>/{cfg.perDay} · Draw {today ? '6 PM' : 'tomorrow 6 PM'}
           {lastText && ` · Last: ${lastText}`}
         </span>
       </span>

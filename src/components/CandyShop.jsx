@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { candyShelf, candyStatus, cleanPerk } from '../../functions/shared/market.js';
 import { REQUESTS_TO } from '../config.js';
 import { useMarket } from '../market.js';
@@ -159,7 +160,7 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
             })}
           </ul>
         ) : (
-          <p className="muted">No candy for sale right now.</p>
+          <p className="muted"><WhenSure of="?Perks">No candy for sale right now.</WhenSure></p>
         )}
       </section>
       <YourCandy actor={actor} onToast={onToast} />

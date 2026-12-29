@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
 import { teamWeek, weeklyBoard } from '../coins.js';
 import { Avatar, Overlay, PlainName } from './common.jsx';
@@ -180,7 +181,7 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
           ))}
         </ol>
       ) : (
-        <p className="muted small">Nobody has played this week yet.</p>
+        <p className="muted small"><WhenSure of="?Bank">Nobody has played this week yet.</WhenSure></p>
       )}
       {compact && mineAt >= 3 && (
         <p className="muted tiny">
@@ -250,7 +251,7 @@ export function ArcadeWeekStrip({ bank, cfg, me, onOpen, now = Date.now() }) {
                 {i + 1}. {first(r.name)} <span className={r.net >= 0 ? 'coins-plus' : 'coins-minus'}>{sign(r.net)}</span>
               </span>
             ))
-          : ' · nobody yet'}
+          : <WhenSure of="?Bank" wait=" · …"> · nobody yet</WhenSure>}
         {mineAt >= 3 && <span className="muted"> · you #{mineAt + 1}</span>}
         {prize && <span className="muted cs-week-strip-prize"> · Prize: {prize}</span>}
       </span>

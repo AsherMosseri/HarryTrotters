@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { battleBoard, movesOf, moveTip, recordLine, unlockedMoves, UNLOCK } from '../../functions/shared/battles.js';
 import { readAmount } from '../../functions/shared/amount.js';
 import { speciesOf, stageOf } from '../../functions/shared/pets.js';
@@ -202,7 +203,7 @@ export function BattleBoard({ me }) {
   const market = useMarket();
   const alive = (owner, born) => market.petsOf(owner).some((e) => Number(e.pet.adoptedAt) === born);
   const rows = battleBoard(market.battleDocs, { rename: market.rename, alive });
-  if (!rows.length) return <p className="muted small">No battles yet. Find a teammate’s pet in Pet City and tap Battle.</p>;
+  if (!rows.length) return <p className="muted small"><WhenSure of="?PetBattles">No battles yet. Find a teammate’s pet in Pet City and tap Battle.</WhenSure></p>;
   return (
     <ol className="pg-board bt-board">
       {rows.map((r, i) => {
