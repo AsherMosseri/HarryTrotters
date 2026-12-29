@@ -191,6 +191,8 @@ await step('outreach', kim, async () => {
   eq(await kim.locator('.or-missing').textContent(), 'Still needed: hours for Kim.', 'and it says why');
   await kim.locator('.or-hour-row input').first().fill('2');
   await click(kim, '.or-dialog .d4-more');
+  await kim.locator('#or-link').fill('kim@example.org');
+  eq(await kim.locator('.or-missing').textContent(), 'That’s an email address. A link looks like library.org/robots.', 'an email address isn’t a link, and it says why');
   await kim.locator('#or-link').fill('localhost.example.org/robots');
   await click(kim, '.or-dialog .d4-go');
   const ev = await until(async () => (await all('outreach'))[0]);
@@ -199,6 +201,45 @@ await step('outreach', kim, async () => {
   await ola.locator('.or-event').waitFor();
   eq(await ola.locator('a[href="https://localhost.example.org/robots"]').count(), 1, 'and a teammate’s link opens it');
   ok(await kim.locator('button:has-text("Export")').first().isEnabled(), 'Export is there now');
+  const mail = await call('kim', 'ftcTools', { action: 'outreach', title: 'Fair', kind: 'demo', date: '2026-12-05', hours: { 'Kim Vale': 1 }, link: 'kim@example.org' });
+  ok(/email address/.test(mail.error?.message || mail.error || ''), 'the server refuses it too', JSON.stringify(mail).slice(0, 200));
+});
+
+// The pit screen: only Win tapped isn't 0 points; a typed 0 is; an official
+// score over the first one counts even though it was saved with no points.
+await step('pit', ola, async () => {
+  const event = { event: 'USFL2', red: [], blue: [] };
+  await db.doc('matches/m1').set({ label: 'Q31', time: Date.now() - 20 * 60000, ...event });
+  await db.doc('settings/team').set({ compMode: 'on', compModeAt: Date.now(), compEvent: { code: 'USFL2', name: 'League Meet 2' } }, { merge: true });
+  const runOf = (id) => until(async () => (await all('runs')).find((r) => r.matchId === id));
+  await ola.go('today');
+  await ola.locator('.sp-result button').first().click();
+  await click(ola, '.sp-save');
+  const won = await runOf('m1');
+  eq([won?.auto, won?.result, won?.scored], [0, 'win', false], 'only Win tapped on the pit screen: saved with no points');
+  eq((await get('matches/m1')).ours?.scored, false, 'and the match says so');
+  // Its note's added later: Update with the boxes still blank.
+  const update = async (what) => {
+    await ola.go('runs');
+    await ola.go('today');
+    await what();
+    const was = (await get(`runs/${won.id}`)).updatedAt?.toMillis();
+    await click(ola, '.sp-save');
+    await until(async () => (await get(`runs/${won.id}`)).updatedAt?.toMillis() !== was);
+    return get(`runs/${won.id}`);
+  };
+  const lost = await update(() => ola.locator('.sp-result button').nth(1).click());
+  eq([lost.result, lost.scored], ['loss', false], 'changed to Loss: still no points');
+  const zero = await update(() => click(ola, '.sp-key[aria-label="0"]'));
+  eq([zero.auto, zero.scored], [0, true], 'a typed 0 is a score');
+  // As the official sync writes it: over the run, leaving scored alone.
+  await db.doc(`runs/${won.id}`).set({ scored: false }, { merge: true });
+  const row = kim.locator('tr:has-text("Q31")').first();
+  await kim.go('runs');
+  await row.waitFor();
+  ok(await until(async () => (await row.locator('[title="No points entered"]').count()) === 1), 'the Match log shows no points for it');
+  await db.doc(`runs/${won.id}`).set({ auto: 0, teleop: 0, endgame: 0, source: 'official' }, { merge: true });
+  ok(await until(async () => (await row.locator('[title="No points entered"]').count()) === 0), 'an official 0 over it shows as a 0');
 });
 
 for (const [who, p] of [['Kim', kim], ['Ola', ola]]) eq(p.errors, [], `${who}'s page: no errors`);
