@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Overlay } from './common.jsx';
 import { isTouch, useEscape } from '../util.js';
+import { inArcade } from './arcade/arcadeMode.js';
 
 // The app's own yes/no, OK, and type-a-word pop-ups, in place of the
 // browser's alert(), confirm() and prompt() (which look like iOS system
@@ -49,6 +50,7 @@ function AskDialog({ item }) {
   const okLabel = item.okLabel || 'OK';
   const cancelLabel = item.cancelLabel || 'Cancel';
   const [text, setText] = useState(item.initial ?? '');
+  const [look] = useState(() => (inArcade() ? ' arc arc-ask' : ''));
   const box = useRef(null);
   const input = useRef(null);
   const ok = useRef(null);
@@ -90,7 +92,7 @@ function AskDialog({ item }) {
 
   return (
     <Overlay>
-      <div className="panel-backdrop center ask-backdrop" onClick={cancel} onKeyDown={onKeyDown}>
+      <div className={`panel-backdrop center ask-backdrop${look}`} onClick={cancel} onKeyDown={onKeyDown}>
         <div
           ref={box}
           tabIndex={-1}

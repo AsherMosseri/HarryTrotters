@@ -3,7 +3,7 @@ import * as T from '../../../functions/shared/tetris.js';
 import { clockText } from '../../../functions/shared/minesweeper.js';
 import { Icon } from '../shell/icons.jsx';
 import { animOn } from '../../motion.js';
-import { confirmDialog } from '../Dialogs.jsx';
+import { askStopRace } from '../chat/resign.js';
 import { holdButton } from '../../gameHold.js';
 
 // Tetris on this device: the same rules the server replays
@@ -121,7 +121,7 @@ function PieceBox({ pieces, cell, dim, rows = 1 }) {
 // opts: newGame's options. bot: Trotbot's game object (newBot) when racing it.
 // other: { name, board, lines, done, over } from a live race. onLock(game)
 // after each piece (to send the race picture); onEnd({ moves, summary }).
-export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }) {
+export default function TetrisPlay({ opts, bot, other, canPause, race, onLock, onEnd }) {
   const gRef = useRef(null);
   if (!gRef.current) gRef.current = T.newGame(opts);
   const g = gRef.current;
@@ -433,9 +433,7 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
   const stop = () =>
     canPause
       ? setPause(true)
-      : confirmDialog({ title: 'Give up this game?', body: 'It counts as not finishing.', okLabel: 'Give up', danger: true }).then(
-          (ok) => ok && quit(),
-        );
+      : askStopRace(race).then((ok) => ok && quit());
 
   return (
     <div className={`tet${touch ? ' touch' : ''}`}>

@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { BOT, TIMES } from '../../../functions/shared/arcade.js';
+import { BOT, TIMES, turnLeft } from '../../../functions/shared/arcade.js';
 import * as ch from '../../../functions/shared/chess.js';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
@@ -218,7 +218,7 @@ function ChessStatus({ g, me, now, game, view = false }) {
   if (g.status !== 'playing') return null;
   const player = me === g.a || me === g.b;
   const mine = g.turn === me;
-  const left = g.lastAt + TIMES.chessTurn - now;
+  const left = turnLeft(g.lastAt, TIMES.chessTurn, now);
   const who = mine ? 'Your move' : `${first(g.turn)}’s move`;
   return (
     <div className={`chess-status${g.check ? ' check' : ''}${mine ? ' mine' : ''}`} role="status">

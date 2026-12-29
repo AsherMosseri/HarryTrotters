@@ -3206,6 +3206,11 @@ button.guess-last-line .icon { flex: none; }
 .mw-cell.open { background: var(--mw-open); box-shadow: none; cursor: default; }
 .mw-cell.flag { color: #dc2626; }
 .mw-cell.flag.wrong { opacity: 0.45; }
+/* The lost board, kept up until you go on (4.0): wrong flags are crossed out. */
+.fun-dialog:has(.fun-boom) .mw-cell.flag.wrong { opacity: 0.8; background-image: linear-gradient(45deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
+.fun-boom { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 10px 2px 0; font-size: 14px; line-height: 1.4; }
+.fun-boom > span { flex: 1 1 200px; }
+.fun-boom > .btn { flex: none; min-height: 44px; }
 .mw-cell.mine { color: var(--text); }
 .mw-cell.boom { background: #dc2626; color: #fff; box-shadow: none; }
 .mw-cell.n1 { color: #2563eb; } .mw-cell.n2 { color: #15803d; } .mw-cell.n3 { color: #dc2626; } .mw-cell.n4 { color: #1e3a8a; }

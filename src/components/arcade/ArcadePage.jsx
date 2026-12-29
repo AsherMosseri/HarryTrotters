@@ -14,20 +14,22 @@ import { TourneyForm } from '../chat/Tourney.jsx';
 import { EmpireBoardEditor } from '../chat/EmpireBoard.jsx';
 import { QUICK_REACTIONS } from '../chat/Message.jsx';
 import {
-  GAMES,
   GAME_BY_ID,
-  PET_GAMES,
-  PET_SHARE,
-  SHELVES,
+  GAMES,
   isCatCup,
   liveNow,
+  PET_GAMES,
+  PET_SHARE,
   petBests,
   recentOf,
+  rememberSheet,
   resultOf,
   sheetFor,
+  SHELVES,
   splitWaiting,
   tourneysOf,
   waitingOn,
+  withLast,
 } from '../../../functions/shared/arcadeHome.js';
 import { ECONOMY as ACTS } from '../../../functions/shared/casino.js';
 import { LABEL as GAME_LABEL } from '../../../functions/shared/arcade.js';
@@ -125,6 +127,24 @@ function Reactions({ m, me, uid, onReact }) {
     </span>
   );
 }
+
+// What the last start sheet was set to (shared/arcadeHome.js rememberSheet),
+// on this device, for each person who uses it.
+const lastKey = (me) => `ftc-arcade-last:${me}`;
+const readLast = (me) => {
+  try {
+    return JSON.parse(localStorage.getItem(lastKey(me)) || 'null') || {};
+  } catch {
+    return {};
+  }
+};
+const saveLast = (me, last) => {
+  try {
+    localStorage.setItem(lastKey(me), JSON.stringify(last));
+  } catch {
+    /* storage unavailable: sheets just start fresh */
+  }
+};
 
 // The Arcade (4.0): its own place for games and coins instead of the #arcade
 // channel. Everything here is the same games and the same server calls as
@@ -283,10 +303,13 @@ export default function ArcadePage({
   };
   const watchCard = useCallback((id, cb) => api.subscribeMessage('arcade', id, cb), [api]);
   const cardOf = (id) => byId.get(id) || null;
+  // A tile's sheet opens on who you last played with, and Trotbot's level.
+  const openSheet = (game) => setSheet(withLast(sheetFor(game, '', roster), readLast(me), roster));
   const openAct = (game) => setAct({ game, watchId: '', n: Date.now() });
   const leaveAct = (id) => setPending({ id, at: Date.now() });
   const startGame = async (s, args, launch) => {
     if (launch) {
+      saveLast(me, rememberSheet(readLast(me), s));
       setSheet(null);
       openGame(launch);
       return { opened: true };
@@ -295,6 +318,7 @@ export default function ArcadePage({
     // Tickets bought: the sheet says so (its note is news, about the chat's card).
     if (r?.ok && (s.game === 'lottery' || s.game === 'jackpot')) return { bought: r.ticket || {} };
     if (r?.note) return r;
+    saveLast(me, rememberSheet(readLast(me), s));
     setSheet(null);
     if (r?.id) setGameId(r.id);
     else onToast('Done.');
@@ -339,7 +363,7 @@ export default function ArcadePage({
             </b>
           </div>
           <div className="arc-stat">
-            <span className="arc-stat-label">Game limit left today</span>
+            <span className="arc-stat-label">Game coins left today</span>
             <b>
               <WhenHeard of="?Bank" wait="–">{gameLeft}</WhenHeard> <span className="arc-stat-of">of {gameCap}</span>
             </b>
@@ -350,10 +374,11 @@ export default function ArcadePage({
     </header>
   );
 
-  const waitingSec = (waiting.length > 0 || !solo.length) && (
+  // Only when something is: an empty card pushed the games further down.
+  const waitingSec = waiting.length > 0 && (
     <Section
       title="Waiting on you"
-      note={waiting.length ? String(waiting.length) : ''}
+      note={String(waiting.length)}
       className="arc-waiting"
       action={
         waiting.length > WAITING_SHOWN && (
@@ -363,36 +388,32 @@ export default function ArcadePage({
         )
       }
     >
-      {waiting.length ? (
-        <ul className="arc-rows">
-          {(allWaiting ? waiting : waiting.slice(0, WAITING_SHOWN)).map(({ m, why, until }) => {
-            const who = why === 'invite' ? m.cmd.game?.a || m.by : otherOf(m, me);
-            const bet = betOf(m.cmd);
-            return (
-              <li key={m.id} className={`arc-row why-${why}`}>
-                <span className="arc-row-art">
-                  <GameArt id={m.cmd.name} size={34} />
+      <ul className="arc-rows">
+        {(allWaiting ? waiting : waiting.slice(0, WAITING_SHOWN)).map(({ m, why, until }) => {
+          const who = why === 'invite' ? m.cmd.game?.a || m.by : otherOf(m, me);
+          const bet = betOf(m.cmd);
+          return (
+            <li key={m.id} className={`arc-row why-${why}`}>
+              <span className="arc-row-art">
+                <GameArt id={m.cmd.name} size={34} />
+              </span>
+              <span className="arc-row-text">
+                <b>
+                  {why === 'invite' ? `${first(who)} ${WHY.invite}` : WHY[why]} · {gameName(m.cmd.name)}
+                </b>
+                <span className="arc-row-meta">
+                  {why !== 'invite' && who ? `with ${first(who)} · ` : ''}
+                  {bet ? `Bet ${coinsText(bet)}` : 'No bet'}
+                  {until ? ` · ${leftText(until)}` : ''}
                 </span>
-                <span className="arc-row-text">
-                  <b>
-                    {why === 'invite' ? `${first(who)} ${WHY.invite}` : WHY[why]} · {gameName(m.cmd.name)}
-                  </b>
-                  <span className="arc-row-meta">
-                    {why !== 'invite' && who ? `with ${first(who)} · ` : ''}
-                    {bet ? `Bet ${coinsText(bet)}` : 'No bet'}
-                    {until ? ` · ${leftText(until)}` : ''}
-                  </span>
-                </span>
-                <button type="button" className="btn primary arc-row-go" onClick={() => setGameId(m.id)}>
-                  Play
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>Nothing’s waiting on you.</WhenSure></p>
-      )}
+              </span>
+              <button type="button" className="btn primary arc-row-go" onClick={() => setGameId(m.id)}>
+                Play
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </Section>
   );
 
@@ -549,7 +570,7 @@ export default function ArcadePage({
         <Section key={id} title={title} className={`arc-shelf shelf-${id}`} tour="arcade-pets">
           <div className="arc-tiles">
             {battle && (
-              <button type="button" className="arc-tile shelf-pets" onClick={() => setSheet(sheetFor('battle', '', roster))}>
+              <button type="button" className="arc-tile shelf-pets" onClick={() => openSheet('battle')}>
                 <span className="arc-tile-art">
                   <GameArt id="battle" />
                 </span>
@@ -617,7 +638,7 @@ export default function ArcadePage({
       <Section key={id} title={title} className={`arc-shelf shelf-${id}`} tour={id === 'board' ? 'board-games' : `arcade-${id}`}>
         <div className="arc-tiles">
           {list.map(({ id: game, name, line }) => (
-            <button type="button" key={game} className={`arc-tile shelf-${id}`} onClick={() => setSheet(sheetFor(game, '', roster))} data-tour={`game-${game}`}>
+            <button type="button" key={game} className={`arc-tile shelf-${id}`} onClick={() => openSheet(game)} data-tour={`game-${game}`}>
               <span className="arc-tile-art">
                 <GameArt id={game} />
               </span>

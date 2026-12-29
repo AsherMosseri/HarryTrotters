@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
-import { GAME_BY_ID, argsFor, funLaunch, sheetRuns } from '../../../functions/shared/arcadeHome.js';
+import { GAME_BY_ID, argsFor, betKeys, botPayLine, funLaunch, needsPick, playWith, playWithWho, sheetRuns } from '../../../functions/shared/arcadeHome.js';
 import { parseBet, ticketLines } from '../../../functions/shared/casino.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { GameArt } from './art.jsx';
@@ -10,14 +10,18 @@ import { GameArt } from './art.jsx';
 const WHO_LABEL = { person: 'A teammate', people: 'Teammates', bot: 'Trotbot', anyone: 'Anyone', solo: 'Just me' };
 const first = (n) => String(n || '').split(' ')[0];
 
-// Pick a teammate (or up to `max`): a search box, then the list.
+// Pick a teammate (or up to `max`): a search box, then the list. The list is
+// part of the sheet, not a box that scrolls inside it (a swipe moved the wrong
+// one), and it folds to the pick once there is one, so the bet is right there.
 function Teammates({ names, value, onChange, max = 1 }) {
   const [q, setQ] = useState('');
+  const full = value.length >= max;
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
     return names.filter((n) => !k || n.toLowerCase().includes(k)).slice(0, 40);
   }, [names, q]);
   const pick = (n) => {
+    setQ('');
     if (max === 1) return onChange(value[0] === n ? [] : [n]);
     onChange(value.includes(n) ? value.filter((x) => x !== n) : value.length >= max ? value : [...value, n]);
   };
@@ -36,31 +40,36 @@ function Teammates({ names, value, onChange, max = 1 }) {
           ))}
         </div>
       )}
-      <input
-        className="input arc-input"
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search the team"
-        aria-label="Search the team"
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck="false"
-      />
-      <div className="arc-people-list" role="group" aria-label="Teammates">
-        {shown.map((n) => {
-          const on = value.includes(n);
-          return (
-            <button type="button" key={n} className={`arc-person${on ? ' on' : ''}`} role={max === 1 ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(n)}>
-              <Avatar name={n} size={28} />
-              <span className="grow">{n}</span>
-              {on && <Icon name="check" size={18} />}
-            </button>
-          );
-        })}
-        {!shown.length && <p className="arc-quiet">Nobody matches “{q}”.</p>}
-      </div>
+      {!full && (
+        <>
+          <input
+            className="input arc-input"
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: 'start' })}
+            placeholder="Search the team"
+            aria-label="Search the team"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck="false"
+          />
+          <div className="arc-people-list" role="group" aria-label="Teammates">
+            {shown.map((n) => {
+              const on = value.includes(n);
+              return (
+                <button type="button" key={n} className={`arc-person${on ? ' on' : ''}`} role={max === 1 ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => pick(n)}>
+                  <Avatar name={n} size={28} />
+                  <span className="grow">{n}</span>
+                  {on && <Icon name="check" size={18} />}
+                </button>
+              );
+            })}
+            {!shown.length && <p className="arc-quiet">Nobody matches “{q}”.</p>}
+          </div>
+        </>
+      )}
       {max > 1 && (
         <p className="arc-quiet">
           {value.length} of {max} picked
@@ -92,8 +101,9 @@ function Chips({ label, value, choices, onChange }) {
 //   init: shared/arcadeHome.js sheetFor() (from a tile, a typed command, a rematch)
 //   onStart(sheet, args) → { id } | { note } | { opened } | { bought } (tickets: the server's { n, mine, drawAt, left })
 export default function StartSheet({ init, me, roster, balance, limit, coinsOn = true, pets = [], onStart, onClose }) {
-  const game = GAME_BY_ID[init.game];
   const [s, setS] = useState(init);
+  // Dice and Coin flip with a teammate are the challenge: the sheet follows.
+  const game = GAME_BY_ID[s.game];
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null); // { title, body }
   const [betTyped, setBetTyped] = useState(false);
@@ -108,7 +118,13 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
     setProblem(null);
     setS((x) => ({ ...x, ...patch }));
   };
+  const playAs = (who) => {
+    setProblem(null);
+    setS((x) => playWith(x, who));
+  };
   const others = roster.filter((n) => n !== me);
+  const alone = playWithWho(s);
+  const unpicked = needsPick(s);
   const vsBot = s.who === 'bot';
   // The bet: casino games always; two-player games with a person (Trotbot is
   // just for fun, except rock-paper-scissors); tickets for the lottery and jackpot.
@@ -121,7 +137,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
   const bet = betShown && !betTyped && !String(s.bet || '').trim() ? betDefault : s.bet;
   const stake = tickets ? null : parseBet(String(bet || '').trim(), balance);
   const over = !tickets && stake != null && Number.isFinite(limit) && stake > limit;
-  const shownOpts = game.opts.filter((o) => (!o.when || Object.entries(o.when).every(([k, v]) => s[k] === v)) && (!o.whoIs || o.whoIs === s.who));
+  const shownOpts = game.opts.filter((o) => !(o.key === 'kind' && s.from) && (!o.when || Object.entries(o.when).every(([k, v]) => s[k] === v)) && (!o.whoIs || o.whoIs === s.who));
   const start = async () => {
     const a = argsFor({ ...s, bet });
     if (a.error) return setProblem({ title: a.error });
@@ -168,6 +184,9 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
             </button>
           </div>
           <div className="arc-sheet-body">
+            {alone && coinsOn && (
+              <Chips label="Play with" value={alone} choices={['solo', 'person'].map((w) => [w, WHO_LABEL[w]])} onChange={playAs} />
+            )}
             {game.who.length > 1 && (
               <Chips label="Play with" value={s.who} choices={game.who.map((w) => [w, WHO_LABEL[w]])} onChange={(who) => set({ who, ...(who === 'bot' && game.levels && !s.level && { level: 'medium' }) })} />
             )}
@@ -212,7 +231,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                 <span className="arc-label">{tickets ? 'Tickets' : game.bet === 'optional' ? 'Bet (optional)' : 'Bet'}</span>
                 <input
                   className="input arc-input arc-num"
-                  inputMode={tickets ? 'numeric' : 'text'}
+                  inputMode={tickets ? 'numeric' : betKeys(bet)}
                   value={bet}
                   placeholder={tickets ? 'How many' : game.bet === 'optional' ? 'No bet' : 'How much'}
                   onChange={(e) => {
@@ -233,7 +252,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                 </span>
               </label>
             )}
-            {vsBot && game.id !== 'rps' && game.bet !== 'none' && <p className="arc-quiet">Games with Trotbot are just for fun: no bet.</p>}
+            {vsBot && game.id !== 'rps' && game.bet !== 'none' && <p className="arc-quiet">{botPayLine(s)}</p>}
             {got && (
               <div className="arc-good-news" role="status">
                 <Icon name="check" size={22} />
@@ -262,8 +281,8 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
                 </button>
               )
             )}
-            <button type="button" className="btn primary arc-btn-go" onClick={got ? onClose : start} disabled={busy}>
-              {got ? 'Done' : busy ? (tickets ? 'Buying…' : 'Starting…') : tickets ? 'Buy tickets' : s.who === 'person' || s.who === 'people' ? 'Send invite' : 'Start'}
+            <button type="button" className="btn primary arc-btn-go" onClick={got ? onClose : start} disabled={busy || (!got && unpicked)}>
+              {got ? 'Done' : busy ? (tickets ? 'Buying…' : 'Starting…') : tickets ? 'Buy tickets' : s.who === 'person' || s.who === 'people' || game.who[0] === 'person' ? 'Send invite' : 'Start'}
             </button>
           </div>
         </div>
