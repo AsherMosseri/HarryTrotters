@@ -45,7 +45,6 @@
 .cs-games4 .grow .muted { white-space: normal; }
 .cs-games4-ic { flex: none; width: 24px; text-align: center; font-size: 18px; }
 .coins4 .coins-plus { color: var(--cs-up); }
-@media (max-width: 360px) { .me4-tile b { font-size: 12px; } .me4-tile { padding: 8px; } }
 
 /* ---------- Edit tabs ---------- */
 /* Only the dots move a tab, so the rest of a row scrolls like any list. */
@@ -113,4 +112,6 @@ html.kb-open .pe4-mini { position: static; }
 @media (max-width: 360px) {
   /* Whole words: "Answered" broke in two on the smallest phones. */
   .bingo-sq.b4 { padding: 8px 4px 6px; font-size: 10.5px; }
+  /* The X stays inside the title bar beside New feedback. */
+  .dialog.fb .fb-new-btn { padding: 0 8px; gap: 4px; font-size: 14px; }
 }
