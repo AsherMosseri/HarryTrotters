@@ -242,18 +242,22 @@ html.kb-open .app.c4-conv .chat4 .composer { padding-bottom: 8px; }
 
 /* ---------- Me → Notifications (4.0) ---------- */
 .n4-page { max-width: 560px; width: 100%; }
-.n4-body { gap: 4px; }
-.n4-sec { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 10px; border-bottom: 1px solid var(--hairline, var(--border)); }
+/* One left edge for everything: the phone card, the switches and the chats. */
+.ads-body.n4-body { gap: 0; padding-left: 0; }
+.n4-sec { display: flex; flex-direction: column; gap: 6px; padding: 14px 0; border-bottom: 1px solid var(--hairline, var(--border)); }
+.n4-sec:first-child { padding-top: 4px; }
 .n4-sec:last-of-type { border-bottom: 0; }
-.n4-sec h3 { margin: 4px 0 0; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.n4-sec h3 { margin: 0; font-size: 13px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .n4-sec p { margin: 0; }
-.n4-toggle { margin: 0 2px; }
-.n4-switch-row { align-items: center; min-height: 44px; }
-.n4-switch-row .switch input { margin: 0; }
+.n4-sec .push-row { margin: 0; }
+.n4-switch-row { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 14.5px; cursor: pointer; }
+.n4-switch-row .switch { flex: none; }
 .n4-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.n4-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 0; }
-.n4-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14.5px; line-height: 1.25; }
-.n4-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.n4-seg { flex: none; }
-.n4-seg button { justify-content: center; min-height: 40px; min-width: 44px; padding: 0 9px; font-size: 13.5px; }
-@media (max-width: 380px) { .n4-seg button { padding: 0 7px; font-size: 13px; } }
+/* (3px: the ring and the online dot around a picture aren't cut off.) */
+.n4-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 3px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.25; text-align: left; cursor: pointer; }
+.n4-item + .n4-item { border-top: 1px solid var(--hairline, var(--border)); }
+.n4-row > .icon { flex: none; color: var(--muted); }
+.n4-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.n4-now { flex: none; color: var(--muted); }
+.n4-pick { display: flex; flex-direction: column; gap: 6px; padding: 0 3px 12px; }
+.n4-seg button { justify-content: center; min-height: 40px; }

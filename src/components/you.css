@@ -55,3 +55,6 @@
 .panel-backdrop.center > .dialog.tabs-editor { padding-bottom: 0; }
 .tabs-foot { position: sticky; bottom: 0; z-index: 3; align-items: center; margin: auto -20px 0; padding: 12px 20px 16px; background: var(--surface); border-top: 1px solid var(--border); }
 @media (max-width: 760px) { .tabs-foot { background: var(--top, var(--surface)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); } }
+
+/* The bell's list (4.0): a dot on the ones you haven't opened. */
+.inbox-new { flex: none; align-self: center; width: 9px; height: 9px; margin-left: auto; border-radius: 50%; background: var(--accent); }

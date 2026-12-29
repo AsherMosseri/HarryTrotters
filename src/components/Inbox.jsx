@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import './you.css';
+import { useV4 } from '../controls.js';
 import { relTime } from '../util.js';
 import { isIOS } from '../data/push.js';
 import { PopupAds } from './Ads.jsx';
@@ -113,6 +115,7 @@ export function PushRow({ status, busy, onEnable, onDisable }) {
 }
 
 export default function Inbox({ items, pushStatus, onEnablePush, onDisablePush, onOpen, onMarkRead, onClear }) {
+  const four = useV4();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
@@ -188,6 +191,8 @@ export default function Inbox({ items, pushStatus, onEnablePush, onDisablePush, 
                     {n.body && <span className="inbox-body">{n.body}</span>}
                     <span className="inbox-time">{relTime(n.at)}</span>
                   </span>
+                  {/* 4.0: which ones are new, plainly (the tint alone hardly shows). */}
+                  {four && !n.read && <span className="inbox-new" role="img" aria-label="New" />}
                 </button>
               </li>
             ))}

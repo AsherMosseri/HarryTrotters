@@ -1,6 +1,7 @@
 // The rules behind your own pages (4.0): places on the coin leaderboard,
 // what a loan's interest is called.
 import { checks } from './assert.mjs';
+import { levelWord, levelsFor } from '../src/notifyLevels.js';
 import { boardPlaces, interestWords } from '../src/coinStats.js';
 
 const { eq, done } = checks();
@@ -20,5 +21,15 @@ eq(boardPlaces([]), [], 'an empty board');
 eq(interestWords(10, 'flat'), '10% one time', 'a flat rate is charged one time');
 eq(interestWords(5, 'weekly'), '5% a week', 'a weekly rate');
 eq(interestWords(0, 'weekly'), 'no interest', 'none');
+
+// ---------- Notifications: what a chat's row offers ----------
+const words = (conv) => levelsFor(conv, 'Kim Vale').map(([v, label]) => `${v}:${label}`);
+const one = { kind: 'dm', people: ['Kim Vale', 'Ola Reed'] };
+eq(words({ kind: 'channel', key: 'general' }), ['all:All', 'mentions:Mentions', 'none:Off'], 'a channel: all three');
+eq(words({ kind: 'dm', people: ['Kim Vale', 'Ola Reed', 'Sam Ortiz'] }), ['all:All', 'mentions:Mentions', 'none:Off'], 'a group: all three');
+eq(words(one), ['all:On', 'none:Off'], 'one person: On or Off, saved as the same all and none');
+eq(levelWord(one, 'Kim Vale', 'all'), 'On', 'and its row says On');
+eq(levelWord(one, 'Kim Vale', 'mentions'), 'Mentions', 'one set to Mentions before says so, not On or Off');
+eq(levelWord({ kind: 'channel' }, 'Kim Vale', 'none'), 'Off', 'a muted channel');
 
 done();
