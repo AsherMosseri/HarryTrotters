@@ -194,6 +194,9 @@ export const CHANGELOG = [
       'Pet Jam stops when you lock your phone or iPad, and its player no longer stays on the lock screen.',
       'The app fills the whole iPhone screen again after you type or come back to it. It could stay squished at the top.',
       'Exam weeks work like breaks from June 2027 on: they don’t end a streak, and nothing turns overdue.',
+      'The app opens faster on a weak connection, and it no longer goes back to the loading screen once it’s open.',
+      'While something is still loading you see soft gray lines, not “none” or 0. If the team’s data can’t be reached, one line says so.',
+      'After you tap Update you stay on the new version, even with a weak signal or a full phone.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],
