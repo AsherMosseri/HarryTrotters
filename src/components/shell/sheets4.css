@@ -73,3 +73,7 @@
 .me-menu:has(.me4) { width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow-y: auto; }
 .me-menu .me4-tile { min-height: 96px; padding: 8px; }
 .me-menu .me4-tile b { font-size: 13.5px; }
+/* The smallest phones: "Notifications" stays inside its tile. */
+@media (max-width: 360px) { .me4-tile { padding: 8px; } .me4-tile b { font-size: 12px; } }
+/* A computer's menu: with the Admin rows, Switch user still fits on a laptop. */
+@media (hover: hover) and (min-width: 761px) { .me-menu .me4-group .me-list button { min-height: 40px; } }
