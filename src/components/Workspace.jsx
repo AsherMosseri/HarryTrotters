@@ -5808,6 +5808,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {showRequests && (
                   <RequestsDialog
                     requests={requests}
+                    view={view}
                     actor={actor}
                     api={api}
                     focusId={showRequests === true ? null : showRequests}
