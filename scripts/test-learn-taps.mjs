@@ -180,6 +180,7 @@ for (const c of CONFIGS)
       localStorage.setItem('seen-log-3.0', 'true');
       localStorage.setItem('versions-renumbered', '1');
       localStorage.setItem('v246-merged', '1');
+      localStorage.setItem('look-picker', '{"first":true,"season":"2026"}'); // the season's look picker opens over the page
       localStorage.setItem('demo-learn-latency', String(lat));
     }, [lat, RELEASE]);
     await ctx.addInitScript(INSTRUMENT);
@@ -205,7 +206,7 @@ for (const c of CONFIGS)
       if (c.name === 'phone') {
         await tapEl(p.locator('.bottom-nav button', { hasText: 'More' }).first());
         await p.waitForTimeout(400);
-        await tapEl(p.locator('.sheet button', { hasText: 'Learn' }).first());
+        await tapEl(p.locator('.more4-row, .sheet button', { hasText: 'Learn' }).first());
       } else await tapEl(p.locator('.sb-row', { hasText: 'Learn' }).first());
       await p.waitForSelector('.lq-cards');
     };
@@ -342,7 +343,8 @@ for (const c of CONFIGS)
           await p.waitForTimeout(lat);
           const s4 = await snap();
           bump(B, 'taps');
-          if (s4.pkey === s3.pkey) (bump(B, 'dropped'), note(B, `Next didn't load (${c.name} ${lat} gap ${gap})`));
+          // (Who did this? asks the same words again about something else: that's a new question.)
+          if (s4.pkey === s3.pkey && s4.qcount === s3.qcount) (bump(B, 'dropped'), note(B, `Next didn't load (${c.name} ${lat} gap ${gap})`));
           else if (s4.answered) (bump(B, 'wrong'), note(B, `2nd tap answered the new question (${c.name} ${lat} gap ${gap})`));
           else if (s4.line >= 0 || s4.port >= 0) (bump(B, 'wrong'), note(B, `2nd tap picked a ${kind === 'code' ? 'line' : 'port'} (${c.name} ${lat} gap ${gap})`));
           else if (s4.dialog) (bump(B, 'wrong'), note(B, `2nd tap opened a dialog`));
@@ -512,6 +514,7 @@ for (const c of CONFIGS)
         localStorage.setItem('seen-log-3.0', 'true');
         localStorage.setItem('versions-renumbered', '1');
         localStorage.setItem('v246-merged', '1');
+        localStorage.setItem('look-picker', '{"first":true,"season":"2026"}'); // the season's look picker opens over the page
         localStorage.setItem('demo-learn-latency', String(lat));
       }, [lat, RELEASE]);
       const dp = await dctx.newPage();
@@ -527,7 +530,7 @@ for (const c of CONFIGS)
       if (c.name === 'phone') {
         await dp.locator('.bottom-nav button', { hasText: 'More' }).first().tap();
         await dp.waitForTimeout(400);
-        await dp.locator('.sheet button', { hasText: 'Learn' }).first().tap();
+        await dp.locator('.more4-row, .sheet button', { hasText: 'Learn' }).first().tap();
       } else await dp.locator('.sb-row', { hasText: 'Learn' }).first().click();
       await dp.waitForSelector('.lq-daily-tile');
       await dp.locator('.lq-daily-tile').tap();
