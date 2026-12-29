@@ -14,6 +14,7 @@
 // ---------- the question bank ----------
 
 import { secureRandom } from './rng.js';
+import { normalizeUrl } from './wishlist.js';
 
 export const TOPICS = [
   ['robot', 'Robot design'],
@@ -58,6 +59,7 @@ export const DEFAULT_QUESTIONS = [
 ];
 
 export const QUESTION_MAX = 300;
+export const ANSWER_MAX = 1000; // a question's answer notes
 export const QUESTIONS_MAX = 200;
 export const WHO_MAX = 12;
 export const NAME_MAX = 60;
@@ -101,7 +103,12 @@ export function cleanQuestion(input) {
   const topic = TOPIC_IDS.includes(input?.topic) ? input.topic : 'other';
   const who = cleanNames(input?.who ?? []);
   if (!who) return { error: `Pick up to ${WHO_MAX} people to answer it.` };
-  return { value: { text, topic, who } };
+  // Answer notes (optional). Not sent at all: an app from before they existed.
+  if (input?.notes === undefined) return { value: { text, topic, who } };
+  if (typeof input.notes !== 'string') return { error: 'The answer notes didn’t come through. Try again.' };
+  const notes = input.notes.trim();
+  if (notes.length > ANSWER_MAX) return { error: `Answer notes can be up to ${ANSWER_MAX} characters.` };
+  return { value: { text, topic, who, notes } };
 }
 
 export function cleanSettings(input) {
@@ -240,6 +247,33 @@ function cleanPhoto(p, allowData) {
 }
 
 // An outreach event to save. hours: { name: hours } for each person who went.
+// A link as it's saved: "library.org" gets its https://, like the Wishlist's.
+// '' for none, null when it isn't a web address.
+const BAD_LINK = 'That link doesn’t look like a web address.';
+export function cleanLink(raw) {
+  const typed = oneLine(raw);
+  if (!typed) return '';
+  const link = normalizeUrl(typed);
+  return link && link.length <= LINK_MAX ? link : null;
+}
+
+// Why Log an event can't be saved yet, or '' when it can. form: { title, date,
+// reached, link }; goers: [[name, hours as typed]].
+export function outreachMissing(form, goers = []) {
+  const need = [];
+  if (!oneLine(form?.title)) need.push('what it was');
+  if (!validDay(form?.date)) need.push('the date');
+  if (!goers.length) need.push('who went');
+  if (goers.some(([, h]) => Number(h) > HOURS_MAX)) return `Hours can be up to ${HOURS_MAX} for each person.`;
+  const blank = goers.filter(([, h]) => cleanHours(h) == null).map(([n]) => n.split(' ')[0]);
+  if (blank.length) need.push(`hours for ${blank.length > 2 ? `${blank.length} people` : blank.join(' and ')}`);
+  if (need.length) return `Still needed: ${need.join(', ')}.`;
+  const reached = String(form?.reached ?? '').trim();
+  if (reached && !(/^\d+$/.test(reached) && Number(reached) <= REACHED_MAX)) return 'People reached has to be a whole number.';
+  if (cleanLink(form?.link) == null) return BAD_LINK;
+  return '';
+}
+
 export function cleanOutreach(input, { allowData = false } = {}) {
   const title = oneLine(input?.title);
   if (!title) return { error: 'Give the event a name.' };
@@ -266,8 +300,8 @@ export function cleanOutreach(input, { allowData = false } = {}) {
   if (!isInt(reached) || reached < 0 || reached > REACHED_MAX) return { error: 'People reached has to be a whole number.' };
   const note = str(input?.note).trim();
   if (note.length > OUTREACH_NOTE_MAX) return { error: `Notes can be up to ${OUTREACH_NOTE_MAX} characters.` };
-  const link = oneLine(input?.link);
-  if (link && (link.length > LINK_MAX || !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(link))) return { error: 'The link has to start with https://' };
+  const link = cleanLink(input?.link);
+  if (link == null) return { error: BAD_LINK };
   const list = Array.isArray(input?.photos) ? input.photos : [];
   if (list.length > PHOTOS_MAX) return { error: `Up to ${PHOTOS_MAX} photos.` };
   const photos = [];
@@ -356,7 +390,7 @@ export function outreachText(events, { from = '', to = '', team = '' } = {}) {
 // planFtc() decides one change. It reads nothing and writes nothing: the
 // caller passes what it read and applies the writes it gets back, in one
 // transaction (the server) or to the demo's state.
-//   action: 'question' { id?, text, topic, who }   team management: add or edit
+//   action: 'question' { id?, text, topic, who, notes? }   team management: add or edit
 //           'removeQuestion' { id }                 team management
 //           'order' { ids }                         team management: the bank's new order
 //           'settings' { minutes, presentMin }      team management: the interview's length
@@ -415,16 +449,20 @@ export function planFtc(action, data, ctx) {
       const c = cleanQuestion(data);
       if (c.error) return c;
       const id = data?.id;
+      const old = id != null ? bank.find((q) => q.id === id) : null;
+      // The whole question is written again, so notes this save didn't
+      // mention are carried over, and emptied ones aren't kept as ''.
+      const { notes = old?.notes || '', ...rest } = c.value;
+      const value = notes ? { ...rest, notes } : rest;
       if (id != null) {
-        const old = bank.find((q) => q.id === id);
         if (!old) return { error: 'That question was removed.' };
-        put(`judging/${id}`, { data: { ...c.value, order: old.order ?? 0, by: me, at: now } });
+        put(`judging/${id}`, { data: { ...value, order: old.order ?? 0, by: me, at: now } });
         return { writes, result: { id } };
       }
       if (bank.length >= QUESTIONS_MAX) return { error: `The bank can hold up to ${QUESTIONS_MAX} questions.` };
       if (!ID_RE.test(str(newId))) return { error: 'Try again.' };
       const order = bank.reduce((m, q) => Math.max(m, q.order ?? 0), 0) + 1;
-      put(`judging/${newId}`, { data: { ...c.value, order, by: me, at: now } });
+      put(`judging/${newId}`, { data: { ...value, order, by: me, at: now } });
       return { writes, result: { id: newId } };
     }
     if (action === 'removeQuestion') {

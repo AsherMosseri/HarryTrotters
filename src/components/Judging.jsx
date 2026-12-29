@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
+import { useSure } from '../data/heard.js';
 import { WhenSure } from './Waiting.jsx';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
+import Dialog4, { Field4 } from './Dialog4.jsx';
+import NamePick from './NamePick.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { isTouch, useEscape, useLocalStorage } from '../util.js';
 import { shortDate, todayISO } from '../milestones.js';
 import { playCue, soundContext, useWakeLock } from './MatchTimer.jsx';
 import {
+  ANSWER_MAX,
   QUESTION_MAX,
   TOPICS,
   WHO_MAX,
@@ -24,13 +30,14 @@ import { PageTitle } from './shell/ConnectionPill.jsx';
 
 // Judging (4.0): practice for the judges' interview. A question bank anyone
 // can read (team management adds, edits, orders and removes questions and
-// picks who answers each), "your questions", timed practice runs with a 1–5
+// picks who answers each, with short answer notes the whole team can read),
+// "your questions", timed practice runs with a 1–5
 // "how did it go" and a note per answer, and what still needs practice.
 // Every change goes through the ftcTools function (functions/shared/ftc.js).
 // No coins.
 
 const TABS = [
-  ['practice', 'Practice'],
+  ['practice', 'Progress'],
   ['questions', 'Questions'],
 ];
 const RATINGS = [
@@ -40,12 +47,13 @@ const RATINGS = [
   [4, 'Good'],
   [5, 'Great'],
 ];
+const NEVER_SHOWN = 6;
 const first = (n = '') => n.split(' ')[0];
 const avgOf = (asked) => (asked?.length ? Math.round((asked.reduce((t, a) => t + a.rating, 0) / asked.length) * 10) / 10 : null);
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
 function Stars({ avg }) {
-  if (avg == null) return <span className="jd-avg none">Not yet</span>;
+  if (avg == null) return null;
   const tone = avg >= 4 ? 'good' : avg >= 3 ? 'ok' : 'weak';
   return (
     <span className={`jd-avg ${tone}`} title={`Average ${avg} of 5`}>
@@ -68,126 +76,205 @@ function Who({ names }) {
   );
 }
 
-// Add or edit a question (team management).
+// A question's answer notes, folded until tapped.
+function Notes({ text }) {
+  if (!text) return null;
+  return (
+    <details className="jd-notes">
+      <summary>Answer notes</summary>
+      <p>{text}</p>
+    </details>
+  );
+}
+
+// Add or edit a question (team management). Answer notes stay folded away
+// until there are some.
 function QuestionDialog({ question, roster, onSave, onClose }) {
-  useEscape(onClose);
   const [text, setText] = useState(question.text || '');
   const [topic, setTopic] = useState(question.topic || 'robot');
   const [who, setWho] = useState(question.who || []);
+  const [notes, setNotes] = useState(question.notes || '');
+  const [open, setOpen] = useState(!!question.notes);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const names = [...new Set([...roster, ...who])];
   const toggle = (n) => setWho((w) => (w.includes(n) ? w.filter((x) => x !== n) : w.length >= WHO_MAX ? w : [...w, n]));
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
-    const r = await onSave({ ...(question.id ? { id: question.id } : {}), text, topic, who });
+    const r = await onSave({ ...(question.id ? { id: question.id } : {}), text, topic, who, notes });
     setBusy(false);
     if (r?.error) setError(r.error);
     else onClose();
   };
   return (
-    <Overlay>
-      <div className="panel-backdrop center" onClick={onClose}>
-        <form className="dialog jd-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label={question.id ? 'Edit question' : 'Add a question'}>
-          <div className="panel-head">
-            <h2>{question.id ? 'Edit question' : 'Add a question'}</h2>
-            <span className="spacer" />
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              <CloseIcon />
-            </button>
-          </div>
-          <label className="field-label" htmlFor="jq-text">
-            Question
-          </label>
-          <textarea id="jq-text" className="input description" rows={3} maxLength={QUESTION_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="What might a judge ask?" autoFocus={!isTouch} required />
-          <label className="field-label" htmlFor="jq-topic">
-            Topic
-          </label>
-          <select id="jq-topic" className="input" value={topic} onChange={(e) => setTopic(e.target.value)}>
-            {TOPICS.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="field-label">Who answers</span>
-          <div className="jd-pick" role="group" aria-label="Who answers">
-            {names.map((n) => (
-              <button type="button" key={n} className={`chip${who.includes(n) ? ' on' : ''}`} aria-pressed={who.includes(n)} onClick={() => toggle(n)}>
-                {n}
-              </button>
-            ))}
-          </div>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="row gap end dialog-actions">
-            <span className="spacer" />
-            <button type="button" className="btn ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="btn primary" disabled={busy || !text.trim()}>
-              {question.id ? 'Save' : 'Add question'}
-            </button>
-          </div>
-        </form>
+    <Dialog4
+      title={question.id ? 'Edit question' : 'Add a question'}
+      go={question.id ? 'Save' : 'Add question'}
+      cancel
+      ready={!busy && !!text.trim()}
+      onSubmit={submit}
+      onClose={onClose}
+      className="jd-dialog"
+      extra={
+        error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )
+      }
+    >
+      <Field4 label="Question" id="jq-text">
+        <textarea id="jq-text" className="input description" rows={3} maxLength={QUESTION_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="What might a judge ask?" autoFocus={!isTouch} required />
+      </Field4>
+      <Field4 label="Topic" id="jq-topic">
+        <select id="jq-topic" className="input" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          {TOPICS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field4>
+      <div className="d4-field">
+        <span className="field-label">Who answers</span>
+        <NamePick names={names} picked={who} onToggle={toggle} label="Who answers" />
       </div>
-    </Overlay>
+      {open ? (
+        <Field4 label="Answer notes (optional)" id="jq-notes">
+          <textarea id="jq-notes" className="input description" rows={4} maxLength={ANSWER_MAX} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="A few words to remember: the main point, a number, a story" autoFocus={!isTouch && !question.notes} />
+          <span className="muted small">The whole team can read these, here and during a practice run.</span>
+        </Field4>
+      ) : (
+        <button type="button" className="d4-more jd-add-notes" onClick={() => setOpen(true)}>
+          Add answer notes <PlusIcon size={16} />
+        </button>
+      )}
+    </Dialog4>
   );
 }
 
 // The interview's length (team management).
 function LengthDialog({ settings, onSave, onClose }) {
-  useEscape(onClose);
   const [minutes, setMinutes] = useState(String(settings.minutes));
   const [presentMin, setPresentMin] = useState(String(settings.presentMin));
   const [error, setError] = useState('');
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     const r = await onSave({ minutes: Number(minutes), presentMin: Number(presentMin) });
     if (r?.error) setError(r.error);
     else onClose();
   };
   return (
-    <Overlay>
-      <div className="panel-backdrop center" onClick={onClose}>
-        <form className="dialog jd-dialog small" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label="Interview length">
-          <div className="panel-head">
-            <h2>Interview length</h2>
-            <span className="spacer" />
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-              <CloseIcon />
-            </button>
-          </div>
-          <p className="muted small">Most judging interviews are 10 minutes: a 5-minute presentation, then questions.</p>
-          <div className="jd-len">
-            <label>
-              <span className="field-label">Whole interview (minutes)</span>
-              <input className="input mono" type="number" inputMode="numeric" min="1" max="30" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-            </label>
-            <label>
-              <span className="field-label">Presentation first (minutes)</span>
-              <input className="input mono" type="number" inputMode="numeric" min="0" max="29" value={presentMin} onChange={(e) => setPresentMin(e.target.value)} />
-            </label>
-          </div>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="row gap end dialog-actions">
-            <span className="spacer" />
-            <button type="button" className="btn ghost" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="btn primary">Save</button>
-          </div>
-        </form>
+    <Dialog4
+      title="Interview length"
+      go="Save"
+      cancel
+      ready={minutes.trim() !== '' && presentMin.trim() !== ''}
+      onSubmit={submit}
+      onClose={onClose}
+      className="jd-dialog small"
+      extra={
+        error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )
+      }
+    >
+      <p className="muted small jd-len-note">Most judging interviews are 10 minutes: a 5-minute presentation, then questions.</p>
+      <div className="jd-len">
+        <Field4 label="Total minutes" id="jl-total">
+          <input id="jl-total" className="input mono" type="number" inputMode="numeric" min="1" max="30" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+        </Field4>
+        <Field4 label="Presentation minutes" id="jl-present">
+          <input id="jl-present" className="input mono" type="number" inputMode="numeric" min="0" max="29" value={presentMin} onChange={(e) => setPresentMin(e.target.value)} />
+        </Field4>
       </div>
-    </Overlay>
+    </Dialog4>
+  );
+}
+
+// Reorder the questions (team management): drag one by its handle, or use the
+// arrow keys on it. Nothing is saved until Save.
+function OrderRow({ q, n, onKey }) {
+  const drag = useDraggable({ id: q.id });
+  const drop = useDroppable({ id: q.id });
+  const grip = `jdo-${q.id}`;
+  return (
+    <li
+      ref={(el) => {
+        drag.setNodeRef(el);
+        drop.setNodeRef(el);
+      }}
+      className={`jd-order-row${drag.isDragging ? ' dragging' : ''}${drop.isOver && !drag.isDragging ? ' over' : ''}`}
+      style={drag.transform ? { transform: `translateY(${drag.transform.y}px)` } : undefined}
+    >
+      <button
+        type="button"
+        id={grip}
+        className="cl-grip"
+        {...drag.attributes}
+        {...drag.listeners}
+        aria-label={`Move question ${n} (drag it, or use the up and down arrow keys)`}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          onKey(e.key === 'ArrowUp' ? -1 : 1);
+          setTimeout(() => document.getElementById(grip)?.focus(), 60);
+        }}
+      >
+        <Icon name="grip" size={18} />
+      </button>
+      <span className="jd-num mono">{n}</span>
+      <span className="jd-order-q">{q.text}</span>
+    </li>
+  );
+}
+function OrderDialog({ bank, onSave, onClose }) {
+  const [list, setList] = useState(bank);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }));
+  const place = (from, to) =>
+    setList((l) => {
+      if (from < 0 || to < 0 || to >= l.length) return l;
+      const next = [...l];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
+  const at = (id) => list.findIndex((q) => q.id === id);
+  const submit = async () => {
+    if (list.every((q, i) => q.id === bank[i]?.id)) return onClose();
+    setBusy(true);
+    const r = await onSave({ ids: list.map((q) => q.id) });
+    setBusy(false);
+    if (r?.error) setError(r.error);
+    else onClose();
+  };
+  return (
+    <Dialog4
+      title="Reorder questions"
+      go={busy ? 'Saving…' : 'Save'}
+      cancel
+      ready={!busy}
+      onSubmit={submit}
+      onClose={onClose}
+      className="jd-dialog"
+      extra={
+        error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )
+      }
+    >
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => e.over && place(at(e.active.id), at(e.over.id))}>
+        <ol className="jd-order">
+          {list.map((q, i) => (
+            <OrderRow key={q.id} q={q} n={i + 1} onKey={(by) => place(i, i + by)} />
+          ))}
+        </ol>
+      </DndContext>
+    </Dialog4>
   );
 }
 
@@ -344,13 +431,7 @@ export function PracticeRun({ actor, roster, bank, stats, settings, onSave, onCl
               <p className="muted small">
                 {settings.minutes} minutes{settings.presentMin ? `: a ${settings.presentMin}-minute presentation, then questions` : ' of questions'}. Questions come up at random, favoring ones the people here answer and ones that need practice.
               </p>
-              <div className="jd-pick" role="group" aria-label="Who’s here">
-                {[...new Set([actor.name, ...roster])].map((n) => (
-                  <button type="button" key={n} className={`chip${people.includes(n) ? ' on' : ''}`} aria-pressed={people.includes(n)} onClick={() => toggle(n)}>
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <NamePick names={[...new Set([actor.name, ...roster])]} picked={people} onToggle={toggle} label="Who’s here" />
               <button className="btn primary jd-big" disabled={!people.length || !bank.length} onClick={begin}>
                 Start the clock
               </button>
@@ -380,6 +461,8 @@ export function PracticeRun({ actor, roster, bank, stats, settings, onSave, onCl
                     <span className="muted">{topicLabel(current.topic)} · Answers: </span>
                     <Who names={current.who} />
                   </p>
+                  {/* Folded each time, so people answer before they look. */}
+                  <Notes key={current.id} text={current.notes} />
                   <span className="field-label">How did it go?</span>
                   <div className="jd-rates" role="radiogroup" aria-label="How did it go?">
                     {RATINGS.map(([n, label]) => (
@@ -458,6 +541,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
   useEffect(() => api.subscribeJudging((d) => setData(d)), [api]);
   const bank = useMemo(() => bankOf(data?.settings, data?.questions).map((q) => ({ ...q, who: (q.who || []).map(rename) })), [data, rename]);
   const settings = judgeSettings(data?.settings);
+  const noRuns = useSure('?JudgeRuns') && !runs.length;
   const allRuns = useMemo(() => runs.map((r) => ({ ...r, by: rename(r.by || ''), people: (r.people || []).map(rename) })), [runs, rename]);
   const stats = useMemo(() => questionStats(allRuns), [allRuns]);
   const [tab, setTab] = useLocalStorage('judging-tab', 'practice');
@@ -465,6 +549,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
   const [practicing, setPracticing] = useState(false);
   const [editing, setEditing] = useState(null);
   const [length, setLength] = useState(false);
+  const [ordering, setOrdering] = useState(false);
   const [openRun, setOpenRun] = useState(null);
   const [topic, setTopic] = useState('');
   const [note, setNote] = useState('');
@@ -478,18 +563,21 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
     if (r?.error) setNote(r.error);
     return r;
   };
-  const move = (i, by) => {
-    const ids = bank.map((q) => q.id);
-    const j = i + by;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    call('order', { ids });
-  };
   const remove = async (q) => {
     if (!(await confirmDialog({ title: 'Remove this question?', body: q.text, okLabel: 'Remove', danger: true }))) return;
     call('removeQuestion', { id: q.id });
   };
-  const list = topic ? bank.filter((q) => q.topic === topic) : bank;
+  const list = topic === 'never' ? never : topic === 'mine' ? mine : topic ? bank.filter((q) => q.topic === topic) : bank;
+  const practiceBtn = (
+    <button className="btn primary" onClick={() => setPracticing(true)} data-tour="judging-practice" disabled={!data}>
+      <Icon name="clock" size={16} /> Practice the interview
+    </button>
+  );
+  const seeNever = () => {
+    setTopic('never');
+    setTab('questions');
+    document.querySelector('.app-scroll')?.scrollTo(0, 0);
+  };
   const qRow = (q, i, tools = false) => {
     const s = stats.get(q.id);
     return (
@@ -500,29 +588,31 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
           <span className="jd-meta">
             <span className="jd-topic">{topicLabel(q.topic)}</span>
             <Who names={q.who} />
-            <span className="muted small">{s ? `Practiced ${s.asked}×, last ${shortDate(s.last)}` : 'Never practiced'}</span>
+            {s && <span className="muted small">{`Practiced ${s.asked}×, last ${shortDate(s.last)}`}</span>}
           </span>
+          <Notes text={q.notes} />
         </span>
         <Stars avg={s?.avg ?? null} />
         {tools && (
-          <span className="jd-tools">
-            <button className="icon-btn" onClick={() => move(i, -1)} disabled={i === 0 || !!topic} aria-label="Move up">
-              <Icon name="chevronUp" size={16} />
-            </button>
-            <button className="icon-btn" onClick={() => move(i, 1)} disabled={i === bank.length - 1 || !!topic} aria-label="Move down">
-              <Icon name="chevronDown" size={16} />
-            </button>
-            <button className="icon-btn" onClick={() => setEditing(q)} aria-label="Edit">
-              <Icon name="edit" size={16} />
-            </button>
-            <button className="icon-btn" onClick={() => remove(q)} aria-label="Remove">
-              <Icon name="trash" size={16} />
-            </button>
-          </span>
+          <RowMenu
+            label="More for this question"
+            className="jd-tools"
+            items={[
+              { label: 'Edit', icon: 'edit', run: () => setEditing(q) },
+              { label: 'Remove', icon: 'trash', danger: true, run: () => remove(q) },
+            ]}
+          />
         )}
       </li>
     );
   };
+
+  const yours = mine.length > 0 && (
+    <section className="chart-card">
+      <h2>Your questions</h2>
+      <ol className="jd-list">{mine.map((q) => qRow(q, bank.indexOf(q)))}</ol>
+    </section>
+  );
 
   return (
     <main className="content judging">
@@ -532,9 +622,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
           <p className="muted small">Practice the judges’ interview: the questions, who answers each, and timed runs.</p>
         </div>
         <span className="spacer" />
-        <button className="btn primary" onClick={() => setPracticing(true)} data-tour="judging-practice" disabled={!data}>
-          <Icon name="clock" size={16} /> Practice the interview
-        </button>
+        {!(shown === 'practice' && noRuns) && practiceBtn}
       </div>
       <div className="segmented jd-tabs" role="tablist" aria-label="Judging">
         {TABS.map(([id, label]) => (
@@ -551,80 +639,77 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
       {!data ? (
         <p className="empty">Loading…</p>
       ) : shown === 'practice' ? (
-        <>
-          <div className="stat-tiles ftc-stats" data-tour="judging-progress">
-            <div className="stat">
-              <span>Practice runs</span>
-              <b>{allRuns.length}</b>
+        !allRuns.length ? (
+          // Nothing practiced yet: the one thing to do, and the questions you were picked for.
+          <>
+            <WhenSure of="?JudgeRuns" lines={3}>
+              <div className="empty-card" data-tour="judging-progress">
+                <h2>No practice runs yet</h2>
+                <p className="muted">
+                  {settings.minutes} minutes{settings.presentMin ? `: present for ${settings.presentMin}, then answer` : ' of'} questions picked at random. Rate each answer, and this page shows what needs work.
+                </p>
+                {practiceBtn}
+              </div>
+            </WhenSure>
+            {yours}
+          </>
+        ) : (
+          <>
+            <div className="stat-tiles ftc-stats" data-tour="judging-progress">
+              <div className="stat">
+                <span>Practice runs</span>
+                <b>{allRuns.length}</b>
+              </div>
+              <div className="stat">
+                <span>Never practiced</span>
+                <b>
+                  {never.length}
+                  <small> of {bank.length}</small>
+                </b>
+              </div>
+              <div className="stat">
+                <span>Last run’s average</span>
+                <b>{avgOf(last.asked) ?? '—'}</b>
+              </div>
+              <div className="stat">
+                <span>
+                  Interview
+                  {isManager && (
+                    <button className="text-btn jd-len-btn" onClick={() => setLength(true)}>
+                      Change
+                    </button>
+                  )}
+                </span>
+                <b>
+                  {settings.minutes}
+                  <small> min</small>
+                </b>
+              </div>
             </div>
-            <div className="stat">
-              <span>Never practiced</span>
-              <b>
-                {never.length}
-                <small> of {bank.length}</small>
-              </b>
-            </div>
-            <div className="stat">
-              <span>Last run’s average</span>
-              <b>{last ? (avgOf(last.asked) ?? '—') : '—'}</b>
-            </div>
-            <div className="stat">
-              <span>
-                Interview
-                {isManager && (
-                  <button className="text-btn jd-len-btn" onClick={() => setLength(true)}>
-                    Change
-                  </button>
+            {yours}
+            {weak.length + never.length > 0 && (
+              <div className={weak.length && never.length ? 'jd-two' : undefined}>
+                {weak.length > 0 && (
+                  <section className="chart-card">
+                    <h2>Weakest answers</h2>
+                    <ol className="jd-list">{weak.map((q) => qRow(q, bank.indexOf(q)))}</ol>
+                  </section>
                 )}
-              </span>
-              <b>
-                {settings.minutes}
-                <small> min</small>
-              </b>
-            </div>
-          </div>
-          <section className="chart-card">
-            <h2>Your questions</h2>
-            {mine.length ? (
-              <ol className="jd-list">
-                {mine.map((q) => (
-                  qRow(q, bank.indexOf(q))
-                ))}
-              </ol>
-            ) : (
-              <p className="muted small">{isManager ? 'Nobody’s picked you to answer a question yet. Pick who answers each one under Questions.' : 'You haven’t been picked to answer a question yet. Team management picks who answers each one.'}</p>
+                {never.length > 0 && (
+                  <section className="chart-card">
+                    <h2>Never practiced</h2>
+                    <ol className="jd-list">{never.slice(0, NEVER_SHOWN).map((q) => qRow(q, bank.indexOf(q)))}</ol>
+                    {never.length > NEVER_SHOWN && (
+                      <button className="text-btn jd-more" onClick={seeNever}>
+                        See all {never.length} in Questions <Icon name="chevron" size={14} />
+                      </button>
+                    )}
+                  </section>
+                )}
+              </div>
             )}
-          </section>
-          <div className="jd-two">
             <section className="chart-card">
-              <h2>Weakest answers</h2>
-              {weak.length ? (
-                <ol className="jd-list">
-                  {weak.map((q) => (
-                    qRow(q, bank.indexOf(q))
-                  ))}
-                </ol>
-              ) : (
-                <p className="muted small">{allRuns.length ? 'Every practiced answer averages 4 or better.' : 'Practice once to see which answers need work.'}</p>
-              )}
-            </section>
-            <section className="chart-card">
-              <h2>Never practiced</h2>
-              {never.length ? (
-                <ol className="jd-list">
-                  {never.slice(0, 6).map((q) => (
-                    qRow(q, bank.indexOf(q))
-                  ))}
-                  {never.length > 6 && <li className="muted small jd-more">and {never.length - 6} more</li>}
-                </ol>
-              ) : (
-                <p className="muted small">Every question has been practiced at least once.</p>
-              )}
-            </section>
-          </div>
-          <section className="chart-card">
-            <h2>Past runs</h2>
-            {allRuns.length ? (
+              <h2>Past runs</h2>
               <div className="table-wrap">
                 <table className="grid jd-runs">
                   <thead>
@@ -647,37 +732,45 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
                   </tbody>
                 </table>
               </div>
-            ) : (
-              <p className="muted small"><WhenSure of="?JudgeRuns">No practice runs yet. Start one with Practice the interview.</WhenSure></p>
-            )}
-          </section>
-        </>
+            </section>
+          </>
+        )
       ) : (
         <>
-          <div className="parts-filters">
-            <button className={`chip${!topic ? ' on' : ''}`} onClick={() => setTopic('')}>
-              All <strong>{bank.length}</strong>
-            </button>
-            {TOPICS.filter(([id]) => bank.some((q) => q.topic === id)).map(([id, label]) => (
-              <button key={id} className={`chip${topic === id ? ' on' : ''}`} onClick={() => setTopic(topic === id ? '' : id)}>
-                {label} <strong>{bank.filter((q) => q.topic === id).length}</strong>
-              </button>
-            ))}
-            <span className="spacer" />
+          <div className="jd-bar">
+            {bank.length > 0 && (
+              <select className="input jd-filter" value={topic} onChange={(e) => setTopic(e.target.value)} aria-label="Show">
+                <option value="">All questions ({bank.length})</option>
+                {TOPICS.filter(([id]) => id === topic || bank.some((q) => q.topic === id)).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label} ({bank.filter((q) => q.topic === id).length})
+                  </option>
+                ))}
+                {(mine.length > 0 || topic === 'mine') && <option value="mine">Yours ({mine.length})</option>}
+                {((allRuns.length > 0 && never.length > 0) || topic === 'never') && <option value="never">Never practiced ({never.length})</option>}
+              </select>
+            )}
             {isManager && (
-              <button className="btn" onClick={() => setEditing({})}>
-                <PlusIcon /> Add a question
-              </button>
+              <>
+                <button className="btn" onClick={() => setEditing({})}>
+                  <PlusIcon /> Add a question
+                </button>
+                <RowMenu
+                  label="More"
+                  items={[
+                    bank.length > 1 && { label: 'Reorder questions', icon: 'order', run: () => setOrdering(true) },
+                    { label: 'Interview length', icon: 'clock', run: () => setLength(true) },
+                  ]}
+                />
+              </>
             )}
           </div>
           {list.length ? (
-            <ol className="jd-list jd-bank">
-              {list.map((q) => (
-                qRow(q, bank.indexOf(q), isManager)
-              ))}
-            </ol>
+            <ol className="jd-list jd-bank">{list.map((q) => qRow(q, bank.indexOf(q), isManager))}</ol>
           ) : (
-            <p className="empty"><WhenSure of="?Judging">No questions yet.</WhenSure></p>
+            <p className="empty">
+              <WhenSure of={['?Judging', '?JudgeRuns']}>{bank.length ? 'None of the questions match this.' : 'No questions yet.'}</WhenSure>
+            </p>
           )}
         </>
       )}
@@ -696,6 +789,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
         />
       )}
       {editing && <QuestionDialog question={editing} roster={roster} onSave={(q) => api.ftcTools('question', q)} onClose={() => setEditing(null)} />}
+      {ordering && <OrderDialog bank={bank} onSave={(d) => api.ftcTools('order', d)} onClose={() => setOrdering(false)} />}
       {length && <LengthDialog settings={settings} onSave={(s) => api.ftcTools('settings', s)} onClose={() => setLength(false)} />}
       {openRun && (
         <RunDetail

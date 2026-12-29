@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
 import { WhenSure } from './Waiting.jsx';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
+import Dialog4, { Field4 } from './Dialog4.jsx';
+import NamePick from './NamePick.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
@@ -18,6 +21,7 @@ import {
   eventHours,
   hoursText,
   kindLabel,
+  outreachMissing,
   outreachText,
   outreachTotals,
 } from '../../functions/shared/ftc.js';
@@ -36,7 +40,6 @@ const first = (n = '') => n.split(' ')[0];
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 
 function EventDialog({ event, roster, actor, api, onSave, onClose }) {
-  useEscape(onClose);
   const isNew = !event.id;
   const [form, setForm] = useState({
     title: event.title || '',
@@ -54,12 +57,15 @@ function EventDialog({ event, roster, actor, api, onSave, onClose }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [same, setSame] = useState('');
+  // What most events don't need stays folded, unless this one has some of it.
+  const [more, setMore] = useState(!!(event.place || event.note || event.link || event.photos?.length));
   const added = useRef([]);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const names = [...new Set([...roster, ...goers.map(([n]) => n)])];
   const going = new Set(goers.map(([n]) => n));
   const toggle = (n) => setGoers((g) => (going.has(n) ? g.filter(([x]) => x !== n) : [...g, [n, same]]));
   const setHours = (n, h) => setGoers((g) => g.map(([x, v]) => (x === n ? [x, h] : [x, v])));
+  const missing = outreachMissing(form, goers);
   const total = goers.reduce((t, [, h]) => t + (cleanHours(h) || 0), 0);
 
   const pick = async (file) => {
@@ -76,8 +82,7 @@ function EventDialog({ event, roster, actor, api, onSave, onClose }) {
     for (const p of added.current) api.deleteOutreachPhoto(p);
     onClose();
   };
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async () => {
     setBusy(true);
     setError('');
     const hours = Object.fromEntries(goers.map(([n, h]) => [n, h]));
@@ -92,131 +97,125 @@ function EventDialog({ event, roster, actor, api, onSave, onClose }) {
   };
 
   return (
-    <Overlay>
-      <div className="panel-backdrop center" onClick={close}>
-        <form className="dialog or-dialog" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label={isNew ? 'Log an outreach event' : 'Edit outreach event'}>
-          <div className="panel-head">
-            <h2>{isNew ? 'Log an outreach event' : 'Edit outreach event'}</h2>
-            <span className="spacer" />
-            <button type="button" className="icon-btn" onClick={close} aria-label="Close">
-              <CloseIcon />
-            </button>
-          </div>
-          <div className="or-form">
-            <label className="or-field wide">
-              <span className="field-label">What was it?</span>
-              <input className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" required autoFocus={isNew && !isTouch} />
-            </label>
-            <label className="or-field">
-              <span className="field-label">Date</span>
-              <input className="input" type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} required />
-            </label>
-            <label className="or-field">
-              <span className="field-label">Kind</span>
-              <select className="input" value={form.kind} onChange={(e) => set({ kind: e.target.value })}>
-                {OUTREACH_KINDS.map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="or-field">
-              <span className="field-label">Place</span>
-              <input className="input" value={form.place} maxLength={120} onChange={(e) => set({ place: e.target.value })} placeholder="Where" />
-            </label>
-            <label className="or-field">
-              <span className="field-label">People reached</span>
-              <input className="input mono" type="number" min="0" inputMode="numeric" value={form.reached} onChange={(e) => set({ reached: e.target.value })} placeholder="0" />
-            </label>
-          </div>
-          <span className="field-label">Who went</span>
-          <div className="jd-pick" role="group" aria-label="Who went">
-            {names.map((n) => (
-              <button type="button" key={n} className={`chip${going.has(n) ? ' on' : ''}`} aria-pressed={going.has(n)} onClick={() => toggle(n)}>
-                {n}
-              </button>
+    <Dialog4
+      title={isNew ? 'Log an outreach event' : 'Edit outreach event'}
+      go={isNew ? 'Save event' : 'Save'}
+      cancel
+      ready={!busy && !uploading && !missing}
+      onSubmit={submit}
+      onClose={close}
+      className="or-dialog"
+      extra={
+        error ? (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        ) : missing ? (
+          <p className="muted small or-missing" role="status">
+            {missing}
+          </p>
+        ) : null
+      }
+    >
+      <Field4 label="What was it?" id="or-title">
+        <input id="or-title" className="input" value={form.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Robot demo at the library" autoFocus={isNew && !isTouch} />
+      </Field4>
+      <div className="or-form">
+        <Field4 label="Date" id="or-date">
+          <input id="or-date" className="input" type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} />
+        </Field4>
+        <Field4 label="Kind" id="or-kind">
+          <select id="or-kind" className="input" value={form.kind} onChange={(e) => set({ kind: e.target.value })}>
+            {OUTREACH_KINDS.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
             ))}
-          </div>
-          {goers.length > 0 && (
-            <div className="or-hours">
-              <div className="or-hours-head">
-                <span className="field-label">Hours each</span>
-                <span className="spacer" />
-                <label className="or-same small">
-                  Everyone
-                  <input
-                    className="input mono"
-                    type="number"
-                    min="0.25"
-                    max={HOURS_MAX}
-                    step="0.25"
-                    inputMode="decimal"
-                    value={same}
-                    onChange={(e) => {
-                      setSame(e.target.value);
-                      setGoers((g) => g.map(([n]) => [n, e.target.value]));
-                    }}
-                    aria-label="Same hours for everyone"
-                  />
-                </label>
-              </div>
-              {goers.map(([n, h]) => (
-                <label key={n} className="or-hour-row">
-                  <Avatar name={n} size={22} />
-                  <span className="grow">{n}</span>
-                  <input className="input mono" type="number" min="0.25" max={HOURS_MAX} step="0.25" inputMode="decimal" value={h} onChange={(e) => setHours(n, e.target.value)} aria-label={`Hours for ${n}`} required />
-                  <span className="muted small">h</span>
-                </label>
-              ))}
-              <p className="muted small or-total">
-                {hoursText(total)} team hours in all
-              </p>
-            </div>
-          )}
-          <label className="field-label" htmlFor="or-note">
-            Note
-          </label>
-          <textarea id="or-note" className="input description" rows={2} maxLength={2000} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="What you did, what people asked, what you'd change (optional)" />
-          <label className="field-label" htmlFor="or-link">
-            Link
-          </label>
-          <input id="or-link" className="input" type="url" value={form.link} maxLength={500} onChange={(e) => set({ link: e.target.value })} placeholder="https://… (optional)" />
-          <span className="field-label">Photos</span>
-          <div className="or-photos">
-            {photos.map((p) => (
-              <span key={p.path} className="or-photo">
-                <img src={p.thumbUrl || p.url} alt="" />
-                <button type="button" className="or-photo-x" onClick={() => setPhotos((list) => list.filter((x) => x.path !== p.path))} aria-label="Remove photo">
-                  <CloseIcon />
-                </button>
-              </span>
-            ))}
-            {photos.length < PHOTOS_MAX && (
-              <label className={`or-photo add${uploading ? ' busy' : ''}`}>
-                <input type="file" accept="image/*" hidden disabled={uploading} onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
-                <Icon name="camera" size={20} />
-                <span className="small">{uploading ? 'Adding…' : 'Add'}</span>
+          </select>
+        </Field4>
+        <Field4 label="People reached" id="or-reached">
+          <input id="or-reached" className="input mono" type="number" min="0" inputMode="numeric" value={form.reached} onChange={(e) => set({ reached: e.target.value })} placeholder="0" />
+        </Field4>
+      </div>
+      <div className="d4-field">
+        <span className="field-label">Who went</span>
+        <NamePick names={names} picked={goers.map(([n]) => n)} onToggle={toggle} label="Who went" />
+      </div>
+      {goers.length > 0 && (
+        <div className="d4-field">
+          <span className="field-label">Hours each</span>
+          <div className="or-hours">
+            {goers.length > 1 && (
+              <label className="or-hour-row or-everyone">
+                <span className="grow">Everyone</span>
+                <input
+                  className="input mono"
+                  type="number"
+                  min="0.25"
+                  max={HOURS_MAX}
+                  step="0.25"
+                  inputMode="decimal"
+                  value={same}
+                  onChange={(e) => {
+                    setSame(e.target.value);
+                    setGoers((g) => g.map(([n]) => [n, e.target.value]));
+                  }}
+                  aria-label="Same hours for everyone"
+                />
+                <span className="muted small">h</span>
               </label>
             )}
+            {goers.map(([n, h]) => (
+              <label key={n} className="or-hour-row">
+                <Avatar name={n} size={24} />
+                <span className="grow">{n}</span>
+                <input className="input mono" type="number" min="0.25" max={HOURS_MAX} step="0.25" inputMode="decimal" value={h} onChange={(e) => setHours(n, e.target.value)} aria-label={`Hours for ${n}`} />
+                <span className="muted small">h</span>
+              </label>
+            ))}
+            {goers.length > 1 && <p className="muted small or-total">{hoursText(total)} team hours in all</p>}
           </div>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="row gap end dialog-actions">
-            <span className="spacer" />
-            <button type="button" className="btn ghost" onClick={close}>
-              Cancel
-            </button>
-            <button className="btn primary" disabled={busy || uploading || !form.title.trim() || !goers.length}>
-              {isNew ? 'Save event' : 'Save'}
-            </button>
+        </div>
+      )}
+      <button type="button" className="d4-more" onClick={() => setMore(!more)} aria-expanded={more}>
+        {more ? 'Less' : 'Add more: place, note, link, photos'}
+        <Icon name={more ? 'chevronUp' : 'chevronDown'} size={18} />
+      </button>
+      {more && (
+        <>
+          <Field4 label="Place" id="or-place">
+            <input id="or-place" className="input" value={form.place} maxLength={120} onChange={(e) => set({ place: e.target.value })} placeholder="Where" />
+          </Field4>
+          <Field4 label="Note" id="or-note">
+            <textarea id="or-note" className="input description" rows={2} maxLength={2000} value={form.note} onChange={(e) => set({ note: e.target.value })} placeholder="What you did, what people asked, what you'd change" />
+          </Field4>
+          <Field4 label="Link" id="or-link">
+            {/* Not type="url": that refuses "library.org". cleanLink adds the https://. */}
+            <input id="or-link" className="input" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={form.link} maxLength={500} onChange={(e) => set({ link: e.target.value })} placeholder="library.org/robots" />
+          </Field4>
+          <div className="d4-field">
+            <span className="field-label">Photos</span>
+            <div className="or-photos">
+              {photos.map((p) => (
+                <span key={p.path} className="or-photo">
+                  <img src={p.thumbUrl || p.url} alt="" />
+                  <button type="button" className="or-photo-x" onClick={() => setPhotos((list) => list.filter((x) => x.path !== p.path))} aria-label="Remove photo">
+                    <CloseIcon />
+                  </button>
+                </span>
+              ))}
+              {photos.length < PHOTOS_MAX && (
+                <label className={`or-photo add${uploading ? ' busy' : ''}`}>
+                  <input type="file" accept="image/*" hidden disabled={uploading} onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ''))} />
+                  <Icon name="camera" size={20} />
+                  <span className="small">{uploading ? 'Adding…' : 'Add'}</span>
+                </label>
+              )}
+            </div>
           </div>
-        </form>
-      </div>
-    </Overlay>
+        </>
+      )}
+    </Dialog4>
   );
 }
 
@@ -297,6 +296,7 @@ export default function OutreachView({ actor, roster, api, rename }) {
     () => (raw || []).map((e) => ({ ...e, by: rename(e.by || ''), hours: Object.fromEntries(Object.entries(e.hours || {}).map(([n, h]) => [rename(n), h])) })),
     [raw, rename],
   );
+  const none = useSure('?Outreach') && !events.length;
   const season = presetRange('season');
   const totals = useMemo(() => outreachTotals(events, season), [events, season.from]); // eslint-disable-line react-hooks/exhaustive-deps
   const topKind = Math.max(1, ...totals.kinds.map((k) => k.hours));
@@ -330,12 +330,17 @@ export default function OutreachView({ actor, roster, api, rename }) {
           <p className="muted small">Every demo, visit and workshop, who went, and the season’s totals for the portfolio.</p>
         </div>
         <span className="spacer" />
-        <button className="btn" onClick={() => setExporting(true)} disabled={!events.length}>
-          <Icon name="doc" size={16} /> Export for the portfolio
-        </button>
-        <button className="btn primary" onClick={() => setEditing({})} data-tour="outreach-log">
-          <PlusIcon /> Log an event
-        </button>
+        {/* With nothing logged, the empty card below has the only button. */}
+        {events.length > 0 && (
+          <button className="btn" onClick={() => setExporting(true)}>
+            <Icon name="doc" size={16} /> Export for the portfolio
+          </button>
+        )}
+        {!none && (
+          <button className="btn primary" onClick={() => setEditing({})} data-tour="outreach-log">
+            <PlusIcon /> Log an event
+          </button>
+        )}
       </div>
       {note && (
         <p className="form-error" role="alert" onClick={() => setNote('')}>
@@ -349,8 +354,8 @@ export default function OutreachView({ actor, roster, api, rename }) {
         <div className="empty-card">
           <h2>No outreach logged yet</h2>
           <p className="muted">After a demo, a school visit or helping another team, log who went and for how long. The season’s hours and people reached add up here for the portfolio.</p>
-          <button className="btn primary" onClick={() => setEditing({})}>
-            <PlusIcon /> Log the first event
+          <button className="btn primary" onClick={() => setEditing({})} data-tour="outreach-log">
+            <PlusIcon /> Log an event
           </button>
         </div>
         </WhenSure>

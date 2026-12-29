@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
 import { WhenSure } from './Waiting.jsx';
 import { shortDate, todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
@@ -447,6 +448,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
   // the top only while a round is open; the batteries are last. A log with
   // nothing in it is just its empty card (and what the team already has).
   const guessing = guessNow(predictions, matches, Date.now()).open;
+  const noRuns = useSure('?Runs') && !runs.length;
   const guess = actor && (!four || runs.length > 0 || guessing) && <GuessCard predictions={predictions} matches={matches} actor={actor} api={api} />;
   const packs = <BatteriesSection batteries={batteries} matches={matches} api={api} isManager={!!actor?.admin} />;
 
@@ -462,9 +464,12 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
             <Icon name="timer" size={16} /> Match timer
           </button>
         )}
-        <button className="btn primary" onClick={() => setEditing({})}>
-          <PlusIcon /> Log a run
-        </button>
+        {/* Nothing logged: the empty card has the only button. */}
+        {!(four && noRuns) && (
+          <button className="btn primary" onClick={() => setEditing({})}>
+            <PlusIcon /> Log a run
+          </button>
+        )}
       </div>
 
       {(!four || guessing) && guess}

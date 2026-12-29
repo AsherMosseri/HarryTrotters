@@ -202,13 +202,13 @@ const SECTIONS = [
     [
       'Judging interview: the Judging tab has the questions judges often ask, and who on the team answers each one. Your questions shows the ones you were picked for.',
       'Judging interview practice: tap Practice the interview, pick who’s there and start the clock (10 minutes with a 5-minute presentation first, unless team management changed it). Questions come up at random, favoring ones the people there answer and ones that need work. After each answer, tap 1 to 5 for how it went and add a note, then save the run.',
-      'Judging interview progress: Practice shows the questions never practiced, the weakest answers and every past run. Team management adds, edits, orders and removes questions under Questions and sets the interview length.',
+      'Judging interview progress: Progress shows the weakest answers, the questions never practiced and every past run. Under Questions, team management adds a question, with short answer notes if you like (the whole team can read them, also during a practice run), and changes or removes one from its ⋯ menu. The ⋯ beside Add a question reorders them and sets the interview length.',
     ],
   ],
   [
     'Outreach',
     [
-      'Outreach log: tap Log an event after a demo, a school visit, mentoring another team, a workshop or a sponsor visit. Add who went and how many hours each, how many people you reached, a note, photos and a link. You can edit your own; team management can edit any.',
+      'Outreach log: tap Log an event after a demo, a school visit, mentoring another team, a workshop or a sponsor visit. Add who went and how many hours each, how many people you reached, and under Add more, the place, a note, a link and photos. You can edit your own; team management can edit any.',
       'Outreach log totals: the top shows this season’s events, team hours, people reached, hours by person and by kind. Export for the portfolio gives it all as text by month to copy or save.',
     ],
   ],
