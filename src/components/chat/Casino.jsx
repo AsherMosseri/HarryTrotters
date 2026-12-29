@@ -1080,7 +1080,15 @@ export function JackpotStrip({ jp, me, onBuy, locked }) {
         </span>
         <div className="arcm-booth-window">
           <span className="arcm-pot">
-            <span className="arcm-pot-k">Pot</span> <Amt n={pot?.pot || 0} />
+            {pot?.pot ? (
+              <>
+                <span className="arcm-pot-k">Pot</span> <Amt n={pot.pot} />
+              </>
+            ) : (
+              <WhenSure of="?Jackpot">
+                <span className="arcm-pot-new">One ticket wins every coin put in. Yours would be the first.</span>
+              </WhenSure>
+            )}
           </span>
           <span className="arcm-booth-facts">
             <span>

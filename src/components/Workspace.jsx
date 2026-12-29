@@ -145,6 +145,7 @@ import {
   AdBanner,
   AdsProvider,
   AdsSettings,
+  useLatestAds,
   CouponDialog,
   FullScreenAd,
   TakeoverSplash,
@@ -155,6 +156,7 @@ import {
   SubmitAdDialog,
   useAdsEngine,
 } from './Ads.jsx';
+import CoinTools from './CoinTools.jsx';
 import CommandsPage from './CommandsPage.jsx';
 import GameHost from './games/GameHost.jsx';
 import { ShutdownPage, shutdownUnread } from './Shutdown.jsx';
@@ -2191,6 +2193,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       saveSettings: (patch) => store.saveSettings(patch, actor).catch(fail),
+      // true once the server has it, false (after the toast) if it wouldn't take it.
+      saveCoinSettings: (coins) => ok(store.saveSettings({ coins }, actor)),
       // The lab check-in schedule, from what was on screen to what it should be:
       // only what changed is saved, with what's gone taken out (data/merge.js).
       saveSchedule: async (was, next) => {
@@ -3354,7 +3358,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       } else if (kind === 'requests') setShowRequests(id || true);
       else if (kind === 'channels') setChanDlg(id === 'requests' ? 'review' : 'request');
       else if (kind === 'adorder') setTrackId(id);
-      else if (kind === 'shutdown') setShutdownPage(true);
+      else if (kind === 'shutdown') setShutdownPage('messages');
       else if (kind === 'checkin') setView('today');
       else if (kind === 'lablog') {
         const lab = liveLab.current;
@@ -3619,12 +3623,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The ledger only loads whole (every entry anyone has, thousands by now, on
   // every start) once someone else's coins are needed: the Coins screen (its
   // boards, loans, team management's Everyone), casino reports, the Ads page,
-  // or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
+  // Controls' Coins tab, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
   // then it's just the entries your own balance is counted from, which is the
   // same balance. Once loaded it stays for the visit.
   // ledgerAll: the ledger on hand is the whole one, from the server.
   const [everyoneCoins, setEveryoneCoins] = useState(false);
-  const needEveryone = coinsOpen || adsPage || (disputesOpen && ownsReports);
+  // Controls → Coins: open since the owner first looked at it, and what's been
+  // typed there and not saved yet (kept when Controls closes).
+  const [coinToolsOpen, setCoinToolsOpen] = useState(false);
+  const [coinDraft, setCoinDraft] = useState({});
+  const needEveryone = coinsOpen || adsPage || coinToolsOpen || (disputesOpen && ownsReports);
   useEffect(() => {
     if (needEveryone) setEveryoneCoins(true);
   }, [needEveryone]);
@@ -3951,6 +3959,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const trackOrder = trackId ? adOrders.find((o) => o.id === trackId) : null;
   const activeOrders = useMemo(() => adOrders.filter((o) => orderActive(o, Date.now())).length, [adOrders]);
   // Ads switched off (Controls): as if they were paused.
+  const latestAds = useLatestAds(settings.ads);
   const adSettings = useMemo(
     () => (controls.isOn('ads') ? settings : { ...settings, ads: { ...(settings.ads || {}), paused: true } }),
     [settings, controls],
@@ -6415,7 +6424,25 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 return { error: why || '4.0 didn’t launch. Try again.' };
               }}
               season={coinSeason}
-              coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
+              coinTools={
+                <>
+                  <CoinTools
+                    cfg={coinCfg}
+                    draft={coinDraft}
+                    setDraft={setCoinDraft}
+                    // Only what was changed; the season is never in it (only the server writes that).
+                    onSave={(coins) => api.saveCoinSettings(coins)}
+                    roster={roster}
+                    balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
+                    known={ledgerAll}
+                    ledger={ledger}
+                    onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
+                    onUndo={api.undoCoins}
+                    onOpen={() => setCoinToolsOpen(true)}
+                  />
+                  {store.coinSeason && <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} />}
+                </>
+              }
               me={actor.name}
               onClose={() => {
                 setControlsPage(false);
@@ -6428,6 +6455,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               shutdown={shutdown}
               replies={shutdownReplies}
               me={actor.name}
+              start={shutdownPage}
               roster={roster.filter((n) => n !== actor.name)}
               onSave={(data) => store.setShutdown(data, actor)}
               onDelete={(id) => store.deleteShutdownReply(id)}
@@ -6441,6 +6469,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               cfg={settings.commands}
               channels={convs.channels}
               bank={bank}
+              nameOf={(id, b) => (b?.name ? rename(b.name) : roster.find((n) => personId(n) === id))}
               lottery={lottery}
               onSave={(commands) => api.saveSettings({ commands })}
               onClose={() => setCommandsPage(false)}
@@ -6449,6 +6478,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {adsPage && (
             <AdsSettings
               initial={settings.ads}
+              latest={latestAds}
               roster={roster}
               stats={adStats}
               submissions={adSubs}
@@ -6459,17 +6489,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onShowFull={(ad) => ads.value.showFull(ad)}
               onResetStats={() => store.resetAdStats()}
               onSave={(cfg) => api.saveAdSettings(cfg)}
-              coinsInitial={coinCfg}
-              onSaveCoins={(c) => {
-                // The season isn't a coin setting (only the server writes it).
-                const { season: _s, ...rest } = c;
-                const { season: _t, ...now } = coinCfg;
-                return JSON.stringify(rest) !== JSON.stringify(now) && api.saveSettings({ coins: rest });
-              }}
-              coinBalances={Object.fromEntries(roster.map((n) => [n, walletOf(n).balance]))}
               ledger={ledger}
-              onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
-              onUndoGrant={api.undoCoins}
               competitionDate={competitionDate}
               peopleStats={adPeople}
               onTry={ads.value.tryIt}

@@ -103,6 +103,10 @@ const shuffle = (rng, list) => {
   }
   return a;
 };
+// How long is left of a turn, for the clock on the card. Never more than the
+// whole turn: the move's time is the server's, a little ahead of a device
+// that hasn't matched its clock yet, and the card said 3:01.
+export const turnLeft = (lastAt, span, now) => Math.min(span, (lastAt || 0) + span - now);
 export const isLive = (status) => status && status !== 'done';
 
 // "@Leonard Brandt 20", "leonard 20", "trotbot" → { them, betWord }

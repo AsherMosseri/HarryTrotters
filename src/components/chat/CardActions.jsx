@@ -7,6 +7,7 @@ import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
 import { coinStyled, exactCoins, exactNote, withExact } from '../../coinFormat.js';
 import { REPORTS_TO, reportInfo } from '../Disputes.jsx';
+import { useArcade } from '../arcade/arcadeMode.js';
 
 // Small actions under a finished game card: dare someone to the same coin
 // flip or dice roll ("Challenge someone", functions/shared/challenge.js),
@@ -24,6 +25,7 @@ const first = (n) => (n || '').split(' ')[0];
 // waiting: the game's animation is still going; these come up with its result.
 export function CardActions({ m, me, onChallenge, onReport, onFix, waiting }) {
   const people = usePeople();
+  const arcade = useArcade();
   const [asking, setAsking] = useState(false);
   const c = m.cmd;
   const rename = people?.rename;
@@ -56,7 +58,7 @@ export function CardActions({ m, me, onChallenge, onReport, onFix, waiting }) {
         <div className="card-actions-row">
           {canDare && (
             <button className="link-btn small" aria-expanded={asking} onClick={() => setAsking((v) => !v)}>
-              <Icon name="swap" size={15} /> Challenge someone
+              <Icon name="swap" size={15} /> {arcade ? 'Play with a teammate' : 'Challenge someone'}
             </button>
           )}
           {fixes.map((x) => (

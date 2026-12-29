@@ -2656,7 +2656,8 @@ button.guess-last-line .icon { flex: none; }
 .lq-card-blurb { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
 .lq-card-stats { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
 .lq-card-stats b { color: var(--text); font-weight: 650; }
-.lq-card-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0; background: var(--surface-2); }
+/* Inside the card, clear of its round corners. */
+.lq-card-bar { align-self: stretch; flex: none; height: 5px; margin-top: 4px; background: color-mix(in srgb, var(--muted) 24%, transparent); }
 .lq-card-bar i { background: var(--accent); }
 
 .lq-reports { margin-top: 30px; }
@@ -2743,6 +2744,7 @@ button.guess-last-line .icon { flex: none; }
 .lq-fb-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--lq-good); color: #fff; flex: none; }
 .is-wrong > .lq-fb-head .lq-fb-icon { background: var(--lq-bad); }
 .lq-fb-explain { margin: 0; font-size: 15.5px; line-height: 1.5; }
+.lq-fb-photo { align-self: flex-start; width: 160px; height: 120px; object-fit: contain; border-radius: 10px; background: #fff; border: 1px solid var(--border); }
 .lq-fb-fix { margin: 0; font-size: 14.5px; }
 .lq-fb-meta { display: flex; flex-wrap: wrap; gap: 8px; }
 .lq-fb-meta:empty { display: none; }
@@ -2828,6 +2830,20 @@ button.guess-last-line .icon { flex: none; }
 .lq-port.is-right::after { background: #16a34a; transform: scale(1.3); box-shadow: 0 0 0 3px rgb(22 163 74 / 35%); }
 .lq-port.is-wrong::after { background: #dc2626; transform: scale(1.3); box-shadow: 0 0 0 3px rgb(220 38 38 / 35%); }
 .lq-port:disabled:not(.is-right):not(.is-wrong)::after { opacity: 0.45; }
+/* 4.0: the picture takes the tap, and the ports it's near come up as buttons. */
+.lq-hub.wide-tap { cursor: pointer; }
+.lq-hub.wide-tap .lq-port { pointer-events: none; }
+.lq-ports { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); grid-auto-rows: 44px; gap: 6px; height: 94px; align-content: center; }
+.lq-ports > p { margin: 0; align-self: center; grid-row: 1 / 3; }
+.lq-port-btn {
+  min-width: 0; padding: 0 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text);
+  font: inherit; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.lq-port-btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.lq-port-btn:disabled { opacity: 0.6; }
+.lq-port-btn.is-right { opacity: 1; border-color: #16a34a; background: color-mix(in srgb, #16a34a 16%, var(--surface)); }
+.lq-port-btn.is-wrong { opacity: 1; border-color: #dc2626; background: color-mix(in srgb, #dc2626 14%, var(--surface)); }
+@media (max-width: 360px) { .lq-port-btn { font-size: 12px; } }
 .lq-plug {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px;
   border-radius: 12px; background: var(--surface-2); font-size: 15.5px; font-weight: 600;
@@ -3190,6 +3206,11 @@ button.guess-last-line .icon { flex: none; }
 .mw-cell.open { background: var(--mw-open); box-shadow: none; cursor: default; }
 .mw-cell.flag { color: #dc2626; }
 .mw-cell.flag.wrong { opacity: 0.45; }
+/* The lost board, kept up until you go on (4.0): wrong flags are crossed out. */
+.fun-dialog:has(.fun-boom) .mw-cell.flag.wrong { opacity: 0.8; background-image: linear-gradient(45deg, transparent 45%, currentColor 45% 55%, transparent 55%); }
+.fun-boom { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 10px 2px 0; font-size: 14px; line-height: 1.4; }
+.fun-boom > span { flex: 1 1 200px; }
+.fun-boom > .btn { flex: none; min-height: 44px; }
 .mw-cell.mine { color: var(--text); }
 .mw-cell.boom { background: #dc2626; color: #fff; box-shadow: none; }
 .mw-cell.n1 { color: #2563eb; } .mw-cell.n2 { color: #15803d; } .mw-cell.n3 { color: #dc2626; } .mw-cell.n4 { color: #1e3a8a; }
@@ -3944,6 +3965,9 @@ p.pf-room .icon { margin-top: 1px; }
 /* The style sheet. */
 .dialog.pf-style { width: min(660px, calc(100vw - 32px)); max-height: min(88vh, 800px); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
 .panel-backdrop.center > .dialog.pf-style > .panel-head { margin: 0; padding: 14px 18px; flex: none; }
+/* (The app-wide `.dialog > *` rule keeps parts from shrinking, so this one says it
+   may: without it Cancel and Save were pushed off the bottom, on every size.) */
+.panel-backdrop.center > .dialog.pf-style > .pf-style-body { flex-shrink: 1; }
 .pf-style-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px 8px; display: flex; flex-direction: column; gap: 16px; }
 .pf-preview { display: flex; align-items: center; gap: 16px; }
 .pf-preview-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -3969,6 +3993,17 @@ p.pf-room .icon { margin-top: 1px; }
 .cg-tile .cg-buy { min-height: 36px; width: calc(100% - 8px); padding: 0 6px; }
 .cg-tile.mine { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .cg-mine { display: inline-flex; align-items: center; min-height: 36px; font-weight: 700; color: var(--accent); }
+/* 4.0's Pets shelf: the pet and its bars over its food, the items two to a row
+   on a phone, and team management's own parts last. */
+.pi-now { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding: 10px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.pi-now-pet { flex: none; width: 78px; height: 74px; display: grid; place-items: end center; overflow: hidden; }
+.pi-now-bars { flex: 1; min-width: 0; max-width: 420px; display: flex; flex-direction: column; gap: 5px; }
+@media (max-width: 560px) and (min-width: 350px) {
+  .pi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pi-grid .mk-card { padding: 12px; }
+}
+.mk-admin { display: flex; flex-direction: column; gap: 22px; margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--border); }
+.mk-admin-title { margin: 0; font-size: 18px; font-weight: 700; }
 .pf-style-foot { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); }
 
 /* The level path. */
@@ -4478,6 +4513,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .report-head .grow { display: flex; flex-direction: column; min-width: 0; }
 .report-reason-line { font-weight: 600; }
 .report-quote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--border); color: var(--muted); overflow-wrap: anywhere; }
+.disputes-dialog .empty-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .report-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0; }
 .report-facts > div { min-width: 0; }
 .report-facts > div:first-child { grid-column: 1 / -1; }
@@ -4487,7 +4523,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .report-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); }
 .report-history li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 14px; min-width: 0; }
 .report-history li:last-child { border-bottom: 0; }
-.report-history .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-history .grow { min-width: 0; overflow-wrap: anywhere; }
 .report-buttons .btn { min-height: 44px; }
 .report-status { flex: none; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .report-status.refunded { background: color-mix(in srgb, #16a34a 16%, transparent); color: #15803d; }
@@ -5016,6 +5052,27 @@ html.kb-open .report-note { min-height: 56px; }
   .ch-side .dice-row { gap: 4px; }
   .ch-side .dice-row .die { --die: 30px; }
 }
+/* A coin flip dare: a bet of 1,000 or more gets its own line on a phone, like a
+   dice one's, and any bet does on the smallest ones. Beside it both names were
+   cut short, and at 320px the card ran 23px off its side. */
+@media (max-width: 520px) {
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .ch-vs { display: contents; }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .cz-vs-badge { grid-area: 1 / 2; margin-top: 10px; }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .ch-side.a { grid-area: 1 / 1; }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .ch-side.b { grid-area: 1 / 3; }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .cz-chip { grid-area: 2 / 1 / auto / -1; justify-self: center; }
+  .ch-table.ch-big:not(.ch-dice, .arcm-split) .ch-vs > :last-child:not(.cz-chip, .cz-vs-badge) { grid-area: 3 / 1 / auto / -1; justify-self: center; }
+}
+@media (max-width: 360px) {
+  .ch-table:not(.ch-dice, .arcm-split) { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .ch-table:not(.ch-dice, .arcm-split) .ch-vs { display: contents; }
+  .ch-table:not(.ch-dice, .arcm-split) .cz-vs-badge { grid-area: 1 / 2; margin-top: 10px; }
+  .ch-table:not(.ch-dice, .arcm-split) .ch-side.a { grid-area: 1 / 1; }
+  .ch-table:not(.ch-dice, .arcm-split) .ch-side.b { grid-area: 1 / 3; }
+  .ch-table:not(.ch-dice, .arcm-split) .cz-chip { grid-area: 2 / 1 / auto / -1; justify-self: center; }
+  .ch-table:not(.ch-dice, .arcm-split) .ch-vs > :last-child:not(.cz-chip, .cz-vs-badge) { grid-area: 3 / 1 / auto / -1; justify-self: center; }
+}
 /* Three buttons in a row: the label, and its number under it. */
 .cz-actions.three > .btn { flex-direction: column; gap: 0; line-height: 1.15; }
 .cz-actions.three > .btn .cz-spin { position: absolute; right: 6px; top: 6px; width: 10px; height: 10px; }
@@ -5129,11 +5186,9 @@ html.kb-open .report-note { min-height: 56px; }
    ========================================================================== */
 .lq-actions {
   position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 56px; margin: -4px 0; padding: 6px 0; background: var(--surface); border-top: 1px solid var(--border);
+  min-height: 56px; margin: -4px 0; padding: 6px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
 }
 .lq-actions .lq-skip-btn { color: var(--muted); font-weight: 500; padding: 10px 0; }
-/* Skip lines up with the answers' text (not the screen edge). */
-.lq-actions:has(.lq-skip-btn) { padding-left: 14px; padding-right: 14px; border-radius: 12px 12px 0 0; }
 .lq-level-word { white-space: nowrap; }
 .lq-actions .lq-level { margin-right: 4px; }
 .lq-verdict { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }

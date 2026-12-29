@@ -213,7 +213,7 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 .arc-icon-btn { color: var(--arc-muted); width: 44px; height: 44px; flex: none; }
 .arc-icon-btn:hover { background: var(--arc-surface-2); color: var(--arc-text); }
 .arc-sheet-body { padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
-.arc-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px 16px; position: sticky; bottom: 0; background: var(--arc-surface); border-top: 1px solid var(--arc-line); }
+.arc-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px 16px; position: sticky; bottom: 0; z-index: 2; background: var(--arc-surface); border-top: 1px solid var(--arc-line); }
 .arc-sheet-foot .btn { min-height: 46px; padding: 0 18px; }
 .arc-field { display: flex; flex-direction: column; gap: 6px; }
 .arc-label { font-size: 13px; font-weight: 700; color: var(--arc-muted); }
@@ -227,7 +227,8 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 .arc-picked { display: flex; gap: 6px; }
 .arc-picked-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 6px; border-radius: 999px; background: var(--arc-surface-2); border: 1px solid var(--arc-c); font-weight: 600; }
 .arc-picked-chip button { border: 0; background: none; color: var(--arc-muted); display: grid; place-items: center; width: 28px; height: 28px; }
-.arc-people-list, .arc-places { display: flex; flex-direction: column; gap: 4px; max-height: 236px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--arc-line); border-radius: 12px; padding: 4px; background: var(--arc-bg); }
+/* The sheet is the one thing that scrolls: the whole list is in it. */
+.arc-people-list, .arc-places { display: flex; flex-direction: column; gap: 4px; min-height: 190px; border: 1px solid var(--arc-line); border-radius: 12px; padding: 4px; background: var(--arc-bg); }
 .arc-person, .arc-place {
   display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 10px;
   background: transparent; color: var(--arc-text); text-align: left; font-weight: 600;
@@ -328,3 +329,20 @@ html.kb-open:has(.app.arcade-mode) { --kb-behind: #120f24; } /* styles.css, "on-
   --text: #f5f3ff; --muted: #bdb6e3; --surface: #1c1736; --surface-2: #261f4a; --line: #3b3372; --border: #3b3372;
   background: #120f24; color: #f5f3ff; border-bottom-color: #3b3372;
 }
+
+/* Tetris, Minesweeper and the yes/no pop-ups over the Arcade (arcadeMode.js
+   inArcade): the .arc tokens make them dark from the first moment. */
+/* (!important: the phone's full-screen pop-up rule in shell.css has a long :not() list, so its weight is out of reach.) */
+.panel-backdrop.center.arc-fun, .panel-backdrop.center.arc-fun > .dialog { background: var(--arc-bg) !important; }
+@media (min-width: 641px) { .panel-backdrop.center.arc-fun { background: rgb(5 3 15 / 72%) !important; } }
+html:root:root .panel-backdrop.center.arc-fun > .dialog > .panel-head { background: var(--arc-surface); }
+.arc-fun { --mw-hidden: #3b2f86; --mw-hidden-hi: #4b3c9e; --mw-open: #160f38; }
+.arc-fun .mw-cell.n1 { color: #8fb4ff; } .arc-fun .mw-cell.n2 { color: #6cf09a; } .arc-fun .mw-cell.n3 { color: #ff8a8a; } .arc-fun .mw-cell.n4 { color: #c4b8ff; }
+.arc-fun .mw-cell.n5 { color: #ffb238; } .arc-fun .mw-cell.n6 { color: #3fe3d2; } .arc-fun .mw-cell.n7 { color: #f5f3ff; } .arc-fun .mw-cell.n8 { color: #bdb6e3; }
+.arc-fun .mw-cell.flag { color: #ff8a8a; }
+.arc-fun .fun-pay, .arc-fun .fun-coins { color: var(--arc-coin); }
+.arc-fun .fun-headline.won { color: var(--arc-good); }
+:is(.arc-fun, .arc-ask) .btn { background: var(--arc-surface-2); border-color: var(--arc-line); color: var(--arc-text); }
+:is(.arc-fun, .arc-ask) .btn.primary, .arc-fun .tet-btn.primary { background: var(--arc-a); border-color: var(--arc-a); color: var(--arc-ink); }
+.arc-ask .btn.danger.solid { background: #ff6b7d; border-color: #ff6b7d; color: var(--arc-ink); }
+html:root .panel-backdrop.center.arc-ask > .dialog { background: var(--arc-surface); border: 1px solid var(--arc-line); }

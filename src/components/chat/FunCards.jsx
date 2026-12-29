@@ -63,7 +63,7 @@ export function RaceCard({ name, g, me, act, Name, now, conv, msgId }) {
   const player = me === g.a || me === g.b;
   const mineDone = !!g.results?.[me];
   const tetris = name === 'tetris';
-  const play = () => openGame({ game: name, mode: 'race', race: { conv, msgId, startAt: g.startAt }, conv });
+  const play = () => openGame({ game: name, mode: 'race', race: { conv, msgId, startAt: g.startAt, bet: g.bet, them: me === g.a ? g.b : g.a }, conv });
   const arcade = useArcade();
   return (
     <div className={`arc-race${arcade ? ' arcm-solo' : ''}`}>

@@ -7,7 +7,9 @@ import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { ModeChip } from './ModePicker.jsx';
-import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, sceneColors, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSay } from './kit.js';
+import { PausePanel } from './ArcadeParts.jsx';
+import { useV4 } from '../../controls.js';
 import { isTouch } from '../../util.js';
 import { holdButton } from '../../gameHold.js';
 
@@ -205,6 +207,9 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
   const st = hud.status;
   const won = st === 'won';
   const failed = FAIL[st];
+  useHoldXp(!won && !failed);
+  const v4 = useV4();
+  const say = useSay();
   const endedInf = infinite && st !== 'go' && st !== 'ready';
   const newBest = won ? !before.current || Math.round(hud.t * 1000) < before.current : endedInf && hud.m > 0 && hud.m > (before.current || 0);
   const carStyle = { width: 280 * k, height: 235 * k, transformOrigin: `${140 * k}px ${175 * k}px` };
@@ -270,17 +275,18 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
           </button>
         </div>
         {paused && (
-          <div className="pg-panel" role="dialog" aria-label="Paused">
-            <b className="pg-panel-title">Paused</b>
-            <div className="pg-panel-btns">
-              <button className="btn primary" onClick={() => pause(false)} autoFocus={!isTouch}>
-                Keep going
-              </button>
-              <button className="btn" onClick={onQuit}>
-                Quit
-              </button>
-            </div>
-          </div>
+          <PausePanel
+            onResume={() => pause(false)}
+            onRestart={
+              v4
+                ? () => {
+                    fresh();
+                    pause(false);
+                  }
+                : undefined
+            }
+            onQuit={onQuit}
+          />
         )}
         {won && (
           <div className="pg-panel" role="dialog" aria-label="Finished">
@@ -299,10 +305,10 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
                 <span className="pg-champ">All {RALLY_COUNT} levels done!</span>
               )}
               <button className="btn" onClick={fresh}>
-                Again
+                {say('Play again', 'Again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                Levels
+                {say('Back', 'Levels')}
               </button>
             </div>
           </div>
@@ -319,10 +325,10 @@ export default function RallyGame({ pet, photo, stage, chubby, mode = 'normal', 
             <span className="muted pg-panel-body">{failed[1](pet.name, car.current, mode)}</span>
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
-                Try again
+                {say('Play again', 'Try again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                {infinite ? 'Back' : 'Levels'}
+                {infinite ? 'Back' : say('Back', 'Levels')}
               </button>
             </div>
           </div>

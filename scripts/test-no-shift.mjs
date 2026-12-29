@@ -369,8 +369,19 @@ async function newPage(vpName, as = '') {
     localStorage.setItem('seen-log-3.0', 'true');
     localStorage.setItem('versions-renumbered', '1');
     localStorage.setItem('v246-merged', '1');
+    localStorage.setItem('look-picker', '{"first":true,"season":"2026"}');
   }, RELEASE);
   await ctx.addInitScript((lag) => localStorage.setItem('demo-lag', String(lag)), LAG);
+  // In 4.0 #arcade is the Arcade page, not a channel in the chat list. With the
+  // Arcade tab off it's a channel again, with the same cards. (Before the app
+  // starts: once it runs, its next save would put its own copy back.)
+  await ctx.addInitScript(() => {
+    const key = 'ftc32313-demo-v14';
+    const s = JSON.parse(localStorage.getItem(key) || 'null');
+    if (!s?.tasks) return;
+    s.controls = { ...s.controls, applyToMe: true, tabsOff: [...new Set([...(s.controls?.tabsOff || []), 'arcade'])] };
+    localStorage.setItem(key, JSON.stringify(s));
+  });
   await ctx.addInitScript(inPage, { engine: ENGINE, busy: BUSY });
   // DEBUG_SCROLL=1: who scrolls the chat (printed with each tap that moved).
   if (process.env.DEBUG_SCROLL)
@@ -445,6 +456,12 @@ async function newPage(vpName, as = '') {
   await p.goto(`${BASE}/?demo${as ? `=${as}` : ''}`);
   await p.waitForSelector('.shell, .bottom-nav', { timeout: 20000 });
   await p.waitForTimeout(800);
+  // The demo saves itself a moment after opening; the next load has the Arcade
+  // tab off (below).
+  await p.waitForFunction(() => /"tasks"/.test(localStorage.getItem('ftc32313-demo-v14') || ''), null, { timeout: 20000 });
+  await p.reload();
+  await p.waitForSelector('.shell, .bottom-nav', { timeout: 20000 });
+  await p.waitForTimeout(800);
   return p;
 }
 async function goChannel(p, name) {
@@ -457,10 +474,24 @@ async function goChannel(p, name) {
     if (await chat.count()) await chat.click({ force: true });
     await p.waitForTimeout(300);
     // (Its label can carry an unread count: "#arcade (3)".)
+    // The channel menu (before 4.0), or the chat list (4.0; Back from a chat first).
     const sel = p.locator('select.channel-select');
-    const value = await sel.locator('option').evaluateAll((os, n) => os.find((o) => o.textContent.trim().split(/\s/)[0] === `#${n}`)?.value, name);
-    await sel.selectOption(value);
-  } else await p.click(`.sidebar .sb-row:has-text("${name}")`);
+    if (await sel.count()) {
+      const value = await sel.locator('option').evaluateAll((os, n) => os.find((o) => o.textContent.trim().split(/\s/)[0] === `#${n}`)?.value, name);
+      await sel.selectOption(value);
+    } else {
+      const row = p.locator('.c4-row-main').filter({ hasText: `#${name}` }).first();
+      await row.click();
+    }
+  } else {
+    const row = p.locator(`.sidebar .sb-row:has-text("${name}")`);
+    if (await row.count()) await row.first().click();
+    else {
+      // 4.0: the sidebar has one Chat row, and the channels are in its list.
+      await p.locator('.sidebar .sb-row', { hasText: 'Chat' }).first().click();
+      await p.locator('.c4-row-main').filter({ hasText: `#${name}` }).first().click();
+    }
+  }
   await p.waitForSelector('.composer textarea');
   await p.waitForTimeout(400);
   await p.evaluate(({ c, me }) => Object.assign(window.__ns, { busyConv: c, me }), { c: name, me: ME[p.who || 'asher'] });

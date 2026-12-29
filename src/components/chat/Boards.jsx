@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BOT, TIMES, sideOf } from '../../../functions/shared/arcade.js';
+import { BOT, TIMES, sideOf, turnLeft } from '../../../functions/shared/arcade.js';
 import { BOARDS, BOARD_ICON, BOARD_LABEL } from '../../../functions/shared/boards.js';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
@@ -61,7 +61,7 @@ function BoardStatus({ g, me, now, game }) {
   if (g.status !== 'playing') return null;
   const player = me === g.a || me === g.b;
   const mine = g.turn === me;
-  const left = g.lastAt + TIMES.boardTurn - now;
+  const left = turnLeft(g.lastAt, TIMES.boardTurn, now);
   const who = mine ? 'Your move' : `${first(g.turn)}’s move`;
   const art = BOARD_ART[game];
   const extra = art.status?.(g, me) || '';

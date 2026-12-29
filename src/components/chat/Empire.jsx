@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { TIMES } from '../../../functions/shared/arcade.js';
+import { TIMES, turnLeft } from '../../../functions/shared/arcade.js';
 import * as E from '../../../functions/shared/empire.js';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
@@ -82,7 +82,7 @@ function Status({ g, me, now }) {
   const st = g.st;
   const cur = st.players[st.turn];
   const mine = cur.name === me;
-  const left = Math.min(TIMES.boardTurn, g.lastAt + TIMES.boardTurn - now);
+  const left = turnLeft(g.lastAt, TIMES.boardTurn, now);
   return (
     <div className={`chess-status${mine ? ' mine' : ''}`} role="status">
       <b>{mine ? (st.phase === 'buy' ? 'Buy it?' : 'Your turn') : `${first(cur.name)}’s turn`}</b>

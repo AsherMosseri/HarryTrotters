@@ -110,6 +110,16 @@ const Tile = ({ n, label, sub }) => (
   </div>
 );
 
+// The month over the day ("Oct" / "26"): side by side, two of them ran together on a phone.
+const WeekOf = ({ day }) => {
+  const [m, d] = shortDay(day).split(' ');
+  return (
+    <>
+      {m} <br />
+      {d}
+    </>
+  );
+};
 // People active each day: one bar a day, weeks marked under it.
 function DailyChart({ u }) {
   const [hover, setHover] = useState(null);
@@ -128,11 +138,12 @@ function DailyChart({ u }) {
         <h4>Active people each day</h4>
         <span className="muted tiny">{h ? `${weekday(h.day)}: ${h.active} ${h.active === 1 ? 'person' : 'people'}` : 'Tap or hover a day'}</span>
       </div>
-      <svg className="usage-chart" viewBox={`0 0 ${W} ${H + 22}`} role="img" aria-label="Active people each day, last 10 weeks" onMouseLeave={() => setHover(null)}>
+      <svg className="usage-chart" viewBox={`0 0 ${W + 34} ${H + 22}`} role="img" aria-label="Active people each day, last 10 weeks" onMouseLeave={() => setHover(null)}>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1="0" x2={W} y1={y(top * f)} y2={y(top * f)} className="usage-grid" />
-            <text x={W} y={f === 1 ? y(top * f) + 12 : y(top * f) - 3} className="usage-axis" textAnchor="end">
+            {/* In its own strip at the right: over the plot it sat on the newest bars. */}
+            <text x={W + 8} y={y(top * f) + (f === 1 ? 14 : f ? 5 : 0)} className="usage-axis">
               {Math.round(top * f)}
             </text>
           </g>
@@ -172,7 +183,7 @@ function WeeklyActive({ u }) {
               <span className="usage-week-bar" style={{ height: `${barPct(w.active, max)}%` }} />
             </span>
             <b className="tiny">{w.active}</b>
-            <span className="muted tiny">{i === u.weeks.length - 1 ? 'Now' : i > 0 && w.mon.slice(5, 7) === u.weeks[i - 1].mon.slice(5, 7) ? String(Number(w.mon.slice(8))) : shortDay(w.mon)}</span>
+            <span className="muted tiny">{i === u.weeks.length - 1 ? 'Now' : i > 0 && w.mon.slice(5, 7) === u.weeks[i - 1].mon.slice(5, 7) ? String(Number(w.mon.slice(8))) : <WeekOf day={w.mon} />}</span>
           </li>
         ))}
       </ol>
@@ -346,7 +357,8 @@ function BarelyUsed({ games, off, setOff }) {
                     {g.plays} {g.plays === 1 ? 'play' : 'plays'} · {agoText(g.last)}
                     {g.total > 0 && ` · ${g.total.toLocaleString('en-US')} all time`}
                   </span>
-                  {isOff ? <span className="usage-off">Off</span> : g.barely ? <span className="usage-quiet">Barely used</span> : null}
+                  {/* The chip only in All games: the Barely used list is nothing but these. */}
+                  {isOff ? <span className="usage-off">Off</span> : g.barely && all ? <span className="usage-quiet">Barely used</span> : null}
                 </span>
                 {setOff && (isOff || g.barely) && (
                   <button className="btn small" disabled={busy === g.id} onClick={() => toggle(g.id, !isOff)}>

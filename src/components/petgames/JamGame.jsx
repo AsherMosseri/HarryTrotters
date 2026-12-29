@@ -8,7 +8,7 @@ import { PAUSE_KEYS, keyLabel, laneOfKey } from '../../petgames/jamSettings.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSay, useVisitPractice } from './kit.js';
 import JamSettings from './JamSettings.jsx';
 
 // Pet Jam (3.4): a four-lane sing-off. The rival sings a phrase, then it's
@@ -37,7 +37,10 @@ const frac = (x) => x - Math.floor(x);
 // own (3.8, a song of your own): { song, chart, buffer, name } in place of
 // songId: the music is your file, played from this device, and every
 // note is yours (the rival just dances along).
-export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, own = null, mode = 'normal', settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
+export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, own = null, mode = 'normal', settings: saved, setSettings: saveSettings, audio: givenAudio, best, onEnd, onQuit }) {
+  // Practice from the "Out of breath" panel is for this visit, not a setting.
+  const { settings, setSettings, startPractice } = useVisitPractice(saved, saveSettings);
+  const say = useSay();
   const inf = mode === 'infinite';
   // Infinite starts at Easy (each part then plays at its own difficulty).
   const diff = inf ? 'easy' : mode;
@@ -58,6 +61,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
   const S = useRef(settings);
   S.current = settings;
   const [phase, setPhaseState] = useState('loading');
+  useHoldXp(phase !== 'done' && phase !== 'failed');
   const phaseRef = useRef('loading');
   const setPhase = useCallback((p) => {
     phaseRef.current = p;
@@ -574,10 +578,10 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
             </span>
             <div className="pj-menu-btns">
               <button className="btn primary" onClick={resume} autoFocus={!isTouch}>
-                <Icon name="play" size={18} /> Resume
+                <Icon name="play" size={18} /> {say('Keep going', 'Resume')}
               </button>
               <button className="btn" onClick={restart}>
-                <Icon name="repeat" size={18} /> Restart
+                <Icon name="repeat" size={18} /> {say('Start over', 'Restart')}
               </button>
               <button className="btn" onClick={() => setPanel(true)}>
                 <Icon name="sliders" size={18} /> Settings
@@ -632,7 +636,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>
-                Songs
+                {say('Back', 'Songs')}
               </button>
             </div>
           </div>
@@ -666,7 +670,7 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>
-                Songs
+                {say('Back', 'Songs')}
               </button>
             </div>
           </div>
@@ -680,20 +684,19 @@ export default function JamGame({ pet, photo, stage, chubby = 0, rival, songId, 
             <span className="muted small">Practice mode can’t run out, and you can slow the song down.</span>
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={restart} autoFocus={!isTouch}>
-                Try again
+                {say('Play again', 'Try again')}
               </button>
               <button
                 className="btn"
                 onClick={() => {
-                  setSettings({ ...settings, practice: true });
-                  S.current = { ...settings, practice: true };
+                  S.current = startPractice();
                   restart();
                 }}
               >
                 Practice
               </button>
               <button className="btn" onClick={onQuit}>
-                Songs
+                {say('Back', 'Songs')}
               </button>
             </div>
           </div>

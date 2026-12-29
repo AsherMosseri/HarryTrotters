@@ -1987,7 +1987,7 @@ function listen(fn) {
 }
 
 // Learn in demo mode (demoLearn.js plays from demo-only sample questions).
-const learn = demoLearn(() => state, commit, listen);
+const learn = demoLearn(() => state, commit, listen, () => ({ rename: demoRenameNow, roles: demoNames().map((name) => ({ name })), managers: [OWNER, ...(state.managers || DEMO_MANAGERS)] }));
 learn.ensureDaily();
 
 // A shiftEdits record (the same shape firebaseStore.js writes).

@@ -7,6 +7,8 @@ import { useMemo, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { Avatar } from '../common.jsx';
 import { PART_TYPES } from '../../electrical.js';
+import { nearestPort, portArea } from '../../hubPorts.js';
+import { useV4 } from '../../controls.js';
 
 // Defined terms in the game manual are in capitals (ROBOT, HIVE TIP...):
 // show them the way the manual does.
@@ -282,6 +284,7 @@ export function HubPuzzle({ q, result, busy, onPick, ok = always }) {
   const hub = PART_TYPES[q.hub] || PART_TYPES.controlHub;
   const device = PART_TYPES[q.device];
   const [sel, setSel] = useState(null);
+  const four = useV4();
   const right = new Set(result?.ports || []);
   const port = hub.ports.find((p) => p.id === sel);
   const label = (p) => {
@@ -289,6 +292,15 @@ export function HubPuzzle({ q, result, busy, onPick, ok = always }) {
     const n = p.id.match(/\d+$/)?.[0];
     return { power: 'XT30 power', motor: `Motor ${n}`, encoder: `Encoder ${n}`, servo: `Servo ${n}`, rs485: 'RS485', i2c: `I²C bus ${n}`, digital: `Digital ${p.label.slice(2)}`, analog: `Analog ${p.label.slice(2)}`, usb: 'USB' }[p.kind];
   };
+  const stateOf = (p) => (result ? (right.has(p.id) ? ' is-right' : result.given === p.id ? ' is-wrong' : '') : sel === p.id ? ' on' : '');
+  // 4.0: the whole picture takes the tap (hubPorts.js).
+  const tapHub = (e) => {
+    if (result || !ok()) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const hit = nearestPort(hub.ports, ((e.clientX - box.left) / box.width) * hub.w, ((e.clientY - box.top) / box.height) * hub.h, hub.w * 0.2);
+    if (hit) setSel(hit.id);
+  };
+  const near = four ? portArea(hub.ports, sel) : [];
   return (
     <div className="lq-wiring">
       <div className="lq-device">
@@ -300,16 +312,20 @@ export function HubPuzzle({ q, result, busy, onPick, ok = always }) {
           <span className="lq-device-q">{q.prompt}</span>
         </span>
       </div>
-      <div className="lq-hub" style={{ aspectRatio: `${hub.w} / ${hub.h}` }}>
+      <div className={`lq-hub${four ? ' wide-tap' : ''}`} style={{ aspectRatio: `${hub.w} / ${hub.h}` }} onClick={four ? tapHub : undefined}>
         <img src={hub.photo} alt={hub.name} draggable="false" />
         {hub.ports.map((p) => {
-          const state = result ? (right.has(p.id) ? ' is-right' : result.given === p.id ? ' is-wrong' : '') : sel === p.id ? ' on' : '';
+          const state = stateOf(p);
           return (
             <button
               key={p.id}
               className={`lq-port${state}`}
               style={{ left: `${(p.x / hub.w) * 100}%`, top: `${(p.y / hub.h) * 100}%` }}
-              onClick={() => !result && ok() && setSel(p.id)}
+              onClick={(e) => {
+                // (4.0: a finger goes to the picture; this is the keyboard.)
+                e.stopPropagation();
+                if (!result && ok()) setSel(p.id);
+              }}
               aria-label={label(p)}
               aria-pressed={sel === p.id}
               disabled={!!result}
@@ -317,6 +333,20 @@ export function HubPuzzle({ q, result, busy, onPick, ok = always }) {
           );
         })}
       </div>
+      {/* Always two rows tall, so nothing under it moves when you tap another part. */}
+      {four && (
+        <div className="lq-ports" role="group" aria-label="Ports here" style={near.length ? { '--cols': near.length < 4 ? near.length : near.length === 6 ? 3 : 4 } : undefined}>
+          {near.length ? (
+            near.map((p) => (
+              <button key={p.id} className={`lq-port-btn${stateOf(p)}`} aria-pressed={sel === p.id} disabled={!!result} onClick={() => ok() && setSel(p.id)}>
+                {label(p)}
+              </button>
+            ))
+          ) : (
+            <p className="muted small">Tap the part of the hub you’d plug it into. Its ports come up here.</p>
+          )}
+        </div>
+      )}
       {/* Stays after you answer (only disabled), so nothing below moves up under your finger. */}
       <div className="lq-plug">
         <span className={port ? '' : 'muted'}>{port ? label(port) : 'Tap a port on the hub.'}</span>

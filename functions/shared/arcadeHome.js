@@ -20,7 +20,7 @@
 //   gameLimitLeft(...)      today's game limit left (AWARD_CAPS.game)
 
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
-import { BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
+import { BATTLESHIP_PRIZE, BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
 import { CASINO, ECONOMY, parseBet, limitWin } from './casino.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
@@ -29,6 +29,7 @@ import { coinsText } from './coinText.js';
 import { looksLikeAmount } from './amount.js';
 import { isCup } from './tournament.js';
 import { isBot as isTrotbot } from './empire.js';
+import { BOT_LEVEL, msBotCoins } from './funGames.js';
 
 export const ARCADE_CONV = 'arcade';
 // The shared card's command name (a server-only card, like the games').
@@ -400,6 +401,80 @@ export const funLaunch = (sheet) =>
       : { game: 'minesweep', mode: 'solo', level: sheet.board || 'beginner' };
 // The sheet starts the game in the Arcade (play), or opens the game screen.
 export const sheetRuns = (sheet) => !((sheet.game === 'tetris' || sheet.game === 'minesweep') && sheet.who !== 'person');
+
+// ---------- what a start sheet remembers ----------
+// Who you last played with and Trotbot's level, so the next game's sheet
+// opens on them (every sheet used to go back to "A teammate"). Kept on the
+// device: { who, person, level } for games between two players, and the same
+// under `solo` for Tetris and Minesweeper, which start alone and have their
+// own levels. Never the bet.
+const memoryOf = (game) => {
+  if (!game?.who.includes('bot') || game.id === 'empire') return game?.who.length === 1 && game.who[0] === 'person' ? 'person' : '';
+  return game.shelf === 'solo' ? 'solo' : 'two';
+};
+export function rememberSheet(last, sheet) {
+  const kind = memoryOf(GAME_BY_ID[sheet?.game]);
+  const was = last && typeof last === 'object' ? last : {};
+  if (!kind) return was;
+  const person = sheet.who === 'person' || kind === 'person' ? sheet.person : '';
+  if (kind === 'person') return person ? { ...was, person } : was;
+  const old = (kind === 'solo' ? was.solo : was) || {};
+  const now = { ...old, who: sheet.who, ...(person && { person }), ...(sheet.who === 'bot' && sheet.level && { level: sheet.level }) };
+  return kind === 'solo' ? { ...was, solo: now } : now;
+}
+// A fresh sheet (from a game's tile) with what's remembered filled in. Only
+// what this game offers, and only people still on the team.
+export function withLast(sheet, last, roster = []) {
+  const game = GAME_BY_ID[sheet?.game];
+  const kind = memoryOf(game);
+  if (!kind || !last || typeof last !== 'object') return sheet;
+  const from = (kind === 'solo' ? last.solo : last) || {};
+  const person = roster.includes(from.person) ? from.person : roster.includes(last.person) ? last.person : '';
+  if (kind === 'person') return person ? { ...sheet, person } : sheet;
+  const who = game.who.includes(from.who) ? from.who : '';
+  if (!who) return sheet;
+  const out = { ...sheet, who };
+  if (who === 'person') out.person = person;
+  if (who === 'bot' && game.levels) out.level = game.levels.some(([v]) => v === from.level) ? from.level : 'medium';
+  return out;
+}
+// Is a teammate still to be picked? Send invite waits for it.
+export function needsPick(sheet) {
+  const game = GAME_BY_ID[sheet?.game];
+  if (!game) return false;
+  if (sheet.who === 'people') return !(sheet.people || []).length;
+  return (sheet.who === 'person' || (game.who.length === 1 && game.who[0] === 'person')) && !sheet.person;
+}
+// Does the button send someone an invite (or just start the game)?
+export const sendsInvite = (sheet) => ['person', 'people'].includes(sheet?.who);
+// Dice and Coin flip ask "Play with" before you start, like the other games:
+// with a teammate they're the challenge (the same flip or roll, winner takes
+// both), which only showed up after you'd played alone. The call and the bet
+// come along both ways.
+const ALONE = ['dice', 'coinflip'];
+export const playWithWho = (sheet) => (ALONE.includes(sheet?.game) ? 'solo' : sheet?.game === 'challenge' && ALONE.includes(sheet.from) ? 'person' : '');
+export function playWith(sheet, who) {
+  const now = playWithWho(sheet);
+  if (!now || now === who) return sheet;
+  if (who === 'person') return { ...sheetFor('challenge'), kind: sheet.game, call: sheet.call || 'heads', bet: sheet.bet, person: sheet.person || '', from: sheet.game };
+  return { ...sheetFor(sheet.from), ...(sheet.from === 'coinflip' && { call: sheet.call }), bet: sheet.bet, person: sheet.person };
+}
+// What a game against Trotbot pays, in words. Tetris and Minesweeper do pay
+// for beating it (funGames.js coinsFor), and Battleship for sinking its fleet
+// (arcade.js BATTLESHIP_PRIZE). The rest are for fun.
+// The day's limit for game coins counts here too.
+const LIMIT = ', unless you’re out of game coins for today';
+export function botPayLine(sheet) {
+  if (sheet.game === 'battleship') return `No bet against Trotbot. Sinking its whole fleet pays ${BATTLESHIP_PRIZE.bot} coins${LIMIT}.`;
+  const fun = sheet.game === 'tetris' || sheet.game === 'minesweep';
+  if (!fun) return 'Games with Trotbot are just for fun: no bet.';
+  const bonus = (BOT_LEVEL[sheet.level] || BOT_LEVEL.medium).coins;
+  const n = sheet.game === 'tetris' ? bonus : msBotCoins(sheet.board || 'beginner', bonus);
+  return n > 0 ? `No bet against Trotbot. Beating it pays ${n} coin${n === 1 ? '' : 's'}${LIMIT}.` : 'No bet against Trotbot, and no coins on this board and level.';
+}
+// Number keys for the bet box, unless it holds a word ("half", "2k") that
+// came with a typed command.
+export const betKeys = (bet) => (/^\d*$/.test(String(bet ?? '').trim()) ? 'numeric' : 'text');
 
 // ---------- the Lounge ----------
 // The cards the Arcade shows in its own lists (a game, a casino or coin

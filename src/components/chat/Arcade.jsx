@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../common.jsx';
-import { BOT, C4_COLS, C4_ROWS, RACES, RPS, TIMES, isLive } from '../../../functions/shared/arcade.js';
+import { BOT, C4_COLS, C4_ROWS, RACES, RPS, TIMES, isLive, turnLeft } from '../../../functions/shared/arcade.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { serverNow } from '../../serverTime.js';
 import { FunShare, RaceCard } from './FunCards.jsx';
@@ -129,7 +129,7 @@ export function Versus({ g, Name, marks }) {
 
 // Waiting for the other person: accept / decline / cancel.
 export function Invite({ g, me, act, game, now, mv: given }) {
-  const left = g.expiresAt - now;
+  const left = Math.min(TIMES.challenge, g.expiresAt - now);
   const mv = given || { pending: null, send: act };
   if (me === g.b && game !== 'rps')
     return (
@@ -233,7 +233,7 @@ function Challenge({ g, me, act, Name, now, mv, m, c }) {
   };
   return (
     <div className="arc-challenge">
-      <div className={`cz-table ch-table${g.kind === 'dice' ? ' ch-dice' : ''}${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
+      <div className={`cz-table ch-table${g.kind === 'dice' ? ' ch-dice' : ''}${g.bet >= 1000 ? ' ch-big' : ''}${clash ? ' clash' : ''}${arcade ? ' arcm-split' : ''}`}>
         {side(g.a, 0)}
         <span className="ch-vs">
           <span className="cz-vs-badge">vs</span>
@@ -311,7 +311,7 @@ function Rps({ g, me, act, Name, now }) {
           ))}
         </div>
       )}
-      {picked && isLive(g.status) && <div className="muted small">You picked. Waiting… (picks close in {clock(closesAt - now)})</div>}
+      {picked && isLive(g.status) && <div className="muted small">You picked. Waiting… (picks close in {clock(Math.min(TIMES.turn, closesAt - now))})</div>}
       {g.status === 'open' && <Invite g={g} me={me} act={act} game="rps" now={now} />}
       <Result g={g} Name={Name} />
     </div>
@@ -332,7 +332,7 @@ export function TurnBar({ g, me, act, now, onOpen }) {
       )}
       <span className="small">
         {g.turn === me ? <b>Your turn</b> : `${g.turn === BOT ? 'Trotbot' : g.turn.split(' ')[0]}’s turn`}
-        {!late && <span className="muted"> · {clock(g.lastAt + TIMES.turn - now)}</span>}
+        {!late && <span className="muted"> · {clock(turnLeft(g.lastAt, TIMES.turn, now))}</span>}
       </span>
       {player && g.turn !== me && late && (
         <button className="btn small" onClick={() => act('claim')}>
@@ -348,11 +348,24 @@ export function TurnBar({ g, me, act, now, onOpen }) {
   );
 }
 
+// X and O: the emoji are the same red, so the Arcade draws its own (pink and
+// aqua, play.css).
+function TttMark({ c }) {
+  const arcade = useArcade();
+  if (!arcade) return c === 'X' ? '❌' : c === 'O' ? '⭕' : '';
+  if (c === '.') return null;
+  return (
+    <svg className={`arcm-ttt ${c === 'X' ? 'x' : 'o'}`} viewBox="0 0 24 24" aria-hidden="true">
+      {c === 'X' ? <path d="M5.5 5.5l13 13M18.5 5.5l-13 13" /> : <circle cx="12" cy="12" r="7.5" />}
+    </svg>
+  );
+}
+
 function TicTacToe({ g, me, act, Name, now, view, onOpen }) {
   const myTurn = g.status === 'playing' && g.turn === me;
   return (
     <div className={`arc-ttt${view ? ' in-view' : ''}`}>
-      <Versus g={g} Name={Name} marks={['❌', '⭕']} />
+      <Versus g={g} Name={Name} marks={[<TttMark key="x" c="X" />, <TttMark key="o" c="O" />]} />
       <div className="ttt-grid">
         {[...g.board].map((c, i) => (
           <button
@@ -362,7 +375,7 @@ function TicTacToe({ g, me, act, Name, now, view, onOpen }) {
             onClick={() => act(String(i))}
             aria-label={c === '.' ? `Square ${i + 1}` : c}
           >
-            {c === 'X' ? '❌' : c === 'O' ? '⭕' : ''}
+            <TttMark c={c} />
           </button>
         ))}
       </div>
@@ -570,7 +583,7 @@ function Trivia({ g, me, act, Name, now }) {
       </div>
       {live && (
         <div className="muted small">
-          First right answer wins {coins(g.prize)} · one guess each · {secs(g.endsAt - now)}s
+          {arcade && mine != null ? `Not that one. The answer shows in ${secs(g.endsAt - now)}s, or when someone gets it.` : <>First right answer wins {coins(g.prize)} · one guess each · {secs(g.endsAt - now)}s</>}
         </div>
       )}
       {!live &&
@@ -778,7 +791,7 @@ function TypeRace({ g, me, act, Name, now }) {
             <textarea
               ref={input}
               className="input race-input"
-              rows={2}
+              rows={arcade ? 3 : 2}
               value={typed}
               autoComplete="off"
               autoCorrect="off"
@@ -800,7 +813,7 @@ function TypeRace({ g, me, act, Name, now }) {
               }}
             />
           ) : (
-            <div className="small">✅ Done! Waiting for the others…</div>
+            <div className="small">{arcade ? `✅ Done! The race stays open for anyone still typing.` : '✅ Done! Waiting for the others…'}</div>
           )}
           <div className="muted small">Ends in {secs(g.endsAt - now)}s</div>
         </>

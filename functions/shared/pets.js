@@ -233,16 +233,18 @@ export function petState(pet, { shifts = [], now = Date.now() } = {}) {
   const needs = [];
   if (food < 30) needs.push('hungry');
   if (fun < 30) needs.push('bored');
-  if (away >= 3) needs.push('misses you');
+  if (away >= 3) needs.push('misses the lab');
   return { ...lv, labXp: lab, earnedXp: earned, stage: stageOf(lv.level), food, fun, away, score, mood, needs, chubby: chubbyOf(food) };
 }
 
-// "Biscuit is hungry and bored", "Biscuit misses you", for the profile.
+// "Biscuit is hungry and bored", "Biscuit misses the lab", for the profile.
+// (It said "misses you", which next to a full bowl read as a mistake: it means
+// three school days with no lab time. Days off and breaks never count.)
 export function moodLine(name, st) {
   if (!st) return '';
   const wants = [st.food < 30 && 'hungry', st.fun < 30 && 'bored'].filter(Boolean);
   const line = wants.length ? `${name} is ${wants.join(' and ')}` : '';
-  if (st.away >= 3) return line ? `${line}, and misses you` : `${name} misses you`;
+  if (st.away >= 3) return line ? `${line}, and misses the lab` : `${name} misses the lab`;
   const plump = st.chubby === 2 ? ' and very chubby' : st.chubby === 1 ? ' and a little chubby' : '';
   return line || (st.mood === 'happy' ? `${name} is happy${plump}` : `${name} is doing OK${plump}`);
 }

@@ -5,7 +5,9 @@ import { ModeChip } from './ModePicker.jsx';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
+import { movingOn, sceneColors, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
+import { PausePanel } from './ArcadeParts.jsx';
+import { useV4 } from '../../controls.js';
 import { isTouch } from '../../util.js';
 
 // Pet Hop (3.2): tap anywhere (or Space / Up) and your pet hops up through
@@ -36,6 +38,8 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
   useNoScroll(wrap);
 
   const save = useSaveOnLeave(game, ended, onEnd);
+  const v4 = useV4();
+  useHoldXp(hud.status !== 'over');
   const fresh = useCallback(() => {
     save(); // starting over keeps what this run had
     before.current = Math.max(before.current, game.current?.score || 0, best || 0);
@@ -176,17 +180,18 @@ export default function HopGame({ pet, photo, stage, chubby, mode = 'normal', be
           </div>
         )}
         {paused && (
-          <div className="pg-panel" role="dialog" aria-label="Paused">
-            <b className="pg-panel-title">Paused</b>
-            <div className="pg-panel-btns">
-              <button className="btn primary" onClick={() => pause(false)} autoFocus={!isTouch}>
-                Keep going
-              </button>
-              <button className="btn" onClick={onQuit}>
-                Quit
-              </button>
-            </div>
-          </div>
+          <PausePanel
+            onResume={() => pause(false)}
+            onRestart={
+              v4
+                ? () => {
+                    fresh();
+                    pause(false);
+                  }
+                : undefined
+            }
+            onQuit={onQuit}
+          />
         )}
         {hud.status === 'over' && (
           <div className="pg-panel" role="dialog" aria-label="Game over">

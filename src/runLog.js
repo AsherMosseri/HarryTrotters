@@ -19,6 +19,7 @@
 //                 qualification matches logged
 
 import { teamDay } from '../functions/shared/coins.js';
+import { emptyRun, runTotal } from '../functions/shared/runs.js';
 
 // A league meet has 5 qualification matches per team.
 export const QUALS_PER_EVENT = 5;
@@ -60,17 +61,8 @@ export function byRunOrder(a, b) {
   return ms(a.createdAt) - ms(b.createdAt) || String(a.id || '').localeCompare(String(b.id || ''));
 }
 
-export const runTotal = (r) => num(r?.auto) + num(r?.teleop) + num(r?.endgame);
-// No points entered: Auto, TeleOp and Endgame all blank or 0. Blanks and typed
-// 0s are both saved as 0, so the Match log and the pit screen say which
-// (scored); a run from before that has no scored and stays blank, unless the
-// score is an official one. Someone clearing an official score is still
-// clearing it: a save merges, so source stays, and scored is what they did.
-export function emptyRun(r) {
-  if (runTotal(r) > 0) return false;
-  if (typeof r?.scored === 'boolean') return !r.scored;
-  return r?.source !== 'official';
-}
+// What counts as a run with no points (shared with the weekly recap).
+export { emptyRun, runTotal };
 const BOXES = ['auto', 'teleop', 'endgame'];
 export function runPoints(form) {
   const text = BOXES.map((k) => String(form?.[k] ?? '').trim());

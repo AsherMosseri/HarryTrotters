@@ -5,6 +5,9 @@ import { REQUESTS_TO } from '../config.js';
 import { useEscape } from '../util.js';
 import { useQuietUpdates } from './UpdateGate.jsx';
 import { useSwitchUser } from './SwitchingUser.jsx';
+import { shutdownForm } from '../adminPages.js';
+import { Icon } from './shell/icons.jsx';
+import { WhenSure } from './Waiting.jsx';
 
 // Asher can shut the app down for everyone else (settings/shutdown). They see
 // a full screen with his message and a plain-text chat with him
@@ -182,14 +185,27 @@ export function ShutdownScreen({ shutdown, store, actor }) {
 
 // Asher's page: shut the app down (or back on), change the message, and chat
 // with each person who wrote (switch between them at the top right).
-export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDelete, onReply, onClose }) {
-  useEscape(onClose);
+export function ShutdownPage({ shutdown, replies, me, start: startAt, roster = [], onSave, onDelete, onReply, onClose }) {
   const on = !!shutdown?.on;
-  const [message, setMessage] = useState(shutdown?.message || 'Massive bug. The app is shut down while I fix it.');
-  const [question, setQuestion] = useState(shutdown?.question ?? 'How long do you want this to be shut down?');
+  // The form (src/adminPages.js shutdownForm): clean unless it's shut down now.
+  const [start] = useState(() => shutdownForm(shutdown));
+  const [message, setMessage] = useState(start.message);
+  const [question, setQuestion] = useState(start.question);
   // Who it's for: everyone but you, or only the people you pick.
-  const [targets, setTargets] = useState(shutdown?.people || []);
-  const [pickPeople, setPickPeople] = useState(!!shutdown?.people?.length);
+  const [targets, setTargets] = useState(start.people);
+  const [pickPeople, setPickPeople] = useState(start.pick);
+  const fill = (f) => (setMessage(f.message), setQuestion(f.question), setTargets(f.people), setPickPeople(f.pick));
+  // Opened (from a notification) before the shutdown itself was read: the real
+  // words and people go in when it arrives, or turning the app back on would
+  // save the standard ones over them.
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (on && !wasOn.current) fill(shutdownForm(shutdown));
+    wasOn.current = on;
+  }, [on]);
+  // The chats have their own page: '' the shutdown itself, 'list', or a person.
+  // (A notification about a message opens on them.)
+  const [chat, setChat] = useState(startAt === 'messages' ? 'list' : '');
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -198,8 +214,10 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
   const chats = {};
   for (const r of [...replies].sort((a, b) => a.at - b.at)) (chats[personOf(r)] ||= []).push(r);
   const people = Object.keys(chats).sort((a, b) => chats[b].at(-1).at - chats[a].at(-1).at);
-  const [picked, setPicked] = useState(null);
-  const person = people.includes(picked) ? picked : people[0];
+  const person = people.includes(chat) ? chat : '';
+  const back = () => setChat(person && people.length > 1 ? 'list' : '');
+  useEscape(chat ? back : onClose);
+  const unread = people.reduce((t, p) => t + unreadIn(chats[p], me), 0);
   const wrote = new Set(replies.filter((r) => r.round === shutdown?.at && r.name !== me).map(personOf)).size;
   const forList = pickPeople ? targets : [];
   const changed =
@@ -216,6 +234,8 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
       await onSave(data);
       setAsking(false);
       setEditing(false);
+      // Back on: the next one starts clean.
+      if (!data.on) fill(shutdownForm(null));
     } catch (e) {
       setError(e.message || 'Couldn’t save that.');
     } finally {
@@ -225,6 +245,57 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
   const fields = { message: message.trim(), question: question.trim(), people: forList };
   const ready = !!fields.message && (!pickPeople || targets.length > 0);
   const showFields = !on || editing;
+  if (chat)
+    return (
+      <Overlay>
+        <div className="panel-backdrop center" onClick={onClose}>
+          <div className="dialog shutdown-dialog sd-messages" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={person || 'Messages'}>
+            <div className="panel-head">
+              <button className="icon-btn" onClick={back} aria-label={person && people.length > 1 ? 'Back to messages' : 'Back to Shutdown'}>
+                <Icon name="left" />
+              </button>
+              {person && <Avatar name={person} size={28} />}
+              <h2>{person || 'Messages'}</h2>
+              <span className="spacer" />
+              <button className="icon-btn" onClick={onClose} aria-label="Close">
+                <CloseIcon />
+              </button>
+            </div>
+            {person ? (
+              <div className="shutdown-chat sd-owner">
+                <Thread key={person} messages={chats[person]} me={me} onDelete={onDelete} />
+                <ChatBox key={`box-${person}`} placeholder={`Reply to ${firstName(person)}…`} onSend={(t) => onReply(person, t)} />
+              </div>
+            ) : !people.length ? (
+              <p className="muted small"><WhenSure of="?ShutdownReplies">No one has written yet.</WhenSure></p>
+            ) : (
+              <ul className="sd-people-list">
+                {people.map((p) => {
+                  const n = unreadIn(chats[p], me);
+                  const last = chats[p].at(-1);
+                  return (
+                    <li key={p}>
+                      <button className="sd-row" onClick={() => setChat(p)}>
+                        <Avatar name={p} size={36} />
+                        <span className="sd-row-text">
+                          <b>{p}</b>
+                          <span className="muted small">
+                            {last.name === me ? 'You: ' : ''}
+                            {last.text}
+                          </span>
+                        </span>
+                        {n > 0 && <span className="sd-new">{n} new</span>}
+                        <Icon name="chevron" size={16} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+      </Overlay>
+    );
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -232,19 +303,6 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
           <div className="panel-head">
             <h2>Shutdown</h2>
             <span className="spacer" />
-            {people.length > 0 && (
-              <select className="input sd-picker" value={person} onChange={(e) => setPicked(e.target.value)} aria-label="Switch chat">
-                {people.map((p) => {
-                  const n = unreadIn(chats[p], me);
-                  return (
-                    <option key={p} value={p}>
-                      {p}
-                      {n ? ` (${n} new)` : ''}
-                    </option>
-                  );
-                })}
-              </select>
-            )}
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
@@ -341,12 +399,12 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
                   >
                     Update
                   </button>
-                  <button className="btn" onClick={() => setEditing(false)}>
+                  <button className="btn" onClick={() => (fill(shutdownForm(shutdown)), setEditing(false))}>
                     Cancel
                   </button>
                 </div>
               ) : (
-                <button className="link-btn small" onClick={() => setEditing(true)}>
+                <button className="link-btn small" onClick={() => (fill(shutdownForm(shutdown)), setEditing(true))}>
                   Edit message or who
                 </button>
               )}
@@ -370,16 +428,18 @@ export function ShutdownPage({ shutdown, replies, me, roster = [], onSave, onDel
               Shut down app
             </button>
           )}
-          {person ? (
-            <div className="shutdown-chat sd-owner">
-              <h3>
-                <Avatar name={person} size={24} /> {person}
-              </h3>
-              <Thread key={person} messages={chats[person]} me={me} onDelete={onDelete} />
-              <ChatBox key={`box-${person}`} placeholder={`Reply to ${firstName(person)}…`} onSend={(t) => onReply(person, t)} />
-            </div>
+          {people.length > 0 ? (
+            <button className="sd-row sd-open" onClick={() => setChat(people.length === 1 ? people[0] : 'list')}>
+              <Icon name="chat" size={20} />
+              <span className="sd-row-text">
+                <b>Messages</b>
+                <span className="muted small">{people.length === 1 ? people[0] : `${people.length} people`}</span>
+              </span>
+              {unread > 0 && <span className="sd-new">{unread} new</span>}
+              <Icon name="chevron" size={16} />
+            </button>
           ) : (
-            on && <p className="muted small">No one has written yet.</p>
+            on && <p className="muted small"><WhenSure of="?ShutdownReplies">No one has written yet.</WhenSure></p>
           )}
         </div>
       </div>

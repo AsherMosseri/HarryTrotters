@@ -175,6 +175,7 @@ export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
           </button>
         )}
       </div>
+      {!open && !start && <p className="muted small">No day picked: it starts at the season’s first lab shift. Preview fills it in.</p>}
       {said && (
         <p className="wr-admin-said" role="status">
           {said}
