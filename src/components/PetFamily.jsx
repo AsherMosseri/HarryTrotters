@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useSure } from '../data/heard.js';
 import { Quiet } from './Waiting.jsx';
 import {
@@ -72,85 +72,91 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
   const [adopting, setAdopting] = useState(false);
   const petsSure = useSure('?Pets'); // before that, no pets only means they haven't come yet
 
-  return (
-    <>
-      {incoming.length > 0 && (
-        <section className="mk-sec">
-          <div className="sec-head">
-            <h2>Offers for you</h2>
-          </div>
-          <ul className="mk-list pf-offers">
-            {incoming.map((g) => (
-              <Offer key={g.id} gift={g} mine={false} onToast={onToast} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <ParkSection actor={actor} balance={balance} />
-
-      {list.length > 0 && <PetGamesSection actor={actor} petName={list[0].pet.name} onOpen={setGames} />}
-      <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
-
-      {!list.length && !petsSure ? (
-        <section className="mk-sec">
-          <Quiet lines={3} />
-        </section>
-      ) : !list.length ? (
-        <section className="mk-sec" id="pet-adopt">
-          <div className="sec-head">
-            <h2>Adopt a pet</h2>
-          </div>
-          <AdoptPet />
-        </section>
-      ) : null}
-      {!list.length && petsSure && <RealPetSection onToast={onToast} />}
-      {list.length > 0 && <WinterGearSection pet={list[0]} onToast={onToast} />}
-      {list.length > 0 && <CatGearSection list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
-      {!list.length ? null : (
-        <section className="mk-sec">
-          <div className="sec-head">
-            <h2>Your pets</h2>
-            <span className="muted tiny">
-              <span className="mono">{list.length}</span> {list.length === 1 ? 'pet' : 'pets'}
-            </span>
-          </div>
-          <div className="pf-pets">
-            {list.map((e, i) => (
-              <OwnedPet
-                key={e.pet.adoptedAt}
-                entry={e}
-                lead={i === 0}
-                levels={levels}
-                roster={roster}
-                actor={actor}
-                offered={outgoing.find((g) => g.pet?.adoptedAt === e.pet.adoptedAt)}
-                onToast={onToast}
-                onPlay={() => setGames({ born: e.pet.adoptedAt })}
-              />
-            ))}
-          </div>
-          <MorePets levels={levels} room={room} adopting={adopting} setAdopting={setAdopting} />
-          {!adopting && <RequestPetLink />}
-          <DeathOffRow onToast={onToast} />
-        </section>
-      )}
-
-      <InMemory />
-
-      {outgoing.length > 0 && (
-        <section className="mk-sec">
-          <div className="sec-head">
-            <h2>Waiting for an answer</h2>
-          </div>
-          <ul className="mk-list pf-offers">
-            {outgoing.map((g) => (
-              <Offer key={g.id} gift={g} mine onToast={onToast} />
-            ))}
-          </ul>
-        </section>
-      )}
-
+  // The parts of the page, in order. 4.0 puts what you came for first: food,
+  // then your pets, then the city, games and gear, and team management's own
+  // parts last under one heading. 3.12 keeps the order it has.
+  const four = useV4();
+  const parts = {
+    offers: incoming.length > 0 && (
+      <section className="mk-sec">
+        <div className="sec-head">
+          <h2>Offers for you</h2>
+        </div>
+        <ul className="mk-list pf-offers">
+          {incoming.map((g) => (
+            <Offer key={g.id} gift={g} mine={false} onToast={onToast} />
+          ))}
+        </ul>
+      </section>
+    ),
+    park: <ParkSection actor={actor} balance={balance} />,
+    games: (
+      <>
+        {list.length > 0 && <PetGamesSection actor={actor} petName={list[0].pet.name} onOpen={setGames} />}
+        <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
+      </>
+    ),
+    adopt: (
+      <>
+        {!list.length && !petsSure ? (
+          <section className="mk-sec">
+            <Quiet lines={3} />
+          </section>
+        ) : !list.length ? (
+          <section className="mk-sec" id="pet-adopt">
+            <div className="sec-head">
+              <h2>Adopt a pet</h2>
+            </div>
+            <AdoptPet />
+          </section>
+        ) : null}
+        {!list.length && petsSure && <RealPetSection onToast={onToast} />}
+      </>
+    ),
+    winter: list.length > 0 && <WinterGearSection pet={list[0]} onToast={onToast} />,
+    cat: list.length > 0 && <CatGearSection list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />,
+    pets: !list.length ? null : (
+      <section className="mk-sec">
+        <div className="sec-head">
+          <h2>Your pets</h2>
+          <span className="muted tiny">
+            <span className="mono">{list.length}</span> {list.length === 1 ? 'pet' : 'pets'}
+          </span>
+        </div>
+        <div className="pf-pets">
+          {list.map((e, i) => (
+            <OwnedPet
+              key={e.pet.adoptedAt}
+              entry={e}
+              lead={i === 0}
+              levels={levels}
+              roster={roster}
+              actor={actor}
+              offered={outgoing.find((g) => g.pet?.adoptedAt === e.pet.adoptedAt)}
+              onToast={onToast}
+              onPlay={() => setGames({ born: e.pet.adoptedAt })}
+            />
+          ))}
+        </div>
+        <MorePets levels={levels} room={room} adopting={adopting} setAdopting={setAdopting} />
+        {!adopting && <RequestPetLink />}
+        <DeathOffRow onToast={onToast} />
+      </section>
+    ),
+    memory: <InMemory />,
+    outgoing: outgoing.length > 0 && (
+      <section className="mk-sec">
+        <div className="sec-head">
+          <h2>Waiting for an answer</h2>
+        </div>
+        <ul className="mk-list pf-offers">
+          {outgoing.map((g) => (
+            <Offer key={g.id} gift={g} mine onToast={onToast} />
+          ))}
+        </ul>
+      </section>
+    ),
+    path: (
       <section className="mk-sec">
         <div className="sec-head">
           <h2>Level path</h2>
@@ -161,18 +167,36 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
         </div>
         {pathOpen ? <LevelPath level={level} /> : <p className="muted small">What each level brings: titles, gear, chat rings and the baby. It’s all for show; none of it costs or earns coins.</p>}
       </section>
-
-      {actor.admin && <EventsAdmin onToast={onToast} />}
-      {actor.admin && <PetPhotoReview onToast={onToast} />}
-      <PetDeathReview onToast={onToast} />
-
-      {list.length > 0 && (
-        <section className="mk-sec" id="pet-items">
-          <div className="sec-head">
-            <h2>Pet items</h2>
-          </div>
-          <p className="muted small">Food and fun only. Your pets grow with your lab time, never with coins.</p>
-          <PetItems list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />
+    ),
+    admin: (
+      <>
+        {actor.admin && <EventsAdmin onToast={onToast} />}
+        {actor.admin && <PetPhotoReview onToast={onToast} />}
+        <PetDeathReview onToast={onToast} />
+      </>
+    ),
+    items: list.length > 0 && (
+      <section className="mk-sec" id="pet-items">
+        <div className="sec-head">
+          <h2>{four ? 'Feed and play' : 'Pet items'}</h2>
+        </div>
+        <p className="muted small">Food and fun only. Your pets grow with your lab time, never with coins.</p>
+        <PetItems list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} bars={four} />
+      </section>
+    ),
+  };
+  const order = four
+    ? ['offers', 'adopt', 'items', 'pets', 'outgoing', 'park', 'games', 'winter', 'cat', 'memory', 'path']
+    : ['offers', 'park', 'games', 'adopt', 'winter', 'cat', 'pets', 'memory', 'outgoing', 'path', 'admin', 'items'];
+  return (
+    <>
+      {order.map((id) => (
+        <Fragment key={id}>{parts[id]}</Fragment>
+      ))}
+      {four && (actor.admin || market.death?.owner) && (
+        <section className="mk-admin" aria-label="Team management">
+          <h2 className="mk-admin-title">For team management</h2>
+          {parts.admin}
         </section>
       )}
     </>

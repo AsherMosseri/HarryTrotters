@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { WhenHeard, WhenSure } from './Waiting.jsx';
+import { useSure } from '../data/heard.js';
+import { shelvesFor } from '../marketShelves.js';
+import { personId } from '../data/diff.js';
 import {
   CHAT_EXTRAS,
   PERK_IDEAS,
@@ -62,8 +65,21 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
   const [savedShelf, setShelf] = useLocalStorage('market-shelf', 'pets');
   // The candy shop came with 4.0 (controls.js useV4): no Candy tab without it.
   const four = useV4();
-  const shelves = SHELVES.filter(([id]) => id !== 'candy' || four);
-  const shelf = shelves.some(([id]) => id === savedShelf) ? savedShelf : 'pets';
+  // And with 4.0, no Candy or Perks tab for a teammate while it's empty
+  // (marketShelves.js). The tabs shown are kept for the next visit's first moment.
+  const sure = useSure(['?Perks', '?Purchases']);
+  const [lastTabs, setLastTabs] = useLocalStorage(`market-tabs:${personId(actor.name)}`, null);
+  const openShelf = useRef('');
+  const ids = shelvesFor({ four, manager: !!actor.admin, sure, me: actor.name, perks: market?.perks, purchases: market?.purchases, open: openShelf.current, last: lastTabs });
+  const shelves = SHELVES.filter(([id]) => ids.includes(id));
+  const shelf = ids.includes(savedShelf) ? savedShelf : 'pets';
+  useEffect(() => {
+    openShelf.current = shelf;
+  }, [shelf]);
+  const idsKey = ids.join();
+  useEffect(() => {
+    if (four && sure && !actor.admin && String(lastTabs) !== idsKey) setLastTabs(idsKey.split(','));
+  }, [four, sure, actor.admin, idsKey, lastTabs, setLastTabs]);
   // The What's new tour opens a shelf (and puts yours back after).
   useEffect(() => {
     const onShelf = (e) => typeof e.detail === 'string' && setShelf(e.detail);
@@ -92,12 +108,15 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
           <PageTitle className="mk-title">Market</PageTitle>
           <p className="muted small">Spend your Jackson coins. Nothing here buys anything that’s free in the app.</p>
         </div>
-        <button className="mk-balance" onClick={onOpenCoins} title="Your coins">
-          <span className="muted tiny">You have</span>
-          <WhenHeard of={['?Shifts', '?Coins', '?MyCoins', '?Bank']} wait="–">
-            <Coins n={balance} size={20} />
-          </WhenHeard>
-        </button>
+        {/* 4.0 has the coin pill at the top of this page: once is enough. */}
+        {!(four && market.coinsOn) && (
+          <button className="mk-balance" onClick={onOpenCoins} title="Your coins">
+            <span className="muted tiny">You have</span>
+            <WhenHeard of={['?Shifts', '?Coins', '?MyCoins', '?Bank']} wait="–">
+              <Coins n={balance} size={20} />
+            </WhenHeard>
+          </button>
+        )}
       </header>
       {!market.coinsOn && <p className="mk-off">Jackson coins are off right now, so the market is closed.</p>}
       {market.coinsOn && offline && <p className="mk-off">Buying needs a connection. It works again once you’re back online.</p>}

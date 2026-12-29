@@ -7,6 +7,7 @@ import { fatScale, fills } from '../petFat.js';
 import { useMarket } from '../market.js';
 import { Coins } from './Coins.jsx';
 import { coinStyled } from '../coinFormat.js';
+import { Meter } from './Pet.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { PhotoPet, photoPetOf } from './PetPhoto.jsx';
 import ServerButton from './ServerButton.jsx';
@@ -51,7 +52,7 @@ export function drawOwnPet(market, entry, lead) {
 
 // list: your pets ({ pet, st }, lead first). buy(item, extra, done) and busy
 // come from the market page (or the food shop's own copy of it).
-export function PetItems({ list, balance, buy, busy, onToast, preview = false }) {
+export function PetItems({ list, balance, buy, busy, onToast, preview = false, bars = false }) {
   const market = useMarket();
   const four = useV4();
   const [careFor, setCareFor] = useState(null);
@@ -120,6 +121,21 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
           ))}
         </div>
       )}
+      {/* 4.0, on the Pets shelf: the pet and its bars right over its food, so you see what a snack did. */}
+      {bars && (
+        <div className="pi-now">
+          <span className="pi-now-pet">
+            <FatBox level={level} size={64} max={1.15}>
+              {draw(64)}
+            </FatBox>
+          </span>
+          <div className="pi-now-bars">
+            <b>{pet.name}</b>
+            <Meter label="Food" value={st.food} />
+            <Meter label="Fun" value={st.fun} />
+          </div>
+        </div>
+      )}
       {preview && (
         <div className="fs-preview">
           <span className="fs-preview-pet">
@@ -137,7 +153,7 @@ export function PetItems({ list, balance, buy, busy, onToast, preview = false })
       )}
       {preview && extraBox}
       {preview && fatNote}
-      <ul className="mk-grid">
+      <ul className={`mk-grid${bars ? ' pi-grid' : ''}`}>
         {PET_ITEMS.map((it, i) => {
           // 3.13: always buyable. Food for a full pet goes past 100 (shared/pets.js
           // careAfter) and makes it rounder on this device too, like an extra helping.
