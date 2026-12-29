@@ -3,7 +3,7 @@ import { Avatar } from '../common.jsx';
 import { BOT, C4_COLS, C4_ROWS, RACES, RPS, TIMES, isLive } from '../../../functions/shared/arcade.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { serverNow } from '../../serverTime.js';
-import { useCantWait } from '../../cover.js';
+import { ONE_ROUND, useCantWait } from '../../cover.js';
 import { FunShare, RaceCard } from './FunCards.jsx';
 import { BattleshipCard, BattleshipView } from './Battleship.jsx';
 import { useHeld } from './useReveals.js';
@@ -417,7 +417,7 @@ function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
   const arcade = useArcade();
   const on = g.status === 'playing';
-  useCantWait(on && player);
+  useCantWait(on && player, ONE_ROUND);
   // Against Trotbot the card says when DRAW is (g.timed): this phone shows it
   // on its own clock and times your tap from the moment it's on the screen,
   // so a slow connection can neither hide DRAW nor cost you the shot.

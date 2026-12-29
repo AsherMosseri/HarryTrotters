@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { FIRST_MINUTE, SHOW_FOR, filmDue, filmOf, filmWaits, nextAt, stopped } from '../src/film/rules.js';
 import { backStep } from '../src/film/backStep.js';
-import { LONGEST_WAIT, appCovered, cantWait, coverApp, holdCover } from '../src/cover.js';
+import { LONGEST_WAIT, ONE_ROUND, appCovered, cantWait, coverApp, holdCover } from '../src/cover.js';
 import * as S from '../src/seen.js';
 import { makeControls } from '../src/controls.js';
 import { checks } from './assert.mjs';
@@ -144,6 +144,9 @@ const browser = () => {
   eq([cantWait(NOW + 1), cantWait(NOW + LONGEST_WAIT)], [true, false], 'a game that can’t be paused is waited for, but not for good');
   go();
   eq(cantWait(NOW + 1), false, '…until it’s over');
+  const round = holdCover(NOW, ONE_ROUND);
+  eq([cantWait(NOW + 1), cantWait(NOW + ONE_ROUND)], [true, false], 'a round in a chat: a minute at most');
+  round();
 }
 
 // ---- nobody without 4.0 ----

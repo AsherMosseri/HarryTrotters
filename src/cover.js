@@ -52,16 +52,19 @@ export const appCovered = covered.get;
 export const setUpdateWaiting = update.set;
 export const useUpdateWaiting = update.use;
 
-// A game that can't pause. Never waited for longer than this: one left
-// half-finished in a chat can't hold it back for good.
+// A game that can't pause. Never waited for longer than this: one left open,
+// or a card left half-finished in a chat (those say a shorter time: a round is
+// over in seconds), can't hold it back for good.
 export const LONGEST_WAIT = 5 * 60 * 1000;
+export const ONE_ROUND = 60 * 1000;
 const games = new Map();
-export function holdCover(now = Date.now()) {
+export function holdCover(now = Date.now(), longest = LONGEST_WAIT) {
   const id = {};
-  games.set(id, now);
+  games.set(id, now + longest);
   return () => games.delete(id);
 }
-export const cantWait = (now = Date.now()) => [...games.values()].some((since) => now - since < LONGEST_WAIT);
-export function useCantWait(on) {
-  useEffect(() => (on ? holdCover() : undefined), [on]);
+export const cantWait = (now = Date.now()) => [...games.values()].some((until) => now < until);
+export function useCantWait(on, longest) {
+  const yes = !!on;
+  useEffect(() => (yes ? holdCover(Date.now(), longest) : undefined), [yes, longest]);
 }

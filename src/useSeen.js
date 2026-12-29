@@ -8,9 +8,10 @@ import { HEARD_NOTHING, accountKind, deviceSeen, heard, mergeSeen, seenPatch, us
 // still missing it and saves it then.
 // The very first save and a look someone picked don't wait as long: a phone
 // closed for good after a few seconds would lose them (moving to the new web
-// address depends on that first save). Neither does the launch film (src/film):
-// the person's other devices shouldn't play it again. Each change starts the wait again, so
-// dragging a slider is still one write; whatever else is waiting goes along.
+// address depends on that first save). Nor does the launch film (src/film): the
+// person's other devices shouldn't play it again. Each change starts the wait
+// again, so dragging a slider is still one write; whatever else is waiting
+// goes along.
 const SAVE_AFTER = 8000;
 const SAVE_SOON = 1500;
 
