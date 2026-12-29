@@ -10,6 +10,7 @@ import { Switch } from './Ads.jsx';
 import { Icon } from './shell/icons.jsx';
 import { onLoanForm, peekLoanForm, takeLoanForm } from '../loanCommand.js';
 import { coinStyled, withExact } from '../coinFormat.js';
+import { interestWords } from '../coinStats.js';
 import { amountTip, readAmount } from '../../functions/shared/amount.js';
 import ServerButton from './ServerButton.jsx';
 
@@ -91,7 +92,7 @@ export function loanLines(loans, open) {
     out.push({
       tone: 'warn',
       text: loans.bankWaiting === 1 ? 'A bank loan request is waiting' : `${loans.bankWaiting} bank loan requests are waiting`,
-      go: () => open(),
+      go: () => open(null, true),
     });
   for (const l of loans.myTurn.filter((x) => !(x.bank && loans.owner)).slice(0, 2)) {
     const asLender = loans.roleOf(l) === 'lender';
@@ -129,7 +130,9 @@ export function useLoanPrefill() {
   return prefill;
 }
 
-export function LoansPanel({ loans, actor, roster, focus, onToast }) {
+// part: 'mine' or 'bank' shows only that half (4.0: the bank's requests are the
+// owner's own page, not on top of their own loans); '' is both on one page.
+export function LoansPanel({ loans, actor, roster, focus, onToast, part = '' }) {
   const { cfg, owner, borrowing, lending, lock, now } = loans;
   const [ask, setAsk] = useState(null); // 'bank' | 'person' | null
   // Filled in by /loan until the form closes; the person still taps Send request.
@@ -171,7 +174,7 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
         : bankLoans.filter((l) => !open(l));
   return (
     <div className="loans">
-      {lock && (
+      {lock && part !== 'bank' && (
         <div className="loan-lock" role="status">
           <Icon name="lock" size={20} />
           <div className="grow">
@@ -181,11 +184,13 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
         </div>
       )}
 
-      {owner && (
+      {owner && part !== 'mine' && (
         <section className="loan-sec">
-          <h3 className="loan-head">
-            <Icon name="bank" size={16} /> Bank loans
-          </h3>
+          {!part && (
+            <h3 className="loan-head">
+              <Icon name="bank" size={16} /> Bank loans
+            </h3>
+          )}
           <div className="segmented loan-tabs" role="tablist" aria-label="Bank loans">
             {[
               ['waiting', `Waiting (${bankLoans.filter(bankWaits).length})`],
@@ -219,6 +224,7 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
         </section>
       )}
 
+      {part !== 'bank' && <>
       <section className="loan-sec">
         <h3 className="loan-head">Borrow</h3>
         {!cfg.on && !owner ? (
@@ -268,6 +274,7 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
           {showPast && past.map(card)}
         </section>
       )}
+      </>}
     </div>
   );
 }
@@ -277,7 +284,8 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
 function TermsFields({ value, onChange, bank, cfg, idPrefix, borrower }) {
   const set = (patch) => onChange({ ...value, ...patch });
   const std = L.standardOf(bank, cfg);
-  const max = useControls().rulesFor(borrower).max;
+  const { rulesFor, v4: four } = useControls();
+  const max = rulesFor(borrower).max;
   const terms = bank ? cfg.terms : L.TERMS;
   return (
     <div className="loan-fields">
@@ -301,9 +309,10 @@ function TermsFields({ value, onChange, bank, cfg, idPrefix, borrower }) {
       <div className="loan-interest">
         <div className="segmented" role="radiogroup" aria-label="Interest">
           {[
-            ['standard', 'Standard'],
-            ['flat', 'Once'],
-            ['weekly', 'Per week'],
+            // 4.0: the usual one by what it costs ("Standard" and "Once" read the same).
+            ['standard', four ? interestWords(std.rate, std.style) : 'Standard'],
+            ['flat', four ? 'Other, one time' : 'Once'],
+            ['weekly', four ? 'Other, a week' : 'Per week'],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -317,7 +326,7 @@ function TermsFields({ value, onChange, bank, cfg, idPrefix, borrower }) {
           ))}
         </div>
         {value.style === 'standard' ? (
-          <span className="muted small">
+          four ? null : <span className="muted small">
             {std.rate}% {std.style === 'weekly' ? 'a week' : 'once'}
           </span>
         ) : (
@@ -332,7 +341,7 @@ function TermsFields({ value, onChange, bank, cfg, idPrefix, borrower }) {
               onChange={(e) => set({ rate: e.target.value })}
               aria-label="Interest percent"
             />
-            <span className="muted small">% {value.style === 'weekly' ? 'a week' : 'once'}</span>
+            <span className="muted small">% {value.style === 'weekly' ? 'a week' : four ? 'one time' : 'once'}</span>
           </span>
         )}
       </div>

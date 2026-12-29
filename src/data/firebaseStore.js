@@ -425,6 +425,16 @@ const saveToken = (t) => {
     /* private mode: the token is still saved in the database */
   }
 };
+// This device's notification subscription, ended without asking the server
+// (signing out with no Wi-Fi): what's still sent to it goes nowhere.
+async function endPushHere() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  } catch {
+    /* no subscription here */
+  }
+}
 
 const millis = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : (v ?? null));
 
@@ -585,14 +595,22 @@ export const firebaseStore = {
   },
 
   // Forget this device; it gets a fresh anonymous account and must re-enter the code.
-  async leave() {
+  // hurry: a promise that resolves when they'd rather not wait (switchUser.js).
+  // With no Wi-Fi a delete is answered only once it's back, so waiting for it
+  // could hold up signing out for good.
+  async leave({ hurry = new Promise(() => {}) } = {}) {
     // Stop sending this person's notifications to a device they've left.
     const token = savedToken();
-    if (token) await deleteDoc(doc(pushTokensCol, token)).catch(() => {});
+    if (token) {
+      const gone = deleteDoc(doc(pushTokensCol, token)).then(() => true, () => true);
+      // Not waited for: end this device's subscription instead, so what's
+      // still sent to it reaches nobody.
+      if (!(await Promise.race([gone, hurry.then(() => false)]))) await Promise.race([endPushHere(), new Promise((r) => setTimeout(r, 1000))]);
+    }
     saveToken('');
     forgetLists();
     if (auth.currentUser) {
-      await deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {});
+      await Promise.race([deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {}), hurry]);
       try {
         localStorage.removeItem(`member-${auth.currentUser.uid}`);
       } catch {

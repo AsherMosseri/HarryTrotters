@@ -1,0 +1,48 @@
+/* Your pages: Switch user, Change password, Coins, Profile, Appearance, the
+   You menu, Notifications, Recap and Bingo, Edit tabs and Feedback. */
+
+/* Switch user, while it's working. */
+.dialog.ask.switching h2 { display: flex; align-items: center; gap: 10px; }
+.switching-spin { flex: none; width: 18px; height: 18px; border: 2.5px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: deco-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .switching-spin { animation-duration: 3s; } }
+
+/* A password box with its name above it. */
+.pw-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pw-field .field-label { margin: 0; padding: 0; text-align: left; }
+.pw-field .input { width: 100%; }
+
+/* ---------- Jackson coins (4.0) ---------- */
+/* The whole pop-up scrolls: the gold card goes with it (the title bar has the
+   balance then), and the tabs stop under the title. */
+.dialog.coins-dialog.coins4 { gap: 12px; }
+.coins4 .coins-body { flex: none; overflow: visible; min-height: 0; padding: 0; margin: 0; scrollbar-gutter: auto; }
+.coins4-tabbar { position: sticky; top: 60px; z-index: 4; margin: -6px -20px; padding: 6px 20px; background: var(--surface); }
+@media (max-width: 760px) { .coins4-tabbar { background: var(--top, var(--surface)); } }
+/* Five short words: they fit a phone without sliding. */
+:root .coins4 .coins-tabs[role='tablist'] > button { padding-inline: 6px; }
+@media (max-width: 380px) { :root .coins4 .coins-tabs[role='tablist'] > button { padding-inline: 2px; font-size: 12.5px; } }
+.cs-reports { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cs-reports .icon { color: var(--muted); }
+.coins4-slim { font-size: 16px; }
+.coins4-back .icon { transform: rotate(180deg); }
+.coins4-acts { display: flex; gap: 8px; width: 100%; max-width: 340px; margin-top: 10px; }
+.coins4-acts .btn { flex: 1; justify-content: center; margin: 0; min-height: 44px; }
+.coins4 .coins-send { display: flex; flex-direction: column; gap: 6px; }
+.coins4 .coins-send .field-label { padding: 0; margin: 6px 0 0; }
+.coins4 .coins-send .row { margin-top: 10px; width: 100%; flex-wrap: wrap; }
+.coins4 .coins-send .row > .spacer { display: none; }
+.coins4 .coins-send .row > .btn { flex: 1 0 100%; min-height: 44px; justify-content: center; }
+/* Two places: the button's, kept on lines that can't be reversed too, so the numbers line up. */
+.cv-rev-slot { flex: none; width: 36px; display: grid; place-items: center; }
+.cv-rev-btn { width: 36px; height: 36px; color: var(--muted); }
+
+/* Stats: the parts of Net, two by two, Net last across. */
+.cs-tiles.sums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-tiles.sums .cs-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cs-games4 { list-style: none; padding: 0; }
+.cs-games4 .cs-row { align-items: center; }
+.cs-games4 .grow { display: flex; flex-direction: column; min-width: 0; }
+.cs-games4 .grow .muted { white-space: normal; }
+.cs-games4-ic { flex: none; width: 24px; text-align: center; font-size: 18px; }
+.coins4 .coins-plus { color: var(--cs-up); }
+@media (max-width: 360px) { .me4-tile b { font-size: 12px; } .me4-tile { padding: 8px; } }

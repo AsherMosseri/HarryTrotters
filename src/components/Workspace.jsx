@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
   ROBOT_TAB_PEOPLE,
@@ -197,6 +197,8 @@ import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, st
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
 import { confirmDialog } from './Dialogs.jsx';
+import { SwitchingUser } from './SwitchingUser.jsx';
+import { switchUser as startSwitch } from '../switchUser.js';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
@@ -370,6 +372,19 @@ function ThemeMenu({
 }
 
 // Light, dark, or automatic; the color theme; and Calm chat (from your menu).
+// A password box with its name above it, so it's still there once you type.
+function PasswordField({ label, hint, value, onChange, autoComplete = 'new-password', autoFocus = false }) {
+  const id = useId();
+  return (
+    <div className="pw-field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} className="input" type="password" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} autoFocus={autoFocus} />
+    </div>
+  );
+}
+
 // Your password: the current one, then a new one twice.
 function PasswordDialog({ account, onClose }) {
   useEscape(onClose);
@@ -410,9 +425,9 @@ function PasswordDialog({ account, onClose }) {
             </>
           ) : (
             <>
-              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus={!isTouch} />
-              <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
-              <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
+              <PasswordField label="Current password" autoComplete="current-password" value={old} onChange={setOld} autoFocus={!isTouch} />
+              <PasswordField label="New password" hint={`At least ${PASSWORD_MIN} characters`} value={pw} onChange={setPw} />
+              <PasswordField label="New password again" value={again} onChange={setAgain} />
               {again && pw !== again && <p className="form-error">The two new passwords don’t match.</p>}
               {msg && <p className="form-error">{msg.text}</p>}
               <button className="btn primary" disabled={!ready}>
@@ -451,8 +466,8 @@ function ResetGate({ request, account }) {
           <p className="muted">
             If you asked for this, make a new password now. You’ll be signed out on your other devices. If you didn’t ask, keep your password.
           </p>
-          <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
-          <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
+          <PasswordField label="New password" hint={`At least ${PASSWORD_MIN} characters`} value={pw} onChange={setPw} />
+          <PasswordField label="New password again" value={again} onChange={setAgain} />
           {again && pw !== again && <p className="form-error">The two passwords don’t match.</p>}
           {err && <p className="form-error">{err}</p>}
           <button className="btn primary big-btn" disabled={!ready} onClick={() => send(true)}>
@@ -874,12 +889,21 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     newHere,
     setNewHere,
   });
-  // Switch user: what's waiting to be saved goes first (on a bad connection it
-  // doesn't hold them up; it's still on this device).
-  const switchUser = async () => {
-    await Promise.race([saveNow(), new Promise((r) => setTimeout(r, 2000))]);
-    return store.leave();
+  // Switch user: what's waiting to be saved goes first, and it says it's
+  // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
+  const [switching, setSwitching] = useState(null); // 'busy' | 'slow' | 'failed'
+  const switchRun = useRef(null);
+  const switchUser = () => {
+    const run = startSwitch({ saveNow, leave: (o) => store.leave(o), onState: setSwitching });
+    switchRun.current = run;
+    return run.done;
   };
+  const askSwitch = async () =>
+    (await confirmDialog({
+      title: 'Switch user?',
+      body: 'You’ll sign in again with a name and password.',
+      okLabel: 'Switch user',
+    })) && switchUser();
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -3743,11 +3767,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setBuddyLock(buddy.mine);
     return () => setBuddyLock(null);
   }, [buddy.mine]);
-  const openLoans = useCallback((id) => {
+  // bank: the bank's requests, the owner's own page with 4.0.
+  const openLoans = useCallback((id, bank = false) => {
     setLoanFocus(id || null);
-    setCoinsTab('loans');
+    setCoinsTab(bank === true && four ? 'bank' : 'loans');
     setCoinsOpen(true);
-  }, []);
+  }, [four]);
   // The market and pets (market.js): perks, purchases, pets, tournaments.
   const market = useMarketData(store, {
     actor,
@@ -4556,7 +4581,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const meList4 = (close, onPhone, go) => {
     const coinsOn = controls.isOn('coins');
     const wrappedRow = actor.admin && !!store.wrapped;
-    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner || wrappedRow;
+    const everyoneRow = !!actor.admin && coinsOn && !!api.coinCheck;
+    const ownerRows = (ownsReports && coinsOn) || isOwner || wrappedRow || everyoneRow;
+    // One row: its words, how many wait, and the arrow every row that opens a page has.
+    const row = (label, onClick, waiting = 0) => (
+      <button onClick={onClick}>
+        <span className="grow">{label}</span>
+        {waiting > 0 && <span className="me-badge">{waiting}</span>}
+        <Icon name="chevron" size={16} />
+      </button>
+    );
     return (
       <div className="me4">
         <button className="me4-card" onClick={go('card', () => setProfileFor(actor.name), actor.name)}>
@@ -4581,69 +4615,56 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             <small>What reaches you</small>
           </button>
           {coinsOn && (
-            <button className="me4-tile" onClick={go('coins', () => setCoinsOpen(true))}>
+            <button className="me4-tile" aria-label="Jackson coins" onClick={go('coins', () => setCoinsOpen(true))}>
               <span className="me4-ic me4-ic-coin">
                 <Icon name="coin" size={26} />
               </span>
-              <b>Jackson coins</b>
-              <span className="me-coins">
-                <Coins n={shownWallet.balance} />
-              </span>
+              <b>Coins</b>
+              <small>
+                <Coins n={shownWallet.balance} max={9} />
+              </small>
             </button>
           )}
         </div>
         <section className="me4-group">
           <h3>Account</h3>
           <div className="me-list">
-            <button onClick={go('edit', () => setEditProfileFor(actor.name), actor.name)}>Edit profile</button>
-            <button onClick={go('password', () => setPasswordOpen(true))}>Change password</button>
-            {onPhone && <button onClick={go('tabs', () => setEditTabs(true))}>Edit tabs</button>}
-            {adOrders.length > 0 && (
-              <button onClick={go('orders', () => setOrdersOpen(true))}>
-                Orders & bookings {activeOrders > 0 && <span className="me-badge">{activeOrders}</span>}
-              </button>
-            )}
+            {row('Edit profile', go('edit', () => setEditProfileFor(actor.name), actor.name))}
+            {row('Change password', go('password', () => setPasswordOpen(true)))}
+            {onPhone && row('Edit tabs', go('tabs', () => setEditTabs(true)))}
+            {adOrders.length > 0 && row('Orders & bookings', go('orders', () => setOrdersOpen(true)), activeOrders)}
           </div>
         </section>
         <section className="me4-group">
           <h3>Help and feedback</h3>
           <div className="me-list">
-            <button onClick={go('help', () => setShowHelp(true))}>Help</button>
-            {controls.isOn('requests') && (
-              <button onClick={go('requests', () => setShowRequests(true))}>
-                {feedbackWords(four).menu} {newRequests > 0 && <span className="me-badge">{newRequests}</span>}
-              </button>
-            )}
+            {row('Help', go('help', () => setShowHelp(true)))}
+            {controls.isOn('requests') && row(feedbackWords(four).menu, go('requests', () => setShowRequests(true)), newRequests)}
           </div>
         </section>
         {ownerRows && (
           <section className="me4-group">
+            <h3>Admin</h3>
             <div className="me-list">
-              {wrappedRow && <button onClick={go('wrappedAdmin', () => setWrappedPage(true))}>Season Wrapped</button>}
-              {ownsReports && coinsOn && (
-                <button onClick={go('disputes', () => setDisputesOpen(true))}>
-                  Casino reports {openDisputes > 0 && <span className="me-badge">{openDisputes}</span>}
-                </button>
-              )}
-              {isOwner && coinsOn && (
-                <button onClick={go('coins', () => openLoans())}>
-                  Bank loans {loans.bankWaiting > 0 && <span className="me-badge">{loans.bankWaiting}</span>}
-                </button>
-              )}
-              {isOwner && <button onClick={go('controls', () => setControlsPage(true))}>Controls</button>}
-              {isOwner && store.usage && <button onClick={go('usage', () => setUsagePage(true))}>Usage</button>}
+              {wrappedRow && row('Season Wrapped', go('wrappedAdmin', () => setWrappedPage(true)))}
+              {everyoneRow &&
+                row(
+                  'Everyone’s coins',
+                  go('coins', () => {
+                    setCoinsTab('everyone');
+                    setCoinsOpen(true);
+                  }),
+                )}
+              {ownsReports && coinsOn && row('Casino reports', go('disputes', () => setDisputesOpen(true)), openDisputes)}
+              {isOwner && coinsOn && row('Bank loans', go('coins', () => openLoans(null, true)), loans.bankWaiting)}
+              {isOwner && row('Controls', go('controls', () => setControlsPage(true)))}
+              {isOwner && store.usage && row('Usage', go('usage', () => setUsagePage(true)))}
             </div>
           </section>
         )}
         <button
           className="link-btn me-switch"
-          onClick={async () =>
-            (await confirmDialog({
-              title: 'Switch user?',
-              body: 'You’ll sign in again with a name and password.',
-              okLabel: 'Switch user',
-            })) && switchUser()
-          }
+          onClick={askSwitch}
         >
           Switch user
         </button>
@@ -4709,13 +4730,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       </div>
       <button
         className="link-btn me-switch"
-        onClick={async () =>
-          (await confirmDialog({
-            title: 'Switch user?',
-            body: 'You’ll sign in again with a name and password.',
-            okLabel: 'Switch user',
-          })) && switchUser()
-        }
+        onClick={askSwitch}
       >
         Switch user
       </button>
@@ -6277,6 +6292,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               }}
             />
           )}
+          {switching && <SwitchingUser state={switching} onHurry={() => switchRun.current?.hurry()} onAgain={switchUser} onClose={() => setSwitching(null)} />}
           {appearanceOpen && <AppearanceDialog
               themeMenuProps={themeMenuProps}
               nameStyle={four ? nameStyle : null}

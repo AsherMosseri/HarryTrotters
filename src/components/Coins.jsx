@@ -1,3 +1,4 @@
+import './you.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { WhenSure } from './Waiting.jsx';
 import { ceilingNote, earnBalance, leaderboard, overCeiling, overMax, perHourOf, scaledPay, teamDay, teamMidnight, wallet as walletOf } from '../coins.js';
@@ -6,11 +7,12 @@ import { mondayOf } from '../milestones.js';
 import { relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay, PlainName } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
-import { CompareWithServer, EveryoneCoins, ReversedTag, StaleBanner, reverseProps, useReverse } from './CoinsEveryone.jsx';
+import { CompareWithServer, EveryoneCoins, ReverseButton, ReversedTag, StaleBanner, useReverse } from './CoinsEveryone.jsx';
 import { MyReports } from './Disputes.jsx';
 import { LoansPanel } from './Loans.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { coinStyled } from '../coinFormat.js';
+import { boardPlaces } from '../coinStats.js';
 import { BuddyLocksAdmin, CoinStats } from './CoinStats.jsx';
 import { SeasonHall, WeeklyBoard, lastSeason } from './CoinSeason.jsx';
 import { Coin } from './Coin.jsx';
@@ -28,6 +30,9 @@ export const Coins = ({ n, size, exact = false, max = 16 }) => (
   </span>
 );
 
+// 4.0: the tabs stay under the title while the page scrolls.
+const TabBar = ({ four, children }) => (four ? <div className="coins4-tabbar">{children}</div> : children);
+
 const WHO = (n) => n.split(' ')[0];
 // The exact day and time of a history line (casino lines come in quick runs).
 const whenAt = (at) => new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -37,7 +42,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   const f = useCoinFormat();
   // The viewer's coin rules (controls.js): before 4.0, pay grows with your
   // balance and the ceiling is a googol.
-  const { rules, rulesFor } = useControls();
+  const { rules, rulesFor, v4: four } = useControls();
   // What one task and one lab hour pay you now. With 4.0 it's the same for
   // everyone; before it, the bigger of the normal pay and a share of your
   // lowest balance in the last day.
@@ -50,8 +55,13 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   const [tab, setTab] = useState(initialTab === 'week' ? 'board' : initialTab);
   // Loans switched off (no tab): back to the wallet.
   useEffect(() => {
-    if (tab === 'loans' && !loans) setTab('wallet');
+    if ((tab === 'loans' && !loans) || (tab === 'bank' && !loans?.owner)) setTab('wallet');
   }, [tab, loans]);
+  // A loan from a notification: the bank's side of one is on the bank's page (4.0).
+  useEffect(() => {
+    if (!four || tab !== 'loans' || !loanFocus || !loans?.owner) return;
+    if (loans.list.some((l) => l.id === loanFocus && l.bank && loans.roleOf(l) === 'lender')) setTab('bank');
+  }, [four, tab, loanFocus, loans]);
   // The owner can reverse a line of their own history (CoinsEveryone.jsx useReverse).
   const rev = useReverse(actor.name, wallet.history, onAdjust, onFix);
   // Opened again from a notification while it's already open.
@@ -88,6 +98,28 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
         : leaderboard(ranked, data, range === 'week' ? monday : 0),
     [kind, ranked, data, range, monday],
   );
+  const places = useMemo(() => boardPlaces(board, { earned: kind === 'earned' }), [board, kind]);
+  // 4.0: team management's own screens (the You menu's Admin rows), and
+  // sending, are pages of this pop-up with their own title, not tabs.
+  const page = !four ? '' : tab === 'bank' && loans?.owner ? 'Bank loans' : tab === 'everyone' && isManager && onCheck ? 'Everyone’s coins' : tab === 'send' ? 'Send coins' : tab === 'reports' ? 'Your reports' : '';
+  // The gold card scrolls away with the page; the title bar has the balance then.
+  const cardRef = useRef(null);
+  const [slim, setSlim] = useState(false);
+  const cardOn = four && !page;
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!cardOn || !el || typeof IntersectionObserver !== 'function') {
+      setSlim(false);
+      return undefined;
+    }
+    const io = new IntersectionObserver(([e]) => setSlim(!e.isIntersecting), { root: el.closest('.dialog'), rootMargin: '-64px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cardOn]);
+  // Another page of the pop-up starts at its top.
+  useEffect(() => {
+    if (four) cardRef.current?.closest('.dialog')?.scrollTo?.({ top: 0 });
+  }, [four, page]);
   const n = Math.floor(Number(amount));
   // The most a gift can be: what the person it goes to can hold (their rules).
   const toRules = to ? rulesFor(to) : rules;
@@ -96,17 +128,31 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog coins-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Jackson coins">
+        <div className={`dialog coins-dialog${four ? ' coins4' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Jackson coins">
           <div className="panel-head">
+            {(page === 'Send coins' || page === 'Your reports') && (
+              <button className="icon-btn coins4-back" onClick={() => setTab(tab === 'reports' ? 'stats' : 'wallet')} aria-label="Back to Jackson coins">
+                <Icon name="chevron" size={18} />
+              </button>
+            )}
             <h2>
-              <Coin size={22} /> Jackson coins
+              {page || (
+                <>
+                  <Coin size={22} /> Jackson coins
+                </>
+              )}
             </h2>
             <span className="spacer" />
+            {slim && !page && (
+              <span className="coins4-slim" aria-hidden="true">
+                <Coins n={wallet.balance} size={18} max={9} />
+              </span>
+            )}
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
           </div>
-          <div className="coins-balance">
+          {!page && <div className="coins-balance" ref={cardRef}>
             <span className="muted small">Your balance</span>
             <b>
               {/* Up to 13 characters (9,999,999,999,999): a bigger balance is written short. */}
@@ -115,15 +161,28 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
             <span className="muted small">
               {f.n(pay.task)} for each task you finish (up to {cfg.tasksPerDay} a day) · {f.n(pay.hour)} an hour at the lab, paid per 15 minutes
             </span>
-            {onMarket && (
+            {four ? (
+              <span className="coins4-acts">
+                <button className="btn primary" onClick={() => setTab('send')}>
+                  Send coins
+                </button>
+                {onMarket && (
+                  <button className="btn coins-market" onClick={onMarket}>
+                    <Icon name="market" size={16} /> Market
+                  </button>
+                )}
+              </span>
+            ) : onMarket && (
               <button className="btn small coins-market" onClick={onMarket}>
                 <Icon name="market" size={16} /> Market
               </button>
             )}
-          </div>
-          <div className="segmented coins-tabs chip-scroll" role="tablist">
+          </div>}
+          {!page && <TabBar four={four}><div className="segmented coins-tabs chip-scroll" role="tablist">
             {[
               ['wallet', 'History'],
+              // 4.0: the goals have their own tab; sending is a button on the card.
+              ...(four && goals ? [['goals', 'Goals']] : []),
               // The numbers (and graphs) from your history, and the gambling buddy (CoinStats.jsx).
               [
                 'stats',
@@ -131,23 +190,24 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   Stats{buddy?.waiting?.length > 0 && <span className="tab-dot" aria-label="(needs you)" />}
                 </>,
               ],
-              ['send', 'Send'],
+              ...(four ? [] : [['send', 'Send']]),
               // Borrowing and lending (Loans.jsx), while coins are on.
               ...(loans
                 ? [
                     [
                       'loans',
                       <>
-                        Loans{(loans.myTurn.length > 0 || loans.lock) && <span className="tab-dot" aria-label="(needs you)" />}
+                        Loans{(loans.myTurn.some((l) => !(four && loans.owner && l.bank)) || loans.lock) && <span className="tab-dot" aria-label="(needs you)" />}
                       </>,
                     ],
                   ]
                 : []),
               ['board', 'Leaderboard'],
               // Team management sees everyone's coins.
-              ...(isManager && onCheck ? [['everyone', 'Everyone']] : []),
+              ...(isManager && onCheck && !four ? [['everyone', 'Everyone']] : []),
               // Casino results you reported, and what team management decided.
-              ...(disputes.length ? [['reports', 'Reports']] : []),
+              // (4.0: a row in Stats opens them.)
+              ...(disputes.length && !four ? [['reports', 'Reports']] : []),
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -159,7 +219,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                 {label}
               </button>
             ))}
-          </div>
+          </div></TabBar>}
           <StaleBanner stale={stale} onRefresh={onRefresh} />
           {/* Locked by a gambling buddy: said on every tab, plainly. */}
           {buddy?.mine?.state === 'on' && tab !== 'stats' && (
@@ -175,20 +235,16 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
               isManager &&
               onCheck &&
               (everyone ? <EveryoneCoins roster={roster} data={data} cfg={cfg} onCheck={onCheck} onAdjust={onAdjust} onFix={onFix} /> : <p className="empty">Loading everyone’s coins…</p>)}
-            {tab === 'stats' && <CoinStats wallet={wallet} buddy={buddy} roster={roster} me={actor.name} />}
+            {tab === 'stats' && <CoinStats wallet={wallet} buddy={buddy} roster={roster} me={actor.name} reports={four ? disputes.length : 0} onReports={() => setTab('reports')} />}
             {tab === 'everyone' && isManager && onCheck && buddy?.isOwner && <BuddyLocksAdmin locks={buddy.all} call={buddy.call} />}
-            {tab === 'wallet' && goals}
-            {tab === 'wallet' && onAdjust && wallet.history.length > 0 && (
-              <p className="muted tiny cv-rev-hint">Tap a line to reverse it: a loss is refunded, a gain is taken away.</p>
-            )}
+            {tab === (four ? 'goals' : 'wallet') && goals}
             {tab === 'wallet' &&
               (wallet.history.length ? (
                 <ul className="coins-history">
                   {wallet.history.map((x, i) => (
                     <li
                       key={`${x.kind}-${x.at}-${i}`}
-                      className={`${x.held ? 'held' : ''}${rev.can(x) ? ' cv-rev' : ''}${rev.isReversed(x) ? ' is-reversed' : ''}`}
-                      {...reverseProps(rev, x)}
+                      className={`${x.held ? 'held' : ''}${rev.isReversed(x) ? ' is-reversed' : ''}`}
                     >
                       <span className="coins-icon" aria-hidden="true">
                         {x.icon}
@@ -198,19 +254,27 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                           {f.label(x.label)} <ReversedTag rev={rev} x={x} />
                         </span>
                         <span className="muted tiny">
-                          {relTime(x.at)} · <span className="mono">{whenAt(x.at)}</span>
+                          {/* 4.0: once it's days ago, the date is said once. */}
+                          {(!four || Date.now() - x.at < 86400000) && <>{relTime(x.at)} · </>}
+                          <span className="mono">{whenAt(x.at)}</span>
                           {x.capped ? ` · counted ${cfg.dayCap} h max a day` : ''}
                           {x.note ? ` · ${x.note}` : ''}
                         </span>
                       </span>
                       <CoinNum as="b" signed max={16} n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
+                      {onAdjust && (
+                        <span className="cv-rev-slot">
+                          <ReverseButton rev={rev} x={x} />
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="muted"><WhenSure of={['?MyCoins', '?Coins']}>Nothing yet. Finish a task someone gave you, or clock in at the lab.</WhenSure></p>
               ))}
-            {tab === 'wallet' && onCheck && <CompareWithServer name={actor.name} mine={wallet} onCheck={onCheck} />}
+            {/* 4.0: a developer's check, only under Everyone's coins. */}
+            {tab === 'wallet' && onCheck && !four && <CompareWithServer name={actor.name} mine={wallet} onCheck={onCheck} />}
 
             {tab === 'send' &&
               (sent ? (
@@ -297,7 +361,8 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
               ))}
 
             {tab === 'reports' && <MyReports list={disputes} />}
-            {tab === 'loans' && loans && <LoansPanel loans={loans} actor={actor} roster={roster} focus={loanFocus} onToast={onToast} />}
+            {tab === 'loans' && loans && <LoansPanel loans={loans} actor={actor} roster={roster} focus={loanFocus} onToast={onToast} part={four ? 'mine' : ''} />}
+            {page === 'Bank loans' && <LoansPanel loans={loans} actor={actor} roster={roster} focus={loanFocus} onToast={onToast} part="bank" />}
 
             {tab === 'board' && (
               <>
@@ -306,7 +371,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                     ['coins', 'Most coins'],
                     ['earned', 'Earned by working'],
                     // The weekly casino board came with 4.0.
-                    ...(rules.v4 ? [['week', 'This week']] : []),
+                    ...(rules.v4 ? [['week', 'Casino this week']] : []),
                     ...(hall ? [['hall', `Season ${hall.n}`]] : []),
                   ].map(([id, label]) => (
                     <button
@@ -344,7 +409,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   <ol className="coins-board">
                     {board.map((r, i) => (
                       <li key={r.name} className={r.name === actor.name ? 'me' : ''}>
-                        <span className={`coins-rank${i < 3 ? ` top top-${i + 1}` : ''}`}>{i + 1}</span>
+                        <span className={`coins-rank${places[i] && i < 3 ? ` top top-${i + 1}` : ''}`}>{places[i]}</span>
                         <Avatar name={r.name} size={28} />
                         <span className="grow">
                           <PlainName name={r.name} />

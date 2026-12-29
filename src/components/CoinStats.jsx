@@ -3,8 +3,10 @@
 // tab lists, so they always match it. The charts are plain SVG.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { coinScale, coinStats } from '../coinStats.js';
+import { useControls } from '../controls.js';
 import { formatCoins } from '../coinFormat.js';
 import { sciText } from '../../functions/shared/coinText.js';
+import { WhenSure } from './Waiting.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { Avatar } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -25,11 +27,35 @@ function axisText(v, style) {
 
 // ---------- the tab ----------
 
-export function CoinStats({ wallet, buddy, roster = [], me }) {
+// reports, onReports: how many casino results you reported, and their page (4.0).
+export function CoinStats({ wallet, buddy, roster = [], me, reports = 0, onReports }) {
   const f = useCoinFormat();
   const s = useMemo(() => coinStats(wallet.history), [wallet.history]);
   const g = s.gambling;
+  const { v4: four } = useControls();
   const hasGambling = g.games.length > 0 || g.earlier !== 0;
+  const reportsRow = reports > 0 && (
+    <button className="cs-reports" onClick={onReports}>
+      <span className="grow">Results you reported</span>
+      <span className="muted">{reports}</span>
+      <Icon name="chevron" size={16} />
+    </button>
+  );
+  // 4.0: nothing to add up yet, so only its one card (and the buddy's).
+  if (four && !wallet.history.length)
+    return (
+      <div className="cs">
+        {buddy && <BuddyCards buddy={buddy} roster={roster} me={me} />}
+        <WhenSure of={['?MyCoins', '?Coins']} lines={3}>
+          <div className="empty-card">
+            <h2>No stats yet</h2>
+            <p className="muted">They start with your first coins: finish a task someone gave you, or clock in at the lab.</p>
+          </div>
+        </WhenSure>
+        {reportsRow}
+        {buddy && <BuddyRow buddy={buddy} roster={roster} me={me} />}
+      </div>
+    );
   return (
     <div className="cs">
       {buddy && <BuddyCards buddy={buddy} roster={roster} me={me} />}
@@ -38,15 +64,18 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
         <h3 className="cs-head" id="cs-gamb">
           Gambling
         </h3>
-        <div className="cs-tiles">
+        <div className={`cs-tiles${four && (g.adjusted !== 0 || g.held > 0) ? ' sums' : ''}`}>
           <Tile label="Won" n={g.won} tone={g.won ? 'plus' : ''} />
           <Tile label="Lost" n={-g.lost} tone={g.lost ? 'minus' : ''} signed />
+          {/* 4.0: every part of Net has its own box, so the boxes add up. */}
+          {four && g.adjusted !== 0 && <Tile label="Refunds" n={g.adjusted} tone={g.adjusted > 0 ? 'plus' : 'minus'} signed />}
+          {four && g.held > 0 && <Tile label="In games still going" n={-g.held} tone="minus" signed />}
           <Tile label="Net" n={g.net} tone={g.net > 0 ? 'plus' : g.net < 0 ? 'minus' : ''} signed />
         </div>
         <p className="muted tiny cs-note">
           {g.plays ? `${g.plays} ${g.plays === 1 ? 'play' : 'plays'} · ${g.wins} ${g.wins === 1 ? 'win' : 'wins'}` : 'No casino games or bets yet.'}
-          {g.held > 0 && <> · {f.n(g.held)} held in games still going</>}
-          {g.adjusted !== 0 && <> · {f.signed(g.adjusted)} in refunds</>}
+          {!four && g.held > 0 && <> · {f.n(g.held)} held in games still going</>}
+          {!four && g.adjusted !== 0 && <> · {f.signed(g.adjusted)} in refunds</>}
           {' · '}Casino games, the lottery, and bets in arcade games.
         </p>
         {g.earlier !== 0 && (
@@ -54,6 +83,7 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
             Your older casino and economy lines are kept as one line ({f.signed(g.earlier)}), so they aren’t split by game here.
           </p>
         )}
+        {reportsRow}
         {buddy && <BuddyRow buddy={buddy} roster={roster} me={me} />}
       </section>
 
@@ -71,8 +101,8 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
         {s.daily.some((d) => d.n) ? <BarChart days={s.daily} /> : <p className="muted small">No gambling in the last 30 days.</p>}
         {(s.days.bestGamb || s.days.worstGamb) && (
           <div className="cs-tiles two">
-            {s.days.bestGamb && <Tile label={`Best: ${dayText(s.days.bestGamb.day)}`} n={s.days.bestGamb.net} tone="plus" signed />}
-            {s.days.worstGamb && <Tile label={`Worst: ${dayText(s.days.worstGamb.day)}`} n={s.days.worstGamb.net} tone="minus" signed />}
+            {s.days.bestGamb && <Tile label={dayText(s.days.bestGamb.day)} n={s.days.bestGamb.net} tone="plus" signed sub="Best day, all time" />}
+            {s.days.worstGamb && <Tile label={dayText(s.days.worstGamb.day)} n={s.days.worstGamb.net} tone="minus" signed sub="Worst day, all time" />}
           </div>
         )}
       </section>
@@ -82,7 +112,7 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
           <h3 className="cs-head" id="cs-games">
             By game
           </h3>
-          <div className="cs-table-wrap">
+          {four ? <GameRows games={g.games} /> : <div className="cs-table-wrap">
             <table className="cs-table">
               <thead>
                 <tr>
@@ -116,7 +146,7 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </section>
       )}
 
@@ -172,6 +202,40 @@ export function CoinStats({ wallet, buddy, roster = [], me }) {
     </div>
   );
 }
+// By game (4.0): two short lines each, instead of five squeezed columns.
+function GameRows({ games }) {
+  return (
+    <ul className="cs-list cs-games4">
+      {games.map((x) => (
+        <li key={x.id} className="cs-row">
+          <span className="cs-games4-ic" aria-hidden="true">
+            {x.icon}
+          </span>
+          <span className="grow">
+            <b>{x.name}</b>
+            <span className="muted tiny">
+              {x.plays} {x.plays === 1 ? 'play' : 'plays'}, {x.wins} {x.wins === 1 ? 'win' : 'wins'}
+              {x.best > 0 && (
+                <>
+                  {' · best '}
+                  <CoinNum signed n={x.best} max={7} />
+                </>
+              )}
+              {x.worst < 0 && (
+                <>
+                  {' · worst '}
+                  <CoinNum signed n={x.worst} max={7} />
+                </>
+              )}
+            </span>
+          </span>
+          <CoinNum as="b" signed={x.net !== 0} n={x.net} max={9} className={x.net > 0 ? 'coins-plus' : x.net < 0 ? 'coins-minus' : 'muted'} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const count = (n, one, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : '');
 
 function Tile({ label, n, tone = '', signed = false, sub = '' }) {
