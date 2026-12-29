@@ -91,13 +91,19 @@ export function RecapBody({ c, onPerson }) {
         <section className="recap-sec">
           <h3 className="recap-label">Practice runs</h3>
           <p className="recap-line">
-            <span className="mono">{c.runs.count}</span> {c.runs.count === 1 ? 'run' : 'runs'}, best{' '}
-            <span className="mono">{c.runs.best}</span>, average <span className="mono">{c.runs.avg}</span>
-            {c.runs.last > 0 && (
-              <span className="muted">
-                {' '}
-                ({c.vsLabel || 'last week'} <span className="mono">{c.runs.avgLast}</span>)
-              </span>
+            <span className="mono">{c.runs.count}</span> {c.runs.count === 1 ? 'run' : 'runs'}
+            {c.runs.scored === 0 ? (
+              <>, no points entered</>
+            ) : (
+              <>
+                , best <span className="mono">{c.runs.best}</span>, average <span className="mono">{c.runs.avg}</span>
+                {c.runs.last > 0 && c.runs.scoredLast !== 0 && (
+                  <span className="muted">
+                    {' '}
+                    ({c.vsLabel || 'last week'} <span className="mono">{c.runs.avgLast}</span>)
+                  </span>
+                )}
+              </>
             )}
           </p>
         </section>
