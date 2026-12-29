@@ -25,12 +25,6 @@
   :root .panel-backdrop.center.kudos-backdrop { align-items: flex-start; padding: max(16px, 8vh) 16px 16px; background: rgb(10 12 20 / 40%); }
   .panel-backdrop.center > .dialog.kudos-dialog { width: 100%; height: auto; max-height: 100%; border-radius: 16px; padding-bottom: 16px; }
   .kudos-actions .btn { flex: 1; }
-  /* With a theme, phone pop-ups take the page's colors full screen
-     (shell.css); this one stays a card over the dimmed page. */
-  :root[data-palette] .panel-backdrop.center.kudos-backdrop:not(:has(> .dialog.profile-card)) { background: rgb(10 12 20 / 40%); }
-  :root[data-palette] .panel-backdrop.center.kudos-backdrop:not(:has(> .dialog.profile-card)) > .dialog.kudos-dialog {
-    background: var(--surface); box-shadow: var(--shadow-lg), 0 0 0 1px var(--border);
-  }
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .dialog.kudos-dialog { box-shadow: var(--shadow-lg), 0 0 0 1px var(--border); } }
 :root[data-theme='dark'] .dialog.kudos-dialog { box-shadow: var(--shadow-lg), 0 0 0 1px var(--border); }

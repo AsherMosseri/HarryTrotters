@@ -653,8 +653,9 @@ export async function runCommand({ cmd, args }, ctx) {
           },
         };
       const before = ctx.runs();
-      await ctx.createRun({ ...r, type: 'match', date: todayISO(), drivers: [] });
-      return card({ ...r, total: r.auto + r.teleop + r.endgame, record: seasonRecord([...before, { ...r, type: 'match' }]) });
+      // (All three points were typed, so 0 0 0 is a real 0.)
+      await ctx.createRun({ ...r, scored: true, type: 'match', date: todayISO(), drivers: [] });
+      return card({ ...r, total: r.auto + r.teleop + r.endgame, record: seasonRecord([...before, { ...r, scored: true, type: 'match' }]) });
     }
     case 'standup':
       return { standup: true };

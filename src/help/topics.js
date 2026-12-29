@@ -157,7 +157,7 @@ const BY_GROUP = {
     { id: 'm-milestones', icon: 'milestones', title: 'Milestones and the Monday plan', text: 'Milestones suggests one before each competition. On Mondays, a card on Today turns each line you type into a task.', words: 'week plan suggest delete', page: 'milestones', pic: ['Monday', 'One line each', 'Tasks'] },
     { id: 'm-market', icon: 'market', title: 'Perks, candy and tournaments', text: 'In the Market, approve purchases, mark candy handed over, and start or cancel tournaments. Canceling refunds everyone.', words: 'approve decline purchase owed prize', page: 'market', on: 'coins', pic: [['market', 'Market'], 'Approve'] },
     { id: 'm-coins', icon: 'coin', title: 'See everyone’s coins', text: 'Open your coins, then Everyone. Tap a person for their whole history.', words: 'balance check history leaderboard', on: 'coins', pic: [['coin', 'Your coins'], 'Everyone'] },
-    { id: 'm-judging', icon: 'judging', title: 'Judging questions', text: 'Under Questions in Judging, add or change them, and pick who answers each.', words: 'interview length edit', page: 'judging', pic: [['judging', 'Judging'], 'Questions'] },
+    { id: 'm-judging', icon: 'judging', title: 'Judging questions', text: 'Under Questions in Judging, add or change them, pick who answers each, and add short answer notes.', words: 'interview length edit reorder notes answers', page: 'judging', pic: [['judging', 'Judging'], 'Questions'] },
     { id: 'm-recap', icon: 'news', title: 'The weekly recap', text: 'Trotbot posts it in #general on Sundays at 6 PM. On Today you can preview it, post it early, or skip a week.', words: 'summary sunday report', page: 'today', pic: { row: ['Preview', 'Post', 'Skip'] } },
   ],
 };

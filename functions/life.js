@@ -256,14 +256,14 @@ export function lifeFunctions({ db, renamer }) {
       });
     }
 
-    // Called off (no run after all): whoever opened it, or team management.
+    // Canceled (no run after all): whoever opened it, or team management.
     if (action === 'cancel') {
       const rId = safeId(id);
       if (!rId) throw new HttpsError('invalid-argument', 'Which run?');
       const snap = await roundRef(rId).get();
       if (!snap.exists || !isLive(snap.data())) return { ok: true };
-      if (snap.get('openedBy') !== me.name && !me.admin) return { error: 'Only whoever started it (or team management) can call it off.' };
-      await snap.ref.update({ status: 'void', note: `Called off by ${me.name}` });
+      if (snap.get('openedBy') !== me.name && !me.admin) return { error: 'Only whoever started it (or team management) can cancel it.' };
+      await snap.ref.update({ status: 'void', note: `Canceled by ${me.name}` });
       return { ok: true };
     }
     throw new HttpsError('invalid-argument', 'Unknown action.');

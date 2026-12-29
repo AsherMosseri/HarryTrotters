@@ -4,7 +4,11 @@
 // averages that leave out runs with no points entered (two empty practices
 // pulled "Average auto" down from about 18 to 15); and the note when an
 // event day has fewer than the 5 qualification matches a league meet has.
-import { byRunOrder, emptyRun, runAverages, shortEvents, QUALS_PER_EVENT } from '../src/runLog.js';
+import { byRunOrder, chartLabels, chartRuns, emptyRun, padBoxes, pointBoxes, runAverages, runPoints, shortEvents, QUALS_PER_EVENT } from '../src/runLog.js';
+import { lastRoles, roleCounts } from '../src/driveRoles.js';
+import { runFromTimer } from '../src/matchTimer.js';
+import { seasonRecord } from '../src/teamCommands.js';
+import { readiness } from '../src/readiness.js';
 import { checks } from './assert.mjs';
 
 const { eq, ok, done } = checks();
@@ -85,4 +89,82 @@ eq(
 eq(order([run('2026-12-12', { matchNumber: 'F2' }), run('2026-12-12', { matchNumber: 'Final 1' })]), ['Final 1', 'F2'], 'finals in order');
 eq(order([run('2026-12-12', { matchNumber: 'Q12' }), run('2026-12-12', { matchNumber: 'qualification #4' })]), ['qualification #4', 'Q12'], 'long words and a # still parse');
 eq(order([run('2026-12-12', { matchNumber: 'Q2' }), run('2026-12-12', { matchNumber: 'scrimmage' })]), ['scrimmage', 'Q2'], 'a label with no number goes first, as before');
+
+// ---------- a typed 0 isn't a blank ----------
+eq(runPoints({ auto: '', teleop: '', endgame: '' }), { auto: 0, teleop: 0, endgame: 0, scored: false }, 'the form left blank: 0s, marked as no points entered');
+eq(runPoints({ auto: '0', teleop: '', endgame: '' }), { auto: 0, teleop: 0, endgame: 0, scored: true }, 'a typed 0: points were entered');
+eq(runPoints({ auto: '12', teleop: ' 7 ', endgame: '-3' }), { auto: 12, teleop: 7, endgame: 0, scored: true }, 'whole numbers, never below 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, scored: true }), 'a real 0 is a score');
+ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, scored: false }), 'saved blank: not a score');
+ok(!emptyRun({ auto: 5, teleop: 0, endgame: 0, scored: false }), 'official points filled in later over a blank run: a score');
+ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12' }), 'only Win tapped on the pit screen by an app from before `scored`: no points entered');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', scored: true }), 'a 0 typed on the pit screen is a real 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official' }), 'an official 0 is a real 0');
+ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: false }), 'an official score someone cleared is blank, not 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: true }), 'cleared in the log, then scored officially (the sync says scored): a real 0');
+// The pit screen's boxes when a match with a score is picked again.
+eq(padBoxes(null), { auto: '', teleop: '', endgame: '' }, 'pit screen: no score yet, blank boxes');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, scored: false }), { auto: '', teleop: '', endgame: '' }, 'pit screen: saved with only Win, blank boxes again (Update would turn 0s into a real 0)');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0 }), { auto: '', teleop: '', endgame: '' }, 'pit screen: the same, saved before `scored`');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, scored: true }), { auto: '0', teleop: '0', endgame: '0' }, 'pit screen: a typed 0 shows');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, official: true }), { auto: '0', teleop: '0', endgame: '0' }, 'pit screen: an official 0 shows');
+eq(padBoxes({ auto: 12, teleop: 0, endgame: 5, total: 17 }), { auto: '12', teleop: '0', endgame: '5' }, 'pit screen: a score shows');
+const withZero = runAverages([run('2026-12-05', { auto: 10, teleop: 0, endgame: 0 }), run('2026-12-05', { auto: 0, teleop: 0, endgame: 0, scored: true }), run('2026-12-05', { auto: 0, teleop: 0, endgame: 0 })]);
+eq([withZero.auto, withZero.counted, withZero.empty], [5, 2, 1], 'averages: the real 0 counts, the blank run doesn’t');
+eq(pointBoxes({ id: 'x', auto: 0, teleop: 0, endgame: 0 }), { auto: '', teleop: '', endgame: '' }, 'editing a run saved with no points: the boxes are blank, so saving a note doesn’t make it a 0');
+eq(pointBoxes({ id: 'x', auto: 0, teleop: 0, endgame: 0, scored: true }), { auto: 0, teleop: 0, endgame: 0 }, 'editing a real 0: it shows');
+eq(pointBoxes({ id: 'x', auto: 4, teleop: 0, endgame: 0 }), { auto: 4, teleop: 0, endgame: 0 }, 'editing any other run: as saved');
+eq(pointBoxes({}), { auto: '', teleop: '', endgame: '' }, 'a new run: blank');
+
+// ---------- the same rule outside the Match log ----------
+const m = (more) => ({ type: 'match', auto: 0, teleop: 0, endgame: 0, ...more });
+eq(seasonRecord([m({ auto: 40, result: 'win' }), m({ result: 'win' }), m({ auto: 20, result: 'loss' })]), { played: 3, wins: 2, losses: 1, ties: 0, best: 40, avg: 30 }, '/match: a match with only its result counts as played, not as 0 points');
+eq(seasonRecord([m({ auto: 40 }), m({ scored: true })]).avg, 20, '/match: a real 0 counts');
+eq(seasonRecord([m({ result: 'win' })]).avg, 0, '/match: no points anywhere');
+const prac = (date, more) => ({ type: 'practice', date, auto: 0, teleop: 0, endgame: 0, ...more });
+const before = (runs) => readiness({ runs, goal: 50, today: '2026-12-10', eventDate: '2026-12-12' }).practice;
+eq(before([prac('2026-12-01', { auto: 60 }), prac('2026-12-02')])?.total, 60, 'Before the event: the last practice with points, not a blank one after it');
+eq(before([prac('2026-12-01', { auto: 60 }), prac('2026-12-02', { scored: true })])?.total, 0, 'Before the event: a real 0 counts');
+eq(before([prac('2026-12-02')]), null, 'Before the event: only a blank one, nothing to say');
+
+// ---------- the chart ----------
+const zero = run('2026-12-05', { matchNumber: 'Q50', auto: 0, teleop: 0, endgame: 0, scored: true });
+const lots = Array.from({ length: 25 }, (_, i) => run('2026-12-08', { matchNumber: `Q${i + 1}` }));
+eq(chartRuns([...real, ...empties, zero]).length, 10, 'the chart leaves out runs with no points entered (they left blank gaps) and keeps a real 0');
+eq(chartRuns(lots).map((r) => r.matchNumber).at(0), 'Q6', 'the latest 20 runs');
+eq(chartRuns([...lots, ...empties]).length, 20, 'empty runs don’t use up the 20');
+const days = [run('2026-12-04', { type: 'practice', matchNumber: '' }), run('2026-12-04', { type: 'practice', matchNumber: '' }), ...['Q8', 'Qual 12', 'P1', ''].map((m) => run('2026-12-05', { matchNumber: m }))];
+const wide = chartLabels(days, 80);
+eq(wide.map((l) => l.run), ['', '', 'Q8', 'Q12', 'P1', ''], 'each match by its number, short; practice runs and unnumbered matches have none');
+eq(wide.map((l) => l.day), ['2026-12-04', '', '2026-12-05', '', '', ''], 'each date once, under its first run');
+const tight = chartLabels(lots, 16);
+eq(tight[0].run, 'Q1', 'tight: the first still shows');
+ok(tight.filter((l) => l.run).length < 25 && tight.filter((l) => l.run).length > 5, 'tight: some labels are skipped so they never touch');
+const oneADay = Array.from({ length: 6 }, (_, i) => run(`2026-12-1${i}`, { type: 'practice', matchNumber: '' }));
+const at = chartLabels(oneADay, 25).map((l, i) => (l.day ? i * 25 : null)).filter((x) => x !== null);
+ok(at.length > 1 && at.every((x, i) => !i || x - at[i - 1] >= 48), 'tight: dates keep room between them');
+eq(chartLabels([], 40), [], 'nothing to label');
+
+// ---------- who did what ----------
+const crew = { driver: 'Kim Vale', operator: 'Ola Reed', coach: '', human: '' };
+const team = { drivers: ['Rory Vale', 'Ola Reed'], coach: 'Pat Quinn', human: '' };
+const older = run('2026-12-05', { roles: { ...crew, driver: 'Sam Ortiz' } });
+const newer = run('2026-12-05', { roles: crew });
+eq(lastRoles([newer, older, run('2026-12-06')], team), crew, 'a new run starts with the last run’s drive team (skipping runs with none)');
+eq(lastRoles([], team), { driver: 'Rory Vale', operator: 'Ola Reed', coach: 'Pat Quinn', human: '' }, 'no run has one yet: the pit screen’s drive team');
+eq(lastRoles([], null), { driver: '', operator: '', coach: '', human: '' }, 'neither: blank');
+eq(runFromTimer([older, newer], team, '2026-12-27').roles, crew, 'the match timer’s run starts the same way');
+const counts = roleCounts([older, newer, run('2026-12-06'), run('2026-12-07', { drivers: ['Kim Vale'] })].map((r) => ({ run: r, total: 10 })));
+eq(counts.map((p) => [p.name, p.runs]), [['Ola Reed', 2], ['Kim Vale', 1], ['Sam Ortiz', 1]], 'each person’s runs; a run that doesn’t say who did what counts for nobody');
+eq(roleCounts([{ run: run('2026-12-06', { roles: { driver: 'Kim Vale', operator: 'Kim Vale' } }), total: 5 }])[0].runs, 1, 'two jobs in one run is one run');
+
+// ---------- the note stays away from other events ----------
+const q = (label, day, event = 'USFL1') => ({ id: `${event}-${label}`, label, event, time: Date.parse(`${day}T17:00:00Z`) });
+const listed = (n, day = '2026-11-14') => Array.from({ length: n }, (_, i) => q(`Q${i + 1}`, day));
+const four4 = (more = {}) => nov14.map((r) => ({ ...r, ...more }));
+eq(shortEvents(four4(), today, 5, 1, listed(5)), [{ date: '2026-11-14', count: 4 }], 'the match list has 5 for that day: the note shows');
+eq(shortEvents(four4(), today, 5, 1, listed(4)), [], 'the match list has 4 for that day: nothing is missing');
+eq(shortEvents(four4(), today, 5, 1, listed(10)), [], 'a tournament of another size: no note');
+eq(shortEvents(four4(), today, 5, 1, [...listed(3), q('Q4', '2026-12-28'), q('Q5', '2026-12-28')]), [], 'the event still has matches to play: no note');
+eq(shortEvents([...four4(), run('2026-11-15', { matchNumber: 'Q40' })], today), [], 'an event over two days isn’t a league meet: no note');
 done();

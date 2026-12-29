@@ -5,7 +5,7 @@
 //
 // A match: 30 seconds of Auto, an 8-second transition (drivers pick up the
 // controllers), then 2 minutes of TeleOp; its last 30 seconds are Endgame.
-import { rolesFromTeam, rolesOf } from './driveRoles.js';
+import { lastRoles } from './driveRoles.js';
 
 export const AUTO_S = 30;
 export const TRANSITION_S = 8;
@@ -64,9 +64,4 @@ export const pause = (clock, now) => (clock.since == null ? clock : { base: elap
 // "Log this run": a new practice run, today, with the drive team from the
 // last run in the Match log (newest by date, then by when it was logged),
 // or the pit screen's drive team when there's none.
-export function runFromTimer(runs, driveTeam, today) {
-  const last = [...(runs || [])]
-    .filter((r) => rolesOf(r))
-    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))[0];
-  return { type: 'practice', date: today, roles: last ? rolesOf(last) : rolesFromTeam(driveTeam) };
-}
+export const runFromTimer = (runs, driveTeam, today) => ({ type: 'practice', date: today, roles: lastRoles(runs, driveTeam) });

@@ -5,7 +5,8 @@ import { CloseIcon, Overlay } from './common.jsx';
 // 4.0's small forms (Add a part, New message, New channel): the fields on a
 // white card, and the one button that saves it full width at the bottom, over
 // the keyboard. The button is light gray until it can be used, then solid blue.
-export default function Dialog4({ title, onClose, onSubmit, go, ready = true, children, className = '', extra = null }) {
+// cancel: a Cancel button beside it, for longer forms.
+export default function Dialog4({ title, onClose, onSubmit, go, ready = true, children, className = '', extra = null, cancel = false }) {
   useEscape(onClose);
   return (
     <Overlay>
@@ -30,9 +31,16 @@ export default function Dialog4({ title, onClose, onSubmit, go, ready = true, ch
           {children}
           <div className="d4-foot">
             {extra}
-            <button className="btn primary d4-go" disabled={!ready}>
-              {go}
-            </button>
+            <div className="d4-foot-row">
+              {cancel && (
+                <button type="button" className="btn d4-cancel" onClick={onClose}>
+                  Cancel
+                </button>
+              )}
+              <button className="btn primary d4-go" disabled={!ready}>
+                {go}
+              </button>
+            </div>
           </div>
         </form>
       </div>

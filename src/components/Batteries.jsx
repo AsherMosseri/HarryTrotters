@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
+import { useV4 } from '../controls.js';
 import { firstName, relTime, useEscape, isTouch } from '../util.js';
 import { nextMatch, sortMatches } from '../../functions/shared/matches.js';
 import {
@@ -253,18 +254,36 @@ function BatterySheet({ battery, batteries, matches, isManager, api, onClose, on
 // ---------- Add / rename (team management) ----------
 function BatteryForm({ battery, batteries, api, onClose }) {
   useEscape(onClose);
+  const four = useV4();
   const editing = !!battery;
   const [label, setLabel] = useState(battery?.label || nextLabel(batteries));
   const [color, setColor] = useState(battery?.color || '');
   const [ready, setReady] = useState(false); // a new one starts as Charged?
-  const clash = hasLabel(batteries, label, battery?.id);
+  const [added, setAdded] = useState([]); // labels added with this form open
+  const box = useRef(null);
+  // The ones just added count too: the list may not have them back yet.
+  const all = [...batteries, ...added.filter((l) => !hasLabel(batteries, l)).map((l) => ({ id: `new-${l}`, label: l }))];
+  const clash = hasLabel(all, label, battery?.id);
   const ok = label.trim().length > 0 && !clash;
+  const save = () => {
+    if (editing) api.editBattery(battery, { label: label.trim().slice(0, 20), color });
+    else api.addBattery({ label, color, status: ready ? 'charged' : 'needs' });
+  };
   const submit = (e) => {
     e.preventDefault();
     if (!ok) return;
-    if (editing) api.editBattery(battery, { label: label.trim().slice(0, 20), color });
-    else api.addBattery({ label, color, status: ready ? 'charged' : 'needs' });
+    save();
     onClose();
+  };
+  // Several packs in a row: save this one, then the next number, same form.
+  const another = () => {
+    if (!ok) return;
+    save();
+    const l = label.trim().slice(0, 20);
+    setAdded([...added, l]);
+    setLabel(nextLabel([...all, { label: l }]));
+    setColor('');
+    if (!isTouch) box.current?.focus();
   };
   return (
     <Overlay>
@@ -279,11 +298,11 @@ function BatteryForm({ battery, batteries, api, onClose }) {
           </div>
           <label className="mf-field">
             <span>Number or label</span>
-            <input className="input mono" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} autoFocus={!isTouch} />
+            <input ref={box} className="input mono" value={label} maxLength={20} onChange={(e) => setLabel(e.target.value)} autoFocus={!isTouch} />
           </label>
           {clash && <p className="bat-warn small">There’s already a battery with that number.</p>}
           <div>
-            <span className="mf-label">Color tag</span>
+            <span className="mf-label">Color tag (optional)</span>
             <div className="bat-colors" role="radiogroup" aria-label="Color tag">
               {BATTERY_COLORS.map(([id, name]) => (
                 <button
@@ -296,7 +315,7 @@ function BatteryForm({ battery, batteries, api, onClose }) {
                   className={`bat-swatch bat-c-${id || 'none'}${color === id ? ' on' : ''}`}
                   onClick={() => setColor(id)}
                 >
-                  {color === id && <Icon name="check" size={16} />}
+                  {color === id && id && <Icon name="check" size={16} />}
                 </button>
               ))}
             </div>
@@ -307,10 +326,20 @@ function BatteryForm({ battery, batteries, api, onClose }) {
               It’s already charged
             </label>
           )}
+          {added.length > 0 && (
+            <p className="bat-added small" role="status">
+              <Icon name="check" size={16} /> Added <span className="mono">{added.join(', ')}</span>
+            </p>
+          )}
           <div className="row gap end dialog-actions">
+            {!editing && four && (
+              <button type="button" className="btn" disabled={!ok} onClick={another}>
+                Add another
+              </button>
+            )}
             <span className="spacer" />
             <button type="button" className="btn ghost" onClick={onClose}>
-              Cancel
+              {added.length ? 'Done' : 'Cancel'}
             </button>
             <button className="btn primary" disabled={!ok}>
               {editing ? 'Save' : 'Add battery'}

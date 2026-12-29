@@ -2551,7 +2551,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       saveMatch: (m, oldId) => store.saveMatch(m, actor, oldId).catch(fail),
       deleteMatch: (m) => store.deleteMatch(m.id).catch(fail),
       // Our score: on the match, and as a run in the match log.
-      logMatchScore: (match, { auto, teleop, endgame, result, drivers, roles }) => {
+      logMatchScore: (match, { auto, teleop, endgame, scored, result, drivers, roles }) => {
         const run = {
           date: teamDay(match.time || Date.now()),
           type: 'match',
@@ -2562,10 +2562,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           auto,
           teleop,
           endgame,
+          scored,
           matchId: match.id,
           event: match.event || '',
         };
-        const ours = { auto, teleop, endgame, total: auto + teleop + endgame, runId: match.ours?.runId || null, by: actor.name, at: Date.now() };
+        const ours = { auto, teleop, endgame, scored, total: auto + teleop + endgame, runId: match.ours?.runId || null, by: actor.name, at: Date.now() };
         return store.logMatchScore(match.id, run, ours, result, actor).catch(fail);
       },
       setChecklistQueue: (list, queue) => store.setChecklistQueue(list.id, queue).catch(fail),

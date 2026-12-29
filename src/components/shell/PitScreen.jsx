@@ -13,6 +13,7 @@ import { shownItems } from '../../../functions/shared/checklists.js';
 import { compDates, compStatus } from '../../competitions.js';
 import { teamDay } from '../../../functions/shared/coins.js';
 import { rolesFromTeam } from '../../driveRoles.js';
+import { padBoxes, runPoints } from '../../runLog.js';
 import {
   MATCH_WINDOW,
   QUEUE_LEAD,
@@ -226,8 +227,7 @@ function ScorePad({ matches, now, driveTeam, api }) {
   useEffect(() => {
     if (!match || loadedFor.current === match.id) return;
     loadedFor.current = match.id;
-    const o = match.ours;
-    setVals({ auto: o ? String(o.auto ?? '') : '', teleop: o ? String(o.teleop ?? '') : '', endgame: o ? String(o.endgame ?? '') : '' });
+    setVals(padBoxes(match.ours));
     setResult(match.result || '');
     setField('auto');
   }, [match]);
@@ -246,9 +246,7 @@ function ScorePad({ matches, now, driveTeam, api }) {
   };
   const save = () => {
     api.logMatchScore(match, {
-      auto: n('auto'),
-      teleop: n('teleop'),
-      endgame: n('endgame'),
+      ...runPoints(vals), // and whether any was typed: only Win tapped isn't 0 points
       result,
       drivers: (driveTeam?.drivers || []).filter(Boolean),
       // Who drove, operated, coached and was human player (the match log's Drive team).
@@ -1266,7 +1264,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
     [scoutTeams, event.code],
   );
   const eventList = useMemo(() => {
-    const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc.matches || [] : [];
+    const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc?.matches || [] : [];
     return full.length ? withDelay(full, settings, today) : ours.map(asEventLine);
   }, [eventDoc, event.code, settings.compDelay, today, ours]);
   const [sheet, setSheet] = useState(null); // { match, edit }, { event: { tab, q } } or { team }

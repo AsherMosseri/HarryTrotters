@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
 import { WhenSure } from './Waiting.jsx';
 import { shortDate, todayISO } from '../milestones.js';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
-import { GuessCard } from './Life.jsx';
+import { GuessCard, GuessCard4 } from './Life.jsx';
 import Debrief from './shell/Debrief.jsx';
 import { sortMatches } from '../../functions/shared/matches.js';
 import { BatteriesSection } from './Batteries.jsx';
-import { winnerLine } from '../../functions/shared/predict.js';
-import { RUN_ROLES, driversOf, roleCounts, rolesFromTeam, rolesOf } from '../driveRoles.js';
+import { guessNow, winnerLine } from '../../functions/shared/predict.js';
+import { RUN_ROLES, driversOf, lastRoles, roleCounts, rolesFromTeam, rolesOf } from '../driveRoles.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
-import { byRunOrder, emptyRun, runAverages, shortEvents, QUALS_PER_EVENT } from '../runLog.js';
+import { byRunOrder, chartLabels, chartRuns, emptyRun, pointBoxes, runAverages, runPoints, shortEvents, QUALS_PER_EVENT } from '../runLog.js';
 import { useV4 } from '../controls.js';
 
 const PERIODS = [
@@ -44,8 +45,8 @@ function ScoreChart({ runs }) {
     return () => ro.disconnect();
   }, []);
 
-  const H = 230;
-  const m = { top: 12, right: 64, bottom: 28, left: 36 };
+  const H = 242;
+  const m = { top: 12, right: 6, bottom: 40, left: 36 };
   const plotW = width - m.left - m.right;
   const plotH = H - m.top - m.bottom;
   const { step, max } = niceScale(Math.max(...runs.map(total), 1));
@@ -53,8 +54,7 @@ function ScoreChart({ runs }) {
   const band = plotW / runs.length;
   const barW = Math.max(6, Math.min(36, band * 0.62));
   const ticks = Array.from({ length: max / step + 1 }, (_, i) => i * step);
-  const labelEvery = Math.max(1, Math.ceil(runs.length / Math.max(2, Math.floor(plotW / 70))));
-  const last = runs.length - 1;
+  const labels = useMemo(() => chartLabels(runs, band), [runs, band]);
 
   const segments = (r, i) => {
     const x = m.left + band * i + (band - barW) / 2;
@@ -111,11 +111,16 @@ function ScoreChart({ runs }) {
                   s.h > 0 ? <rect key={s.key} className={`seg-${s.key}`} x={s.x} y={s.y} width={barW} height={s.h} /> : null,
                 )}
               </g>
-              {i % labelEvery === 0 || i === last ? (
-                <text x={m.left + band * i + band / 2} y={H - 8} textAnchor="middle" className="tick">
-                  {shortDate(r.date)}
+              {labels[i].run && (
+                <text x={m.left + band * i + band / 2} y={H - 24} textAnchor="middle" className="tick tick-run">
+                  {labels[i].run}
                 </text>
-              ) : null}
+              )}
+              {labels[i].day && (
+                <text x={m.left + band * i + band / 2} y={H - 8} textAnchor="middle" className="tick">
+                  {shortDate(labels[i].day)}
+                </text>
+              )}
               {/* Hit target: the whole column, bigger than the bar */}
               <rect
                 x={m.left + band * i}
@@ -129,14 +134,6 @@ function ScoreChart({ runs }) {
             </g>
           );
         })}
-        {/* Direct labels beside the newest bar */}
-        {segments(runs[last], last)
-          .filter((s) => s.h >= 12)
-          .map((s) => (
-            <text key={s.key} x={s.x + barW + 6} y={s.y + s.h / 2 + 4} className="direct-label">
-              {PERIODS.find((p) => p.key === s.key).label}
-            </text>
-          ))}
       </svg>
       {a && (
         <div className="chart-tip" style={{ left: Math.min(Math.max(aX, 90), width - 90), top: Math.max(0, y(total(a)) - 8) }}>
@@ -158,7 +155,7 @@ function ScoreChart({ runs }) {
   );
 }
 
-function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
+function RunDialog({ run, roster, driveTeam, lastTeam, onClose, onSave, onDelete }) {
   useEscape(onClose);
   const isNew = !run.id;
   const [form, setForm] = useState({
@@ -167,13 +164,12 @@ function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
     matchNumber: run.matchNumber || '',
     result: run.result || '',
     // Who drove, operated, coached and was human player. A new run starts
-    // from the pit screen's drive team; an older run from its drivers list.
+    // from the last run's drive team (before 4.0: the pit screen's); an older
+    // run only ever from its own drivers list.
     roles:
       rolesOf(run) ||
-      (isNew ? rolesFromTeam(driveTeam) : { driver: run.drivers?.[0] || '', operator: run.drivers?.[1] || '', coach: '', human: '' }),
-    auto: run.auto ?? '',
-    teleop: run.teleop ?? '',
-    endgame: run.endgame ?? '',
+      (isNew ? lastTeam || rolesFromTeam(driveTeam) : { driver: run.drivers?.[0] || '', operator: run.drivers?.[1] || '', coach: '', human: '' }),
+    ...pointBoxes(run),
     penalties: run.penalties || '',
     issues: run.issues || '',
     notes: run.notes || '',
@@ -191,9 +187,7 @@ function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
         drivers: driversOf(form.roles),
         matchNumber: form.type === 'match' ? form.matchNumber.trim() : '',
         result: form.type === 'match' ? form.result : '',
-        auto: num(form.auto),
-        teleop: num(form.teleop),
-        endgame: num(form.endgame),
+        ...runPoints(form),
         penalties: num(form.penalties),
         issues: form.issues.trim(),
         notes: form.notes.trim(),
@@ -215,12 +209,12 @@ function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
           </div>
           <div className="fields">
             <span className="field-label">Type</span>
-            <div className="segmented">
+            <div className="seg-tabs run-seg" role="group" aria-label="Type">
               {[
                 ['practice', 'Practice'],
                 ['match', 'Competition match'],
               ].map(([id, label]) => (
-                <button type="button" key={id} className={`plain-seg${form.type === id ? ' on' : ''}`} onClick={() => set({ type: id })}>
+                <button type="button" key={id} aria-pressed={form.type === id} onClick={() => set({ type: id })}>
                   {label}
                 </button>
               ))}
@@ -234,30 +228,31 @@ function RunDialog({ run, roster, driveTeam, onClose, onSave, onDelete }) {
                 <label className="field-label" htmlFor="r-match">
                   Match
                 </label>
-                <div className="row gap wrap">
-                  <input
-                    id="r-match"
-                    className="input match-no"
-                    value={form.matchNumber}
-                    onChange={(e) => set({ matchNumber: e.target.value })}
-                    placeholder="e.g. Q12"
-                  />
-                  <div className="segmented">
-                    {Object.entries(RESULTS).map(([id, label]) => (
-                      <button
-                        type="button"
-                        key={id}
-                        className={`plain-seg${form.result === id ? ' on' : ''}`}
-                        onClick={() => set({ result: form.result === id ? '' : id })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <input
+                  id="r-match"
+                  className="input"
+                  value={form.matchNumber}
+                  onChange={(e) => set({ matchNumber: e.target.value })}
+                  placeholder="e.g. Q12"
+                />
+                <span className="field-label">Result</span>
+                <div className="seg-tabs run-seg" role="group" aria-label="Result">
+                  {Object.entries(RESULTS).map(([id, label]) => (
+                    <button type="button" key={id} aria-pressed={form.result === id} onClick={() => set({ result: form.result === id ? '' : id })}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </>
             )}
-            <span className="field-label">Drive team</span>
+            <div className="run-team-head">
+              <span className="field-label">Drive team</span>
+              {isNew && lastTeam && Object.values(form.roles).some(Boolean) && (
+                <button type="button" className="link-btn" onClick={() => set({ roles: rolesFromTeam(null) })}>
+                  Clear
+                </button>
+              )}
+            </div>
             <div className="run-roles">
               {RUN_ROLES.map(([key, label]) => (
                 <label key={key} className="run-role">
@@ -373,11 +368,15 @@ function DriveTeam({ run }) {
   );
 }
 
-// Who did what, across the runs shown: times in each role, and the average
-// total of the runs each person drove.
+// Who did what, across the runs shown: a line for each person (their jobs,
+// how many runs, and the average total of the runs they drove). Runs that
+// don't say who did what count for nobody, so a line under the list says how
+// many there are.
 function WhoDidWhat({ runs }) {
-  // A run with no points entered still counts as driven, but not in the average.
-  const people = useMemo(() => roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))), [runs]);
+  const people = useMemo(() => {
+    const times = (p) => RUN_ROLES.reduce((n, [key]) => n + p[key], 0);
+    return roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))).sort((a, b) => times(b) - times(a) || a.name.localeCompare(b.name));
+  }, [runs]);
   if (!people.length) return null;
   return (
     <section className="chart-card who-did-what">
@@ -418,6 +417,49 @@ function WhoDidWhat({ runs }) {
   );
 }
 
+// 4.0's: a row per person, which fits a phone without scrolling sideways.
+function WhoDidWhat4({ runs }) {
+  // A run with no points entered still counts as driven, but not in the average.
+  const people = useMemo(() => roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))), [runs]);
+  if (!people.length) return null;
+  const blank = runs.filter((r) => !rolesOf(r)).length;
+  return (
+    <section className="chart-card who-did-what">
+      <h2>Who did what</h2>
+      <ul className="wdw-list">
+        {people.map((p) => (
+          <li key={p.name}>
+            <Avatar name={p.name} size={32} />
+            <span className="wdw-main">
+              <b>{p.name}</b>
+              <span className="muted small">
+                {RUN_ROLES.filter(([key]) => p[key])
+                  .map(([key, label]) => (p[key] === p.runs ? label : `${label} ${p[key]}`))
+                  .join(' · ')}
+              </span>
+            </span>
+            <span className="wdw-nums">
+              <span>
+                <b className="mono">{p.runs}</b> {p.runs === 1 ? 'run' : 'runs'}
+              </span>
+              {p.avgDriven != null && (
+                <span className="muted small">
+                  avg. <span className="mono">{p.avgDriven}</span> driving
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {blank > 0 && (
+        <p className="muted small wdw-blank">
+          {blank} of these {runs.length} runs {blank === 1 ? 'doesn’t' : 'don’t'} say who did what. Tap a run to fill it in.
+        </p>
+      )}
+    </section>
+  );
+}
+
 // onTimer: open the practice match timer (4.0); draft: a run from the
 // timer's "Log this run" to open in the form (then onDraftOpened).
 export default function RunsView({ runs, roster, api, actor, predictions = [], matches = [], batteries = [], driveTeam = null, onTimer = null, draft = null, onDraftOpened }) {
@@ -443,14 +485,31 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
   }, [shown]);
   // 4.0: the latest past event day with fewer than 5 qualification matches logged.
   const four = useV4();
-  const short = useMemo(() => (four ? shortEvents(runs, todayISO()) : []), [four, runs]);
+  const short = useMemo(() => (four ? shortEvents(runs, todayISO(), QUALS_PER_EVENT, 1, matches) : []), [four, runs, matches]);
+  const bars = useMemo(() => chartRuns(shown), [shown]);
+  const withPoints = shown.filter((r) => !emptyRun(r)).length;
   const count = (type) => runs.filter((r) => r.type === type).length;
 
+  // 4.0: the runs come first, and the batteries are last. The guessing card is
+  // under the runs, or above them if a round is open when the page opens. Once
+  // it's decided the card stays there until you leave: it used to jump to the
+  // other place when a round started or ended, under the finger using it. A log
+  // with nothing in it is just its empty card (and what the team already has).
+  const guessing = guessNow(predictions, matches, Date.now()).open;
+  const guessSure = useSure(['?Predictions', '?Matches', '?Runs']);
+  const [guessAt, setGuessAt] = useState(null);
+  const [guessOn, setGuessOn] = useState(false);
+  if (!guessAt && guessSure) setGuessAt(guessing ? 'top' : 'below');
+  if (!guessOn && guessAt && (runs.length > 0 || guessing)) setGuessOn(true);
+  const noRuns = useSure('?Runs') && !runs.length;
+  const guess4 = actor && guessOn && <GuessCard4 predictions={predictions} matches={matches} actor={actor} api={api} />;
+  const packs = <BatteriesSection batteries={batteries} matches={matches} api={api} isManager={!!actor?.admin} />;
+
   return (
-    <main className="content runs">
+    <main className={`content runs${four ? ' runs4' : ''}`}>
       <div className="ms-header">
         <div>
-          <PageTitle>Practice &amp; match log</PageTitle>
+          <PageTitle>{four ? 'Match log' : 'Practice & match log'}</PageTitle>
         </div>
         <span className="spacer" />
         {onTimer && (
@@ -458,14 +517,17 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
             <Icon name="timer" size={16} /> Match timer
           </button>
         )}
-        <button className="btn primary" onClick={() => setEditing({})}>
-          <PlusIcon /> Log a run
-        </button>
+        {/* Nothing logged: the empty card has the only button. */}
+        {!(four && noRuns) && (
+          <button className="btn primary" onClick={() => setEditing({})}>
+            <PlusIcon /> Log a run
+          </button>
+        )}
       </div>
 
-      {actor && <GuessCard predictions={predictions} matches={matches} actor={actor} api={api} />}
-
-      <BatteriesSection batteries={batteries} matches={matches} api={api} isManager={!!actor?.admin} />
+      {!four && actor && <GuessCard predictions={predictions} matches={matches} actor={actor} api={api} />}
+      {four && guessAt === 'top' && guess4}
+      {!four && packs}
 
       {runs.length ? (
         <>
@@ -509,12 +571,14 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
                   Averages leave out {stats.empty} {stats.empty === 1 ? 'run' : 'runs'} with no points entered.
                 </p>
               )}
-              <section className="chart-card">
-                <h2>Points per run</h2>
-                <ScoreChart runs={shown.slice(-20)} />
-                {shown.length > 20 && <p className="muted tiny">Showing the latest 20 runs.</p>}
-              </section>
-              <WhoDidWhat runs={shown} />
+              {bars.length > 0 && (
+                <section className="chart-card">
+                  <h2>Points per run</h2>
+                  <ScoreChart runs={bars} />
+                  {withPoints > bars.length && <p className="muted tiny">Showing the latest {bars.length} runs with points.</p>}
+                </section>
+              )}
+              {!four && <WhoDidWhat runs={shown} />}
             </>
           ) : (
             <p className="empty"><WhenSure of="?Runs">No runs of this type yet.</WhenSure></p>
@@ -541,36 +605,40 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
                   <th className="num">TeleOp</th>
                   <th className="num">Endgame</th>
                   <th className="num">Total</th>
-                  <th>Problems</th>
+                  {!four && <th>Problems</th>}
                 </tr>
               </thead>
               <tbody>
                 {[...shown].reverse().map((r) => (
                   <tr key={r.id} onClick={() => setEditing(r)}>
                     <td className="nowrap">{shortDate(r.date)}</td>
-                    <td className="nowrap">
+                    <td className={four ? 'run-cell' : 'nowrap'}>
                       {runLabel(r)}
                       {r.result && <span className={`result result-${r.result}`}>{RESULTS[r.result]}</span>}
+                      {four && r.issues && <div className="run-issue">{r.issues}</div>}
                     </td>
                     <td className="muted small">
                       <DriveTeam run={r} />
                     </td>
-                    <td className="num">{r.auto}</td>
-                    <td className="num">{r.teleop}</td>
-                    <td className="num">{r.endgame}</td>
+                    {['auto', 'teleop', 'endgame'].map((k) => (
+                      <td key={k} className="num">
+                        {emptyRun(r) ? <span className="muted">–</span> : r[k]}
+                      </td>
+                    ))}
                     <td className="num">
-                      <b>{total(r)}</b>
+                      {emptyRun(r) ? <span className="muted" title="No points entered">–</span> : <b>{total(r)}</b>}
                       {r.penalties > 0 && <div className="muted tiny">{r.penalties} pen.</div>}
                       {guessOf.get(r.id)?.winners?.length > 0 && (
                         <div className="muted tiny run-guess">{winnerLine(guessOf.get(r.id))}</div>
                       )}
                     </td>
-                    <td className={r.issues ? 'issue-cell' : 'muted'}>{r.issues || '—'}</td>
+                    {!four && <td className={r.issues ? 'issue-cell' : 'muted'}>{r.issues || '—'}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {four && <WhoDidWhat4 runs={shown} />}
         </>
       ) : (
         <WhenSure of="?Runs" lines={3}>
@@ -578,7 +646,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
           <h2>No runs logged yet</h2>
           <p className="muted">
             After each practice run or match, log the Auto, TeleOp, and Endgame points and anything that went wrong. The chart shows whether
-            the robot's scores are climbing toward November 14.
+            the robot’s scores are going up.
           </p>
           <button className="btn primary" onClick={() => setEditing({})}>
             <PlusIcon /> Log the first run
@@ -587,6 +655,9 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
         </WhenSure>
       )}
 
+      {four && guessAt === 'below' && guess4}
+      {four && (runs.length > 0 || batteries.length > 0 || actor?.admin) && packs}
+
       {debrief && <Debrief match={debrief.match} next={debrief.next} api={api} onClose={() => setDebrief(null)} />}
 
       {editing && (
@@ -594,6 +665,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
           run={editing}
           roster={roster}
           driveTeam={driveTeam}
+          lastTeam={four ? lastRoles(runs, driveTeam) : null}
           onClose={() => setEditing(null)}
           onSave={async (data, issueTask) => {
             const r = editing;

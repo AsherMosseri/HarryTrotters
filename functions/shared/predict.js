@@ -29,6 +29,16 @@ export const runTotal = (r) => (Number(r?.auto) || 0) + (Number(r?.teleop) || 0)
 export const matchRoundId = (matchId) => `match-${matchId}`;
 export const isLive = (round) => round && (round.status === 'open' || round.status === 'locked');
 
+// What the Match log's card shows now: the live practice round, and the next
+// match up to three days ahead with its round (null until someone guesses).
+// open: a round is going, so the card moves to the top of the page.
+export function guessNow(predictions = [], matches = [], now) {
+  const run = predictions.filter((p) => p.kind === 'run' && isLive(p)).sort((a, b) => a.openedAt - b.openedAt)[0] || null;
+  const match = matches.filter((m) => m.time && m.time > now && !m.ours && m.time - now < 3 * 86400000).sort((a, b) => a.time - b.time)[0] || null;
+  const round = (match && predictions.find((p) => p.id === matchRoundId(match.id))) || null;
+  return { run, match, round, open: !!run || !!isLive(round) };
+}
+
 // A guess as a whole number in range, or null.
 export function cleanScore(v) {
   const n = Number(v);

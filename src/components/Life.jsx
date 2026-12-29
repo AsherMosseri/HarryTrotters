@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, DisplayName, Overlay } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
-import { useEscape, useLocalStorage } from '../util.js';
+import { isTouch, useEscape, useLocalStorage } from '../util.js';
 import { animOn, celebrate } from '../motion.js';
 import { isOnline } from '../connection.js';
 import { FULL_COINS, LINE_COINS, SIZE } from '../../functions/shared/bingo.js';
 import { streakShout } from '../../functions/shared/recap.js';
-import { MAX_SCORE, MIN_GUESSERS, WIN_COINS, isLive, matchRoundId, winnerLine } from '../../functions/shared/predict.js';
+import { EXACT_COINS, MAX_SCORE, MIN_GUESSERS, WIN_COINS, guessNow, matchRoundId, winnerLine } from '../../functions/shared/predict.js';
 import { CoinNum } from './CoinNum.jsx';
 import { Tile, TodayRow } from './shell/TodayRow.jsx';
 import { bingoFact } from '../../functions/shared/today.js';
@@ -524,8 +524,42 @@ function Guesses({ round }) {
   );
 }
 
-// One round: open (guess, or see who has), locked, or over.
-function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, hint = true }) {
+// The rules in full, under a box to guess in (3.12 and the pit screen).
+const FullRules = () => (
+  <p className="muted small">
+    Closest guess wins <CoinNum n={WIN_COINS} className="mono" /> coins (spot on, double). One guess each, hidden until it starts.
+    Whoever logs the score can’t win it.
+  </p>
+);
+
+// 4.0: the rules in one line; the rest of them behind the i.
+function GuessRules() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <p className="guess-rules">
+        <span>
+          Closest guess wins <CoinNum n={WIN_COINS} className="mono" /> coins, exact wins <CoinNum n={EXACT_COINS} className="mono" />.
+        </span>
+        <button type="button" className="icon-btn" aria-label="How guessing works" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="info" size={18} />
+        </button>
+      </p>
+      {open && (
+        <ul className="guess-more">
+          <li>One guess each. Guesses stay hidden until the run starts.</li>
+          <li>
+            It takes at least <span className="mono">{MIN_GUESSERS}</span> guesses for anyone to win.
+          </li>
+          <li>Whoever logs the score can’t win it.</li>
+        </ul>
+      )}
+    </>
+  );
+}
+
+// One round: open (guess, or see who has), locked, or over. box: its name for useKeepFocus.
+function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, rules = null, box }) {
   const myGuess = round ? (round.guesses?.[actor.name] ?? mine[round.id]) : null;
   const guessed = round && (round.guessers || []).includes(actor.name);
   const status = round?.status || 'open';
@@ -534,8 +568,11 @@ function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, 
     const r = await api.predict({ action, id: round.id });
     if (r?.error) await alertDialog({ title: r.error });
   };
+  const cancel = async () => {
+    if (await confirmDialog({ title: 'Cancel this round?', body: n ? 'The guesses go away and nobody wins coins.' : 'Nobody has guessed yet.', okLabel: 'Cancel round', cancelLabel: 'Keep it', danger: true })) await act('cancel');
+  };
   return (
-    <div className={`guess-round ${status}`}>
+    <div className={`guess-round ${status}`} data-box={box} tabIndex={box && -1}>
       <div className="guess-head">
         <Icon name="target" size={18} />
         <b>{title}</b>
@@ -553,7 +590,7 @@ function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, 
               Scored <span className="mono">{round.score}</span>
             </>
           ) : (
-            'Called off'
+            'Canceled'
           )}
         </span>
       </div>
@@ -571,12 +608,7 @@ function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, 
                 return r;
               }}
             />
-            {hint && (
-              <p className="muted small">
-                Closest guess wins <CoinNum n={WIN_COINS} className="mono" /> coins (spot on, double). One guess each, hidden until it
-                starts. Whoever logs the score can’t win it.
-              </p>
-            )}
+            {rules}
           </>
         ))}
       {status === 'done' && <p className="small guess-result">{winnerLine(round) || 'Nobody was close.'}</p>}
@@ -589,8 +621,8 @@ function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, 
             </button>
           )}
           {(round.openedBy === actor.name || actor.admin) && round.kind === 'run' && (
-            <button className="text-btn" onClick={() => act('cancel')}>
-              Call it off
+            <button className="text-btn" onClick={cancel}>
+              Cancel round
             </button>
           )}
         </div>
@@ -600,23 +632,28 @@ function RoundBox({ round, title, actor, api, mine, remember, onGuess, canLock, 
   );
 }
 
-// The Match log's guessing card: the next practice run, the next match (if
-// one is coming up), and how the last one went.
-export function GuessCard({ predictions = [], matches = [], actor, api }) {
-  const [mine, remember] = useMyGuesses();
+const matchTitle = (m) => `${m.label} at ${new Date(m.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+const lastDone = (predictions) => predictions.filter((p) => p.status === 'done').sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0))[0];
+
+// Start a round for the next practice run: [busy, start].
+function useStartRound(api) {
   const [busy, setBusy] = useState(false);
-  const now = Date.now();
-  const live = predictions.filter((p) => p.kind === 'run' && isLive(p)).sort((a, b) => a.openedAt - b.openedAt)[0];
-  const last = predictions.filter((p) => p.status === 'done').sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0))[0];
-  const nextMatch = matches
-    .filter((m) => m.time && m.time > now && !m.ours && m.time - now < 3 * 86400000)
-    .sort((a, b) => a.time - b.time)[0];
-  const matchRound = nextMatch ? predictions.find((p) => p.id === matchRoundId(nextMatch.id)) || null : null;
   const start = async () => {
     setBusy(true);
-    await api.predict({ action: 'open' });
+    const r = await api.predict({ action: 'open' });
     setBusy(false);
+    if (r?.error) await alertDialog({ title: r.error });
   };
+  return [busy, start];
+}
+
+// The Match log's guessing card: the next practice run, the next match (if
+// one is coming up), and how the last one went. 4.0 has GuessCard4.
+export function GuessCard({ predictions = [], matches = [], actor, api }) {
+  const [mine, remember] = useMyGuesses();
+  const [busy, start] = useStartRound(api);
+  const { run: live, match: nextMatch, round: matchRound } = guessNow(predictions, matches, Date.now());
+  const last = lastDone(predictions);
   return (
     <section className="chart-card guess-card">
       <h2>Guess the score</h2>
@@ -629,6 +666,7 @@ export function GuessCard({ predictions = [], matches = [], actor, api }) {
           mine={mine}
           remember={remember}
           canLock
+          rules={<FullRules />}
           onGuess={(score) => api.predict({ action: 'guess', id: live.id, score })}
         />
       ) : (
@@ -645,28 +683,123 @@ export function GuessCard({ predictions = [], matches = [], actor, api }) {
       {nextMatch && (
         <RoundBox
           round={matchRound}
-          title={`${nextMatch.label} at ${new Date(nextMatch.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+          title={matchTitle(nextMatch)}
           actor={actor}
           api={api}
           mine={mine}
           remember={(id, s) => remember(matchRoundId(nextMatch.id), s)}
-          hint={!live || live.status !== 'open' || (live.guessers || []).includes(actor.name)}
+          // Once is enough: not here too while the round above shows them.
+          rules={(!live || live.status !== 'open' || (live.guessers || []).includes(actor.name)) && <FullRules />}
           onGuess={(score) => api.predict({ action: 'guess', matchId: nextMatch.id, score })}
         />
       )}
-      {last && last !== live && (
+      {last && (
         <div className="guess-last">
           <span className="recap-label">Last one</span>
-          <RoundBox
-            round={last}
-            title={last.kind === 'match' ? last.label : 'Practice run'}
-            actor={actor}
-            api={api}
-            mine={mine}
-            remember={remember}
-          />
+          <RoundBox round={last} title={last.kind === 'match' ? last.label : 'Practice run'} actor={actor} api={api} mine={mine} remember={remember} />
         </div>
       )}
+    </section>
+  );
+}
+
+// What had the focus in the card is gone because of what it did (Start
+// guessing, Guess): the focus goes to the box that took its place, not back to
+// the top of the page. On a touch screen the box itself, not what you type in:
+// that would bring up the keyboard.
+function useKeepFocus() {
+  const card = useRef(null);
+  const at = useRef(null); // { el, box }
+  useEffect(() => {
+    const was = at.current;
+    if (!was || was.el.isConnected) return;
+    at.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const box = card.current?.querySelector(`[data-box="${was.box}"]`);
+    ((!isTouch && box?.querySelector('input, button')) || box)?.focus({ preventScroll: true });
+  });
+  return {
+    ref: card,
+    onFocus: (e) => (at.current = { el: e.target, box: e.target.closest('[data-box]')?.dataset.box }),
+    onBlur: (e) => e.target.isConnected && !e.target.disabled && (at.current = null),
+  };
+}
+
+// 4.0's: the same in fewer words. Nothing in it goes away or moves out of the
+// card while someone is using it, whatever their teammates do meanwhile.
+export function GuessCard4({ predictions = [], matches = [], actor, api }) {
+  const [mine, remember] = useMyGuesses();
+  const [busy, start] = useStartRound(api);
+  const [both, setBoth] = useState(false);
+  const [lastOpen, setLastOpen] = useState(false);
+  const focus = useKeepFocus();
+  const { run: live, match: nextMatch, round: matchRound } = guessNow(predictions, matches, Date.now());
+  const last = lastDone(predictions);
+  // One round at a time keeps the card small: opened while a practice round is
+  // going, the next match waits behind its name. Once its box has shown it
+  // stays: a round a teammate starts can't take the number being typed in it.
+  if (nextMatch && (!live || matchRound) && !both) setBoth(true);
+  const lastLine = last && (
+    <span>
+      Last time: {last.kind === 'match' ? last.label : 'the practice run'} scored <b className="mono">{last.score}</b>.{' '}
+      {(winnerLine(last) || 'Nobody was close').replace(/\.?$/, '.')}
+    </span>
+  );
+  return (
+    <section className="chart-card guess-card guess4" {...focus}>
+      <h2>Guess the score</h2>
+      <GuessRules />
+      {live ? (
+        <RoundBox
+          key={live.id}
+          box="run"
+          round={live}
+          title="Next practice run"
+          actor={actor}
+          api={api}
+          mine={mine}
+          remember={remember}
+          canLock
+          onGuess={(score) => api.predict({ action: 'guess', id: live.id, score })}
+        />
+      ) : (
+        <div className="guess-start" data-box="run" tabIndex={-1}>
+          <button className="btn" disabled={busy} onClick={start}>
+            <Icon name="target" size={16} /> Start guessing
+          </button>
+          <span className="muted small">for the next practice run</span>
+        </div>
+      )}
+      {nextMatch && !both && (
+        <button className="text-btn guess-too" onClick={() => setBoth(true)}>
+          Guess {nextMatch.label} too
+        </button>
+      )}
+      {nextMatch && both && (
+        <RoundBox
+          key={nextMatch.id}
+          box="match"
+          round={matchRound}
+          title={matchTitle(nextMatch)}
+          actor={actor}
+          api={api}
+          mine={mine}
+          remember={(id, s) => remember(matchRoundId(nextMatch.id), s)}
+          onGuess={(score) => api.predict({ action: 'guess', matchId: nextMatch.id, score })}
+        />
+      )}
+      {last &&
+        (last.guessers?.length > 0 ? (
+          <div className="guess-last4">
+            <button type="button" className="guess-last-line muted small" aria-expanded={lastOpen} onClick={() => setLastOpen(!lastOpen)}>
+              {lastLine}
+              <Icon name={lastOpen ? 'chevronUp' : 'chevronDown'} size={16} />
+            </button>
+            {lastOpen && <Guesses round={last} />}
+          </div>
+        ) : (
+          <p className="guess-last-line muted small">{lastLine}</p>
+        ))}
     </section>
   );
 }
@@ -694,6 +827,7 @@ export function PitGuess({ predictions = [], next, actor, api, now }) {
           api={api}
           mine={mine}
           remember={(id, s) => remember(matchRoundId(next.id), s)}
+          rules={<FullRules />}
           onGuess={(score) => api.predict({ action: 'guess', matchId: next.id, score })}
         />
       )}

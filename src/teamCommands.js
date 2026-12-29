@@ -2,6 +2,7 @@
 // typed, and the numbers they show. No React or Firebase in here.
 
 import { isOverdue } from '../functions/shared/school.js';
+import { emptyRun, runTotal } from './runLog.js';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const SHORT = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -110,9 +111,9 @@ export function parseMatch(text) {
 // The season so far: wins-losses-ties, best and average score.
 export function seasonRecord(runs) {
   const matches = (runs || []).filter((r) => r.type === 'match');
-  const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
   const count = (x) => matches.filter((r) => r.result === x).length;
-  const scores = matches.map(total);
+  // A match saved with only its result isn't a match of 0 points.
+  const scores = matches.filter((r) => !emptyRun(r)).map(runTotal);
   return {
     played: matches.length,
     wins: count('win'),

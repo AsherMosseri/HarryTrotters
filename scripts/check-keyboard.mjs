@@ -98,6 +98,7 @@ const CASES = [
   { id: 'resources', view: 'resources', open: ['.content button:has-text("Add")'], box: '#rs4-url' },
   { id: 'chat', view: 'chat', open: ['.c4-row'], box: '.composer textarea', page: true },
   { id: 'sheet', view: 'checklists', open: ['.cl4-name', '.cl4-edit', '.cl-more'], box: '#cl-d-note', sheet: true },
+  { id: 'question', view: 'judging', open: ['[data-tour=judging-questions]', btn('Add a question'), '.jd-add-notes'], box: '#jq-notes' },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },
 ];
 

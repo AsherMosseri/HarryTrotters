@@ -4,6 +4,7 @@
 // practice stats and question picking, outreach totals, and the portfolio text.
 // Run: node scripts/test-ftc.mjs
 import * as F from '../functions/shared/ftc.js';
+import { normalizeUrl } from '../functions/shared/wishlist.js';
 import { readiness } from '../src/readiness.js';
 
 let passes = 0;
@@ -39,6 +40,26 @@ eq(F.cleanSettings({ minutes: 12, presentMin: 4 }).value, { minutes: 12, present
 for (const bad of [{ minutes: 0, presentMin: 0 }, { minutes: 31, presentMin: 1 }, { minutes: 10.5, presentMin: 5 }, { minutes: 10, presentMin: 10 }, { minutes: 10, presentMin: -1 }, { minutes: '10', presentMin: 5 }])
   eq(!!err(F.cleanSettings(bad)), true, `settings refused: ${JSON.stringify(bad)}`);
 eq(F.cleanSettings({ minutes: 10, presentMin: 0 }).value.presentMin, 0, 'no presentation part is fine');
+
+// ---------- a question's answer notes ----------
+const withNotes = { text: 'Q?', topic: 'robot', who: [] };
+eq(F.cleanQuestion({ ...withNotes, notes: ' Lead with the arm.\nThen the test. ' }).value.notes, 'Lead with the arm.\nThen the test.', 'notes: trimmed, lines kept');
+eq('notes' in F.cleanQuestion(withNotes).value, false, 'no notes sent: none in the value (an older app doesn’t know about them)');
+eq(F.cleanQuestion({ ...withNotes, notes: '  ' }).value.notes, '', 'emptied');
+eq(!!err(F.cleanQuestion({ ...withNotes, notes: 'x'.repeat(F.ANSWER_MAX + 1) })), true, 'huge notes refused');
+eq(!!err(F.cleanQuestion({ ...withNotes, notes: { a: 1 } })), true, 'junk notes refused');
+{
+  const ctx = { me: 'Kim Vale', admin: true, now: 5, newId: 'n9', settings: { seeded: true }, questions: [{ id: 'q1', text: 'Old', topic: 'robot', who: [], order: 3, notes: 'Keep me' }, { id: 'q2', text: 'Two', topic: 'robot', who: [], order: 1 }] };
+  const saved = (d) => F.planFtc('question', d, ctx).writes?.at(-1).data;
+  eq(saved({ ...withNotes, notes: 'New' }).notes, 'New', 'a new question with notes');
+  eq('notes' in saved({ ...withNotes, notes: '' }), false, 'a new question without: no empty field saved');
+  eq(saved({ id: 'q1', ...withNotes }).notes, 'Keep me', 'an edit from an older app keeps the notes');
+  eq('notes' in saved({ id: 'q1', ...withNotes, notes: '' }), false, 'emptying the box takes them off');
+  eq(saved({ id: 'q1', ...withNotes, notes: 'Better' }).notes, 'Better', 'changed');
+  const moved = F.planFtc('order', { ids: ['q1', 'q2'] }, ctx).writes.find((w) => w.path === 'judging/q1');
+  eq([moved.data.notes, moved.data.order], ['Keep me', 1], 'reordering keeps them');
+  eq(err(F.planFtc('question', { id: 'q1', ...withNotes, notes: 'x' }, { ...ctx, admin: false })), 'Only team management can change the questions.', 'a teammate can’t write them');
+}
 
 // ---------- planFtc: the question bank ----------
 const base = { me: 'Asher Mosseri', admin: true, now: 1000, newId: 'n1' };
@@ -250,6 +271,42 @@ eq(readiness({ ...day, interviewRuns: 0 }).interview, { practiced: false }, 'nev
 eq(readiness({ ...day, interviewRuns: 0 }).ready, false, 'and not ready yet');
 eq(readiness({ ...day, interviewRuns: 2 }).ready, true, 'practiced: ready');
 eq(readiness({ ...day, interviewRuns: null }).interview, null, 'without 4.0 (null): nothing about it');
+
+// ---------- reordering while the bank changes ----------
+{
+  const bank = (...ids) => ids.map((id) => ({ id }));
+  const order = (ids, now) => F.followOrder(ids, bank(...now)).map((q) => q.id);
+  eq(order(['c', 'a', 'b'], ['a', 'b', 'c']), ['c', 'a', 'b'], 'the moves made so far');
+  eq(order(['c', 'a', 'b'], ['a', 'b', 'c', 'd']), ['c', 'a', 'b', 'd'], 'one added meanwhile goes last, the moves stay');
+  eq(order(['c', 'a', 'b'], ['b', 'c']), ['c', 'b'], 'one removed meanwhile is gone');
+  eq(order(['c', 'a'], ['d', 'c', 'e']), ['c', 'd', 'e'], 'both, in the bank’s order');
+  eq(order([], ['a', 'b']), ['a', 'b'], 'nothing moved yet');
+}
+
+// ---------- the outreach form ----------
+{
+  const ev = { title: 'Library demo', date: '2026-12-05', kind: 'demo', hours: { 'Kim Vale': 2 } };
+  const link = (l) => F.cleanOutreach({ ...ev, link: l });
+  eq(link('library.org/robots').value?.link, 'https://library.org/robots', 'a link typed without https:// gets it');
+  eq(link(' www.library.org ').value?.link, 'https://www.library.org', 'spaces around it go');
+  eq(link('http://library.org').value?.link, 'http://library.org', 'one with http:// stays as typed');
+  eq(link('').value?.link, '', 'no link is fine');
+  for (const bad of ['library', 'our site', 'javascript:alert(1)', 'https://']) eq(err(link(bad)), 'That link doesn’t look like a web address.', `refused: ${bad}`);
+  eq(!!err(link(`https://a.org/${'x'.repeat(F.LINK_MAX)}`)), true, 'too long refused');
+  for (const mail of ['me@school.org', 'mailto:me@school.org', 'https://me@school.org', 'me@school.org/robots']) eq(err(link(mail)), 'That looks like an email address. A link looks like library.org/robots.', `refused: ${mail}`);
+  eq(link('medium.com/@robots/post').value?.link, 'https://medium.com/@robots/post', 'an @ after the first slash is fine');
+  eq(normalizeUrl('me@school.org'), 'https://me@school.org', 'the Wishlist’s own check hasn’t changed');
+  const miss = (form, goers) => F.outreachMissing({ title: 'Demo', date: '2026-12-05', reached: '', link: '', ...form }, goers);
+  eq(miss({}, [['Kim Vale', '2']]), '', 'all there: nothing missing');
+  eq(miss({ title: ' ' }, [['Kim Vale', '']]), 'Still needed: what it was, hours for Kim.', 'a name and hours');
+  eq(miss({ date: '' }, []), 'Still needed: the date, who went.', 'the date and who went');
+  eq(miss({}, [['Kim Vale', '2'], ['Ola Reed', ''], ['Rory Vale', '0']]), 'Still needed: hours for Ola and Rory.', 'two people without hours');
+  eq(miss({}, [['Kim Vale', ''], ['Ola Reed', ''], ['Rory Vale', '']]), 'Still needed: hours for 3 people.', 'many: how many');
+  eq(miss({}, [['Kim Vale', '30']]), 'Hours can be up to 24 for each person.', 'too many hours says so');
+  eq(miss({ reached: '3.5' }, [['Kim Vale', '1']]), 'People reached has to be a whole number.', 'half a person');
+  eq(miss({ link: 'our site' }, [['Kim Vale', '1']]), 'That link doesn’t look like a web address.', 'a link that isn’t one');
+  eq(miss({ link: 'me@school.org' }, [['Kim Vale', '1']]), 'That looks like an email address. A link looks like library.org/robots.', 'an email address');
+}
 
 console.log(`${passes} passed, ${failures} failed`);
 process.exit(failures ? 1 : 0);
