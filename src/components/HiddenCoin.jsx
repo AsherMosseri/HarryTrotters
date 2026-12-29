@@ -161,7 +161,7 @@ export default function HiddenCoin({ ask, demo = false, held = false }) {
 
   useEffect(() => {
     if (!found) return undefined;
-    const t = setTimeout(() => setFound(null), 1800);
+    const t = setTimeout(() => setFound(null), found.note ? 5000 : 1800);
     return () => clearTimeout(t);
   }, [found]);
 
@@ -170,7 +170,11 @@ export default function HiddenCoin({ ask, demo = false, held = false }) {
     if (!c) return;
     setCoin(null);
     const r = await ask({ action: 'claim', token: c.token }).catch(() => null);
-    setFound({ x: c.x, y: c.y, text: r?.ok ? (r.paid ? `+${coinStyled(r.paid)}` : 'That’s today’s last one') : r?.note?.title || 'It got away' });
+    if (r?.ok && r.paid) return setFound({ x: c.x, y: c.y, text: `+${coinStyled(r.paid)}` });
+    // The server pays 0 only when the day's coins from finds, or the most coins
+    // anyone can have, are reached. (It said "That’s today’s last one", in thin
+    // gold words over whatever the page had there.)
+    setFound({ note: true, text: r?.ok ? 'You’re at the coin limit, so this one paid 0.' : r?.note?.title || 'It got away' });
   };
 
   return (
@@ -193,7 +197,7 @@ export default function HiddenCoin({ ask, demo = false, held = false }) {
         </button>
       )}
       {found && (
-        <div className="hidden-coin-found mono" style={{ left: found.x, top: found.y }} role="status">
+        <div className={found.note ? 'hidden-coin-note' : 'hidden-coin-found mono'} style={found.note ? undefined : { left: found.x, top: found.y }} role="status">
           {found.text}
         </div>
       )}

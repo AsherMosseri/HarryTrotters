@@ -3735,6 +3735,12 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
   animation: hc-up 1.8s ease-out forwards;
 }
 :root[data-theme='dark'] .hidden-coin-found { color: #ffd84d; }
+/* Words instead of "+4": a solid label of its own, clear of the tab bar. */
+.hidden-coin-note {
+  position: fixed; z-index: 30; pointer-events: none; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 15px; font-weight: 600; text-align: center;
+}
 @keyframes hc-in { from { opacity: 0; transform: scale(0.3) rotate(-40deg); } to { opacity: 1; transform: none; } }
 @keyframes hc-bob { 50% { transform: translateY(-3px) rotate(6deg); } }
 @keyframes hc-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
