@@ -4,9 +4,11 @@
 // averages that leave out runs with no points entered (two empty practices
 // pulled "Average auto" down from about 18 to 15); and the note when an
 // event day has fewer than the 5 qualification matches a league meet has.
-import { byRunOrder, chartLabels, chartRuns, emptyRun, pointBoxes, runAverages, runPoints, shortEvents, QUALS_PER_EVENT } from '../src/runLog.js';
+import { byRunOrder, chartLabels, chartRuns, emptyRun, padBoxes, pointBoxes, runAverages, runPoints, shortEvents, QUALS_PER_EVENT } from '../src/runLog.js';
 import { lastRoles, roleCounts } from '../src/driveRoles.js';
 import { runFromTimer } from '../src/matchTimer.js';
+import { seasonRecord } from '../src/teamCommands.js';
+import { readiness } from '../src/readiness.js';
 import { checks } from './assert.mjs';
 
 const { eq, ok, done } = checks();
@@ -95,13 +97,34 @@ eq(runPoints({ auto: '12', teleop: ' 7 ', endgame: '-3' }), { auto: 12, teleop: 
 ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, scored: true }), 'a real 0 is a score');
 ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, scored: false }), 'saved blank: not a score');
 ok(!emptyRun({ auto: 5, teleop: 0, endgame: 0, scored: false }), 'official points filled in later over a blank run: a score');
-ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12' }), 'a 0 from the match list (typed on the pit screen, or official) is a real 0');
+ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12' }), 'only Win tapped on the pit screen by an app from before `scored`: no points entered');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', scored: true }), 'a 0 typed on the pit screen is a real 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official' }), 'an official 0 is a real 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: false }), 'cleared in the log, then scored officially (the sync leaves scored alone): a real 0');
+// The pit screen's boxes when a match with a score is picked again.
+eq(padBoxes(null), { auto: '', teleop: '', endgame: '' }, 'pit screen: no score yet, blank boxes');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, scored: false }), { auto: '', teleop: '', endgame: '' }, 'pit screen: saved with only Win, blank boxes again (Update would turn 0s into a real 0)');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0 }), { auto: '', teleop: '', endgame: '' }, 'pit screen: the same, saved before `scored`');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, scored: true }), { auto: '0', teleop: '0', endgame: '0' }, 'pit screen: a typed 0 shows');
+eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, official: true }), { auto: '0', teleop: '0', endgame: '0' }, 'pit screen: an official 0 shows');
+eq(padBoxes({ auto: 12, teleop: 0, endgame: 5, total: 17 }), { auto: '12', teleop: '0', endgame: '5' }, 'pit screen: a score shows');
 const withZero = runAverages([run('2026-12-05', { auto: 10, teleop: 0, endgame: 0 }), run('2026-12-05', { auto: 0, teleop: 0, endgame: 0, scored: true }), run('2026-12-05', { auto: 0, teleop: 0, endgame: 0 })]);
 eq([withZero.auto, withZero.counted, withZero.empty], [5, 2, 1], 'averages: the real 0 counts, the blank run doesn’t');
 eq(pointBoxes({ id: 'x', auto: 0, teleop: 0, endgame: 0 }), { auto: '', teleop: '', endgame: '' }, 'editing a run saved with no points: the boxes are blank, so saving a note doesn’t make it a 0');
 eq(pointBoxes({ id: 'x', auto: 0, teleop: 0, endgame: 0, scored: true }), { auto: 0, teleop: 0, endgame: 0 }, 'editing a real 0: it shows');
 eq(pointBoxes({ id: 'x', auto: 4, teleop: 0, endgame: 0 }), { auto: 4, teleop: 0, endgame: 0 }, 'editing any other run: as saved');
 eq(pointBoxes({}), { auto: '', teleop: '', endgame: '' }, 'a new run: blank');
+
+// ---------- the same rule outside the Match log ----------
+const m = (more) => ({ type: 'match', auto: 0, teleop: 0, endgame: 0, ...more });
+eq(seasonRecord([m({ auto: 40, result: 'win' }), m({ result: 'win' }), m({ auto: 20, result: 'loss' })]), { played: 3, wins: 2, losses: 1, ties: 0, best: 40, avg: 30 }, '/match: a match with only its result counts as played, not as 0 points');
+eq(seasonRecord([m({ auto: 40 }), m({ scored: true })]).avg, 20, '/match: a real 0 counts');
+eq(seasonRecord([m({ result: 'win' })]).avg, 0, '/match: no points anywhere');
+const prac = (date, more) => ({ type: 'practice', date, auto: 0, teleop: 0, endgame: 0, ...more });
+const before = (runs) => readiness({ runs, goal: 50, today: '2026-12-10', eventDate: '2026-12-12' }).practice;
+eq(before([prac('2026-12-01', { auto: 60 }), prac('2026-12-02')])?.total, 60, 'Before the event: the last practice with points, not a blank one after it');
+eq(before([prac('2026-12-01', { auto: 60 }), prac('2026-12-02', { scored: true })])?.total, 0, 'Before the event: a real 0 counts');
+eq(before([prac('2026-12-02')]), null, 'Before the event: only a blank one, nothing to say');
 
 // ---------- the chart ----------
 const zero = run('2026-12-05', { matchNumber: 'Q50', auto: 0, teleop: 0, endgame: 0, scored: true });

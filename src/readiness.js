@@ -2,13 +2,12 @@
 // worked out from the tasks, parts, checklists and runs the page already has.
 import { isQueueChecklist } from './checklists.js';
 import { isOverdue } from '../functions/shared/school.js';
+import { emptyRun, runTotal } from './runLog.js';
 
 // The checklists that matter before the event (the pit's "Before queueing"
 // list is for match day and resets every match, so it doesn't count).
 const BEFORE_EVENT = /inspection|packing|pack list/i;
 export const isReadinessList = (c) => !isQueueChecklist(c) && BEFORE_EVENT.test(c?.title || '');
-
-const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
 
 // interviewRuns: how many judge interview practice runs there are (4.0's
 // Judging page), or null when that page isn't open to this person.
@@ -24,10 +23,10 @@ export function readiness({ tasks = [], parts = [], checklists = [], runs = [], 
     return { id: c.id, title: c.title, total: items.length, left: items.filter((i) => !i.done).length };
   }).filter((l) => l.total > 0);
   const practice = (runs || [])
-    .filter((r) => r.type === 'practice')
+    .filter((r) => r.type === 'practice' && !emptyRun(r))
     .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.createdAt || 0) - (b.createdAt || 0))
     .at(-1);
-  const score = practice ? { total: total(practice), date: practice.date } : null;
+  const score = practice ? { total: runTotal(practice), date: practice.date } : null;
   const g = Number(goal) > 0 ? Number(goal) : 0;
   const result = {
     show,

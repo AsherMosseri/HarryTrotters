@@ -8,7 +8,8 @@
 //                 in, so one event read Q37, Q26, Q12 and another Q16, Q23.
 //   runPoints     the form's three boxes as numbers, and whether any was filled
 //                 in (scored), so a real 0 isn't taken for a blank run
-//   pointBoxes    a run's points as the form's boxes show them
+//   pointBoxes    a run's points as the form's boxes show them (padBoxes: the
+//                 pit screen's)
 //   emptyRun      a run saved with no points entered
 //   runAverages   the numbers on top, leaving out empty runs: two practices
 //                 saved with no points pulled "Average auto" from 18 to 15
@@ -60,14 +61,14 @@ export function byRunOrder(a, b) {
 }
 
 export const runTotal = (r) => num(r?.auto) + num(r?.teleop) + num(r?.endgame);
-// No points entered: Auto, TeleOp and Endgame all blank or 0. The form says
-// which (scored) since blanks and typed 0s are both saved as 0. Older runs
-// don't have it: theirs is a real 0 only if it came from the match list
-// (typed on the pit screen, or official).
+// No points entered: Auto, TeleOp and Endgame all blank or 0. Blanks and typed
+// 0s are both saved as 0, so the Match log and the pit screen say which
+// (scored); a run from before that has no scored and stays blank. An official
+// score is always a real one, whatever scored says: the sync writes over a run
+// that was saved blank and leaves its scored as it was.
 export function emptyRun(r) {
-  if (runTotal(r) > 0) return false;
-  if (typeof r?.scored === 'boolean') return !r.scored;
-  return !r?.matchId;
+  if (runTotal(r) > 0 || r?.source === 'official') return false;
+  return r?.scored !== true;
 }
 const BOXES = ['auto', 'teleop', 'endgame'];
 export function runPoints(form) {
@@ -78,6 +79,13 @@ export function runPoints(form) {
 // A run saved with no points opens with blank boxes, not three 0s: saving a
 // note on it would turn those into a real 0.
 export const pointBoxes = (run) => Object.fromEntries(BOXES.map((k) => [k, emptyRun(run) ? '' : (run?.[k] ?? '')]));
+
+// The pit screen's boxes (words) for a match's saved score (match.ours): blank
+// again if it was saved with no points, or Update would turn that into a 0.
+export const padBoxes = (ours) => {
+  const boxes = ours ? pointBoxes({ ...ours, source: ours.official ? 'official' : '' }) : {};
+  return Object.fromEntries(BOXES.map((k) => [k, String(boxes[k] ?? '')]));
+};
 
 // runs: oldest first (byRunOrder). null with no runs.
 export function runAverages(runs = []) {
