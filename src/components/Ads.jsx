@@ -1192,8 +1192,9 @@ export function AdsSettings({
   const [tab, setTab] = useState('who');
   const [editing, setEditing] = useState(null);
   useEscape(onClose, !editing);
-  const set = (patch) => save({ ...latest.current, ...patch });
-  const setIn = (key, patch) => set({ [key]: { ...latest.current[key], ...patch } });
+  // A patch, or c => patch for a change that starts from what's there (a list).
+  const set = (patch) => save({ ...latest.current, ...(typeof patch === 'function' ? patch(latest.current) : patch) });
+  const setIn = (key, patch) => set((c) => ({ [key]: { ...c[key], ...(typeof patch === 'function' ? patch(c[key]) : patch) } }));
   // Changes that replace a lot at once can be undone. Undo puts back only
   // what this changed, so anything changed since stays.
   const setMany = (next, text) => {
@@ -1305,7 +1306,7 @@ export function AdsSettings({
                         key={n}
                         className={`chip${picked ? ' on' : ''}`}
                         aria-pressed={picked}
-                        onClick={() => set({ [listKey]: toggleIn(cfg[listKey], n) })}
+                        onClick={() => set((c) => ({ [listKey]: toggleIn(c[listKey], n) }))}
                       >
                         {picked ? (cfg.everyone ? '🚫 ' : '✓ ') : ''}
                         {n}
@@ -1325,7 +1326,7 @@ export function AdsSettings({
                           key={d}
                           className={`chip${cfg.schedule.days.includes(i) ? ' on' : ''}`}
                           aria-pressed={cfg.schedule.days.includes(i)}
-                          onClick={() => setIn('schedule', { days: toggleIn(cfg.schedule.days, i).sort() })}
+                          onClick={() => setIn('schedule', (x) => ({ days: toggleIn(x.days, i).sort() }))}
                         >
                           {d}
                         </button>
@@ -1437,7 +1438,7 @@ export function AdsSettings({
                       key={s.id}
                       className={`chip${cfg.board.columns.includes(s.id) ? ' on' : ''}`}
                       aria-pressed={cfg.board.columns.includes(s.id)}
-                      onClick={() => setIn('board', { columns: toggleIn(cfg.board.columns, s.id) })}
+                      onClick={() => setIn('board', (x) => ({ columns: toggleIn(x.columns, s.id) }))}
                     >
                       {s.short || s.label}
                     </button>
@@ -1931,10 +1932,12 @@ const SAMPLE_VIEWER = {
 // Who sees an ad and where it can show up.
 function AdTargeting({ id, cfg, set, roster }) {
   const t = cfg.targets[id] || {};
-  const toggle = (key, v) => {
-    const list = t[key] || [];
-    set({ targets: { ...cfg.targets, [id]: { ...t, [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] } } });
-  };
+  const toggle = (key, v) =>
+    set((c) => {
+      const now = c.targets[id] || {};
+      const list = now[key] || [];
+      return { targets: { ...c.targets, [id]: { ...now, [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] } } };
+    });
   const chips = (key, items) => (
     <div className="ads-days">
       {items.map(([v, label]) => {
@@ -2063,10 +2066,10 @@ function AdGroups({ groups, cfg, set, row }) {
               <>
                 {!query && (
                   <div className="row gap ads-group-tools">
-                    <button className="link-btn small" onClick={() => set({ off: cfg.off.filter((x) => !ids.includes(x)) })}>
+                    <button className="link-btn small" onClick={() => set((c) => ({ off: c.off.filter((x) => !ids.includes(x)) }))}>
                       Turn all on
                     </button>
-                    <button className="link-btn small" onClick={() => set({ off: [...new Set([...cfg.off, ...ids])] })}>
+                    <button className="link-btn small" onClick={() => set((c) => ({ off: [...new Set([...c.off, ...ids])] }))}>
                       Turn all off
                     </button>
                   </div>
@@ -2103,7 +2106,7 @@ function AdRow({ ad, cfg, set, roster = [], onShow, onEdit, onAct }) {
             {!ad.targeted && (
               <Choice
                 value={weight}
-                onChange={(v) => set({ weights: { ...cfg.weights, [ad.id]: v } })}
+                onChange={(v) => set((c) => ({ weights: { ...c.weights, [ad.id]: v } }))}
                 label={`How often ${ad.brand} shows`}
                 options={[
                   ['rare', 'Rare'],
@@ -2132,7 +2135,7 @@ function AdRow({ ad, cfg, set, roster = [], onShow, onEdit, onAct }) {
         </div>
         <Switch
           checked={!off}
-          onChange={(v) => set({ off: v ? cfg.off.filter((x) => x !== ad.id) : [...cfg.off, ad.id] })}
+          onChange={(v) => set((c) => ({ off: v ? c.off.filter((x) => x !== ad.id) : [...new Set([...c.off, ad.id])] }))}
           label={`Show ${ad.brand}`}
         />
       </div>
