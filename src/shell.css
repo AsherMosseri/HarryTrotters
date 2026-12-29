@@ -1039,6 +1039,7 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .run-team-head .link-btn { min-height: 32px; font-size: 14px; }
 @media (min-width: 761px) { .run-team-head { flex-direction: column; align-items: flex-start; align-self: start; gap: 2px; } }
 /* Who did what: a line for each person. */
+.who-did-what .grid td .avatar { vertical-align: middle; margin-right: 4px; }
 .wdw-list { list-style: none; margin: 0; padding: 0; }
 .wdw-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
 .wdw-list .avatar { flex: none; }
@@ -2553,8 +2554,15 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .guess-card { display: flex; flex-direction: column; gap: 12px; }
 .guess-card > h2 { margin-bottom: 0; }
 .guess-round { display: flex; flex-direction: column; gap: 8px; }
-.guess-card > :is(.guess-round, .guess-start) + .guess-round, .guess-last-line { border-top: 1px solid var(--hairline); padding-top: 12px; }
+.guess-card > .guess-round + .guess-round, .guess4 > .guess-start + .guess-round, .guess-last, .guess-last4, .guess4 > .guess-last-line { border-top: 1px solid var(--hairline); padding-top: 12px; }
+.guess-last { display: flex; flex-direction: column; gap: 6px; }
+/* 4.0: how the last one went is a line; a tap shows everyone's guesses. */
 .guess-last-line { margin: 0; }
+.guess-last4 { padding-top: 4px; }
+button.guess-last-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: none; color: var(--muted); text-align: left; cursor: pointer; }
+button.guess-last-line .icon { flex: none; }
+.guess-last4 .guess-list { padding: 4px 0; }
+.guess4 [data-box]:focus:not(:focus-visible) { outline: none; }
 .guess-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
 .guess-head .icon { color: var(--accent); flex: none; }
 .guess-round p { margin: 0; }
@@ -2573,6 +2581,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .guess-more { padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .guess-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .guess-start { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.guess-start p { margin: 0; flex: 1 1 260px; }
 .guess-result { margin: 0; font-weight: 600; }
 .run-guess { white-space: nowrap; }
 .pit-sec .guess-round { margin-top: 8px; }

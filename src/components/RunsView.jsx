@@ -6,7 +6,7 @@ import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useEscape } from '../util.js';
 import { confirmDialog } from './Dialogs.jsx';
-import { GuessCard } from './Life.jsx';
+import { GuessCard, GuessCard4 } from './Life.jsx';
 import Debrief from './shell/Debrief.jsx';
 import { sortMatches } from '../../functions/shared/matches.js';
 import { BatteriesSection } from './Batteries.jsx';
@@ -373,6 +373,52 @@ function DriveTeam({ run }) {
 // don't say who did what count for nobody, so a line under the list says how
 // many there are.
 function WhoDidWhat({ runs }) {
+  const people = useMemo(() => {
+    const times = (p) => RUN_ROLES.reduce((n, [key]) => n + p[key], 0);
+    return roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))).sort((a, b) => times(b) - times(a) || a.name.localeCompare(b.name));
+  }, [runs]);
+  if (!people.length) return null;
+  return (
+    <section className="chart-card who-did-what">
+      <h2>Who did what</h2>
+      <div className="table-wrap">
+        <table className="grid">
+          <thead>
+            <tr>
+              <th>Person</th>
+              {RUN_ROLES.map(([key, label]) => (
+                <th key={key} className="num">
+                  {label}
+                </th>
+              ))}
+              <th className="num" title="Average total of the runs they drove">
+                Avg. driving
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((p) => (
+              <tr key={p.name}>
+                <td className="nowrap">
+                  <Avatar name={p.name} size={20} /> {p.name}
+                </td>
+                {RUN_ROLES.map(([key]) => (
+                  <td key={key} className={`num${p[key] ? '' : ' muted'}`}>
+                    {p[key] || '—'}
+                  </td>
+                ))}
+                <td className={`num${p.avgDriven == null ? ' muted' : ''}`}>{p.avgDriven ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// 4.0's: a row per person, which fits a phone without scrolling sideways.
+function WhoDidWhat4({ runs }) {
   // A run with no points entered still counts as driven, but not in the average.
   const people = useMemo(() => roleCounts(runs.map((r) => ({ run: r, total: emptyRun(r) ? null : total(r) }))), [runs]);
   if (!people.length) return null;
@@ -444,12 +490,19 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
   const withPoints = shown.filter((r) => !emptyRun(r)).length;
   const count = (type) => runs.filter((r) => r.type === type).length;
 
-  // 4.0: the runs come first. The guessing card waits under them and moves to
-  // the top only while a round is open; the batteries are last. A log with
-  // nothing in it is just its empty card (and what the team already has).
+  // 4.0: the runs come first, and the batteries are last. The guessing card is
+  // under the runs, or above them if a round is open when the page opens. Once
+  // it's decided the card stays there until you leave: it used to jump to the
+  // other place when a round started or ended, under the finger using it. A log
+  // with nothing in it is just its empty card (and what the team already has).
   const guessing = guessNow(predictions, matches, Date.now()).open;
+  const guessSure = useSure(['?Predictions', '?Matches', '?Runs']);
+  const [guessAt, setGuessAt] = useState(null);
+  const [guessOn, setGuessOn] = useState(false);
+  if (!guessAt && guessSure) setGuessAt(guessing ? 'top' : 'below');
+  if (!guessOn && guessAt && (runs.length > 0 || guessing)) setGuessOn(true);
   const noRuns = useSure('?Runs') && !runs.length;
-  const guess = actor && (!four || runs.length > 0 || guessing) && <GuessCard predictions={predictions} matches={matches} actor={actor} api={api} />;
+  const guess4 = actor && guessOn && <GuessCard4 predictions={predictions} matches={matches} actor={actor} api={api} />;
   const packs = <BatteriesSection batteries={batteries} matches={matches} api={api} isManager={!!actor?.admin} />;
 
   return (
@@ -472,7 +525,8 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
         )}
       </div>
 
-      {(!four || guessing) && guess}
+      {!four && actor && <GuessCard predictions={predictions} matches={matches} actor={actor} api={api} />}
+      {four && guessAt === 'top' && guess4}
       {!four && packs}
 
       {runs.length ? (
@@ -584,7 +638,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
               </tbody>
             </table>
           </div>
-          {four && <WhoDidWhat runs={shown} />}
+          {four && <WhoDidWhat4 runs={shown} />}
         </>
       ) : (
         <WhenSure of="?Runs" lines={3}>
@@ -601,7 +655,7 @@ export default function RunsView({ runs, roster, api, actor, predictions = [], m
         </WhenSure>
       )}
 
-      {four && !guessing && guess}
+      {four && guessAt === 'below' && guess4}
       {four && (runs.length > 0 || batteries.length > 0 || actor?.admin) && packs}
 
       {debrief && <Debrief match={debrief.match} next={debrief.next} api={api} onClose={() => setDebrief(null)} />}
