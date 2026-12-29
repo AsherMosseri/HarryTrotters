@@ -6,9 +6,9 @@ import { DEMO_ALL, DEMO_BANKS } from '../learnDemo.js';
 import { AUTO_TIERS, simulate } from '../../functions/shared/autoPath.js';
 import { shuffleBy, timelineItems, timelineQuestion, whoItems, whoQuestion } from '../../functions/shared/teamQuiz.js';
 import { AWARD_CAPS, teamDay } from '../../functions/shared/coins.js';
-import { learnDays } from '../../functions/shared/usage.js';
+import { learnDays, usageTeam } from '../../functions/shared/usage.js';
 
-const SECRET = ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix', 'demo'];
+const SECRET = ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix', 'photo', 'demo'];
 const publicOf = (q) => Object.fromEntries(Object.entries(q).filter(([k]) => !SECRET.includes(k)));
 const byId = new Map(DEMO_ALL.map((q) => [q.id, q]));
 const NAMES = {
@@ -37,7 +37,7 @@ const roundTrip = () => {
   return ms > 0 ? new Promise((r) => setTimeout(r, Math.min(ms, 5000))) : null;
 };
 
-export function demoLearn(get, commit, listen) {
+export function demoLearn(get, commit, listen, team = () => ({})) {
   const st = (name) => {
     const s = get();
     s.quiz = s.quiz || {};
@@ -76,11 +76,11 @@ export function demoLearn(get, commit, listen) {
     s.awardKeys[key] = true;
     return pay;
   };
-  const teamItems = (bank, name) => {
+  const teamItems = (bank) => {
     const s = get();
     if (bank === 'who') {
       const items = whoItems({ logs: s.labLogs || [], tasks: s.tasks || [], now: Date.now(), days: 365 });
-      return { items, roster: [...new Set((s.tasks || []).flatMap((t) => t.assignees || []))].filter((n) => n !== name) };
+      return { items, roster: usageTeam(team()).team };
     }
     return { items: timelineItems({ versions: (s.robot?.versions || []).map((v) => ({ ...v, sample: 0 })), milestones: s.milestones || [] }) };
   };
@@ -132,7 +132,7 @@ export function demoLearn(get, commit, listen) {
       if (open && skip) q.stats.streak = 0;
       let question;
       if (bank === 'who' || bank === 'timeline') {
-        const team = teamItems(bank, me);
+        const team = teamItems(bank);
         const seen = q.banks[bank]?.seen || [];
         const made = bank === 'who' ? whoQuestion(team.items, { me, seen, roster: team.roster, seed: me }) : timelineQuestion(team.items, { seen, seed: me });
         if (!made) {
@@ -189,7 +189,7 @@ export function demoLearn(get, commit, listen) {
         difficulty = full.difficulty;
         const correct = full.kind === 'bug' ? answer === full.bugLine : typeof answer === 'string' && full.ports ? full.ports.includes(answer) : answer === full.answer;
         result = { correct };
-        for (const k of ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix']) if (full[k] !== undefined) result[k] = full[k];
+        for (const k of ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix', 'photo']) if (full[k] !== undefined) result[k] = full[k];
       }
       const stats = q.stats;
       stats.byBank = stats.byBank || {};

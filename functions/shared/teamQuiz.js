@@ -4,6 +4,8 @@
 // on its sample data. Nothing here is a secret by itself: it's the team's
 // data, which everyone can already see in the app.
 
+import { sameName } from './team.js';
+
 const DAY = 86400000;
 const first = (name = '') => name.split(' ')[0];
 
@@ -77,15 +79,20 @@ export function whoItems({ logs = [], tasks = [], rename = (n) => n, now = Date.
 }
 
 // The next "who did this?" for `me`: the newest item they haven't seen (not
-// their own), with four people to pick from. Returns { question, answer,
-// explain, id } or null when there's nothing new.
+// their own), with four people to pick from. `roster` is the team: only its
+// people are asked about or offered. Returns { question, answer, explain,
+// id } or null when there's nothing new.
 export function whoQuestion(items, { me, seen = [], roster = [], seed = '' }) {
   const done = new Set(seen);
-  const pool = items.filter((i) => i.person !== me && !done.has(i.id));
+  // A name typed a little differently is the same person: their name on the team.
+  const onTeam = (name) => roster.find((n) => sameName(n, name));
+  const pool = items
+    .filter((i) => !done.has(i.id) && onTeam(i.person) && !sameName(i.person, me))
+    .map((i) => ({ ...i, person: onTeam(i.person) }));
   if (!pool.length) return null;
   // Mostly recent: pick among the 6 newest so it doesn't feel like a list.
   const pick = shuffleBy(pool.slice(0, 6), `${seed}|${seen.length}`)[0];
-  const people = [...new Set([...items.map((i) => i.person), ...roster])].filter((n) => n && n !== pick.person && n !== me);
+  const people = [...new Set(roster)].filter((n) => n && n !== pick.person && !sameName(n, me));
   const wrong = shuffleBy(people, `${seed}|${pick.id}`).slice(0, 3);
   if (wrong.length < 1) return null;
   const choices = shuffleBy([pick.person, ...wrong], `${pick.id}|c`);
