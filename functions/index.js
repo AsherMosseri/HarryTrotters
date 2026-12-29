@@ -3462,6 +3462,7 @@ async function syncEvent(event, season, auth, { past = false } = {}) {
           auto: official.auto,
           teleop: official.teleop,
           endgame: official.endgame,
+          scored: true, // a real score, also over a run saved with no points
           matchId: id,
           event,
           source: 'official',

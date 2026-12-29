@@ -233,6 +233,7 @@ function OrderRow({ q, n, onKey }) {
 }
 function OrderDialog({ bank, onSave, onClose }) {
   const [ids, setIds] = useState(() => bank.map((q) => q.id));
+  const [moved, setMoved] = useState(false);
   // The bank as it is now, in the order made so far.
   const list = followOrder(ids, bank);
   const [busy, setBusy] = useState(false);
@@ -243,10 +244,12 @@ function OrderDialog({ bank, onSave, onClose }) {
     const next = list.map((q) => q.id);
     next.splice(to, 0, ...next.splice(from, 1));
     setIds(next);
+    setMoved(true);
   };
   const at = (id) => list.findIndex((q) => q.id === id);
   const submit = async () => {
-    if (list.every((q, i) => q.id === bank[i]?.id)) return onClose();
+    // Nothing moved: someone else's new order isn't put back.
+    if (!moved || list.every((q, i) => q.id === bank[i]?.id)) return onClose();
     setBusy(true);
     const r = await onSave({ ids: list.map((q) => q.id) });
     setBusy(false);

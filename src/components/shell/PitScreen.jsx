@@ -1264,7 +1264,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
     [scoutTeams, event.code],
   );
   const eventList = useMemo(() => {
-    const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc.matches || [] : [];
+    const full = eventDoc?.event === event.code || (eventDoc && !event.code) ? eventDoc?.matches || [] : [];
     return full.length ? withDelay(full, settings, today) : ours.map(asEventLine);
   }, [eventDoc, event.code, settings.compDelay, today, ours]);
   const [sheet, setSheet] = useState(null); // { match, edit }, { event: { tab, q } } or { team }

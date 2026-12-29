@@ -192,7 +192,7 @@ await step('outreach', kim, async () => {
   await kim.locator('.or-hour-row input').first().fill('2');
   await click(kim, '.or-dialog .d4-more');
   await kim.locator('#or-link').fill('kim@example.org');
-  eq(await kim.locator('.or-missing').textContent(), 'That’s an email address. A link looks like library.org/robots.', 'an email address isn’t a link, and it says why');
+  eq(await kim.locator('.or-missing').textContent(), 'That looks like an email address. A link looks like library.org/robots.', 'an email address isn’t a link, and it says why');
   await kim.locator('#or-link').fill('localhost.example.org/robots');
   await click(kim, '.or-dialog .d4-go');
   const ev = await until(async () => (await all('outreach'))[0]);
@@ -232,13 +232,13 @@ await step('pit', ola, async () => {
   eq([lost.result, lost.scored], ['loss', false], 'changed to Loss: still no points');
   const zero = await update(() => click(ola, '.sp-key[aria-label="0"]'));
   eq([zero.auto, zero.scored], [0, true], 'a typed 0 is a score');
-  // As the official sync writes it: over the run, leaving scored alone.
+  // As the official sync writes it: over the run, saying it was scored.
   await db.doc(`runs/${won.id}`).set({ scored: false }, { merge: true });
   const row = kim.locator('tr:has-text("Q31")').first();
   await kim.go('runs');
   await row.waitFor();
   ok(await until(async () => (await row.locator('[title="No points entered"]').count()) === 1), 'the Match log shows no points for it');
-  await db.doc(`runs/${won.id}`).set({ auto: 0, teleop: 0, endgame: 0, source: 'official' }, { merge: true });
+  await db.doc(`runs/${won.id}`).set({ auto: 0, teleop: 0, endgame: 0, scored: true, source: 'official' }, { merge: true });
   ok(await until(async () => (await row.locator('[title="No points entered"]').count()) === 0), 'an official 0 over it shows as a 0');
 });
 

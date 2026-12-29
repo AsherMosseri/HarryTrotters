@@ -266,7 +266,7 @@ export function cleanLink(raw) {
   return link && link.length <= LINK_MAX ? link : null;
 }
 const EMAIL = /^(https?:\/\/)?[^/?#]*@/i;
-const badLink = (raw) => (EMAIL.test(oneLine(raw)) ? 'That’s an email address. A link looks like library.org/robots.' : 'That link doesn’t look like a web address.');
+const badLink = (raw) => (EMAIL.test(oneLine(raw)) ? 'That looks like an email address. A link looks like library.org/robots.' : 'That link doesn’t look like a web address.');
 
 // Why Log an event can't be saved yet, or '' when it can. form: { title, date,
 // reached, link }; goers: [[name, hours as typed]].

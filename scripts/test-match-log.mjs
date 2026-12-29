@@ -100,7 +100,8 @@ ok(!emptyRun({ auto: 5, teleop: 0, endgame: 0, scored: false }), 'official point
 ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12' }), 'only Win tapped on the pit screen by an app from before `scored`: no points entered');
 ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', scored: true }), 'a 0 typed on the pit screen is a real 0');
 ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official' }), 'an official 0 is a real 0');
-ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: false }), 'cleared in the log, then scored officially (the sync leaves scored alone): a real 0');
+ok(emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: false }), 'an official score someone cleared is blank, not 0');
+ok(!emptyRun({ auto: 0, teleop: 0, endgame: 0, matchId: 'usfl1-q12', source: 'official', scored: true }), 'cleared in the log, then scored officially (the sync says scored): a real 0');
 // The pit screen's boxes when a match with a score is picked again.
 eq(padBoxes(null), { auto: '', teleop: '', endgame: '' }, 'pit screen: no score yet, blank boxes');
 eq(padBoxes({ auto: 0, teleop: 0, endgame: 0, total: 0, scored: false }), { auto: '', teleop: '', endgame: '' }, 'pit screen: saved with only Win, blank boxes again (Update would turn 0s into a real 0)');

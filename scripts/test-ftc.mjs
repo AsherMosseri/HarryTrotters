@@ -293,7 +293,7 @@ eq(readiness({ ...day, interviewRuns: null }).interview, null, 'without 4.0 (nul
   eq(link('').value?.link, '', 'no link is fine');
   for (const bad of ['library', 'our site', 'javascript:alert(1)', 'https://']) eq(err(link(bad)), 'That link doesn’t look like a web address.', `refused: ${bad}`);
   eq(!!err(link(`https://a.org/${'x'.repeat(F.LINK_MAX)}`)), true, 'too long refused');
-  for (const mail of ['me@school.org', 'mailto:me@school.org', 'https://me@school.org', 'me@school.org/robots']) eq(err(link(mail)), 'That’s an email address. A link looks like library.org/robots.', `refused: ${mail}`);
+  for (const mail of ['me@school.org', 'mailto:me@school.org', 'https://me@school.org', 'me@school.org/robots']) eq(err(link(mail)), 'That looks like an email address. A link looks like library.org/robots.', `refused: ${mail}`);
   eq(link('medium.com/@robots/post').value?.link, 'https://medium.com/@robots/post', 'an @ after the first slash is fine');
   eq(normalizeUrl('me@school.org'), 'https://me@school.org', 'the Wishlist’s own check hasn’t changed');
   const miss = (form, goers) => F.outreachMissing({ title: 'Demo', date: '2026-12-05', reached: '', link: '', ...form }, goers);
@@ -305,7 +305,7 @@ eq(readiness({ ...day, interviewRuns: null }).interview, null, 'without 4.0 (nul
   eq(miss({}, [['Kim Vale', '30']]), 'Hours can be up to 24 for each person.', 'too many hours says so');
   eq(miss({ reached: '3.5' }, [['Kim Vale', '1']]), 'People reached has to be a whole number.', 'half a person');
   eq(miss({ link: 'our site' }, [['Kim Vale', '1']]), 'That link doesn’t look like a web address.', 'a link that isn’t one');
-  eq(miss({ link: 'me@school.org' }, [['Kim Vale', '1']]), 'That’s an email address. A link looks like library.org/robots.', 'an email address');
+  eq(miss({ link: 'me@school.org' }, [['Kim Vale', '1']]), 'That looks like an email address. A link looks like library.org/robots.', 'an email address');
 }
 
 console.log(`${passes} passed, ${failures} failed`);
