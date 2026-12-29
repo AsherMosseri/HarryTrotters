@@ -17,7 +17,7 @@ import { useV4 } from '../../controls.js';
 import { nextDaily } from '../../dailyNext.js';
 
 export const GAMES = [
-  { key: 'parts', name: 'Name that part', icon: 'parts', blurb: 'goBILDA and REV parts, from a photo, what they do or their number.' },
+  { key: 'parts', name: 'Name that part', icon: 'parts', blurb: 'goBILDA and REV parts, by photo, use or part number.' },
   { key: 'rules', name: 'Rules check', icon: 'doc', blurb: 'BIOBUZZ manual scenarios, with the rule and page.' },
   { key: 'strategy', name: 'Strategy', icon: 'trophy', blurb: 'Scoring math, ranking points and match calls.' },
   { key: 'wiring', name: 'Wiring puzzle', icon: 'chip', blurb: 'Tap the right port on the Control or Expansion Hub.' },
