@@ -6,8 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { FIRST_MINUTE, SHOW_FOR, filmDue, filmOf, filmWaits, nextAt, stopped } from '../src/film/rules.js';
 import { backStep } from '../src/film/backStep.js';
-import { LONGEST_WAIT, ONE_ROUND, appCovered, cantWait, coverApp, holdCover } from '../src/cover.js';
+import { LONGEST_WAIT, ONE_ROUND, appCovered, cantWait, coverApp, holdCover, inputGuard, waitForPicker } from '../src/cover.js';
 import * as S from '../src/seen.js';
+import { clockFixes, onClockFixed, serverNow, setServerSkew, siteTime } from '../src/serverTime.js';
 import { makeControls } from '../src/controls.js';
 import { checks } from './assert.mjs';
 
@@ -147,6 +148,119 @@ const browser = () => {
   const round = holdCover(NOW, ONE_ROUND);
   eq([cantWait(NOW + 1), cantWait(NOW + ONE_ROUND)], [true, false], 'a round in a chat: a minute at most');
   round();
+}
+
+// ---- keys and taps under it ----
+{
+  const win = new EventTarget();
+  const press = (type, more) => win.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), more));
+  const el = { isConnected: true };
+  const keys = [];
+  const taps = [];
+  const guard = inputGuard(win);
+  // A page that loaded later, listening first thing on the window like the pet games do.
+  const heard = [];
+  for (const t of ['keydown', 'keyup', 'keypress', 'pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchend', 'click', 'wheel']) win.addEventListener(t, (e) => heard.push(`${t} ${e.code || e.pointerId || ''}`.trim()), true);
+  const all = () => heard.splice(0);
+  press('keydown', { code: 'Space' });
+  press('keyup', { code: 'Space' });
+  press('click');
+  eq(all(), ['keydown Space', 'keyup Space', 'click'], 'nothing up: every key and tap goes through');
+
+  press('keydown', { code: 'ArrowLeft' }); // held as it opens
+  all();
+  let open = guard({ el, onKey: (e) => keys.push(`${e.type} ${e.code}`), onTap: () => taps.push(1) });
+  press('keydown', { code: 'ArrowLeft', repeat: true });
+  press('keydown', { code: 'Space' });
+  press('keypress', { code: 'Space' });
+  press('keyup', { code: 'Space' });
+  press('pointerdown', { pointerId: 1 });
+  press('mousedown');
+  press('pointerup', { pointerId: 1 });
+  press('click');
+  press('wheel');
+  eq(all(), [], 'up: a game under it hears no key, tap or scroll');
+  eq([keys, taps.length], [['keydown ArrowLeft', 'keydown Space', 'keypress Space', 'keyup Space'], 1], '…and what’s over it hears them');
+  press('keyup', { code: 'ArrowLeft' });
+  eq(all(), ['keyup ArrowLeft'], 'a key held since before: the game hears it let go, or it would be stuck');
+  press('pointerup', { pointerId: 9 });
+  eq(all(), ['pointerup 9'], '…and a finger the same');
+
+  press('keydown', { code: 'Escape' });
+  open();
+  const again = Object.assign(new Event('keydown', { cancelable: true }), { code: 'Escape', repeat: true });
+  win.dispatchEvent(again);
+  press('keyup', { code: 'Escape' });
+  eq([all(), again.defaultPrevented], [[], true], 'the key that closed it, still held: the app under it never hears it');
+  press('keydown', { code: 'Escape' });
+  press('keyup', { code: 'Escape' });
+  eq(all(), ['keydown Escape', 'keyup Escape'], '…and the next press is the app’s');
+  open = guard({ el });
+  press('keydown', { code: 'KeyA' });
+  open();
+  press('keydown', { code: 'KeyA' }); // its keyup got lost (another window)
+  press('keyup', { code: 'KeyA' });
+  eq(all(), ['keydown KeyA', 'keyup KeyA'], 'a lost keyup blocks nothing');
+
+  const first = guard({ el });
+  const second = guard({ el });
+  first();
+  press('keydown', { code: 'KeyB' });
+  eq(all(), [], 'closed and opened at once: the old one closing doesn’t open the new one');
+  second();
+  second();
+  press('keyup', { code: 'KeyB' });
+  const broken = { isConnected: true };
+  guard({ el: broken });
+  broken.isConnected = false; // gone without a word
+  press('keydown', { code: 'KeyC' });
+  eq(all(), ['keydown KeyC'], 'its page is gone: nothing stays blocked');
+}
+{
+  // The camera, or a file picker.
+  const win = new EventTarget();
+  waitForPicker(win);
+  const at = (type, target) => {
+    const e = new Event(type);
+    Object.defineProperty(e, 'target', { value: target });
+    win.dispatchEvent(e);
+  };
+  const input = { type: 'file' };
+  at('click', { type: 'button' });
+  eq(cantWait(), false, 'a tap on anything else: no wait');
+  at('click', input);
+  eq(cantWait(), true, 'taking a photo: it waits');
+  at('change', { type: 'text' });
+  eq(cantWait(), true, '…until it’s taken');
+  at('change', input);
+  eq(cantWait(), false, 'taken');
+  at('click', input);
+  at('click', input);
+  at('cancel', input);
+  eq(cantWait(), false, 'or not');
+}
+
+// ---- a clock that's wrong ----
+{
+  let told = 0;
+  const off = onClockFixed(() => told++);
+  const real = Date.now();
+  siteTime(new Date(real + 40000).toUTCString());
+  eq([Math.abs(serverNow() - Date.now()) < 5, told, clockFixes()], [true, 0, 0], 'a clock 40 seconds off is left alone: a whole second isn’t exact enough to fix it');
+  siteTime(null);
+  siteTime('junk');
+  eq([Math.abs(serverNow() - Date.now()) < 5, told], [true, 0], 'no time, or junk: nothing');
+  siteTime(new Date(real - 20 * DAY).toUTCString());
+  ok(Math.abs(serverNow() - (real - 20 * DAY)) < 2000, 'a clock 20 days ahead: our own site’s time is used');
+  eq([told, clockFixes()], [1, 1], '…and whoever asked hears about it');
+  const late = { ...me, film: { at: real - 21 * DAY, by: '' } };
+  eq([filmDue({ ...late, now: Date.now() }), filmDue({ ...late, now: serverNow() })], [false, true], '…so a press from yesterday still plays');
+  siteTime(new Date(real).toUTCString());
+  ok(Math.abs(serverNow() - Date.now()) < 2000, 'someone set the clock right: back to it');
+  setServerSkew(Date.now() + 5000, Date.now());
+  siteTime(new Date(real - 20 * DAY).toUTCString());
+  ok(Math.abs(serverNow() - Date.now() - 5000) < 50, 'a timed answer from the server always wins');
+  off();
 }
 
 // ---- nobody without 4.0 ----

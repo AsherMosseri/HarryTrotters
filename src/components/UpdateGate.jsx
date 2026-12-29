@@ -4,6 +4,7 @@ import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
 import { checkWorkerNow, isSaved } from '../offline.js';
+import { siteTime } from '../serverTime.js';
 import { getHas4, mergeLog, subscribeHas4, topVersion, visibleLog } from '../versionGate.js';
 
 const CHECK_EVERY = 60 * 1000;
@@ -22,6 +23,7 @@ export function loadNewVersion(version) {
 async function fetchLive() {
   try {
     const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) siteTime(res.headers.get('date'));
     return res.ok ? await res.json() : null;
   } catch {
     return null;

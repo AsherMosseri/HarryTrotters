@@ -3,10 +3,10 @@
 // load; the film itself (Film.jsx and everything under it) loads only when
 // it's needed. Public builds save every file ahead of time (public/sw.js), so
 // it's usually on the device before the press.
-import { Component, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { chunk } from '../chunks.js';
 import { cantWait, useUpdateWaiting } from '../cover.js';
-import { serverNow } from '../serverTime.js';
+import { clockFixes, onClockFixed, serverNow } from '../serverTime.js';
 import { splashUp } from '../splash.js';
 import { filmDue, filmOf, filmWaits } from './rules.js';
 
@@ -78,6 +78,8 @@ export function useFilm({ store, actor, four, doc, known, here, account, flow, t
     letGo(t?.ctx);
     return null;
   };
+  // A clock that's days ahead would miss it: looked at again once that's known.
+  useSyncExternalStore(onClockFixed, clockFixes, clockFixes);
   const due = filmDue({ ...now.current, now: serverNow() });
   const at = film?.at || 0;
   useEffect(() => {

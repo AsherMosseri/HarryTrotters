@@ -4,6 +4,7 @@
 //   useAppCovered()   …is it? Season Wrapped's music and Tetris wait
 // The pet games and Pet City already pause when the window loses focus (a
 // call, another app), so they're told just that.
+//   guardInput(…)     its keys and taps are its own: nothing under it hears them
 //
 // Some games can't pause: a /crash round, a duel, a type race, Tetris against
 // someone. They say so (useCantWait), and what wants to cover the app waits
@@ -68,3 +69,60 @@ export function useCantWait(on, longest) {
   const yes = !!on;
   useEffect(() => (yes ? holdCover(Date.now(), longest) : undefined), [yes, longest]);
 }
+// The camera and the file picker are pages of the device's own: the app can't
+// tell it's under one, and would play out loud behind it.
+export function waitForPicker(win) {
+  let go = null;
+  const over = () => {
+    go?.();
+    go = null;
+  };
+  const file = (f) => (e) => e.target?.type === 'file' && f();
+  win.addEventListener('click', file(() => (over(), (go = holdCover()))), true);
+  for (const t of ['change', 'cancel']) win.addEventListener(t, file(over), true);
+}
+
+// Keys and taps. The games listen on the window itself, some of them first
+// thing (capture), so only a listener from before any of them can keep a key
+// from them: this file loads with the app, the games later. It's always there
+// and does nothing until a cover asks for it.
+//   guard({ el, onKey, onTap })  el: the cover's own page. It gets every key,
+//     and the clicks (onTap: its buttons can't hear them either). Returns the
+//     function that ends it; an el that's gone from the page ends it too.
+// What was pressed before it came up is let go under it, and what was pressed
+// on it is let go on it, even if it closes in between: no game is left with a
+// key that's stuck, and Escape held a moment too long closes one thing.
+const DOWN = { keydown: 'key', pointerdown: 'pointer', mousedown: 'mouse', touchstart: 'touch' };
+const UP = { keyup: 'key', pointerup: 'pointer', pointercancel: 'pointer', mouseup: 'mouse', touchend: 'touch', touchcancel: 'touch' };
+const REST = ['keypress', 'click', 'auxclick', 'dblclick', 'contextmenu', 'pointermove', 'mousemove', 'touchmove', 'wheel'];
+export function inputGuard(win) {
+  let top = null;
+  const held = new Set(); // pressed on the cover and not let go yet
+  const which = (e) => e.code || e.key || (e.pointerId ?? e.changedTouches?.[0]?.identifier ?? e.button);
+  const hear = (e) => {
+    if (top && !top.el.isConnected) top = null;
+    if (!top && !held.size) return;
+    const { type } = e;
+    const id = `${DOWN[type] || UP[type]} ${which(e)}`;
+    if (UP[type]) {
+      if (!held.delete(id)) return; // pressed before the cover came up
+    } else if (!top) {
+      if (!DOWN[type] || !held.has(id)) return;
+      if (!e.repeat) return void held.delete(id); // a new press: the last one's end got lost
+      e.preventDefault();
+    } else if (DOWN[type] && !e.repeat) held.add(id);
+    e.stopImmediatePropagation();
+    if (type.startsWith('key')) top?.onKey?.(e);
+    else if (type === 'click') top?.onTap?.(e);
+  };
+  for (const t of [...Object.keys(DOWN), ...Object.keys(UP), ...REST]) win?.addEventListener(t, hear, { capture: true, passive: !t.startsWith('key') });
+  return (cover) => {
+    top = cover;
+    return () => {
+      if (top === cover) top = null;
+    };
+  };
+}
+const page = typeof window === 'undefined' ? null : window;
+export const guardInput = inputGuard(page);
+if (page) waitForPicker(page);
