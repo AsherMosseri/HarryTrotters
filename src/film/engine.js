@@ -382,7 +382,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     if (gone || frozen) return;
     if (document.hidden || e?.type === 'pagehide') { if (!away) away = now(); ac?.suspend().catch(() => {}); return; }
     if (away) { clock += now() - away; veilAt += now() - away; away = 0; }
-    if (waits) return;
+    if (waits) { ac?.resume().catch(() => {}); return; }
     if (ac && !blocked) wake().then((ok) => { if (!ok && !gone && !away) heard(); });
     loop();
   }

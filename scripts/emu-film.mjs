@@ -162,6 +162,31 @@ eq(await up(rory), 0, 'first opened more than 14 days later: no');
 await db.doc('settings/controls').update({ film: { at: Date.now() - 13 * DAY, by: OWNER } });
 ok(!!(await plays(rory, 10000)), '13 days later: yes');
 await close(rory);
+// A device whose clock is 20 days ahead, a day after the press.
+await rory.addInitScript(() => {
+  const Real = Date;
+  const ahead = 20 * 86400000 * (localStorage.getItem('clock-ahead') ? 1 : 0);
+  window.Date = class extends Real {
+    constructor(...a) {
+      super(...(a.length ? a : [Real.now() + ahead]));
+    }
+    static now() {
+      return Real.now() + ahead;
+    }
+  };
+});
+await db.doc(`chatReads/${idOf('Rory Vale')}`).update({ 'seen.film': 1 });
+await db.doc('settings/controls').update({ film: { at: Date.now() - DAY, by: OWNER } });
+await rory.route('**/version.json*', (r) => r.abort());
+await rory.evaluate(() => localStorage.setItem('clock-ahead', '1'));
+await forget(rory);
+await sleep(3000);
+eq(await up(rory), 0, 'a clock 20 days ahead, and our own site not reached yet: it can’t know');
+await rory.unroute('**/version.json*');
+await rory.evaluate(() => window.dispatchEvent(new Event('online')));
+ok(!!(await plays(rory, 10000)), '…once the site says what time it is: it plays');
+await close(rory);
+await rory.evaluate(() => localStorage.removeItem('clock-ahead'));
 
 // ---------- without 4.0 ----------
 await db.doc('settings/controls').update({ v4Live: false, film: { at: Date.now(), by: OWNER } });
