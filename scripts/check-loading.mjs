@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+import { PALETTES } from '../src/nitro.js';
 import { SlowNet, playwright, site, sleep } from './first-open-kit.mjs';
 
 const argv = process.argv.slice(2);
@@ -155,11 +156,109 @@ try {
       if (SHOTS && scheme === 'dark') await page.screenshot({ path: join(SHOTS, `winter-problem-${size.replace(' ', '-')}.png`) });
       await ctx.close();
     }
+  // Every word can be read, on every theme, whatever part of the ground is going
+  // by under it (4.5:1; the falling flakes aside).
+  for (const scheme of ['dark', 'light'])
+    for (const size of ['phone', 'ipad', 'computer']) {
+      const { page, ctx } = await open({ size, scheme, note: {} });
+      await page.addStyleTag({ content: '.wn .fl { display: none !important }' });
+      const words = await page.evaluate(() => {
+        window.splash.step(2);
+        for (const a of document.getAnimations()) a.pause();
+        const m = document.querySelector('.splash-more');
+        m.hidden = false;
+        m.children[1].textContent = 'This is taking longer than usual. Your connection may be slow.';
+        return ['h1', 'h1 + p', '.splash-step', '.splash-more span'].map((q) => {
+          const e = document.querySelector(`#splash ${q}`);
+          const g = document.createRange();
+          g.selectNodeContents(e);
+          const r = g.getBoundingClientRect();
+          const c = document.createElement('canvas').getContext('2d');
+          c.fillStyle = getComputedStyle(e).color;
+          c.fillRect(0, 0, 1, 1);
+          return { q, x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width), height: Math.ceil(r.height), color: [...c.getImageData(0, 0, 1, 1).data] };
+        });
+      });
+      await page.addStyleTag({ content: '.splash-mark { visibility: hidden !important }' });
+      // The least contrast each word has with what's behind it (its worst 1 in 20 pixels).
+      const least = async () => {
+        const out = [];
+        for (const { q, color, ...clip } of words) {
+          const png = (await page.screenshot({ clip })).toString('base64');
+          const v = await page.evaluate(async ({ png, color }) => {
+            const im = new Image();
+            im.src = `data:image/png;base64,${png}`;
+            await im.decode();
+            const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d');
+            c.drawImage(im, 0, 0);
+            const d = c.getImageData(0, 0, im.width, im.height).data;
+            const f = (n) => (n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+            const lum = (r, g, b) => 0.2126 * f(r / 255) + 0.7152 * f(g / 255) + 0.0722 * f(b / 255);
+            const al = color[3] / 255;
+            const all = [];
+            for (let i = 0; i < d.length; i += 12) {
+              const bg = [d[i], d[i + 1], d[i + 2]];
+              const [a, b] = [lum(...bg.map((n, j) => color[j] * al + n * (1 - al))), lum(...bg)];
+              all.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+            }
+            return all.sort((a, b) => a - b)[Math.floor(all.length / 20)];
+          }, { png, color });
+          out.push([v, q]);
+        }
+        return out;
+      };
+      const ground = (t) => page.evaluate((t) => { const [a] = document.querySelector('.wn .gnd').getAnimations(); a.currentTime = a.effect.getTiming().duration * t; }, t);
+      let worst = [99];
+      let when = 0;
+      for (let t = 0; t < 1; t += 0.125) {
+        await ground(t);
+        for (const [v, q] of await least()) if (v < worst[0]) (worst = [v, q, 'no theme']), (when = t);
+      }
+      await ground(when);
+      for (const p of PALETTES) {
+        const [a, b] = p.colors.filter(Boolean);
+        await page.evaluate(([a, b]) => { const s = document.getElementById('splash').style; s.setProperty('--l-p', a); s.setProperty('--l-q', b); }, [a, b || a]);
+        for (const [v, q] of await least()) if (v < worst[0]) worst = [v, q, p.label];
+      }
+      check(worst[0] >= 4.5, `${size}, ${scheme}: every word is 4.5:1 or more on no theme and all ${PALETTES.length} (least ${worst[0].toFixed(2)}, ${worst[1]}, ${worst[2]})`);
+      await ctx.close();
+    }
   // The strip and the very top of the picture are one color.
   for (const scheme of ['dark', 'light']) {
     const { page, ctx } = await open({ scheme });
-    const c = await page.evaluate(() => [getComputedStyle(document.querySelector('.status-bar-band')).backgroundColor, /rgba?\([^)]+\)/.exec(getComputedStyle(document.querySelector('.wn')).backgroundImage)[0]]);
+    const c = await page.evaluate(() => [getComputedStyle(document.querySelector('.status-bar-band')).backgroundColor, /rgba?\([^)]+\)/.exec(getComputedStyle(document.querySelector('.wn .bg') || document.querySelector('.wn')).backgroundImage)[0]]);
     check(c[0] === c[1], `${scheme}: the sky starts in the status bar strip's color (${c.join(' / ')})`);
+    await ctx.close();
+  }
+
+  // ---------- how much of a phone's memory it takes ----------
+  // Each layer is a picture kept at its own size times the screen's 3 pixels to a
+  // point. (The page's own empty one, under it, is in there too.)
+  {
+    const { page, ctx } = await open({ scale: 3 });
+    const cdp = await ctx.newCDPSession(page);
+    let layers = [];
+    cdp.on('LayerTree.layerTreeDidChange', (e) => e.layers && (layers = e.layers));
+    await cdp.send('LayerTree.enable');
+    await sleep(1500);
+    const mb = layers.filter((l) => l.drawsContent).map((l) => (l.width * l.height * 9 * 4) / 1e6).sort((a, b) => b - a);
+    const total = mb.reduce((a, b) => a + b, 0);
+    const screen = (390 * 844 * 9 * 4) / 1e6;
+    check(total > 5 && total < 38, `a phone keeps ${total.toFixed(1)} MB for it, in ${mb.length} layers (under 38)`);
+    check(mb[0] <= screen * 1.3, `none bigger than 1.3 screens (${(mb[0] / screen).toFixed(2)})`);
+    // The far hills are only drawn down to where the nearer ones always hide them.
+    const gap = await page.evaluate(() => {
+      const far = document.querySelector('.wn .far').getBoundingClientRect().bottom;
+      const path = document.querySelector('.wn .mid path');
+      const m = path.getScreenCTM();
+      let low = 0;
+      for (let i = 0; i <= 300; i++) {
+        const p = path.getPointAtLength((path.getTotalLength() * i) / 300);
+        if (p.y < 150 && p.x > 1 && p.x < 599) low = Math.max(low, p.y * m.d + m.f);
+      }
+      return far - low;
+    });
+    check(gap > 0, `no gap between the far hills and the nearer ones (${gap.toFixed(1)} px to spare)`);
     await ctx.close();
   }
 
