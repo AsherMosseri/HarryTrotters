@@ -62,6 +62,8 @@ export function reportProblem(m, me, rename = (n) => n) {
   return '';
 }
 
+// "1 bombs" → "1 bomb". Also for the words older reports kept.
+export const oneOf = (text) => String(text || '').replace(/(^|\D)1 (bomb|guess)(?:es|s)\b/g, '$11 $2');
 // A few plain words about the card, for the owner.
 export function describeCard(cmd) {
   const g = cmd?.game || {};
@@ -73,8 +75,8 @@ export function describeCard(cmd) {
   if (n === 'roulette') return `Bet on ${g.spot}, the ball landed on ${g.n} (${g.color})`;
   if (n === 'blackjack') return `Your cards ${(g.you || []).join(' ')} · dealer ${(g.dealer || []).join(' ')} · ${cmd.status}`;
   if (n === 'crash') return `Crash: ${cmd.status}${g.at ? ` at ${g.at}x` : ''}`;
-  if (n === 'mines') return `Mines: ${g.bombs} bombs, ${(g.open || []).length} opened, ${cmd.status}`;
-  if (n === 'highlow') return `High-low: ${(g.history || []).length} guesses, ${cmd.status}`;
+  if (n === 'mines') return oneOf(`Mines: ${g.bombs} bombs, ${(g.open || []).length} opened, ${cmd.status}`);
+  if (n === 'highlow') return oneOf(`High-low: ${(g.history || []).length} guesses, ${cmd.status}`);
   if (n === 'challenge') {
     const r =
       g.kind === 'dice'

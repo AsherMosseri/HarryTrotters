@@ -10,6 +10,7 @@ import { useGifSearch } from './chat/Pickers.jsx';
 import { GIPHY_API_KEY } from '../config.js';
 import { freshSeason } from '../../functions/shared/coinSeason.js';
 
+const ANYONE = '\u0000any';
 // Asher's Controls (controls.js): turn tabs, channels, and features off for
 // everyone but him, preview what they see, and get to Shutdown and Commands.
 export default function ControlsPage({
@@ -44,7 +45,6 @@ export default function ControlsPage({
   // Shutdown or Commands open on top: Escape closes that one, not this.
   useEscape(onClose, !covered);
   const [tab, setTab] = useState('features');
-  const [as, setAs] = useState('');
   // Kept here, not in the section: looking at another tab mid-launch mustn't
   // lose "Launching…" or what went wrong.
   const [four, setFour] = useState({ asking: false, reset: null, busy: false, msg: '', failed: false });
@@ -59,12 +59,18 @@ export default function ControlsPage({
   const n = offCount(doc);
   const row = (key, id, title, hint) => (
     <div key={id} className={`cmd-admin-row${list(key).includes(id) ? ' off' : ''}`}>
-      <b className="ctl-title">{title}</b>
-      {hint && <span className="muted small grow">{hint}</span>}
-      {!hint && <span className="grow" />}
+      <span className="grow ctl-apply-text">
+        <b className="ctl-title">{title}</b>
+        {hint && <span className="muted small">{hint}</span>}
+      </span>
       <Switch checked={!list(key).includes(id)} onChange={(v) => set(key, [id], v, title)} label={`${title} on`} />
     </div>
   );
+  // A whole group off is for everyone, right away: it asks (turning on doesn't).
+  const flip = async (key, label, ids, allOn) => {
+    if (allOn && !(await confirmDialog({ title: `Turn off all of ${label}?`, body: `All ${ids.length} go away for everyone${doc.applyToMe ? '' : ' but you'} right away. Nothing is deleted, and you can turn them back on here.`, okLabel: 'Turn all off', danger: true }))) return;
+    set(key, ids, !allOn, `${label}: all`);
+  };
   const group = (key, label, items) => {
     const ids = items.map(([id]) => id);
     const allOn = ids.every((id) => !list(key).includes(id));
@@ -73,7 +79,7 @@ export default function ControlsPage({
         <div className="cmd-admin-head">
           <h4>{label}</h4>
           <span className="spacer" />
-          <button className="link-btn small" onClick={() => set(key, ids, !allOn, `${label}: all`)}>
+          <button className="link-btn small" onClick={() => flip(key, label, ids, allOn)}>
             {allOn ? 'Turn all off' : 'Turn all on'}
           </button>
         </div>
@@ -136,20 +142,17 @@ export default function ControlsPage({
                   </button>
                 </div>
                 <div className="ctl-preview">
-                  <button className="btn" onClick={() => onPreview({ as: null })}>
-                    View as teammate
-                  </button>
-                  <select className="input" value={as} onChange={(e) => setAs(e.target.value)} aria-label="Person to view as">
-                    <option value="">View as…</option>
+                  <select className="input" value="" onChange={(e) => onPreview({ as: e.target.value === ANYONE ? null : e.target.value })} aria-label="See the app as a teammate">
+                    <option value="" disabled>
+                      View as a teammate…
+                    </option>
+                    <option value={ANYONE}>Any teammate</option>
                     {people.map((p) => (
                       <option key={p} value={p}>
                         {p}
                       </option>
                     ))}
                   </select>
-                  <button className="btn" disabled={!as} onClick={() => onPreview({ as })}>
-                    View
-                  </button>
                 </div>
                 <div className="ads-pause">
                   <div className="grow">

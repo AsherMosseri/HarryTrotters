@@ -3354,7 +3354,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       } else if (kind === 'requests') setShowRequests(id || true);
       else if (kind === 'channels') setChanDlg(id === 'requests' ? 'review' : 'request');
       else if (kind === 'adorder') setTrackId(id);
-      else if (kind === 'shutdown') setShutdownPage(true);
+      else if (kind === 'shutdown') setShutdownPage('messages');
       else if (kind === 'checkin') setView('today');
       else if (kind === 'lablog') {
         const lab = liveLab.current;
@@ -6428,6 +6428,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               shutdown={shutdown}
               replies={shutdownReplies}
               me={actor.name}
+              start={shutdownPage}
               roster={roster.filter((n) => n !== actor.name)}
               onSave={(data) => store.setShutdown(data, actor)}
               onDelete={(id) => store.deleteShutdownReply(id)}
@@ -6441,6 +6442,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               cfg={settings.commands}
               channels={convs.channels}
               bank={bank}
+              nameOf={(id, b) => (b?.name ? rename(b.name) : roster.find((n) => personId(n) === id))}
               lottery={lottery}
               onSave={(commands) => api.saveSettings({ commands })}
               onClose={() => setCommandsPage(false)}

@@ -4513,6 +4513,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .report-head .grow { display: flex; flex-direction: column; min-width: 0; }
 .report-reason-line { font-weight: 600; }
 .report-quote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--border); color: var(--muted); overflow-wrap: anywhere; }
+.disputes-dialog .empty-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .report-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0; }
 .report-facts > div { min-width: 0; }
 .report-facts > div:first-child { grid-column: 1 / -1; }
@@ -4522,7 +4523,7 @@ html.kb-bar .chat-side-body { padding-bottom: calc(8px + var(--kb-bar, 0px)); }
 .report-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); }
 .report-history li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 14px; min-width: 0; }
 .report-history li:last-child { border-bottom: 0; }
-.report-history .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-history .grow { min-width: 0; overflow-wrap: anywhere; }
 .report-buttons .btn { min-height: 44px; }
 .report-status { flex: none; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .report-status.refunded { background: color-mix(in srgb, #16a34a 16%, transparent); color: #15803d; }
