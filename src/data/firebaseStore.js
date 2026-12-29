@@ -236,6 +236,13 @@ const setDoc = (...a) => queued(fsSetDoc(...a));
 const updateDoc = (...a) => queued(fsUpdateDoc(...a));
 const deleteDoc = (...a) => queued(fsDeleteDoc(...a));
 const quietSetDoc = (...a) => queued(fsSetDoc(...a), true);
+// Counted like the others, but this one says whether the server really did it
+// (it waits as long as that takes: race it).
+const deleteHeard = (...a) => sureOf(fsDeleteDoc(...a));
+function sureOf(p) {
+  queued(p);
+  return p.then(() => true, () => false);
+}
 function writeBatch(dbRef, { quiet = false } = {}) {
   const batch = fsWriteBatch(dbRef);
   const commit = batch.commit.bind(batch);
@@ -602,7 +609,7 @@ export const firebaseStore = {
     // Stop sending this person's notifications to a device they've left.
     const token = savedToken();
     if (token) {
-      const gone = fsDeleteDoc(doc(pushTokensCol, token)).then(() => true, () => false);
+      const gone = deleteHeard(doc(pushTokensCol, token));
       // The server hasn't said it's gone, and once they're signed out this
       // device can't ask again: end its subscription, so what's still sent to
       // it reaches nobody.

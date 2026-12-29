@@ -44,7 +44,7 @@ eq(
 );
 for (const n of COIN_WRITES) eq(/coinWrite\(/.test(methods.find((m) => m.name === n)?.code || ''), true, `${n} is refused offline in firebaseStore`);
 // Every write goes through the wrappers that count it (and don't wait offline).
-const raw = src.split('\n').filter((l) => /\bfs(SetDoc|UpdateDoc|DeleteDoc)\(/.test(l) && !/^const (setDoc|updateDoc|deleteDoc|quietSetDoc) =/.test(l));
+const raw = src.split('\n').filter((l) => /\bfs(SetDoc|UpdateDoc|DeleteDoc)\(/.test(l) && !/^const (setDoc|updateDoc|deleteDoc|quietSetDoc|deleteHeard) =/.test(l));
 eq(raw, [], 'no raw setDoc/updateDoc/deleteDoc outside the wrappers');
 const rawBatch = src.split('\n').filter((l) => /fsWriteBatch\(/.test(l));
 eq(rawBatch.length, 2, 'raw batches: only the wrapper and sendMessage');

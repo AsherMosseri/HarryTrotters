@@ -4639,7 +4639,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     // One row: its words, how many wait, and the arrow every row that opens a page has.
     const row = (label, onClick, waiting = 0) => (
       <button onClick={onClick}>
-        <span className="grow">{label}</span>
+        {label}
         {waiting > 0 && <span className="me-badge">{waiting}</span>}
         <Icon name="chevron" size={16} />
       </button>
@@ -5022,7 +5022,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     goals={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
                     goalsCount={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? goalsToday(actor.name, goalDay, goalDocs) : null}
                     onGoals={() => {
-                      setCoinsTab('wallet');
+                      setCoinsTab(four ? 'goals' : 'wallet'); // 4.0: their own tab
                       setCoinsOpen(true);
                     }}
                     balance={myWallet.balance}
