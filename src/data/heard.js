@@ -38,7 +38,7 @@ const of = (name) => {
   return known.get(name);
 };
 // What the server last said to each question on this device, on any visit:
-// 1 there was nothing, 0 there was something. An empty list that had something
+// 1 there was nothing (or it won't say), 0 there was something. An empty list that had something
 // in it isn't empty: what was saved of it is gone.
 const BEFORE = 'heard-lists';
 const readBefore = () => {
@@ -103,8 +103,11 @@ export function listening() {
   const mine = { key, kind: kindOf(key), heard: false, sure: false, stuck: false, empty: null };
   call.parts.push(mine);
   return (what, empty = false) => {
-    if (what === 'sure' && mine.empty !== empty) remember(mine, (mine.empty = empty));
+    // Refused is remembered as nothing: the rules won't give what isn't there
+    // (a password reset nobody asked for), so there's nothing missing offline either.
+    if (what === 'refused') empty = true;
     const sure = what === 'sure' || what === 'refused';
+    if (sure && mine.empty !== empty) remember(mine, (mine.empty = empty));
     if (sure ? mine.sure : mine.sure || mine[what]) return;
     if (what === 'stuck') mine.stuck = true;
     else mine.heard = true;
