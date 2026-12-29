@@ -6226,13 +6226,15 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
 :root[data-palette]:has(.app-backdrop .app-bg-veil) .bottom-nav { --nav-bg: var(--page-end); }
 
 /* Full-screen pop-ups on a phone: the same background as the page (they
-   restarted the colors in their own box), and their sticky title bar is the top color. */
+   restarted the colors in their own box), and their sticky title bar is the top color. Small cards that keep the page showing,
+   dimmed, behind them ("Are you sure?", delete messages, kudos, the match
+   debrief, Lab log's quick visit) aren't full screen: they keep their own. */
 @media (max-width: 760px) {
-  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) { background: var(--app-bg); }
-  :root[data-palette] .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog { background: transparent; box-shadow: none; }
-  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog > .panel-head:first-child,
-  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.profile-editor > .panel-head,
-  .panel-backdrop.center:not(:has(> .dialog.profile-card)) > .dialog.theme-studio > .panel-head { background: var(--top); }
+  :root[data-palette] .panel-backdrop.center:not(:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.profile-card, .delete-msgs, .ll-quick, .ll-payoff)))) { background: var(--app-bg); }
+  :root[data-palette] .panel-backdrop.center:not(:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.profile-card, .delete-msgs, .ll-quick, .ll-payoff)))) > .dialog { background: transparent; box-shadow: none; }
+  .panel-backdrop.center:not(:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.profile-card, .delete-msgs, .ll-quick, .ll-payoff)))) > .dialog > .panel-head:first-child,
+  .panel-backdrop.center:not(:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.profile-card, .delete-msgs, .ll-quick, .ll-payoff)))) > .dialog.profile-editor > .panel-head,
+  .panel-backdrop.center:not(:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.profile-card, .delete-msgs, .ll-quick, .ll-payoff)))) > .dialog.theme-studio > .panel-head { background: var(--top); }
   /* The profile card floats in the middle: clear of the status bar. */
   .panel-backdrop.center:has(> .dialog.profile-card) { padding-top: max(16px, calc(var(--sat) + 8px)); }
   /* Pop-ups leave the status bar area alone: the header's top (the top color,
