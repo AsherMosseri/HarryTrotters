@@ -256,13 +256,17 @@ function cleanPhoto(p, allowData) {
 
 // A link as it's saved: "library.org" gets its https://, like the Wishlist's.
 // '' for none, null when it isn't a web address.
-const BAD_LINK = 'That link doesn’t look like a web address.';
 export function cleanLink(raw) {
   const typed = oneLine(raw);
   if (!typed) return '';
+  // An @ before the first slash is an email address (or a sign-in name), and
+  // with https:// put in front it would pass for a web address.
+  if (EMAIL.test(typed)) return null;
   const link = normalizeUrl(typed);
   return link && link.length <= LINK_MAX ? link : null;
 }
+const EMAIL = /^(https?:\/\/)?[^/?#]*@/i;
+const badLink = (raw) => (EMAIL.test(oneLine(raw)) ? 'That’s an email address. A link looks like library.org/robots.' : 'That link doesn’t look like a web address.');
 
 // Why Log an event can't be saved yet, or '' when it can. form: { title, date,
 // reached, link }; goers: [[name, hours as typed]].
@@ -277,7 +281,7 @@ export function outreachMissing(form, goers = []) {
   if (need.length) return `Still needed: ${need.join(', ')}.`;
   const reached = String(form?.reached ?? '').trim();
   if (reached && !(/^\d+$/.test(reached) && Number(reached) <= REACHED_MAX)) return 'People reached has to be a whole number.';
-  if (cleanLink(form?.link) == null) return BAD_LINK;
+  if (cleanLink(form?.link) == null) return badLink(form.link);
   return '';
 }
 
@@ -309,7 +313,7 @@ export function cleanOutreach(input, { allowData = false } = {}) {
   const note = str(input?.note).trim();
   if (note.length > OUTREACH_NOTE_MAX) return { error: `Notes can be up to ${OUTREACH_NOTE_MAX} characters.` };
   const link = cleanLink(input?.link);
-  if (link == null) return { error: BAD_LINK };
+  if (link == null) return { error: badLink(input?.link) };
   const list = Array.isArray(input?.photos) ? input.photos : [];
   if (list.length > PHOTOS_MAX) return { error: `Up to ${PHOTOS_MAX} photos.` };
   const photos = [];
