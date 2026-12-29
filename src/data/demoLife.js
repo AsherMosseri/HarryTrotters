@@ -145,8 +145,8 @@ export function demoLife({ get, commit, uid }) {
     if (action === 'cancel') {
       const round = find(id);
       if (!round || !isLive(round)) return { ok: true };
-      if (round.openedBy !== me && !actor.admin) return { error: 'Only whoever started it (or team management) can call it off.' };
-      save({ ...round, status: 'void', note: `Called off by ${me}` });
+      if (round.openedBy !== me && !actor.admin) return { error: 'Only whoever started it (or team management) can cancel it.' };
+      save({ ...round, status: 'void', note: `Canceled by ${me}` });
       commit();
       return { ok: true };
     }

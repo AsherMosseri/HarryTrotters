@@ -1025,10 +1025,42 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .runs-empty-note { margin: -4px 0 12px; }
 
 /* Log a run: Save stays in reach at the bottom while the form scrolls (on a
-   phone it was just below the fold). */
+   phone it was just below the fold). The bar carries the pop-up's bottom
+   padding, like Add a wish's: a phone with a home bar has more than 20px of
+   it, and the form showed through under a bar pulled down by 20. */
+.panel-backdrop.center > .dialog.run-dialog { padding-bottom: 0; }
 .run-dialog > .dialog-actions {
-  position: sticky; bottom: -20px; z-index: 5; background: var(--surface); margin: 0 -20px -20px;
-  padding: 10px 20px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline);
+  position: sticky; bottom: 0; z-index: 5; background: var(--surface); margin: 0 -20px; border-radius: 0 0 16px 16px;
+  padding: 12px 20px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline);
+}
+@media (max-width: 760px) { .run-dialog > .dialog-actions { margin-top: auto; background: var(--top, var(--surface)); border-radius: 0; padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); } }
+.run-dialog .run-seg { max-width: none; }
+.run-team-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.run-team-head .link-btn { min-height: 32px; font-size: 14px; }
+@media (min-width: 761px) { .run-team-head { flex-direction: column; align-items: flex-start; align-self: start; gap: 2px; } }
+/* Who did what: a line for each person. */
+.wdw-list { list-style: none; margin: 0; padding: 0; }
+.wdw-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+.wdw-list .avatar { flex: none; }
+.wdw-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.wdw-nums { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 14px; }
+.wdw-blank { margin: 10px 0 0; }
+/* 4.0's Match log: a run's problem in small red words under it, no column. */
+.run-issue { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--danger); overflow-wrap: anywhere; }
+@media (min-width: 761px) {
+  .runs4 .run-cell { max-width: 340px; }
+  /* Four numbers in one even row (the last one dropped to its own line on an iPad). */
+  .shell .runs4 .stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .shell .runs4 .stat { min-width: 0; padding: 0 14px; }
+  .shell .runs4 .stat:first-child { padding-left: 0; }
+}
+.runs4 > .table-wrap { margin-bottom: 36px; }
+.runs4 > .empty-card { margin-bottom: 28px; }
+@media (max-width: 760px) {
+  .runs4 > .ms-header { flex-wrap: nowrap; }
+  .runs4 > .ms-header > .spacer { display: none; }
+  .runs4 > .ms-header .btn { flex: 1 1 0; width: auto; min-height: 44px; justify-content: center; white-space: nowrap; }
+  .runs4 > .ms-header .btn.primary { order: -1; }
 }
 
 /* Robot on an iPad in portrait: the viewer on top and the parts list under it
@@ -2521,8 +2553,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .guess-card { display: flex; flex-direction: column; gap: 12px; }
 .guess-card > h2 { margin-bottom: 0; }
 .guess-round { display: flex; flex-direction: column; gap: 8px; }
-.guess-card > .guess-round + .guess-round, .guess-last { border-top: 1px solid var(--hairline); padding-top: 12px; }
-.guess-last { display: flex; flex-direction: column; gap: 6px; }
+.guess-card > :is(.guess-round, .guess-start) + .guess-round, .guess-last-line { border-top: 1px solid var(--hairline); padding-top: 12px; }
+.guess-last-line { margin: 0; }
 .guess-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
 .guess-head .icon { color: var(--accent); flex: none; }
 .guess-round p { margin: 0; }
@@ -2533,9 +2565,14 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .guess-list li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--surface-2); font-size: 13.5px; }
 .guess-list li.won { background: color-mix(in srgb, var(--accent) 18%, var(--surface)); font-weight: 700; }
 .guess-coins { font-size: 12px; color: var(--life-up); }
+/* The rules in a line, the rest behind the i. */
+.guess-card > .guess-rules { margin: 0; }
+.guess-rules { display: flex; align-items: center; gap: 4px; font-size: 14px; color: var(--muted); }
+.guess-rules .icon-btn { flex: none; width: 40px; height: 40px; margin: -6px 0; color: var(--muted); }
+.guess-card > .guess-more { margin: 0; }
+.guess-more { padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .guess-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .guess-start { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.guess-start p { margin: 0; flex: 1 1 260px; }
 .guess-result { margin: 0; font-weight: 600; }
 .run-guess { white-space: nowrap; }
 .pit-sec .guess-round { margin-top: 8px; }
@@ -3419,7 +3456,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 .bat-sheet-state { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
 .bat-sheet-state .bat-chip { margin-left: 0; font-size: 13px; padding: 3px 10px; }
 .bat-for { display: flex; flex-direction: column; gap: 4px; }
-.bat-for > span { font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.bat-for > span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .bat-for .input { height: 44px; font-size: 16px; }
 .bat-acts { display: flex; flex-direction: column; gap: 8px; }
 .bat-act {
@@ -3428,18 +3465,19 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 }
 .bat-act.primary { background: var(--bat-btn); border-color: var(--bat-btn); color: #fff; }
 .bat-hist { display: flex; gap: 10px; align-items: baseline; font-size: 14.5px; }
-.bat-hist-h { font-size: 11.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.bat-hist-h { font-size: 13px; font-weight: 600; color: var(--muted); }
 .bat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 13.5px; border-top: 1px solid var(--hairline, var(--border)); }
 .bat-log li { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--hairline, var(--border)); }
 .bat-log-at { color: var(--muted); font-size: 12.5px; }
 .bat-mgr { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
 .bat-mgr .btn { min-height: 40px; }
-.bat-colors { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.bat-colors { display: grid; grid-template-columns: repeat(8, minmax(0, 40px)); justify-content: space-between; gap: 6px; margin-top: 8px; }
 .bat-swatch {
-  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  width: 100%; aspect-ratio: 1; padding: 0; border-radius: 50%; display: grid; place-items: center; color: #fff;
   border: 2px solid transparent; background: var(--dot, transparent); box-shadow: 0 0 0 1px var(--border);
 }
 .bat-swatch.bat-c-none { --dot: var(--surface-2); color: var(--text); background-image: linear-gradient(135deg, transparent 46%, var(--muted) 46% 54%, transparent 54%); }
+.bat-added { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--st-done); font-weight: 600; }
 .bat-swatch.on { border-color: var(--surface); box-shadow: 0 0 0 2px var(--text); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5651,7 +5689,6 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
   display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
   background: var(--surface-2); color: var(--text); border: 1px solid var(--border); vertical-align: 1px;
 }
-.who-did-what .grid td .avatar { vertical-align: middle; margin-right: 4px; }
 @media (max-width: 480px) { .run-roles { grid-template-columns: 1fr; } }
 
 /* ---------- 3.1.1: nothing moves under a tap in a game ---------- */
