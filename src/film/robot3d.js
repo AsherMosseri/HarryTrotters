@@ -337,10 +337,11 @@ export function createRobot(canvas, { low = false, eye = EYE } = {}) {
   // soft shadow on the ground
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: tex(128, 128, (g) => { const q = g.createRadialGradient(64, 64, 8, 64, 64, 62); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(0.45, 'rgba(0,0,0,.62)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); }) })); sh.rotation.x = -Math.PI / 2; sh.position.y = -1; root.add(sh);
 
+  let big = false; // an iPad or a computer
   const byId = Object.fromEntries(parts.map((p) => [p.id, p])), tm = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion();
   return {
     parts, scene, cam, gl,
-    size(w, h, dpr) { gl.setPixelRatio(dpr); gl.setSize(w, h, false); cam.aspect = w / h; LU.res.value.set(w * dpr, h * dpr); LU.px.value = dpr * clamp(Math.min(w, h) / 420, 0.8, 1.7); },
+    size(w, h, dpr) { big = Math.min(w, h) >= 500; gl.setPixelRatio(dpr); gl.setSize(w, h, false); cam.aspect = w / h; LU.res.value.set(w * dpr, h * dpr); LU.px.value = dpr * clamp(Math.min(w, h) / 420, 0.8, 1.7); },
     // One moment. T: { lock(i): when part i goes solid, gather, wire, wireEnd, power }, view: { yaw, pitch, dist, ty, ox, oy, calm }
     draw(t, T, view) {
       const calm = view.calm, power = calm ? 1 : smooth(seg(t, T.power, T.power + 0.5)), roll = calm ? 0 : Math.max(0, t - T.power) ** 2 * 2.2;
@@ -360,6 +361,9 @@ export function createRobot(canvas, { low = false, eye = EYE } = {}) {
       gold.intensity = calm ? 2500 : 7000 * smooth(seg(t, T.power - 0.2, T.power + 2.6)); key.intensity = calm ? 2.9 : 1.8 + 1.3 * power; gl.toneMappingExposure = calm ? 1.12 : 0.95 + 0.2 * power;
       sh.material.opacity = calm ? 0.8 : 0.8 * smooth(seg(t, T.lock(0), T.lock(8)));
       LU.t.value = t; LU.calm.value = calm ? 1 : 0; lines.visible = !calm;
+      // On a big screen the crossing lines flicker where they pass each other, more
+      // than three times a second at full brightness: softer while they all move.
+      LU.a.value = big ? 1 - 0.45 * smooth(seg(t, 8.3, 9.2)) * (1 - smooth(seg(t, 12.7, 13.7))) : 1;
       const d = view.dist, cy = Math.cos(view.pitch); cam.position.set(Math.sin(view.yaw) * d * cy, view.ty + Math.sin(view.pitch) * d, Math.cos(view.yaw) * d * cy); cam.lookAt(0, view.ty, 0); cam.setViewOffset(1000, 1000 / cam.aspect, -view.ox * 1000, -view.oy * (1000 / cam.aspect), 1000, 1000 / cam.aspect);
       gl.render(scene, cam);
     },

@@ -25,7 +25,7 @@
 
 .fm-count { position: absolute; left: 0; right: 0; top: calc(50% - var(--fm-count) * 0.5); text-align: center; font: 800 var(--fm-count) / 1 var(--fm-display); font-variant-numeric: tabular-nums; opacity: 0; will-change: transform, opacity; }
 .fm .fm-line {
-  position: absolute; margin: 0; left: calc(var(--fm-l) + 24px); right: calc(var(--fm-r) + 24px); top: var(--fm-line-y); text-align: center; text-wrap: balance;
+  position: absolute; margin: 0; left: calc(var(--fm-l) + max(24px, 6vw)); right: calc(var(--fm-r) + max(24px, 6vw)); top: var(--fm-line-y); text-align: center; text-wrap: balance;
   font: 700 var(--fm-line) / 1.12 var(--fm-display); letter-spacing: -0.005em; color: #fff; text-shadow: 0 2px 22px rgb(3 6 13 / 90%), 0 0 4px rgb(3 6 13 / 60%); visibility: hidden; will-change: transform;
 }
 .fm-line span { display: inline-block; white-space: pre; }
