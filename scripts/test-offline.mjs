@@ -44,7 +44,7 @@ eq(
 );
 for (const n of COIN_WRITES) eq(/coinWrite\(/.test(methods.find((m) => m.name === n)?.code || ''), true, `${n} is refused offline in firebaseStore`);
 // Every write goes through the wrappers that count it (and don't wait offline).
-const raw = src.split('\n').filter((l) => /\bfs(SetDoc|UpdateDoc|DeleteDoc)\(/.test(l) && !/^const (setDoc|updateDoc|deleteDoc|quietSetDoc) =/.test(l));
+const raw = src.split('\n').filter((l) => /\bfs(SetDoc|UpdateDoc|DeleteDoc)\(/.test(l) && !/^const (setDoc|updateDoc|deleteDoc|quietSetDoc|deleteHeard) =/.test(l));
 eq(raw, [], 'no raw setDoc/updateDoc/deleteDoc outside the wrappers');
 const rawBatch = src.split('\n').filter((l) => /fsWriteBatch\(/.test(l));
 eq(rawBatch.length, 2, 'raw batches: only the wrapper and sendMessage');
@@ -149,6 +149,24 @@ await tick();
 await tick();
 eq(net.pendingCount(), 0, 'turned down by the server: not waiting any more');
 eq(localStorage.getItem('offline-unsent'), null, 'cleared');
+
+// The count can't stick above 0: a change counted by a tab that closed is done
+// once a later write of ours gets through, this tab's own only once answered.
+localStorage.setItem('offline-unsent', '2');
+let ok3;
+const w3 = net.trackWrite(new Promise((r) => (ok3 = r)));
+eq(net.pendingCount(), 3, 'one of ours, and two a closed tab left');
+net.heardFromServer();
+eq(net.pendingCount(), 1, 'a write got through: only ours is still waiting');
+// Signing out: the next account can't send them, and isn't told it can.
+net.forgetUnsent();
+eq([net.pendingCount(), localStorage.getItem('offline-unsent')], [0, null], 'signed out: the next person starts at 0');
+net.trackWrite(new Promise(() => {}));
+ok3();
+await w3;
+await tick();
+eq(net.pendingCount(), 1, 'a late answer to the last person’s change doesn’t count against theirs');
+net.forgetUnsent();
 
 // ---------- when the Offline label shows ----------
 // A short drop (a tunnel, a lift, Wi-Fi handing over) never shows: the

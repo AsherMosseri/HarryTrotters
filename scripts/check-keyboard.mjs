@@ -80,8 +80,8 @@ const check = (ok, msg) => {
 // and (for a search) the list that has to stay in view.
 const btn = (text) => `button:text-is("${text}")`;
 const CASES = [
-  { id: 'coins', view: 'today', open: ['.coin-pill', '.coins-tabs button:text-is("Send")'], box: '.coins-send input[maxlength="140"]' },
-  { id: 'coins-amount', view: 'today', open: ['.coin-pill', '.coins-tabs button:text-is("Send")'], box: '.coins-send input[type=number]' },
+  { id: 'coins', view: 'today', open: ['.coin-pill', '.coins4-acts button:text-is("Send coins")'], box: '.coins-send input[maxlength="140"]' },
+  { id: 'coins-amount', view: 'today', open: ['.coin-pill', '.coins4-acts button:text-is("Send coins")'], box: '.coins-send input[type=number]' },
   { id: 'tournament', view: 'market', open: ['[data-tour=shelf-games]', btn('New tournament')], box: '.mk-tour-form input.input:not([type=number])', page: true },
   { id: 'wish', view: 'wishlist', open: [btn('Add a wish')], box: '.wish-dialog input.input', last: true },
   { id: 'roulette', view: 'arcade', open: ['[data-tour=game-roulette]', btn('A number')], box: '.arc-sheet input', sheet: true },

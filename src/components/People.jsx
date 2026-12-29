@@ -21,9 +21,11 @@ import BorderEditor from './BorderEditor.jsx';
 import { EmojiPicker, GifPicker } from './chat/Pickers.jsx';
 import { activeStatus } from '../people.js';
 import { useEscape } from '../util.js';
-import { profileView, useControls } from '../controls.js';
+import { profileView, useControls, useV4 } from '../controls.js';
 import { Avatar, CloseIcon, Nameplate, Overlay, PlusIcon, RealName, partsOf, usePeople } from './common.jsx';
 import { DAILY_CHANGES, DISPLAY_MAX, shownName } from '../../functions/shared/displayNames.js';
+import { nameChange, themeToSave } from '../profileSave.js';
+import './you.css';
 import DecorationEditor from './DecorationEditor.jsx';
 import { DEFAULT_DECO } from './decoRender.jsx';
 import { PopupAds } from './Ads.jsx';
@@ -568,15 +570,21 @@ export function StyleRequest({ kind, setKind, onSend, initialText = '', autoFocu
             </option>
           ))}
         </select>
-        <input
-          className="input grow"
+        {/* A box on its own line that wraps: beside the picker, it cut off its own hint. */}
+        <textarea
+          className="input style-request-text"
+          rows={2}
           value={text}
           maxLength={300}
           onChange={(e) => (setText(e.target.value), setSent(false))}
           placeholder="Describe it, like “a lightning name effect”"
           aria-label="Your idea"
           autoFocus={autoFocus}
-          onKeyDown={(e) => e.key === 'Enter' && text.trim() && send()}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || e.shiftKey) return;
+            e.preventDefault();
+            if (text.trim()) send();
+          }}
         />
         <button className="btn primary" disabled={!text.trim()} onClick={send}>
           Send
@@ -589,13 +597,18 @@ export function StyleRequest({ kind, setKind, onSend, initialText = '', autoFocu
 
 // Display name (3.12): any name you like, saved on the server (functions/names.js),
 // always shown with your real name beside it. Team management can clear anyone's.
-function DisplayNameField({ name, me, admin }) {
+// 4.0: the box is part of the page's one Save (typed and setTyped from the
+// editor; null while it hasn't been touched), so it has no Save of its own.
+function DisplayNameField({ name, me, admin, typed: draft, setTyped }) {
   const people = usePeople();
+  const four = useV4();
   const had = people?.displayOf?.(name) || '';
-  const [text, setText] = useState(had);
+  const [own, setOwn] = useState(had);
+  const text = four ? (draft ?? had) : own;
+  const setText = four ? setTyped : setOwn;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { ok, text }
-  useEffect(() => setText(had), [had]);
+  useEffect(() => setOwn(had), [had]);
   if (!people?.setDisplayName || (!me && !(admin && had))) return null;
   const send = async (req) => {
     // Each change of your own uses up one of today's few, and an Undo would use
@@ -638,20 +651,26 @@ function DisplayNameField({ name, me, admin }) {
   return (
     <div className="dn-field">
       <h3 className="field-label">Display name</h3>
-      <p className="muted tiny">Any name you like. Your real name always shows next to it, so everyone knows it’s you.</p>
+      <p className="muted tiny">
+        {four
+          ? 'Any name you like. Your real name shows after it in ( ), unless someone turns that off in their Appearance.'
+          : 'Any name you like. Your real name always shows next to it, so everyone knows it’s you.'}
+      </p>
       <div className="row gap dn-row">
         <input
           className="input"
           value={text}
           maxLength={DISPLAY_MAX * 4}
           onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ' '))}
-          onKeyDown={(e) => e.key === 'Enter' && typed && typed !== had && send({ action: 'set', display: text })}
+          onKeyDown={(e) => !four && e.key === 'Enter' && typed && typed !== had && send({ action: 'set', display: text })}
           placeholder={name}
           aria-label="Display name"
         />
-        <button className="btn small primary" disabled={busy || !typed || typed === had || left < 0} onClick={() => send({ action: 'set', display: text })}>
-          {busy ? 'Saving…' : 'Save'}
-        </button>
+        {!four && (
+          <button className="btn small primary" disabled={busy || !typed || typed === had || left < 0} onClick={() => send({ action: 'set', display: text })}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+        )}
       </div>
       <p className={`tiny ${left < 0 ? 'form-error' : 'muted'}`}>
         {typed ? (
@@ -663,8 +682,8 @@ function DisplayNameField({ name, me, admin }) {
         )}{' '}
         You can change it {DAILY_CHANGES} times a day.
       </p>
-      {had && (
-        <button className="link-btn small" disabled={busy} onClick={() => send({ action: 'clear' })}>
+      {had && (!four || typed) && (
+        <button className="link-btn small" disabled={busy} onClick={() => (four ? setText('') : send({ action: 'clear' }))}>
           Use my real name
         </button>
       )}
@@ -677,9 +696,48 @@ function DisplayNameField({ name, me, admin }) {
   );
 }
 
+// Your card, small, always in view on a phone while you try looks on (4.0; the
+// whole card is at the end of the page). Tapping it goes there.
+function MiniCard({ name, look, typed, onOpen }) {
+  const people = usePeople();
+  const info = people?.infoOf(name) || {};
+  const shown = typed || name;
+  const themed = look.theme?.a && look.theme?.b;
+  const banner = people?.profileOf(name)?.banner?.url;
+  const border = borderProps(look.cardBorder);
+  const status = look.status && `${look.status.emoji} ${look.status.text}`.trim();
+  return (
+    <div className="pe4-mini">
+      <button type="button" className={`pe4-card ${border.className}`} style={border.style} onClick={onOpen} aria-label="See your whole card">
+        <span
+          className="pe4-side"
+          style={
+            banner
+              ? { backgroundImage: `url("${banner}")` }
+              : { background: look.bannerColor || (themed ? `color-mix(in srgb, ${look.theme.a} 70%, #000)` : info.color || 'var(--accent)') }
+          }
+        >
+          <Avatar name={name} size={36} decoration={look.decoration} decorationCustom={look.decorationCustom} own />
+        </span>
+        <span
+          className={`pe4-text${themed ? ' themed' : ''}`}
+          style={themed ? { background: `linear-gradient(90deg, ${gradientStops([look.theme.a, look.theme.m, look.theme.b])})` } : undefined}
+        >
+          <Nameplate plate={look.nameplate} live />
+          <span className="pe4-words">
+            <span {...nameProps(look, info.color, shown, 'pe4-name')}>{shown}</span>
+            {status && <span className="pe4-status">{status}</span>}
+          </span>
+        </span>
+        <ProfileEffect id={look.effect} custom={look.effectCustom} />
+      </button>
+    </div>
+  );
+}
+
 export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
   // Looks switched off in Controls can't be changed here either.
-  const { isOn } = useControls();
+  const { isOn, v4: four } = useControls();
   const people = usePeople();
   useEscape(onClose);
   const profile = people?.profileOf(name) || {};
@@ -692,14 +750,16 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
     setReqKind(k);
     setTimeout(() => {
       document.getElementById('style-request')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      document.querySelector('#style-request input')?.focus({ preventScroll: true });
+      document.querySelector('#style-request textarea')?.focus({ preventScroll: true });
     }, 30);
   };
-  const More = ({ k }) => (
-    <button className="link-btn small ask-more" onClick={() => askFor(k)}>
-      Want another? Request one
-    </button>
-  );
+  // 4.0: the one box at the end of Style asks for anything (this was there six times).
+  const More = ({ k }) =>
+    four ? null : (
+      <button className="link-btn small ask-more" onClick={() => askFor(k)}>
+        Want another? Request one
+      </button>
+    );
   const [look, setLook] = useState({
     about: profile.about || '',
     pronouns: profile.pronouns || '',
@@ -714,6 +774,8 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
     theme: profile.theme || null,
     bannerColor: profile.bannerColor || '',
   });
+  const [typedName, setTypedName] = useState(null); // 4.0: the display name, until Save
+  const had = people?.displayOf?.(name) || '';
   const [emoji, setEmoji] = useState(current?.emoji || '');
   const [text, setText] = useState(current?.text || '');
   const [clearAfter, setClearAfter] = useState('never');
@@ -744,21 +806,67 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
       run('avatar', () => api.uploadAvatar(name, f, profile.photo?.path));
     } else setFile(f);
   };
-  const save = () =>
+  // 4.0: one Save for the whole page. A name change uses up one of the day's
+  // few, so it asks first, before anything is saved; and if the server says no
+  // to the name, the page stays open and says so (the rest is saved).
+  const saveAll = async () => {
+    const change = me && people?.setDisplayName ? nameChange(typedName, had) : null;
+    if (change?.tooLong) {
+      setTab('profile');
+      setErr(`Your display name is ${change.tooLong} character${change.tooLong === 1 ? '' : 's'} too long.`);
+      return;
+    }
+    if (change) {
+      const ok = await confirmDialog({
+        title: change.action === 'clear' ? 'Go back to your real name?' : `Change your display name to “${change.display}”?`,
+        body: `You can change it ${DAILY_CHANGES} times a day, and this uses one.`,
+        okLabel: change.action === 'clear' ? 'Use my real name' : 'Change it',
+      });
+      if (!ok) return;
+    }
+    save(change);
+  };
+  const save = (change) =>
     run('save', async () => {
-      const patch = { ...look, about: look.about.trim().slice(0, 190), pronouns: look.pronouns.trim().slice(0, 40) };
+      const patch = { ...look, theme: themeToSave(look.theme), about: look.about.trim().slice(0, 190), pronouns: look.pronouns.trim().slice(0, 40) };
       // Status: yours, or anyone's for team management. Only saved when changed, so its "clear after" time is kept.
       const statusChanged = emoji !== (current?.emoji || '') || text.trim() !== (current?.text || '') || clearAfter !== 'never';
       if (statusChanged)
         patch.status = text.trim() || emoji ? { emoji, text: text.trim().slice(0, 80), until: untilFor(clearAfter) } : null;
       await api.saveProfile(name, patch);
+      if (change) {
+        const r = await people.setDisplayName(change);
+        if (!r?.ok) {
+          setTab('profile');
+          throw new Error(`Your name didn’t change. ${[r?.note?.title, r?.note?.body].filter(Boolean).join(' ') || 'That didn’t go through.'} Everything else is saved.`);
+        }
+      }
       onClose();
     });
+  const preview = profileView({ ...look, status: text || emoji ? { emoji, text } : null }, isOn);
+  const foot = (
+    <>
+      {err && (
+        <p className="form-error" role="alert">
+          {err}
+        </p>
+      )}
+      <div className="row gap editor-save">
+        <span className="spacer" />
+        <button className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn primary" onClick={() => (four ? saveAll() : save())} disabled={!!busy}>
+          {busy === 'save' ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog profile-editor" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit profile">
+        <div className={`dialog profile-editor${four ? ' pe4' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit profile">
           <div className="panel-head">
             <h2>{me ? 'Your profile' : `${name.split(' ')[0]}'s profile`}</h2>
             <span className="spacer" />
@@ -777,6 +885,14 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
             />
           ) : (
             <div className="editor-grid">
+              {four && (
+                <MiniCard
+                  name={name}
+                  look={preview}
+                  typed={(typedName ?? had).trim()}
+                  onOpen={() => document.querySelector('.editor-preview')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                />
+              )}
               <div className="editor-form">
                 <div className="segmented editor-tabs" role="tablist" aria-label="Edit your profile">
                   {[['profile', 'Profile'], ['style', 'Style'], ...(isOn('status') ? [['status', 'Status']] : [])].map(([id, label]) => (
@@ -787,7 +903,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                 </div>
                 {tab === 'profile' && (
                   <>
-                    <DisplayNameField name={name} me={me} admin={!!actor.admin} />
+                    <DisplayNameField name={name} me={me} admin={!!actor.admin} typed={typedName} setTyped={setTypedName} />
                     {isOn('profilePictures') && (
                       <>
                         <h3 className="field-label">Picture</h3>
@@ -1188,11 +1304,13 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                         placeholder="🙂"
                         aria-label="Status emoji"
                       />
-                      <input
-                        className="input grow"
+                      {/* Two lines tall and it wraps: a long status ran off the end. */}
+                      <textarea
+                        className="input grow status-text"
+                        rows={2}
                         value={text}
                         maxLength={80}
-                        onChange={(e) => setText(e.target.value)}
+                        onChange={(e) => setText(e.target.value.replace(/[\r\n]+/g, ' '))}
                         placeholder={me ? 'What are you up to?' : `What's ${name.split(' ')[0]} up to?`}
                         aria-label="Status"
                       />
@@ -1211,7 +1329,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                         </button>
                       ))}
                     </div>
-                    <label className="row gap small">
+                    <label className="clear-after small">
                       <span>Clear after</span>
                       <select className="input" value={clearAfter} onChange={(e) => setClearAfter(e.target.value)}>
                         {CLEAR_AFTER.map(([v, l]) => (
@@ -1234,16 +1352,7 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                     )}
                   </>
                 )}
-                {err && <p className="form-error">{err}</p>}
-                <div className="row gap editor-save">
-                  <span className="spacer" />
-                  <button className="btn" onClick={onClose}>
-                    Cancel
-                  </button>
-                  <button className="btn primary" onClick={save} disabled={!!busy}>
-                    {busy === 'save' ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
+                {!four && foot}
               </div>
               <div className="editor-preview">
                 <h3 className="field-label">Preview</h3>
@@ -1251,14 +1360,10 @@ export function ProfileEditor({ name, actor, api, tasks = [], onClose }) {
                   className={`profile-card preview-card ${borderProps(isOn('borders') && look.cardBorder).className}`}
                   style={borderProps(isOn('borders') && look.cardBorder).style}
                 >
-                  <CardBody
-                    name={name}
-                    actor={actor}
-                    tasks={tasks}
-                    look={profileView({ ...look, status: text || emoji ? { emoji, text } : null }, isOn)}
-                  />
+                  <CardBody name={name} actor={actor} tasks={tasks} look={preview} />
                 </div>
               </div>
+              {four && <div className="pe4-foot">{foot}</div>}
             </div>
           )}
         </div>

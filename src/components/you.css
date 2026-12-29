@@ -1,0 +1,119 @@
+/* Your pages: Switch user, Change password, Coins, Profile, Appearance, the
+   You menu, Notifications, Recap and Bingo, Edit tabs and Feedback. */
+
+/* Switch user, while it's working. */
+.dialog.ask.switching h2 { display: flex; align-items: center; gap: 10px; }
+.switching-spin { flex: none; width: 18px; height: 18px; border: 2.5px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: deco-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .switching-spin { animation-duration: 3s; } }
+
+/* A password box with its name above it. */
+.pw-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pw-field .field-label { margin: 0; padding: 0; text-align: left; }
+.pw-field .input { width: 100%; }
+
+/* ---------- Jackson coins (4.0) ---------- */
+/* The whole pop-up scrolls: the gold card goes with it (the title bar has the
+   balance then), and the tabs stop under the title. */
+.dialog.coins-dialog.coins4 { gap: 12px; }
+.coins4 .coins-body { flex: none; overflow: visible; min-height: 0; padding: 0; margin: 0; scrollbar-gutter: auto; }
+.coins4-tabbar { position: sticky; top: 60px; z-index: 4; margin: -6px -20px; padding: 6px 20px; background: var(--surface); }
+@media (max-width: 760px) { .coins4-tabbar { background: var(--top, var(--surface)); } }
+/* Five short words: they fit a phone without sliding. */
+:root .coins4 .coins-tabs[role='tablist'] > button { padding-inline: 6px; }
+@media (max-width: 380px) { :root .coins4 .coins-tabs[role='tablist'] > button { padding-inline: 2px; font-size: 12.5px; } }
+.cs-reports { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.cs-reports .icon { color: var(--muted); }
+.coins4-slim { font-size: 16px; }
+.coins4-back .icon { transform: rotate(180deg); }
+.coins4-acts { display: flex; gap: 8px; width: 100%; max-width: 340px; margin-top: 10px; }
+.coins4-acts .btn { flex: 1; justify-content: center; margin: 0; min-height: 44px; }
+.coins4 .coins-send { display: flex; flex-direction: column; gap: 6px; }
+.coins4 .coins-send .field-label { padding: 0; margin: 6px 0 0; }
+.coins4 .coins-send .row { margin-top: 10px; width: 100%; flex-wrap: wrap; }
+.coins4 .coins-send .row > .spacer { display: none; }
+.coins4 .coins-send .row > .btn { flex: 1 0 100%; min-height: 44px; justify-content: center; }
+/* Two places: the button's, kept on lines that can't be reversed too, so the numbers line up. */
+.cv-rev-slot { flex: none; width: 36px; display: grid; place-items: center; }
+.cv-rev-btn { width: 36px; height: 36px; color: var(--muted); }
+
+/* Stats: the parts of Net, two by two, Net last across. */
+.cs-tiles.sums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cs-tiles.sums .cs-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cs-games4 { list-style: none; padding: 0; }
+.cs-games4 .cs-row { align-items: center; }
+.cs-games4 .grow { display: flex; flex-direction: column; min-width: 0; }
+.cs-games4 .grow .muted { white-space: normal; }
+.cs-games4-ic { flex: none; width: 24px; text-align: center; font-size: 18px; }
+.coins4 .coins-plus { color: var(--cs-up); }
+
+/* ---------- Edit tabs ---------- */
+/* Only the dots move a tab, so the rest of a row scrolls like any list. */
+.tabs-editor .tabs-list li { cursor: default; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.tabs-editor .tabs-grip { cursor: grab; }
+/* Save and Cancel are always in view. */
+.panel-backdrop.center > .dialog.tabs-editor { padding-bottom: 0; }
+.tabs-foot { position: sticky; bottom: 0; z-index: 3; align-items: center; margin: auto -20px 0; padding: 12px 20px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+@media (max-width: 760px) { .tabs-foot { background: var(--top, var(--surface)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); } }
+
+/* The bell's list (4.0): a dot on the ones you haven't opened. */
+.inbox-new { flex: none; align-self: center; width: 9px; height: 9px; margin-left: auto; border-radius: 50%; background: var(--accent); }
+
+/* ---------- Appearance ---------- */
+/* 4.0: every choice has its control in the same place, under its words: it used to
+   jump beside them or under them as the words changed. */
+.dialog.ap4 .appearance-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.dialog.ap4 .appearance-row > .seg { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.dialog.ap4 .appearance-row > .seg button { justify-content: center; min-height: 40px; }
+.appearance-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.theme-covered { margin: 0; }
+
+/* ---------- Edit profile ---------- */
+.style-request-text { flex: 1 1 100%; min-width: 0; resize: vertical; font: inherit; }
+.style-request .btn { margin-left: auto; }
+.status-text { min-width: 0; resize: none; font: inherit; line-height: 1.35; field-sizing: content; min-height: 62px; }
+.clear-after { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px; }
+/* 4.0: every decoration's box is the same size, in straight columns. */
+.pe4 .deco-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.pe4 .deco-grid .choice { min-width: 0; }
+/* 4.0: Save and Cancel for the whole page, always in view. */
+.panel-backdrop.center > .dialog.pe4 { padding-bottom: 0; }
+.pe4-foot { position: sticky; bottom: 0; z-index: 4; grid-column: 1 / -1; margin: 0 -20px; padding: 12px 20px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+.pe4-foot .editor-save { margin: 0; }
+.pe4-foot .form-error { margin: 0 0 8px; }
+/* Your card, small, under the title on a phone. */
+.pe4-mini { display: none; }
+@media (max-width: 760px) {
+  .pe4-foot { background: var(--top, var(--surface)); padding-bottom: max(16px, calc(env(safe-area-inset-bottom) + 12px)); }
+  .pe4-mini { display: block; position: sticky; top: 63px; z-index: 4; margin: 0 -20px; padding: 8px 20px 10px; background: var(--top, var(--surface)); border-bottom: 1px solid var(--border); }
+}
+.pe4-card { position: relative; display: flex; width: 100%; height: 64px; padding: 0; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pe4-side { flex: none; display: grid; place-items: center; width: 72px; background-size: cover; background-position: center; }
+.pe4-text { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 14px; overflow: hidden; }
+.pe4-words { position: relative; z-index: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pe4-name { font-size: 17px; font-weight: 750; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe4-status { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pe4-text.themed .pe4-words { padding: 4px 10px; border-radius: 10px; background: color-mix(in srgb, var(--surface) 84%, transparent); }
+/* While typing, both scroll with the page (styles.css says why). */
+html.kb-open .pe4-foot { position: static; padding-bottom: 12px; }
+html.kb-open .pe4-mini { position: static; }
+/* A phone on its side has no room to keep the card in view. */
+@media (max-height: 480px) { .pe4-mini { position: static; } }
+
+/* ---------- Lab bingo (4.0) ---------- */
+/* An icon at the top of each square, where it used to be empty. */
+.bingo-sq.b4 { justify-content: flex-start; gap: 6px; padding: 10px 8px 8px; }
+.bingo-icon { display: grid; color: color-mix(in srgb, var(--text) 62%, transparent); }
+.bingo-sq.b4.on .bingo-icon { color: var(--life-up); }
+.bingo-rules { margin: 0 0 4px; }
+
+/* ---------- Feedback (4.0) ---------- */
+.fb-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-areas-head { flex-wrap: wrap; align-items: center; }
+@media (min-width: 761px) { .dialog.fb { min-height: min(560px, 80vh); align-content: start; } }
+.bingo-dialog.b4 .panel-head h2 { white-space: nowrap; }
+@media (max-width: 360px) {
+  /* Whole words: "Answered" broke in two on the smallest phones. */
+  .bingo-sq.b4 { padding: 8px 4px 6px; font-size: 10.5px; }
+  /* The X stays inside the title bar beside New feedback. */
+  .dialog.fb .fb-new-btn { padding: 0 8px; gap: 4px; font-size: 14px; }
+}

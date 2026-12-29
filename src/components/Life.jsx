@@ -5,7 +5,10 @@ import { alertDialog, confirmDialog } from './Dialogs.jsx';
 import { isTouch, useEscape, useLocalStorage } from '../util.js';
 import { animOn, celebrate } from '../motion.js';
 import { isOnline } from '../connection.js';
-import { FULL_COINS, LINE_COINS, SIZE } from '../../functions/shared/bingo.js';
+import './you.css';
+import { useV4 } from '../controls.js';
+import { BINGO_ICONS, bingoShows } from '../bingoLook.js';
+import { FULL_COINS, LINE_COINS, SIZE, bingoWeek } from '../../functions/shared/bingo.js';
 import { streakShout } from '../../functions/shared/recap.js';
 import { EXACT_COINS, MAX_SCORE, MIN_GUESSERS, WIN_COINS, guessNow, matchRoundId, winnerLine } from '../../functions/shared/predict.js';
 import { CoinNum } from './CoinNum.jsx';
@@ -311,6 +314,8 @@ export function BingoCard({ actor, api, sig, row = false, tile = false }) {
   const lit = lineCells(card);
   const lines = (card?.lines || []).filter((l) => l.done).length;
   const coins = coinsOf(card);
+  // A break has no card (it still asked the server above, so it shows as soon as a square fills).
+  if (tile && !bingoShows(card, bingoWeek().week)) return null;
   if (tile)
     return (
       <>
@@ -390,6 +395,8 @@ export function BingoCard({ actor, api, sig, row = false, tile = false }) {
 
 function BingoDialog({ card, onClose, onOpen }) {
   useEscape(onClose);
+  const four = useV4();
+  const [rules, setRules] = useState(false); // 4.0: the rules are behind the i
   const box = useRef(null);
   useEffect(() => {
     onOpen?.();
@@ -405,28 +412,49 @@ function BingoDialog({ card, onClose, onOpen }) {
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog bingo-dialog" role="dialog" aria-modal="true" aria-label="Lab bingo" onClick={(e) => e.stopPropagation()}>
+        <div className={`dialog bingo-dialog${four ? ' b4' : ''}`} role="dialog" aria-modal="true" aria-label="Lab bingo" onClick={(e) => e.stopPropagation()}>
           <div className="panel-head">
             <h2>Lab bingo</h2>
             <span className="muted small">
               week of <span className="mono">{weekOf}</span>
             </span>
             <span className="spacer" />
+            {four && (
+              <button type="button" className="icon-btn" aria-label="How bingo works" aria-expanded={rules} onClick={() => setRules(!rules)}>
+                <Icon name="info" size={18} />
+              </button>
+            )}
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
           </div>
+          {four && rules && (
+            <ul className="guess-more bingo-rules">
+              <li>Squares fill in by themselves from your shifts, lab logs, tasks and the match log.</li>
+              <li>Lab logs count on days you had a shift.</li>
+              <li>
+                A full row, column or diagonal pays <CoinNum n={LINE_COINS} className="mono" /> coins, and the whole card{' '}
+                <CoinNum n={FULL_COINS} className="mono" /> more.
+              </li>
+              <li>Everyone gets the same card, and there’s a new one every Monday.</li>
+            </ul>
+          )}
           <div className="bingo-grid" ref={box} role="grid" aria-label="This week’s card">
             {card.squares.map((s, i) => (
               <div
                 key={s.id}
                 role="gridcell"
-                className={`bingo-sq t${s.tier}${s.done ? ' on' : ''}${lit.has(i) ? ' line' : ''}`}
+                className={`bingo-sq t${s.tier}${s.done ? ' on' : ''}${lit.has(i) ? ' line' : ''}${four ? ' b4' : ''}`}
                 aria-label={`${s.label}${s.done ? ', done' : ''}`}
               >
                 {s.done && (
                   <span className="bingo-check" aria-hidden="true">
                     <Icon name="check" size={16} />
+                  </span>
+                )}
+                {four && BINGO_ICONS[s.id] && (
+                  <span className="bingo-icon" aria-hidden="true">
+                    <Icon name={BINGO_ICONS[s.id]} size={24} />
                   </span>
                 )}
                 <span className="bingo-sq-label">{s.label}</span>
@@ -445,12 +473,14 @@ function BingoDialog({ card, onClose, onOpen }) {
             )}
           </p>
           {waiting && <p className="muted small">Some lines will pay tomorrow: bingo pays up to 25 coins a day.</p>}
-          <p className="muted small bingo-how">
-            Squares fill in by themselves from your shifts, lab logs, tasks and the match log (lab logs count on days you had a
-            shift). A full row, column or diagonal pays{' '}
-            <CoinNum n={LINE_COINS} className="mono" /> coins, and the whole card <CoinNum n={FULL_COINS} className="mono" /> more. Same card
-            for everyone; a new one every Monday.
-          </p>
+          {!four && (
+            <p className="muted small bingo-how">
+              Squares fill in by themselves from your shifts, lab logs, tasks and the match log (lab logs count on days you had a
+              shift). A full row, column or diagonal pays{' '}
+              <CoinNum n={LINE_COINS} className="mono" /> coins, and the whole card <CoinNum n={FULL_COINS} className="mono" /> more. Same card
+              for everyone; a new one every Monday.
+            </p>
+          )}
         </div>
       </div>
     </Overlay>

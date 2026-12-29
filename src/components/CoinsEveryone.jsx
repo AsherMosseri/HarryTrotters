@@ -265,7 +265,6 @@ function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
         </span>
       </div>
       {onAdjust && <AdjustCoins key={name} name={name} balance={w.balance} history={w.history} onCheck={onCheck} onAdjust={onAdjust} />}
-      {onAdjust && <p className="muted tiny cv-rev-hint">Tap a line to reverse it: a loss is refunded, a gain is taken away.</p>}
       <div className="cv-chips" role="group" aria-label="Show">
         {CHIPS.map(([id, label]) => (
           <button key={id} className={`chip${chip === id ? ' on' : ''}`} aria-pressed={chip === id} onClick={() => setChip(id)}>
@@ -276,7 +275,7 @@ function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
       {shown.length ? (
         <ul className="coins-history cv-history">
           {shown.map((x, i) => (
-            <li key={`${x.kind}-${x.at}-${i}`} className={`${rev.can(x) ? 'cv-rev' : ''}${rev.isReversed(x) ? ' is-reversed' : ''}`} {...reverseProps(rev, x)}>
+            <li key={`${x.kind}-${x.at}-${i}`} className={rev.isReversed(x) ? 'is-reversed' : ''}>
               <span className="coins-icon" aria-hidden="true">
                 {x.icon}
               </span>
@@ -296,6 +295,7 @@ function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
                   {f.n(x.after)}
                 </span>
               </span>
+              {onAdjust && <span className="cv-rev-slot"><ReverseButton rev={rev} x={x} /></span>}
             </li>
           ))}
         </ul>
@@ -309,7 +309,7 @@ function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
         </span>
         <b className="mono">{f.signed(total)}</b>
       </p>
-      <CompareWithServer key={name} name={name} mine={w} onCheck={onCheck} />
+      <CompareWithServer key={`check-${name}`} name={name} mine={w} onCheck={onCheck} />
     </>
   );
 }
@@ -420,7 +420,7 @@ function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
 // A casino line from a game card, by its label ("Mines: lost 50", "Heist: caught…").
 const GAME_LINE = new RegExp(`^(${[...new Set(FIXABLE.map((g) => (g === 'heist' ? 'Heist' : gameLabel(g))))].join('|')}):`);
 
-// The owner only: tap a history line to reverse it. A loss is refunded, a
+// The owner only: reverse a history line (ReverseButton). A loss is refunded, a
 // gain is taken away, as a grant that names the line (historyKey), so the
 // balance and the history still add up, and the line shows "Reversed". The
 // server does it (onFix: the ownerRefund function), from the line as it counts
@@ -474,16 +474,16 @@ export function useReverse(name, history, onAdjust, onFix) {
   return { can, reverse, isReversed, busy: (x) => busy === historyKey(x) };
 }
 
-// What a history row gets when the owner can reverse it: tap (or Enter) to reverse.
-export function reverseProps(rev, x) {
-  if (!rev.can(x)) return {};
-  return {
-    role: 'button',
-    tabIndex: 0,
-    title: x.amount < 0 ? 'Refund this' : 'Take this away',
-    onClick: () => rev.reverse(x),
-    onKeyDown: (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), rev.reverse(x)),
-  };
+// The owner's button at the end of a history line. Its own small button, not
+// the whole line: a stray tap while scrolling never opens it, and it asks first.
+export function ReverseButton({ rev, x }) {
+  if (!rev.can(x)) return null;
+  const words = x.amount < 0 ? 'Refund this' : 'Take this away';
+  return (
+    <button type="button" className="icon-btn cv-rev-btn" title={words} aria-label={`${words}: ${coinLabel(x.label)}`} onClick={() => rev.reverse(x)}>
+      <Icon name="rotateCcw" size={16} />
+    </button>
+  );
 }
 
 export const ReversedTag = ({ rev, x }) =>

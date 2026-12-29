@@ -5333,7 +5333,7 @@ html.kb-open .report-note { min-height: 56px; }
 .dialog.ask.req-style .style-request { margin-top: 0; }
 .dialog.ask.req-style .style-request .row { flex-wrap: wrap; }
 .dialog.ask.req-style .style-request select { flex: 1 1 100%; }
-.dialog.ask.req-style .style-request input { flex: 1 1 160px; min-width: 0; }
+.dialog.ask.req-style .style-request-text { flex: 1 1 100%; }
 .req-coins-form { display: flex; flex-direction: column; gap: 10px; }
 .req-coins-form select.input { width: 100%; font-size: 16px; }
 .req-coins-who { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }

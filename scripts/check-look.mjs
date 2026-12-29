@@ -570,7 +570,8 @@ const PLACES = [
   { name: 'You', tab: 'Today', phone: true, steps: ['.me-btn'] },
   { name: 'Appearance', tab: 'Today', phone: true, steps: ['.me-btn', 'button:has-text("Appearance")'] },
   { name: 'Jackson coins Stats', tab: 'Today', steps: ['.coin-pill', '[role=tab]:has-text("Stats")'] },
-  { name: 'Jackson coins Everyone', tab: 'Today', steps: ['.coin-pill', '[role=tab]:has-text("Everyone")'] },
+  { name: 'Send coins', tab: 'Today', steps: ['.coin-pill', '.coins4-acts button:has-text("Send coins")'] },
+  { name: 'Everyone’s coins', tab: 'Today', phone: true, steps: ['.me-btn', 'button:has-text("Everyone’s coins")'] },
   // Owner only (the demo's user is the owner).
   { name: 'Controls Commands Casino', tab: 'Today', phone: true, steps: ['.me-btn', 'button:text-is("Controls")', 'button:has-text("Commands")', '[role=tab]:has-text("Casino"), button:text-is("Casino")'] },
 ];

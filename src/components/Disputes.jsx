@@ -6,8 +6,9 @@ import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { REQUESTS_TO } from '../config.js';
+import { useControls } from '../controls.js';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
-import { coinStyled, withExact } from '../coinFormat.js';
+import { coinStyled, exactCoins, withExact } from '../coinFormat.js';
 
 // Casino reports. Someone says a result looks wrong; the owner (Asher, the
 // same person feature requests go to) looks at it and refunds by hand, or
@@ -41,6 +42,7 @@ export function statusText(x, n = exactCoins) {
 // "What looks wrong?": a reason, and an optional note.
 export function ReportDialog({ m, conv, api, onClose }) {
   useEscape(onClose);
+  const { v4: four } = useControls();
   const [reason, setReason] = useState('unfair');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,7 +76,7 @@ export function ReportDialog({ m, conv, api, onClose }) {
               </div>
               <h3>Sent to {REPORTS_TO}</h3>
               <p className="muted small">
-                {REPORTS_TO} will look at it and let you know. You can follow it under Jackson coins, Reports.
+                {REPORTS_TO} will look at it and let you know. You can follow it under Jackson coins, {four ? 'Stats' : 'Reports'}.
               </p>
               <button className="btn primary" onClick={onClose}>
                 Done
