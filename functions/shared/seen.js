@@ -76,6 +76,7 @@ export function cleanSeen(s) {
     ...some('flow', times(s.flow, FLOW_STEPS)),
     ...some('look', cleanLook(s.look)),
     ...(isTime(s.coin) && { coin: s.coin }),
+    ...(isTime(s.film) && { film: s.film }),
     ...some('tips', times(s.tips)),
   };
 }
@@ -117,6 +118,7 @@ export function mergeSeen(device, account) {
     flow: mergeTimes(a.flow, b.flow),
     look: mergeLook(a.look, b.look),
     coin: Math.max(a.coin || 0, b.coin || 0),
+    film: Math.max(a.film || 0, b.film || 0),
     tips: latest(a.tips, b.tips),
   });
 }

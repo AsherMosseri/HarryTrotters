@@ -10,7 +10,7 @@
 // can read or write it, so this adds no read, and one write when something
 // changes:
 //   { welcome: ms, version: '4.0.0', flow: { hello, look, tour }, coin: n,
-//     look: { first, season, picks }, tips: { [id]: ms } }
+//     look: { first, season, picks }, tips: { [id]: ms }, film: ms }
 // This device keeps its own copy too: nothing flashes while the account's
 // loads, and what was seen before this existed is carried over once.
 //
@@ -31,10 +31,10 @@ export const usedHere = ({ version = null, flow = null } = {}) => !!version || !
 // (one per device), so on a shared iPad it counts only for someone who has
 // used it before. The look is their own record (myLook.js). newHere: 'due' for
 // someone brand new here who hasn't closed the welcome, 'seen' once they have.
-export function deviceSeen({ version = null, welcomed = false, newHere = null, flow = null, look = null, coin = 0, tips = null, now = Date.now() } = {}) {
+export function deviceSeen({ version = null, welcomed = false, newHere = null, flow = null, look = null, coin = 0, tips = null, film = 0, now = Date.now() } = {}) {
   const mine = usedHere({ version, flow });
   const saw = newHere === 'seen' || (!newHere && mine && !!welcomed);
-  return cleanSeen({ welcome: saw ? now : 0, version, flow, look, coin, tips });
+  return cleanSeen({ welcome: saw ? now : 0, version, flow, look, coin, tips, film });
 }
 
 // What the account is missing (null: nothing, so nothing is written). A time
@@ -45,6 +45,7 @@ export function seenPatch(all, account) {
   if (all.welcome && !have.welcome) out.welcome = all.welcome;
   if (all.version && all.version !== have.version) out.version = all.version;
   if (all.coin && all.coin !== have.coin) out.coin = all.coin;
+  if (all.film > (have.film || 0)) out.film = all.film;
   Object.assign(
     out,
     some('flow', Object.fromEntries(Object.entries(all.flow || {}).filter(([k]) => !have.flow?.[k]))),

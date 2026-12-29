@@ -119,6 +119,7 @@ import { onArcadeGo } from './arcade/arcadeNav.js';
 import { CityNavContext, cityTrips, tripTo } from '../cityNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
+import { useFilm } from '../film/useFilm.jsx';
 import WrappedAdmin, { WrappedAdminPage } from './wrapped/WrappedAdmin.jsx';
 import { wrappedSeason } from '../../functions/shared/wrapped.js';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
@@ -856,6 +857,22 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       return 0;
     }
   });
+  // The launch film (src/film): the press last seen on this device.
+  const [filmSeen, setFilmSeen] = useState(() => {
+    try {
+      return Number(localStorage.getItem(myKey('film-seen')) || 0);
+    } catch {
+      return 0;
+    }
+  });
+  const sawFilm = (at) => {
+    setFilmSeen(at);
+    try {
+      localStorage.setItem(myKey('film-seen'), String(at));
+    } catch {
+      /* storage unavailable: the account remembers it */
+    }
+  };
   // Page tips seen (4.0, src/tour/chapters.js): { start, [page]: when }.
   const [tipsSeen, setTipsSeen] = useLocalStorage(useMemo(() => myKey('page-tips'), [myKey]), {});
   // All of that follows the account, not the device (seen.js): allSeen is what
@@ -864,11 +881,11 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // that they may have seen already is shown).
   const [newHere, setNewHere] = useLocalStorage(useMemo(() => myKey('new-here'), [myKey]), null);
   const joinedAt = useMemo(() => joinedByName(people, [], rename).get(actor.name) || null, [people, rename, actor.name]);
-  const { who, all: allSeen, loaded: accountIn, saveNow } = useSeen({
+  const { who, all: allSeen, account: accountSeen, loaded: accountIn, saveNow } = useSeen({
     store,
     person: actor.name,
     preview: !!actor.preview,
-    device: { version: seenVersion, welcomed: !!welcomed, flow: firstRec, look: myLook.rec, coin: seasonSeen, tips: tipsSeen },
+    device: { version: seenVersion, welcomed: !!welcomed, flow: firstRec, look: myLook.rec, coin: seasonSeen, tips: tipsSeen, film: filmSeen },
     peopleIn: people.length > 0,
     joined: joinedAt,
     newHere,
@@ -4215,6 +4232,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     season: showSeasonCard && !tour && controls.isOn('coins') && !flow && switchesIn,
     whatsnew: (whatsNew?.length > 0 || due.tour) && ready && switchesIn && !showLog && !tour,
   });
+  // The launch film: over everything here, once those are out of the way.
+  const film = useFilm({
+    store,
+    actor,
+    four,
+    doc: controlsDoc,
+    known: who !== 'wait',
+    here: filmSeen,
+    account: accountSeen.film,
+    flow,
+    tour: !!tour,
+    gate,
+    onSeen: sawFilm,
+  });
   // Pick your look: how everything was when it opened ("Keep my current look"
   // puts it back, and it's what "Current" means). Kept on this device until
   // it's answered, so closing the app in the middle loses nothing (myLook.js).
@@ -6357,6 +6388,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 const why = [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
                 return { error: why || '4.0 didn’t launch. Try again.' };
               }}
+              film={film.box}
               season={coinSeason}
               coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
@@ -6421,6 +6453,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             />
           )}
           {wrapped.node}
+          {film.node}
           {phone && (
             <>
               {!chatConvFull && <BottomNav

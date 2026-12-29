@@ -69,6 +69,8 @@ import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
 import { forgetLists, listening } from './heard.js';
 import { watchSignIn } from './signInCheck.js';
+import { FILM_NEEDS_4, filmOf, nextAt, stopped } from '../film/rules.js';
+import { serverNow } from '../serverTime.js';
 import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
 
 const app = initializeApp(firebaseConfig);
@@ -2287,6 +2289,19 @@ export const firebaseStore = {
   },
   saveControls(patch, actor) {
     return setDoc(doc(db, 'settings', 'controls'), { ...patch, by: actor.name, updatedAt: Date.now() }, { merge: true });
+  },
+  // The launch film (src/film/rules.js): on plays it for everyone (again), off
+  // stops showing it. Read and written in one go and only online, so a press
+  // that didn't go through shows nothing anywhere, on this device either.
+  async setFilm(on, actor) {
+    if (!isOnline()) throw needsInternet();
+    const ref = doc(db, 'settings', 'controls');
+    await runTransaction(db, async (tx) => {
+      const was = (await tx.get(ref)).data();
+      if (on && was?.v4Live !== true) throw new Error(FILM_NEEDS_4);
+      const film = on ? { at: nextAt(filmOf(was), serverNow()), by: actor.name } : stopped(actor.name);
+      tx.set(ref, { film, by: actor.name, updatedAt: Date.now() }, { merge: true });
+    });
   },
   // Asher's switch that shuts the app down for everyone else (settings/shutdown),
   // and what people write back from the shutdown screen (shutdownReplies).
