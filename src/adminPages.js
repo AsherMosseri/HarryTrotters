@@ -69,3 +69,22 @@ export function shutdownForm(shutdown) {
   if (!shutdown?.on) return { message: SHUT_MESSAGE, question: SHUT_QUESTION, people: [], pick: false };
   return { message: shutdown.message || SHUT_MESSAGE, question: shutdown.question ?? SHUT_QUESTION, people: shutdown.people || [], pick: !!shutdown.people?.length };
 }
+
+// ---------- Coin settings ----------
+// What's typed is kept apart from what's saved (only the fields touched), so
+// saving sends just those: { prices: { hour: 12 } }.
+export const setIn = (draft, [key, ...rest], value) => ({ ...draft, [key]: rest.length ? setIn(draft?.[key] || {}, rest, value) : value });
+const isMap = (v) => v && typeof v === 'object' && !Array.isArray(v);
+export function coinPatch(cfg, draft) {
+  const out = {};
+  for (const [k, v] of Object.entries(draft || {})) {
+    if (!isMap(v)) {
+      if (v !== cfg?.[k]) out[k] = v;
+      continue;
+    }
+    // An empty group must not be sent: in a merge save it clears what's there.
+    const inner = coinPatch(cfg?.[k] || {}, v);
+    if (Object.keys(inner).length) out[k] = inner;
+  }
+  return out;
+}

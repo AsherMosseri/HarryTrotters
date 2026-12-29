@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ADS } from '../ads.js';
+import { AD_DEFAULTS, AD_PRESETS, adSettings, applyPreset, presetOf } from '../adPresets.js';
 import { STATUSES } from '../config.js';
 import { todayISO } from '../milestones.js';
 import { adFreeUntil, prizesToday, teamDay, teamMidnight } from '../coins.js';
@@ -10,72 +11,19 @@ import { planOrder } from '../adOrders.js';
 import { answerText, defaults, fill, flowFor, summaryOf, templateVars } from '../adFlows.js';
 import { FlowFields } from './AdFlow.jsx';
 import { SUBTEAMS } from '../config.js';
-import { Coin, Coins, CoinsAdmin } from './Coins.jsx';
+import { Coin, Coins } from './Coins.jsx';
 import { CoinNum } from './CoinNum.jsx';
 import { reducedMotion, useEscape } from '../util.js';
 import { CloseIcon, Overlay } from './common.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
+import { Icon } from './shell/icons.jsx';
+import { undoable } from '../undo.js';
+import { WhenSure } from './Waiting.jsx';
 
 // Pretend ads (see ads.js). Asher controls everything on the 📺 Ads page; the
 // settings live in settings.ads so they reach every device right away.
 
-export const AD_DEFAULTS = {
-  paused: false,
-  everyone: false,
-  people: [],
-  except: [],
-  banner: { on: true, position: 'bottom', size: 'normal' },
-  board: { perColumn: 1, columns: ['todo', 'in_progress'] },
-  chatEvery: 10,
-  pages: { all: 1 },
-  popups: 1,
-  full: { everyTabs: 4, minGap: 2, onOpen: false, skip: 5, style: 'mix', double: false },
-  games: { on: true, cap: 10 },
-  wheel: { on: true },
-  adblock: 'rare',
-  // One sponsor takes over the app for the day (colors, a strip, loading screens).
-  takeover: { on: false, ad: 'random', splash: true },
-  bots: true,
-  // A pretend notification every N hours (0 = never); some are coupons.
-  notes: { every: 3, coupons: true },
-  weights: {},
-  off: [],
-  rotate: 25,
-  level: 'normal',
-  remove: { on: true, price: '$4.99', hours: 'today' },
-  close: 'normal',
-  dodges: 1,
-  flySpeed: 'medium',
-  schedule: { on: false, days: [0, 1, 2, 3, 4, 5, 6], from: '15:00', to: '21:00', notOnShift: false },
-  custom: [],
-  spots: true,
-  packs: { classic: 'on', halloween: 'auto', competition: 'auto', winter: 'auto' },
-  targeted: 'some',
-  // Per ad: { people: [], subteams: [], slots: [] } (empty means everyone / everywhere).
-  targets: {},
-};
-
-// Settings with every field filled in (one level of nesting).
-export function adSettings(raw) {
-  const out = { ...AD_DEFAULTS, ...(raw || {}) };
-  for (const k of [
-    'banner',
-    'board',
-    'pages',
-    'full',
-    'remove',
-    'schedule',
-    'weights',
-    'packs',
-    'targets',
-    'games',
-    'wheel',
-    'takeover',
-    'notes',
-  ])
-    out[k] = { ...AD_DEFAULTS[k], ...(raw?.[k] || {}) };
-  return out;
-}
+export { AD_DEFAULTS, adSettings };
 
 // Tabs that get Sponsored cards at the top and bottom (the board and chat have their own).
 export const AD_PAGES = [
@@ -1188,10 +1136,26 @@ export const Row = ({ title, hint, children }) => (
   </div>
 );
 
+// Settings tucked under their name, with what they're set to beside it.
+export function Fold({ title, note, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="cmd-admin-group cmd-fold ads-fold">
+      <button className="cmd-fold-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={16} />
+        <h4>{title}</h4>
+        <span className="spacer" />
+        {note && <span className="muted small">{note}</span>}
+      </button>
+      {open && <div className="ads-fold-body">{children}</div>}
+    </section>
+  );
+}
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const CPM = 0.0004;
 const PER_TAP = 0.05;
-const money = (n) => `$${n < 1 ? n.toFixed(4) : n.toFixed(2)}`;
+const money = (n) => `$${n && n < 1 ? n.toFixed(4) : n.toFixed(2)}`;
 
 export function AdsSettings({
   initial,
@@ -1205,25 +1169,41 @@ export function AdsSettings({
   preview,
   onShowFull,
   onResetStats,
-  coinsInitial,
-  onSaveCoins,
-  coinBalances = {},
   ledger = [],
-  onGrant,
-  onUndoGrant,
   competitionDate,
   peopleStats = {},
   onTry,
   onUploadImage,
   onClose,
 }) {
-  useEscape(onClose);
-  const [cfg, setCfg] = useState(() => adSettings(initial));
-  const [coinCfg, setCoinCfg] = useState(coinsInitial);
+  // Every change here saves right away, like Controls and Commands (some used
+  // to and some waited for a Save at the bottom). An ad you're writing is the
+  // one thing with its own Save: it's a page of its own (AdEditor).
+  const cfg = useMemo(() => adSettings(initial), [initial]);
+  // Two quick taps: the second one builds on the first, not on what was on
+  // screen before it.
+  const latest = useRef(cfg);
+  const shown = useRef(cfg);
+  if (shown.current !== cfg) shown.current = latest.current = cfg;
+  const save = (next) => {
+    latest.current = next;
+    onSave(next);
+  };
   const [tab, setTab] = useState('who');
   const [editing, setEditing] = useState(null);
-  const set = (patch) => setCfg((c) => ({ ...c, ...patch }));
-  const setIn = (key, patch) => setCfg((c) => ({ ...c, [key]: { ...c[key], ...patch } }));
+  useEscape(onClose, !editing);
+  const set = (patch) => save({ ...latest.current, ...patch });
+  const setIn = (key, patch) => set({ [key]: { ...latest.current[key], ...patch } });
+  // Changes that replace a lot at once can be undone. Undo puts back only
+  // what this changed, so anything changed since stays.
+  const setMany = (next, text) => {
+    const was = latest.current;
+    save(next);
+    const keys = Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(was[k]));
+    undoable({ text, undo: () => set(Object.fromEntries(keys.map((k) => [k, was[k]]))) });
+  };
+  const setAll = (off, text) => setMany({ ...latest.current, off }, text);
+  const preset = presetOf(cfg);
   const toggleIn = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const packAds = PACKS.flatMap((p) => p.ads);
   const sampleTargeted = TARGETS.map((t) => ({ id: t.id, targeted: true, ...t.make(SAMPLE_VIEWER) }));
@@ -1241,6 +1221,26 @@ export function AdsSettings({
     .sort((x, y) => y.v + y.t * 20 - (x.v + x.t * 20));
   const count = cfg.everyone ? roster.length - cfg.except.length : cfg.people.length;
 
+  if (editing)
+    return (
+      <AdEditor
+        key={editing.id}
+        ad={editing}
+        onUpload={onUploadImage}
+        onClose={() => setEditing(null)}
+        onSave={(ad) => {
+          const { custom } = latest.current;
+          set({ custom: custom.some((c) => c.id === ad.id) ? custom.map((c) => (c.id === ad.id ? ad : c)) : [...custom, ad] });
+          setEditing(null);
+        }}
+        onDelete={() => {
+          const now = latest.current;
+          set({ custom: now.custom.filter((c) => c.id !== editing.id), off: now.off.filter((x) => x !== editing.id) });
+          setEditing(null);
+        }}
+      />
+    );
+
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
@@ -1256,10 +1256,14 @@ export function AdsSettings({
             <div className="grow">
               <b>
                 {cfg.paused
-                  ? 'Ads are paused'
-                  : `Ads are on for ${cfg.everyone ? 'everyone' : `${count} ${count === 1 ? 'person' : 'people'}`}`}
+                  ? 'Ads are off'
+                  : cfg.everyone
+                    ? 'Ads are on for everyone'
+                    : count
+                      ? `Ads are on for ${count} ${count === 1 ? 'person' : 'people'}`
+                      : 'Ads are on, but nobody’s picked'}
               </b>
-              <span className="muted small">The team’s partners, placements, and bookings.</span>
+              <span className="muted small">Changes apply right away.</span>
             </div>
             <Switch checked={!cfg.paused} onChange={(v) => set({ paused: !v })} label="Ads on" />
           </div>
@@ -1268,11 +1272,8 @@ export function AdsSettings({
               ['who', 'Who & when'],
               ['amount', 'How many'],
               ['ads', 'Ads'],
-              ['yours', 'Your ads'],
-              ['fun', 'Fun'],
               ['subs', pendingSubs ? `Submissions (${pendingSubs})` : 'Submissions'],
               ['money', 'Earnings'],
-              ['coins', 'Coins'],
             ].map(([id, label]) => (
               <button
                 key={id}
@@ -1312,7 +1313,7 @@ export function AdsSettings({
                     );
                   })}
                 </div>
-                <h4>Schedule</h4>
+                <h4>When</h4>
                 <Row title="Only at certain times" hint="Off means any time.">
                   <Switch checked={cfg.schedule.on} onChange={(v) => setIn('schedule', { on: v })} label="Use a schedule" />
                 </Row>
@@ -1337,7 +1338,7 @@ export function AdsSettings({
                           className="input"
                           type="time"
                           value={cfg.schedule.from}
-                          onChange={(e) => setIn('schedule', { from: e.target.value })}
+                          onChange={(e) => e.target.value && setIn('schedule', { from: e.target.value })}
                         />
                       </label>
                       <label>
@@ -1346,7 +1347,7 @@ export function AdsSettings({
                           className="input"
                           type="time"
                           value={cfg.schedule.to}
-                          onChange={(e) => setIn('schedule', { to: e.target.value })}
+                          onChange={(e) => e.target.value && setIn('schedule', { to: e.target.value })}
                         />
                       </label>
                     </div>
@@ -1368,14 +1369,29 @@ export function AdsSettings({
                     Show a full-screen ad now
                   </button>
                 </div>
-                <p className="muted small">Preview uses the saved settings, so save first to see changes.</p>
               </>
             )}
 
             {tab === 'amount' && (
               <>
-                <h4>Banner</h4>
-                <Row title="Banner" hint="A strip that stays on screen.">
+                <div className="segmented ads-presets" role="radiogroup" aria-label="How many ads">
+                  {AD_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={preset === p.id}
+                      className={`plain-seg${preset === p.id ? ' on' : ''}`}
+                      onClick={() => preset !== p.id && setMany(applyPreset(latest.current, p.id), `Ads: ${p.label}`)}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted small">{AD_PRESETS.find((p) => p.id === preset)?.note || 'Your own mix. Pick one of these to start over from it.'}</p>
+                <h4>More</h4>
+                <Fold title="Banner" note={cfg.banner.on ? { small: 'Small', normal: 'Normal', big: 'Big' }[cfg.banner.size] : 'Off'}>
+                <Row title="Show it" hint="A strip that stays on screen.">
                   <Switch checked={cfg.banner.on} onChange={(v) => setIn('banner', { on: v })} label="Show the banner" />
                 </Row>
                 {cfg.banner.on && (
@@ -1405,8 +1421,9 @@ export function AdsSettings({
                     </Row>
                   </>
                 )}
-                <h4>Board</h4>
-                <Row title="Sponsored cards per column">
+                </Fold>
+                <Fold title="Board" note={cfg.board.perColumn ? `${cfg.board.perColumn} a column` : 'None'}>
+                <Row title="Ads in each column">
                   <Choice
                     value={cfg.board.perColumn}
                     onChange={(v) => setIn('board', { perColumn: v })}
@@ -1426,7 +1443,8 @@ export function AdsSettings({
                     </button>
                   ))}
                 </div>
-                <h4>Chat</h4>
+                </Fold>
+                <Fold title="Chat" note={cfg.chatEvery ? `Every ${cfg.chatEvery} messages` : 'Never'}>
                 <Row title="An ad every…">
                   <Choice
                     value={cfg.chatEvery}
@@ -1441,8 +1459,15 @@ export function AdsSettings({
                     ]}
                   />
                 </Row>
-                <h4>Other tabs</h4>
-                <Row title="Sponsored cards per tab" hint="One at the top, the rest at the bottom.">
+                <Row
+                  title="Brand bots"
+                  hint="Mention a brand in chat (like @TorqueJuice) and it answers. Only the person who mentioned it sees the answer."
+                >
+                  <Switch checked={cfg.bots} onChange={(v) => set({ bots: v })} label="Brand bots" />
+                </Row>
+                </Fold>
+                <Fold title="Other tabs" note={cfg.pages.all ? `${cfg.pages.all} a tab` : 'None'}>
+                <Row title="Ads on each tab" hint="One at the top, the rest at the bottom.">
                   <Choice
                     value={cfg.pages.all}
                     onChange={(v) => setIn('pages', { all: v })}
@@ -1469,8 +1494,9 @@ export function AdsSettings({
                     </Row>
                   ))}
                 </details>
-                <h4>Pop-ups</h4>
-                <Row title="Small ads in pop-ups" hint="Task details, profiles, and notifications.">
+                </Fold>
+                <Fold title="Pop-ups" note={cfg.popups ? `${cfg.popups} each` : 'None'}>
+                <Row title="Small ads" hint="Task details, profiles, and notifications.">
                   <Choice
                     value={cfg.popups}
                     onChange={(v) => set({ popups: v })}
@@ -1482,7 +1508,8 @@ export function AdsSettings({
                     ]}
                   />
                 </Row>
-                <h4>Full-screen ads</h4>
+                </Fold>
+                <Fold title="Full-screen ads" note={cfg.full.everyTabs ? `Every ${cfg.full.everyTabs} tab switches` : cfg.full.onOpen ? 'When the app opens' : 'Never'}>
                 <Row title="How often" hint="After this many tab switches.">
                   <Choice
                     value={cfg.full.everyTabs}
@@ -1492,6 +1519,7 @@ export function AdsSettings({
                       [0, 'Never'],
                       [2, '2'],
                       [3, '3'],
+                      [4, '4'],
                       [5, '5'],
                       [10, '10'],
                     ]}
@@ -1521,18 +1549,63 @@ export function AdsSettings({
                       [5, '5'],
                       [10, '10'],
                       [15, '15'],
-                      [30, '30 😈'],
+                      [30, '30'],
                     ]}
                   />
                 </Row>
                 <Row title="One when the app opens">
                   <Switch checked={cfg.full.onOpen} onChange={(v) => setIn('full', { onOpen: v })} label="Full-screen ad on open" />
                 </Row>
-                <h4>Buttons on ads</h4>
+                <Row title="Style" hint="Video ads play like a commercial, with a progress bar and a skip button.">
+                  <Choice
+                    value={cfg.full.style}
+                    onChange={(v) => setIn('full', { style: v })}
+                    label="Full-screen style"
+                    options={[
+                      ['classic', 'Classic'],
+                      ['video', 'Video'],
+                      ['mix', 'Mix'],
+                    ]}
+                  />
+                </Row>
+                <Row title="Double feature" hint="Two in a row: “Ad 1 of 2”.">
+                  <Switch checked={cfg.full.double} onChange={(v) => setIn('full', { double: v })} label="Double feature" />
+                </Row>
+                <button className="btn" onClick={() => onTry('video')}>
+                  🎬 Show a video ad
+                </button>
+                </Fold>
+                <Fold title="How ads move" note={{ calm: 'Calm', normal: 'Normal', chaos: 'Chaos' }[cfg.level]}>
+                <Row title="Change ads every">
+                  <Choice
+                    value={cfg.rotate}
+                    onChange={(v) => set({ rotate: v })}
+                    label="Rotation"
+                    options={[
+                      [10, '10 s'],
+                      [25, '25 s'],
+                      [60, '1 min'],
+                    ]}
+                  />
+                </Row>
+                <Row title="Animation">
+                  <Choice
+                    value={cfg.level}
+                    onChange={(v) => set({ level: v })}
+                    label="Animation level"
+                    options={[
+                      ['calm', 'Calm'],
+                      ['normal', 'Normal'],
+                      ['chaos', 'CHAOS'],
+                    ]}
+                  />
+                </Row>
+                </Fold>
+                <Fold title="Closing ads" note={{ normal: 'Normal', sneaky: 'The ✕ dodges', flying: 'The ✕ flies' }[cfg.close]}>
                 <Row title="Remove ads button" hint="People pay in Jackson coins.">
                   <Switch checked={cfg.remove.on} onChange={(v) => setIn('remove', { on: v })} label="Remove ads button" />
                 </Row>
-                {cfg.remove.on && <p className="muted small">Its prices, in Jackson coins, are on the Coins tab.</p>}
+                {cfg.remove.on && <p className="muted small">Its prices are in Controls, under Coins.</p>}
                 <Row title="The ✕ button">
                   <Choice
                     value={cfg.close}
@@ -1571,143 +1644,8 @@ export function AdsSettings({
                     />
                   </Row>
                 )}
-              </>
-            )}
-
-            {tab === 'ads' && (
-              <>
-                <Row title="Change ads every">
-                  <Choice
-                    value={cfg.rotate}
-                    onChange={(v) => set({ rotate: v })}
-                    label="Rotation"
-                    options={[
-                      [10, '10 s'],
-                      [25, '25 s'],
-                      [60, '1 min'],
-                    ]}
-                  />
-                </Row>
-                <Row title="Animation">
-                  <Choice
-                    value={cfg.level}
-                    onChange={(v) => set({ level: v })}
-                    label="Animation level"
-                    options={[
-                      ['calm', 'Calm'],
-                      ['normal', 'Normal'],
-                      ['chaos', 'CHAOS'],
-                    ]}
-                  />
-                </Row>
-                <h4>Packs</h4>
-                {PACKS.map((p) => (
-                  <Row
-                    key={p.id}
-                    title={p.label}
-                    hint={`${p.note}${p.id !== 'classic' && packOn(p, 'auto', today, competitionDate) ? ' · in season now' : ''}`}
-                  >
-                    <Choice
-                      value={cfg.packs[p.id] || 'off'}
-                      onChange={(v) => setIn('packs', { [p.id]: v })}
-                      label={`${p.label} pack`}
-                      options={[['on', 'On'], ...(p.id === 'classic' ? [] : [['auto', 'In season']]), ['off', 'Off']]}
-                    />
-                  </Row>
-                ))}
-                <Row title="🎯 Targeted ads" hint="Ads that use each person’s own numbers: hours, overdue tasks, coins, subteam…">
-                  <Choice
-                    value={cfg.targeted}
-                    onChange={(v) => set({ targeted: v })}
-                    label="Targeted ads"
-                    options={[
-                      ['off', 'Off'],
-                      ['some', 'Some'],
-                      ['lots', 'Lots'],
-                    ]}
-                  />
-                </Row>
-                <div className="row gap">
-                  <button className="link-btn small" onClick={() => set({ off: [] })}>
-                    All on
-                  </button>
-                  <button className="link-btn small" onClick={() => set({ off: [...allAds, ...sampleTargeted].map((a) => a.id) })}>
-                    All off
-                  </button>
-                </div>
-                <AdGroups
-                  groups={[
-                    ['Classic', [...ADS, ...PACKS[0].ads]],
-                    ...PACKS.slice(1).map((p) => [p.label, p.ads]),
-                    ['🎮 Games (also on the Fun tab)', GAME_ADS],
-                    ['🎯 Targeted (shown with Leonard’s numbers as an example)', sampleTargeted],
-                  ]}
-                  cfg={cfg}
-                  set={set}
-                  row={(a) => (
-                    <AdRow
-                      key={a.id}
-                      ad={a}
-                      cfg={cfg}
-                      set={set}
-                      roster={roster}
-                      onShow={() => onShowFull(a)}
-                      onAct={a.game ? null : () => onTry('flow', a)}
-                    />
-                  )}
-                />
-              </>
-            )}
-
-            {tab === 'yours' && (
-              <>
-                {editing ? (
-                  <AdEditor
-                    ad={editing}
-                    onUpload={onUploadImage}
-                    onCancel={() => setEditing(null)}
-                    onSave={(ad) => {
-                      const exists = cfg.custom.some((c) => c.id === ad.id);
-                      set({ custom: exists ? cfg.custom.map((c) => (c.id === ad.id ? ad : c)) : [...cfg.custom, ad] });
-                      setEditing(null);
-                    }}
-                    onDelete={() => {
-                      set({ custom: cfg.custom.filter((c) => c.id !== editing.id), off: cfg.off.filter((x) => x !== editing.id) });
-                      setEditing(null);
-                    }}
-                  />
-                ) : (
-                  <>
-                    <p className="muted small">Write your own. They join the rotation with the built-in ones.</p>
-                    <button
-                      className="btn primary"
-                      onClick={() => setEditing({ ...blankAd(), id: `c-${Date.now().toString(36)}`, isNew: true })}
-                    >
-                      ＋ New ad
-                    </button>
-                    <ul className="ads-list">
-                      {cfg.custom.map((a) => (
-                        <AdRow
-                          key={a.id}
-                          ad={a}
-                          cfg={cfg}
-                          set={set}
-                          roster={roster}
-                          onShow={() => onShowFull(a)}
-                          onAct={() => onTry('flow', a)}
-                          onEdit={() => setEditing(a)}
-                        />
-                      ))}
-                    </ul>
-                    {!cfg.custom.length && <p className="muted">No ads of your own yet.</p>}
-                  </>
-                )}
-              </>
-            )}
-
-            {tab === 'fun' && (
-              <>
-                <h4>Playable ads</h4>
+                </Fold>
+                <Fold title="Game ads" note={cfg.games.on ? 'On' : 'Off'}>
                 <Row title="Mini-game ads" hint="Whack the gremlins, catch the Pit Bars, find the hex key. Up to 3 coins a game.">
                   <Switch checked={cfg.games.on} onChange={(v) => setIn('games', { on: v })} label="Mini-game ads" />
                 </Row>
@@ -1726,33 +1664,16 @@ export function AdsSettings({
                     </button>
                   ))}
                 </div>
-                <h4>Prize wheel</h4>
-                <Row title="Daily prize wheel" hint="Pops up once a day: coins, an hour with no ads, or nothing.">
+                </Fold>
+                <Fold title="Prize wheel" note={cfg.wheel.on ? 'On' : 'Off'}>
+                <Row title="Show it" hint="Pops up once a day: coins, an hour with no ads, or nothing.">
                   <Switch checked={cfg.wheel.on} onChange={(v) => setIn('wheel', { on: v })} label="Prize wheel" />
                 </Row>
                 <button className="btn" onClick={() => onTry('wheel')}>
                   🎡 Show the wheel
                 </button>
-                <h4>Full-screen style</h4>
-                <Row title="Style" hint="Video ads play like a commercial, with a progress bar and a skip button.">
-                  <Choice
-                    value={cfg.full.style}
-                    onChange={(v) => setIn('full', { style: v })}
-                    label="Full-screen style"
-                    options={[
-                      ['classic', 'Classic'],
-                      ['video', 'Video'],
-                      ['mix', 'Mix'],
-                    ]}
-                  />
-                </Row>
-                <Row title="Double feature" hint="Two in a row: “Ad 1 of 2”.">
-                  <Switch checked={cfg.full.double} onChange={(v) => setIn('full', { double: v })} label="Double feature" />
-                </Row>
-                <button className="btn" onClick={() => onTry('video')}>
-                  🎬 Show a video ad
-                </button>
-                <h4>Takeover day</h4>
+                </Fold>
+                <Fold title="Takeover day" note={cfg.takeover.on ? 'On' : 'Off'}>
                 <Row title="Sponsor takes over the app" hint="Their colors, a “brought to you by” strip, and loading screens between tabs.">
                   <Switch checked={cfg.takeover.on} onChange={(v) => setIn('takeover', { on: v })} label="Takeover day" />
                 </Row>
@@ -1778,19 +1699,13 @@ export function AdsSettings({
                     </Row>
                   </>
                 )}
-                <h4>Chat</h4>
-                <Row
-                  title="Brand bots"
-                  hint="Mention a brand in chat (like @TorqueJuice) and it answers. Only the person who mentioned it sees the answer."
-                >
-                  <Switch checked={cfg.bots} onChange={(v) => set({ bots: v })} label="Brand bots" />
-                </Row>
-                <h4>Notifications</h4>
-                <Row title="Notifications from our friends" hint="Shows up in the 🔔 like a real notification.">
+                </Fold>
+                <Fold title="Notifications" note={cfg.notes.every ? (cfg.notes.every === 1 ? 'Every hour' : `Every ${cfg.notes.every} hours`) : 'Never'}>
+                <Row title="How often" hint="Shows up in the bell like a real notification.">
                   <Choice
                     value={cfg.notes.every}
                     onChange={(v) => setIn('notes', { every: v })}
-                    label="How often"
+                    label="Ad notifications"
                     options={[
                       [0, 'Never'],
                       [1, 'Every hour'],
@@ -1805,9 +1720,10 @@ export function AdsSettings({
                 <button className="btn" onClick={() => onTry('note')}>
                   🔔 Send me one now
                 </button>
-                <h4>Ad blocker detected</h4>
+                </Fold>
+                <Fold title="Ad blocker wall" note={{ off: 'Off', rare: 'Rare', often: 'Often' }[cfg.adblock]}>
                 <Row
-                  title="Fake ad blocker wall"
+                  title="How often"
                   hint="Now and then when switching tabs. Pay 1 coin, watch an ad, or say you turned it off (twice)."
                 >
                   <Choice
@@ -1824,23 +1740,110 @@ export function AdsSettings({
                 <button className="btn" onClick={() => onTry('block')}>
                   🛑 Show the wall
                 </button>
+                </Fold>
+                <button
+                  className="link-btn small ads-reset"
+                  onClick={async () => {
+                    const ok = await confirmDialog({
+                      title: 'Reset the ad settings?',
+                      body: 'When ads show, how many, and which ones run all go back to how they started. Who sees them and your own ads stay.',
+                      okLabel: 'Reset',
+                      danger: true,
+                    });
+                    if (!ok) return;
+                    const { custom, everyone, people, except } = latest.current;
+                    setMany(adSettings({ ...AD_DEFAULTS, custom, everyone, people, except }), 'Ad settings reset');
+                  }}
+                >
+                  Reset to defaults
+                </button>
+              </>
+            )}
+
+            {tab === 'ads' && (
+              <>
+                <h4>Your ads</h4>
+                <p className="muted small">Write your own. They join the rotation with the built-in ones.</p>
+                {cfg.custom.length > 0 && (
+                  <ul className="ads-list">
+                    {cfg.custom.map((a) => (
+                      <AdRow
+                        key={a.id}
+                        ad={a}
+                        cfg={cfg}
+                        set={set}
+                        roster={roster}
+                        onShow={() => onShowFull(a)}
+                        onAct={() => onTry('flow', a)}
+                        onEdit={() => setEditing(a)}
+                      />
+                    ))}
+                  </ul>
+                )}
+                <button className="btn primary ads-new" onClick={() => setEditing({ ...blankAd(), id: `c-${Date.now().toString(36)}`, isNew: true })}>
+                  New ad
+                </button>
+                <h4>Built-in ads</h4>
+                {PACKS.map((p) => (
+                  <Row
+                    key={p.id}
+                    title={p.label}
+                    hint={`${p.note}${p.id !== 'classic' && packOn(p, 'auto', today, competitionDate) ? ' · in season now' : ''}`}
+                  >
+                    <Choice
+                      value={cfg.packs[p.id] || 'off'}
+                      onChange={(v) => setIn('packs', { [p.id]: v })}
+                      label={`${p.label} pack`}
+                      options={[['on', 'On'], ...(p.id === 'classic' ? [] : [['auto', 'In season']]), ['off', 'Off']]}
+                    />
+                  </Row>
+                ))}
+                <Row title="Targeted ads" hint="Ads that use each person’s own numbers: hours, overdue tasks, coins, subteam…">
+                  <Choice
+                    value={cfg.targeted}
+                    onChange={(v) => set({ targeted: v })}
+                    label="Targeted ads"
+                    options={[
+                      ['off', 'Off'],
+                      ['some', 'Some'],
+                      ['lots', 'Lots'],
+                    ]}
+                  />
+                </Row>
+                <div className="row gap">
+                  <button className="link-btn small" onClick={() => setAll([], 'All ads on')}>
+                    All on
+                  </button>
+                  <button className="link-btn small" onClick={() => setAll([...allAds, ...sampleTargeted].map((a) => a.id), 'All ads off')}>
+                    All off
+                  </button>
+                </div>
+                <AdGroups
+                  groups={[
+                    ['Classic', [...ADS, ...PACKS[0].ads]],
+                    ...PACKS.slice(1).map((p) => [p.label, p.ads]),
+                    ['Games', GAME_ADS],
+                    ['Targeted', sampleTargeted],
+                  ]}
+                  cfg={cfg}
+                  set={set}
+                  row={(a) => (
+                    <AdRow
+                      key={a.id}
+                      ad={a}
+                      cfg={cfg}
+                      set={set}
+                      roster={roster}
+                      onShow={() => onShowFull(a)}
+                      onAct={a.game ? null : () => onTry('flow', a)}
+                    />
+                  )}
+                />
               </>
             )}
 
             {tab === 'subs' && (
               <SubmissionsTab cfg={cfg} set={set} submissions={submissions} onReview={onReview} onDelete={onDeleteSubmission} />
-            )}
-
-            {tab === 'coins' && (
-              <CoinsAdmin
-                cfg={coinCfg}
-                setCfg={setCoinCfg}
-                roster={roster}
-                balances={coinBalances}
-                ledger={ledger}
-                onGrant={onGrant}
-                onUndo={onUndoGrant}
-              />
             )}
 
             {tab === 'money' && (
@@ -1853,8 +1856,9 @@ export function AdsSettings({
                     {totals.taps === 1 ? '' : 's'} · paid at a very real {money(CPM)} a view and {money(PER_TAP)} a tap
                   </span>
                 </div>
-                <h4>Top ads</h4>
-                {ranked.length ? (
+                {ranked.length > 0 && (
+                  <>
+                    <h4>Top ads</h4>
                   <ol className="ads-top">
                     {ranked.slice(0, 10).map(({ a, v, t }) => (
                       <li key={a.id}>
@@ -1866,11 +1870,11 @@ export function AdsSettings({
                       </li>
                     ))}
                   </ol>
-                ) : (
-                  <p className="muted">Nothing yet. Turn ads on for someone and check back.</p>
+                  </>
                 )}
-                <h4>People</h4>
                 <PeopleStats roster={roster} stats={peopleStats} ledger={ledger} />
+                {ranked.length ? (
+                  <>
                 <p className="muted small">Views count from every device and are sent about once a minute.</p>
                 <button
                   className="link-btn danger small"
@@ -1885,33 +1889,14 @@ export function AdsSettings({
                 >
                   Reset earnings
                 </button>
+                  </>
+                ) : (
+                  <WhenSure of="?AdStats">
+                    <p className="muted">No one has seen an ad yet. Turn ads on for someone and check back.</p>
+                  </WhenSure>
+                )}
               </>
             )}
-          </div>
-
-          <div className="row gap ads-actions">
-            <button
-              className="link-btn small"
-              onClick={() =>
-                setCfg(adSettings({ ...AD_DEFAULTS, custom: cfg.custom, everyone: cfg.everyone, people: cfg.people, except: cfg.except }))
-              }
-            >
-              Reset to defaults
-            </button>
-            <span className="spacer" />
-            <button className="btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              className="btn primary"
-              onClick={() => {
-                onSave(cfg);
-                onSaveCoins(coinCfg);
-                onClose();
-              }}
-            >
-              Save
-            </button>
           </div>
         </div>
       </div>
@@ -1998,8 +1983,10 @@ function PeopleStats({ roster, stats, ledger }) {
     })
     .filter((r) => r.views || r.taps || r.breaks)
     .sort((a, b) => b.views - a.views);
-  if (!rows.length) return <p className="muted small">No one has seen an ad yet.</p>;
+  if (!rows.length) return null;
   return (
+    <>
+    <h4>People</h4>
     <div className="ads-people-stats">
       <table>
         <thead>
@@ -2028,6 +2015,7 @@ function PeopleStats({ roster, stats, ledger }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -2284,37 +2272,73 @@ export const blankAd = () => ({
 });
 const cleanAd = (a) => ({ ...a, brand: a.brand.trim(), headline: a.headline.trim() });
 
-function AdEditor({ ad, onSave, onCancel, onDelete, onUpload }) {
+// Writing an ad: a page of its own over the Ads page, so there's one Cancel
+// and one Save (it used to sit inside a tab, above the page's own pair).
+function AdEditor({ ad, onSave, onClose, onDelete, onUpload }) {
   const [a, setA] = useState(ad);
   const ok = a.brand.trim() && a.headline.trim();
+  const changed = JSON.stringify(a) !== JSON.stringify(ad);
+  // Escape, Back, Cancel or a tap outside mustn't quietly drop what's typed.
+  const leave = async () => {
+    if (
+      changed &&
+      !(await confirmDialog({
+        title: ad.isNew ? 'Throw this ad away?' : 'Throw your changes away?',
+        body: ad.isNew ? 'It isn’t added yet.' : 'They aren’t saved yet.',
+        okLabel: 'Throw away',
+        cancelLabel: 'Keep writing',
+        danger: true,
+      }))
+    )
+      return;
+    onClose();
+  };
+  useEscape(leave);
   return (
-    <div className="ad-editor">
-      <div className="ad-editor-preview">
-        <SponsoredPreview ad={a} />
+    <Overlay>
+      <div className="panel-backdrop center" onClick={leave}>
+        <div className="dialog ads-settings ad-editor-page" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={ad.isNew ? 'New ad' : 'Edit ad'}>
+          <div className="panel-head">
+            <button className="icon-btn" onClick={leave} aria-label="Back to Ads">
+              <Icon name="left" />
+            </button>
+            <h2>{ad.isNew ? 'New ad' : 'Edit ad'}</h2>
+          </div>
+          <div className="ads-body">
+            <div className="ad-editor-preview">
+              <SponsoredPreview ad={a} />
+            </div>
+            <AdFields a={a} setA={setA} onUpload={onUpload} />
+            {!ad.isNew && (
+              <button
+                className="link-btn danger small ads-reset"
+                onClick={async () =>
+                  (await confirmDialog({ title: `Delete ${ad.brand}?`, body: 'It stops showing for everyone right away.', okLabel: 'Delete', danger: true })) && onDelete()
+                }
+              >
+                Delete this ad
+              </button>
+            )}
+          </div>
+          <div className="row gap ads-actions">
+            <span className="spacer" />
+            <button className="btn" onClick={leave}>
+              Cancel
+            </button>
+            <button
+              className="btn primary"
+              disabled={!ok}
+              onClick={() => {
+                const { isNew, ...clean } = a; // eslint-disable-line no-unused-vars
+                onSave(cleanAd(clean));
+              }}
+            >
+              {ad.isNew ? 'Add ad' : 'Save ad'}
+            </button>
+          </div>
+        </div>
       </div>
-      <AdFields a={a} setA={setA} onUpload={onUpload} />
-      <div className="row gap">
-        {!ad.isNew && (
-          <button className="link-btn danger small" onClick={onDelete}>
-            Delete
-          </button>
-        )}
-        <span className="spacer" />
-        <button className="btn" onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          className="btn primary"
-          disabled={!ok}
-          onClick={() => {
-            const { isNew, ...clean } = a; // eslint-disable-line no-unused-vars
-            onSave(cleanAd(clean));
-          }}
-        >
-          {ad.isNew ? 'Add ad' : 'Save ad'}
-        </button>
-      </div>
-    </div>
+    </Overlay>
   );
 }
 
@@ -2608,7 +2632,6 @@ function SubmissionsTab({ cfg, set, submissions, onReview, onDelete }) {
       <Row title="Let people get their own spot" hint="A “Get your spot here” link on every ad.">
         <Switch checked={cfg.spots} onChange={(v) => set({ spots: v })} label="Let people submit" />
       </Row>
-      <p className="muted small">Approve and reject take effect right away. The switch above saves with Save.</p>
       {groups.map(([title, list]) =>
         list.length ? (
           <section key={title}>
@@ -2673,7 +2696,11 @@ function SubmissionsTab({ cfg, set, submissions, onReview, onDelete }) {
           </section>
         ) : null,
       )}
-      {!submissions.length && <p className="muted">Nothing submitted yet.</p>}
+      {!submissions.length && (
+        <WhenSure of="?AdSubmissions">
+          <p className="muted">Nothing submitted yet.</p>
+        </WhenSure>
+      )}
     </>
   );
 }

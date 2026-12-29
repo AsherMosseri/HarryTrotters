@@ -2828,6 +2828,13 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .ads-top li > * { margin-right: 8px; }
 .ads-actions { align-items: center; padding-top: 6px; border-top: 1px solid var(--border); }
 .ads-price { width: 110px; }
+.ads-presets { width: 100%; }
+.ads-presets button { flex: 1; min-height: 44px; }
+.ads-fold > .cmd-fold-btn { flex: none; width: 100%; }
+.ads-fold-body { display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 14px; }
+.ads-body > .ads-fold + .ads-fold { margin-top: -8px; }
+.ads-settings .ads-body p { margin: 0; }
+.ads-new, .ads-reset { align-self: flex-start; }
 .ad-editor { display: flex; flex-direction: column; gap: 12px; }
 .ad-editor-preview { max-width: 360px; }
 .ad-editor-preview .ad-sticker { animation: none; }
@@ -2937,8 +2944,14 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .coins-board li.me { outline: 2px solid var(--accent); }
 .coins-rank { width: 26px; text-align: center; font-weight: 800; color: var(--muted); }
 .coins-num { width: 96px; }
-.coins-grant .input:not(.coins-num):not(.grow) { width: auto; max-width: 220px; }
-.coins-grant .grow { min-width: 160px; flex: 1; }
+/* Controls → Coins: one box to a line (side by side they cut their own hints:
+   "Pick the l", "+50 or -2"). */
+.ct-give { gap: 8px; }
+.ct-give > .btn { align-self: flex-start; min-width: 96px; }
+.ct-prize { display: flex; flex-direction: column; gap: 4px; }
+.ct-save { display: flex; align-items: center; gap: 8px; padding: 10px 4px; }
+.ct-save.changed { position: sticky; bottom: 4px; z-index: 1; margin-top: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.ct-give .coins-label { white-space: normal; overflow-wrap: anywhere; }
 .remove-ads-options { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
 .remove-ads-option {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
@@ -3601,7 +3614,9 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 @media (min-width: 761px) {
   .dialog.cmd-admin, .dialog.controls-page { height: min(820px, calc(var(--vvh, 100dvh) - 40px)); }
 }
-.cmd-admin .ads-body, .controls-page .ads-body { flex-shrink: 1; }
+/* Pop-ups don't let their parts shrink (.panel-backdrop.center > .dialog > *), so
+   on an iPad or computer a long list pushed Save off the bottom. The list scrolls. */
+.panel-backdrop.center > .dialog.ads-settings > .ads-body { flex-shrink: 1; }
 /* Avatar decorations reach past the picture: keep them off the text beside it. */
 .cmd-whois > .avatar-btn, .cmd-whois > .deco, .cmd-whois > .avatar { margin: 8px 6px 8px 8px; }
 .cmd-ship-pair { gap: 18px; padding: 8px 8px 10px; }

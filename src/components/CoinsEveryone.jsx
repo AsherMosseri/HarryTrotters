@@ -315,7 +315,7 @@ function Person({ name, w, cfg, onCheck, onAdjust, onFix, onBack }) {
 }
 
 // The owner only: add, take away, or set someone's Jackson coins. It goes in
-// as a grant (bonus or "taken away") with a note, like the Ads page's grants;
+// as a grant (bonus or "taken away") with a note, like the ones in Controls → Coins;
 // "set" works out the difference from the server's balance when it can.
 // The most the owner can add or take away at once is the ceiling itself
 // (the person's coin rules: 1,000,000, or a googol before 4.0). Grants are written from
