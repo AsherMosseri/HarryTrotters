@@ -257,6 +257,11 @@ const browser = () => {
   eq([filmDue({ ...late, now: Date.now() }), filmDue({ ...late, now: serverNow() })], [false, true], '…so a press from yesterday still plays');
   siteTime(new Date(real).toUTCString());
   ok(Math.abs(serverNow() - Date.now()) < 2000, 'someone set the clock right: back to it');
+  siteTime(new Date(real - 8 * 3600000).toUTCString(), real - 8 * 3600000);
+  ok(Math.abs(serverNow() - Date.now()) < 2000, 'an answer from before the device slept, read after it: not the time now');
+  siteTime(new Date(real - 8 * 3600000).toUTCString(), Date.now() - 900);
+  ok(Math.abs(serverNow() - (real - 8 * 3600000)) < 2000, 'one that came right back is used');
+  siteTime(new Date(real).toUTCString(), Date.now());
   setServerSkew(Date.now() + 5000, Date.now());
   siteTime(new Date(real - 20 * DAY).toUTCString());
   ok(Math.abs(serverNow() - Date.now() - 5000) < 50, 'a timed answer from the server always wins');

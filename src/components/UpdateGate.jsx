@@ -22,8 +22,9 @@ export function loadNewVersion(version) {
 // can't be reached (offline, or the local dev server).
 async function fetchLive() {
   try {
-    const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (res.ok) siteTime(res.headers.get('date'));
+    const asked = Date.now();
+    const res = await fetch(`version.json?t=${asked}`, { cache: 'no-store' });
+    if (res.ok) siteTime(res.headers.get('date'), asked);
     return res.ok ? await res.json() : null;
   } catch {
     return null;

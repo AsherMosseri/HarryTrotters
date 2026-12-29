@@ -45,6 +45,8 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   const [round, setRound] = useState(0);
   const playing = phase === 'play';
   useEscape(() => !playing && onClose());
+  // Against someone, or for the board: from the countdown on, it goes on without you.
+  useCantWait((phase === 'count' || playing) && fun.COMPETITIVE.includes(pick?.mode));
 
   const begin = (p) => {
     setPick(p);
@@ -447,7 +449,6 @@ function Play({ game, session, pick, api, actor, onEnd }) {
     onEnd(r);
   };
   const competitive = fun.COMPETITIVE.includes(session.mode);
-  useCantWait(competitive);
   if (game === 'tetris')
     return (
       <TetrisPlay
