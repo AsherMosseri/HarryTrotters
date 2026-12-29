@@ -467,6 +467,7 @@ function Play({ game, session, pick, api, actor, onEnd }) {
     <MinesPlay
       opts={opts}
       server={server}
+      canPause={!competitive}
       bot={bot}
       other={other}
       onChange={(g) => send({ game, board: minesText(g), score: 0, lines: 0, cells: g.opened, over: g.lost, done: false })}
