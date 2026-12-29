@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { useControls } from '../controls.js';
 import * as L from '../../functions/shared/loans.js';
 import { REQUESTS_TO } from '../config.js';
@@ -205,13 +206,11 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
           {bankShown.length ? (
             bankShown.map(card)
           ) : (
-            <p className="muted small">
-              {bankTab === 'waiting'
+            <p className="muted small"><WhenSure of="?Loans">{bankTab === 'waiting'
                 ? 'No requests waiting. They show up here and on Today.'
                 : bankTab === 'running'
                   ? 'No bank loans running.'
-                  : 'Nothing closed yet.'}
-            </p>
+                  : 'Nothing closed yet.'}</WhenSure></p>
           )}
           <p className="muted tiny">
             The bank’s coins are made up when a loan starts and are gone when it’s paid back. They never come out of or go into your own
@@ -251,7 +250,7 @@ export function LoansPanel({ loans, actor, roster, focus, onToast }) {
 
       <section className="loan-sec" id="loans-mine">
         <h3 className="loan-head">My loans</h3>
-        {mine.length ? mine.map(card) : <p className="muted small">Nothing borrowed right now.</p>}
+        {mine.length ? mine.map(card) : <p className="muted small"><WhenSure of="?Loans">Nothing borrowed right now.</WhenSure></p>}
       </section>
 
       {gave.some(open) && (

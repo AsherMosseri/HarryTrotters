@@ -575,32 +575,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .roster-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; }
 @media (hover: hover) { .roster-name:hover { color: var(--accent); } }
 
-/* ---------- splash (starting up) ---------- */
-.gate.splash { min-height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); }
-.splash-mark { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
-.splash-ht { font-size: 64px; font-weight: 900; font-style: italic; letter-spacing: -0.07em; line-height: 1; color: var(--accent); margin-bottom: 10px; }
-.splash-mark h1 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; color: var(--text); }
-.splash-mark p { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
-.splash-bar { position: relative; width: 180px; height: 4px; margin-top: 28px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 15%, transparent); overflow: hidden; }
-/* Fills as the app starts (Gate.jsx steps), with a sheen running across so it never looks stuck. */
-.splash-bar span { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 2px; background: var(--accent); overflow: hidden; transition: width 0.5s ease; }
-.splash-bar span::after {
-  /* A sheen that repeats every 240px and slides at a steady pace, so the loop
-     never visibly restarts and the fill growing doesn't move it. Every copy
-     of the screen runs it on the page's clock (syncSheen, Gate.jsx). */
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent 0, transparent 30%, rgb(255 255 255 / 55%) 50%, transparent 70%, transparent 100%) 0 0 / 240px 100% repeat-x;
-  animation: splash-sheen 1.6s linear infinite;
-}
-@keyframes splash-sheen { from { background-position-x: 0; } to { background-position-x: 240px; } }
-.splash-step { margin-top: 12px !important; font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0 !important; }
-.splash-slow { text-wrap: balance; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; color: var(--muted); font-size: 14px; max-width: 320px; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .splash-bar span::after { animation: none; } }
-.splash-error { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 26px; max-width: 420px; }
-.splash-error b { font-size: 18px; }
-.splash-error span { color: var(--muted); }
-.splash-error .btn { margin-top: 6px; min-width: 140px; justify-content: center; }
-@media (max-width: 760px) { .splash-mark h1 { font-size: 36px; } .splash-ht { font-size: 52px; } }
+/* The loading screen's styles are in index.html (it shows before this file is in). */
 
 /* Chat header: picture or icon, name, and topic on one centered line. */
 .chat-title { align-items: center; gap: 12px; }
@@ -753,18 +728,16 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .sidebar :is(.inbox-pop, .shift-pop, .me-menu) { color: var(--text); }
 
 /* Headings: condensed, with some weight. */
-.page-head h1, .today-head h1, .shell .ms-header h1, .phone-title, .gate-card h1, .splash-mark h1, .dialog.welcome h2 {
+.page-head h1, .today-head h1, .shell .ms-header h1, .phone-title, .gate-card h1, .dialog.welcome h2 {
   font-family: var(--font-display); font-weight: 700; letter-spacing: 0;
 }
 .page-head h1, .shell .ms-header h1 { font-size: 34px; }
 .today-head h1 { font-size: 40px; }
 .phone-title { font-size: 30px; }
-.splash-mark h1 { font-size: 52px; }
 .sec-head h2, .shell .chart-card > h2, .shell .shift-sec-head h2, .shell .res-section h2, .shell .res-diagram-side h2, .panel-head h2, .sheet-head h2, .shell .chat-head h2 {
   font-family: var(--font-display); font-weight: 700; letter-spacing: 0.005em; font-size: 22px;
 }
 .shell .chat-head h2 { font-size: 24px; }
-.splash-ht { font-family: var(--font-display); font-style: normal; letter-spacing: 0; color: var(--accent); }
 
 /* Navy buttons read as the team's; corners a little tighter. */
 .btn.primary { background: var(--accent); border-color: var(--accent); }
@@ -777,7 +750,6 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 :root[data-theme='dark'] .btn.primary { background: #2a4f8f; border-color: #2a4f8f; }
 
 /* Animations set to Off (Appearance): the same as the device's Reduce Motion. */
- :root[data-motion='off'] .splash-bar span::after { animation: none; } 
   :root[data-motion='off'] .reaction.super { animation: none; }
   :root[data-motion='off'] .super-fx-spark, :root[data-motion='off'] .super-fx-mini, :root[data-motion='off'] .super-fx-wave { display: none; }
   :root[data-motion='off'] .super-fx-big { animation-duration: 1.2s; }
@@ -862,8 +834,6 @@ a, .link-btn { color: var(--link); }
 .coins-icon { font-weight: 800; }
 /* The team logo (for now, the Stallion Robotics horse without its lettering). */
 .sb-logo { width: 54px; height: auto; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%)); }
-.splash-logo { width: 190px; height: auto; margin-bottom: 14px; }
-@media (max-width: 760px) { .splash-logo { width: 150px; } }
 .checklist-card.fresh { animation: fresh-glow 1.6s ease-out; }
 @keyframes fresh-glow { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .sb-team { flex: 1 1 0; min-width: 0; }

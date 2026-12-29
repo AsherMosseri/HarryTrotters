@@ -1,10 +1,11 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { lazyPage } from '../lazyPage.jsx';
 import { Overlay } from '../common.jsx';
 import { onOpenGame } from './launch.js';
 
 // Shows the Tetris / Minesweeper screen when something calls openGame(). The
 // screen itself (and the games) load only the first time it opens.
-const FunGame = lazy(() => import('./FunGame.jsx'));
+const FunGame = lazyPage(() => import('./FunGame.jsx'), { over: true });
 
 export default function GameHost({ api, actor, roster, isOn = () => true }) {
   const [open, setOpen] = useState(null);

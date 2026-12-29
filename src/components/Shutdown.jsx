@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSplashDone } from '../splash.js';
 import { AutoTextarea, Avatar, CloseIcon, Overlay } from './common.jsx';
 import { REQUESTS_TO } from '../config.js';
 import { useEscape } from '../util.js';
@@ -143,6 +144,7 @@ export function shutdownUnread(replies, me) {
 export function ShutdownScreen({ shutdown, store, actor }) {
   // No version numbers or version log here: a new version just says Refresh.
   useQuietUpdates();
+  useSplashDone();
   const [messages, setMessages] = useState([]);
   useEffect(() => store.subscribeShutdownThread(actor.name, setMessages), [store, actor.name]);
   const thread = messages.filter((m) => m.round === shutdown.at);

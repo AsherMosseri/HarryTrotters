@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useHeard } from '../../data/heard.js';
 import { Avatar, CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
@@ -209,15 +210,17 @@ export function CoinTiles({ myBank, onShift, onOpen }) {
   const { now, today, btns, streak } = useCoinState(myBank, onShift);
   const d = btns.daily;
   const reset = resetIn(today, now);
+  // What you've claimed and when isn't in yet: no "Ready" that may not be so.
+  const known = useHeard('?Bank');
   return (
     <div className="coinact-tiles-wrap">
       <div className="coinact-tiles" role="group" aria-label="Coin actions">
         <Tile
           id="daily"
           title={ECONOMY_LABEL.daily}
-          ready={d.ready}
-            state={d.ready ? `Claim ${streak.pay}` : 'Done today'}
-          hint={d.ready ? `ready, day ${streak.next} pays ${streak.pay}` : `claimed today, ${streak.streak}-day streak, next in ${clockText(reset)}`}
+          ready={known && d.ready}
+            state={!known ? '…' : d.ready ? `Claim ${streak.pay}` : 'Done today'}
+          hint={!known ? 'loading' : d.ready ? `ready, day ${streak.next} pays ${streak.pay}` : `claimed today, ${streak.streak}-day streak, next in ${clockText(reset)}`}
           onOpen={() => onOpen('daily')}
           badge={
             streak.streak > 0 && (
@@ -231,20 +234,20 @@ export function CoinTiles({ myBank, onShift, onOpen }) {
         <Tile
           id="work"
           title={ECONOMY_LABEL.work}
-          ready={btns.work.ready}
+          ready={known && btns.work.ready}
           wait={onShift ? btns.work.wait : 0}
           total={COOLDOWN.work}
-          state={!onShift ? 'Clock in first' : btns.work.ready ? 'Ready' : `In ${shortClock(btns.work.wait)}`}
+          state={!known ? '…' : !onShift ? 'Clock in first' : btns.work.ready ? 'Ready' : `In ${shortClock(btns.work.wait)}`}
           onOpen={() => onOpen('work')}
         />
-        <Tile id="beg" title={ECONOMY_LABEL.beg} ready={btns.beg.ready} wait={btns.beg.wait} total={COOLDOWN.beg} state={btns.beg.ready ? 'Ready' : `In ${shortClock(btns.beg.wait)}`} onOpen={() => onOpen('beg')} />
+        <Tile id="beg" title={ECONOMY_LABEL.beg} ready={known && btns.beg.ready} wait={btns.beg.wait} total={COOLDOWN.beg} state={!known ? '…' : btns.beg.ready ? 'Ready' : `In ${shortClock(btns.beg.wait)}`} onOpen={() => onOpen('beg')} />
         <Tile
           id="rob"
           title={ECONOMY_LABEL.rob}
-          ready={btns.rob.ready}
+          ready={known && btns.rob.ready}
           wait={btns.rob.wait}
           total={COOLDOWN.rob}
-          state={btns.rob.ready ? `${ROB_ODDS.chance}% odds` : `In ${shortClock(btns.rob.wait)}`}
+          state={!known ? '…' : btns.rob.ready ? `${ROB_ODDS.chance}% odds` : `In ${shortClock(btns.rob.wait)}`}
           onOpen={() => onOpen('rob')}
         />
       </div>

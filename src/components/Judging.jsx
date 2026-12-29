@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
@@ -647,7 +648,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
                 </table>
               </div>
             ) : (
-              <p className="muted small">No practice runs yet. Start one with Practice the interview.</p>
+              <p className="muted small"><WhenSure of="?JudgeRuns">No practice runs yet. Start one with Practice the interview.</WhenSure></p>
             )}
           </section>
         </>
@@ -676,7 +677,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
               ))}
             </ol>
           ) : (
-            <p className="empty">No questions yet.</p>
+            <p className="empty"><WhenSure of="?Judging">No questions yet.</WhenSure></p>
           )}
         </>
       )}

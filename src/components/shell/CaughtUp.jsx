@@ -3,6 +3,7 @@ import { cleanGear, moodLine } from '../../../functions/shared/pets.js';
 import { PetArt } from '../PetArt.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
 import { Icon } from './icons.jsx';
+import { Quiet } from '../Waiting.jsx';
 
 // 4.0: your pet's face, drawn (or its approved photo), in its mood. null when
 // you have no pet (or pets aren't on).
@@ -26,9 +27,19 @@ export function usePetMood(name) {
 // "All caught up": nothing needs you. Your pet (and its mood) and one next
 // thing to do. Today shows it in place of the Needs-you rows; Tasks shows it
 // when a list is empty (audit T9).
-// next: { label, fact?, onClick } or null.
-export function CaughtUp({ me, title = 'All caught up', text = '', next = null, className = '' }) {
+// next: { label, fact?, onClick } or null. sure: false while the answers are
+// still coming in, so it can't be said yet: the same box, with nothing said.
+export function CaughtUp({ me, title = 'All caught up', text = '', next = null, className = '', sure = true }) {
   const pet = usePetMood(me);
+  if (!sure)
+    return (
+      <section className={`caught-up cu-wait ${className}`}>
+        <span className="cu-face" aria-hidden="true">
+          <span className="cu-blank" />
+        </span>
+        <Quiet className="cu-text" lines={2} />
+      </section>
+    );
   return (
     <section className={`caught-up ${className}`} aria-label={title}>
       <span className="cu-face" aria-hidden="true">

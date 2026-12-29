@@ -4,8 +4,11 @@ import { Avatar } from './common.jsx';
 import { homeAppUrl } from '../data/push.js';
 import { promptDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
+import { browserIsOnline } from '../connection.js';
+import { splashFail, splashStep, splashUp, useSplashDone } from '../splash.js';
 
 function Shell({ children }) {
+  useSplashDone();
   return (
     <div className="gate">
       <div className="gate-card">
@@ -18,14 +21,14 @@ function Shell({ children }) {
   );
 }
 
-// The splash while the app starts (index.html shows the same one before the
-// code loads), or what went wrong. step: 1 loading the app, 2 connecting
-// (the device's quiet link to the server; it happens on every start, signed
-// in or not, so it never says "signing in"), 3 getting ready; the bar fills as
-// each one finishes, and if one takes a while it says which, with a way to reload.
-const STEPS = ['Opening', 'Loading the app', 'Connecting', 'Getting ready'];
+// While the app starts: moves the loading screen along (index.html has it; see
+// splash.js), or has it say what went wrong. step: 1 loading the app, 2
+// connecting (who this device is signed in as; it happens on every start, so it
+// never says "signing in"), 3 getting ready.
+// Later in the visit (signed out by the server, say), the app has already shown
+// a page: a small card, never the loading screen again.
 export function LoadingScreen({ error, step = 1, offline = false }) {
-  const [slow, setSlow] = useState(false);
+  const [start] = useState(splashUp);
   // A first sign-in with no internet: open on its own as soon as it's back.
   useEffect(() => {
     if (!offline) return;
@@ -34,53 +37,49 @@ export function LoadingScreen({ error, step = 1, offline = false }) {
     return () => window.removeEventListener('online', go);
   }, [offline]);
   useEffect(() => {
-    setSlow(false);
-    const t = setTimeout(() => setSlow(true), 10000);
-    return () => clearTimeout(t);
-  }, [step]);
+    if (!start) return;
+    if (error) splashFail(offline ? 'Needs a connection' : 'Something went wrong', error, offline ? 'Try again' : 'Reload');
+    else splashStep(step);
+  }, [start, error, offline, step]);
+  if (start) return null;
   return (
-    <div className="gate splash" role={error ? 'alert' : 'status'} aria-label={error ? undefined : 'Loading'}>
-      <div className="splash-mark">
-        <img className="splash-logo" src="horse.webp" alt="" aria-hidden="true" />
-        <h1>{TEAM_NICKNAME}</h1>
-        <p>{TEAM_NAME}</p>
-        {error ? (
-          <div className="splash-error">
-            <b>{offline ? 'Needs a connection' : 'Something went wrong'}</b>
-            <span>{error}</span>
-            <button className="btn primary" onClick={() => location.reload()}>
-              {offline ? 'Try again' : 'Reload'}
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="splash-bar" aria-hidden="true">
-              <span ref={syncSheen} style={{ width: `${[12, 35, 65, 88][step] ?? 88}%` }} />
-            </div>
-            <p className="splash-step">{STEPS[step]}…</p>
-            {slow && (
-              <div className="splash-slow">
-                <span>This is taking longer than usual. Check your Wi&#8209;Fi.</span>
-                <button className="btn" onClick={() => location.reload()}>
-                  Reload
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+    <Shell>
+      {error ? (
+        <div role="alert">
+          <h1>{offline ? 'Needs a connection' : 'Something went wrong'}</h1>
+          <p className="muted">{error}</p>
+          <button className="btn primary" onClick={() => location.reload()}>
+            {offline ? 'Try again' : 'Reload'}
+          </button>
+        </div>
+      ) : (
+        <OneMoment />
+      )}
+    </Shell>
   );
 }
 
-// Every copy of the loading screen (the page's own, then the app's) runs the
-// sheen on the page's clock, so swapping one for the next doesn't restart it.
-function syncSheen(el) {
-  try {
-    el?.getAnimations({ subtree: true }).forEach((a) => (a.startTime = 0));
-  } catch {
-    /* older browsers: it just restarts */
-  }
+// Later in the visit, while the server is asked something. Usually a blink; after
+// about 10 seconds it says so and offers a reload, like the loading screen does.
+const LONG = 8000;
+function OneMoment() {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLong(true), LONG);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <>
+      <p className="muted" role="status">
+        {!long ? 'One moment…' : browserIsOnline() ? 'This is taking longer than usual. Your connection may be slow.' : 'You’re offline. This opens by itself once you’re back online.'}
+      </p>
+      {long && (
+        <button className="btn primary" onClick={() => location.reload()}>
+          Reload
+        </button>
+      )}
+    </>
+  );
 }
 
 function ShareIcon() {

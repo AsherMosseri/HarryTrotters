@@ -20,6 +20,8 @@ import { DoneThisWeek, QuickAdd, TaskRow, doneThisWeek, useTaskKit } from '../Ta
 import Readiness from './Readiness.jsx';
 import { FoldRow, Tile, TodayRow } from './TodayRow.jsx';
 import { CaughtUp, PetFace } from './CaughtUp.jsx';
+import { Quiet, useSureOnce } from '../Waiting.jsx';
+import { useHeard, useSure } from '../../data/heard.js';
 import * as F from '../../../functions/shared/today.js';
 import { isOverdue } from '../../../functions/shared/school.js';
 import { seasonYear } from '../../../functions/shared/winter.js';
@@ -283,6 +285,16 @@ export default function TodayV4({
   );
   // All caught up: no card and nothing unread. The pet card takes the rows' place.
   const caughtUp = !cards.length && !unreadRow;
+  // What's really known (data/heard.js). "All caught up", "Adopt a pet" and the
+  // like wait for the server's word; numbers wait for the last known ones.
+  const caughtSure = useSureOnce(['Tasks', 'Channels', '?Dms', '?ChatReads', '?Unread', '?Checkins', '?Shifts', '?LabLogs', '?Pets']);
+  const petsSure = useSure('?Pets');
+  const goalsIn = useSure('?Goals');
+  const settingsIn = useHeard('?Settings');
+  const photoSure = useSure('?Profiles');
+  const shiftsIn = useHeard('?Shifts');
+  const readySure = useSure(['Tasks', '?Parts', '?Checklists', '?Runs']);
+  const robotIn = useHeard(['?Shifts', 'Tasks', '?LabLogs']);
   const entries = caughtUp ? [] : [...cards.map((c) => ({ card: c })), ...[unreadRow, tasksRow, readyRow].filter(Boolean).map((row) => ({ row }))];
   const top = F.topRows(entries);
   const showTop = (list) => (
@@ -320,9 +332,9 @@ export default function TodayV4({
         label="Goals"
         tour="goals"
         className="tt-goals"
-        num={goalsCount ? `${goalsCount.done}/${goalsCount.total}` : null}
-        sub={goalsCount && goalsCount.done >= goalsCount.total ? 'All done today' : 'done today'}
-        ariaLabel={goalsCount ? `Goals: ${F.goalsFact(goalsCount)}. Open your goals` : 'Goals'}
+        num={goalsCount && goalsIn ? `${goalsCount.done}/${goalsCount.total}` : null}
+        sub={!goalsIn ? <Quiet /> : goalsCount && goalsCount.done >= goalsCount.total ? 'All done today' : 'done today'}
+        ariaLabel={goalsCount && goalsIn ? `Goals: ${F.goalsFact(goalsCount)}. Open your goals` : 'Goals'}
         onClick={onGoals || undefined}
       >
         <svg viewBox="0 0 44 44" width="52" height="52" className="tt-ring">
@@ -335,12 +347,20 @@ export default function TodayV4({
       <Tile key="pet" label={myPet.pet.name} className={`tt-pet m-${myPet.st.mood}`} sub={moodWord(myPet.st)} ariaLabel={`${myPet.pet.name}: ${moodWord(myPet.st)}. Open pets`} onClick={openPark}>
         <PetFace name={actor.name} size={58} />
       </Tile>
+    ) : !petsSure ? (
+      <Tile key="pet" label="Your pet" className="tt-pet" ariaLabel="Your pet. Open pets" onClick={openPark}>
+        <Quiet className="tt-wait" lines={2} />
+      </Tile>
     ) : (
       <Tile key="pet" label="Your pet" className="tt-pet" sub="Adopt a pet" ariaLabel="Adopt a pet" onClick={openPark}>
         <Icon name="paw" size={28} />
       </Tile>
     ),
-    hours: (
+    hours: !shiftsIn ? (
+      <Tile key="hours" label="Team hours" className="tt-hours" ariaLabel="Team hours. Open Shifts" onClick={() => onPage('shifts')}>
+        <Quiet className="tt-wait" lines={2} />
+      </Tile>
+    ) : (
       <Tile
         key="hours"
         label="Team hours"
@@ -397,7 +417,7 @@ export default function TodayV4({
         <Icon name="flag" size={26} />
       </Tile>
     ),
-    ready.show && tasks != null && readyLeft === 0 && (
+    ready.show && tasks != null && readyLeft === 0 && readySure && (
       <Tile key="ready" label="Before the event" className="tt-good" sub="Ready. Nothing left." ariaLabel="Before the event: ready, nothing left. Open your tasks" onClick={() => onPage('tasks', 'mine')}>
         <Icon name="check" size={28} />
       </Tile>
@@ -430,7 +450,7 @@ export default function TodayV4({
       </Tile>
     ),
     api && admin && <RecapRow key="recap" tile api={api} />,
-    noPhoto && (
+    noPhoto && photoSure && (
       <Tile key="photo" label="Your photo" className="tt-photo" sub="Add your photo" ariaLabel="Add your photo" onClick={onEditProfile}>
         <Icon name="camera" size={28} />
       </Tile>
@@ -490,9 +510,9 @@ export default function TodayV4({
             </span>
           </div>
         )}
-        {(pitButton || (!competition && admin && onCompetitions)) && (
+        {(pitButton || (!competition && admin && onCompetitions && settingsIn)) && (
           <div className="t4-band-actions">
-            {!competition && admin && onCompetitions && (
+            {!competition && admin && onCompetitions && settingsIn && (
               <button type="button" className="pit-btn on" onClick={onCompetitions}>
                 <Icon name="plus" size={16} /> Add the next competition
               </button>
@@ -511,9 +531,9 @@ export default function TodayV4({
       <div className="today-grid t4-grid">
         <div className="today-col t4-col">
           {needs?.wrapped}
-          <section className="t4-needs" data-tour="today-needs" aria-labelledby={caughtUp ? undefined : 't4-needs-head'} aria-label={caughtUp ? 'All caught up' : undefined}>
+          <section className="t4-needs" data-tour="today-needs" aria-labelledby={caughtUp ? undefined : 't4-needs-head'} aria-label={caughtUp ? (caughtSure ? 'All caught up' : 'Loading') : undefined}>
             {caughtUp ? (
-              <CaughtUp me={actor.name} next={next} className="t4-caught" />
+              <CaughtUp me={actor.name} next={next} className="t4-caught" sure={caughtSure} />
             ) : (
               <>
                 <h2 className="t4-head" id="t4-needs-head">
@@ -543,7 +563,7 @@ export default function TodayV4({
           {/* The check-in once answered: its own small box (Change still opens the times). */}
           {needs?.checkin && needs.checkinAnswered && <div className="t4-checkin">{needs.checkin}</div>}
           {/* The team robot, as itself: its face shows how the team's school week went. */}
-          <TeamRobotCard m={mascot} />
+          <TeamRobotCard m={mascot} known={robotIn} />
           {sideTiles.length > 0 && (
             <section className="t4-tiles-wrap t4-side-tiles" aria-label="More at a glance">
               <div className="t4-tiles">{sideTiles}</div>

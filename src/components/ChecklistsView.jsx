@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
 import { STARTER_CHECKLISTS, starterItems } from '../checklists.js';
 import * as CL from '../../functions/shared/checklists.js';
@@ -834,7 +835,7 @@ export function HistoryDialog({ list, api, isManager, onClose }) {
       {runs == null ? (
         <p className="muted">Loading…</p>
       ) : !runs.length ? (
-        <p className="muted">No runs yet. Uncheck all (or an auto-reset) saves what was done here first.</p>
+        <p className="muted"><WhenSure of="?ChecklistRuns">No runs yet. Uncheck all (or an auto-reset) saves what was done here first.</WhenSure></p>
       ) : (
         <ul className="cl-runs">
           {runs.map((r) => (
@@ -1188,6 +1189,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
     </>
   );
   const empty = (
+    <WhenSure of="?Checklists" lines={3}>
     <div className="empty-card">
       <h2>No checklists yet</h2>
       <p className="muted">
@@ -1203,6 +1205,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
         </button>
       </div>
     </div>
+    </WhenSure>
   );
   const dnd = {
     sensors,
@@ -1279,7 +1282,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
                 {given.map((c) => (
                   <ListPage4 key={c.id} list={c} ctx={ctx} only={actor.name} />
                 ))}
-                {!given.length && <p className="muted">Nothing on any list is yours now.</p>}
+                {!given.length && <p className="muted"><WhenSure of="?Checklists">Nothing on any list is yours now.</WhenSure></p>}
               </>
             ) : (
               <>
@@ -1335,7 +1338,7 @@ export default function ChecklistsView({ checklists, api, actor = {}, isManager,
             {shownLists.map((c) => (
               <ChecklistCard key={c.id} list={c} ctx={ctx} fresh={fresh === c.id} index={sorted.indexOf(c)} count={sorted.length} />
             ))}
-            {mine && !shownLists.length && <p className="muted cl-mine-empty">Nothing on any list is yours yet. Open an item’s details (⋯) to give it to someone.</p>}
+            {mine && !shownLists.length && <p className="muted cl-mine-empty"><WhenSure of="?Checklists">Nothing on any list is yours yet. Open an item’s details (⋯) to give it to someone.</WhenSure></p>}
             {naming && <NewChecklistCard onCreate={create} onCancel={() => setNaming(false)} />}
           </div>
           {overlay}

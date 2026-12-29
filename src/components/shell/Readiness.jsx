@@ -1,20 +1,26 @@
 import { promptDialog } from '../Dialogs.jsx';
+import { useSure } from '../../data/heard.js';
+import { Quiet } from '../Waiting.jsx';
 import { parseDay } from '../../milestones.js';
 
 // "Before the event" on Today (D4): plain lines with counts, each one a link
 // to the page that fixes it. Hidden when everything is done (Today says
 // "Ready." in the top band instead) and from the event day on.
-function Row({ tone, label, sub, n, of, onClick, children }) {
+// list: where its count comes from: until that's in, no count ("None" could be wrong).
+function Row({ tone, label, sub, n, of, onClick, list, children }) {
+  const sure = useSure(list || []);
   return (
     <li>
-      <button className={`rd-row ${tone}`} onClick={onClick}>
+      <button className={`rd-row ${sure || n ? tone : 'calm'}`} onClick={onClick}>
         <span className="rd-dot" aria-hidden="true" />
         <span className="rd-main">
           <span className="rd-label">{label}</span>
           {sub && <span className="rd-sub">{sub}</span>}
         </span>
         {/* Nothing to count: a quiet word, not a big 0. */}
-        {n === 0 && of == null ? (
+        {n === 0 && of == null && !sure ? (
+          <Quiet />
+        ) : n === 0 && of == null ? (
           <span className="rd-none">None</span>
         ) : n == null ? (
           <span className="rd-none">No score yet</span>
@@ -52,6 +58,7 @@ export default function Readiness({ r, on, eventDate, isManager, api, onShowTask
       <Row
         key="due"
         tone={r.due.overdue ? 'bad' : r.due.n ? 'warn' : 'good'}
+        list="Tasks"
         label="Tasks due before the event"
         sub={r.due.overdue ? `${r.due.overdue} overdue` : r.due.n ? `Due before ${dateLabel}` : ''}
         n={r.due.n}
@@ -60,6 +67,7 @@ export default function Readiness({ r, on, eventDate, isManager, api, onShowTask
       <Row
         key="blocked"
         tone={r.blocked.length ? 'bad' : 'good'}
+        list="Tasks"
         label="Blocked tasks"
         n={r.blocked.length}
         onClick={() => onShowTasks({ hideDone: true, statuses: ['blocked'] }, 'table')}
@@ -91,6 +99,7 @@ export default function Readiness({ r, on, eventDate, isManager, api, onShowTask
       <Row
         key="parts"
         tone={r.parts.n ? 'warn' : 'good'}
+        list="?Parts"
         label="Parts not here yet"
         sub={r.parts.n ? [r.parts.needed && `${r.parts.needed} to order`, r.parts.ordered && `${r.parts.ordered} ordered`].filter(Boolean).join(' · ') : ''}
         n={r.parts.n}

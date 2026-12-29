@@ -6,6 +6,7 @@ import { cleanGear, moodLine, mascotState, ringOf, speciesFor as adoptable, spec
 import { useV4 } from '../controls.js';
 import { useMarket } from '../market.js';
 import { Icon } from './shell/icons.jsx';
+import { Quiet } from './Waiting.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { RequestPetLink } from './PetRequest.jsx';
@@ -286,8 +287,18 @@ export function AdoptPet({ more = false, onDone }) {
 }
 
 // The team mascot on Today: the robot, cheered up by the whole team's school week.
-export function MascotCard({ shifts, tasks, logs, roster }) {
+export function MascotCard({ shifts, tasks, logs, roster, known = true }) {
   const m = mascotState({ shifts, tasks, logs, roster });
+  // The hours, tasks and logs it's made of aren't in yet.
+  if (!known)
+    return (
+      <section className="today-sec mascot m-ok">
+        <div className="sec-head">
+          <h2>Team robot</h2>
+        </div>
+        <Quiet lines={3} />
+      </section>
+    );
   const LABEL = { hours: 'Lab hours', tasks: 'Tasks done', logs: 'Lab logs', streaks: 'On a streak' };
   const line = m.exams
     ? 'Exam week. Resting until school’s back to normal.'

@@ -1,4 +1,5 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, useState } from 'react';
+import { lazyPage } from '../lazyPage.jsx';
 import { RALLY_COUNT } from '../../../functions/shared/petRally.js';
 import { puttCleared, rallyCleared } from '../../../functions/shared/petgames.js';
 import { DEF_COUNT } from '../../../functions/shared/petDefense.js';
@@ -15,7 +16,7 @@ import './petgames.css';
 // Pet Rally, Pet Jam (3.4), and Pet Stack, Pet Catch and Pet Putt (3.6), with
 // your bests on this device (Normal's), and Pet Defense (3.11). The games themselves (PetGames.jsx)
 // load only when one opens.
-const PetGames = lazy(() => import('./PetGames.jsx'));
+const PetGames = lazyPage(() => import('./PetGames.jsx'), { over: true });
 
 // open: { game, born } or null; setOpen to change it (the shelf's "Play"
 // buttons on each pet share it).

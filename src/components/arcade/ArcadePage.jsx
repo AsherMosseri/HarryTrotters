@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { WhenHeard, WhenSure } from '../Waiting.jsx';
 import { Avatar, DisplayName, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useControls } from '../../controls.js';
@@ -332,13 +333,15 @@ export default function ArcadePage({
           <div className="arc-stat">
             <span className="arc-stat-label">Your coins</span>
             <b className="arc-coin-text">
-              <CoinNum n={balance} max={12} />
+              <WhenHeard of={['?Shifts', '?Coins', '?MyCoins', '?Bank']} wait="–">
+                <CoinNum n={balance} max={12} />
+              </WhenHeard>
             </b>
           </div>
           <div className="arc-stat">
             <span className="arc-stat-label">Game limit left today</span>
             <b>
-              {gameLeft} <span className="arc-stat-of">of {gameCap}</span>
+              <WhenHeard of="?Bank" wait="–">{gameLeft}</WhenHeard> <span className="arc-stat-of">of {gameCap}</span>
             </b>
           </div>
         </div>
@@ -388,7 +391,7 @@ export default function ArcadePage({
           })}
         </ul>
       ) : (
-        <p className="arc-quiet">Nothing’s waiting on you.</p>
+        <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>Nothing’s waiting on you.</WhenSure></p>
       )}
     </Section>
   );
@@ -517,7 +520,7 @@ export default function ArcadePage({
             })}
           </ul>
         ) : (
-          <p className="arc-quiet">No tournaments right now. {isManager ? 'Start one for the team.' : 'Team management starts them.'}</p>
+          <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>No tournaments right now. {isManager ? 'Start one for the team.' : 'Team management starts them.'}</WhenSure></p>
         )}
         {tourneyForm && isManager && (
           <div className="arc-tourney-form">
@@ -560,7 +563,7 @@ export default function ArcadePage({
                   <GameArt id="cup" />
                 </span>
                 <b>Cat Cup</b>
-                <span className="arc-tile-line">{cup ? (cup.cmd.game?.status === 'signup' ? 'Sign-up is open.' : 'See the bracket.') : 'No Cat Cup right now.'}</span>
+                <span className="arc-tile-line">{cup ? (cup.cmd.game?.status === 'signup' ? 'Sign-up is open.' : 'See the bracket.') : <WhenSure of={['?Channel', '?LiveGames']}>No Cat Cup right now.</WhenSure>}</span>
               </button>
             )}
             {myPets.length > 0 &&
@@ -586,7 +589,7 @@ export default function ArcadePage({
               <span className="arc-quiet">Pet games give your pet XP, never coins.</span>
             </div>
           ) : (
-            <p className="arc-quiet">Adopt a pet in the Market to play the pet games.</p>
+            <p className="arc-quiet"><WhenSure of="?Pets">Adopt a pet in the Market to play the pet games.</WhenSure></p>
           )}
           {bests.length > 0 && (
             <ul className="arc-rows tight arc-bests" aria-label="Your pet game bests">
@@ -654,7 +657,7 @@ export default function ArcadePage({
           })}
         </ul>
       ) : (
-        <p className="arc-quiet">Nothing yet. Play something!</p>
+        <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>Nothing yet. Play something!</WhenSure></p>
       )}
     </Section>
   );

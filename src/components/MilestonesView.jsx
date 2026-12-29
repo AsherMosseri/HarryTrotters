@@ -1,4 +1,6 @@
 import { Icon } from './shell/icons.jsx';
+import { Quiet, WhenSure } from './Waiting.jsx';
+import { useSure } from '../data/heard.js';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS, SUBTEAM_COLORS, STATUSES } from '../config.js';
 import {
@@ -470,6 +472,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
   // 4.0: the chart is for what's still ahead; done milestones go in a short
   // list under it, so a chart of only finished ones isn't empty weeks.
   const four = useV4();
+  const known = useSure('?Settings'); // the competitions are in there
   const ahead = items.filter((i) => i.state !== 'done');
   const doneItems = items.filter((i) => i.state === 'done').reverse();
   const allDone = items.length > 0 && !ahead.length;
@@ -520,11 +523,11 @@ export default function MilestonesView({ milestones, competitions = [], next = n
                 {compDates(next, left > 0 ? 'long' : 'medium')}
               </>
             ) : (
-              'No competition coming up'
+              <WhenSure of="?Settings">No competition coming up</WhenSure>
             )}
             {onCompetitions && (
               <button className="link-btn" onClick={onCompetitions}>
-                {!next && isManager ? 'Add the next competition' : 'Competitions'}
+                {!next && isManager && known ? 'Add the next competition' : 'Competitions'}
               </button>
             )}
           </p>
@@ -560,6 +563,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
         </>
       )}
       {items.length || (four && !bare) ? null : (
+        <WhenSure of="?Milestones" lines={3}>
         <div className="empty-card">
           <h2>No milestones yet</h2>
           <p className="muted">
@@ -570,6 +574,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
             <PlusIcon /> Add the first milestone
           </button>
         </div>
+        </WhenSure>
       )}
 
       {open && (
@@ -603,6 +608,7 @@ export default function MilestonesView({ milestones, competitions = [], next = n
 // 4.0: how long until the next event, the whole line opening Competitions.
 // With none coming up, team management can add one from here.
 function CountLine({ next, left, today, onOpen, canAdd }) {
+  const known = useSure('?Settings');
   const inner = next ? (
     <>
       {left > 0 && <b className="ms-count-n">{left}</b>}
@@ -611,6 +617,8 @@ function CountLine({ next, left, today, onOpen, canAdd }) {
         <small>{compDates(next, left > 0 ? 'long' : 'medium')}</small>
       </span>
     </>
+  ) : !known ? (
+    <Quiet />
   ) : (
     <span className="ms-count-text">
       <b>No competition coming up</b>

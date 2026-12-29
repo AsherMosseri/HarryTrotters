@@ -6,6 +6,7 @@
 // Paths are saved from the red side (functions/shared/scout2.js), so all of
 // a team's autos line up on its page, whichever alliance they ran on.
 import { useEffect, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { Overlay } from '../common.jsx';
 import { useEscape } from '../../util.js';
@@ -261,7 +262,7 @@ export function PathsView({ paths, compact = false }) {
     raf.current = requestAnimationFrame(tick);
   };
   const starts = startCounts(list.map((p) => p.path));
-  if (!list.length) return compact ? null : <p className="sc-empty">No autos mapped yet. Map one from Scout a match (Auto).</p>;
+  if (!list.length) return compact ? null : <p className="sc-empty"><WhenSure of={['?ScoutEntries', '?ScoutData']}>No autos mapped yet. Map one from Scout a match (Auto).</WhenSure></p>;
   return (
     <div className={`s2-paths${compact ? ' compact' : ''}`}>
       <Field plain label={`${list.length} mapped ${list.length === 1 ? 'auto' : 'autos'}, from the red side`}>

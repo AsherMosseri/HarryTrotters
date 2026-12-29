@@ -2,10 +2,12 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
-import { checkWorkerNow } from '../offline.js';
+import { checkWorkerNow, isSaved } from '../offline.js';
 import { getHas4, mergeLog, subscribeHas4, topVersion, visibleLog } from '../versionGate.js';
 
 const CHECK_EVERY = 60 * 1000;
+// Newer code waits this long to be saved on the device before it's loaded anyway.
+const SAVE_WAIT = 20 * 60 * 1000;
 
 // Loads the newest page, skipping Safari's cached copy of index.html.
 export function loadNewVersion(version) {
@@ -88,11 +90,25 @@ export default function UpdateGate({ children }) {
     let stopped = false;
     // Newer code that isn't a new version (nothing in the version log): load
     // it quietly once the app is in the background, with no update screen.
+    // Put away, the app reloads into it, but only once the worker has saved
+    // the whole of it (or it couldn't for a good while): on a bad connection
+    // the reload was still going when someone came right back, and they got
+    // the loading screen all over again.
     let quiet = null;
+    let quietAt = 0;
+    let leaving = false;
+    const loadQuietly = async () => {
+      if (leaving) return;
+      if (navigator.serviceWorker?.controller && Date.now() - quietAt < SAVE_WAIT && !(await isSaved(quiet))) return checkWorkerNow();
+      if (stopped || leaving || document.visibilityState !== 'hidden') return;
+      leaving = true;
+      loadNewVersion(quiet);
+    };
     const show = (data) => {
       if (stopped || !data?.version) return;
       if (data.version === __BUILD_ID__ || sameRelease(data)) {
         if (data.code && data.code !== __CODE_ID__) {
+          if (!quiet) quietAt = Date.now();
           quiet = data.code;
           checkWorkerNow();
           if (NEXT) setCodeReady(data.code);
@@ -100,7 +116,7 @@ export default function UpdateGate({ children }) {
         return;
       }
       checkWorkerNow();
-      setNewVersion(data.version);
+      setNewVersion(data.code || data.version);
       // Same version log, newer updateNow: just an Update button. (data.plain
       // is for pages from before log ids.)
       setPlain(data.log ? data.log === __LOG_ID__ : !!data.plain);
@@ -109,7 +125,7 @@ export default function UpdateGate({ children }) {
     // Offline or the local dev server: try again later.
     const check = async () => {
       if (document.visibilityState === 'hidden') {
-        if (quiet && !stopped) loadNewVersion(quiet);
+        if (quiet && !stopped) loadQuietly();
         return;
       }
       show(await fetchLive());

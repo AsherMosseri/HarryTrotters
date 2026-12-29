@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { mondayOf, parseDay, todayISO } from '../milestones.js';
 import { gradientStops, nameProps } from '../nitro.js';
 import { SUBTEAM_COLORS, gradeLabel } from '../config.js';
@@ -341,7 +342,7 @@ export default function ProfilePage({
                         ))}
                       </ul>
                     ) : (
-                      <p className="muted">Nothing open.</p>
+                      <p className="muted"><WhenSure of="Tasks">Nothing open.</WhenSure></p>
                     )}
                   </section>
                   <section className="profile-section">
@@ -358,7 +359,7 @@ export default function ProfilePage({
                         ))}
                       </ul>
                     ) : (
-                      <p className="muted">Nothing finished yet.</p>
+                      <p className="muted"><WhenSure of="Tasks">Nothing finished yet.</WhenSure></p>
                     )}
                   </section>
                 </div>

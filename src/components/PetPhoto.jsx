@@ -1,4 +1,6 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
+import { lazyPage } from './lazyPage.jsx';
 import { useMarket } from '../market.js';
 import { usePic } from '../petPics.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
@@ -12,7 +14,7 @@ import { Icon } from './shell/icons.jsx';
 // The cut-out happens on the device (PetPhotoDialog.jsx, loaded only when
 // someone opens it); the checks are on the server (functions/petphotos.js).
 
-const PetPhotoDialog = lazy(() => import('./PetPhotoDialog.jsx'));
+const PetPhotoDialog = lazyPage(() => import('./PetPhotoDialog.jsx'), { over: true });
 const first = (n = '') => n.split(' ')[0];
 const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const ago = (at) => {
@@ -277,7 +279,7 @@ export function PetPhotoReview({ onToast }) {
       <p className="muted small">Cut-outs of teammates’ real pets. Nobody sees one until you approve it.</p>
       <ul className="mk-list pp-review-list">
         {photos.waiting.map((p) => card(p, true))}
-        {!photos.waiting.length && <li className="muted small">Nothing waiting.</li>}
+        {!photos.waiting.length && <li className="muted small"><WhenSure of="?PetPhotos">Nothing waiting.</WhenSure></li>}
       </ul>
       {photos.showing.length > 0 && (
         <details className="pp-showing">

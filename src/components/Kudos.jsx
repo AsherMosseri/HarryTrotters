@@ -3,6 +3,7 @@
 // newest first, Show all). The server writes them (functions/kudos.js);
 // these only show them and ask. No coins anywhere.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { isTouch, useEscape } from '../util.js';
 import { AutoTextarea, Avatar, Overlay, nameLabel, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
@@ -198,7 +199,7 @@ export function KudosSection({ name, actor, kudos, compact = false, onMore }) {
           ))}
         </ul>
       ) : (
-        <p className="muted small">{me ? 'No kudos yet. When a teammate gives you one, it shows here.' : `No kudos yet. Be the first to tell ${first} what they did well.`}</p>
+        <p className="muted small"><WhenSure of="?Kudos">{me ? 'No kudos yet. When a teammate gives you one, it shows here.' : `No kudos yet. Be the first to tell ${first} what they did well.`}</WhenSure></p>
       )}
       {mine.length > SHOWN && (
         <button type="button" className="link-btn kudos-all" onClick={() => setAll((x) => !x)}>

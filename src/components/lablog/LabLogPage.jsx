@@ -1,4 +1,5 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { Sheet } from '../PhoneChrome.jsx';
@@ -799,7 +800,7 @@ function WeekSummary({ weeks, mon, setMon, s, loading, onRetry, offline, exportB
               ))}
             </p>
           ) : (
-            <p className="muted small">{offline ? 'No logs from this week are saved here.' : 'Nobody logged this week.'}</p>
+            <p className="muted small"><WhenSure of="?LabLogs">{offline ? 'No logs from this week are saved here.' : 'Nobody logged this week.'}</WhenSure></p>
           )}
           {s.unlogged.length > 0 && <p className="muted small">No log on a lab day: {s.unlogged.map((p) => `${first(p.name)} (${p.days})`).join(', ')}</p>}
           {s.done.length > 0 && (
@@ -1126,10 +1127,12 @@ export default function LabLogPage({
         ) : (
           !loading &&
           complete && (
+            <WhenSure of="?LabLogs" lines={3}>
             <div className="empty-card">
               <h2>{anyFilter(f) ? 'No logs match' : 'No logs yet'}</h2>
               <p className="muted">{anyFilter(f) ? 'Try another person, area or date, or clear the filters.' : 'Logs show up here after each lab day.'}</p>
             </div>
+            </WhenSure>
           )
         ))}
       {shown === 'blockers' && (

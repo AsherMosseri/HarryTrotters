@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
+import { Quiet } from './Waiting.jsx';
 import {
   EVENT_GEAR,
   SEASON_GEAR,
@@ -68,6 +70,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
   const levels = list.map((e) => ({ name: e.pet.name, level: e.st.level }));
   const room = roomBlock(levels);
   const [adopting, setAdopting] = useState(false);
+  const petsSure = useSure('?Pets'); // before that, no pets only means they haven't come yet
 
   return (
     <>
@@ -89,7 +92,11 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
       {list.length > 0 && <PetGamesSection actor={actor} petName={list[0].pet.name} onOpen={setGames} />}
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
 
-      {!list.length ? (
+      {!list.length && !petsSure ? (
+        <section className="mk-sec">
+          <Quiet lines={3} />
+        </section>
+      ) : !list.length ? (
         <section className="mk-sec" id="pet-adopt">
           <div className="sec-head">
             <h2>Adopt a pet</h2>
@@ -97,7 +104,7 @@ export function PetsShelf({ actor, balance, buy, busy, onToast, roster = [] }) {
           <AdoptPet />
         </section>
       ) : null}
-      {!list.length && <RealPetSection onToast={onToast} />}
+      {!list.length && petsSure && <RealPetSection onToast={onToast} />}
       {list.length > 0 && <WinterGearSection pet={list[0]} onToast={onToast} />}
       {list.length > 0 && <CatGearSection list={list} balance={balance} buy={buy} busy={busy} onToast={onToast} />}
       {!list.length ? null : (

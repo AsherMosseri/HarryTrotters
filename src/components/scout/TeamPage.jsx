@@ -5,6 +5,7 @@
 // scouts, photos and videos, and notes. Partner entries their admins marked
 // Not used are folded away and left out of every average.
 import { useEffect, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import TeamStats from '../TeamStats.jsx';
 import { DisplayName, Overlay } from '../common.jsx';
@@ -364,7 +365,7 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
           <span className="mono">{used.length}</span>
         </span>
       </div>
-      {used.length === 0 ? <p className="sc-empty">No matches scouted yet.</p> : <ul className="sc-entries">{used.map(lookRow)}</ul>}
+      {used.length === 0 ? <p className="sc-empty"><WhenSure of="?ScoutEntries">No matches scouted yet.</WhenSure></p> : <ul className="sc-entries">{used.map(lookRow)}</ul>}
       {notUsed.length > 0 && (
         <details className="s2-notused">
           <summary className="muted small">

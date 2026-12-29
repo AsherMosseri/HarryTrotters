@@ -1,4 +1,5 @@
 import { renameMessage, sentByMe } from '../people.js';
+import { useSure } from '../data/heard.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SUBTEAMS, SUBTEAM_COLORS } from '../config.js';
 import { useControls } from '../controls.js';
@@ -180,7 +181,7 @@ export default function ChatView({
   // no list). arcade: the chat list's Arcade row ({ count, onOpen }).
   // onArcade(route): typed games and coin commands go to the Arcade.
   lounge = false,
-  loaded = true, // the Lounge: #arcade's whole newest page is here (not only what's unread)
+  loaded = true, // the conversation's whole newest page is here (not only what's unread)
   arcade = null,
   onArcade = null,
   // 4.0's Lab log page (lablog/LabLogPage.jsx): the chat list's Lab log row
@@ -723,7 +724,9 @@ export default function ChatView({
 
   // The Lounge: #arcade's newest page can be all game cards, so older ones are
   // fetched until there's something to read (shared/arcadeHome.js loungeState).
-  const talk = lounge ? loungeState({ loaded, shown: shownMessages.length, more: live.length >= PAGE && !older.done, ...back }) : 'shown';
+  // An empty chat from the saved copy may only mean it was never saved.
+  const chatSure = useSure(['?Channel', '?Unread']);
+  const talk = lounge ? loungeState({ loaded: loaded && chatSure, shown: shownMessages.length, more: live.length >= PAGE && !older.done, ...back }) : 'shown';
   const fetchBack = talk === 'fetch' && !loadingOlder;
   useEffect(() => {
     if (!fetchBack) return;
@@ -1237,7 +1240,13 @@ export default function ChatView({
           )}
           {!all.length && !lounge && (
             <div className="empty conv-empty">
-              {conv.kind === 'dm' ? <p>No messages with {conv.label} yet.</p> : <p>Nothing in #{conv.name} yet.</p>}
+              {!loaded || !chatSure ? (
+                <p>Loading messages…</p>
+              ) : conv.kind === 'dm' ? (
+                <p>No messages with {conv.label} yet.</p>
+              ) : (
+                <p>Nothing in #{conv.name} yet.</p>
+              )}
             </div>
           )}
           {shownMessages.map((m, i) => {

@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import { reloadOnceForNewVersion } from './data/store.js';
 import UpdateGate from './components/UpdateGate.jsx';
 import { DialogHost } from './components/Dialogs.jsx';
 import './styles.css';
@@ -18,27 +17,32 @@ import { installChipScroll } from './chipScroll.js';
 import { installOpenAtTop } from './openAtTop.js';
 import { installNoAutofill } from './autofill.js';
 
-installEmojiKeyFix();
-installKeyboardFit();
-installNoPageZoom();
-installNoSideways();
-installAnim();
-registerOffline();
-installStatusBand();
-installChipScroll();
-installOpenAtTop();
-installNoAutofill();
+// The stylesheet doesn't hold up the loading screen (vite.config.js lateCss),
+// so wait for it here: nothing of the app is drawn without its styles. (If it
+// won't come, index.html gets a fresh page or says so.)
+const css = document.querySelector('link[data-app-css]');
+const styled = !css || css.media !== 'print' ? Promise.resolve() : new Promise((ok) => css.addEventListener('load', ok, { once: true }));
 
-window.addEventListener('vite:preloadError', (e) => {
-  if (reloadOnceForNewVersion()) e.preventDefault();
+styled.then(() => {
+  if (window.splash) window.splash.running = true;
+  installEmojiKeyFix();
+  installKeyboardFit();
+  installNoPageZoom();
+  installNoSideways();
+  installAnim();
+  registerOffline();
+  installStatusBand();
+  installChipScroll();
+  installOpenAtTop();
+  installNoAutofill();
+
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <UpdateGate>
+        <App />
+      </UpdateGate>
+      {/* Confirm, alert, and prompt pop-ups (Dialogs.jsx), from anywhere in the app. */}
+      <DialogHost />
+    </StrictMode>,
+  );
 });
-
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <UpdateGate>
-      <App />
-    </UpdateGate>
-    {/* Confirm, alert, and prompt pop-ups (Dialogs.jsx), from anywhere in the app. */}
-    <DialogHost />
-  </StrictMode>,
-);

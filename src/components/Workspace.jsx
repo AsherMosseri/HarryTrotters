@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
   ROBOT_TAB_PEOPLE,
@@ -20,6 +20,10 @@ import { mapChange } from '../data/merge.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
 import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
+import { lazyPage } from './lazyPage.jsx';
+import { useHeard } from '../data/heard.js';
+import { CantReach } from './Waiting.jsx';
+import { useSplashReady } from '../splash.js';
 import { ProfileCard, ProfileEditor } from './People.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import { KudosDialog } from './Kudos.jsx';
@@ -54,16 +58,15 @@ import { Icon } from './shell/icons.jsx';
 // The 3D viewer pulls in three.js, so it loads only when the Robot tab opens.
 import { loadEmoji } from './chat/emoji.js';
 const loadRobotView = () => import('./RobotView.jsx');
-const RobotView = lazy(loadRobotView);
+const RobotView = lazyPage(loadRobotView);
 // The learning games load when Learn opens.
-const LearnView = lazy(() => import('./learn/Learn.jsx'));
+const LearnView = lazyPage(() => import('./learn/Learn.jsx'));
 // Scouting loads when the Scout page opens.
 const loadScout = () => import('./scout/Scout.jsx');
-const ScoutView = lazy(loadScout);
+const ScoutView = lazyPage(loadScout);
 // 4.0's FTC tools: judge interview practice, the outreach log, the match timer.
 // A page whose code loads when it opens, and a way to fetch that code early.
-// Once it's in, the page draws at once (no Loading… flash): the code goes to
-// React already there, not as a download to wait on.
+// Once it's in, the page draws at once (no Loading… flash).
 function early(load) {
   let mod = null;
   let coming = null;
@@ -78,14 +81,23 @@ function early(load) {
       );
     return coming;
   };
-  return [lazy(() => (mod ? { then: (ok) => ok(mod) } : get())), get];
+  // Not fetched yet: lazyPage waits for it, and says so if it won't come.
+  const Page = lazyPage(get);
+  return [
+    function Early(props) {
+      // Decided once, when it opens: the code arriving mustn't start the page over.
+      const [Now] = useState(() => mod?.default || Page);
+      return <Now {...props} />;
+    },
+    get,
+  ];
 }
 const [JudgingView, loadJudging] = early(() => import('./Judging.jsx'));
 const [OutreachView, loadOutreach] = early(() => import('./Outreach.jsx'));
 // The What's new tour fetches these before it gets there (Tour.jsx
 // prefetch), so the stop doesn't wait on the download.
 const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach, scout: loadScout };
-const MatchTimer = lazy(() => import('./MatchTimer.jsx'));
+const MatchTimer = lazyPage(() => import('./MatchTimer.jsx'), { over: true });
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
 import { VersionLogDialog, WhatsNew } from './VersionLog.jsx';
@@ -1306,6 +1318,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The coin pill waits until everything the balance is counted from has
   // arrived once, so it never shows a 0 and then jumps.
   const [coinsSeen, setCoinsSeen] = useState({});
+  const coinsIn = useHeard(['?Shifts', '?Coins', '?MyCoins', '?Bank']);
   const seenCoins = useCallback((k) => setCoinsSeen((s) => (s[k] ? s : { ...s, [k]: true })), []);
   useEffect(
     () =>
@@ -1603,7 +1616,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       .join('|');
   }, [convs, view, currentConv, shownConv, chatRead, store]);
   // #arcade's whole newest page is here, not only what's unread (the Lounge says Loading until then).
-  const [arcadeWhole, setArcadeWhole] = useState(false);
+  // Every chat's: a conversation just opened says it's loading, not that it's empty.
+  const [wholeChats, setWholeChats] = useState({});
+  const arcadeWhole = !!wholeChats.arcade;
   const chatSubs = useRef(new Map());
   useEffect(() => {
     const want = new Set(liveKeys.split('|').filter(Boolean));
@@ -1617,7 +1632,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       const [key, since] = sub.split('>');
       const got = (msgs) => {
         setChat((all) => ({ ...all, [key]: msgs }));
-        if (key === 'arcade') setArcadeWhole(since === undefined);
+        const whole = since === undefined;
+        setWholeChats((all) => (!!all[key] === whole ? all : { ...all, [key]: whole }));
       };
       const onError = key.startsWith('dm:') ? quiet('dm') : loadFail('chat');
       chatSubs.current.set(
@@ -1707,10 +1723,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     () => (controls.exempt ? profiles : new Map([...profiles].map(([n, p]) => [n, profileView(p, controls.isOn)]))),
     [profiles, controls],
   );
+  // Whether anyone's photo is known yet (until then a plain circle, not initials).
+  const photosIn = useHeard('Profiles');
+  // The loading screen goes once the first page has something to show.
+  useSplashReady(tasks !== null || !!tasksError);
   const peopleCtx = useMemo(
     () => ({
       // Every lookup takes old names too (anything saved before a rename).
       photoOf: (name) => shownProfiles.get(rename(name))?.photo?.url || '',
+      photosIn,
       profileOf: (name) => shownProfiles.get(rename(name)),
       isOnline: (name) => online.has(rename(name)),
       infoOf: (name) => peopleInfo.get(rename(name)) || { subteams: [], responsibilities: [], title: '', color: '' },
@@ -1725,7 +1746,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       rename,
       roster,
     }),
-    [shownProfiles, online, peopleInfo, roster, rename, displays, store, nameStyle],
+    [shownProfiles, photosIn, online, peopleInfo, roster, rename, displays, store, nameStyle],
   );
   const openPerson = useCallback((name) => setProfileFor(name), []);
   // Going back: a pop-up opened from another pop-up returns to it when it's
@@ -4253,7 +4274,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   );
   // Your coins in the top right (off when team management switches coins off).
   const coinPill =
-    controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank ? (
+    controls.isOn('coins') && tasks && coinsSeen.shifts && coinsSeen.ledger && coinsSeen.bank && coinsIn ? (
       <CoinPill balance={shownWallet.balance} ready onOpen={() => setCoinsOpen(true)} />
     ) : null;
   // 4.0's header rule (title, shift timer, bell, avatar): the coin pill only on
@@ -4894,6 +4915,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 )}
 
                 <PageAds view={view} spot="top" />
+                <CantReach />
                 {tasks === null ? (
                   <main className="content">
                     {tasksError ? (
@@ -5274,6 +5296,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                   <ChatHomePage
                     convs={convs}
                     unread={unread}
+                    loaded={!currentConv || !!wholeChats[currentConv.key]}
                     last={chatLast}
                     prefs={chatPrefs}
                     setPref={setChatPref}

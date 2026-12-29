@@ -9,6 +9,26 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
+      // Storage turned off (Safari's Block All Cookies): even asking for it is
+      // an error, and the app never got past this screen. A stand-in that lasts
+      // for the visit, before anything asks.
+      ['localStorage', 'sessionStorage'].forEach(function (name) {
+        try {
+          if (window[name]) return;
+        } catch (e) {}
+        var kept = {};
+        var box = {
+          getItem: function (k) { return Object.prototype.hasOwnProperty.call(kept, k) ? kept[k] : null; },
+          setItem: function (k, v) { kept[k] = String(v); },
+          removeItem: function (k) { delete kept[k]; },
+          clear: function () { kept = {}; },
+          key: function (i) { return Object.keys(kept)[i] || null; },
+        };
+        try {
+          Object.defineProperty(box, 'length', { get: function () { return Object.keys(kept).length; } });
+          Object.defineProperty(window, name, { value: box, configurable: true });
+        } catch (e) {}
+      });
       // The saved light/dark choice, before the first paint: iPadOS takes the
       // status bar's color from .status-bar-band once (see index.html body).
       try {
@@ -35,6 +55,60 @@
         document.documentElement.setAttribute('data-anim', areas.join(' '));
       } catch (e) {}
     </script>
+    <!-- What the loading screen and the status bar strip need, right here: they
+         show the moment this page is in, without waiting for the app's
+         stylesheet (176 KB; on one bar that was 12 seconds of white on a first
+         visit). The colors are the app's own (src/shell.css; test-open.mjs
+         checks that they match), and the loading screen's rules are only here. -->
+    <style>
+      :root {
+        --bg: #f2f4f8; --surface: #ffffff; --text: #0e1a2e; --muted: #5d6879; --accent: #14284b;
+        --page-top: var(--surface); --band-live: var(--page-top);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) { --bg: #0a111d; --surface: #101a2a; --text: #e7edf6; --muted: #91a0b6; --accent: #6f9be0; color-scheme: dark; }
+      }
+      :root[data-theme='dark'] { --bg: #0a111d; --surface: #101a2a; --text: #e7edf6; --muted: #91a0b6; --accent: #6f9be0; color-scheme: dark; }
+      :root[data-demo] { --band-live: #fef3c7; }
+      body { margin: 0; background: var(--bg); }
+      .status-bar-band { position: fixed; top: 0; left: 0; right: 0; height: 11px; z-index: 2147483647; background: var(--band-live); }
+      /* The loading screen: over the app until the app has something to show,
+         then it fades and is gone for good. Its color is the strip's, so the
+         status bar is part of it. */
+      #splash {
+        position: fixed; z-index: 190; top: 0; left: 0; right: 0; height: 100%; min-height: 100vh; min-height: 100lvh; overflow: hidden;
+        background: var(--band, var(--surface)); color: var(--text); font: 400 15px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+        -webkit-user-select: none; user-select: none; transition: opacity 0.22s ease;
+      }
+      :root[data-demo] #splash { background: var(--surface); }
+      #splash.leaving { opacity: 0; pointer-events: none; }
+      .splash-mark { height: 100vh; height: 100dvh; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+      .splash-logo { width: 190px; height: auto; margin-bottom: 14px; }
+      .splash-mark h1 { margin: 0; font: 700 52px/1.05 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif; color: var(--text); }
+      .splash-mark p { margin: 0; font-size: 18px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+      .splash-bar { position: relative; width: 180px; height: 4px; margin-top: 28px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 15%, transparent); overflow: hidden; }
+      /* Fills as the app starts, with a sheen running across so it never looks
+         stuck. Both only move (transform), so they keep going while the app's
+         code is being read. */
+      .splash-bar span { position: absolute; inset: 0; border-radius: 2px; background: var(--accent); overflow: hidden; transform: translateX(-88%); transition: transform 0.5s ease; }
+      .splash-bar span::after {
+        content: ''; position: absolute; top: 0; bottom: 0; left: -240px; width: 660px;
+        background: linear-gradient(90deg, transparent 30%, rgb(255 255 255 / 55%) 50%, transparent 70%) 0 0 / 240px 100% repeat-x;
+        animation: splash-sheen 1.6s linear infinite;
+      }
+      @keyframes splash-sheen { to { transform: translateX(240px); } }
+      .splash-mark .splash-step { margin-top: 12px; font-size: 14px; font-weight: 500; letter-spacing: 0; }
+      .splash-more { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px; max-width: 320px; color: var(--muted); font-size: 14px; text-wrap: balance; }
+      .splash-more b { color: var(--text); font-size: 18px; }
+      .splash-more[hidden] { display: none; }
+      .splash-more button { min-width: 120px; min-height: 44px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--text) 22%, transparent); border-radius: 9px; background: transparent; color: var(--text); font: 600 15px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif; cursor: pointer; }
+      .splash-failed .splash-bar, .splash-failed .splash-step { display: none; }
+      @media (max-width: 760px) { .splash-logo { width: 150px; } }
+      @media (max-height: 480px) { .splash-logo { width: 96px; margin-bottom: 4px; } .splash-mark h1 { font-size: 38px; } .splash-bar { margin-top: 14px; } }
+      @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) #splash *, :root:not([data-motion='on']) #splash *::after { animation: none; transition: none; } }
+      :root[data-motion='off'] #splash *, :root[data-motion='off'] #splash *::after { animation: none; transition: none; }
+    </style>
     <!-- Display name fonts (Edit profile → Style). Each font file loads only when someone uses it, and the
          list loads without holding up the first paint (media="print" until it arrives). -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -94,25 +168,102 @@
         } catch (e) {}
       })();
     </script>
-    <div id="root">
-      <div class="gate splash" role="status" aria-label="Loading">
-        <div class="splash-mark">
-          <img class="splash-logo" src="horse.webp" alt="" aria-hidden="true" />
-          <h1>Harry Trotters</h1>
-          <p>FTC 32313</p>
-          <div class="splash-bar" aria-hidden="true"><span style="width: 12%"></span></div>
-          <script>
-            // The sheen runs on the page's clock (like the app's copy of this screen, Gate.jsx).
-            requestAnimationFrame(function () {
-              try {
-                document.querySelector('.splash-bar span').getAnimations({ subtree: true }).forEach(function (a) { a.startTime = 0; });
-              } catch (e) {}
-            });
-          </script>
-          <p class="splash-step">Opening…</p>
-        </div>
+    <div id="splash" role="status" aria-label="Loading">
+      <div class="splash-mark">
+        <img class="splash-logo" src="horse.webp" width="190" height="102" fetchpriority="high" alt="" aria-hidden="true" />
+        <h1>Harry Trotters</h1>
+        <p>FTC 32313</p>
+        <div class="splash-bar" aria-hidden="true"><span></span></div>
+        <p class="splash-step">Opening…</p>
+        <div class="splash-more" hidden><b></b><span></span><button type="button">Reload</button></div>
       </div>
     </div>
+    <script>
+      // The loading screen, driven from here on by the app (src/splash.js):
+      //   step(n)   0 opening, 1 loading the app, 2 connecting, 3 getting ready.
+      //             The bar and the line follow the real step, nothing else.
+      //   fail(title, text, button)   what went wrong, with a button to reload
+      //   done()    fades out and is gone. It never comes back: the app has
+      //             shown a page, and a page isn't taken away for a logo.
+      // One step taking over 10 seconds says so and offers a reload (that works
+      // while the app's code is still on its way, too).
+      (function () {
+        var el = document.getElementById('splash');
+        var STEPS = ['Opening', 'Loading the app', 'Connecting', 'Getting ready'];
+        var FULL = [12, 35, 65, 88];
+        var at = 0;
+        var timer = 0;
+        var q = function (s) { return el.querySelector(s); };
+        function more(title, text, button) {
+          var box = q('.splash-more');
+          box.firstChild.textContent = title;
+          box.firstChild.hidden = !title;
+          box.children[1].textContent = text;
+          box.lastChild.textContent = button;
+          box.hidden = false;
+        }
+        function wait() {
+          clearTimeout(timer);
+          q('.splash-more').hidden = true;
+          timer = setTimeout(function () {
+            more('', navigator.onLine === false ? 'You\u2019re offline. This is taking longer than usual.' : 'This is taking longer than usual. Your connection may be slow.', 'Reload');
+          }, 10000);
+        }
+        q('.splash-more button').onclick = function () { location.reload(); };
+        var splash = (window.splash = {
+          up: true,
+          step: function (n) {
+            if (!splash.up || n <= at) return;
+            at = n;
+            q('.splash-bar span').style.transform = 'translateX(' + (FULL[n] - 100) + '%)';
+            q('.splash-step').textContent = STEPS[n] + '\u2026';
+            wait();
+          },
+          fail: function (title, text, button) {
+            if (!splash.up) return;
+            clearTimeout(timer);
+            el.classList.add('splash-failed');
+            el.setAttribute('role', 'alert');
+            el.removeAttribute('aria-label');
+            more(title, text, button || 'Reload');
+          },
+          done: function () {
+            if (!splash.up) return;
+            splash.up = false;
+            clearTimeout(timer);
+            var still = /(^| )pages( |$)/.test(document.documentElement.getAttribute('data-anim') || '') ? 0 : 1;
+            if (still) return el.remove();
+            el.classList.add('leaving');
+            setTimeout(function () { el.remove(); }, 260);
+          },
+        });
+        wait();
+        // The page itself is here; what's coming now is the app's code.
+        setTimeout(function () { splash.step(1); }, 400);
+        // One of the app's own files didn't come. If that's because a newer
+        // version replaced it (an old page kept by the browser), a fresh page
+        // has the right ones: get that, once a minute at most. The same key as
+        // src/chunks.js, so the two never take turns. Once the app runs,
+        // chunks.js handles its files.
+        var tried = 'reloaded-for-new-version';
+        addEventListener('error', function (e) {
+          var t = e.target;
+          if (!splash.up || splash.running || !t || !/^(SCRIPT|LINK)$/.test(t.tagName) || !/\/assets\//.test(t.src || t.href || '')) return;
+          if (t.tagName === 'LINK' && t.rel !== 'stylesheet') return;
+          if (navigator.onLine === false) return splash.fail('Needs a connection', 'The app isn\u2019t saved on this device yet. Connect to the internet, then try again.', 'Try again');
+          try {
+            if (Date.now() - Number(sessionStorage.getItem(tried) || 0) >= 60000) {
+              sessionStorage.setItem(tried, String(Date.now()));
+              var url = new URL(location.href);
+              url.searchParams.set('v', Date.now().toString(36));
+              return location.replace(url.toString());
+            }
+          } catch (err) {}
+          splash.fail('The app didn\u2019t load', 'Check your connection, then try again.', 'Try again');
+        }, true);
+      })();
+    </script>
+    <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

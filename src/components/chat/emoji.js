@@ -5,7 +5,13 @@ export const GROUPS = ['Smileys', 'People', 'Nature', 'Food', 'Travel', 'Activit
 let list = null;
 let loading = null;
 export function loadEmoji() {
-  loading ||= import('../../data/emoji.json').then((m) => (list = m.default));
+  loading ||= import('../../data/emoji.json').then(
+    (m) => (list = m.default),
+    (e) => {
+      loading = null; // asked for again next time
+      throw e;
+    },
+  );
   return loading;
 }
 export const emojiList = () => list;

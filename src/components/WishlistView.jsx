@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSure } from '../data/heard.js';
+import { WhenSure } from './Waiting.jsx';
 import { SUBTEAMS } from '../config.js';
 import { relTime, useEscape, useLocalStorage, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
@@ -700,6 +702,7 @@ const NO_FILTERS = { cats: [], status: '', priority: '', subteam: '', mine: fals
 // tasks, onOrder, onOpenTask (4.0): "Order it" on a wish makes a task to order
 // it (the task remembers the wish: wishId), then the button opens that task.
 export default function WishlistView({ wishes, savedCats, parts, actor, api, focus, onOpenPart, tasks = [], onOrder = null, onOpenTask, loaded = true }) {
+  const wishSure = useSure('?Wishes');
   const four = useV4();
   const cats = useMemo(() => categoryList(savedCats), [savedCats]);
   const orderTasks = useMemo(() => new Map(onOrder ? tasks.filter((t) => t.wishId && !t.deletedAt).map((t) => [t.wishId, t]) : []), [tasks, onOrder]);
@@ -897,6 +900,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
     </div>
   );
   const list = !wishes.length ? (
+    <WhenSure of="?Wishes" lines={3}>
     <div className="empty-card">
       <h2>No wishes yet</h2>
       <p className="muted">
@@ -907,6 +911,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         <PlusIcon /> Add the first wish
       </button>
     </div>
+    </WhenSure>
   ) : !rows.length ? (
     <p className="empty">No wishes match.</p>
   ) : layout === 'list' ? (
@@ -944,7 +949,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
           <div className="ms-header">
             <PageTitle>Wishlist</PageTitle>
           </div>
-          {loaded ? (
+          {loaded && wishSure ? (
             <div className="empty-card">
               <h2>No wishes yet</h2>
               <p className="muted">Parts, tools, spares, team gear: anything you’d like for the team. Teammates can +1 what they want too.</p>

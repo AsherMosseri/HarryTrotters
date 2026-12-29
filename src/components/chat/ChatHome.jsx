@@ -9,6 +9,7 @@
 // computers show it as a column beside the open conversation.
 import { useMemo, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
+import { WhenSure } from '../Waiting.jsx';
 import { Avatar, usePeople } from '../common.jsx';
 import { SUBTEAM_COLORS } from '../../config.js';
 import { sentByMe } from '../../people.js';
@@ -215,7 +216,13 @@ export default function ChatHome({
             {team.map((c) => rowOf({ key: c.key, conv: c, count: 0, pings: 0, muted: false, here: c.key in last, at: c.lastAt || 0, last: last[c.key] || null, pref: '' }))}
           </div>
         )}
-        {!list.main.length && !list.older.length && !list.hidden.length && <p className="muted small c4-empty">No chats yet.</p>}
+        {!list.main.length && !list.older.length && !list.hidden.length && (
+          <p className="muted small c4-empty">
+            <WhenSure of={['Channels', '?Dms']} lines={3}>
+              No chats yet.
+            </WhenSure>
+          </p>
+        )}
       </div>
       <p className="muted tiny c4-tip">Press and hold a chat to pin, mute or hide it.</p>
 

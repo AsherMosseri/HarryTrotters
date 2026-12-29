@@ -62,6 +62,21 @@ const nextLook = {
   },
 };
 
+// The app's stylesheet loads without holding up the first paint (the loading
+// screen has its own styles in index.html); main.jsx waits for it.
+const lateCss = {
+  name: 'late-css',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html) => {
+      const out = html.replace(/<link rel="stylesheet"([^>]*href="[^"]*assets\/index-[^"]*\.css")>/, `<link rel="stylesheet" data-app-css media="print" onload="this.media='all'"$1>`);
+      if (out === html) throw new Error('vite.config.js lateCss: no stylesheet link found in index.html');
+      return out;
+    },
+  },
+};
+
 // The offline copy of the app (public/sw.js): the worker saves every file of
 // the build when it installs, so it gets the list and the build id here. Runs
 // after nextLook so the finished folder is what's listed. version.json,
@@ -83,7 +98,10 @@ const offlineCopy = {
     const skip = ['index.html', 'sw.js', 'version.json', 'offline.json'];
     const list = files.filter((f) => !skip.includes(f) && !f.startsWith('next/') && !f.startsWith('.')).sort();
     const sw = readFileSync(`${outDir}/sw.js`, 'utf8');
-    const out = sw.replace("/*__BUILD__*/ ''", JSON.stringify(CODE_ID)).replace('/*__MANIFEST__*/ []', JSON.stringify(list));
+    // The page's main code file: how the worker knows a page is this build's.
+    const entry = /<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"/.exec(readFileSync(`${outDir}/index.html`, 'utf8'))?.[1];
+    if (!entry || !list.includes(entry)) throw new Error('vite.config.js offlineCopy: no main code file found in index.html');
+    const out = sw.replace("/*__ENTRY__*/ ''", JSON.stringify(entry)).replace("/*__BUILD__*/ ''", JSON.stringify(CODE_ID)).replace('/*__MANIFEST__*/ []', JSON.stringify(list));
     // No markers = someone replaced the worker on purpose (the emergency
     // one in docs/3.0-launch.md): leave it as it is.
     if (out === sw) console.warn('public/sw.js has no build markers; left as is (no offline copy).');
@@ -93,7 +111,7 @@ const offlineCopy = {
 
 // Relative base so the build works at any GitHub Pages path.
 export default defineConfig({
-  plugins: [react(), versionFile, nextLook, offlineCopy],
+  plugins: [react(), versionFile, nextLook, lateCss, offlineCopy],
   base: './',
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID), __LOG_ID__: JSON.stringify(LOG_ID), __NOW_ID__: JSON.stringify(NOW_ID) },
   build: { chunkSizeWarningLimit: 900 },

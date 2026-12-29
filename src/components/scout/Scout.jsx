@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import TeamStats from '../TeamStats.jsx';
 import { DisplayName } from '../common.jsx';
@@ -207,11 +208,9 @@ function Teams({ rows, settings, isManager, event, api, onOpen, onAdd }) {
       </div>
       <PullBar settings={settings} isManager={isManager} event={event} api={api} hasTeams={rows.length > 0} />
       {rows.length === 0 ? (
-        <p className="sc-empty">
-          {isManager
+        <p className="sc-empty"><WhenSure of="?ScoutTeams" lines={2}>{isManager
             ? 'No teams yet. Pull them from FTC Events above, or add them by hand.'
-            : 'No teams yet. Team management pulls them from FTC Events; you can also add one by hand.'}
-        </p>
+            : 'No teams yet. Team management pulls them from FTC Events; you can also add one by hand.'}</WhenSure></p>
       ) : shown.length === 0 ? (
         <p className="sc-empty">No team matches “{q}”.</p>
       ) : (
@@ -411,7 +410,7 @@ function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, mat
               from <span className="mono">{team.sum.n}</span> {team.sum.n === 1 ? 'note' : 'notes'}
             </span>
           </div>
-          {team.sum.n ? <RatingBars sum={team.sum} /> : <p className="sc-empty">Nobody has scouted them yet.</p>}
+          {team.sum.n ? <RatingBars sum={team.sum} /> : <p className="sc-empty"><WhenSure of="?ScoutEntries">Nobody has scouted them yet.</WhenSure></p>}
           {topTags.length > 0 && (
             <div className="sc-tagline">
               {topTags.map(([id, n]) => (
@@ -449,7 +448,7 @@ function TeamDetail({ team, entries, actor, isManager, canEdit, rename, api, mat
         <h2>Every look</h2>
       </div>
       {entries.length === 0 ? (
-        <p className="sc-empty">Nothing yet.</p>
+        <p className="sc-empty"><WhenSure of="?ScoutEntries">Nothing yet.</WhenSure></p>
       ) : (
         <ul className="sc-entries">
           {entries.map((e) =>

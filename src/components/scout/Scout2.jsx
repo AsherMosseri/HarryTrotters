@@ -9,6 +9,7 @@
 // screens still show its ratings, tags and note) with its details under the
 // same id in scoutData. Nothing here pays coins.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useLocalStorage } from '../../util.js';
 import { sameName } from '../../../functions/shared/team.js';
@@ -409,7 +410,7 @@ function TeamsList({ rows, needed, settings, isManager, event, api, sourceBar, q
       </div>
       <PullBar settings={settings} isManager={isManager} event={event} api={api} hasTeams={rows.length > 0} />
       {rows.length === 0 ? (
-        <p className="sc-empty">{isManager ? 'No teams yet. Pull them from FTC Events above, or add them by hand.' : 'No teams yet. Team management pulls them from FTC Events; you can also add one by hand.'}</p>
+        <p className="sc-empty"><WhenSure of="?ScoutTeams" lines={2}>{isManager ? 'No teams yet. Pull them from FTC Events above, or add them by hand.' : 'No teams yet. Team management pulls them from FTC Events; you can also add one by hand.'}</WhenSure></p>
       ) : shown.length === 0 ? (
         <p className="sc-empty">No team matches “{q}”.</p>
       ) : (

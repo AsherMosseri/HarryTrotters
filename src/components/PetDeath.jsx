@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { WhenSure } from './Waiting.jsx';
 import { RESPECTS_NEEDED, adoptWaitText, memorialLine, neglectLine, sleepLine } from '../../functions/shared/petdeath.js';
 import { SPECIES } from '../../functions/shared/pets.js';
 import { useMarket } from '../market.js';
@@ -178,7 +179,7 @@ export function PetDeathReview({ onToast }) {
             </li>
           );
         })}
-        {!death.waiting.length && <li className="muted small">Nothing waiting.</li>}
+        {!death.waiting.length && <li className="muted small"><WhenSure of="?PetMemorials">Nothing waiting.</WhenSure></li>}
       </ul>
       {others.length > 0 && (
         <details className="pp-showing">

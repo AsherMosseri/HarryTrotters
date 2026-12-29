@@ -6,6 +6,7 @@ import { Icon } from './shell/icons.jsx';
 import { andList, doneBy, dueChoices, grabTasks, mineGroups, parseQuickAdd, planLines, shortNames, teamGroups, undoDone } from '../../functions/shared/tasks.js';
 import { shortDate } from '../milestones.js';
 import { CaughtUp } from './shell/CaughtUp.jsx';
+import { useSure } from '../data/heard.js';
 
 // 4.0's easier Tasks (functions/shared/tasks.js has the logic): one task row
 // everywhere (a circle that finishes the task in one tap, with Undo; swipe
@@ -456,6 +457,7 @@ export function MineList({ tasks, onOpen, filter = (t) => t, onTeam }) {
   const none = !g0.overdue.length && !g0.week.length && !g0.later.length;
   // Nothing of yours: a few of the team's to pick up. (No kit.take: nothing to pick up.)
   const grab = none ? grabTasks(all, kit.me) : [];
+  const sure = useSure('Tasks');
   const firstGroup = g.overdue.length ? 'overdue' : g.week.length ? 'week' : 'later';
   return (
     <div className="tk-mine">
@@ -464,6 +466,7 @@ export function MineList({ tasks, onOpen, filter = (t) => t, onTeam }) {
       {none && (
         <CaughtUp
           me={kit.me}
+          sure={sure}
           className="tk-caught"
           text={grab.length ? 'Nothing on your plate. You could pick one of these up.' : 'Nothing on your plate. Add one at the bottom.'}
           next={onTeam && !grab.length ? { label: 'See Team tasks', onClick: onTeam } : null}
@@ -520,10 +523,11 @@ export function TeamList({ tasks, onOpen, filter = (t) => t, onPerson, onMine })
   const kit = useTaskKit();
   const people = usePeople();
   const rename = people?.rename || ((n) => n);
+  const sure = useSure('Tasks');
   const groups = teamGroups(withRecent(tasks || [], kit.recent).filter(filter), kit.today, rename);
   if (!groups.length && teamGroups(withRecent(tasks || [], kit.recent), kit.today, rename).length) return <p className="tk-empty">No tasks match.</p>;
   if (!groups.length)
-    return <CaughtUp me={kit.me} className="tk-caught" title="No open tasks" text="The whole team is caught up. Nice." next={onMine ? { label: 'Your tasks', onClick: onMine } : null} />;
+    return <CaughtUp me={kit.me} sure={sure} className="tk-caught" title="No open tasks" text="The whole team is caught up. Nice." next={onMine ? { label: 'Your tasks', onClick: onMine } : null} />;
   return (
     <div className="tk-team">
       {groups.map((g) => (

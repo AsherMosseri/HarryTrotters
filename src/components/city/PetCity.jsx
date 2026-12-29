@@ -1,4 +1,5 @@
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WhenSure } from '../Waiting.jsx';
 import {
   DOORS,
   KEY_NAMES,
@@ -511,7 +512,11 @@ export function CityScene({ ev = null, mode = 'inline', onPick, onDoor, onOpen, 
           <Icon name="sparkle" size={16} /> {ev.title}: {last.label} reached
         </p>
       )}
-      {!all.length && <p className="city-empty">No pets in town yet. Adopt one in Market, Pets.</p>}
+      {!all.length && (
+        <WhenSure of="?Pets" wait={null}>
+          <p className="city-empty">No pets in town yet. Adopt one in Market, Pets.</p>
+        </WhenSure>
+      )}
       {!card && myFat > 0 && (
         <div className={`city-fat-pill${giant ? ' giant' : ''}`}>
           <span>{giant ? `${player.pet.name} is huge! Only you see it.` : `${player.pet.name} is extra round, only for you`}</span>
@@ -638,7 +643,7 @@ export function PetCity({ ev, mode = 'inline', actor, balance, onPick, onFull, o
           </button>
         )}
         <p className="muted small city-hint" role="status">
-          {note || (mine.length ? `Tap or hold where to go${isTouch ? '' : ' (arrow keys and WASD work too)'}. Walk in a door to go in.` : 'Adopt a pet to walk around town. The buttons work without one.')}
+          {note || (mine.length ? `Tap or hold where to go${isTouch ? '' : ' (arrow keys and WASD work too)'}. Walk in a door to go in.` : <WhenSure of="?Pets">Adopt a pet to walk around town. The buttons work without one.</WhenSure>)}
         </p>
       </div>
       <PetGamesHost actor={actor} open={games} onClose={() => setGames(null)} />
