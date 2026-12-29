@@ -8,7 +8,7 @@ import { Icon } from './shell/icons.jsx';
 import { REQUESTS_TO } from '../config.js';
 import { useControls } from '../controls.js';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
-import { coinStyled, withExact } from '../coinFormat.js';
+import { coinStyled, exactCoins, withExact } from '../coinFormat.js';
 
 // Casino reports. Someone says a result looks wrong; the owner (Asher, the
 // same person feature requests go to) looks at it and refunds by hand, or

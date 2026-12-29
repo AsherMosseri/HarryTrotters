@@ -18,7 +18,7 @@ import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
 import { mapChange } from '../data/merge.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
-import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
+import { ANIM_AREAS, animLevel, applyAnim, celebrate, animOn, pickAnim } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
 import { useHeard } from '../data/heard.js';
@@ -161,7 +161,7 @@ import { ShutdownPage, shutdownUnread } from './Shutdown.jsx';
 import ControlsPage from './ControlsPage.jsx';
 import HiddenCoin from './HiddenCoin.jsx';
 import { PreviewBar } from './Preview.jsx';
-import { ControlsContext, commandCfgFor, makeControls, profileView } from '../controls.js';
+import { ControlsContext, commandCfgFor, makeControls, profileView, useV4 } from '../controls.js';
 import { CoinsDialog, Coins } from './Coins.jsx';
 import CoinPill from './CoinPill.jsx';
 import { PetRequestContext } from './PetRequest.jsx';
@@ -342,6 +342,12 @@ function ThemeMenu({
       {colorsOn && (
         <>
           <h4>Color theme</h4>
+          {/* A seasonal look has its own colors, so no theme shows as picked. */}
+          {season?.look && (
+            <p className="muted small theme-covered">
+              {LOOKS.find((l) => l.id === season.look)?.label || 'The season’s look'} is covering your color theme. Pick one here to use it instead.
+            </p>
+          )}
           <div className="theme-tiles">
             {PALETTES.map((p) => (
               <ThemeTile key={p.id} label={p.label} on={!season?.look && palette === p.id} onClick={() => setPalette(p.id)} t={p} />
@@ -487,6 +493,11 @@ const MOTION = [
   ['on', 'On'],
   ['off', 'Off'],
 ];
+const LEVELS_ANIM = [
+  ['on', 'On'],
+  ['less', 'Less'],
+  ['off', 'Off'],
+];
 function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameStyle }) {
   useEscape(onClose);
   // Animations: name effects, decorations, profile effects, borders… "On"
@@ -518,10 +529,20 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
   }, [motion, celebrateOn, moveOn, pagesOn, tapsOn]);
   const deviceReduce = useMedia('(prefers-reduced-motion: reduce)');
   const allOff = motion === 'off' || (motion === 'auto' && deviceReduce);
+  // 4.0: one choice, On, Less or Off, and the rest under More.
+  const four = useV4();
+  const [more, setMore] = useState(false);
+  const now = { motion, areas: Object.fromEntries(ANIM_AREAS.map(([id]) => [id, areas[id][0] !== false])) };
+  const level = animLevel({ ...now, reduce: deviceReduce });
+  const setLevel = (to) => {
+    const next = pickAnim(to, now, deviceReduce);
+    setMotion(next.motion);
+    for (const [id] of ANIM_AREAS) areas[id][1](next.areas[id]);
+  };
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog appearance" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Appearance">
+        <div className={`dialog appearance${four ? ' ap4' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Appearance">
           <div className="panel-head">
             <h2>Appearance</h2>
             <span className="spacer" />
@@ -534,19 +555,51 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
             <div>
               <b>Animations</b>
               <span className="muted small">
-                {motion === 'auto' ? 'Follows Reduce Motion in your device’s settings.' : motion === 'on' ? 'Always on.' : 'Always off.'}
+                {four
+                  ? level === 'off' && motion === 'auto'
+                    ? 'Your device asks for less motion.'
+                    : level === 'on'
+                      ? 'Bursts, sliding tasks, page changes and taps.'
+                      : level === 'less'
+                        ? 'Only some of it moves. Pick which under More.'
+                        : 'Nothing moves.'
+                  : motion === 'auto'
+                    ? 'Follows Reduce Motion in your device’s settings.'
+                    : motion === 'on'
+                      ? 'Always on.'
+                      : 'Always off.'}
               </span>
             </div>
             <div className="seg" role="radiogroup" aria-label="Animations">
-              {MOTION.map(([id, label]) => (
-                <button key={id} role="radio" aria-checked={motion === id} className={motion === id ? 'on' : ''} onClick={() => setMotion(id)}>
-                  {label}
-                </button>
-              ))}
+              {(four ? LEVELS_ANIM : MOTION).map(([id, label]) => {
+                const on = (four ? level : motion) === id;
+                return (
+                  <button key={id} role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => (four ? setLevel(id) : setMotion(id))}>
+                    {label}
+                  </button>
+                );
+              })}
             </div>
+            {four && (
+              <button className="link-btn appearance-more" aria-expanded={more} onClick={() => setMore(!more)}>
+                More <Icon name={more ? 'chevronUp' : 'chevronDown'} size={16} />
+              </button>
+            )}
           </div>
           {/* The four kinds, each with its own switch (grayed out while Animations is off). */}
-          <div className={`anim-areas${allOff ? ' all-off' : ''}`}>
+          {(!four || more) && <div className={`anim-areas${allOff ? ' all-off' : ''}`}>
+            {four && (
+              <label className="anim-area anim-match">
+                <span className="grow">
+                  <b>Match device</b>
+                  <span className="muted small">Off by itself while Reduce Motion is on in your device’s settings.</span>
+                </span>
+                <span className="switch">
+                  <input type="checkbox" checked={motion === 'auto'} onChange={(e) => setMotion(e.target.checked ? 'auto' : allOff ? 'off' : 'on')} />
+                  <span />
+                </span>
+              </label>
+            )}
             {ANIM_AREAS.map(([id, label, note]) => (
               <label key={id} className="anim-area">
                 <span className="grow">
@@ -564,7 +617,7 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
                 </span>
               </label>
             ))}
-          </div>
+          </div>}
           {nameStyle && <NameStyleSetting style={nameStyle} onChange={setNameStyle} />}
           <CoinFormatSetting />
         </div>

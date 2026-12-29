@@ -31,6 +31,22 @@ export function applyAnim() {
   document.documentElement.dataset.anim = areas.join(' ');
 }
 
+// 4.0's Appearance shows all of that as one choice: On, Less or Off (the four
+// switches and Match device are under More). reduce: the device's Reduce Motion.
+export function animLevel({ motion, areas, reduce }) {
+  if (motion === 'off' || (motion !== 'on' && reduce)) return 'off';
+  return ANIM_AREAS.every(([id]) => areas[id] !== false) ? 'on' : 'less';
+}
+// What picking one saves: { motion, areas }. Off leaves the switches alone.
+// Less starts with the two big ones off, unless they've already picked some.
+export function pickAnim(level, { motion, areas }, reduce) {
+  if (level === 'off') return { motion: 'off', areas };
+  const plays = motion === 'on' || reduce ? 'on' : 'auto';
+  const some = ANIM_AREAS.some(([id]) => areas[id] === false);
+  if (level === 'less') return { motion: plays, areas: some ? areas : { ...areas, celebrate: false, move: false } };
+  return { motion: plays, areas: Object.fromEntries(ANIM_AREAS.map(([id]) => [id, true])) };
+}
+
 // Keeps data-anim right when the device's Reduce Motion changes.
 export function installAnim() {
   applyAnim();
