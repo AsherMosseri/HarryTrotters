@@ -98,7 +98,10 @@ const offlineCopy = {
     const skip = ['index.html', 'sw.js', 'version.json', 'offline.json'];
     const list = files.filter((f) => !skip.includes(f) && !f.startsWith('next/') && !f.startsWith('.')).sort();
     const sw = readFileSync(`${outDir}/sw.js`, 'utf8');
-    const out = sw.replace("/*__BUILD__*/ ''", JSON.stringify(CODE_ID)).replace('/*__MANIFEST__*/ []', JSON.stringify(list));
+    // The page's main code file: how the worker knows a page is this build's.
+    const entry = /<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"/.exec(readFileSync(`${outDir}/index.html`, 'utf8'))?.[1];
+    if (!entry || !list.includes(entry)) throw new Error('vite.config.js offlineCopy: no main code file found in index.html');
+    const out = sw.replace("/*__ENTRY__*/ ''", JSON.stringify(entry)).replace("/*__BUILD__*/ ''", JSON.stringify(CODE_ID)).replace('/*__MANIFEST__*/ []', JSON.stringify(list));
     // No markers = someone replaced the worker on purpose (the emergency
     // one in docs/3.0-launch.md): leave it as it is.
     if (out === sw) console.warn('public/sw.js has no build markers; left as is (no offline copy).');

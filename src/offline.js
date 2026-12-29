@@ -40,12 +40,17 @@ export function registerOffline() {
 }
 
 // Whether this device has the whole of a build saved (public/sw.js saves the
-// page last, so a copy with the page in it is complete).
+// page last, so a copy with the page in it is complete; it's that build's page
+// if the main code file it loads is there too).
 export async function isSaved(code) {
   try {
     const here = new URL('./', location.href);
     const name = `ftc-${here.pathname}|${code}`;
-    return (await caches.has(name)) && !!(await (await caches.open(name)).match(here.href));
+    if (!(await caches.has(name))) return false;
+    const cache = await caches.open(name);
+    const page = await cache.match(here.href);
+    const main = page && /assets\/index-[\w-]+\.js/.exec(await page.text())?.[0];
+    return !!main && !!(await cache.match(new URL(main, here).href));
   } catch {
     return false;
   }
