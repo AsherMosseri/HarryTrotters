@@ -581,8 +581,10 @@
 }
 
 /* Settings and Play stay at the bottom of the screen while the songs scroll (4.0). */
+.pg-dialog { --pg-foot: 20px; } /* the pop-up's bottom padding (styles.css), which the bar covers so no song shows under it */
+@media (max-width: 760px) { .pg-dialog { --pg-foot: max(20px, calc(env(safe-area-inset-bottom) + 12px)); } }
 .pg-play-bar {
-  position: sticky; z-index: 3; bottom: calc(-1 * var(--pg-foot, 20px)); margin: 0 calc(-1 * var(--pg-foot, 20px)); padding: 10px var(--pg-foot, 20px);
+  position: sticky; z-index: 3; bottom: calc(-1 * var(--pg-foot)); margin: 0 -20px; padding: 10px 20px calc(var(--pg-foot) - 10px);
   background: var(--surface); border-top: 1px solid var(--border);
 }
 

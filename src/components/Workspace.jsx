@@ -145,6 +145,7 @@ import {
   AdBanner,
   AdsProvider,
   AdsSettings,
+  useLatestAds,
   CouponDialog,
   FullScreenAd,
   TakeoverSplash,
@@ -3958,6 +3959,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const trackOrder = trackId ? adOrders.find((o) => o.id === trackId) : null;
   const activeOrders = useMemo(() => adOrders.filter((o) => orderActive(o, Date.now())).length, [adOrders]);
   // Ads switched off (Controls): as if they were paused.
+  const latestAds = useLatestAds(settings.ads);
   const adSettings = useMemo(
     () => (controls.isOn('ads') ? settings : { ...settings, ads: { ...(settings.ads || {}), paused: true } }),
     [settings, controls],
@@ -6476,6 +6478,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {adsPage && (
             <AdsSettings
               initial={settings.ads}
+              latest={latestAds}
               roster={roster}
               stats={adStats}
               submissions={adSubs}

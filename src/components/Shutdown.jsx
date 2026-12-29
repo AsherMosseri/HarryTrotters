@@ -195,6 +195,14 @@ export function ShutdownPage({ shutdown, replies, me, start: startAt, roster = [
   const [targets, setTargets] = useState(start.people);
   const [pickPeople, setPickPeople] = useState(start.pick);
   const fill = (f) => (setMessage(f.message), setQuestion(f.question), setTargets(f.people), setPickPeople(f.pick));
+  // Opened (from a notification) before the shutdown itself was read: the real
+  // words and people go in when it arrives, or turning the app back on would
+  // save the standard ones over them.
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (on && !wasOn.current) fill(shutdownForm(shutdown));
+    wasOn.current = on;
+  }, [on]);
   // The chats have their own page: '' the shutdown itself, 'list', or a person.
   // (A notification about a message opens on them.)
   const [chat, setChat] = useState(startAt === 'messages' ? 'list' : '');

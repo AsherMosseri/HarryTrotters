@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ADS } from '../ads.js';
-import { AD_DEFAULTS, AD_PRESETS, adSettings, applyPreset, presetOf } from '../adPresets.js';
+import { AD_DEFAULTS, AD_PRESETS, adSettings, applyPreset, presetOf, resetAds, takeBack } from '../adPresets.js';
 import { STATUSES } from '../config.js';
 import { todayISO } from '../milestones.js';
 import { adFreeUntil, prizesToday, teamDay, teamMidnight } from '../coins.js';
@@ -1157,8 +1157,21 @@ const CPM = 0.0004;
 const PER_TAP = 0.05;
 const money = (n) => `$${n && n < 1 ? n.toFixed(4) : n.toFixed(2)}`;
 
+// The newest ad settings, for changes that build on what's there. Two quick
+// taps: the second one builds on the first, not on what was on screen before
+// it. It lives in Workspace, not on the Ads page, so an Undo tapped after the
+// page closed still starts from the settings of right now.
+export function useLatestAds(raw) {
+  const cfg = useMemo(() => adSettings(raw), [raw]);
+  const latest = useRef(cfg);
+  const shown = useRef(cfg);
+  if (shown.current !== cfg) shown.current = latest.current = cfg;
+  return latest;
+}
+
 export function AdsSettings({
   initial,
+  latest,
   roster,
   stats,
   submissions = [],
@@ -1180,11 +1193,6 @@ export function AdsSettings({
   // to and some waited for a Save at the bottom). An ad you're writing is the
   // one thing with its own Save: it's a page of its own (AdEditor).
   const cfg = useMemo(() => adSettings(initial), [initial]);
-  // Two quick taps: the second one builds on the first, not on what was on
-  // screen before it.
-  const latest = useRef(cfg);
-  const shown = useRef(cfg);
-  if (shown.current !== cfg) shown.current = latest.current = cfg;
   const save = (next) => {
     latest.current = next;
     onSave(next);
@@ -1200,8 +1208,7 @@ export function AdsSettings({
   const setMany = (next, text) => {
     const was = latest.current;
     save(next);
-    const keys = Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(was[k]));
-    undoable({ text, undo: () => set(Object.fromEntries(keys.map((k) => [k, was[k]]))) });
+    undoable({ text, undo: () => save(takeBack(latest.current, was, next)) });
   };
   const setAll = (off, text) => setMany({ ...latest.current, off }, text);
   const preset = presetOf(cfg);
@@ -1752,8 +1759,7 @@ export function AdsSettings({
                       danger: true,
                     });
                     if (!ok) return;
-                    const { custom, everyone, people, except } = latest.current;
-                    setMany(adSettings({ ...AD_DEFAULTS, custom, everyone, people, except }), 'Ad settings reset');
+                    setMany(resetAds(latest.current), 'Ad settings reset');
                   }}
                 >
                   Reset to defaults

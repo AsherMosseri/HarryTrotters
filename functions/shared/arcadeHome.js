@@ -462,13 +462,15 @@ export function playWith(sheet, who) {
 // What a game against Trotbot pays, in words. Tetris and Minesweeper do pay
 // for beating it (funGames.js coinsFor), and Battleship for sinking its fleet
 // (arcade.js BATTLESHIP_PRIZE). The rest are for fun.
+// The day's limit for game coins counts here too.
+const LIMIT = ', unless you’re out of game coins for today';
 export function botPayLine(sheet) {
-  if (sheet.game === 'battleship') return `No bet against Trotbot. Sinking its whole fleet pays ${BATTLESHIP_PRIZE.bot} coins.`;
+  if (sheet.game === 'battleship') return `No bet against Trotbot. Sinking its whole fleet pays ${BATTLESHIP_PRIZE.bot} coins${LIMIT}.`;
   const fun = sheet.game === 'tetris' || sheet.game === 'minesweep';
   if (!fun) return 'Games with Trotbot are just for fun: no bet.';
   const bonus = (BOT_LEVEL[sheet.level] || BOT_LEVEL.medium).coins;
   const n = sheet.game === 'tetris' ? bonus : msBotCoins(sheet.board || 'beginner', bonus);
-  return n > 0 ? `No bet against Trotbot. Beating it pays ${n} coin${n === 1 ? '' : 's'}.` : 'No bet against Trotbot, and no coins on this board and level.';
+  return n > 0 ? `No bet against Trotbot. Beating it pays ${n} coin${n === 1 ? '' : 's'}${LIMIT}.` : 'No bet against Trotbot, and no coins on this board and level.';
 }
 // Number keys for the bet box, unless it holds a word ("half", "2k") that
 // came with a typed command.

@@ -2,7 +2,7 @@
 // else (never who sees them, never anything with coins in it), and the coin
 // settings save only what was changed.
 import { checks } from './assert.mjs';
-import { AD_DEFAULTS, AD_PRESETS, adSettings, applyPreset, presetOf } from '../src/adPresets.js';
+import { AD_DEFAULTS, AD_PRESETS, adSettings, applyPreset, presetOf, resetAds, takeBack } from '../src/adPresets.js';
 import { coinPatch, setIn } from '../src/adminPages.js';
 import { mergeInto } from '../src/data/merge.js';
 
@@ -44,6 +44,28 @@ eq(presetOf({ ...loud, chatEvery: 50 }), null, 'one thing changed: none of the t
 eq(presetOf({ ...loud, pages: { all: 3, team: 0 } }), null, 'a tab with its own amount: none of the three');
 eq(applyPreset(mine, 'nope'), mine, 'an unknown one changes nothing');
 ok(JSON.stringify(AD_DEFAULTS) === JSON.stringify(adSettings(undefined)), 'the settings it starts with aren’t changed by any of this');
+
+// ---------- Undo: only what the preset changed ----------
+eq(takeBack(loud, mine, loud), mine, 'Undo right away: everything is as it was');
+const later = { ...loud, paused: true, banner: { ...loud.banner, position: 'bottom' }, custom: [...loud.custom, { id: 'c-2' }] };
+const undone = takeBack(later, mine, loud);
+eq(undone.paused, true, 'ads turned off since then stay off');
+eq(undone.banner, { ...mine.banner, position: 'bottom' }, 'a banner moved since then stays where it is, the rest of it goes back');
+eq(undone.custom, later.custom, 'an ad written since then stays');
+eq(undone.chatEvery, mine.chatEvery, 'and what the preset did set goes back');
+eq(takeBack({ ...loud, chatEvery: 50 }, mine, loud).chatEvery, 50, 'an amount changed again since then stays');
+eq(undone.pages, mine.pages, 'each tab’s own amount comes back');
+const allOff = { ...mine, off: ['x', 'y', 'z'] };
+eq(takeBack({ ...allOff, off: ['x', 'y', 'z', 'w'] }, mine, allOff).off, ['x', 'w'], 'a list: what it added goes, what was added since stays');
+eq(takeBack({ ...allOff, off: ['y', 'z'] }, mine, allOff).off, [], 'and one switched back on since stays on');
+eq(takeBack({ ...mine, off: ['w'] }, mine, { ...mine, off: [] }).off, ['w', 'x'], 'what it took out comes back');
+
+// ---------- Reset to defaults ----------
+const reset = resetAds({ ...loud, paused: true });
+eq(reset.paused, true, 'ads that are off stay off');
+eq(resetAds({ ...loud, paused: false }).paused, false, 'and on stays on');
+eq([reset.custom, reset.everyone, reset.people, reset.except], [loud.custom, loud.everyone, loud.people, loud.except], 'who sees them and your own ads stay');
+eq(presetOf(reset), 'normal', 'the rest is how it started');
 
 // ---------- coin settings: only what changed ----------
 const cfg = { perTask: 15, prices: { hour: 10, week: 120 }, weekly: { prize: 'Music', coins: 50 } };

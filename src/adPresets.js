@@ -136,3 +136,29 @@ export function presetOf(cfg) {
   const own = Object.entries(cfg.pages).some(([k, v]) => k !== 'all' && v !== undefined && v !== cfg.pages.all);
   return AD_PRESETS.find((p) => !own && p.pages === cfg.pages.all && JSON.stringify(p.set) === now)?.id || null;
 }
+
+// Undo for a change that replaced a lot at once. was and set are the settings
+// before and after it; now is what they are when Undo is tapped. Only what the
+// change set, and nobody has changed again since, goes back. In a list, what
+// it added goes and what it took out comes back.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export function takeBack(now, was, set) {
+  const out = { ...now };
+  for (const k of new Set([...Object.keys(was), ...Object.keys(set)])) {
+    if (same(was[k], set[k])) continue;
+    if (isMap(was[k]) && isMap(set[k]) && isMap(now[k])) out[k] = takeBack(now[k], was[k], set[k]);
+    else if (Array.isArray(was[k]) && Array.isArray(set[k]) && Array.isArray(now[k])) {
+      const has = (list, v) => list.some((x) => same(x, v));
+      const kept = now[k].filter((v) => has(was[k], v) || !has(set[k], v));
+      out[k] = [...kept, ...was[k].filter((v) => !has(set[k], v) && !has(kept, v))];
+    } else if (same(now[k], set[k])) {
+      if (was[k] === undefined) delete out[k];
+      else out[k] = was[k];
+    }
+  }
+  return out;
+}
+
+// Reset to defaults. Whether ads are on, who sees them and the owner's own ads
+// stay: every change saves right away, so a reset must not turn ads back on.
+export const resetAds = ({ paused, custom, everyone, people, except }) => adSettings({ ...AD_DEFAULTS, paused, custom, everyone, people, except });

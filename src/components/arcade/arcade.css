@@ -213,7 +213,7 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 .arc-icon-btn { color: var(--arc-muted); width: 44px; height: 44px; flex: none; }
 .arc-icon-btn:hover { background: var(--arc-surface-2); color: var(--arc-text); }
 .arc-sheet-body { padding: 8px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
-.arc-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px 16px; position: sticky; bottom: 0; background: var(--arc-surface); border-top: 1px solid var(--arc-line); }
+.arc-sheet-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px 16px; position: sticky; bottom: 0; z-index: 2; background: var(--arc-surface); border-top: 1px solid var(--arc-line); }
 .arc-sheet-foot .btn { min-height: 46px; padding: 0 18px; }
 .arc-field { display: flex; flex-direction: column; gap: 6px; }
 .arc-label { font-size: 13px; font-weight: 700; color: var(--arc-muted); }

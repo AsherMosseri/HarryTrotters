@@ -64,11 +64,11 @@ eq(A.playWithWho(S('slots')), '', 'nor has Slots');
 
 // ---------- what beating Trotbot pays ----------
 const pays = (s) => A.botPayLine(s);
-eq(pays({ game: 'tetris', who: 'bot', level: 'insane' }), 'No bet against Trotbot. Beating it pays 6 coins.', 'Tetris, Insane');
-eq(pays({ game: 'tetris', who: 'bot', level: 'easy' }), 'No bet against Trotbot. Beating it pays 1 coin.', 'Tetris, Easy');
-eq(pays({ game: 'minesweep', who: 'bot', level: 'medium', board: 'expert' }), 'No bet against Trotbot. Beating it pays 7 coins.', 'Minesweeper counts the board');
+eq(pays({ game: 'tetris', who: 'bot', level: 'insane' }), 'No bet against Trotbot. Beating it pays 6 coins, unless you’re out of game coins for today.', 'Tetris, Insane');
+eq(pays({ game: 'tetris', who: 'bot', level: 'easy' }), 'No bet against Trotbot. Beating it pays 1 coin, unless you’re out of game coins for today.', 'Tetris, Easy');
+eq(pays({ game: 'minesweep', who: 'bot', level: 'medium', board: 'expert' }), 'No bet against Trotbot. Beating it pays 7 coins, unless you’re out of game coins for today.', 'Minesweeper counts the board');
 eq(pays({ game: 'minesweep', who: 'bot', level: 'easy', board: 'beginner' }), 'No bet against Trotbot, and no coins on this board and level.', 'and says when it’s nothing');
-eq(pays({ game: 'battleship', who: 'bot' }), 'No bet against Trotbot. Sinking its whole fleet pays 2 coins.', 'Battleship pays for sinking Trotbot’s fleet (arcade.js BATTLESHIP_PRIZE)');
+eq(pays({ game: 'battleship', who: 'bot' }), 'No bet against Trotbot. Sinking its whole fleet pays 2 coins, unless you’re out of game coins for today.', 'Battleship pays for sinking Trotbot’s fleet (arcade.js BATTLESHIP_PRIZE)');
 eq(pays({ game: 'chess', who: 'bot', level: 'hard' }), 'Games with Trotbot are just for fun: no bet.', 'a board game pays nothing, as before');
 for (const level of fun.BOT_LEVELS || Object.keys(fun.BOT_LEVEL)) {
   const s = { game: 'tetris', mode: 'bot', botLevel: level };
