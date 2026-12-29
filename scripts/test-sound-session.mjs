@@ -129,6 +129,70 @@ const setup = (type = 'auto') => {
   eq(b.awake, 1, '…until the app is back');
   leave2();
 }
+{
+  // Someone asked the cover for its sound (a tap on its button, or the press
+  // that opened it): from then on it's like a game's, through the silent switch.
+  const { nav, doc, win, S } = setup();
+  let asleep = 0;
+  const cover = { sleep: () => asleep++ };
+  const uncover = S.cover(cover);
+  eq(nav.type, 'ambient', 'it started by itself: the silent switch is respected');
+  uncover.asked();
+  eq(nav.type, 'playback', 'asked for: heard on silent too');
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  win.fire('pagehide');
+  eq(nav.type, 'auto', 'locked: no player on the lock screen');
+  eq(asleep, 1, 'locked: its sound sleeps, once');
+  uncover.asked();
+  eq(nav.type, 'auto', 'asked while locked: still nothing for the lock screen');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  win.fire('pageshow');
+  eq(nav.type, 'playback', 'back on screen: heard again');
+  uncover();
+  eq(nav.type, 'auto', 'closed: back to normal');
+  eq(doc.ls.size + win.ls.size, 0, 'closed: nothing left listening');
+  uncover.asked();
+  eq(nav.type, 'auto', 'a tap that comes after it closed changes nothing');
+  const again = S.cover(cover);
+  eq(nav.type, 'ambient', 'the next one starts by itself: respected again');
+  again();
+}
+{
+  const { nav, doc, win, S } = setup();
+  const uncover = S.cover();
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  eq(nav.type, 'auto', 'never asked, then locked: no player either');
+  uncover();
+  eq([nav.type, doc.ls.size + win.ls.size].join(), 'auto,0', 'closed while locked: back to normal, nothing listening');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  eq(nav.type, 'auto', '…and opening the app changes nothing');
+  doc.hidden = true;
+  const un2 = S.cover();
+  un2.asked();
+  eq(nav.type, 'auto', 'covered in the background: no player');
+  un2();
+}
+{
+  // Asked for, over a game that's open.
+  const { nav, doc, S } = setup();
+  const a = sound();
+  const leave = S.add(a);
+  const uncover = S.cover();
+  uncover.asked();
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  eq([nav.type, a.asleep, a.awake].join(), 'playback,1,0', 'asked for over a game: the game stays quiet');
+  uncover();
+  eq([nav.type, a.awake].join(), 'playback,1', '…and wakes after');
+  leave();
+  eq(nav.type, 'auto', '…then back to normal');
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
