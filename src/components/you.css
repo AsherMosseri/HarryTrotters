@@ -96,6 +96,8 @@
 /* While typing, both scroll with the page (styles.css says why). */
 html.kb-open .pe4-foot { position: static; padding-bottom: 12px; }
 html.kb-open .pe4-mini { position: static; }
+/* A phone on its side has no room to keep the card in view. */
+@media (max-height: 480px) { .pe4-mini { position: static; } }
 
 /* ---------- Lab bingo (4.0) ---------- */
 /* An icon at the top of each square, where it used to be empty. */

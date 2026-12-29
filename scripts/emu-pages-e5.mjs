@@ -41,6 +41,7 @@ const app = await realApp();
 // The functions emulator, for calls the app makes to the real address.
 let auth = '';
 let hold = false; // Wi-Fi that takes everything and never answers
+let slow = 0; // or that's slow: ms before anything sent arrives
 const wire = async (p) => {
   await p.route(/cloudfunctions\.net\//, async (r) => {
     const req = r.request();
@@ -51,7 +52,11 @@ const wire = async (p) => {
     const res = await fetch(`http://127.0.0.1:5001/${PROJECT}/us-central1/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(auth && { authorization: req.headers().authorization }) }, body: req.postData() });
     return r.fulfill({ status: res.status, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: await res.text() });
   });
-  await p.route(/google\.firestore/, (r) => (hold ? new Promise(() => {}) : r.fallback()));
+  await p.route(/google\.firestore/, async (r) => {
+    if (hold) return new Promise(() => {});
+    if (slow && r.request().method() === 'POST') await sleep(slow);
+    return r.fallback().catch(() => {});
+  });
 };
 const ola = await app.open('Ola Reed', { vp: 'phone' });
 await wire(ola);
@@ -67,6 +72,7 @@ const step = async (name, fn, p = ola) => {
 };
 // The You menu (closing one of its pages goes back to it), then one of its rows.
 const menu = async (text) => {
+  await sleep(500); // a page that just closed is still bringing the menu back
   if (!(await ola.locator('.me4').count())) await click('.phone-top .me-btn');
   await click(`.me-list ${btn(text)}, .me4 button:has-text("${text}")`);
 };
@@ -208,6 +214,59 @@ await step('switch', async () => {
   ok((await ola.locator('.app').count()) === 0, `the old password doesn’t get in: ${await ola.locator('.form-error').first().textContent()}`);
   await outAndBack('second-pass-2');
   ok(true, 'the new one does');
+});
+
+// A change that's still on its way when they switch: signing out gives the
+// device a fresh account, and what the old one hadn't sent is gone for good.
+const changeGeneral = async (to) => {
+  await menu('Notifications');
+  await click('.n4-row:has-text("#general")');
+  await click(`.n4-pick ${btn(to)}`);
+  await click('.n4-page [aria-label=Close]');
+};
+const general = async () => (await profile()).notify?.general;
+const popUp = async () => (await ola.locator('.switching').innerText()).replace(/\n+/g, ' ');
+await step('switch-sending', async () => {
+  await ola.go('today');
+  slow = 1300;
+  await changeGeneral('Off');
+  await switchNow();
+  await ola.locator('.app').waitFor({ state: 'detached', timeout: 40000 });
+  slow = 0;
+  eq(await until(async () => (await general()) === 'none'), true, 'slow Wi-Fi: a change made just before switching is saved');
+  await ola.goto(ola.url());
+  await outAndBack('second-pass-2');
+});
+await step('switch-unsent', async () => {
+  await ola.go('today');
+  await subscribe();
+  hold = true;
+  await changeGeneral('All');
+  await switchNow();
+  await ola.locator(`.switching ${btn('Stay signed in')}`).waitFor({ timeout: 8000 });
+  const said = await popUp();
+  ok(/1 change hasn’t been sent yet/.test(said) && /it’s lost/.test(said), 'Wi-Fi not answering: it says the change would be lost', said);
+  await ola.screenshot({ path: `${process.env.SHOTS || '/tmp'}/emu-e5-unsent.png` });
+  await sleep(12000);
+  eq([await ola.locator('.app').count(), await ola.locator('.switching').count()], [1, 1], 'and doesn’t sign out by itself while it would be');
+  await click(`.switching ${btn('Stay signed in')}`);
+  await sleep(500);
+  eq([await ola.locator('.app').count(), await ola.locator('.switching').count()], [1, 0], 'Stay signed in stays');
+  eq([await ended(), await ola.evaluate((k) => localStorage.getItem(k), PUSH_KEY)], [null, 'tok-ola'], 'with their notifications still on');
+  hold = false;
+  await ola.goto(ola.url());
+  await ola.locator('.app').waitFor({ timeout: 30000 });
+  eq(await until(async () => (await general()) === 'all'), true, 'and the change is sent once the Wi-Fi is back');
+  hold = true;
+  await changeGeneral('Off');
+  await switchNow();
+  await ola.locator(`.switching ${btn('Switch anyway')}`).waitFor({ timeout: 8000 });
+  await click(`.switching ${btn('Switch anyway')}`);
+  await ola.locator('.app').waitFor({ state: 'detached', timeout: 5000 });
+  ok(true, 'Switch anyway goes at once');
+  hold = false;
+  await ola.goto(ola.url());
+  await outAndBack('second-pass-2');
 });
 
 // Wi-Fi that takes everything and never answers.

@@ -26,7 +26,9 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
 
   // Drag a row by its dots to move it (a swipe anywhere else scrolls the list,
   // and never moves a tab). The row follows the pointer and trades places with
-  // a neighbor once it passes that neighbor's middle.
+  // a neighbor once it passes that neighbor's middle. The row itself moves in
+  // the page then, and the browser stops sending it the finger's moves: so the
+  // list has the pointer, and the window hears the rest of the drag.
   const [dragging, setDragging] = useState(null);
   const rows = useRef({});
   const listRef = useRef(null);
@@ -52,15 +54,15 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     if (e.button > 0) return;
     const el = rows.current[id];
     grab.current = { offset: e.clientY - el.getBoundingClientRect().top, top: el.offsetTop };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    listRef.current.setPointerCapture(e.pointerId);
+    pointer.current = e.pointerId;
+    startY.current = e.clientY;
     pointerY.current = e.clientY;
     setDragging(id);
   };
+  const pointer = useRef(null);
+  const startY = useRef(0);
   const pointerY = useRef(0);
-  const moveDrag = (e) => {
-    pointerY.current = e.clientY;
-    dragTo();
-  };
   const dragTo = () => {
     if (!dragging) return;
     const el = rows.current[dragging];
@@ -79,22 +81,38 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     setDragging(null);
   };
   // The list is longer than a phone: held near the top or bottom, it scrolls.
-  const dragNow = useRef(dragTo);
-  dragNow.current = dragTo;
+  // Only once the finger has moved that way: the lowest dots in view are
+  // already near the bottom when it touches them.
+  const now = useRef(null);
+  now.current = { dragTo, endDrag };
   useEffect(() => {
     if (!dragging) return undefined;
     const box = listRef.current.closest('.dialog');
+    const mine = (f) => (e) => e.pointerId === pointer.current && f(e);
+    const onMove = mine((e) => {
+      pointerY.current = e.clientY;
+      now.current.dragTo();
+    });
+    const onEnd = mine(() => now.current.endDrag());
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
     let frame = requestAnimationFrame(function step() {
-      const { top, bottom } = box.getBoundingClientRect();
-      const up = top + 110 - pointerY.current;
-      const down = pointerY.current - (bottom - 130);
+      const y = pointerY.current;
+      const up = y < startY.current - 8 ? Math.max(box.getBoundingClientRect().top, box.querySelector('.panel-head').getBoundingClientRect().bottom) + 40 - y : 0;
+      const down = y > startY.current + 8 ? y - box.querySelector('.tabs-foot').getBoundingClientRect().top + 40 : 0;
       const by = up > 0 ? -Math.min(12, up / 5) : down > 0 ? Math.min(12, down / 5) : 0;
       const was = box.scrollTop;
       if (by) box.scrollTop += by;
-      if (box.scrollTop !== was) dragNow.current();
+      if (box.scrollTop !== was) now.current.dragTo();
       frame = requestAnimationFrame(step);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+    };
   }, [dragging]);
   const shown = list.filter((id) => !off.has(id));
   // Phones show Table inside the Tasks tab (when Board is on), not as a tab.
@@ -129,9 +147,6 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
                   role="button"
                   tabIndex={0}
                   onPointerDown={(e) => startDrag(e, id)}
-                  onPointerMove={moveDrag}
-                  onPointerUp={endDrag}
-                  onPointerCancel={endDrag}
                   aria-label={`Move ${label[id]} (use the up and down arrow keys)`}
                   onKeyDown={(e) => {
                     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;

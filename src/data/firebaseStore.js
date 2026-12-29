@@ -434,6 +434,7 @@ const saveToken = (t) => {
 };
 // This device's notification subscription, ended without asking the server
 // (signing out with no Wi-Fi): what's still sent to it goes nowhere.
+let leavingUid = ''; // the account that's signing out (leave)
 async function endPushHere() {
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
@@ -604,6 +605,7 @@ export const firebaseStore = {
   // Forget this device; it gets a fresh anonymous account and must re-enter the code.
   // hurry: a promise that resolves when they'd rather not wait (switchUser.js).
   async leave({ hurry = new Promise(() => {}) } = {}) {
+    leavingUid = auth.currentUser?.uid || '';
     const enough = Promise.race([hurry, new Promise((r) => setTimeout(r, isOnline() ? SAVE_WAIT : 0))]).then(() => false);
     const offline = auth.currentUser ? Promise.race([deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {}), hurry]) : null;
     // Stop sending this person's notifications to a device they've left.
@@ -625,7 +627,10 @@ export const firebaseStore = {
         /* private mode */
       }
     }
-    return fbSignOut(auth);
+    return fbSignOut(auth).catch((e) => {
+      leavingUid = '';
+      throw e;
+    });
   },
 
   // Notifications (written by the Cloud Functions in functions/).
@@ -2409,6 +2414,7 @@ export const firebaseStore = {
     return onSnapshot(presenceCol, (snap) => cb(snap.docs.map(readDoc)), onError);
   },
   setPresence(actor, patch) {
+    if (actor.uid === leavingUid) return Promise.resolve(); // signing out: they'd look online again
     // Offline, "online" and "typing" mean nothing, and a pile of them would send on reconnect.
     if (!isOnline()) return Promise.resolve();
     return quietSetDoc(doc(presenceCol, actor.uid), { name: actor.name, ...patch }, { merge: true });

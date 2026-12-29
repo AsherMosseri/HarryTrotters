@@ -52,7 +52,7 @@ import { ChatHomePage } from './chat/ChatHome.jsx';
 import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
 import { DemoOfflineSwitch, OfflineTag, PageTitle } from './shell/ConnectionPill.jsx';
-import { isOnline, noteFor } from '../connection.js';
+import { isOnline, noteFor, onConnection, pendingCount } from '../connection.js';
 import Today from './shell/Today.jsx';
 import { Icon } from './shell/icons.jsx';
 // The 3D viewer pulls in three.js, so it loads only when the Robot tab opens.
@@ -944,10 +944,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   });
   // Switch user: what's waiting to be saved goes first, and it says it's
   // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
-  const [switching, setSwitching] = useState(null); // 'busy' | 'slow' | 'failed'
+  const [switching, setSwitching] = useState(null); // 'busy' | 'slow' | 'unsent' | 'going' | 'failed'
   const switchRun = useRef(null);
   const switchUser = () => {
-    const run = startSwitch({ saveNow, leave: (o) => store.leave(o), onState: setSwitching });
+    if (actor.preview) return store.leave(); // looking as a teammate: there's nobody to sign out
+    const run = startSwitch({
+      saveNow,
+      leave: (o) => store.leave(o),
+      onState: setSwitching,
+      pending: pendingCount,
+      onPending: onConnection,
+      offline: () => !isOnline(),
+    });
     switchRun.current = run;
     return run.done;
   };
@@ -6347,7 +6355,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               }}
             />
           )}
-          {switching && <SwitchingUser state={switching} onHurry={() => switchRun.current?.hurry()} onAgain={switchUser} onClose={() => setSwitching(null)} />}
+          {switching && <SwitchingUser state={switching} onHurry={() => switchRun.current?.hurry()} onStay={() => switchRun.current?.cancel()} onAgain={switchUser} onClose={() => setSwitching(null)} />}
           {appearanceOpen && <AppearanceDialog
               themeMenuProps={themeMenuProps}
               nameStyle={four ? nameStyle : null}
