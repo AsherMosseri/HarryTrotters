@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ceilingNote, overCeiling, perHourOf } from '../coins.js';
 import { useControls } from '../controls.js';
 import { useConnection } from '../connection.js';
@@ -173,6 +173,13 @@ function CoinSettings({ cfg: saved, draft, setDraft, onSave }) {
   const [state, setState] = useState('');
   const patch = coinPatch(saved, draft);
   const changed = Object.keys(patch).length > 0;
+  // The Save bar comes up over the bottom of the list with the first key typed:
+  // the box you're in moves clear of it (it doesn't move if it's already clear).
+  const box = useRef(null);
+  useEffect(() => {
+    const at = document.activeElement;
+    if (changed && box.current?.contains(at)) at.scrollIntoView({ block: 'nearest' });
+  }, [changed]);
   // What's saved with what's typed over it.
   const cfg = { ...saved, ...draft };
   for (const k of ['prices', 'bets', 'weekly', 'jackpot']) cfg[k] = { ...saved[k], ...draft[k] };
@@ -196,7 +203,7 @@ function CoinSettings({ cfg: saved, draft, setDraft, onSave }) {
     setState(ok ? 'saved' : '');
   };
   return (
-    <section className="cmd-admin-group ct-settings">
+    <section className="cmd-admin-group ct-settings" ref={box}>
       <h4>Coin settings</h4>
       <Fold title="Earning">
         {field('Coins per task', ['perTask'], any, 'Tasks assigned to them, created by someone else.')}

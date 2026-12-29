@@ -2948,6 +2948,7 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
    "Pick the l", "+50 or -2"). */
 .ct-give { gap: 8px; }
 .ct-give > .btn { align-self: flex-start; min-width: 96px; }
+.ct-settings .input { scroll-margin: 12px 0 84px; }
 .ct-prize { display: flex; flex-direction: column; gap: 4px; }
 .ct-save { display: flex; align-items: center; gap: 8px; padding: 10px 4px; }
 .ct-save.changed { position: sticky; bottom: 4px; z-index: 1; margin-top: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
