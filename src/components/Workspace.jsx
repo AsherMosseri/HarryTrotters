@@ -52,7 +52,7 @@ import { ChatHomePage } from './chat/ChatHome.jsx';
 import NotificationsPage from './chat/NotificationsPage.jsx';
 import Sidebar from './shell/Sidebar.jsx';
 import { DemoOfflineSwitch, OfflineTag, PageTitle } from './shell/ConnectionPill.jsx';
-import { isOnline, noteFor, onConnection, pendingCount } from '../connection.js';
+import { isOnline, noteFor } from '../connection.js';
 import Today from './shell/Today.jsx';
 import { Icon } from './shell/icons.jsx';
 // The 3D viewer pulls in three.js, so it loads only when the Robot tab opens.
@@ -196,9 +196,7 @@ import CompetitionsDialog from './Competitions.jsx';
 import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, statusPatch } from '../batteries.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
-import { confirmDialog } from './Dialogs.jsx';
-import { SwitchingUser } from './SwitchingUser.jsx';
-import { switchUser as startSwitch } from '../switchUser.js';
+import { useSwitchUser } from './SwitchingUser.jsx';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
@@ -944,27 +942,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   });
   // Switch user: what's waiting to be saved goes first, and it says it's
   // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
-  const [switching, setSwitching] = useState(null); // 'busy' | 'slow' | 'unsent' | 'going' | 'failed'
-  const switchRun = useRef(null);
-  const switchUser = () => {
-    if (actor.preview) return store.leave(); // looking as a teammate: there's nobody to sign out
-    const run = startSwitch({
-      saveNow,
-      leave: (o) => store.leave(o),
-      onState: setSwitching,
-      pending: pendingCount,
-      onPending: onConnection,
-      offline: () => !isOnline(),
-    });
-    switchRun.current = run;
-    return run.done;
-  };
-  const askSwitch = async () =>
-    (await confirmDialog({
-      title: 'Switch user?',
-      body: 'You’ll sign in again with a name and password.',
-      okLabel: 'Switch user',
-    })) && switchUser();
+  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow });
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -6355,7 +6333,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               }}
             />
           )}
-          {switching && <SwitchingUser state={switching} onHurry={() => switchRun.current?.hurry()} onStay={() => switchRun.current?.cancel()} onAgain={switchUser} onClose={() => setSwitching(null)} />}
+          {switchPopUp}
           {appearanceOpen && <AppearanceDialog
               themeMenuProps={themeMenuProps}
               nameStyle={four ? nameStyle : null}

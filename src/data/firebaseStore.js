@@ -69,7 +69,7 @@ import { NEXT } from '../next.js';
 import { swOptions } from '../offline.js';
 import { forgetLists, listening } from './heard.js';
 import { watchSignIn } from './signInCheck.js';
-import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
+import { browserIsOnline, forgetUnsent, heardFromServer, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
 
 const app = initializeApp(firebaseConfig);
 // Who this device is signed in as is kept on the device (the same places
@@ -229,7 +229,7 @@ function onSnapshot(ref, ...rest) {
 const SAVE_WAIT = 6000;
 function queued(p, quiet = false) {
   if (!quiet) trackWrite(p);
-  p.catch(() => {});
+  p.then(heardFromServer, () => {});
   return Promise.race([p, new Promise((r) => setTimeout(r, isOnline() ? SAVE_WAIT : 0))]);
 }
 const setDoc = (...a) => queued(fsSetDoc(...a));
@@ -239,6 +239,8 @@ const quietSetDoc = (...a) => queued(fsSetDoc(...a), true);
 // Counted like the others, but this one says whether the server really did it
 // (it waits as long as that takes: race it).
 const deleteHeard = (...a) => sureOf(fsDeleteDoc(...a));
+// A person's change made in a transaction is waiting to send too.
+const sending = (...a) => trackWrite(runTransaction(...a));
 function sureOf(p) {
   queued(p);
   return p.then(() => true, () => false);
@@ -627,7 +629,7 @@ export const firebaseStore = {
         /* private mode */
       }
     }
-    return fbSignOut(auth).catch((e) => {
+    return fbSignOut(auth).then(forgetUnsent, (e) => {
       leavingUid = '';
       throw e;
     });
@@ -738,7 +740,7 @@ export const firebaseStore = {
     const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
     if (isOnline()) {
       try {
-        await runTransaction(db, async (tx) => {
+        await sending(db, async (tx) => {
           const snap = await tx.get(ref);
           if (!snap.exists()) return;
           const prev = snap.data();
@@ -770,7 +772,7 @@ export const firebaseStore = {
     const log = (prev) => describeChanges(prev, mine).map((c) => ({ ...c, ...actorFields(actor), at: serverTimestamp() }));
     if (isOnline()) {
       try {
-        return await runTransaction(db, async (tx) => {
+        return await sending(db, async (tx) => {
           const now = (await tx.get(ref)).data();
           if (!now || now.deletedAt || now.assignees?.length) return false;
           tx.update(ref, { ...mine, updatedAt: serverTimestamp(), updatedBy: actor.name });
@@ -1330,7 +1332,7 @@ export const firebaseStore = {
       try {
         let full = false;
         for (let i = 0; !full && i < Math.max(1, moves.length); i += 400) {
-          full = await runTransaction(db, async (tx) => {
+          full = await sending(db, async (tx) => {
             const saved = i === 0 ? await tx.get(wishCatsDoc) : null;
             const next = saved && mergeCategories(start, mine, categoryList(saved.data()?.categories));
             if (next?.full) return true;

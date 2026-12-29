@@ -4,7 +4,7 @@ import { AutoTextarea, Avatar, CloseIcon, Overlay } from './common.jsx';
 import { REQUESTS_TO } from '../config.js';
 import { useEscape } from '../util.js';
 import { useQuietUpdates } from './UpdateGate.jsx';
-import { confirmDialog } from './Dialogs.jsx';
+import { useSwitchUser } from './SwitchingUser.jsx';
 
 // Asher can shut the app down for everyone else (settings/shutdown). They see
 // a full screen with his message and a plain-text chat with him
@@ -145,6 +145,7 @@ export function ShutdownScreen({ shutdown, store, actor }) {
   // No version numbers or version log here: a new version just says Refresh.
   useQuietUpdates();
   useSplashDone();
+  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor });
   const [messages, setMessages] = useState([]);
   useEffect(() => store.subscribeShutdownThread(actor.name, setMessages), [store, actor.name]);
   const thread = messages.filter((m) => m.round === shutdown.at);
@@ -153,16 +154,11 @@ export function ShutdownScreen({ shutdown, store, actor }) {
     <div className="gate shutdown-gate">
       <button
         className="btn small-btn shutdown-switch"
-        onClick={async () =>
-          (await confirmDialog({
-            title: 'Switch user?',
-            body: 'You’ll sign in again with a name and password.',
-            okLabel: 'Switch user',
-          })) && store.leave()
-        }
+        onClick={askSwitch}
       >
         Switch user
       </button>
+      {switchPopUp}
       <div className="gate-card shutdown-card" role="main">
         <h1>The app is shut down</h1>
         {shutdown.message && <p className="shutdown-msg">{shutdown.message}</p>}

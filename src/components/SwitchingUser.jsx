@@ -1,12 +1,15 @@
 import './you.css';
-import { useSync } from '../connection.js';
+import { useRef, useState } from 'react';
+import { isOnline, onConnection, pendingCount, useSync } from '../connection.js';
+import { switchUser } from '../switchUser.js';
 import { Overlay } from './common.jsx';
+import { confirmDialog } from './Dialogs.jsx';
 
 // While Switch user is working (src/switchUser.js): it can take a while on
 // slow Wi-Fi, so it says what it's doing, and after some seconds offers to
 // stop waiting. Changes that haven't been sent would be lost: it counts them,
 // and staying is the main button. state: 'busy' | 'slow' | 'unsent' | 'going' | 'failed'.
-export function SwitchingUser({ state, onHurry, onAgain, onStay, onClose }) {
+function SwitchingUser({ state, onHurry, onAgain, onStay, onClose }) {
   const failed = state === 'failed';
   const unsent = state === 'unsent';
   const { pending } = useSync();
@@ -51,4 +54,36 @@ export function SwitchingUser({ state, onHurry, onAgain, onStay, onClose }) {
       </div>
     </Overlay>
   );
+}
+
+// Every Switch user button. saveNow: what's still to be saved on this page.
+// Returns [ask, popUp]: ask() asks first, then does it; popUp goes on the page.
+export function useSwitchUser({ store, actor, saveNow = async () => {} }) {
+  const [state, setState] = useState(null);
+  const run = useRef(null);
+  const go = () => {
+    if (actor.preview) return store.leave(); // looking as a teammate: there's nobody to sign out
+    // Anything counted as waiting: one more small write, and once that's
+    // through the count is right (connection.js heardFromServer).
+    if (pendingCount()) store.setPresence(actor, { at: Date.now() }).catch(() => {});
+    run.current = switchUser({
+      saveNow,
+      leave: (o) => store.leave(o),
+      onState: setState,
+      pending: pendingCount,
+      onPending: onConnection,
+      offline: () => !isOnline(),
+    });
+    return run.current.done;
+  };
+  const ask = async () =>
+    (await confirmDialog({
+      title: 'Switch user?',
+      body: 'You’ll sign in again with a name and password.',
+      okLabel: 'Switch user',
+    })) && go();
+  return [
+    ask,
+    state && <SwitchingUser state={state} onHurry={() => run.current?.hurry()} onStay={() => run.current?.cancel()} onAgain={go} onClose={() => setState(null)} />,
+  ];
 }

@@ -51,7 +51,7 @@ export default function TabsEditor({ all, order, hidden, canHide, grouped = fals
     }
   }, [list, dragging]);
   const startDrag = (e, id) => {
-    if (e.button > 0) return;
+    if (e.button > 0 || dragging) return; // one at a time
     const el = rows.current[id];
     grab.current = { offset: e.clientY - el.getBoundingClientRect().top, top: el.offsetTop };
     listRef.current.setPointerCapture(e.pointerId);

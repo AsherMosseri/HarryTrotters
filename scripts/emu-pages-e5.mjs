@@ -41,6 +41,12 @@ const app = await realApp();
 // The functions emulator, for calls the app makes to the real address.
 let auth = '';
 let hold = false; // Wi-Fi that takes everything and never answers
+const held = [];
+// The Wi-Fi is back, without opening the app again: what hung is dropped.
+const release = async () => {
+  hold = false;
+  for (const r of held.splice(0)) await r.abort().catch(() => {});
+};
 let slow = 0; // or that's slow: ms before anything sent arrives
 const wire = async (p) => {
   await p.route(/cloudfunctions\.net\//, async (r) => {
@@ -53,7 +59,7 @@ const wire = async (p) => {
     return r.fulfill({ status: res.status, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: await res.text() });
   });
   await p.route(/google\.firestore/, async (r) => {
-    if (hold) return new Promise(() => {});
+    if (hold) return void held.push(r);
     if (slow && r.request().method() === 'POST') await sleep(slow);
     return r.fallback().catch(() => {});
   });
@@ -267,6 +273,57 @@ await step('switch-unsent', async () => {
   hold = false;
   await ola.goto(ola.url());
   await outAndBack('second-pass-2');
+});
+
+// What was thrown away isn't the next person's: on the same page or after
+// opening the app again, nothing is said to be waiting, and switching with
+// nothing to lose finishes by itself. A few rounds: each has a new account.
+const waiting = () => ola.evaluate(() => Number(localStorage.getItem('offline-unsent')) || 0);
+await step('switch-count', async () => {
+  for (let i = 1; i <= 4; i++) {
+    await ola.go('today');
+    hold = true;
+    await changeGeneral(i % 2 ? 'Mentions' : 'Off');
+    await switchNow();
+    await click(`.switching ${btn('Switch anyway')}`);
+    await ola.locator('.app').waitFor({ state: 'detached', timeout: 5000 });
+    await release();
+    if (i > 2) await ola.goto(ola.url());
+    await outAndBack('second-pass-2');
+    await sleep(3000);
+    const n = await waiting();
+    const from = Date.now();
+    await switchNow();
+    await ola.locator('.app').waitFor({ state: 'detached', timeout: 12000 });
+    eq(n, 0, `round ${i}: the next person has nothing waiting, and switching finishes by itself (${Date.now() - from} ms)`);
+    await outAndBack('second-pass-2');
+  }
+  // Counted by a tab that closed before it heard back.
+  await ola.evaluate(() => localStorage.setItem('offline-unsent', '3'));
+  await switchNow();
+  await ola.locator('.app').waitFor({ state: 'detached', timeout: 12000 });
+  ok(true, 'a count a closed tab left behind doesn’t hold it up');
+  await outAndBack('second-pass-2');
+});
+// The shutdown screen has a Switch user too.
+await step('switch-shutdown', async () => {
+  await ola.go('today');
+  await db.doc('settings/shutdown').set({ on: true, at: Date.now(), by: 'Kim Vale', message: 'Back soon' });
+  await ola.locator('.shutdown-switch').waitFor();
+  hold = true;
+  await ola.locator('.shutdown-gate textarea').fill('When will it be back?');
+  await click('.shutdown-gate .btn.primary');
+  await click('.shutdown-switch');
+  await click(`.ask-actions ${btn('Switch user')}`);
+  await ola.locator(`.switching ${btn('Stay signed in')}`).waitFor({ timeout: 8000 });
+  await sleep(8000);
+  eq(await ola.locator('.shutdown-gate').count(), 1, 'app shut down: a message that hasn’t been sent isn’t dropped by switching');
+  await click(`.switching ${btn('Stay signed in')}`);
+  await release();
+  await ola.goto(ola.url());
+  eq(await until(async () => (await db.collection('shutdownReplies').get()).docs.map((d) => d.data().text)[0], 30000), 'When will it be back?', 'and it arrives once the Wi-Fi is back');
+  await db.doc('settings/shutdown').set({ on: false });
+  await ola.locator('.app').waitFor({ timeout: 30000 });
 });
 
 // Wi-Fi that takes everything and never answers.
