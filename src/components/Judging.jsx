@@ -13,6 +13,7 @@ import { shortDate, todayISO } from '../milestones.js';
 import { playCue, soundContext, useWakeLock } from './MatchTimer.jsx';
 import {
   ANSWER_MAX,
+  followOrder,
   QUESTION_MAX,
   TOPICS,
   WHO_MAX,
@@ -194,7 +195,8 @@ function LengthDialog({ settings, onSave, onClose }) {
 }
 
 // Reorder the questions (team management): drag one by its handle, or use the
-// arrow keys on it. Nothing is saved until Save.
+// arrow keys on it. Nothing is saved until Save. Questions someone else adds or
+// removes meanwhile come and go here too.
 function OrderRow({ q, n, onKey }) {
   const drag = useDraggable({ id: q.id });
   const drop = useDroppable({ id: q.id });
@@ -230,17 +232,18 @@ function OrderRow({ q, n, onKey }) {
   );
 }
 function OrderDialog({ bank, onSave, onClose }) {
-  const [list, setList] = useState(bank);
+  const [ids, setIds] = useState(() => bank.map((q) => q.id));
+  // The bank as it is now, in the order made so far.
+  const list = followOrder(ids, bank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }));
-  const place = (from, to) =>
-    setList((l) => {
-      if (from < 0 || to < 0 || to >= l.length) return l;
-      const next = [...l];
-      next.splice(to, 0, ...next.splice(from, 1));
-      return next;
-    });
+  const place = (from, to) => {
+    if (from < 0 || to < 0 || to >= list.length) return;
+    const next = list.map((q) => q.id);
+    next.splice(to, 0, ...next.splice(from, 1));
+    setIds(next);
+  };
   const at = (id) => list.findIndex((q) => q.id === id);
   const submit = async () => {
     if (list.every((q, i) => q.id === bank[i]?.id)) return onClose();

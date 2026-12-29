@@ -89,6 +89,14 @@ export function bankOf(settings, docs) {
   const list = settings?.seeded ? docs || [] : DEFAULT_QUESTIONS;
   return [...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.id).localeCompare(String(b.id)));
 }
+// The bank in the order someone is putting it in (ids), while it can still
+// change under them: a question removed meanwhile is gone, and one added goes
+// last, so the new order always names every question there is.
+export function followOrder(ids, bank) {
+  const at = new Map(ids.map((id, i) => [id, i]));
+  const place = (q) => at.get(q.id) ?? ids.length;
+  return [...bank].sort((a, b) => place(a) - place(b));
+}
 // The interview's length, with the defaults filled in.
 export function judgeSettings(settings) {
   const minutes = isInt(settings?.minutes) ? settings.minutes : JUDGE_DEFAULTS.minutes;

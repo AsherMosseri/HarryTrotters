@@ -271,6 +271,17 @@ eq(readiness({ ...day, interviewRuns: 0 }).ready, false, 'and not ready yet');
 eq(readiness({ ...day, interviewRuns: 2 }).ready, true, 'practiced: ready');
 eq(readiness({ ...day, interviewRuns: null }).interview, null, 'without 4.0 (null): nothing about it');
 
+// ---------- reordering while the bank changes ----------
+{
+  const bank = (...ids) => ids.map((id) => ({ id }));
+  const order = (ids, now) => F.followOrder(ids, bank(...now)).map((q) => q.id);
+  eq(order(['c', 'a', 'b'], ['a', 'b', 'c']), ['c', 'a', 'b'], 'the moves made so far');
+  eq(order(['c', 'a', 'b'], ['a', 'b', 'c', 'd']), ['c', 'a', 'b', 'd'], 'one added meanwhile goes last, the moves stay');
+  eq(order(['c', 'a', 'b'], ['b', 'c']), ['c', 'b'], 'one removed meanwhile is gone');
+  eq(order(['c', 'a'], ['d', 'c', 'e']), ['c', 'd', 'e'], 'both, in the bank’s order');
+  eq(order([], ['a', 'b']), ['a', 'b'], 'nothing moved yet');
+}
+
 // ---------- the outreach form ----------
 {
   const ev = { title: 'Library demo', date: '2026-12-05', kind: 'demo', hours: { 'Kim Vale': 2 } };
