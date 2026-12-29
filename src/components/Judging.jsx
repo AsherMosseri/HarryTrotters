@@ -673,7 +673,7 @@ export default function JudgingView({ actor, roster, api, runs = [], rename }) {
               </div>
               <div className="stat">
                 <span>
-                  Interview
+                  Interview{' '}
                   {isManager && (
                     <button className="text-btn jd-len-btn" onClick={() => setLength(true)}>
                       Change

@@ -3511,6 +3511,8 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
 }
 .bat-count { margin-left: auto; font-size: 14px; font-weight: 600; }
 .bat-form .mf-field { flex: none; }
+/* Three buttons on the smallest phones: Add another gets its own line. */
+@media (max-width: 370px) { .bat-form .dialog-actions { flex-wrap: wrap; } .bat-form .dialog-actions > .btn:first-child:not(.ghost) { flex: 1 0 100%; justify-content: center; } }
 /* ---------- Scout (D5): teams, scouting a match, the pick list ----------
    Built for a thumb in the stands: rating buttons and tags are 52px tall,
    the pick list drags by its grip (touch-action: none there only, so the
