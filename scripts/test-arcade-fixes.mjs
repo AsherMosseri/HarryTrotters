@@ -41,6 +41,13 @@ eq(A.needsPick(S('empire')), true, 'so does Parts Empire with teammates');
 eq(A.needsPick({ ...S('empire'), who: 'anyone' }), false, 'but not open to anyone');
 eq(A.needsPick(S('tetris')), false, 'nor Tetris alone');
 eq(A.needsPick(S('slots')), false, 'nor Slots');
+eq(A.sendsInvite(S('chess')), true, 'chess with a teammate: Send invite');
+eq(A.sendsInvite({ ...S('chess'), who: 'bot' }), false, 'chess with Trotbot: Start, there’s nobody to invite');
+eq(A.sendsInvite(S('challenge')), true, 'a challenge: Send invite');
+eq(A.sendsInvite(S('empire')), true, 'Parts Empire with teammates: Send invite');
+eq(A.sendsInvite({ ...S('empire'), who: 'anyone' }), false, 'open to anyone: Start, as before');
+for (const g of A.GAMES.filter((x) => x.who.includes('bot'))) eq(A.sendsInvite({ ...S(g.id), who: 'bot' }), false, `${g.id} with Trotbot: Start`);
+eq(A.sendsInvite(S('slots')), false, 'Slots: Start');
 
 // ---------- Dice and Coin flip with a teammate ----------
 const flip = { ...S('coinflip'), bet: '15', call: 'tails' };

@@ -445,6 +445,8 @@ export function needsPick(sheet) {
   if (sheet.who === 'people') return !(sheet.people || []).length;
   return (sheet.who === 'person' || (game.who.length === 1 && game.who[0] === 'person')) && !sheet.person;
 }
+// Does the button send someone an invite (or just start the game)?
+export const sendsInvite = (sheet) => ['person', 'people'].includes(sheet?.who);
 // Dice and Coin flip ask "Play with" before you start, like the other games:
 // with a teammate they're the challenge (the same flip or roll, winner takes
 // both), which only showed up after you'd played alone. The call and the bet

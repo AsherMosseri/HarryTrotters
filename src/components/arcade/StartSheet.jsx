@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar, CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
-import { GAME_BY_ID, argsFor, betKeys, botPayLine, funLaunch, needsPick, playWith, playWithWho, sheetRuns } from '../../../functions/shared/arcadeHome.js';
+import { GAME_BY_ID, argsFor, betKeys, botPayLine, funLaunch, needsPick, playWith, playWithWho, sendsInvite, sheetRuns } from '../../../functions/shared/arcadeHome.js';
 import { parseBet, ticketLines } from '../../../functions/shared/casino.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
 import { GameArt } from './art.jsx';
@@ -282,7 +282,7 @@ export default function StartSheet({ init, me, roster, balance, limit, coinsOn =
               )
             )}
             <button type="button" className="btn primary arc-btn-go" onClick={got ? onClose : start} disabled={busy || (!got && unpicked)}>
-              {got ? 'Done' : busy ? (tickets ? 'Buying…' : 'Starting…') : tickets ? 'Buy tickets' : s.who === 'person' || s.who === 'people' || game.who[0] === 'person' ? 'Send invite' : 'Start'}
+              {got ? 'Done' : busy ? (tickets ? 'Buying…' : 'Starting…') : tickets ? 'Buy tickets' : sendsInvite(s) ? 'Send invite' : 'Start'}
             </button>
           </div>
         </div>
