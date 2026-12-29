@@ -9,6 +9,30 @@ export function onXp(fn) {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+// While a run is being played the pop-ups wait: they show at the top of the
+// screen, which is where the score is. Each run holds them (holdXp) and lets
+// go when it's over; XpPop shows what waited then.
+let holds = 0;
+const holdListeners = new Set();
+const tellHolds = () => holdListeners.forEach((fn) => fn());
+export const xpHeld = () => holds > 0;
+export function onXpHold(fn) {
+  holdListeners.add(fn);
+  return () => holdListeners.delete(fn);
+}
+export function holdXp() {
+  let mine = true;
+  holds += 1;
+  if (holds === 1) tellHolds();
+  return () => {
+    if (!mine) return;
+    mine = false;
+    holds -= 1;
+    if (holds === 0) tellHolds();
+  };
+}
+
 // text: what to show; up: it's good news (XP paid or a level-up).
 export function showXp(text, up = true) {
   if (!text) return;

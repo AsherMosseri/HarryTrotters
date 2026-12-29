@@ -6,7 +6,7 @@ import { play, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSay } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Putt (3.6): mini golf with your pet, top down. Pull back anywhere on
@@ -210,6 +210,9 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
   const st = hud.status;
   const sunk = st === 'sunk';
   const out = st === 'out';
+  // Between the holes of an Infinite run it's still on.
+  useHoldXp(!out && !(sunk && !infinite));
+  const say = useSay();
   const showIntro = g.t < g.lock + 0.4 && st === 'aim' && !hud.strokes;
   const R = useMemo(() => puttRules(mode, hud.k), [mode, hud.k]);
   const tier = Math.min(DIFFS.length - 1, Math.floor(R.tier));
@@ -315,10 +318,10 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
                 <span className="pg-champ">All {PUTT_COUNT} holes done!</span>
               )}
               <button className="btn" onClick={fresh}>
-                Again
+                {say('Play again', 'Again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                Holes
+                {say('Back', 'Holes')}
               </button>
             </div>
           </div>
@@ -353,10 +356,10 @@ export default function PuttGame({ pet, photo, stage, chubby, mode = 'normal', l
             )}
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
-                Try again
+                {say('Play again', 'Try again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                {infinite ? 'Back' : 'Holes'}
+                {infinite ? 'Back' : say('Back', 'Holes')}
               </button>
             </div>
           </div>

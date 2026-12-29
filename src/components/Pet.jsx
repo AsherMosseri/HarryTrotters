@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { onXp } from '../petXp.js';
+import { onXp, onXpHold, xpHeld } from '../petXp.js';
 import { PetArt } from './PetArt.jsx';
 import { cleanGear, moodLine, mascotState, ringOf, speciesFor as adoptable, speciesOf, titleOf } from '../../functions/shared/pets.js';
 import { useV4 } from '../controls.js';
@@ -111,7 +111,9 @@ export function XpPop() {
   // One at a time: a level-up waits for the "+3 XP" before it (at most a few waiting).
   const [queue, setQueue] = useState([]);
   useEffect(() => onXp((p) => setQueue((q) => [...q, p].slice(-4))), []);
-  const pop = queue[0] || null;
+  // Not over a game being played: it covered the score. It shows when the run ends.
+  const held = useSyncExternalStore(onXpHold, xpHeld);
+  const pop = held ? null : queue[0] || null;
   useEffect(() => {
     if (!pop) return undefined;
     const t = setTimeout(() => setQueue((q) => q.slice(1)), 3300);

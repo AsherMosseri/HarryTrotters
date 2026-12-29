@@ -6,7 +6,7 @@ import { play, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Stack (3.6): a part hangs from the lab's gantry and slides back and
@@ -161,6 +161,7 @@ export default function StackGame({ pet, photo, stage, chubby, mode = 'normal', 
   const v = viewOf(size.w || 1, size.h || 1, cam.current);
   const px = Math.round(PET * v.s) || 40;
   const over = hud.status === 'over';
+  useHoldXp(!over);
   const isBest = over && hud.score > before.current;
   const tier = Math.min(DIFFS.length - 1, Math.floor(hud.score / STACK_INF_STEP));
   return (

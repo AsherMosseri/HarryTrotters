@@ -7,6 +7,7 @@ import ModePicker, { ModeChip } from './ModePicker.jsx';
 import { JamAudio, audioSupported } from '../../petgames/jamAudio.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
+import { useV4 } from '../../controls.js';
 import { Icon } from '../shell/icons.jsx';
 import { PlainName } from '../common.jsx';
 import JamSettings from './JamSettings.jsx';
@@ -55,6 +56,7 @@ export function newAudio(settings) {
 }
 
 export default function BeatMenu({ game, me, market, bests, docs, settings, setSettings, onPlay }) {
+  const v4 = useV4();
   const last = useMemo(() => readLast(game), [game]);
   const [songId, setSongId] = useState(SONGS.some((s) => s.id === last.song) ? last.song : SONGS[0].id);
   const [mode, setModeState] = useState(() => readMode(game, DIFFS));
@@ -116,7 +118,8 @@ export default function BeatMenu({ game, me, market, bests, docs, settings, setS
             <b className="mono">{mine[String(level)] ? `${mine[String(level)].toLocaleString()} · ${gradeOf(mine[String(level)], max)}` : <span className="pg-none">Not played yet</span>}</b>
           </span>
         </div>
-        <div className="pg-best-row">
+        {/* 4.0: Play stays in reach under the long song list. */}
+        <div className={`pg-best-row${v4 ? ' pg-play-bar' : ''}`}>
           <button className="btn pj-settings-btn" onClick={() => setPanel(true)}>
             <Icon name="sliders" size={18} /> Settings
           </button>

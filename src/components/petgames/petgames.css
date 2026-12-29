@@ -524,8 +524,11 @@
 .pc-mult { padding: 0 6px; border-radius: 999px; background: #f2b82e; color: #3a2400; text-shadow: none; font-size: 13px; }
 .pc-wave {
   position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
-  font-size: clamp(30px, 9vw, 54px); font-weight: 900; color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 16px rgba(0, 0, 0, 0.25);
+  padding: 4px 20px; border-radius: 18px; background: var(--pg-glass); color: var(--pg-glass-text); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  font-size: clamp(26px, 8vw, 48px); font-weight: 900;
 }
+/* The lab's wall is light: white words over it need a dark backing. */
+.pg-catch .pc-line, .pg-catch .pg-score .pg-score-now { padding: 2px 10px; border-radius: 999px; background: rgba(20, 24, 34, 0.62); text-shadow: none; }
 :root[data-anim~='move'] .pc-wave { animation: pj-pop 0.42s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .pc-hint { bottom: auto; top: 42%; }
 .pc-pads {
@@ -575,6 +578,12 @@
   position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); top: calc(max(10px, env(safe-area-inset-top)) + 74px); width: max-content; max-width: calc(100% - 32px);
   padding: 5px 12px; border-radius: 10px; background: var(--pg-glass); color: var(--pg-glass-text); font-size: 13px; font-weight: 650; pointer-events: none;
   transition: opacity 0.3s;
+}
+
+/* Settings and Play stay at the bottom of the screen while the songs scroll (4.0). */
+.pg-play-bar {
+  position: sticky; z-index: 3; bottom: calc(-1 * var(--pg-foot, 20px)); margin: 0 calc(-1 * var(--pg-foot, 20px)); padding: 10px var(--pg-foot, 20px);
+  background: var(--surface); border-top: 1px solid var(--border);
 }
 
 /* Play your own song (3.8), under the song list. */

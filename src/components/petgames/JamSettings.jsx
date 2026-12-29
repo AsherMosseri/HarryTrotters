@@ -4,6 +4,7 @@ import { drawPreview } from '../../petgames/jamDraw.js';
 import { COLOR_PRESETS, DEFAULTS, DEFAULT_KEYS, RANGES, SKINS, bindKey, cleanSettings, conflictsOf, keyLabel } from '../../petgames/jamSettings.js';
 import { CloseIcon } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
+import { useSay } from './kit.js';
 
 // Pet Jam's settings (3.4): the same panel from the song list and from the
 // pause menu. Everything saves on this device right away (setSettings).
@@ -92,17 +93,19 @@ export default function JamSettings({ settings, setSettings, onClose, inGame = f
     return () => window.removeEventListener('keydown', down, true);
   }, [setSettings]);
 
+  // Pet Jam, Beat Run, Beat Pads and Pit Drums all play by these.
+  const title = useSay()('Music game settings', 'Pet Jam settings');
   const pct = (v) => `${Math.round(v * 100)}%`;
   return (
     <div
       className={`pj-sheet${inGame ? ' in-game' : ''}`}
       role="dialog"
-      aria-label="Pet Jam settings"
+      aria-label={title}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <div className="panel-head">
-        <h2>{check ? 'Check my timing' : 'Pet Jam settings'}</h2>
+        <h2>{check ? 'Check my timing' : title}</h2>
         <span className="spacer" />
         <button className="icon-btn" onClick={() => (check ? setCheck(false) : onClose())} aria-label={check ? 'Back to settings' : 'Close settings'}>
           {check ? <Icon name="left" size={20} /> : <CloseIcon />}

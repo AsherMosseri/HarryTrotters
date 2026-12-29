@@ -231,7 +231,7 @@ export default function ArcadePage({
     if (ask.tab) setTab(ask.tab === 'lounge' && wide ? 'home' : ask.tab);
     if (ask.sheet) setSheet(typeof ask.sheet === 'string' ? sheetFor(ask.sheet, '', roster) : ask.sheet);
     if (ask.game || ask.tourney) setGameId(ask.game || ask.tourney);
-    if (ask.pet) setPetOpen({ game: ask.pet });
+    if (ask.pet) setPetOpen({ game: ask.pet, from: 'arcade' });
     if (ask.week) onCoins('week');
     if (ask.tourneys) setTimeout(() => homeRef.current?.querySelector('[data-tour="tournaments"]')?.scrollIntoView({ block: 'start' }), 50);
     // A coin command typed anywhere: its sheet shows the result (the toast
@@ -571,7 +571,7 @@ export default function ArcadePage({
                 // Each pet game's own picture; the games themselves keep their own look.
                 const Art = PET_ART[g];
                 return (
-                  <button type="button" key={g} className="arc-tile shelf-pets small arc-petgame" onClick={() => setPetOpen({ game: g })}>
+                  <button type="button" key={g} className="arc-tile shelf-pets small arc-petgame" onClick={() => setPetOpen({ game: g, from: 'arcade' })}>
                     <span className="arc-tile-art">{Art ? <Art size={56} /> : <GameArt id="pets" size={36} />}</span>
                     <b>{PET_NAMES[g] || g}</b>
                     <span className="arc-petgame-go" aria-hidden="true">

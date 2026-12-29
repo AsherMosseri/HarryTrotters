@@ -6,7 +6,7 @@ import { play, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, sceneColors, useFitCanvas, useFrames, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
+import { movingOn, sceneColors, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSaveOnLeave } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Catch (3.6): your pet runs along the pit floor with a parts bin and
@@ -192,6 +192,7 @@ export default function CatchGame({ pet, photo, stage, chubby, mode = 'normal', 
   const px = Math.round(PET * v.s) || 40;
   const st = hud.status;
   const done = st === 'over' || st === 'won';
+  useHoldXp(!done);
   const isBest = done && hud.score > 0 && hud.score > before.current;
   const R = Ca.rulesOf(game.current);
   const tier = Math.min(DIFFS.length - 1, Math.floor(R.tier));

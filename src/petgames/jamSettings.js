@@ -92,6 +92,19 @@ export function cleanSettings(raw) {
   return out;
 }
 
+// The Practice button after running out of steam is for that visit to the
+// song: `visit` is on until the song is left, and the settings kept on the
+// device stay as they were. (It used to save practice: true, which quietly
+// turned Pet Jam, Beat Run, Beat Pads and Pit Drums all to practice, and
+// practice runs don't count.) forVisit is what the game plays by;
+// afterVisitChange splits what Settings gave back into the part to keep and
+// whether the visit is still practice.
+export const forVisit = (saved, visit) => (visit ? { ...saved, practice: true } : saved);
+export function afterVisitChange(saved, visit, next) {
+  if (visit && next.practice) return { saved: { ...next, practice: saved.practice }, visit: true };
+  return { saved: next, visit: false };
+}
+
 export function readSettings(storage = globalThis.localStorage) {
   try {
     return cleanSettings(JSON.parse(storage?.getItem(SETTINGS_KEY) || 'null'));

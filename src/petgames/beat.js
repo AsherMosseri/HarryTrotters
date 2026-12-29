@@ -16,6 +16,15 @@ import { HEALTH, HOLD_GRACE, judgmentFor, playRules, windowsFor } from './jam.js
 
 export { WINDOWS, HOLD_GRACE, playRules, speedFor } from './jam.js';
 
+// The words Low and High at the bottom corners of the screen (.pb-sides in
+// petgames.css): how far up they start and how tall they are.
+export const SIDE_LABEL = { bottom: 56, height: 18 };
+// Where the pet stands in Pit Drums (the middle of its feet): beside the left
+// drum, and above the word Low, which it used to stand on.
+export function drumsPet(L) {
+  return { x: Math.max(L.cs * 0.55 + 8, L.x[0] - L.laneW / 2 - L.cs * 0.6), y: Math.min(L.floorY, L.h - SIDE_LABEL.bottom - SIDE_LABEL.height - 4) };
+}
+
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
 // A fresh run of a chart. rate: song speed (practice 0.5-1); noFail: health
