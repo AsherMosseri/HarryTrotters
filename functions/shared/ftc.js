@@ -246,7 +246,6 @@ function cleanPhoto(p, allowData) {
   return { id: str(p.id).slice(0, 40), path, url: p.url, thumbUrl: p.thumbUrl || p.url, width: dim(p.width), height: dim(p.height), by, at };
 }
 
-// An outreach event to save. hours: { name: hours } for each person who went.
 // A link as it's saved: "library.org" gets its https://, like the Wishlist's.
 // '' for none, null when it isn't a web address.
 const BAD_LINK = 'That link doesn’t look like a web address.';
@@ -274,6 +273,7 @@ export function outreachMissing(form, goers = []) {
   return '';
 }
 
+// An outreach event to save. hours: { name: hours } for each person who went.
 export function cleanOutreach(input, { allowData = false } = {}) {
   const title = oneLine(input?.title);
   if (!title) return { error: 'Give the event a name.' };

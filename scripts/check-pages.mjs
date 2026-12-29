@@ -204,6 +204,8 @@ const FORMS = [
   { name: 'Match log Edit run', tab: 'Match log', steps: ['tr[class], table tbody tr'] },
   { name: 'Match log Add a battery', tab: 'Match log', steps: [btn('Add a battery')] },
   { name: 'Outreach Log an event', tab: 'Outreach', steps: [btn('Log an event')] },
+  { name: 'Judging Add a question', tab: 'Judging', steps: ['[data-tour=judging-questions]', btn('Add a question'), '.jd-add-notes'] },
+  { name: 'Judging Interview length', tab: 'Judging', steps: ['[data-tour=judging-questions]', '.jd-bar .row-menu-btn', 'button:has-text("Interview length")'] },
   { name: 'Market New event', tab: 'Market', steps: ['[data-tour=shelf-pets]', 'button.text-btn:has-text("New event")'] },
   { name: 'Market New tournament', tab: 'Market', steps: ['[data-tour=shelf-games]', btn('New tournament')] },
   { name: 'Parts Add part', tab: 'Parts', steps: ['.content.parts button.primary, button:has-text("Add part")'] },

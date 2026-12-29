@@ -3,6 +3,8 @@
    PartForm4.jsx). */
 .dialog.d4 { width: min(480px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
 .panel-backdrop.center > .dialog.d4 { padding-bottom: 0; }
+/* A box you type in stops above the pinned button row (with a line of words over it), not under it. */
+.dialog.d4 { scroll-padding-bottom: 124px; }
 .d4-card { display: flex; flex-direction: column; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .d4-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .d4-field .field-label { margin: 0; }
