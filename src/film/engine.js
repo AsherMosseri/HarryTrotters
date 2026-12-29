@@ -22,6 +22,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // Skip goes to the last seconds, not out: nobody misses the news.
 const SKIP_TO = 27.95;
 
+// Film.jsx asks for the font as soon as the film is on its way, so most
+// devices have it by the start.
+const FONT = 'Barlow Condensed';
+export const askFont = () => Promise.resolve(document.fonts?.load(`800 100px '${FONT}'`)).catch(() => {});
+
 export function createFilm(root, { calm: isCalm = () => false, ctx = null, onStart, onMode, onSound, onFail, test = {} } = {}) {
   const $ = (name) => root.querySelector(`.fm-${name}`);
   const no3d = !!test.no3d;
@@ -33,6 +38,14 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   let calm = false;
   const setCalm = () => { calm = !!isCalm(); root.classList.toggle('fm-calm', calm); };
   setCalm();
+
+  // The font. It isn't waited for long; one that comes later would change the
+  // words' shapes in front of everyone, so until then they're in the device's
+  // own (fm-plain), and it goes in when nothing is written on the screen.
+  const fontIn = () => [...(document.fonts || [])].some((f) => f.family.replace(/['"]/g, '') === FONT && f.status === 'loaded' && parseInt(f.weight.split(' ').pop(), 10) >= 700);
+  let plain = false;
+  function setFont() { const p = !fontIn(); if (p === plain) return false; plain = p; root.classList.toggle('fm-plain', p); return true; }
+  const unwritten = (t) => t < T.count || (t >= T.hush && t < T.slam);
 
   let W = 0, H = 0, V = {};
   function layout() {
@@ -239,9 +252,11 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     // ----- the frame: cinema bars close as the lights go down and open on the hit
     const b = calm ? 0 : outC(seg(t, 0.1, 1.2)) * (1 - outE(seg(s, 0, 0.6)));
     st(el.bars[0], `translateY(${(-(1 - b) * 101).toFixed(2)}%)`); st(el.bars[1], `translateY(${((1 - b) * 101).toFixed(2)}%)`);
-    // the knock: small, and gone in under half a second
-    let shake = 0; if (!calm) { if (s >= 0) shake = Math.exp(-s * 7) * 11; const r2 = t - T.rest; if (r2 >= 0) shake += Math.exp(-r2 * 10) * 4; if (t >= T.count && t < T.lines) shake += Math.exp(-cu * 14) * 2; }
-    stage.style.transform = shake > 0.15 ? `translate(${(Math.sin(t * 71) * shake).toFixed(2)}px, ${(Math.cos(t * 93) * shake).toFixed(2)}px)` : 'none';
+    // the hit: one push down that settles, gone in under half a second. Never a
+    // rattle: bright edges going back and forth flash (over 3 a second is a risk
+    // to some people; this is measured at 60 frames a second, not 30).
+    const push = !calm && s > 0 ? (s / 0.06) * Math.exp(1 - s / 0.06) * 16 : 0, tick = !calm && t >= T.count && t < T.lines ? Math.exp(-cu * 14) * 2 : 0;
+    stage.style.transform = push > 0.15 || tick > 0.15 ? `translate(${(Math.sin(t * 71) * tick).toFixed(2)}px, ${(Math.cos(t * 93) * tick + push).toFixed(2)}px)` : 'none';
     el.veil.style.opacity = hush ? 0 : veil;
   }
   function beams(t, a, warm) {                                       // arena lights
@@ -277,6 +292,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   let ac = null, muteG = null, run = null, muted = false, blocked = false, base = 0, clock = 0, raf = 0, veil = 0, veilAt = -9, frozen = false, away = 0, started = false;
   const timers = new Set();
   let waking = null; // the first play's sound, already on its way
+  let waits = true, early = false; // the clock hasn't started; Skip was tapped by then
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); };
   const to = (m) => { if (mode === m) return; mode = m; onMode?.(m); };
   const tell = () => onSound?.({ muted, blocked });
@@ -298,7 +314,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   // Sound that stopped by itself (a call) needs a tap again; sound that came
   // back by itself joins where the picture is.
   function heard() {
-    if (gone || frozen || away || mode === 'ready') return;
+    if (gone || frozen || away || waits) return;
     const off = ac.state !== 'running';
     if (off === blocked) return;
     blocked = off;
@@ -313,11 +329,13 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     feed();
   }
   async function play(from = 0) {
-    frozen = false; audioOn(); cancelAnimationFrame(raf); saidIx = -1; time = from; to('play'); draw();
+    frozen = false; audioOn(); cancelAnimationFrame(raf); saidIx = -1; time = from; if (setFont()) layout(); waits = true; to('play'); draw();
     // Start the picture with the sound.
     const ok = await (waking || wake());
     waking = null;
     if (gone || mode !== 'play') return;
+    waits = false;
+    if (early) { early = false; from = SKIP_TO; veilAt = now(); }
     blocked = !ok && !!ac; base = from; clock = now();
     if (document.hidden) away = now();
     if (ok) startScore(from);
@@ -331,6 +349,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
         time = at();
         veil = 1 - smooth(clamp((now() - veilAt) / 0.7));
         if (mode === 'play' && time >= T.end) to('final');
+        if (plain && unwritten(time) && setFont()) layout();
         say(); draw();
         if (!started) { started = true; onStart?.(); }
         loop();
@@ -339,8 +358,10 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   }
   function say() { const i = time >= T.soon ? 5 : time >= T.slam ? 4 : time >= T.lines ? Math.min(3, Math.floor((time - T.lines) / T.each)) : -1; if (i !== saidIx) { saidIx = i; $('say').textContent = i < 0 ? '' : i < 4 ? LINES[i] : i === 4 ? `${el.h1.textContent}` : el.soon.textContent; } }
   function skip() {
+    if (waits) { early = true; return; } // it starts there
     if (mode !== 'play') return;
     time = base = SKIP_TO; clock = now(); veilAt = now(); veil = 1; frozen = false;
+    if (setFont()) layout();
     if (!blocked) startScore(base);
     draw(); loop();
   }
@@ -357,40 +378,43 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
 
   /* ---------- the page around it ---------- */
   // Leaving the app pauses the picture and the sound together.
-  function seen() {
+  function seen(e) {
     if (gone || frozen) return;
-    if (document.hidden) { if (!away) away = now(); ac?.suspend().catch(() => {}); return; }
+    if (document.hidden || e?.type === 'pagehide') { if (!away) away = now(); ac?.suspend().catch(() => {}); return; }
     if (away) { clock += now() - away; veilAt += now() - away; away = 0; }
-    if (mode === 'ready') return;
+    if (waits) return;
     if (ac && !blocked) wake().then((ok) => { if (!ok && !gone && !away) heard(); });
     loop();
   }
   const mq = matchMedia('(prefers-reduced-motion: reduce)');
   const moved = () => later(() => { setCalm(); if (mode !== 'ready') draw(); }, 0); // after the app's own setting has heard it (motion.js)
   document.addEventListener('visibilitychange', seen);
+  window.addEventListener('pagehide', seen);
+  window.addEventListener('pageshow', seen);
   mq.addEventListener?.('change', moved);
-  const ro = new ResizeObserver(() => layout());
+  const ro = new ResizeObserver(() => { setFont(); layout(); });
   // A moment later: React runs effects twice in dev, and the first one is
   // already gone by then. Getting the robot ready takes the longest, so it
   // happens before the clock starts, not in the middle.
   later(async () => {
     try {
-      const font = Promise.race([document.fonts?.load(`800 100px ${getComputedStyle(el.h1).fontFamily}`).catch(() => {}), wait(600)]);
+      const font = Promise.race([askFont(), wait(1000)]);
       if (test.t == null) { audioOn(); waking = wake(); }
       ro.observe(root); layout(); robotOn();
       await font;
       if (gone) return;
-      layout();
+      setFont(); layout();
       if (test.t != null) return seek(test.t);
       await play(test.from || 0);
     } catch (e) { if (!gone) onFail?.(e); }
   }, 30);
 
-  function seek(t) { cancelAnimationFrame(raf); stopScore(); frozen = true; to(t >= T.end ? 'final' : 'play'); time = t; veil = 0; say(); draw(); if (!started) { started = true; onStart?.(); } }
+  function seek(t) { cancelAnimationFrame(raf); stopScore(); frozen = true; waits = false; to(t >= T.end ? 'final' : 'play'); time = t; veil = 0; if (setFont()) layout(); say(); draw(); if (!started) { started = true; onStart?.(); } }
   return {
     skip, sound, seek,
+    sleep: () => seen({ type: 'pagehide' }), // the app is being put away (soundSession.js)
     replay: () => play(0),
-    get state() { return { mode, time, muted, blocked, calm, audio: ac && ac.state, gain: muteG && muteG.gain.value, bot: !!bot, rScale }; },
+    get state() { return { mode, time, muted, blocked, calm, audio: ac && ac.state, gain: muteG && muteG.gain.value, bot: !!bot, rScale, plain }; },
     dispose() {
       if (gone) return;
       gone = true;
@@ -399,6 +423,8 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
       timers.clear();
       ro.disconnect();
       document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('pagehide', seen);
+      window.removeEventListener('pageshow', seen);
       mq.removeEventListener?.('change', moved);
       if (ac) {
         ac.onstatechange = null;

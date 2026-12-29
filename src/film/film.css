@@ -5,11 +5,14 @@
    font the device has. */
 .fm {
   --fm-ink: #03060d; --fm-gold: #ffd166; --fm-t: env(safe-area-inset-top, 0px); --fm-b: env(safe-area-inset-bottom, 0px); --fm-l: env(safe-area-inset-left, 0px); --fm-r: env(safe-area-inset-right, 0px);
-  --fm-display: 'Barlow Condensed', 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fm-own: 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fm-display: 'Barlow Condensed', var(--fm-own);
   --fm-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
   position: fixed; inset: 0; z-index: 2147483647; overflow: hidden; color: #fff; background: var(--fm-ink); font: 16px/1.4 var(--fm-body); letter-spacing: normal; text-align: left; outline: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none;
 }
+/* The font hasn't come: the device's own, until engine.js says so. */
+.fm-plain { --fm-display: var(--fm-own); }
 /* An iPad keeps its strip at the top (statusBand.js): the film goes under it. */
 .fm-pad { z-index: 2147483600; }
 .fm, .fm * { box-sizing: border-box; }
@@ -30,8 +33,10 @@
 .fm-lockup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; visibility: hidden; will-change: transform; }
 .fm .fm-mark { display: block; width: var(--fm-horse); max-width: none; height: auto; aspect-ratio: 1280 / 685; margin-bottom: calc(var(--fm-horse) * -0.035); filter: drop-shadow(0 10px 26px rgb(0 0 0 / 55%)); will-change: transform; }
 .fm .fm-h1 { margin: 0; padding: 0; color: #fff; font: 800 32px/1.4 var(--fm-display); letter-spacing: normal; }
-.fm-name { display: block; white-space: nowrap; font-size: var(--fm-name); line-height: 0.92; letter-spacing: -0.02em; padding: 0.04em 0.04em 0.09em; will-change: transform;
-  background: linear-gradient(100deg, transparent 42%, #fff 50%, transparent 58%) var(--fm-sheen, 150%) 0 / 260% 100% no-repeat, linear-gradient(180deg, #fff 18%, #cfd9e8 56%, #8ea3c2 100%);
+/* The letters are cut out of the box's background, so it reaches down past the
+   tail of the "y" (--fm-tail), in the color the gradient ends in. */
+.fm-name { --fm-tail: 0.16em; display: block; white-space: nowrap; font-size: var(--fm-name); line-height: 0.92; letter-spacing: -0.02em; padding: 0.04em 0.04em calc(0.09em + var(--fm-tail)); margin-bottom: calc(var(--fm-tail) * -1); transform-origin: 50% calc(50% - var(--fm-tail) / 2); will-change: transform;
+  background: linear-gradient(100deg, transparent 42%, #fff 50%, transparent 58%) var(--fm-sheen, 150%) 0 / 260% calc(100% - var(--fm-tail)) no-repeat, linear-gradient(180deg, #fff 18%, #cfd9e8 56%, #8ea3c2 100%) 0 0 / 100% calc(100% - var(--fm-tail)) no-repeat, #8ea3c2;
   -webkit-background-clip: text; background-clip: text; color: transparent; }
 .fm-stack .fm-name i { display: block; } .fm-name i { font-style: normal; }
 .fm-rest { display: block; font-size: var(--fm-rest); font-weight: 700; line-height: 1.15; letter-spacing: 0; margin-top: 0.3em; color: #fff; text-shadow: 0 2px 18px rgb(3 6 13 / 85%); white-space: nowrap; }

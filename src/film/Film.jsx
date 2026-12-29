@@ -5,12 +5,12 @@
 // Loaded only when it's about to play (useFilm.jsx).
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { coverApp, useUpdateWaiting } from '../cover.js';
+import { coverApp, guardInput, useUpdateWaiting } from '../cover.js';
 import { animOn } from '../motion.js';
 import { soundSession } from '../petgames/soundSession.js';
 import { useWakeLock } from '../wakeLock.js';
 import { backStep } from './backStep.js';
-import { createFilm } from './engine.js';
+import { askFont, createFilm } from './engine.js';
 // The team's mark (a stand-in for now): swap this one file. 1280 x 685.
 import markUrl from './mark.webp';
 import { LINES } from './times.js';
@@ -28,6 +28,7 @@ function testing() {
 
 // Everything it shows is here before it starts, or it doesn't start.
 export async function ready() {
+  askFont(); // on its way, but not waited for here
   const img = new Image();
   img.src = markUrl;
   await img.decode();
@@ -42,6 +43,8 @@ const SCROLLS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'P
 // An update that came in the middle (UpdateGate.jsx) waits for it to end, not
 // for someone who left the last picture up.
 const LEFT_UP = 10000;
+// Skip turns into the ×: the second tap of a double tap isn't meant for it.
+const DOUBLE_TAP = 350;
 
 const Speaker = ({ off }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -78,6 +81,8 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
   const [mode, setMode] = useState('ready');
   const [skipped, setSkipped] = useState(false);
   const [sound, setSound] = useState({ muted: false, blocked: false });
+  const quiet = useRef(null);
+  const skippedAt = useRef(0); // the tap's own time: a slow phone hears it late
   const now = useRef({});
   now.current = { onStart, onClose, onFail };
   const update = useUpdateWaiting();
@@ -87,14 +92,19 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
   // The app under it: covered, and quiet.
   useEffect(() => {
     const uncover = coverApp();
-    const unquiet = soundSession.cover();
+    // It started by itself: a phone on silent stays quiet. The owner's own
+    // press asked for sound (ctx), and so does a tap on the speaker.
+    const unquiet = soundSession.cover({ sleep: () => film.current?.sleep() });
+    quiet.current = unquiet;
+    if (ctx) unquiet.asked();
     // Someone's voice message or a video in a chat.
     for (const m of document.querySelectorAll('audio, video')) if (!m.paused && !m.muted) m.pause();
     return () => {
+      quiet.current = null;
       unquiet();
       uncover();
     };
-  }, []);
+  }, [ctx]);
 
   useEffect(() => {
     const test = testing();
@@ -108,6 +118,7 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
       onFail: (e) => now.current.onFail?.(e),
     });
     film.current = f;
+    if (skippedAt.current) f.skip(); // tapped before there was anything to skip
     if (TEST) window.__film = f;
     return () => {
       film.current = null;
@@ -122,7 +133,27 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
     return () => step.close();
   }, []);
 
-  // Keys and the cursor stay here while it's up.
+  // Its buttons (guardInput: the page under it hears no taps, and React would
+  // only hear them there).
+  const acts = {
+    sound() {
+      if (sound.blocked || sound.muted) quiet.current?.asked();
+      film.current?.sound();
+    },
+    skip(e) {
+      skippedAt.current = e.timeStamp;
+      setSkipped(true);
+      film.current?.skip();
+    },
+    close: (e) => (!skippedAt.current || e.timeStamp - skippedAt.current > DOUBLE_TAP) && onClose(),
+    replay() {
+      setSkipped(false);
+      film.current?.replay();
+    },
+  };
+  now.current.acts = acts;
+
+  // Keys, taps and the cursor stay here while it's up.
   useLayoutEffect(() => {
     const el = root.current;
     let spot = whereTyping();
@@ -133,13 +164,12 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
       spot = whereTyping() || spot;
       el.focus({ preventScroll: true });
     };
-    const keys = (e) => {
-      e.stopImmediatePropagation();
+    const onKey = (e) => {
       if (e.type !== 'keydown' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         now.current.onClose();
-      } else if (e.key === 'm' || e.key === 'M') film.current?.sound();
+      } else if (e.key === 'm' || e.key === 'M') now.current.acts.sound();
       else if (e.key === 'Tab') {
         e.preventDefault();
         const all = [...el.querySelectorAll('button')];
@@ -148,12 +178,12 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
         all[n]?.focus({ preventScroll: true });
       } else if (SCROLLS.includes(e.key) && !(e.key === ' ' && e.target.closest?.('button'))) e.preventDefault();
     };
-    const types = ['keydown', 'keyup', 'keypress'];
+    const onTap = (e) => el.contains(e.target) && now.current.acts[e.target.closest('button')?.dataset.act]?.(e);
+    const free = guardInput({ el, onKey, onTap });
     document.addEventListener('focusin', focus, true);
-    for (const t of types) window.addEventListener(t, keys, true);
     return () => {
       document.removeEventListener('focusin', focus, true);
-      for (const t of types) window.removeEventListener(t, keys, true);
+      free();
       backTo(spot);
     };
   }, []);
@@ -171,7 +201,6 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
 
   const tap = sound.blocked && mode !== 'ready';
   return createPortal(
-    // React passes events on to whoever drew it, not to what's under it on the page.
     <div
       ref={root}
       className={`fm${isPad() ? ' fm-pad' : ''}`}
@@ -180,7 +209,6 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
       aria-label="A message from Harry Trotters"
       tabIndex={-1}
       data-top-color="#000"
-      onClick={(e) => e.stopPropagation()}
     >
       <div className="fm-safe" />
       <div className="fm-stage">
@@ -220,39 +248,24 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
         className={`fm-mute ${tap ? 'fm-pill fm-tap' : 'fm-ib'}`}
         aria-pressed={tap ? undefined : sound.muted}
         aria-label={tap ? undefined : sound.muted ? 'Turn sound on' : 'Mute'}
-        onClick={() => film.current?.sound()}
+        data-act="sound"
       >
         <Speaker off={tap || sound.muted} />
         {tap && 'Tap for sound'}
       </button>
       {ends || skipped ? (
-        <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" onClick={onClose}>
+        <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" data-act="close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
       ) : (
-        <button
-          type="button"
-          className="fm-skip"
-          onClick={() => {
-            if (mode === 'ready') return onClose();
-            setSkipped(true);
-            film.current?.skip();
-          }}
-        >
+        <button type="button" className="fm-skip" data-act="skip">
           Skip
         </button>
       )}
       {ends && (
-        <button
-          type="button"
-          className="fm-pill fm-replay fm-late"
-          onClick={() => {
-            setSkipped(false);
-            film.current?.replay();
-          }}
-        >
+        <button type="button" className="fm-pill fm-replay fm-late" data-act="replay">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 5v5h5" />
             <path d="M4.6 10A8 8 0 1 1 4 14" />
