@@ -5,7 +5,7 @@
 //   npx firebase-tools@15.39.0 emulators:exec --only firestore,auth --project demo-…
 // Nothing outside this computer is ever reached.
 import { createRequire } from 'node:module';
-import { createServer } from 'vite';
+import { build, createServer, preview } from 'vite';
 
 const PROJECT = process.env.GCLOUD_PROJECT;
 if (!PROJECT?.startsWith('demo-') || !process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST)
@@ -62,11 +62,19 @@ const SIZES = {
 
 // open(name, { manager, vp }): that person, signed in on their own device,
 // past the first-open cards. close() stops the browser and the app.
-export async function realApp() {
-  const server = await createServer({ plugins: [toEmulators], server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error', cacheDir: 'node_modules/.vite-real-app' });
-  await server.listen();
+// built: a production build in that folder, for judging how fast something is
+// (dev loads every module on its own and runs React's effects twice).
+export async function realApp({ built = '', args = [] } = {}) {
+  let server;
+  if (built) {
+    await build({ plugins: [toEmulators], logLevel: 'error', build: { outDir: built, emptyOutDir: true } });
+    server = await preview({ build: { outDir: built }, preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
+  } else {
+    server = await createServer({ plugins: [toEmulators], server: { port: 0, host: '127.0.0.1', hmr: false }, logLevel: 'error', cacheDir: 'node_modules/.vite-real-app' });
+    await server.listen();
+  }
   const base = `http://localhost:${server.httpServer.address().port}`;
-  const browser = await playwright().chromium.launch();
+  const browser = await playwright().chromium.launch({ args });
   const url = (view) => `${base}/${view ? `?open=view:${view}` : ''}`;
   async function open(name, { manager = false, vp = 'desk' } = {}) {
     const ctx = await browser.newContext({ ...SIZES[vp], serviceWorkers: 'block' });
