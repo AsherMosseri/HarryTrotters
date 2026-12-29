@@ -20,7 +20,7 @@
 //   gameLimitLeft(...)      today's game limit left (AWARD_CAPS.game)
 
 import { BOARDS, BOARD_GAMES, BOARD_ICON, BOARD_LABEL, LEVELS as BOARD_LEVELS } from './boards.js';
-import { BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
+import { BATTLESHIP_PRIZE, BOT, ICON as GAME_ICON, LABEL as GAME_LABEL, MULTI, battleshipMode, boardWords, chessWords, empireWords, isLive, parseChallenge } from './arcade.js';
 import { CASINO, ECONOMY, parseBet, limitWin } from './casino.js';
 import * as challenge from './challenge.js';
 import * as battles from './battles.js';
@@ -460,8 +460,10 @@ export function playWith(sheet, who) {
   return { ...sheetFor(sheet.from), ...(sheet.from === 'coinflip' && { call: sheet.call }), bet: sheet.bet, person: sheet.person };
 }
 // What a game against Trotbot pays, in words. Tetris and Minesweeper do pay
-// for beating it (funGames.js coinsFor); the rest are for fun.
+// for beating it (funGames.js coinsFor), and Battleship for sinking its fleet
+// (arcade.js BATTLESHIP_PRIZE). The rest are for fun.
 export function botPayLine(sheet) {
+  if (sheet.game === 'battleship') return `No bet against Trotbot. Sinking its whole fleet pays ${BATTLESHIP_PRIZE.bot} coins.`;
   const fun = sheet.game === 'tetris' || sheet.game === 'minesweep';
   if (!fun) return 'Games with Trotbot are just for fun: no bet.';
   const bonus = (BOT_LEVEL[sheet.level] || BOT_LEVEL.medium).coins;
