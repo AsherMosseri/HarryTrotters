@@ -5,6 +5,7 @@ import CountUp from '../CountUp.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled } from '../../coinFormat.js';
 import { celebrate } from '../../motion.js';
+import { useCantWait } from '../../cover.js';
 import { useEscape } from '../../util.js';
 import * as fun from '../../../functions/shared/funGames.js';
 import * as M from '../../../functions/shared/minesweeper.js';
@@ -446,6 +447,7 @@ function Play({ game, session, pick, api, actor, onEnd }) {
     onEnd(r);
   };
   const competitive = fun.COMPETITIVE.includes(session.mode);
+  useCantWait(competitive);
   if (game === 'tetris')
     return (
       <TetrisPlay

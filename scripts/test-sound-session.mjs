@@ -80,5 +80,55 @@ const setup = (type = 'auto') => {
   leave();
   eq(S.size, 0, 'no such setting on this device: fine');
 }
+{
+  // Something with its own sound covers the whole app (src/film).
+  const { nav, doc, S } = setup();
+  const a = sound();
+  const leave = S.add(a);
+  const uncover = S.cover();
+  eq(nav.type, 'ambient', 'covered: not a music player');
+  eq(a.asleep, 1, 'covered: the game goes quiet');
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  eq(nav.type, 'auto', 'covered, then locked: nothing for the lock screen');
+  eq(a.asleep, 1, 'already quiet');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  eq(nav.type, 'ambient', 'back: still covered');
+  eq(a.awake, 0, 'back: the game stays quiet');
+  uncover();
+  uncover();
+  eq(nav.type, 'playback', 'uncovered: the game’s own again');
+  eq(a.awake, 1, 'uncovered: the game wakes, once');
+  leave();
+  eq(nav.type, 'auto', 'closed: back to normal');
+}
+{
+  const { nav, doc, S } = setup();
+  const uncover = S.cover();
+  eq(nav.type, 'ambient', 'covered with no game open');
+  uncover();
+  eq(nav.type, 'auto', 'uncovered: back to normal');
+  const a = sound();
+  const leave = S.add(a);
+  const un2 = S.cover();
+  leave();
+  eq(nav.type, 'ambient', 'the game closes while covered: still covered');
+  un2();
+  eq(nav.type, 'auto', '…then back to normal');
+  const b = sound();
+  const leave2 = S.add(b);
+  const un3 = S.cover();
+  doc.hidden = true;
+  doc.fire('visibilitychange');
+  un3();
+  eq(nav.type, 'auto', 'uncovered while locked: nothing starts on the lock screen');
+  eq(b.awake, 0, '…and the game stays quiet');
+  doc.hidden = false;
+  doc.fire('visibilitychange');
+  eq(b.awake, 1, '…until the app is back');
+  leave2();
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

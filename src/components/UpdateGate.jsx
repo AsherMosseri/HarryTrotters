@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { appCovered, setUpdateWaiting, useAppCovered } from '../cover.js';
 import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
@@ -66,7 +67,11 @@ export async function checkForUpdate() {
 // Checks version.json every minute (and whenever the app comes back to the
 // foreground). If a newer version is live, blocks the page until it's reloaded.
 export default function UpdateGate({ children }) {
-  const [newVersion, setNewVersion] = useState(null);
+  const [found, setNewVersion] = useState(null);
+  // Something is over the whole app (cover.js): it goes first, for seconds.
+  const covered = useAppCovered();
+  const newVersion = covered ? null : found;
+  useEffect(() => setUpdateWaiting(!!found), [found]);
   const [info, setInfo] = useState(null); // { release, changelog } of the new version
   const [plain, setPlain] = useState(false); // a plain update: just an Update button
   const [showLog, setShowLog] = useState(false);
@@ -100,7 +105,7 @@ export default function UpdateGate({ children }) {
     const loadQuietly = async () => {
       if (leaving) return;
       if (navigator.serviceWorker?.controller && Date.now() - quietAt < SAVE_WAIT && !(await isSaved(quiet))) return checkWorkerNow();
-      if (stopped || leaving || document.visibilityState !== 'hidden') return;
+      if (stopped || leaving || document.visibilityState !== 'hidden' || appCovered()) return;
       leaving = true;
       loadNewVersion(quiet);
     };

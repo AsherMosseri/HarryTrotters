@@ -10,10 +10,16 @@
 // screen.)
 //
 // add(sound): sound has sleep() and wake(). Returns the remove function.
+// cover(): something with sound of its own is over the whole app (the launch
+// film, src/film). What's open goes quiet, and the app isn't a music player
+// meanwhile. Returns the function that gives it back: still not on a locked
+// screen, only once the app is on screen.
 export function createSoundSession({ session = () => null, doc = null, win = null } = {}) {
   const open = new Set();
   let before = null; // the setting from before the first one opened
   let away = false;
+  let covers = 0;
+  let under = null; // while covered: the setting for when nothing is open
   const set = (type) => {
     try {
       const s = session();
@@ -32,14 +38,14 @@ export function createSoundSession({ session = () => null, doc = null, win = nul
   const hide = () => {
     if (away) return;
     away = true;
-    for (const s of open) s.sleep();
+    if (!covers) for (const s of open) s.sleep();
     set(before || 'auto');
   };
   const show = () => {
     if (!away) return;
     away = false;
-    set('playback');
-    for (const s of open) s.wake();
+    set(covers ? 'ambient' : 'playback');
+    if (!covers) for (const s of open) s.wake();
   };
   const seen = () => (doc?.hidden ? hide() : show());
   return {
@@ -47,19 +53,37 @@ export function createSoundSession({ session = () => null, doc = null, win = nul
       if (!open.size) {
         before = type();
         away = false;
-        set('playback');
+        set(covers ? 'ambient' : 'playback');
         doc?.addEventListener('visibilitychange', seen);
         win?.addEventListener('pagehide', hide);
         win?.addEventListener('pageshow', seen);
       }
       open.add(sound);
+      if (covers) sound.sleep();
       if (doc?.hidden) hide();
       return () => {
         if (!open.delete(sound) || open.size) return;
         doc?.removeEventListener('visibilitychange', seen);
         win?.removeEventListener('pagehide', hide);
         win?.removeEventListener('pageshow', seen);
-        set(before || 'auto');
+        if (covers) under = before;
+        else set(before || 'auto');
+      };
+    },
+    cover() {
+      if (!covers++) {
+        under = open.size ? before : type();
+        if (!away) for (const s of open) s.sleep();
+        set('ambient');
+      }
+      let on = true;
+      return () => {
+        if (!on) return;
+        on = false;
+        if (--covers) return;
+        if (!open.size || away) return set((open.size ? before : under) || 'auto');
+        set('playback');
+        for (const s of open) s.wake();
       };
     },
     get size() {

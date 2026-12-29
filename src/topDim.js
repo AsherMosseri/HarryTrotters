@@ -55,6 +55,8 @@ export function useTopDim(on) {
     };
     const look = () => {
       const base = readColor(band.style.backgroundColor)?.slice(0, 3);
+      // Something over the whole app that says what color its top is (src/film).
+      const full = document.querySelector('[data-top-color]')?.dataset.topColor;
       const backs = [...document.querySelectorAll('.panel-backdrop')];
       const layers = backs.map((el) => {
         const css = getComputedStyle(el);
@@ -62,8 +64,8 @@ export function useTopDim(on) {
       });
       const { color, dims } = base && upright.matches ? dimmedTop(base, layers) : { color: null, dims: [] };
       backs.forEach((el, i) => el.toggleAttribute('data-dims', dims.includes(i)));
-      if (!color) return void (root.hasAttribute('data-top-dim') && clear());
-      const css = `rgb(${color.join(', ')})`;
+      const css = full && upright.matches ? full : color && `rgb(${color.join(', ')})`;
+      if (!css) return void (root.hasAttribute('data-top-dim') && clear());
       if (css === root.style.getPropertyValue('--top-dim')) return;
       root.style.setProperty('--top-dim', css);
       root.setAttribute('data-top-dim', '');

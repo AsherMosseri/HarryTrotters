@@ -5,6 +5,7 @@ import { Icon } from '../shell/icons.jsx';
 import { animOn } from '../../motion.js';
 import { confirmDialog } from '../Dialogs.jsx';
 import { holdButton } from '../../gameHold.js';
+import { useAppCovered } from '../../cover.js';
 
 // Tetris on this device: the same rules the server replays
 // (functions/shared/tetris.js). Every input that does something is saved as
@@ -351,6 +352,12 @@ export default function TetrisPlay({ opts, bot, other, canPause, onLock, onEnd }
       document.removeEventListener('visibilitychange', hide);
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Something's over the whole app: pause (cover.js).
+  const covered = useAppCovered();
+  useEffect(() => {
+    if (covered) setPause(true);
+  }, [covered]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Gestures on the board.
   const gesture = useRef(null);

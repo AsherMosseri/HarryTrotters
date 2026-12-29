@@ -10,7 +10,8 @@ import { Icon } from './shell/icons.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { isTouch, useEscape, useLocalStorage } from '../util.js';
 import { shortDate, todayISO } from '../milestones.js';
-import { playCue, soundContext, useWakeLock } from './MatchTimer.jsx';
+import { playCue, soundContext } from './MatchTimer.jsx';
+import { useWakeLock } from '../wakeLock.js';
 import {
   ANSWER_MAX,
   followOrder,

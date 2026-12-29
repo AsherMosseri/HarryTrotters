@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Overlay, CloseIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useEscape, useLocalStorage } from '../util.js';
+import { useWakeLock } from '../wakeLock.js';
 import { AUTO_S, ENDGAME_S, MATCH_S, STOPPED, TRANSITION_S, TELEOP_S, clockText, cuesBetween, elapsed, pause, phaseAt, start } from '../matchTimer.js';
 import './ftc.css';
 
@@ -10,32 +11,6 @@ import './ftc.css';
 // here with the Web Audio API) and the screen kept awake while it runs.
 // Opened from the Match log and the pit screen; when time's up, "Log this
 // run" opens the Match log's Log a run form (Workspace.jsx).
-
-// Keeps the screen on while `on` (the Wake Lock API, where the browser has
-// it; the lock drops when the app is hidden, so it's asked for again on return).
-export function useWakeLock(on) {
-  useEffect(() => {
-    if (!on || typeof navigator === 'undefined' || !navigator.wakeLock?.request) return;
-    let lock = null;
-    let alive = true;
-    const ask = () =>
-      navigator.wakeLock.request('screen').then(
-        (l) => {
-          if (alive) lock = l;
-          else l.release().catch(() => {});
-        },
-        () => {},
-      );
-    ask();
-    const back = () => document.visibilityState === 'visible' && alive && ask();
-    document.addEventListener('visibilitychange', back);
-    return () => {
-      alive = false;
-      document.removeEventListener('visibilitychange', back);
-      lock?.release().catch(() => {});
-    };
-  }, [on]);
-}
 
 // One AudioContext, made on the first tap (iPhones only allow sound after one).
 let audio = null;

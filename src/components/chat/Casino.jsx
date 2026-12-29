@@ -18,6 +18,7 @@ import {
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { useControls, useV4 } from '../../controls.js';
 import { serverNow } from '../../serverTime.js';
+import { useCantWait } from '../../cover.js';
 import { celebrate } from '../../motion.js';
 import { Icon } from '../shell/icons.jsx';
 import { Die } from './Die.jsx';
@@ -507,6 +508,7 @@ function Crash({ c, mine, mv }) {
   const justEnded = !playing && ended(c.status);
   const box = useRef(null);
   useCelebrate(box, c, mine && justEnded, 250);
+  useCantWait(playing && !!mine);
   // Cash out tapped: the screen holds the multiplier you saw until the
   // server's answer (its clock decides the exact one).
   const live = useRef(1);
