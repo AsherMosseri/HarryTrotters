@@ -39,6 +39,17 @@ export const DEFAULT_CATEGORIES = [
   { id: 'gear', name: 'Team gear', color: '#db2777', icon: '👕' },
   { id: OTHER, name: 'Other', color: '#78716c', icon: '✨' },
 ];
+// The app's own icon for each (shell/icons.jsx), shown by 4.0 instead of the
+// emoji above. The emoji is still what's saved: nothing stored changes, and
+// 3.12 shows it as before.
+const OWN_ICONS = { drivetrain: 'wheel', intake: 'repeat', arm: 'arm', electronics: 'bolt', sensors: 'camera', tools: 'wrench', spares: 'parts', software: 'code', gear: 'shirt', [OTHER]: 'more' };
+// The icon to show for a category, or '' when its emoji is one somebody
+// picked (theirs, so it stays). No emoji picked: a plain tag.
+export function ownIcon(cat) {
+  const ours = DEFAULT_CATEGORIES.find((c) => c.id === cat.id);
+  if (ours && (!cat.icon || cat.icon === ours.icon)) return OWN_ICONS[cat.id];
+  return cat.icon ? '' : 'tag';
+}
 // What the category editor offers.
 export const CATEGORY_COLORS = ['#2563eb', '#0284c7', '#0d9488', '#16a34a', '#65a30d', '#ca8a04', '#ea580c', '#dc2626', '#db2777', '#9333ea', '#64748b', '#78716c'];
 export const CATEGORY_ICONS = ['🛞', '🌀', '🦾', '🔌', '📷', '🔧', '📦', '💻', '👕', '✨', '⚙️', '🔋', '🧲', '🪛', '🔩', '🧰', '🎮', '🏁', '🛠️', '📐', '🖨️', '🧪', '🎒', '🏆'];
@@ -166,7 +177,7 @@ export function categoryList(saved) {
       id: c.id,
       name: String(c.name || '').trim().slice(0, LIMITS.catName) || 'Untitled',
       color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : '#78716c',
-      icon: typeof c.icon === 'string' && c.icon ? c.icon.slice(0, 8) : '✨',
+      icon: typeof c.icon === 'string' ? c.icon.slice(0, 8) : '',
     });
   }
   if (!seen.has(OTHER)) out.push(DEFAULT_CATEGORIES.find((c) => c.id === OTHER));

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core';
-import { CATEGORY_COLORS, CATEGORY_ICONS, LIMITS, OTHER, mergeCategories, moveCategory, newCategoryId, placeCategory, wishesIn } from '../../functions/shared/wishlist.js';
+import { CATEGORY_COLORS, CATEGORY_ICONS, DEFAULT_CATEGORIES, LIMITS, OTHER, mergeCategories, moveCategory, newCategoryId, ownIcon, placeCategory, wishesIn } from '../../functions/shared/wishlist.js';
+import { CatIcon } from './CatIcon.jsx';
 import Dialog4, { Field4 } from './Dialog4.jsx';
 import { confirmDialog } from './Dialogs.jsx';
 import { PlusIcon } from './common.jsx';
@@ -61,6 +62,7 @@ export function useCategorySave({ cats, wishes, api, onClose, askAgain = false }
 function Row({ cat, count, open, onOpen, onKey, onEdit, onDelete }) {
   const drag = useDraggable({ id: cat.id });
   const drop = useDroppable({ id: cat.id });
+  const plain = DEFAULT_CATEGORIES.find((c) => c.id === cat.id)?.icon || '';
   const grip = `wc4-${cat.id}`;
   return (
     <li
@@ -90,7 +92,7 @@ function Row({ cat, count, open, onOpen, onKey, onEdit, onDelete }) {
         </button>
         <button type="button" className="wc4-main" aria-expanded={open} onClick={onOpen}>
           <span className="wc4-icon" aria-hidden="true">
-            {cat.icon}
+            <CatIcon cat={cat} size={18} />
           </span>
           <span className="wc4-name">{cat.name || 'Untitled'}</span>
           <span className="muted small">{howMany(count)}</span>
@@ -105,9 +107,10 @@ function Row({ cat, count, open, onOpen, onKey, onEdit, onDelete }) {
           <div className="d4-field">
             <span className="field-label">Icon</span>
             <div className="wc4-icons" role="radiogroup" aria-label={`Icon for ${cat.name}`}>
-              {[...new Set([cat.icon, ...CATEGORY_ICONS])].map((ic) => (
-                <button type="button" key={ic} role="radio" aria-checked={cat.icon === ic} aria-label={ic} className={cat.icon === ic ? 'on' : ''} onClick={() => onEdit({ icon: ic })}>
-                  {ic}
+              {/* First what it has now, then no emoji (the app's own icon). */}
+              {[...new Set([cat.icon, plain, ...CATEGORY_ICONS])].map((ic) => (
+                <button type="button" key={ic} role="radio" aria-checked={cat.icon === ic} aria-label={ownIcon({ ...cat, icon: ic }) ? 'Plain icon' : ic} className={cat.icon === ic ? 'on' : ''} onClick={() => onEdit({ icon: ic })}>
+                  <CatIcon cat={{ ...cat, icon: ic }} size={20} />
                 </button>
               ))}
             </div>
@@ -146,7 +149,7 @@ export default function WishCategories4({ cats, wishes, api, onClose }) {
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 8 } }));
   const add = () => {
     const id = newCategoryId(list.map((c) => c.id));
-    const fresh = { id, name: 'New category', color: CATEGORY_COLORS[list.length % CATEGORY_COLORS.length], icon: '⚙️' };
+    const fresh = { id, name: 'New category', color: CATEGORY_COLORS[list.length % CATEGORY_COLORS.length], icon: '' };
     const at = list.findIndex((c) => c.id === OTHER);
     setList(at < 0 ? [...list, fresh] : [...list.slice(0, at), fresh, ...list.slice(at)]);
     setOpen(id);

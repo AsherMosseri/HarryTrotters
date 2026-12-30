@@ -756,7 +756,7 @@ div.org-member { cursor: default; }
 button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-cat.on { background: var(--c); border-color: var(--c); color: #fff; }
 .wish-cat.on strong { opacity: 0.9; }
-.wish-cat-icon { font-size: 14px; line-height: 1; }
+.wish-cat-icon { display: inline-grid; place-items: center; font-size: 14px; line-height: 1; }
 .wish-meta .wish-cat { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .wish-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
 .wish-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -778,7 +778,8 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 }
 .wish-group-head h2 { margin: 0; font-size: 18px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .wish-group-head > :not(h2, .spacer) { flex: none; }
-.wish-group-icon { font-size: 18px; }
+.wish-group-icon { display: inline-grid; place-items: center; font-size: 18px; }
+.wish-group-icon .icon { color: var(--c); }
 .wish-group-count { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wish-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); margin: 0 6px 0 4px; transition: transform 0.15s; }
 .wish-chev.open { transform: rotate(45deg) translate(-2px, -2px); }

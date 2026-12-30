@@ -388,6 +388,16 @@ const PATHS = {
   signal: <path d="M10 15.5h.01M7.2 12.6a4 4 0 0 1 5.6 0M4.6 10a7.6 7.6 0 0 1 10.8 0M2.2 7.4a11 11 0 0 1 15.6 0" />,
   touch: <path d="M8 9.5V4a1.5 1.5 0 0 1 3 0v5M11 8.5a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0V13a5 5 0 0 1-5 5H11a5 5 0 0 1-4.3-2.4L4.4 11.7a1.4 1.4 0 0 1 2.3-1.6L8 11.5" />,
   sliders: <path d="M4 3v14M10 3v14M16 3v14M2.5 13h3M8.5 7h3M14.5 11h3" />,
+  // A robot arm: base, two joints, the claw (Wishlist's Arm & lift).
+  arm: (
+    <>
+      <path d="M3.5 16.5h7M7 16.5v-3.2M7.9 10.2l3.5-3.6M13.9 6l2.6 1.4-1 2.4M16.5 7.4l1-1.7" />
+      <circle cx="7" cy="11.4" r="1.7" />
+      <circle cx="12.5" cy="5.4" r="1.5" />
+    </>
+  ),
+  // A T-shirt (Wishlist's Team gear).
+  shirt: <path d="M7.2 3.5 3 5.6l1.3 3.6 1.9-.6v7.9h7.6V8.6l1.9.6L17 5.6l-4.2-2.1a2.9 2.9 0 0 1-5.6 0z" />,
   wheel: (
     <>
       <circle cx="10" cy="10" r="7" />
