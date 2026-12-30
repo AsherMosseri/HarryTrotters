@@ -3,6 +3,7 @@ import { CloseIcon, Overlay } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useEscape } from '../util.js';
 import { moreGroups } from '../moreGroups.js';
+import BarSnow from './winter/BarSnow.jsx';
 
 // Phone layout pieces: the bottom tab bar, and sheets that slide up from the bottom.
 export const PHONE_MAIN_COUNT = 4;
@@ -136,7 +137,8 @@ export function Sheet({ title, onClose, children, className = '' }) {
 const LIVE_LABELS = { shifts: 'you’re on shift' };
 const LiveDot = ({ className }) => <span className={`shift-live ${className}`} aria-hidden="true" />;
 
-export function BottomNav({ views, view, setView, badges = {}, live = {}, onMore, moreOn }) {
+// snow (4.0 winter, Full): the snow piling up on the bar, { dark, still }.
+export function BottomNav({ views, view, setView, badges = {}, live = {}, onMore, moreOn, snow }) {
   // Your first four tabs (Edit tabs sets the order); the rest are under More.
   // Five or fewer all fit, so there's no More then.
   const main = views.length <= PHONE_MAIN_COUNT + 1 ? views : views.slice(0, PHONE_MAIN_COUNT);
@@ -147,6 +149,7 @@ export function BottomNav({ views, view, setView, badges = {}, live = {}, onMore
   const moreLive = views.some((v) => !main.includes(v) && live?.[v[0]]);
   return (
     <nav className="bottom-nav" aria-label="Tabs">
+      {snow && <BarSnow {...snow} />}
       {main.map(([id, label]) => (
         <button
           key={id}

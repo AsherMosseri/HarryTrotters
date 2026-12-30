@@ -71,7 +71,7 @@
 .c4-pic { display: grid; place-items: center; flex: none; border-radius: 50%; color: #fff; background: var(--accent); }
 .c4-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .c4-row-line { display: flex; align-items: center; min-width: 0; }
-.c4-pin { flex: none; align-self: center; color: var(--muted); }
+.c4-row-pic { flex: none; display: block; }
 .c4-row-top { display: flex; align-items: baseline; gap: 8px; }
 .c4-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 650; }
 .c4-time { flex: none; font-size: 13px; color: var(--muted); }
@@ -98,13 +98,56 @@
 .c4-sub { background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
 .c4-empty { padding: 24px 16px; text-align: center; }
 .c4-tip { margin: 0; padding: 14px 16px 28px; text-align: center; }
+
+/* Pinned chats: big circles, three to a row, the name under each. */
+.c4-pins { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0 12px 12px; border-bottom: 1px solid var(--hairline); }
+.c4-pins.few { display: flex; justify-content: center; }
+.c4-pins.few > * { flex: 0 1 calc((100% - 8px) / 3); min-width: 0; }
+.c4-pinned { position: relative; touch-action: pan-y; -webkit-touch-callout: none; }
+.c4-pin-main {
+  display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 22px 2px 8px; /* (a crown stands well above its circle) */
+  border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.c4-pin-main:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.c4-pinned.on .c4-pin-main { background: var(--accent-soft); }
+.c4-pin-pic { position: relative; flex: none; display: block; }
+.c4-pin-pic .avatar { border: 0; }
+.c4-pin-pic .online-dot { width: 18px !important; height: 18px !important; right: 2px; bottom: 2px; border-width: 3px; box-sizing: content-box; }
+.c4-pin-chan {
+  position: relative; display: grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 750; line-height: 1;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pin) 82%, #fff), var(--pin) 55%, color-mix(in srgb, var(--pin) 86%, #000));
+}
+.c4-pin-lock { position: absolute; left: -2px; bottom: -2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--text); background: var(--surface-2); border: 2px solid var(--surface); }
+.c4-pin-group { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3px; padding: 5px; border-radius: 50%; box-sizing: border-box; background: var(--surface-2); }
+.c4-pin-group.n2 { position: relative; display: block; }
+.c4-pin-group.n2 > * { position: absolute; }
+.c4-pin-group.n2 > :first-child { left: 11%; top: 11%; }
+.c4-pin-group.n2 > :last-child { right: 11%; bottom: 11%; box-shadow: 0 0 0 3px var(--surface-2); }
+.c4-pin-rest { display: grid; place-items: center; border-radius: 50%; font-weight: 750; color: var(--muted); background: color-mix(in srgb, var(--text) 10%, var(--surface-2)); }
+.c4-pin-mark { position: absolute; z-index: 5; top: 1px; right: 1px; box-sizing: content-box; border: 3px solid var(--surface); }
+.c4-pin-mark.c4-dot { width: 16px; height: 16px; }
+.c4-pin-mark.c4-at { width: 22px; height: 22px; font-size: 14px; }
+.c4-pin-mark.c4-pin-muted { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--muted); background: var(--surface-2); }
+.c4-pin-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  max-width: 100%; margin-top: 9px; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center;
+}
+.c4-pinned.loud .c4-pin-name { font-weight: 800; }
+.c4-pinned.muted .c4-pin-name { color: var(--muted); }
+.c4-pin-draft { font-size: 13px; line-height: 1.3; }
+/* (An iPad's narrow column: #programming still fits on one line.) */
+@container (max-width: 345px) {
+  .c4-pins { padding-left: 6px; padding-right: 6px; gap: 2px; }
+  .c4-pin-main { padding-left: 0; padding-right: 0; }
+  .c4-pin-name { font-size: 13px; letter-spacing: -0.01em; }
+}
 /* The phone header already says Chat. */
 @media (max-width: 760px) {
   .c4-page .c4-home-title { display: none; }
   .c4-page .c4-home-head { padding-top: 8px; }
 }
 @media (hover: none) {
-  .c4-row-main, .c4-fold-main { -webkit-user-select: none; user-select: none; }
+  .c4-row-main, .c4-pin-main, .c4-fold-main { -webkit-user-select: none; user-select: none; }
 }
 
 /* ---------- The slim header ---------- */

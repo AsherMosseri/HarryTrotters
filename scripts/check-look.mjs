@@ -6,10 +6,11 @@
 //
 //   --port 5640          where the app is served (demo mode, ?demo)
 //   --vp phone,ipad,desk iPhone 13 (390x844 as a Home Screen app, with its
-//                        status bar and home indicator areas), iPad on its side
+//                        home indicator area), iPad on its side
 //                        (1180x820), computer (1440x900); also small (iPhone SE)
 //   --scheme dark        light (default), dark, or light,dark
-//   --look off           the Winter look (default) or off
+//   --look off           the Winter look (default), a holiday's (christmas, hanukkah,
+//                        kwanzaa, newyear), or off
 //   --level full         the Winter look's level: medium (default), subtle or full
 //   --only buttons,tabs  just some of the checks (buttons, tabs, bar, gutter, frost, coins)
 //   --shots DIR          a screenshot per page
@@ -24,7 +25,8 @@
 //            (and of the snow on it), and under the icons there's no more than
 //            the home indicator's room
 //   gutter   a scrolling table or list never has numbers under its scroll bar
-//   frost    the winter frost is never behind text or a control
+//   frost    the winter frost is never on words, a control or a card, wherever
+//            the page is scrolled, and never ends in a straight line
 //   coins    a coin in a line of words sits at the middle of its capitals
 //
 // Exit code 1 if anything fails.
@@ -68,7 +70,8 @@ const SIZES = {
 };
 // A Home Screen app on an iPhone 13: the status bar and home indicator areas
 // (Chromium has no safe areas of its own, so the app's CSS gets them written in).
-const SAFE = { phone: { top: 47, bottom: 34 }, small: { top: 20, bottom: 0 } };
+// The top is 0: with status-bar-style "default" the page starts below the status bar.
+const SAFE = { phone: { top: 0, bottom: 34 }, small: { top: 0, bottom: 0 } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failures = 0;
 let passes = 0;
@@ -290,10 +293,42 @@ const measureBar = (page) =>
     const sc = document.querySelector('.app-scroll');
     if (!bar || !sc || !bar.offsetParent) return null;
     const br = bar.getBoundingClientRect();
-    // The snow on top of the bar (its ::before) reaches above it.
-    const before = getComputedStyle(bar, '::before');
-    const snowUp = before.content !== 'none' && before.display !== 'none' ? Math.max(0, -parseFloat(before.top) || 0) : 0;
-    const clear = br.top - snowUp;
+    // The snow piled on the bar (components/winter/BarSnow.jsx), all of it there: how far it
+    // reaches above the bar, and what of the bar's own it lies on (nothing, please).
+    const snowOn = [];
+    let snowTop = br.top;
+    const kids = [...bar.querySelectorAll('.bn-icon svg, .bn-label, .bn-badge, .bn-live')].map((el) => [el, el.getBoundingClientRect()]);
+    for (const cv of bar.querySelectorAll('.bar-snow canvas')) {
+      cv.getAnimations().forEach((a) => a.finish());
+      const r = cv.getBoundingClientRect();
+      const k = cv.width / r.width;
+      const a = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      const ink = (x, y) => a[(Math.floor((y - r.top) * k) * cv.width + Math.floor((x - r.left) * k)) * 4 + 3] > 90;
+      for (let y = r.top; y < r.bottom - 1; y++)
+        for (let x = 0; x < r.width - 1; x++) {
+          if (!ink(x, y)) continue;
+          snowTop = Math.min(snowTop, y);
+          for (const [el, q] of kids) if (x > q.left && x < q.right && y > q.top && y < q.bottom) snowOn.push(el.className?.baseVal ?? el.className);
+        }
+      if (document.elementFromPoint(195, r.bottom - 25)?.closest('.bar-snow')) snowOn.push('a tap');
+    }
+    const snowUp = Math.round(br.top - snowTop);
+    const clear = snowTop;
+    // What a page pins to its bottom (Learn's Skip bar, a match's score) keeps clear of the snow wherever you've scrolled.
+    const pinned = [];
+    for (const at of [0, 60]) {
+      sc.scrollTop = at;
+      for (const el of sc.querySelectorAll('button, input, textarea, a, p, span, b')) {
+        const q = el.getBoundingClientRect();
+        if (q.bottom <= clear + 1 || q.bottom > br.top + 1 || q.height < 4 || !el.offsetParent) continue;
+        if (!el.matches('button, input, textarea, a') && ![...el.childNodes].some((t) => t.nodeType === 3 && t.textContent.trim())) continue;
+        let p = el;
+        while (p && p !== sc && !(/sticky|fixed/.test(getComputedStyle(p).position) && getComputedStyle(p).bottom !== 'auto')) p = p.parentElement;
+        if (p && p !== sc && p.getBoundingClientRect().bottom > br.top - 24) pinned.push(`${el.tagName.toLowerCase()}.${String(el.className).split(/\s+/)[0]} ends at ${Math.round(q.bottom)}`);
+      }
+    }
+    // Lists of their own inside the page, at their ends too.
+    for (const el of sc.querySelectorAll('*')) if (el.scrollHeight > el.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
     sc.scrollTop = sc.scrollHeight;
     // The last thing drawn in the page (deepest bottom edge).
     let last = null;
@@ -346,7 +381,7 @@ const measureBar = (page) =>
     const b = rgb(navBg !== 'rgba(0, 0, 0, 0)' ? navBg : barBg);
     const diff = b.length < 3 || bg.length < 3 ? 999 : Math.round(Math.abs(b[0] - bg[0]) + Math.abs(b[1] - bg[1]) + Math.abs(b[2] - bg[2]));
     const covered = !!document.querySelector('.panel-backdrop, .app.chat-mode');
-    return { clear: Math.round(clear), last, under: Math.round(under), barTop: Math.round(br.top), barBg, snowUp, diff, pageBg: bg, covered };
+    return { clear: Math.round(clear), last, under: Math.round(under), barTop: Math.round(br.top), barBg, snowUp, snowOn: [...new Set(snowOn)], pinned: [...new Set(pinned)], diff, pageBg: bg, covered };
   });
 
 // Scrolling boxes with numbers at their right edge: the scroll bar's room.
@@ -405,58 +440,68 @@ const measureGutter = (page) =>
     return bad;
   });
 
-// Frost: what's drawn where the frost is (it's the page's background in two
-// corners, .app-scroll; see winter.css). Text and controls must be clear of
-// where its strokes are.
+// Frost: four canvases over the screen (components/winter/Frost.jsx). Nothing
+// it drew may be on words, a picture, a control or a card, and it ends in
+// points: not at the strip under the status bar, nor at its canvas's edge.
 const measureFrost = (page) =>
   page.evaluate(() => {
-    const sc = document.querySelector('.app-scroll');
-    if (!sc || !document.documentElement.dataset.deco) return null;
-    const boxes = [];
-    // The frost's areas: read from the scroll area's background layers.
-    const s = getComputedStyle(sc);
-    const imgs = s.backgroundImage.split(/,(?![^(]*\))/).filter((x) => x.includes('url('));
-    if (!imgs.length) return { boxes: 0, bad: [] };
-    const r = sc.getBoundingClientRect();
-    const sizes = s.backgroundSize.split(',').map((x) => x.trim().split(/\s+/).map(parseFloat));
-    const pos = s.backgroundPosition.split(',').map((x) => x.trim());
-    imgs.forEach((_, i) => {
-      const [w, h = w] = sizes[i] || sizes[0];
-      const p = pos[i] || pos[0];
-      const right = /right|100%/.test(p.split(' ')[0]);
-      const bottom = /bottom|100%/.test(p.split(' ')[1] || '');
-      const x = right ? r.right - (sc.offsetWidth - sc.clientWidth) - w : r.left;
-      const y = bottom ? r.top + sc.clientHeight - h : r.top;
-      boxes.push({ x, y, w, h });
+    const cvs = [...document.querySelectorAll('.ws-frost canvas')].filter((c) => c.offsetParent !== null || c.getClientRects().length);
+    if (!cvs.length) return null;
+    const bad = new Set();
+    let ink = 0;
+    const strip = parseFloat(getComputedStyle(cvs[0].parentElement).paddingTop) || 0;
+    const parts = cvs.map((c) => {
+      const r = c.getBoundingClientRect();
+      const k = c.width / r.width;
+      const a = c.width ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : [];
+      const at = (x, y) => (x < 0 || y < 0 || x >= c.width || y >= c.height ? 0 : a[(y * c.width + x) * 4 + 3]);
+      for (let i = 3; i < a.length; i += 40) if (a[i] > 30) ink++;
+      // The longest unbroken line of ice along a row or column of it.
+      const run = (n, get) => {
+        let best = 0;
+        for (let i = 0, now = 0; i < n; i++) best = Math.max(best, (now = get(i) > 30 ? now + 1 : 0));
+        return best / k;
+      };
+      const right = c.matches('.tr, .br');
+      const bottom = c.matches('.bl, .br');
+      const inner = run(c.height, (y) => at(right ? 1 : c.width - 2, y));
+      const end = run(c.width, (x) => at(x, bottom ? 1 : c.height - 2));
+      const top = bottom ? 0 : run(c.width, (x) => at(x, Math.round((strip + 1) * k)));
+      if (Math.max(inner, end, top) > 8) bad.add(`the ${c.className} frost is cut off in a straight line (${Math.round(Math.max(inner, end, top))}px)`);
+      return { r, k, at };
     });
-    const bad = [];
-    // A button's box may reach 7px into the margin (a drag handle's or a ⋯'s
-    // padding; what's drawn sits in its middle); words not at all.
-    const hit = (q, b, tol) => q.left < b.x + b.w - tol && q.right > b.x + tol && q.top < b.y + b.h && q.bottom > b.y;
-    for (const el of sc.querySelectorAll('button, a, input, select, textarea, h1, h2, h3, p, span, b, li, label, td')) {
-      if (!el.offsetParent) continue;
-      const q = el.getBoundingClientRect();
-      if (q.width < 2 || q.height < 2) continue;
-      const hasText = [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
-      if (!hasText && !el.matches('button, a, input, select, textarea')) continue;
-      // On a card or anything with its own background: the frost is behind that, not behind the words.
-      let covered = false;
-      for (let a = el; a && a !== sc; a = a.parentElement) {
-        const as = getComputedStyle(a);
-        if (as.backgroundColor !== 'rgba(0, 0, 0, 0)' && as.backgroundColor !== 'transparent' && !as.backgroundColor.endsWith(', 0)')) {
-          covered = parseFloat(as.backgroundColor.split(',')[3] || '1') > 0.85 || !as.backgroundColor.startsWith('rgba');
-          if (covered) break;
-        }
+    const hit = (q) => {
+      for (const { r, k, at } of parts) {
+        const x0 = Math.max(q.left, r.left, 0);
+        const x1 = Math.min(q.right, r.right, innerWidth);
+        const y0 = Math.max(q.top, r.top, 0);
+        const y1 = Math.min(q.bottom, r.bottom, innerHeight);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (at(Math.round((x - r.left) * k), Math.round((y - r.top) * k)) > 30) return [x, y];
       }
-      if (covered) continue;
-      const tol = el.matches('button, a') ? 7 : 0;
-      for (const b of boxes)
-        if (hit(q, b, tol)) {
-          bad.push(`"${(el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30)}" over the frost`);
-          break;
+      return null;
+    };
+    const name = (el) => `"${(el.innerText || el.getAttribute('aria-label') || el.tagName).trim().slice(0, 30)}" (${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(/\s+/)[0]})`;
+    for (const el of document.querySelectorAll('#root > .app *')) {
+      if (el.closest('.ws-frost, .ws-snow, .app-backdrop, .demo-banner') || (el.closest('svg') && el.tagName !== 'svg')) continue;
+      const qs = [];
+      for (const t of el.childNodes)
+        if (t.nodeType === 3 && t.data.trim()) {
+          const range = document.createRange();
+          range.selectNodeContents(t);
+          qs.push(...range.getClientRects());
         }
+      const box = el.getBoundingClientRect();
+      if (el.matches('img, svg, input, select, textarea, video') || (box.left > 1 && box.right < innerWidth - 1 && box.top > 1 && parseFloat(getComputedStyle(el).borderTopWidth) > 0)) qs.push(box);
+      for (const q of qs) {
+        if (!q.width || !q.height) continue;
+        const at = hit(q);
+        if (!at) continue;
+        // What's really there: not something scrolled away under the tab bar.
+        const there = document.elementFromPoint(at[0], at[1]);
+        if (there && (there === el || el.contains(there))) bad.add(`frost on ${name(el)} at ${at.map(Math.round).join(', ')}`);
+      }
     }
-    return { boxes: boxes.length, bad: [...new Set(bad)] };
+    return { ink, bad: [...bad] };
   });
 
 // ---------- getting around ----------
@@ -542,14 +587,32 @@ async function checkHere(page, vp, where) {
     const bad = await measureGutter(page);
     check(!bad.length, `${vp} ${where}: no numbers under a scroll bar${bad.length ? `\n    ${bad.join('\n    ')}` : ''}`);
   }
-  if (ONLY.includes('frost') && LOOK === 'winter') {
-    const m = await measureFrost(page);
-    if (m && m.boxes) check(!m.bad.length, `${vp} ${where}: the frost is behind empty space only${m.bad.length ? `\n    ${m.bad.slice(0, 6).join('\n    ')}` : ''}`);
+  if (ONLY.includes('frost') && LOOK !== 'off' && LEVEL !== 'subtle' && !(await page.locator('.app.arcade-mode').count())) {
+    // The page at its top, in the middle and at its end: it scrolls by between the frost.
+    const bad = new Set();
+    let ink = null;
+    for (const at of [0, 0.4, 1]) {
+      const moved = await page.evaluate((at) => {
+        const sc = document.querySelector('.app-scroll');
+        if (!sc || (at && sc.scrollHeight <= sc.clientHeight + 4)) return !at;
+        sc.scrollTop = at * (sc.scrollHeight - sc.clientHeight);
+        return true;
+      }, at);
+      if (!moved) continue;
+      await sleep(250);
+      const m = await measureFrost(page);
+      if (m) ink = m.ink;
+      m?.bad.forEach((b) => bad.add(b));
+    }
+    await page.evaluate(() => (document.querySelector('.app-scroll') || {}).scrollTop && (document.querySelector('.app-scroll').scrollTop = 0));
+    check(ink !== null && !bad.size, `${vp} ${where}: frost, never on words, buttons or cards, never cut (${ink} dots of ice)${bad.size ? `\n    ${[...bad].slice(0, 6).join('\n    ')}` : ''}`);
   }
   if (ONLY.includes('bar') && phone) {
     const m = await measureBar(page);
     if (m) {
       check(!m.last || m.last.bottom <= m.clear + 1, `${vp} ${where}: the page's last thing scrolls up clear of the tab bar${m.snowUp ? ' and its snow' : ''} (${m.last ? `${m.last.name} ends at ${Math.round(m.last.bottom)}, bar from ${m.clear}` : 'nothing'})`);
+      if (m.snowUp) check(!m.pinned.length, `${vp} ${where}: what's pinned to the page's bottom is clear of the snow${m.pinned.length ? ` (${m.pinned.slice(0, 4).join(', ')}; snow from ${Math.round(m.clear)})` : ''}`);
+      if (LEVEL === 'full' && LOOK !== 'off') check(m.snowUp >= 10 && !m.snowOn.length, `${vp} ${where}: snow on the bar, on nothing of its own (${m.snowUp}px over it${m.snowOn.length ? `; it covers ${m.snowOn.join(', ')}` : ''})`);
       const room = Math.max(SAFE[vp]?.bottom || 0, 4);
       // (Not under a pop-up, nor in a chat, whose message box sits on the bar.)
       if (!m.covered) check(m.diff <= 40, `${vp} ${where}: the tab bar is the page's own color (${m.barBg} on rgb(${m.pageBg.slice(0, 3).join(', ')}), off by ${m.diff})`);
@@ -564,6 +627,7 @@ const btn = (text) => `button:text-is("${text}")`;
 const PLACES = [
   { name: 'Shifts, on shift (End)', tab: 'Shifts', steps: ['.s4-start'], after: ['.s4-cancel'] },
   { name: 'Weekly recap', tab: 'Today', steps: ['button:has-text("Weekly recap"), [role=button]:has-text("Weekly recap")'] },
+  { name: 'Learn a quiz', tab: 'Learn', phone: true, steps: ['.lq-card'] },
   { name: 'Match log Add a battery', tab: 'Match log', steps: [btn('Add a battery')] },
   { name: 'Scout Pit scouting', tab: 'Scout', steps: ['[role=tab]:has-text("Pit"), button:has-text("Pit scouting")'] },
   { name: 'Wishlist Add a wish', tab: 'Wishlist', steps: [btn('Add a wish')] },
@@ -592,7 +656,7 @@ for (const [vp, SCHEME] of VPS.flatMap((v) => SCHEMES.map((c) => [v, c]))) {
       const d = new Date();
       const season = String(d.getMonth() >= 10 ? d.getFullYear() : d.getFullYear() - 1);
       localStorage.setItem('look-picker', JSON.stringify({ first: true, season }));
-      localStorage.setItem('season-look', JSON.stringify({ look: look === 'winter' ? 'winter' : 'off', level, season }));
+      localStorage.setItem('season-look', JSON.stringify({ look, level, season }));
     },
     { look: LOOK, level: LEVEL },
   );

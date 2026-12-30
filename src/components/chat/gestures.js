@@ -67,10 +67,10 @@ export function usePress({ onHold, onSwipe, on = true }) {
     onPointerDown(e) {
       if (e.pointerType === 'mouse' || e.button > 0) return;
       // A card's top line still opens the menu (the rest of the card is for playing).
-      // A chat list row is a button itself: holding it is the row's own.
+      // A chat list row (or a pinned circle) is a button itself: holding it is the row's own.
       const t = e.target;
       const own = t.closest?.(OWN);
-      if (own && !own.matches('.c4-row-main, .c4-fold-main') && !(t.closest('.cmd-head') && !t.closest('a, button, input, select, textarea'))) return;
+      if (own && !own.matches('.c4-row-main, .c4-pin-main, .c4-fold-main') && !(t.closest('.cmd-head') && !t.closest('a, button, input, select, textarea'))) return;
       stop();
       const el = e.currentTarget;
       const s = { x: e.clientX, y: e.clientY, id: e.pointerId, el, swiping: false, dx: 0 };
