@@ -156,6 +156,8 @@ const words = (page) =>
       cv.fillRect(0, 0, 1, 1);
       return [...cv.getImageData(0, 0, 1, 1).data];
     };
+    // What's pinned to the bottom, with the snow on it: words that scroll under it are going away.
+    const pinned = [['.bottom-nav', 40], ['.tk-qa-bar', 16], ['.composer', 16]].flatMap(([is, snow]) => [...document.querySelectorAll(is)].map((e) => [e, e.getBoundingClientRect().top - snow]));
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       if (!n.data.trim() || el.closest('svg, .wd, .demo-banner, .sr-only')) continue;
@@ -168,6 +170,7 @@ const words = (page) =>
       const edge = box?.getBoundingClientRect();
       for (const r of range.getClientRects()) {
         if (edge && (r.bottom > edge.bottom || r.top < edge.top)) continue;
+        if (pinned.some(([e, top]) => r.bottom > top && !e.contains(el) && el.closest('.app-scroll'))) continue;
         if (r.width < 4 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue;
         const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         if (!hit || !(el === hit || el.contains(hit) || hit.contains(el))) continue; // scrolled under something
@@ -308,7 +311,7 @@ async function pageCheck(vp, scheme, view) {
           const least = await contrasts(await s.page.screenshot(), bare);
           await off(h);
           const bad = bare.map((e, i) => {
-            const j = plainWords.findIndex((p) => p.t === e.t && (y || p.x === e.x));
+            const j = plainWords.findIndex((p) => p.t === e.t && `${p.color}` === `${e.color}` && (y || p.x === e.x));
             const before = j >= 0 ? plainLeast[j] : 99;
             const need = Math.min(e.big ? 3 : 4.5, before - 0.2);
             return least[i] < need && `"${e.t}" ${least[i].toFixed(2)} (without the look ${before === 99 ? '?' : before.toFixed(2)})`;

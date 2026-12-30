@@ -88,7 +88,7 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
 
   // (What a tap knocked off is growing back at its own pace.)
   const pile = (host) => {
-    if (grows && !host.hasAttribute('data-sn-shed')) host.style.setProperty('--sn-k', pileAt(pileAge()).toFixed(3));
+    if (grows && !(host.hasAttribute('data-sn-shed') && host.style.getPropertyValue('--sn-k'))) host.style.setProperty('--sn-k', pileAt(pileAge()).toFixed(3));
   };
   const paint = (el, d) => {
     if (gone || !el.isConnected) return undefined;

@@ -13,7 +13,8 @@
 // Nothing is drawn while a page scrolls, in a hidden tab, while someone types,
 // or under a pop-up.
 import { onScrollEnd, scrollingNow } from '../../decoMotion.js';
-import { drawCap } from './snowCap.js';
+import { drawCap, pileAt } from './snowCap.js';
+import { pileAge } from './edgeSnow.js';
 import { nextPicture, noPicture } from './winterClock.js';
 
 const TAU = Math.PI * 2;
@@ -56,7 +57,7 @@ const crystal = (rgb, twig) =>
 
 // Where words are, as squares of the page: words(rects) and at(x, y).
 const CELL = 12;
-const FAINT = 0.14; // the most a flake shows behind words
+const FAINT = 0.06; // the most a flake shows behind words
 function wordMap() {
   let set = new Set();
   const key = (i, j) => j * 1000 + i;
@@ -183,7 +184,7 @@ export function fall({ canvas, near, box, dark, full }) {
       if (f.y > h + f.s) Object.assign(f, flake(-f.s - rnd() * 20));
       if (f.x < -12) f.x = w + 10;
       else if (f.x > w + 12) f.x = -10;
-      f.dim += ((map.at(f.x, f.y) ? 1 : 0) - f.dim) * Math.min(1, step * 7);
+      f.dim += ((map.at(f.x, f.y) ? 1 : 0) - f.dim) * Math.min(1, step * 12);
     }
     draw();
     start();
@@ -281,12 +282,14 @@ export function shed(layer, host, x, dark) {
     ).onfinish = () => p.remove();
   }
   // What's left of the snow there sinks, then slowly grows back to what the
-  // pile is by then (winter.css). All of it eases from wherever it is, so
+  // pile will be by then (winter.css). All of it eases from wherever it is, so
   // another tap in the middle never makes it jump.
   const next = (ms, fn) => timers.set(host, setTimeout(fn, ms));
   clearTimeout(timers.get(host));
   host.setAttribute('data-sn-shed', 'off');
   next(800, () => {
+    if (!host.hasAttribute('data-sn')) return host.removeAttribute('data-sn-shed'); // its snow is gone
+    host.style.setProperty('--sn-k', pileAt(pileAge() + REGROW).toFixed(3));
     host.setAttribute('data-sn-shed', 'back');
     next(REGROW + 500, () => host.removeAttribute('data-sn-shed'));
   });

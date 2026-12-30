@@ -79,7 +79,7 @@
 .wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
 /* Words straight on the land (WinterDeco.jsx looks for them): a mist in the sky's color rolls in over it. */
-.wd-back::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(var(--land, 0px) + var(--lift, 0px)); background: linear-gradient(to bottom, rgb(var(--mist) / 0), rgb(var(--mist) / 70%) 24%, rgb(var(--mist) / 72%)); opacity: 0; transition: opacity 0.6s; }
+.wd-back::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(1.2 * var(--land, 0px) + var(--lift, 0px)); background: linear-gradient(to bottom, rgb(var(--mist) / 0), rgb(var(--mist) / 78%) 20%, rgb(var(--mist) / 78%)); opacity: 0; transition: opacity 0.6s; }
 .wd-back[data-on][data-words]::before { opacity: 1; }
 .wd-back > :is(.wd-air, .wd-bot) { z-index: 2; }
 .wd-world, .wd-glow { opacity: 0; transition: opacity 0.9s; }
@@ -116,7 +116,14 @@
 /* Tasks' rows are cut off at their sides (they swipe), but not above: snow lies on them. */
 :root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .tk-row:has(> .tk-face[data-sn]) { overflow: visible; clip-path: inset(-14px 0 0 0); }
 /* The Board's columns scroll: room for the snow on their first card, taken from above. */
-:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .column-body { margin-top: -6px; padding-top: 10px; min-height: 86px; }
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .column-body { margin-top: -10px; padding-top: 10px; min-height: 90px; }
+/* Judging's averages lie straight on the page, in colors that are weak even on white. */
+:root[data-season='winter'] { --jd-good: 58%; --jd-weak: 76%; --jd-to: #000; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) { --jd-good: 100%; --jd-weak: 60%; --jd-to: #fff; } }
+:root[data-season='winter'][data-theme='dark'] { --jd-good: 100%; --jd-weak: 60%; --jd-to: #fff; }
+:root[data-season='winter'] .jd-avg.good b { color: color-mix(in srgb, var(--st-done) var(--jd-good), var(--jd-to)); }
+:root[data-season='winter'] .jd-avg.ok b { color: color-mix(in srgb, var(--st-progress) var(--jd-good), var(--jd-to)); }
+:root[data-season='winter'] .jd-avg.weak b { color: color-mix(in srgb, var(--danger) var(--jd-weak), var(--jd-to)); }
 /* So are a few cards, for their round corners. */
 :root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) :is(.rt4-card, .rs4-card, .lq-band)[data-sn] { overflow: visible; clip-path: inset(-14px 0 0 0 round 0 0 14px 14px); }
 :root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .lq-card[data-sn] { overflow: visible; }

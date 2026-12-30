@@ -510,7 +510,8 @@ export function paintPage(g, img, w, h, dark, { small = false } = {}) {
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
   if (dark) {
-    stars(g, w, h * 0.8, Math.round((w * h) / 5200), pal.star * 0.8, 7);
+    // (Faint enough for words to lie on them.)
+    stars(g, w, h * 0.8, Math.round((w * h) / 5200), pal.star * 0.42, 7);
   } else if (!small) {
     // A low sun in the mist.
     pool(g, w * 0.3, ground - 46 * u, 240 * u, 90 * u, [255, 222, 188], 0.75);
