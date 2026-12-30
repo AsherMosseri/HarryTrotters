@@ -7,7 +7,8 @@
 //           moving: they fade away whenever the rest holds still
 //
 // The far and middle ones share one canvas, drawn 30 times a second from small
-// pictures made once. The near ones are a few elements the graphics chip moves.
+// pictures made once. The near ones are a few elements the graphics chip moves
+// on its own (one long animation each, held with the rest).
 // Nothing is drawn while a page scrolls, in a hidden tab, while someone types,
 // or under a pop-up.
 import { onScrollEnd, scrollingNow } from '../../decoMotion.js';
@@ -61,6 +62,8 @@ export function fall({ canvas, near, box, dark, full }) {
   let dpr = 1;
   let flakes = [];
   let big = [];
+  let bigFor = '';
+  let resting = 0;
   let raf = 0;
   let last = 0;
   let drawn = 0;
@@ -86,17 +89,32 @@ export function fall({ canvas, near, box, dark, full }) {
     flakes = flakes.slice(0, n);
     while (flakes.length < n) flakes.push(flake());
     // Big and soft, never many: each has its own lane, so two never cross.
-    if (near && !big.length) {
+    const size = `${window.innerWidth} ${window.innerHeight}`;
+    if (near && size !== bigFor) {
+      bigFor = size;
+      for (const b of big) b.el.remove();
       const m = window.innerWidth <= 760 ? 4 : 7;
-      big = Array.from({ length: m }, (_, i) => {
-        const el = document.createElement('i');
-        const size = 13 + ((i * 37) % 5) * 5.5 + rnd() * 4;
-        el.style.width = el.style.height = `${size}px`;
-        el.style.opacity = (0.62 - size / 90).toFixed(2);
-        near.append(el);
-        return { el, size, lane: (i + 0.2 + rnd() * 0.6) / m, y: -rnd() * 1.1 * window.innerHeight, vy: 46 + size * 1.7, p: rnd() * TAU };
-      });
+      big = Array.from({ length: m }, (_, i) => drift(i, m));
+      if (still) for (const b of big) b.go.pause();
     }
+  };
+  const drift = (i, m) => {
+    const el = document.createElement('i');
+    const size = 13 + ((i * 37) % 5) * 5.5 + rnd() * 4;
+    el.style.width = el.style.height = `${size}px`;
+    el.style.opacity = (0.62 - size / 90).toFixed(2);
+    near.append(el);
+    const H = window.innerHeight;
+    const x = ((i + 0.2 + rnd() * 0.6) / m) * window.innerWidth;
+    const p = rnd() * TAU;
+    // Down the screen and a while out of sight, swaying as it goes: eight
+    // stretches, each eased a little into the next.
+    const way = H + 60 + rnd() * 240;
+    const steps = Array.from({ length: 9 }, (_, k) => ({ transform: `translate3d(${(x + Math.sin(p + (k / 8) * TAU * 1.5) * 34 + (k / 8) * 26).toFixed(1)}px, ${(-size - 20 + (way * k) / 8).toFixed(1)}px, 0)` }));
+    const ms = (way / (46 + size * 1.7)) * 1000;
+    const go = el.animate(steps, { duration: ms, iterations: Infinity });
+    go.currentTime = rnd() * ms;
+    return { el, go };
   };
   const draw = () => {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -114,7 +132,13 @@ export function fall({ canvas, near, box, dark, full }) {
     }
   };
   const quiet = (on) => {
-    if (near && still !== on) near.toggleAttribute('data-quiet', on);
+    if (near && still !== on) {
+      near.toggleAttribute('data-quiet', on);
+      clearTimeout(resting);
+      // They fade first, then hold.
+      if (on) resting = setTimeout(() => big.forEach((b) => b.go.pause()), 300);
+      else for (const b of big) b.go.play();
+    }
     still = on;
   };
   const stopped = () => document.hidden || covered || typing > performance.now() || scrollingNow();
@@ -133,16 +157,6 @@ export function fall({ canvas, near, box, dark, full }) {
     time += dt;
     // A light wind that comes and goes.
     const wind = 7 * Math.sin(time * 0.11) + 5 * Math.sin(time * 0.037 + 2);
-    for (const b of big) {
-      const H = window.innerHeight;
-      b.y += b.vy * dt;
-      if (b.y > H + 40) {
-        b.y = -b.size - 20 - rnd() * 240;
-        b.p = rnd() * TAU;
-      }
-      const x = b.lane * window.innerWidth + Math.sin(time * 0.5 + b.p) * 34 + wind * 2;
-      b.el.style.transform = `translate3d(${x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0)`;
-    }
     if (t - drawn >= 31) {
       const step = Math.min(0.07, (t - drawn) / 1000 || 0.033);
       drawn = t;
@@ -182,6 +196,7 @@ export function fall({ canvas, near, box, dark, full }) {
     stop() {
       cancelAnimationFrame(raf);
       raf = 0;
+      clearTimeout(resting);
       w = 0;
       off();
       document.removeEventListener('input', typed, { capture: true });

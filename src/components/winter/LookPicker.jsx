@@ -32,7 +32,7 @@ export function LookPreview({ look, t, level = 'medium', year, moving = false, n
   const page = t?.tint ? `linear-gradient(160deg, ${t.colors.map((c) => `color-mix(in srgb, ${c} ${t.tint}%, var(--bg))`).join(', ')})` : 'var(--bg)';
   const small = level === 'subtle';
   return (
-    <span className={`lp-prev${def ? ` lp-${level}` : ''}`} style={{ background: page }} aria-hidden="true">
+    <span className={`lp-prev${def ? ` lp-${level} lp-look-${look}` : ''}`} style={{ background: page }} aria-hidden="true">
       <span
         className={`lp-band${def ? ' scene' : ''}${small ? ' small' : ''}`}
         style={def ? { background: `linear-gradient(180deg, ${def.art.sky[0]}, ${def.art.sky[1]} 60%, ${def.sidebar[0]} 60%)` } : { background: `linear-gradient(160deg, ${s1}, ${s2})` }}
@@ -200,7 +200,7 @@ export default function LookPicker({ day, current, apply, onDone, onKeep, moving
                   <LookPreview look={sel} t={LOOKS.find((l) => l.id === sel)} level={lv.id} year={year} moving={moving} nav />
                   <span className="lp-tile-label">
                     <b>{lv.label}</b>
-                    <small>{lv.blurb}</small>
+                    <small>{(sel === 'winter' && lv.winter) || lv.blurb}</small>
                   </span>
                   {level === lv.id && (
                     <span className="lp-check" aria-hidden="true">

@@ -16,7 +16,7 @@ export default function WinterScene({ whole = false, className = '' }) {
       const paint = () => {
         const w = cv.offsetWidth;
         const h = cv.offsetHeight;
-        const dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+        const dpr = 2;
         const key = `${w} ${h}`;
         if (!w || !h || key === was) return;
         was = key;

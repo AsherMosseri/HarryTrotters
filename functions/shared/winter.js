@@ -131,9 +131,9 @@ export const lookTheme = (l) => ({ accent: l.accent, colors: l.colors, sidebar: 
 
 // ---------- how much decoration ----------
 export const LEVELS = [
-  { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, a quiet horizon, nothing moving' },
-  { id: 'medium', label: 'Medium', blurb: 'The season’s scenery, frost in the corners, snow falling behind the page' },
-  { id: 'full', label: 'Full', blurb: 'Everything: snow all around, piling up while the app is open' },
+  { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, nothing moving', winter: 'A small scene, quiet hills behind the page, nothing moving' },
+  { id: 'medium', label: 'Medium', blurb: 'A header scene on Today, frost, a little snow', winter: 'Hills and pines behind every page, snow on the cards, frost in the corners' },
+  { id: 'full', label: 'Full', blurb: 'Snow behind every screen, piling up on the tab bar', winter: 'All of it, with snow falling all around and piling up while the app is open' },
 ];
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 export const DEFAULT_LEVEL = 'medium';

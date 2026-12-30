@@ -42,7 +42,7 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .ws-live .smoke { position: absolute; right: calc(133 * var(--u)); top: calc(34 * var(--u)); width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgb(214 226 246 / 60%), rgb(214 226 246 / 0)); opacity: 0; animation: ws-smoke 7.5s linear infinite; }
 .ws-live .smoke:nth-child(2) { animation-delay: -2.5s; }
 .ws-live .smoke:nth-child(3) { animation-delay: -5s; }
-.ws-live .beacon { position: absolute; right: calc(100 * var(--u) - 13px); top: calc(53 * var(--u) - 13px); width: 26px; height: 26px; background: radial-gradient(closest-side, rgb(255 214 130 / 85%), rgb(255 190 96 / 0)); animation: ws-beacon 3.6s ease-in-out infinite alternate; }
+.ws-live .beacon { position: absolute; right: calc(100 * var(--u) - 9px); top: calc(53 * var(--u) - 9px); width: 18px; height: 18px; background: radial-gradient(closest-side, rgb(255 224 160 / 80%), rgb(255 190 96 / 0)); animation: ws-beacon 3.6s ease-in-out infinite alternate; }
 @keyframes ws-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 18% { opacity: .8; } 100% { opacity: 0; transform: translate(17px, -30px) scale(3); } }
 @keyframes ws-beacon { from { opacity: .15; } to { opacity: 1; } }
 
@@ -74,23 +74,25 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
 /* Words straight on the scenery (WinterDeco.jsx looks for them): it steps back behind them. */
 .wd-back > .wd-world { transition: opacity 0.6s; }
-.wd-back[data-on][data-words] > .wd-world { opacity: 0.42; }
-.wd-world, .wd-lights { opacity: 0; transition: opacity 0.9s; }
+.wd-back[data-on][data-words] > .wd-world { opacity: 0.26; }
+.wd-world, .wd-glow { opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on] > .wd-world { opacity: 1; }
-.wd-back > .wd-lights { left: -6%; top: 10%; width: 112%; height: 50%; }
-@media (max-width: 760px) { .wd-back > .wd-lights { left: -45%; width: 190%; height: 36%; top: 16%; } }
-.wd-back[data-on] > .wd-lights { opacity: 0.3; }
-.wd-back[data-on] > .wd-lights[data-sway] { animation: wd-sway 26s ease-in-out infinite alternate; }
+.wd-glow { position: absolute; left: -6%; top: 10%; width: 112%; height: 50%; }
+@media (max-width: 760px) { .wd-glow { left: -45%; width: 190%; height: 36%; top: 16%; } }
+.wd-lights { display: block; width: 100%; height: 100%; opacity: 0.75; }
+.wd-back[data-on] > .wd-glow { opacity: 0.4; }
+.wd-back[data-on][data-sky-words] > .wd-glow { opacity: 0.2; }
+.wd-back[data-on] .wd-lights[data-sway] { animation: wd-sway 26s ease-in-out infinite alternate; }
 @keyframes wd-sway {
-  0% { opacity: 0.2; transform: translateX(-2.5%) scaleY(0.92); }
-  40% { opacity: 0.4; transform: translateX(0.5%) scaleY(1.05); }
-  70% { opacity: 0.26; transform: translateX(2%) scaleY(0.98); }
-  100% { opacity: 0.38; transform: translateX(3%) scaleY(1.08); }
+  0% { opacity: 0.5; transform: translateX(-2.5%) scaleY(0.92); }
+  40% { opacity: 1; transform: translateX(0.5%) scaleY(1.05); }
+  70% { opacity: 0.65; transform: translateX(2%) scaleY(0.98); }
+  100% { opacity: 0.95; transform: translateX(3%) scaleY(1.08); }
 }
 /* The big soft flakes, over the page and under pop-ups (40). They're only there while they move. */
 .wd-near { inset: 0; z-index: 21; overflow: hidden; contain: strict; }
 .wd-near > i { position: absolute; left: 0; top: 0; display: block; }
-.wd-near > i:not(.wd-clump, .wd-puff) { border-radius: 50%; will-change: transform; transform: translateY(-60px); background: radial-gradient(closest-side, rgb(176 197 230 / 75%) 0, rgb(176 197 230 / 60%) 38%, rgb(176 197 230 / 0) 100%); transition: opacity 0.25s; }
+.wd-near > i:not(.wd-clump, .wd-puff) { border-radius: 50%; will-change: transform; background: radial-gradient(closest-side, rgb(176 197 230 / 75%) 0, rgb(176 197 230 / 60%) 38%, rgb(176 197 230 / 0) 100%); transition: opacity 0.25s; }
 .wd-near.dark > i:not(.wd-clump, .wd-puff) { background: radial-gradient(closest-side, rgb(226 237 255 / 72%) 0, rgb(226 237 255 / 52%) 38%, rgb(226 237 255 / 0) 100%); }
 .wd-near[data-quiet] > i:not(.wd-clump, .wd-puff) { opacity: 0 !important; }
 .wd-near[data-off], html.kb-open .wd-near { display: none; }
@@ -109,6 +111,10 @@ canvas.ws-winter[data-on] { opacity: 1; }
 :root[data-season='winter'] .app { --muted: #4a5669; }
 @media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) .app { --muted: #a9b7cb; } }
 :root[data-season='winter'][data-theme='dark'] .app { --muted: #a9b7cb; }
+/* And red words. */
+:root[data-season='winter'] :is(.new-sep, .tk-group-head.bad) { --danger: #b91c1c; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) :is(.new-sep, .tk-group-head.bad) { --danger: #f87171; } }
+:root[data-season='winter'][data-theme='dark'] :is(.new-sep, .tk-group-head.bad) { --danger: #f87171; }
 
 /* ---------- Snow lying on things (edgeSnow.js) ----------
    --sn: the picture, --sn-up: how far it stands over the edge, --sn-h: its height. */
@@ -126,7 +132,7 @@ canvas.ws-winter[data-on] { opacity: 1; }
 /* The ledge under the sidebar's name, and the open row right below it: one snow is enough. */
 .sidebar:has(.sb-scroll > :first-child .sb-row.active) .sb-top::before { display: none; }
 /* Rows that scroll past the sidebar's bottom fade out before its snow. */
-.sidebar:has(> .sb-foot[data-sn]) .sb-scroll { -webkit-mask-image: linear-gradient(to top, transparent 5px, #000 17px); mask-image: linear-gradient(to top, transparent 5px, #000 17px); }
+.sidebar:has(> .sb-foot[data-sn]) .sb-scroll { -webkit-mask-image: linear-gradient(to top, transparent 3px, #000 9px); mask-image: linear-gradient(to top, transparent 3px, #000 9px); }
 @keyframes sn-pile { 0% { transform: scaleY(0.3); } 12% { transform: scaleY(0.52); } 36% { transform: scaleY(0.74); } 100% { transform: none; } }
 @keyframes sn-back { 0% { transform: scaleY(0.4); } 100% { transform: none; } }
 
@@ -256,6 +262,13 @@ html:not(.kb-open)[data-deco='full'] .phone-shell .c4-home { padding-bottom: 16p
 .lp-nav { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); border-top: 1px solid var(--hairline, var(--border)); }
 .lp-nav i { width: 9px; height: 5px; border-radius: 2px; background: var(--border); }
 .lp-nav.drift::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 8px; background: var(--ws-drift-light) left bottom / 80px 8px repeat-x; }
+/* Winter: its hills at the foot of the page, and snow on the cards (not on Subtle). */
+.lp-look-winter::after { content: ''; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 26px; opacity: 0.75; background: radial-gradient(60% 90% at 18% 118%, #c3d5f0 98%, transparent), radial-gradient(70% 80% at 82% 116%, #aac2e6 98%, transparent), radial-gradient(40% 100% at 55% 120%, #92afd9 98%, transparent); }
+.lp-look-winter { isolation: isolate; }
+.lp-look-winter > * { z-index: 1; }
+.lp-look-winter > .lp-card { position: relative; }
+.lp-look-winter:is(.lp-medium, .lp-full) > .lp-card::before { content: ''; position: absolute; left: 1px; right: 1px; top: -3px; height: 5px; border-radius: 4px 4px 3px 3px / 4px 4px 2px 2px; background: linear-gradient(#fff 35%, #b4cbee); box-shadow: 0 1px 1.5px rgb(40 70 120 / 30%); }
+.lp-look-winter.lp-full > .lp-card::before { top: -4px; height: 7px; }
 .lp-levels { display: grid; gap: 10px; }
 .lp-level { flex-direction: row; align-items: center; gap: 12px; }
 .lp-level .lp-prev { width: 132px; flex: none; height: 104px; }

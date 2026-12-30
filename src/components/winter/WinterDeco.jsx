@@ -19,7 +19,7 @@ import { onScrollEnd } from '../../decoMotion.js';
 const pageBox = () => (document.querySelector('.app > .shell-v2 .app-scroll, .app .app-scroll') || document.documentElement).getBoundingClientRect();
 // Something on the page at this spot (a card, a picture, a button, words)?
 const PLAIN = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
-const thing = (el) => /^(IMG|SVG|CANVAS|VIDEO|BUTTON|INPUT|TEXTAREA|SELECT|A)$/i.test(el.tagName) || !PLAIN.test(getComputedStyle(el).backgroundColor) || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+const thing = (el) => el.matches('.day-sep, .new-sep, hr') || /^(IMG|SVG|CANVAS|VIDEO|BUTTON|INPUT|TEXTAREA|SELECT|A)$/i.test(el.tagName) || !PLAIN.test(getComputedStyle(el).backgroundColor) || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
 const roomFor = (r, sc) => {
   for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
     const x = r.left + (r.width * i) / 4;
@@ -31,9 +31,8 @@ const roomFor = (r, sc) => {
   }
   return true;
 };
-// Words with nothing but the scenery behind them, below `top`?
-const wordsBelow = (top, sc) => {
-  const end = sc.getBoundingClientRect().bottom;
+// Words with nothing but the scenery behind them, between these heights?
+const wordsIn = (top, end, sc) => {
   const walk = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let n = walk.nextNode(), i = 0; n && i < 4000; n = walk.nextNode(), i++) {
@@ -153,13 +152,16 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       if (!sc || !el.dataset.on || document.hidden || document.querySelector('.panel-backdrop')) return;
       const box = el.getBoundingClientRect();
       const lift = parseFloat(el.style.getPropertyValue('--lift')) || 0;
-      el.toggleAttribute('data-words', wordsBelow(box.bottom - lift - places(box.width, box.height, small).land, sc));
+      const land = box.bottom - lift - places(box.width, box.height, small).land;
+      el.toggleAttribute('data-words', wordsIn(land, box.bottom, sc));
+      // (The northern lights fill the sky's middle.)
+      if (lights.current) el.toggleAttribute('data-sky-words', wordsIn(box.top + box.height * 0.24, Math.min(land, box.top + box.height * 0.6), sc));
       const c = moon.current;
       if (c) {
-        // The moon itself, without its glow.
-        const size = c.offsetWidth / 5;
+        // The moon itself and a little air, without its glow.
+        const size = c.offsetWidth / 3.6;
         const y = c.offsetTop + c.offsetHeight / 2;
-        const spots = [0, 0.16, 0.34, 0.52, 0.68].flatMap((f) => [0, -0.09, 0.09].map((g) => [f * box.width, g * box.height]));
+        const spots = [0, 0.16, 0.34, 0.52, 0.68].flatMap((f) => [0, 0.08, 0.16, -0.08, 0.24].map((g) => [f * box.width, g * box.height]));
         const at = spots.find(([dx, dy]) => roomFor(new DOMRect(box.left + c.offsetLeft + c.offsetWidth / 2 - dx - size / 2, box.top + y + dy - size / 2, size, size), sc));
         // It only moves while it's out of sight.
         if (at && !c.hasAttribute('data-room')) c.style.transform = `translate(${-at[0]}px, ${at[1]}px)`;
@@ -249,7 +251,11 @@ export default function WinterDeco({ dark, deco, moving, page }) {
         <canvas className="wd-world" ref={world} />
         {dark && !small && <canvas className="wd-moon" ref={moon} />}
         <canvas className="wd-bot" ref={bot} />
-        {dark && !small && <canvas className="wd-lights" data-sway={full && moving ? '' : undefined} ref={lights} />}
+        {dark && !small && (
+          <div className="wd-glow">
+            <canvas className="wd-lights" data-sway={full && moving ? '' : undefined} ref={lights} />
+          </div>
+        )}
         {moving && !small && <canvas className="wd-air" ref={air} />}
       </div>
       {full && moving && <div className={`wd wd-near${dark ? ' dark' : ''}`} aria-hidden="true" ref={near} />}

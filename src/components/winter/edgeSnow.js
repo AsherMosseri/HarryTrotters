@@ -81,7 +81,7 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
   const dressed = new Map(); // element → { rule, host, key }
   let count = 0;
   let gone = false;
-  const dpr = Math.min(3, Math.ceil(window.devicePixelRatio || 1));
+  const dpr = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
   const k = full ? 1 : 0.82;
 
   const paint = (el, d) => {

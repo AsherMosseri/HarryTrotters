@@ -380,7 +380,7 @@ function snowbot(g, img, x, y, u, pal) {
   pool(g, x + 13 * u, y - 0.6 * u, 26 * u, 3.6 * u, pal.front[2], 0.7);
   stand(g, tinted(img, pal.rows[2].haze, pal.life), 'bot', x, y, BOT * u);
   const k = (BOT * u) / PARTS.bot.foot;
-  pool(g, x, y + (22 - PARTS.bot.foot) * k, 15 * u, 15 * u, WARM, 0.55 * Math.max(0.5, pal.warm));
+  pool(g, x, y + (22 - PARTS.bot.foot) * k, 8.5 * u, 8.5 * u, WARM, 0.4);
   if (pal.warm === 1) return;
   // On a page it's faint, but its antenna and eyes still glow.
   g.fillStyle = rgba(WARM, 0.75);

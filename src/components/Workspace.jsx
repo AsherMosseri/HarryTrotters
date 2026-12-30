@@ -339,7 +339,7 @@ function ThemeMenu({
                   </button>
                 ))}
               </div>
-              <p className="muted tiny">{LEVELS.find((lv) => lv.id === season.level)?.blurb}.</p>
+              <p className="muted tiny">{((lv) => (season.look === 'winter' && lv?.winter) || lv?.blurb)(LEVELS.find((lv) => lv.id === season.level))}.</p>
             </div>
           )}
         </>
