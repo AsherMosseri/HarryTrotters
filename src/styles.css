@@ -2,10 +2,17 @@
    On an iPad Home Screen app, iPadOS 26 blurs about the top 2rem below the
    status bar too (its "scroll edge" fade), whatever is painted there, so
    the app starts below it: the header, sidebar top and coin balance stay
-   sharp. Phones and browsers are unchanged. */
-:root { --sat: env(safe-area-inset-top); }
+   sharp. Phones and browsers are unchanged.
+   So the empty strip under an iPad's clock is the status bar's own inset plus
+   --blur-room, and nothing else: every page's first row starts right at its
+   end. To try less on a real iPad, change this one number (close the app all
+   the way and open it again to see the blur as it really is).
+   iPadOS before 26 doesn't blur, so it keeps no room (anchor-name: Safari 26). */
+:root { --sat: env(safe-area-inset-top); --blur-room: 32px; }
 @media (display-mode: standalone) and (min-width: 761px) and (min-height: 600px) and (pointer: coarse) {
-  :root { --sat: calc(env(safe-area-inset-top) + 32px); }
+  @supports (anchor-name: --a) {
+    :root { --sat: calc(env(safe-area-inset-top) + var(--blur-room)); }
+  }
 }
 :root {
   --bg: #f5f6fa;
