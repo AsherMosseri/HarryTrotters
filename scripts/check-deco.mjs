@@ -7,10 +7,12 @@
 //   --vp 390,1180     widths: 320, 390, 820, 1180, 1440 (default: all)
 //   --scheme dark     light,dark (default: both)
 //   --level full      subtle,medium,full (default: all)
-//   --page today      today,chat,board,shifts,team,market (default: all; chat
-//                     has a conversation open)
-//   --only layout     layout,words,contrast,busy,frames (default: all)
-//   --jobs 3          pages at once (frames always run alone)
+//   --page today      today,chat,board,columns,shifts,team,market,judging,
+//                     runs,lablog (default: all; chat has a conversation open,
+//                     board is Tasks, columns its Board tab)
+//   --only layout     layout,words,contrast,busy,follow,tap,depth,seam,rest,
+//                     frames (default: all)
+//   --jobs 3          pages at once (rest and frames always run alone)
 //
 // Every level in light and dark, on each page and width, next to the same page
 // with the look off:
@@ -19,10 +21,21 @@
 //             (Today's band is a different one: there, sizes only)
 //   words     holding still, nothing in front of the page covers any words
 //   contrast  words straight on the scenery stand out by 4.5 to 1 (big ones 3
-//             to 1), or as much as they do without the look
+//             to 1), or as much as they do without the look; on Full with the
+//             snow falling behind them too (not counting the few big flakes
+//             that drift by in front)
 //   busy      Full: nothing moves or shows in front while someone types or a
 //             page scrolls, nothing is drawn over a pop-up, and competition
 //             mode has none of it
+//   follow    the scenery stays right behind the page when the layout changes:
+//             a phone turned and back, an iPad's split view and back
+//   tap       snow knocked off a card never jumps: not after a tap, a second
+//             one, a resize or a turn
+//   depth     Full is never thinner than Medium, from the first moment
+//   seam      phones: no edge around Tasks' tabs, and words that scroll under
+//             them are hidden
+//   rest      Medium: nothing at all is drawn on Tasks and in a chat, and the
+//             scenery is plain images
 //   frames    Full, on a processor 4 times slower: what a frame costs
 // Exit code 1 if anything fails.
 import { createRequire } from 'module';
@@ -48,8 +61,8 @@ const list = (name, def) => opt(name, def).split(',');
 const VPS = list('vp', '320,390,820,1180,1440');
 const SCHEMES = list('scheme', 'light,dark');
 const LEVELS = list('level', 'subtle,medium,full');
-const PAGES = list('page', 'today,chat,board,shifts,team,market');
-const ONLY = list('only', 'layout,words,contrast,busy,frames');
+const PAGES = list('page', 'today,chat,board,columns,shifts,team,market,judging,runs,lablog');
+const ONLY = list('only', 'layout,words,contrast,busy,follow,tap,depth,seam,rest,frames');
 const SIZES = {
   320: { ...devices['iPhone SE'], viewport: { width: 320, height: 568 } },
   390: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } },
@@ -94,13 +107,14 @@ async function open({ vp, scheme, level, reduce = false, fixed = true }) {
   return { ctx, page, errors, vp };
 }
 async function go({ page, vp }, view) {
-  await page.goto(`http://localhost:${PORT}/?demo&open=view:${view}`);
+  await page.goto(`http://localhost:${PORT}/?demo&open=view:${view === 'columns' ? 'board' : view}`);
   await page.locator(vp < 700 ? '.bottom-nav' : '.sidebar, .bottom-nav').first().waitFor({ timeout: 90000 });
   await sleep(700);
   if (view === 'chat') {
     await page.locator('.c4-row').first().click();
     await sleep(500);
   }
+  if (view === 'columns') await page.locator('.tk-seg button', { hasText: 'Board' }).click();
   await sleep(1500);
 }
 
@@ -112,6 +126,8 @@ const layout = (page) =>
     for (const el of document.querySelectorAll('.app *')) {
       // (Not a title with its little snowflake, nor counts: the demo's people keep writing; nor the pets out for a walk.)
       if (el.matches(DECO) || el.closest('svg, .t4-band, .ws-scene') || el.matches('.phone-title, .page-title, .city-pet, .city-pet *, .sb-rail-badge, .bn-badge, .badge, [class*="count"]')) continue;
+      // The Board's columns start a little higher, for the snow on their first card (the cards don't move).
+      if (el.matches('.column-body')) continue;
       // What holds Today's band is as tall as the band makes it.
       if (el.querySelector('.t4-band')) continue;
       const r = el.getBoundingClientRect();
@@ -303,6 +319,26 @@ async function pageCheck(vp, scheme, view) {
       await s.ctx.close();
     }
   }
+  // With the snow falling: the least of a few moments.
+  if (ONLY.includes('contrast') && LEVELS.includes('full')) {
+    const s = await open({ vp, scheme, level: 'full' });
+    await go(s, view);
+    await sleep(2500);
+    const bare = (await words(s.page)).filter((e) => e.bare);
+    await css(s.page, `${NOTEXT} .wd-near { visibility: hidden !important; }`);
+    const least = bare.map(() => 99);
+    for (let i = 0; i < 8; i++) {
+      await sleep(450);
+      (await contrasts(await s.page.screenshot(), bare)).forEach((c, j) => (least[j] = Math.min(least[j], c)));
+    }
+    const bad = bare.map((e, i) => {
+      const j = plainWords.findIndex((p) => p.t === e.t && p.x === e.x);
+      const before = j >= 0 ? plainLeast[j] : 99;
+      return least[i] < Math.min(e.big ? 3 : 4.5, before - 0.2) && `"${e.t}" ${least[i].toFixed(2)} (without the look ${before === 99 ? '?' : before.toFixed(2)})`;
+    }).filter(Boolean);
+    check(!bad.length, `${at0} full, snowing: ${bare.length} words stand out ${bad.slice(0, 5).join(', ')}`);
+    await s.ctx.close();
+  }
 }
 
 // Someone types, scrolls, opens a pop-up.
@@ -380,6 +416,18 @@ async function busyCheck(vp, scheme) {
     return document.querySelector('.panel-backdrop [data-sn]') ? 'snow lies in it' : '';
   });
   check(!over, `${at}: nothing over a pop-up ${over}`);
+  // Nor does anything move under one: Today's band, the northern lights, the snow.
+  await go(s, 'today');
+  const moves = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest('.wd, .ws-live')).length);
+  const before = await moves();
+  await page.locator('.t4-task .tk-face').first().click();
+  await page.locator('.panel-backdrop').first().waitFor({ timeout: 5000 });
+  await sleep(900);
+  await page.evaluate(() => window.__cost.clear());
+  const under = await moves();
+  const band = await air();
+  await sleep(600);
+  check(before > 3 && under === 0 && band.n === (await air()).n, `${at}: everything holds still under a pop-up (${before} things moved, ${under} under it)`);
   // Competition mode: no scenery, no falling snow, no frost; all back afterwards.
   await go(s, 'today');
   const shows = () => page.evaluate(() => ['.wd-back', '.wd-near', '.ws-frost', '.pit-mode [data-sn]'].filter((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length)).join(' '));
@@ -421,9 +469,199 @@ async function frameCheck(vp, view, level = 'full') {
   return out;
 }
 
+// The layout changes at 760 px: a phone turned and back, an iPad's split view.
+async function followCheck(scheme) {
+  const off = (page) =>
+    page.evaluate(() => {
+      const a = document.querySelector('.app .app-scroll').getBoundingClientRect();
+      const b = document.querySelector('.wd-back').getBoundingClientRect();
+      const more = b.height - a.height; // (a phone's goes 20px further, under the tab bar's snow)
+      return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), more < 0 ? -more : more > 20.5 ? more : 0);
+    });
+  const s = await open({ vp: 390, scheme, level: 'full', fixed: false });
+  await go(s, 'board');
+  await s.page.goto(`http://localhost:${PORT}/?demo&open=view:chat`);
+  await s.page.locator('.c4-row').first().waitFor({ timeout: 30000 });
+  await sleep(1500);
+  await s.page.setViewportSize({ width: 844, height: 390 });
+  await sleep(1500);
+  check((await off(s.page)) <= 1, `phone ${scheme}: turned, the scenery is right behind the page (${await off(s.page)}px off)`);
+  await s.page.setViewportSize({ width: 390, height: 844 });
+  await sleep(1500);
+  if (await s.page.locator('.c4-row').count()) await s.page.locator('.c4-row').first().click();
+  await sleep(2000);
+  check((await off(s.page)) <= 1, `phone ${scheme}: turned back and a chat opened, it still is (${await off(s.page)}px off)`);
+  await s.ctx.close();
+  const p = await open({ vp: 1180, scheme, level: 'full', fixed: false });
+  await go(p, 'board');
+  await p.page.setViewportSize({ width: 590, height: 820 });
+  await sleep(1500);
+  check((await off(p.page)) <= 1, `iPad ${scheme}: in a split view (${await off(p.page)}px off)`);
+  await p.page.setViewportSize({ width: 1180, height: 820 });
+  await sleep(1500);
+  const wide = await p.page.locator('.sidebar').first().evaluate((e) => e.offsetWidth);
+  await p.page.locator('.sb-foot button').last().click();
+  await sleep(1800);
+  const slim = await p.page.locator('.sidebar').first().evaluate((e) => e.offsetWidth);
+  check(slim < wide && (await off(p.page)) <= 1, `iPad ${scheme}: back, and the sidebar folded (${wide} to ${slim}px; ${await off(p.page)}px off)`);
+  await p.ctx.close();
+}
+
+// How deep the snow on each thing is: its picture's own height over the edge, as it's shown.
+const depths = (page) =>
+  page.evaluate(async () => {
+    const out = [];
+    for (const el of document.querySelectorAll('.app-scroll [data-sn]')) {
+      const s = getComputedStyle(el, '::before');
+      const url = s.backgroundImage.match(/url\("(.+?)"\)/)?.[1];
+      if (!url) continue;
+      const img = await createImageBitmap(await (await fetch(url)).blob());
+      const c = new OffscreenCanvas(img.width, img.height).getContext('2d');
+      c.drawImage(img, 0, 0);
+      const d = c.getImageData(0, 0, img.width, img.height).data;
+      const k = (parseFloat(getComputedStyle(el).getPropertyValue('--sn-h')) || img.height) / img.height;
+      const up = parseFloat(getComputedStyle(el).getPropertyValue('--sn-up'));
+      let sum = 0;
+      for (let x = 0; x < img.width; x++) {
+        let y = 0;
+        while (y < img.height && d[(y * img.width + x) * 4 + 3] < 200) y++;
+        sum += Math.max(0, up - y * k);
+      }
+      out.push((sum / img.width) * (s.transform === 'none' ? 1 : new DOMMatrixReadOnly(s.transform).d));
+    }
+    return out;
+  });
+async function depthCheck(vp, scheme) {
+  const got = {};
+  for (const level of ['medium', 'full']) {
+    const s = await open({ vp, scheme, level, fixed: false });
+    await go(s, 'today');
+    got[level] = await depths(s.page);
+    if (level === 'full') {
+      await sleep(25000);
+      got.later = await depths(s.page);
+    }
+    await s.ctx.close();
+  }
+  const mean = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
+  const thin = got.full.filter((d, i) => d < got.medium[i] - 0.25).length;
+  check(got.medium.length > 4 && got.medium.length === got.full.length && !thin && mean(got.full) >= mean(got.medium), `${vp} ${scheme}: Full opens at least as deep as Medium (${mean(got.full).toFixed(1)} and ${mean(got.medium).toFixed(1)} px, ${got.full.length} things, ${thin} thinner)`);
+  check(mean(got.later) > mean(got.full) + 0.3, `${vp} ${scheme}: and piles up past it (${mean(got.later).toFixed(1)} px half a minute later)`);
+}
+
+// Taps on a card, a second one while the snow grows back, a resize and a turn.
+async function tapCheck(vp) {
+  const s = await open({ vp, scheme: 'dark', level: 'full', fixed: false });
+  await go(s, 'board');
+  await s.page.evaluate(() => {
+    Math.random = () => 0.3; // (a tap knocks some off, mostly)
+    window.__deep = [];
+    window.__taps = [];
+    const el = document.querySelector('.tk-row > .tk-face[data-sn]');
+    window.__card = el;
+    // (Not opened: just the snow's side of a tap.)
+    window.__tap = () => {
+      const r = el.getBoundingClientRect();
+      el.parentElement.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+      window.__taps.push(performance.now());
+      el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 90, clientY: r.top + 6 }));
+    };
+    setInterval(() => {
+      const m = getComputedStyle(el, '::before').transform;
+      window.__deep.push([performance.now(), m === 'none' ? 1 : new DOMMatrixReadOnly(m).d, el.isConnected]);
+    }, 40);
+  });
+  await s.page.evaluate(() => window.__tap());
+  await sleep(6000);
+  await s.page.evaluate(() => window.__tap());
+  await sleep(5000);
+  const { width, height } = SIZES[vp].viewport;
+  await s.page.setViewportSize({ width: width - 60, height });
+  await sleep(4000);
+  if (vp > 700) await s.page.setViewportSize({ width: height, height: width });
+  else await s.page.setViewportSize({ width, height: height - 80 });
+  await sleep(14000);
+  const got = await s.page.evaluate(() => ({ deep: window.__deep, taps: window.__taps }));
+  let down = '';
+  let up = '';
+  let least = 1;
+  got.deep.forEach(([t, d, on], i) => {
+    const was = got.deep[i - 1];
+    if (!was || !on || !was[2]) return;
+    least = Math.min(least, d);
+    const gap = Math.max(40, t - was[0]);
+    const tapped = got.taps.some((a) => t > a && t < a + 1000);
+    if (!tapped && d < was[1] - 0.01) down ||= `${was[1].toFixed(2)} to ${d.toFixed(2)} after ${((t - got.taps[0]) / 1000).toFixed(1)} s`;
+    if (Math.abs(d - was[1]) > 0.2 * (gap / 40)) up ||= `${was[1].toFixed(2)} to ${d.toFixed(2)} at once, after ${((t - got.taps[0]) / 1000).toFixed(1)} s`;
+  });
+  check(least < 0.6 && !down && !up && got.deep.at(-1)[1] > 0.75, `${vp}: a card's snow never jumps after a tap (down to ${least.toFixed(2)}, ${got.deep.at(-1)[1].toFixed(2)} at the end) ${down} ${up}`);
+  await s.ctx.close();
+}
+
+// The page just above and below Tasks' tabs, and just under them when they stay.
+async function seamCheck(vp, scheme) {
+  const s = await open({ vp, scheme, level: 'full' });
+  for (const view of ['board', 'milestones']) for (const banner of [true, false]) {
+    await go(s, view);
+    if (!banner) {
+      if (!(await s.page.locator('.announce-dismiss').count())) continue;
+      await s.page.locator('.announce-dismiss').click();
+      await sleep(1200);
+    } else if (view === 'board' && !(await s.page.locator('.announce-banner').count())) check(false, `${vp} ${scheme}: Tasks has its announcement`);
+    const h = await css(s.page, '.ws-frost, .ws-snow, .wd-air, .wd-near, .sonner, .toast, .undo-bar { visibility: hidden !important; } .app-scroll > :last-child { padding-bottom: 900px !important; }');
+    for (const y of [0, 30, 300]) {
+      await s.page.evaluate((y) => document.querySelector('.app-scroll').scrollTo(0, y), y);
+      await sleep(900);
+      const row = await s.page.evaluate(() => {
+        const e = document.querySelector('.tk-seg-row');
+        const r = e.getBoundingClientRect();
+        const sc = document.querySelector('.app-scroll').getBoundingClientRect();
+        const bg = getComputedStyle(e).backgroundColor;
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), at: Math.round(sc.top), solid: !/, 0(\.\d+)?\)|\/ 0|transparent/.test(bg) };
+      });
+      const pic = (await s.page.screenshot()).toString('base64');
+      const edges = [row.bottom, ...(row.top > row.at + 3 ? [row.top] : [])];
+      const step = await lab.evaluate(async ([pic, edges]) => {
+        const A = await window.pixels(pic);
+        const px = (x, y) => [0, 1, 2].map((k) => A.data[(y * A.width + x) * 4 + k]);
+        return Math.max(...edges.flatMap((y) => [3, 6, A.width - 7, A.width - 4].map((x) => Math.max(...px(x, y - 3).map((v, k) => Math.abs(v - px(x, y + 3)[k]))))));
+      }, [pic, edges]);
+      check(step <= 3 && row.solid, `${view} ${vp} ${scheme}${banner ? '' : ', no announcement'}, scrolled ${y}: no edge at the tabs (${step} of 255), words are hidden under them`);
+    }
+    await off(h);
+  }
+  await s.ctx.close();
+}
+
+// Medium rests: no frame asked for, nothing moving.
+async function restCheck(vp) {
+  const s = await open({ vp, scheme: 'dark', level: 'medium', fixed: false });
+  for (const view of ['board', 'chat']) {
+    await go(s, view);
+    await sleep(5000);
+    const cdp = await s.ctx.newCDPSession(s.page);
+    await cdp.send('Performance.enable');
+    const task = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value;
+    const start = await s.page.evaluate(() => (window.__cost.clear(), document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest('.wd, .ws-live, [data-sn]')).length));
+    const a = await task();
+    await sleep(4000);
+    const busy = ((await task()) - a) / 4;
+    const frames = await s.page.evaluate(() => window.__cost.size);
+    const left = await s.page.evaluate(() => [document.querySelectorAll('.wd-back canvas').length, document.querySelectorAll('.wd-back img').length]);
+    check(!left[0] && left[1] > 1, `${view} ${vp} medium: the scenery is images, its canvases are gone (${left[1]} and ${left[0]})`);
+    check(frames <= 4 && !start && busy < 0.03, `${view} ${vp} medium: at rest (${frames} frames in 4 s, ${start} things moving, ${(busy * 100).toFixed(1)}% busy)`);
+  }
+  await s.ctx.close();
+}
+
 const todo = [];
 if (ONLY.some((o) => /layout|words|contrast/.test(o))) for (const vp of VPS) for (const scheme of SCHEMES) for (const view of PAGES) todo.push(() => pageCheck(vp, scheme, view));
 if (ONLY.includes('busy') && LEVELS.includes('full')) for (const vp of VPS) for (const scheme of SCHEMES) todo.push(() => busyCheck(vp, scheme));
+const has = (vp) => VPS.includes(String(vp));
+if (ONLY.includes('follow') && has(390)) for (const scheme of SCHEMES) todo.push(() => followCheck(scheme));
+if (ONLY.includes('tap')) for (const vp of [390, 1180].filter(has)) todo.push(() => tapCheck(vp));
+if (ONLY.includes('depth')) for (const vp of [390, 1180].filter(has)) for (const scheme of SCHEMES) todo.push(() => depthCheck(vp, scheme));
+if (ONLY.includes('seam')) for (const vp of [320, 390].filter(has)) for (const scheme of SCHEMES) todo.push(() => seamCheck(vp, scheme));
 await Promise.all(
   Array.from({ length: Number(opt('jobs', 3)) }, async () => {
     while (todo.length) {
@@ -432,6 +670,7 @@ await Promise.all(
     }
   }),
 );
+if (ONLY.includes('rest')) for (const vp of [390, 1180].filter(has)) await restCheck(vp);
 if (ONLY.includes('frames')) {
   for (const vp of VPS.filter((v) => v === '390' || v === '1180')) for (const view of PAGES.filter((p) => /today|chat/.test(p))) {
     const f = await frameCheck(vp, view);

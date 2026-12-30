@@ -144,3 +144,13 @@ export function drawCap(w, o = {}) {
   g.putImageData(img, 0, 0);
   return cv;
 }
+
+export const PILE_MS = 90000;
+// How big the pictures are drawn: Medium, and Full once it's all come down.
+export const DEEP = { medium: 0.82, full: 1.1 };
+// How much of Full's lies there after ms: from Medium's (a touch more, for the
+// rounding to whole pixels) to all of it, faster at first.
+export const pileAt = (ms) => {
+  const from = DEEP.medium / DEEP.full + 0.035;
+  return from + (1 - from) * (1 - (1 - Math.min(1, ms / PILE_MS)) ** 1.6);
+};

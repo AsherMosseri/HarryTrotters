@@ -4,7 +4,7 @@
 // real snow: uneven, with no bare spots, rounded off at the corners.
 // scripts/check-deco.mjs looks at it in a browser.
 import { checks } from './assert.mjs';
-import { capShape } from '../src/components/winter/snowCap.js';
+import { capShape, DEEP, PILE_MS, pileAt } from '../src/components/winter/snowCap.js';
 
 const { ok, done } = checks();
 const KINDS = [
@@ -45,4 +45,12 @@ for (const [name, o, widths] of KINDS) {
   }
 }
 ok(JSON.stringify([1, 50, 200].map(capShape(300, { seed: 3 }))) === JSON.stringify([1, 50, 200].map(capShape(300, { seed: 3 }))), 'the same thing always gets the same snow');
+// How it piles up on Full.
+const pile = Array.from({ length: 41 }, (_, i) => pileAt((i * PILE_MS) / 40));
+ok(pile[0] * DEEP.full > DEEP.medium, `Full starts deeper than Medium (${(pile[0] * DEEP.full).toFixed(2)} and ${DEEP.medium})`);
+ok(pile.every((p, i) => !i || p > pile[i - 1]), 'and only ever grows');
+ok(pile.at(-1) === 1 && pileAt(PILE_MS * 9) === 1, 'up to all of it, and no further');
+let most = 0;
+for (let t = 0; t < PILE_MS; t += 1000) most = Math.max(most, (pileAt(t + 5000) - pileAt(t)) * 15);
+ok(most < 0.5, `less than half a pixel at a time on the deepest (${most.toFixed(2)}px)`);
 done();

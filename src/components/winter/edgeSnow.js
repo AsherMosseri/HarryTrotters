@@ -9,18 +9,9 @@
 // minute and a half, a hair at a time (nothing animates meanwhile); a tap on a
 // card can knock a clump loose (winterMotion.js), and what's left of it there
 // grows back.
-import { drawCap, CAP_PAD } from './snowCap.js';
+import { drawCap, CAP_PAD, DEEP, PILE_MS, pileAt } from './snowCap.js';
 
-export const PILE_MS = 90000;
 const STEP_MS = 5000;
-// How big the pictures are drawn: Medium, and Full once it's all come down.
-export const DEEP = { medium: 0.82, full: 1.1 };
-// How much of Full's lies there after ms: from Medium's (a touch more, for the
-// rounding to whole pixels) to all of it, faster at first.
-export const pileAt = (ms) => {
-  const from = DEEP.medium / DEEP.full + 0.035;
-  return from + (1 - from) * (1 - (1 - Math.min(1, ms / PILE_MS)) ** 1.6);
-};
 
 // What gets snow, the first match wins. up: the most it stands over the edge,
 // hang: the most it hangs below, r: the corners' radius, min: not on anything
