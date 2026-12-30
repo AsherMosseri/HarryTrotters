@@ -202,7 +202,7 @@ import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, st
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
 import { useSwitchUser } from './SwitchingUser.jsx';
-import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
+import { LoanSettings, loanLines, switchLoans, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
 import { RequestForms } from './RequestForms.jsx';
@@ -3658,12 +3658,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The ledger only loads whole (every entry anyone has, thousands by now, on
   // every start) once someone else's coins are needed: the Coins screen (its
   // boards, loans, team management's Everyone), casino reports, the Ads page,
-  // Controls' Coins tab, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
+  // Controls' Coin tools, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
   // then it's just the entries your own balance is counted from, which is the
   // same balance. Once loaded it stays for the visit.
   // ledgerAll: the ledger on hand is the whole one, from the server.
   const [everyoneCoins, setEveryoneCoins] = useState(false);
-  // Controls → Coins: open since the owner first looked at it, and what's been
+  // Controls → Coin tools: open since the owner first looked at it, and what's been
   // typed there and not saved yet (kept when Controls closes).
   const [coinToolsOpen, setCoinToolsOpen] = useState(false);
   const [coinDraft, setCoinDraft] = useState({});
@@ -6480,7 +6480,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               people={roster.filter((n) => n !== actor.name)}
               shutdown={shutdown}
               commandsOff={(settings.commands?.off || []).length}
-              covered={shutdownPage || commandsPage}
+              ready={controlsIn}
+              adsPaused={!!settings.ads?.paused}
+              covered={!!shutdownPage || commandsPage || adsPage}
               onSave={(patch) => store.saveControls(patch, actor)}
               onPreview={(p) => onPreview?.(p)}
               onShutdown={() => setShutdownPage(true)}
@@ -6489,6 +6491,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               moveToArcade={store.moveToArcade ? (req) => store.moveToArcade(req, actor) : null}
               watchMoveToArcade={store.watchMoveToArcade ? (cb) => store.watchMoveToArcade(cb) : null}
               account={(data) => store.account(data)}
+              loans={{ on: loans.cfg.on, set: (on) => switchLoans(loans.cfg, on, api.loan) }}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
               launch4={async (withReset) => {
                 // The server does both at once (functions/coinSeason.js), and only once.
@@ -6502,24 +6505,22 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               film={film.box}
               season={coinSeason}
               coinTools={
-                <>
-                  <CoinTools
-                    cfg={coinCfg}
-                    draft={coinDraft}
-                    setDraft={setCoinDraft}
-                    // Only what was changed; the season is never in it (only the server writes that).
-                    onSave={(coins) => api.saveCoinSettings(coins)}
-                    roster={roster}
-                    balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
-                    known={ledgerAll}
-                    ledger={ledger}
-                    onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
-                    onUndo={api.undoCoins}
-                    onOpen={() => setCoinToolsOpen(true)}
-                  />
-                  {store.coinSeason && <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} />}
-                </>
+                <CoinTools
+                  cfg={coinCfg}
+                  draft={coinDraft}
+                  setDraft={setCoinDraft}
+                  // Only what was changed; the season is never in it (only the server writes that).
+                  onSave={(coins) => api.saveCoinSettings(coins)}
+                  roster={roster}
+                  balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
+                  known={ledgerAll}
+                  ledger={ledger}
+                  onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
+                  onUndo={api.undoCoins}
+                  onOpen={() => setCoinToolsOpen(true)}
+                />
               }
+              seasonTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {
                 setControlsPage(false);

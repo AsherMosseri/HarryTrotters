@@ -1,0 +1,104 @@
+/* The owner's Controls (components/ControlsPage.jsx): Help's window (help.css)
+   with cards of rows and switches in it. */
+.panel-backdrop.center > .dialog.controls-page { --off: #92400e; --off-bg: #fef3c7; gap: 0; }
+:root[data-theme='dark'] .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .panel-backdrop.center > .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; } }
+@media (min-width: 761px) { .panel-backdrop.center > .dialog.controls-page { width: 620px; } }
+.controls-page .help-scroll { gap: 14px; padding-top: 14px; }
+.controls-page :is(p, h3) { margin: 0; }
+.controls-page p { font-size: 15px; line-height: 1.45; }
+.controls-page h3 { font-size: 17px; }
+.controls-page :is(.btn, .segmented button, .ctl-person) { min-height: 44px; }
+.controls-page .help-search { position: sticky; top: 0; z-index: 3; }
+.ctl-page { display: flex; flex-direction: column; gap: 14px; }
+
+/* ---- the front ---- */
+.ctl-hero { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: var(--accent-soft); }
+.ctl-hero-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--accent); color: #fff; }
+.ctl-hero-text { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; }
+.ctl-hero-text > b { font-size: 18px; line-height: 1.25; }
+.ctl-group-of { display: flex; flex-direction: column; gap: 7px; }
+.ctl-group-of > h3 { padding: 0 4px; font-size: 14px; font-weight: 650; color: var(--muted); }
+.ctl-card { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.ctl-pad { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; }
+.ctl-card > * + * { border-top: 1px solid var(--border); }
+.ctl-pad > * + * { border-top: 0; }
+.ctl-pad > h3 + p { margin-top: -6px; }
+.ctl-card > .help-row { min-height: 50px; }
+.ctl-card > .help-row .small { flex: none; font-size: 14px; font-weight: 500; }
+.ctl-card > .help-row .ctl-hint { font-weight: 400; }
+/* Something that's off: the one thing here with a color of its own. */
+.ctl-off { flex: none; display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--off-bg); color: var(--off); font-size: 13px; font-weight: 650; line-height: 1.4; }
+.ctl-off.bad { background: var(--danger); color: #fff; }
+
+/* ---- a row with a switch ---- */
+.ctl-line { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; }
+.ctl-line-ic { flex: none; color: var(--muted); }
+.ctl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; font-size: 15.5px; overflow-wrap: anywhere; }
+.ctl-text > b { font-weight: 600; }
+.ctl-hint { font-size: 14px; line-height: 1.4; color: var(--muted); font-weight: 400; }
+/* A group: its words open the list under it. A phone has just the arrow. */
+.ctl-fold { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; border: 0; padding: 0; background: none; color: var(--text); font: inherit; cursor: pointer; border-radius: 8px; }
+.ctl-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ctl-more { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 14px; font-weight: 600; }
+.ctl-more .icon { transition: transform 0.15s; }
+[aria-expanded='true'] > .ctl-more .icon { transform: rotate(180deg); }
+.ctl-subs { margin: 0 0 6px 14px; border-left: 2px solid var(--border); }
+.ctl-subs .ctl-line { min-height: 48px; padding: 5px 14px; }
+.ctl-subs .ctl-text { font-size: 15px; }
+.ctl-subs .ctl-text > b { font-weight: 500; }
+.controls-page .ctl-switch { width: 48px; height: 28px; }
+.controls-page .ctl-switch input { inset: -10px; width: calc(100% + 20px); height: calc(100% + 20px); }
+.controls-page .ctl-switch span { background: color-mix(in srgb, var(--muted) 55%, var(--surface)); }
+.controls-page .ctl-switch span::after { width: 22px; height: 22px; }
+.controls-page .ctl-switch input:checked + span { background: var(--accent); }
+.controls-page .ctl-switch input:checked + span::after { transform: translateX(20px); }
+.controls-page .ctl-switch.mixed span { background: color-mix(in srgb, var(--accent) 60%, var(--surface)); }
+.controls-page .ctl-switch.mixed span::after { transform: translateX(10px); }
+.controls-page .ctl-switch input:disabled { cursor: default; }
+.controls-page .ctl-switch input:disabled + span { opacity: 0.5; }
+.ctl-log { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+.ctl-log .segmented button { flex: 1; }
+
+/* ---- the other pages ---- */
+.ctl-lead { padding: 0 4px; }
+.ctl-said { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.ctl-item-said { margin: 0 14px 12px; }
+.ctl-foot { display: flex; flex-direction: column; gap: 10px; padding: 0 4px; color: var(--muted); }
+p.ctl-foot, .ctl-foot > p { font-size: 14px; }
+.ctl-foot .btn { color: var(--text); }
+.ctl-pad > .btn { align-self: flex-start; }
+.ctl-pad > .ctl-big { align-self: stretch; justify-content: center; min-height: 48px; font-size: 16px; }
+.controls-page .cs-reset-box { align-self: stretch; padding: 14px; gap: 12px; outline: none; }
+.controls-page .cs-check:has(> span) { align-items: flex-start; }
+.controls-page .cs-check { gap: 10px; min-height: 44px; font-size: 15px; }
+.controls-page .cs-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.controls-page .cs-check > span { display: flex; flex-direction: column; gap: 2px; }
+.ctl-ask { margin: 0 14px 14px; }
+.acct-waiting { color: var(--accent); font-weight: 600; }
+.acct-locked { color: var(--danger-text, var(--danger)); font-weight: 600; }
+.ctl-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
+.ctl-person { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ctl-person:hover { background: var(--surface-2); }
+/* Loans, coins and the coin season bring their own rows (Loans.jsx, CoinTools.jsx, CoinSeason.jsx). */
+.ctl-embed { display: flex; flex-direction: column; gap: 14px; }
+.ctl-embed > .cmd-admin-group { gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.ctl-embed h4 { margin: 0; font-size: 16px; font-weight: 650; }
+.ctl-embed .cmd-fold { border-top: 1px solid var(--border); padding: 0; }
+.ctl-embed > .cmd-admin-group > .cmd-fold + .cmd-fold { margin-top: -10px; }
+.ctl-embed > .cmd-admin-group > .cmd-fold:last-child { margin-bottom: -12px; }
+.ctl-embed .cs-season-admin > .cmd-admin-head { display: none; }
+.ctl-embed .cmd-fold h4 { font-size: 15px; font-weight: 600; }
+.ctl-embed > .cmd-admin-group > .cmd-fold:only-child { border-top: 0; margin: -10px 0; }
+.ctl-embed .cmd-admin-row { padding: 4px 0; }
+.ctl-embed .cmd-admin-row:hover { background: none; }
+.ctl-embed .ctl-title { font-size: 15px; font-weight: 600; max-width: none; }
+.ctl-embed .small, .ctl-embed .tiny { font-size: 14px; }
+.ctl-embed p { font-size: 14.5px; }
+.move-kinds-what { display: block; }
+
+@media (max-width: 480px) {
+  .ctl-more > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ctl-hero { flex-wrap: wrap; }
+  .ctl-hero > .btn { flex: 1 0 100%; justify-content: center; }
+}

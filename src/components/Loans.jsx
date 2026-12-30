@@ -931,6 +931,14 @@ function ChangeLength({ loan, side, busy, run, now, open: lenderOpen, setOpen: s
 }
 
 // Asher's bank settings (Controls, Loans). Saved by the loanManage function.
+// Turning loans on or off: a switch of its own in Controls. Off hides the Loans
+// tab and stops new loans; ones already going pause (no interest or late fees)
+// and can still be paid back. → { ok } or { error }.
+export async function switchLoans(cfg, on, call) {
+  const r = await call('loanManage', { action: 'settings', settings: { ...cfg, on } });
+  return r?.ok ? { ok: true } : { error: errText(r) };
+}
+
 export function LoanSettings({ cfg, call }) {
   const [draft, setDraft] = useState(cfg);
   const [state, setState] = useState('');
@@ -972,21 +980,6 @@ export function LoanSettings({ cfg, call }) {
   );
   return (
     <section className="cmd-admin-group loan-settings">
-      <div className={`cmd-admin-row${draft.on ? '' : ' off'}`}>
-        <b className="ctl-title">Loans</b>
-        <span className="muted small grow">
-          Asking the bank or a teammate. Off hides the Loans tab and stops new loans. Loans already going pause (no interest or late fees) and can still be paid back.
-        </span>
-        <Switch
-          checked={draft.on}
-          onChange={(v) => {
-            const next = { ...draft, on: v };
-            setDraft(next);
-            save(next);
-          }}
-          label="Loans on"
-        />
-      </div>
       {num('Bank loans at a time', 'bankOpen', 'Per person, waiting ones included. 0 stops the bank.', 5)}
       {num('Loans from teammates at a time', 'peerOpen', 'Per person, as the borrower.', 5)}
       <div className="cmd-admin-row loan-set-row">
