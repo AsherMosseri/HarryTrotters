@@ -203,7 +203,36 @@ export default function Sidebar({
   }, [page, currentConv?.key, rail]);
   if (rail) {
     const chatCount = Object.values(unread).reduce((n, u) => n + (u.muted ? u.mentions : u.count), 0);
-    const pages = GROUPS.flatMap(([, ids]) => ids).filter(show);
+    // The same order as the open sidebar: the first group, Chat and the Arcade
+    // under it (4.0; before that the chats are its last list), then the rest.
+    const main = GROUPS[0][1].filter(show);
+    const others = GROUPS.slice(1).flatMap(([, ids]) => ids).filter(show);
+    const pageButton = (id) => (
+      <button
+        key={id}
+        className={`sb-rail-btn${page === id ? ' active' : ''}`}
+        onClick={() => setPage(id)}
+        aria-label={live?.[id] ? `${LABELS[id]}, ${LIVE[id]}` : LABELS[id]}
+        title={LABELS[id]}
+      >
+        <Icon name={id} size={20} />
+        {id === 'team' && joining > 0 && <span className="sb-rail-badge">{joining}</span>}
+        {counts[id] > 0 && <span className="sb-rail-badge">{counts[id]}</span>}
+        {live?.[id] && !(counts[id] > 0) && <span className="shift-live sb-rail-live" aria-hidden="true" />}
+      </button>
+    );
+    const chatButton = chatOn && currentConv && (
+      <button
+        className={`sb-rail-btn${page === 'chat' ? ' active' : ''}${convPop ? ' open' : ''}`}
+        onClick={(e) => setConvPop(convPop ? null : { el: e.currentTarget })}
+        aria-label="Chat"
+        aria-expanded={!!convPop}
+        title="Chat"
+      >
+        <Icon name="chat" size={20} />
+        {chatCount > 0 && <span className="sb-rail-badge">{chatCount > 99 ? '99+' : chatCount}</span>}
+      </button>
+    );
     return (
       <aside className="sidebar rail">
         <div className="sb-top">
@@ -217,32 +246,8 @@ export default function Sidebar({
           {topRight}
         </div>
         <nav className="sb-scroll" aria-label="Pages" ref={navRef}>
-          {pages.map((id) => (
-            <button
-              key={id}
-              className={`sb-rail-btn${page === id ? ' active' : ''}`}
-              onClick={() => setPage(id)}
-              aria-label={live?.[id] ? `${LABELS[id]}, ${LIVE[id]}` : LABELS[id]}
-              title={LABELS[id]}
-            >
-              <Icon name={id} size={20} />
-              {id === 'team' && joining > 0 && <span className="sb-rail-badge">{joining}</span>}
-              {counts[id] > 0 && <span className="sb-rail-badge">{counts[id]}</span>}
-              {live?.[id] && !(counts[id] > 0) && <span className="shift-live sb-rail-live" aria-hidden="true" />}
-            </button>
-          ))}
-          {chatOn && currentConv && (
-            <button
-              className={`sb-rail-btn${page === 'chat' ? ' active' : ''}${convPop ? ' open' : ''}`}
-              onClick={(e) => setConvPop(convPop ? null : { el: e.currentTarget })}
-              aria-label="Chat"
-              aria-expanded={!!convPop}
-              title="Chat"
-            >
-              <Icon name="chat" size={20} />
-              {chatCount > 0 && <span className="sb-rail-badge">{chatCount > 99 ? '99+' : chatCount}</span>}
-            </button>
-          )}
+          {main.map(pageButton)}
+          {four && chatButton}
           {arcade && (
             <button className={`sb-rail-btn${page === 'arcade' ? ' active' : ''}`} onClick={arcade.onOpen} aria-label="Arcade" title="Arcade">
               <Icon name="arcade" size={20} />
@@ -254,6 +259,8 @@ export default function Sidebar({
               <Icon name="gift" size={20} />
             </button>
           )}
+          {others.map(pageButton)}
+          {!four && chatButton}
         </nav>
         {convPop && (
           <ConvPop
