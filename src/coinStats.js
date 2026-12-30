@@ -212,6 +212,19 @@ export function coinStats(history = [], { now = Date.now(), days = 30 } = {}) {
   };
 }
 
+// The leaderboard's places, in the board's order: 1, 2, 3…, or null for no
+// place. Nobody has one until someone has earned something: with everyone at 0,
+// or at what the season started with, an order would only be the alphabet's.
+// earned: the Earned by working board, where 0 is never a place.
+export function boardPlaces(rows = [], { earned = false } = {}) {
+  const top = Math.max(0, ...rows.map((r) => r.coins));
+  const none = top <= 0 || (!earned && rows.length > 1 && rows.every((r) => r.coins === top));
+  return rows.map((r, i) => (none || (earned && r.coins <= 0) ? null : i + 1));
+}
+
+// A loan's interest as what it costs: "10% one time", "5% a week" (4.0's form).
+export const interestWords = (rate, style) => (!Number(rate) ? 'no interest' : `${rate}% ${style === 'weekly' ? 'a week' : 'one time'}`);
+
 // The balance after each line, oldest first: [{ at, v }]. The last point is
 // the balance itself (sumCoins, the History tab's total). Long histories are
 // thinned to `max` points (the newest is always kept).

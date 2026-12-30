@@ -6,6 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { FIRST_MINUTE, SHOW_FOR, filmDue, filmOf, filmWaits, nextAt, stopped } from '../src/film/rules.js';
 import { backStep } from '../src/film/backStep.js';
+import { gearPts, meshed } from '../src/film/gears.js';
+import { LOCK, PARTS_LOCKING, RT, SHELLS, T } from '../src/film/times.js';
 import { LONGEST_WAIT, ONE_ROUND, appCovered, cantWait, coverApp, holdCover, inputGuard, waitForPicker } from '../src/cover.js';
 import * as S from '../src/seen.js';
 import { clockFixes, onClockFixed, serverNow, setServerSkew, siteTime } from '../src/serverTime.js';
@@ -266,6 +268,41 @@ const browser = () => {
   siteTime(new Date(real - 20 * DAY).toUTCString());
   ok(Math.abs(serverNow() - Date.now() - 5000) < 50, 'a timed answer from the server always wins');
   off();
+}
+
+// ---- the countdown's gears ----
+{
+  const [na, nb] = [24, 12];
+  const [A, B] = [gearPts(na), gearPts(nb)];
+  const put = (G, r, x, y) => G.map(([a, b]) => [a * Math.cos(r) - b * Math.sin(r) + x, a * Math.sin(r) + b * Math.cos(r) + y]);
+  const inside = ([x, y], G) => G.reduce((c, [ax, ay], i) => {
+    const [bx, by] = G.at(i - 1);
+    return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !c : c;
+  }, false);
+  const near = (p, G) => Math.min(...G.map(([ax, ay], i) => {
+    const [bx, by] = G.at(i - 1);
+    const k = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2)));
+    return Math.hypot(p[0] - ax - k * (bx - ax), p[1] - ay - k * (by - ay));
+  }));
+  let crossed = 0;
+  let widest = 0;
+  for (const dir of [-0.3, -1.05, 2.8, 2.09]) for (let s = 0; s <= 40; s++) {
+    const rot = ((s / 40) * T.n * 2 * Math.PI) / na;
+    const [x, y] = [Math.cos(dir), Math.sin(dir)].map((v) => (v * (na + nb)) / 2);
+    const [a, b] = [put(A, rot, 0, 0), put(B, meshed(na, nb, rot, dir), x, y)];
+    const [atA, atB] = [b.filter(([u, v]) => Math.hypot(u, v) < na / 2 + 1.6), a.filter(([u, v]) => Math.hypot(u - x, v - y) < nb / 2 + 1.6)];
+    crossed += atA.filter((p) => inside(p, a)).length + atB.filter((p) => inside(p, b)).length;
+    widest = Math.max(widest, Math.min(...atA.map((p) => near(p, a))));
+  }
+  eq(crossed, 0, 'no tooth is ever inside the other gear, all through the countdown');
+  ok(widest < 0.2, `…and they stay close enough to drive each other (${widest.toFixed(2)} of a tooth size)`);
+}
+
+// ---- its times ----
+{
+  ok(RT.whole > T.lines && RT.whole < LOCK(0), 'every line is in place before the first piece turns solid');
+  ok(LOCK(PARTS_LOCKING - 1) < RT.power && RT.power < T.hush, 'the last piece is in before the power comes on');
+  eq([T.lines + 4 * T.each, T.hush < T.slam, SHELLS.every(([t]) => t > T.slam && t < T.soon)], [T.hush, true, true], 'four lines, a silence, the headline, then the fireworks');
 }
 
 // ---- nobody without 4.0 ----

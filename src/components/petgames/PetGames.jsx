@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RALLY_COUNT, RALLY_LEVELS } from '../../../functions/shared/petRally.js';
 import { DIFFS, SCORE_GAMES, bestsAt, boardOf, defenseByMode, defenseOpen, mergeBests, puttByMode, puttOpen, rallyByMode, rallyOpen, rallyTime } from '../../../functions/shared/petgames.js';
 import { DEF_COUNT, DEF_MAPS } from '../../../functions/shared/petDefense.js';
@@ -32,6 +32,7 @@ import { JAM_LEVELS, jamLevel } from '../../../functions/shared/petjam.js';
 import { readSettings, saveSettings } from '../../petgames/jamSettings.js';
 import { forgetCurrent } from '../../petgames/ownSong/load.js';
 import { useControls } from '../../controls.js';
+import { afterGame } from '../../petgames/leave.js';
 import { BattleBoard, BattleMoves, BattleRecord } from '../PetBattle.jsx';
 
 // The pet games screen (3.2): pick Pet Hop, Pet Rally or Pet Jam (3.4), play
@@ -112,8 +113,18 @@ export default function PetGames({ actor, start = {}, onClose }) {
   // 3.11: which Pet Defense map's board shows (the last one played).
   const [defBoard, setDefBoard] = useState(1);
   const setNewMode = (g, m) => setNewModes((o) => ({ ...o, [g]: saveMode(g, m) }));
-  const [playing, setPlaying] = useState(start.game === 'hop' ? { game: 'hop', mode: hopMode, n: 1 } : null);
-  useEscape(() => (playing ? setPlaying(null) : onClose()));
+  // From the Arcade, Hop opens on its own page like the other games: Back goes
+  // to the Arcade, so this is where its difficulty is picked.
+  const [playing, setPlaying] = useState(start.game === 'hop' && start.from !== 'arcade' ? { game: 'hop', mode: hopMode, n: 1 } : null);
+  // The menu comes back where it was scrolled to, not at its top.
+  const menu = useRef(null);
+  const menuTop = useRef(0);
+  useLayoutEffect(() => {
+    if (!playing && menu.current) menu.current.scrollTop = menuTop.current;
+  }, [playing]);
+  // Leaving a game: back to its list, or to the Arcade it was tapped in.
+  const quit = () => (afterGame(start, playing) === 'close' ? onClose() : setPlaying(null));
+  useEscape(() => (playing ? quit() : onClose()));
 
   // Everyone's bests (only while this is open).
   const [docs, setDocs] = useState(null);
@@ -281,7 +292,6 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const { pet, st } = entry;
 
   if (playing) {
-    const quit = () => setPlaying(null);
     return (
       <div className="panel-backdrop center pg-backdrop playing">
         <div className="dialog pg-dialog playing" role="dialog" aria-label={GAME_INFO[playing.game].name}>
@@ -452,7 +462,7 @@ export default function PetGames({ actor, start = {}, onClose }) {
   const play = (game, extra = {}) => setPlaying({ game, mode: newModes[game], n: Date.now(), ...extra });
   return (
     <div className="panel-backdrop center pg-backdrop" onClick={onClose}>
-      <div className="dialog pg-dialog" role="dialog" aria-label="Pet games" onClick={(e) => e.stopPropagation()}>
+      <div ref={menu} className="dialog pg-dialog" role="dialog" aria-label="Pet games" onClick={(e) => e.stopPropagation()} onScroll={(e) => (menuTop.current = e.currentTarget.scrollTop)}>
         <div className="panel-head">
           <h2>Pet games</h2>
           <span className="spacer" />

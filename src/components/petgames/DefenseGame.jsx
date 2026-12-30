@@ -6,7 +6,7 @@ import { play as sfx, wake } from '../../petgames/sfx.js';
 import { ModeChip } from './ModePicker.jsx';
 import { GamePet, PausePanel, SoundButton, soundOf } from './ArcadeParts.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSay } from './kit.js';
 import { isTouch } from '../../util.js';
 
 // Pet Defense (3.11): junk, bugs and rogue parts come along the path to the
@@ -244,6 +244,8 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
   const won = st === 'won';
   const lost = st === 'lost';
   const over = won || lost;
+  useHoldXp(!over);
+  const says = useSay();
   const R = defRules(mode, Math.max(1, hud.wave));
   const tier = Math.min(DIFFS.length - 1, Math.floor(R.tier || 0));
   const newBest = !infinite && won && (!before.current || hud.score > before.current.score);
@@ -430,10 +432,10 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
                 <span className="pg-champ">All {DEF_COUNT} maps saved!</span>
               )}
               <button className="btn" onClick={fresh}>
-                Again
+                {says('Play again', 'Again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                Maps
+                {says('Back', 'Maps')}
               </button>
             </div>
           </div>
@@ -455,10 +457,10 @@ export default function DefenseGame({ pet, photo, stage, chubby, mode = 'normal'
             )}
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={fresh} autoFocus={!isTouch}>
-                Try again
+                {says('Play again', 'Try again')}
               </button>
               <button className="btn" onClick={onQuit}>
-                {infinite ? 'Back' : 'Maps'}
+                {infinite ? 'Back' : says('Back', 'Maps')}
               </button>
             </div>
           </div>

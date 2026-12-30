@@ -238,6 +238,7 @@ html:root:root .arc .arc-play .cz-actions > .btn.primary { background: var(--arc
 .arc .arcm-booth .cz-ticket.closed { filter: none; opacity: 1; }
 .arc .arcm-booth .cz-ticket.closed .cz-big { color: var(--arc-muted); }
 .arcm-pot { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; font-family: var(--mono); font-size: 34px; font-weight: 800; line-height: 1.1; color: var(--arc-coin); }
+.arcm-pot-new { font-family: var(--font, inherit); font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--arc-text); }
 .arcm-pot .cz-coin-mark { --jc: 26px; }
 .arcm-pot-k { font-family: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--arc-muted); }
 .arcm-booth-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--arc-muted); }
@@ -373,6 +374,11 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play .ttt-grid { padding: 10px; border-radius: 22px; background: #1d1450; box-shadow: inset 0 0 0 2px var(--arc-c), 0 0 26px rgb(157 140 255 / 30%); }
 .arc .arc-play .ttt-cell { background: #120c2e; box-shadow: inset 0 0 0 1.5px rgb(157 140 255 / 45%); border-radius: 14px; }
 .arc .arc-play .ttt-cell:not(:disabled):hover { background: #251b5e; box-shadow: inset 0 0 0 2px var(--arc-b); }
+.arcm-ttt { width: 62%; height: 62%; fill: none; stroke-width: 3.4; stroke-linecap: round; vertical-align: middle; }
+.arcm-ttt.x { stroke: var(--arc-a); }
+.arcm-ttt.o { stroke: var(--arc-b); }
+.arc .arc-vs .arcm-ttt { width: 20px; height: 20px; }
+.arc .arc-play .ttt-cell { display: grid; place-items: center; }
 .arc .arc-play .ttt-cell.line { background: rgb(63 227 210 / 22%); box-shadow: inset 0 0 0 2px var(--arc-b), 0 0 14px rgb(63 227 210 / 45%); }
 .calm-chat .arc .arc-play :is(.c4-grid, .ttt-grid, .c4-cell.red, .c4-cell.yellow, .ttt-cell.line, .mc-board) { box-shadow: none; }
 
@@ -380,7 +386,16 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play :is(.arc-c4, .arc-ttt).in-view { align-items: center; gap: 14px; }
 .arc .arc-play :is(.arc-c4, .arc-ttt).in-view > .arcm-turn { align-self: center; width: min(100%, 600px); box-sizing: border-box; }
 
-/* Battleship: the Arcade's sea. */
+/* A black piece beside a name was black on near-black: a chess piece
+   sits on a lighter disc, a stone has a light ring. */
+.arc .chess-vs .arc-vs .bg-mark { box-shadow: 0 0 0 2px #d9d3f7; }
+.arc .chess-vs .arc-vs .cp { box-sizing: content-box; padding: 2px; border-radius: 50%; background: #8f83d6; }
+
+/* Battleship: the Arcade's sea. On a phone the board you fire at is the whole
+   width (squares were about 24 points); your fleet is small under it. */
+@media (max-width: 760px) {
+  .arc .arc-play .bs-view.player:not(.done) .bs-view-boards { --bs-t: min(100cqw, 560px); }
+}
 .arc .arc-play .bs-dock-ship { background: var(--arc-surface); border-color: var(--arc-line); min-height: 44px; }
 .arc .arc-play .bs-dock-ship.on { border-color: var(--arc-b); box-shadow: inset 0 0 0 1px var(--arc-b); background: rgb(63 227 210 / 14%); }
 .arc .arc-play .bs-dock-ship.on .bs-pips i { background: var(--arc-b); }
@@ -504,8 +519,11 @@ html:root:root .arc .arc-play :is(.arc-chess, .chess-view) { --cb-light: #ddd6f7
 .arc .arc-play .arc-race .race-text .ok { color: var(--arc-good); }
 .arc .arc-play .arc-race .race-text .bad { color: #ffd1d1; background: rgb(255 90 90 / 35%); }
 .arc .arc-play .arcm-lanes { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; border-radius: 18px; background: #0f0b26; box-shadow: inset 0 0 0 1.5px var(--arc-line); }
-.arc .arc-play .arcm-lane { display: grid; grid-template-columns: minmax(64px, 7.5em) minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; }
-.arc .arc-play .arcm-lane-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+/* The name has a line of its own over its lane, so a long one isn't cut. */
+.arc .arc-play .arcm-lane { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 44px; }
+.arc .arc-play .arcm-lane-who { grid-column: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.arc .arc-play .arcm-lane-track { grid-column: 1 / -1; grid-row: 2; }
+.arc .arc-play .arcm-lane-end { grid-column: 2; grid-row: 1; }
 .arc .arc-play .arcm-lane-track {
   position: relative; height: 34px; border-radius: 10px; background: repeating-linear-gradient(90deg, transparent 0 18px, rgb(189 182 227 / 18%) 18px 28px) center / 100% 2px no-repeat, #1c1640;
   box-shadow: inset -4px 0 0 var(--arc-coin);

@@ -7,6 +7,7 @@ import { coinStyled } from '../../coinFormat.js';
 import { celebrate } from '../../motion.js';
 import { useCantWait } from '../../cover.js';
 import { useEscape } from '../../util.js';
+import { useV4 } from '../../controls.js';
 import * as fun from '../../../functions/shared/funGames.js';
 import * as M from '../../../functions/shared/minesweeper.js';
 import TetrisPlay, { boardText } from './TetrisPlay.jsx';
@@ -43,7 +44,11 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
-  const playing = phase === 'play';
+  // 4.0: after a mine goes off the board stays, with every mine showing, until
+  // you go on. The game is sent in right away all the same.
+  const v4 = useV4();
+  const [boom, setBoom] = useState(false);
+  const playing = phase === 'play' || boom;
   useEscape(() => !playing && onClose());
   // Against someone, or for the board: from the countdown on, it goes on without you.
   useCantWait((phase === 'count' || playing) && fun.COMPETITIVE.includes(pick?.mode));
@@ -53,6 +58,7 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
     setError('');
     setResult(null);
     setSession(null);
+    setBoom(false);
     setPhase('count');
     setRound((n) => n + 1);
   };
@@ -84,6 +90,7 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   };
 
   const finish = async ({ moves, summary, server }) => {
+    if (v4 && game === 'minesweep' && (server ? server.lost : summary.lost)) setBoom(true);
     if (server) {
       setResult({ ...server, local: summary });
       setPhase('done');
@@ -103,7 +110,7 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
 
   const title = fun.GAME_LABEL[game];
   return (
-    <div className={`panel-backdrop center fun-backdrop${playing ? ' playing' : ''}`}>
+    <div className={`panel-backdrop center fun-backdrop${start.look || ''}${playing ? ' playing' : ''}`}>
       <div className={`dialog fun-dialog fun-${game}${playing ? ' playing' : ''}`} role="dialog" aria-label={title}>
         <div className="panel-head fun-head">
           <span className="fun-title">
@@ -140,14 +147,22 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
           </div>
         )}
         {phase === 'count' && <Countdown key={round} until={pick.race?.startAt} onDone={launch} />}
-        {phase === 'play' && session && <Play game={game} session={session} pick={pick} api={api} actor={actor} onEnd={finish} />}
-        {phase === 'sending' && (
+        {playing && session && <Play game={game} session={session} pick={pick} api={api} actor={actor} onEnd={finish} />}
+        {boom && (
+          <div className="fun-boom" role="status">
+            <span>You hit a mine. Here’s where they all were; a crossed-out flag wasn’t one.</span>
+            <button className="btn primary" onClick={() => setBoom(false)}>
+              See how it went
+            </button>
+          </div>
+        )}
+        {phase === 'sending' && !boom && (
           <div className="fun-msg">
             <b>Checking your game…</b>
             <span className="muted small">The server replays every move.</span>
           </div>
         )}
-        {phase === 'done' && (
+        {phase === 'done' && !boom && (
           <Result
             game={game}
             session={session}
@@ -456,6 +471,7 @@ function Play({ game, session, pick, api, actor, onEnd }) {
         bot={bot}
         other={other}
         canPause={!competitive}
+        race={pick.race}
         onLock={(g) => send({ game, board: boardText(g.board), score: g.score, lines: g.lines, cells: 0, over: g.over, done: false })}
         onEnd={end}
       />

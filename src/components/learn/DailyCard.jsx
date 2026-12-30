@@ -99,6 +99,7 @@ export function DailyCard({ c, onPerson }) {
               <b>Fix:</b> <code>{String(mine.fixed).trim()}</code>
             </p>
           )}
+          {mine.photo && <img className="lq-fb-photo" src={mine.photo} alt="The part" draggable="false" />}
           {mine.explain && <p className="lq-fb-explain">{mine.explain}</p>}
           {mine.fix && (
             <p className="small">

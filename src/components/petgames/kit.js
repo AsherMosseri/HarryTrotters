@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runLeft } from '../../petgames/leave.js';
+import { afterVisitChange, forVisit } from '../../petgames/jamSettings.js';
+import { holdXp } from '../../petXp.js';
+import { useV4 } from '../../controls.js';
 
 // Shared bits for the pet games' canvases (3.2): a canvas that fills its
 // box at the screen's sharpness, a fixed-step loop, pausing when the tab is
@@ -151,4 +154,33 @@ export function useSaveOnLeave(game, ended, onEnd) {
   }, [game, ended]);
   useEffect(() => save, [save]);
   return save;
+}
+
+// "+5 XP" and level-ups wait while this is true (a run is on, or paused).
+export function useHoldXp(playing) {
+  useEffect(() => (playing ? holdXp() : undefined), [playing]);
+}
+
+// The settings a song plays by, and Practice for this visit only
+// (jamSettings.js forVisit). startPractice returns the settings to use now.
+export function useVisitPractice(saved, setSaved) {
+  const [visit, setVisit] = useState(false);
+  const settings = visit ? forVisit(saved, true) : saved;
+  const setSettings = (next) => {
+    const r = afterVisitChange(saved, visit, next);
+    setVisit(r.visit);
+    setSaved(r.saved);
+  };
+  const startPractice = () => {
+    setVisit(true);
+    return forVisit(saved, true);
+  };
+  return { settings, setSettings, startPractice };
+}
+
+// 4.0: every pet game says the same thing the same way. 3.12 keeps the words
+// each game had: say('Play again', 'Again').
+export function useSay() {
+  const v4 = useV4();
+  return (now, before) => (v4 ? now : before);
 }

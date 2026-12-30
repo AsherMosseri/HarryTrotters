@@ -39,25 +39,27 @@
 .me4-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .me4-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .me4-tile {
-  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; min-height: 104px; padding: 10px;
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; min-height: 104px; padding: 10px;
   border: 1px solid var(--hairline, var(--border)); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-width: 0;
 }
 .me4-tile b { font-size: 14px; font-weight: 700; line-height: 1.2; }
 .me4-tile small { font-size: 12.5px; color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
-.me4-tile .me4-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; margin-bottom: auto; }
+.me4-tile .me4-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; margin-bottom: 18px; }
 .me4-tile .me4-ic .icon { color: #fff; }
 /* The coins tile shows the gold J coin itself, on a soft gold square. */
 .me4-tile .me4-ic-coin { background: #fbefc4; }
 :root[data-theme='dark'] .me4-tile .me4-ic-coin { background: #3a2a07; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .me4-tile .me4-ic-coin { background: #3a2a07; } }
 .me4-tile .me-badge { position: absolute; top: 8px; right: 8px; margin: 0; }
-.me4-look { margin-bottom: auto; width: 100%; }
+.me4-look { margin-bottom: 4px; width: 100%; }
 .me4-look .lp-prev { height: 50px; padding: 4px; gap: 3px; border-radius: 8px; }
 .me4-look .lp-band { height: 22px; padding: 3px 5px; }
 .me4-look .lp-band.scene { height: 28px; }
 .me4-look .lp-card { padding: 3px 5px; }
 .me4-look .lp-card.short { display: none; }
-.me4-tile .me-coins { font-size: 15px; font-weight: 700; }
+.me4-tile small .jcoins { color: var(--text); font-weight: 700; }
+.me4-group .me-list button > .icon { flex: none; margin-left: auto; color: var(--muted); }
+.me4-group .me-list button > .me-badge { margin: 0; }
 .me4-group { margin-top: 14px; }
 .me4-group h3 { margin: 0 2px 6px; font-size: 12.5px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .me4-group .me-list { border: 1px solid var(--hairline, var(--border)); border-radius: 14px; background: var(--surface); overflow: hidden; }
@@ -71,3 +73,7 @@
 .me-menu:has(.me4) { width: min(340px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow-y: auto; }
 .me-menu .me4-tile { min-height: 96px; padding: 8px; }
 .me-menu .me4-tile b { font-size: 13.5px; }
+/* The smallest phones: "Notifications" stays inside its tile. */
+@media (max-width: 360px) { .me4-tile { padding: 8px; } .me4-tile b { font-size: 12px; } }
+/* A computer's menu: with the Admin rows, Switch user still fits on a laptop. */
+@media (hover: hover) and (min-width: 761px) { .me-menu .me4-group .me-list button { min-height: 40px; } }

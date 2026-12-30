@@ -71,7 +71,7 @@ import { forgetLists, listening } from './heard.js';
 import { watchSignIn } from './signInCheck.js';
 import { FILM_NEEDS_4, filmOf, nextAt, stopped } from '../film/rules.js';
 import { serverNow } from '../serverTime.js';
-import { browserIsOnline, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
+import { browserIsOnline, forgetUnsent, heardFromServer, isOnline, needsInternet, setServerReachable, settleLeftover, trackWrite } from '../connection.js';
 
 const app = initializeApp(firebaseConfig);
 // Who this device is signed in as is kept on the device (the same places
@@ -231,13 +231,22 @@ function onSnapshot(ref, ...rest) {
 const SAVE_WAIT = 6000;
 function queued(p, quiet = false) {
   if (!quiet) trackWrite(p);
-  p.catch(() => {});
+  p.then(heardFromServer, () => {});
   return Promise.race([p, new Promise((r) => setTimeout(r, isOnline() ? SAVE_WAIT : 0))]);
 }
 const setDoc = (...a) => queued(fsSetDoc(...a));
 const updateDoc = (...a) => queued(fsUpdateDoc(...a));
 const deleteDoc = (...a) => queued(fsDeleteDoc(...a));
 const quietSetDoc = (...a) => queued(fsSetDoc(...a), true);
+// Counted like the others, but this one says whether the server really did it
+// (it waits as long as that takes: race it).
+const deleteHeard = (...a) => sureOf(fsDeleteDoc(...a));
+// A person's change made in a transaction is waiting to send too.
+const sending = (...a) => trackWrite(runTransaction(...a));
+function sureOf(p) {
+  queued(p);
+  return p.then(() => true, () => false);
+}
 function writeBatch(dbRef, { quiet = false } = {}) {
   const batch = fsWriteBatch(dbRef);
   const commit = batch.commit.bind(batch);
@@ -427,6 +436,17 @@ const saveToken = (t) => {
     /* private mode: the token is still saved in the database */
   }
 };
+// This device's notification subscription, ended without asking the server
+// (signing out with no Wi-Fi): what's still sent to it goes nowhere.
+let leavingUid = ''; // the account that's signing out (leave)
+async function endPushHere() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await (await reg?.pushManager?.getSubscription())?.unsubscribe();
+  } catch {
+    /* no subscription here */
+  }
+}
 
 const millis = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : (v ?? null));
 
@@ -587,21 +607,34 @@ export const firebaseStore = {
   },
 
   // Forget this device; it gets a fresh anonymous account and must re-enter the code.
-  async leave() {
+  // hurry: a promise that resolves when they'd rather not wait (switchUser.js).
+  async leave({ hurry = new Promise(() => {}) } = {}) {
+    leavingUid = auth.currentUser?.uid || '';
+    const enough = Promise.race([hurry, new Promise((r) => setTimeout(r, isOnline() ? SAVE_WAIT : 0))]).then(() => false);
+    const offline = auth.currentUser ? Promise.race([deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {}), hurry]) : null;
     // Stop sending this person's notifications to a device they've left.
     const token = savedToken();
-    if (token) await deleteDoc(doc(pushTokensCol, token)).catch(() => {});
+    if (token) {
+      const gone = deleteHeard(doc(pushTokensCol, token));
+      // The server hasn't said it's gone, and once they're signed out this
+      // device can't ask again: end its subscription, so what's still sent to
+      // it reaches nobody.
+      if (!(await Promise.race([gone, enough]))) await Promise.race([endPushHere(), new Promise((r) => setTimeout(r, 1000))]);
+    }
     saveToken('');
     forgetLists();
+    await offline;
     if (auth.currentUser) {
-      await deleteDoc(doc(presenceCol, auth.currentUser.uid)).catch(() => {});
       try {
         localStorage.removeItem(`member-${auth.currentUser.uid}`);
       } catch {
         /* private mode */
       }
     }
-    return fbSignOut(auth);
+    return fbSignOut(auth).then(forgetUnsent, (e) => {
+      leavingUid = '';
+      throw e;
+    });
   },
 
   // Notifications (written by the Cloud Functions in functions/).
@@ -709,7 +742,7 @@ export const firebaseStore = {
     const same = (a, b) => JSON.stringify(a || []) === JSON.stringify(b || []);
     if (isOnline()) {
       try {
-        await runTransaction(db, async (tx) => {
+        await sending(db, async (tx) => {
           const snap = await tx.get(ref);
           if (!snap.exists()) return;
           const prev = snap.data();
@@ -741,7 +774,7 @@ export const firebaseStore = {
     const log = (prev) => describeChanges(prev, mine).map((c) => ({ ...c, ...actorFields(actor), at: serverTimestamp() }));
     if (isOnline()) {
       try {
-        return await runTransaction(db, async (tx) => {
+        return await sending(db, async (tx) => {
           const now = (await tx.get(ref)).data();
           if (!now || now.deletedAt || now.assignees?.length) return false;
           tx.update(ref, { ...mine, updatedAt: serverTimestamp(), updatedBy: actor.name });
@@ -1301,7 +1334,7 @@ export const firebaseStore = {
       try {
         let full = false;
         for (let i = 0; !full && i < Math.max(1, moves.length); i += 400) {
-          full = await runTransaction(db, async (tx) => {
+          full = await sending(db, async (tx) => {
             const saved = i === 0 ? await tx.get(wishCatsDoc) : null;
             const next = saved && mergeCategories(start, mine, categoryList(saved.data()?.categories));
             if (next?.full) return true;
@@ -2398,6 +2431,7 @@ export const firebaseStore = {
     return onSnapshot(presenceCol, (snap) => cb(snap.docs.map(readDoc)), onError);
   },
   setPresence(actor, patch) {
+    if (actor.uid === leavingUid) return Promise.resolve(); // signing out: they'd look online again
     // Offline, "online" and "typing" mean nothing, and a pile of them would send on reconnect.
     if (!isOnline()) return Promise.resolve();
     return quietSetDoc(doc(presenceCol, actor.uid), { name: actor.name, ...patch }, { merge: true });

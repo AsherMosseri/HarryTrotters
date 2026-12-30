@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { WhenSure } from './Waiting.jsx';
-import { DISPUTABLE, GAME_LABEL, LIMITS, REASONS, cardLoss, reportProblem } from '../../functions/shared/disputes.js';
+import { DISPUTABLE, GAME_LABEL, LIMITS, REASONS, cardLoss, oneOf, reportProblem } from '../../functions/shared/disputes.js';
 import { relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { alertDialog, confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import { REQUESTS_TO } from '../config.js';
+import { useControls } from '../controls.js';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
-import { coinStyled, withExact } from '../coinFormat.js';
+import { coinStyled, exactCoins, withExact } from '../coinFormat.js';
 
 // Casino reports. Someone says a result looks wrong; the owner (Asher, the
 // same person feature requests go to) looks at it and refunds by hand, or
@@ -41,6 +42,7 @@ export function statusText(x, n = exactCoins) {
 // "What looks wrong?": a reason, and an optional note.
 export function ReportDialog({ m, conv, api, onClose }) {
   useEscape(onClose);
+  const { v4: four } = useControls();
   const [reason, setReason] = useState('unfair');
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,7 +76,7 @@ export function ReportDialog({ m, conv, api, onClose }) {
               </div>
               <h3>Sent to {REPORTS_TO}</h3>
               <p className="muted small">
-                {REPORTS_TO} will look at it and let you know. You can follow it under Jackson coins, Reports.
+                {REPORTS_TO} will look at it and let you know. You can follow it under Jackson coins, {four ? 'Stats' : 'Reports'}.
               </p>
               <button className="btn primary" onClick={onClose}>
                 Done
@@ -83,7 +85,7 @@ export function ReportDialog({ m, conv, api, onClose }) {
           ) : (
             <>
               <p className="muted small report-about">
-                {GAME_LABEL[m.cmd.name]} · {WHEN(m.at)}. Only {REPORTS_TO} sees it, and nothing changes until he looks.
+                {GAME_LABEL[m.cmd.name]} · {WHEN(m.at)}. Only {REPORTS_TO} sees it, and nothing changes until they look.
               </p>
               <div className="report-reasons" role="radiogroup" aria-label="What looks wrong?">
                 {Object.entries(REASONS).map(([id, label]) => (
@@ -162,6 +164,8 @@ export function DisputesDialog({ list, api, wallet, onToast, onClose }) {
   const people = [...allOpen.reduce((m, x) => m.set(x.by, (m.get(x.by) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const person = people.some(([n]) => n === who) ? who : '';
   const open = person ? allOpen.filter((x) => x.by === person) : allOpen;
+  // No reports at all: just that, with no tabs over it.
+  const none = !list.length;
   const shown = tab === 'open' ? open : list.filter((x) => x.status !== 'open');
   // Refund all: every waiting report shown (everyone's, or one person's). The
   // server checks each one like its own Refund button and skips any it can't.
@@ -209,7 +213,7 @@ export function DisputesDialog({ list, api, wallet, onToast, onClose }) {
               <CloseIcon />
             </button>
           </div>
-          <div className="segmented coins-tabs" role="tablist">
+          {!none && <div className="segmented coins-tabs" role="tablist">
             {[
               ['open', `Waiting (${allOpen.length})`],
               ['done', 'Handled'],
@@ -224,7 +228,7 @@ export function DisputesDialog({ list, api, wallet, onToast, onClose }) {
                 {label}
               </button>
             ))}
-          </div>
+          </div>}
           {tab === 'open' && allOpen.length > 0 && (
             <div className="row gap wrap disputes-bulk">
               {people.length > 1 && (
@@ -243,7 +247,15 @@ export function DisputesDialog({ list, api, wallet, onToast, onClose }) {
             </div>
           )}
           <div className="coins-body disputes-body">
-            {shown.length === 0 && (
+            {none ? (
+              <div className="empty-card">
+                <WhenSure of="?Disputes" lines={2}>
+                  <Icon name="flag" size={24} />
+                  <b>No casino reports</b>
+                  <span className="muted small">When someone says a result looks wrong, it shows up here for you to look at.</span>
+                </WhenSure>
+              </div>
+            ) : shown.length === 0 && (
               <p className="muted"><WhenSure of="?Disputes">{tab === 'open' ? 'Nothing waiting. Reports show up here.' : 'Nothing handled yet.'}</WhenSure></p>
             )}
             {shown.map((x) => (
@@ -300,7 +312,7 @@ function Report({ x, api, wallet, onToast }) {
       <dl className="report-facts">
         <div>
           <dt>The card</dt>
-          <dd>{s.text || '(nothing kept)'}</dd>
+          <dd>{oneOf(s.text) || '(nothing kept)'}</dd>
         </div>
         <div>
           <dt>Bet</dt>

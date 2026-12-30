@@ -9,9 +9,12 @@ import { Icon } from './icons.jsx';
 export function RowMenu({ items, label = 'More', text = '', className = '', btnIcon = 'more', btnClass = '', badge = 0 }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
+  const pop = useRef(null);
   const list = (items || []).filter(Boolean);
   useEffect(() => {
     if (!open) return;
+    // At the end of a pop-up's list, the menu opened below what's in view.
+    pop.current?.scrollIntoView({ block: 'nearest' });
     const away = (e) => !box.current?.contains(e.target) && setOpen(false);
     const esc = (e) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('pointerdown', away);
@@ -37,7 +40,7 @@ export function RowMenu({ items, label = 'More', text = '', className = '', btnI
         {badge > 0 && <span className="sb-add-badge mono">{badge}</span>}
       </button>
       {open && (
-        <span className="row-menu-pop" role="menu" aria-label={text || label}>
+        <span className="row-menu-pop" ref={pop} role="menu" aria-label={text || label}>
           {list.map((it) => (
             <button
               key={it.label}

@@ -13,9 +13,11 @@ import { openGame } from '../games/launch.js';
 import { AFTER_GRADE, AFTER_NEW, useTapGuard } from './tapGuard.js';
 import { CodeFix, CodeView, GearVisual, HubPuzzle, PartCard, PersonChoice, RuleCard, SpotScene, Timeline, WhoCard, Citation, isTrueFalse } from './Visuals.jsx';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
+import { useV4 } from '../../controls.js';
+import { nextDaily } from '../../dailyNext.js';
 
 export const GAMES = [
-  { key: 'parts', name: 'Name that part', icon: 'parts', blurb: 'goBILDA and REV parts, from a photo or what they do.' },
+  { key: 'parts', name: 'Name that part', icon: 'parts', blurb: 'goBILDA and REV parts, by photo, use or part number.' },
   { key: 'rules', name: 'Rules check', icon: 'doc', blurb: 'BIOBUZZ manual scenarios, with the rule and page.' },
   { key: 'strategy', name: 'Strategy', icon: 'trophy', blurb: 'Scoring math, ranking points and match calls.' },
   { key: 'wiring', name: 'Wiring puzzle', icon: 'chip', blurb: 'Tap the right port on the Control or Expansion Hub.' },
@@ -85,6 +87,7 @@ function Feedback({ result, q, onReport, reported }) {
     <div className={`lq-feedback ${right ? 'is-right' : 'is-wrong'}`}>
       {right && !result.coins && <span className="muted small">{capped ? 'Coins for today are maxed' : 'No coins: answered right before'}</span>}
       {q.bank === 'code' && <CodeFix result={result} lines={q.lines} lang={q.lang} />}
+      {result.photo && <img className="lq-fb-photo" src={result.photo} alt="The part" draggable="false" />}
       {result.explain && <p className="lq-fb-explain">{result.explain}</p>}
       {result.fix && (
         <p className="lq-fb-fix">
@@ -205,6 +208,11 @@ function Game({ game, api, onBack, onProgress, today, setToday }) {
     if (game !== 'auto') load();
   }, [game, load]);
 
+  // A game opened from far down the list starts at its top.
+  useLayoutEffect(() => {
+    const scroller = topRef.current?.closest('.app-scroll');
+    if (scroller) scroller.scrollTop = 0;
+  }, []);
   // A new question: taps that land in the next moment were meant for what was
   // there before. If you'd scrolled down past its top, it starts at the top,
   // but before it's drawn, so nothing moves while you look at it.
@@ -403,6 +411,38 @@ function Reports({ api }) {
   );
 }
 
+// The daily question's tile. With no question to open (a weekend, a break,
+// early in the morning) 4.0 says when the next one comes and is no button.
+const dayWords = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+function DailyTile({ dailyToday, onOpen }) {
+  const four = useV4();
+  const next = four && !dailyToday ? nextDaily() : null;
+  const Box = next ? 'div' : 'button';
+  return (
+    <Box className="lq-daily-tile" {...(next ? {} : { onClick: onOpen })}>
+      <span className="lq-daily-ic">
+        <Icon name="learn" size={22} />
+      </span>
+      <span className="lq-daily-main">
+        <span className="lq-kicker">Daily question</span>
+        <b>
+          {dailyToday
+            ? dailyToday.answered
+              ? 'You answered today’s question'
+              : 'Today’s question is up in #general'
+            : next
+              ? `Next one: ${dayWords(next.day)} at 7 AM`
+              : 'A new question each school day at 7 AM'}
+        </b>
+        <span className="muted small">
+          {next?.away ? 'None during a break, and your daily streak waits for you.' : 'The first three right answers get the most coins. Keep your daily streak going.'}
+        </span>
+      </span>
+      {!next && <Icon name="chevron" size={18} />}
+    </Box>
+  );
+}
+
 // ---------- the Learn page ----------
 export default function LearnView({ api, isManager, onOpenDaily, dailyToday }) {
   const coins = useCoinFormat();
@@ -468,17 +508,7 @@ export default function LearnView({ api, isManager, onOpenDaily, dailyToday }) {
       </section>
       {error && <p className="lq-error">{error}</p>}
 
-      <button className="lq-daily-tile" onClick={onOpenDaily}>
-        <span className="lq-daily-ic">
-          <Icon name="learn" size={22} />
-        </span>
-        <span className="lq-daily-main">
-          <span className="lq-kicker">Daily question</span>
-          <b>{dailyToday ? (dailyToday.answered ? 'You answered today’s question' : 'Today’s question is up in #general') : 'A new question each school day at 7 AM'}</b>
-          <span className="muted small">The first three right answers get the most coins. Keep your daily streak going.</span>
-        </span>
-        <Icon name="chevron" size={18} />
-      </button>
+      <DailyTile dailyToday={dailyToday} onOpen={onOpenDaily} />
 
       <div className="sec-head lq-sec">
         <h2>Games</h2>

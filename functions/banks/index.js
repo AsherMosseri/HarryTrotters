@@ -49,6 +49,19 @@ export function asChoice(q) {
   return { ...q, kind: 'choice', prompt: q.prompt, choices, answer: picks.indexOf(q.bugLine) };
 }
 
+// A question whose own size or number is in its right answer and in none of
+// the others ("Long, narrow 5 x 17 hole plate." with one choice that says
+// 5 x 17) can be answered without knowing the part, so parts questions like
+// that aren't asked. Only numbers count: a plain word they share ("gear",
+// "bracket") is often just what the part is.
+const numbersIn = (s) => new Set(String(s ?? '').toLowerCase().match(/\d+(?:\.\d+)?/g) || []);
+export function givesAway(q) {
+  if (q?.bank !== 'parts' || q.kind !== 'choice' || !Array.isArray(q.choices)) return false;
+  const right = numbersIn(q.choices[q.answer]);
+  const others = q.choices.filter((_, i) => i !== q.answer).map(numbersIn);
+  return [...numbersIn(q.prompt)].some((n) => right.has(n) && !others.some((o) => o.has(n)));
+}
+
 // Gear questions are walked with a stride that has no common factor with the
 // size of the space, so every spot comes up once before any repeats.
 function coprimeStride(n) {
@@ -76,6 +89,26 @@ export function makeBanks(fixed) {
   const BANKS = Object.fromEntries(FIXED_BANKS.map((b) => [b, Array.isArray(fixed?.[b]) ? fixed[b] : []]));
   const ALL = Object.values(BANKS).flat();
   const BY_ID = new Map(ALL.map((q) => [q.id, q]));
+  // The questions a game asks. The ones that give themselves away stay in
+  // BY_ID, so one that's open on someone's screen still opens and grades.
+  const ASKED = Object.fromEntries(
+    Object.entries(BANKS).map(([b, list]) => {
+      const fair = list.filter((q) => !givesAway(q));
+      return [b, new Set((fair.length ? fair : list).map((q) => q.id))];
+    }),
+  );
+  const sizeOf = (bank) => ASKED[bank]?.size ?? null;
+  const seenIn = (bank, seen = []) => (ASKED[bank] ? seen.filter((id) => ASKED[bank].has(id)).length : seen.length);
+  // What a part does and its photo, from the bank's other questions about the
+  // same part: "What is it for?" has the one line, "Name this part" the photo.
+  const ABOUT = new Map();
+  for (const q of BANKS.parts) {
+    if (!q.partId) continue;
+    const about = ABOUT.get(q.partId) || {};
+    if (/-for$/.test(q.id)) about.does = q.choices?.[q.answer];
+    if (q.image) about.photo = q.image;
+    ABOUT.set(q.partId, about);
+  }
 
   function getQuestion(id) {
     if (BY_ID.has(id)) return BY_ID.get(id);
@@ -94,6 +127,11 @@ export function makeBanks(fixed) {
     else correct = given === q.answer;
     const reveal = {};
     for (const k of ['answer', 'bugLine', 'fixed', 'explain', 'ports', 'source', 'fix', 'partNumber', 'url']) if (q[k] !== undefined) reveal[k] = q[k];
+    // A parts answer teaches the part, not only its name again: what it does
+    // (unless the question or the explanation just said it) and its photo.
+    const about = q.bank === 'parts' ? ABOUT.get(q.partId) : null;
+    if (about?.does && !`${q.prompt} ${q.explain || ''}`.includes(about.does)) reveal.explain = `${q.explain || ''} ${about.does}`.trim();
+    if (about?.photo && !q.image) reveal.photo = about.photo;
     return { correct: !!correct, ...reveal };
   }
 
@@ -117,7 +155,7 @@ export function makeBanks(fixed) {
     if (!list) throw new Error(`No bank "${bank}"`);
     let round = state.round || 1;
     let seen = new Set(state.seen || []);
-    const ids = list.map((q) => q.id);
+    const ids = list.map((q) => q.id).filter((id) => ASKED[bank].has(id));
     // Questions removed from the bank no longer count as seen.
     seen = new Set([...seen].filter((id) => BY_ID.has(id)));
     if (ids.every((id) => seen.has(id))) {
@@ -156,10 +194,10 @@ export function makeBanks(fixed) {
     );
     for (let tries = 0; tries < order.length; tries++, k++) {
       const id = order[k % order.length];
-      if (!used.has(id)) return asChoice(BY_ID.get(id));
+      if (!used.has(id) && ASKED[bank].has(id)) return asChoice(BY_ID.get(id));
     }
     return asChoice(BY_ID.get(order[k % order.length]));
   }
 
-  return { BANKS, ALL, getQuestion, checkAnswer, nextQuestion, dailyQuestion, asChoice, publicView, dayIndex, SEASON };
+  return { BANKS, ALL, sizeOf, seenIn, getQuestion, checkAnswer, nextQuestion, dailyQuestion, asChoice, publicView, dayIndex, SEASON };
 }

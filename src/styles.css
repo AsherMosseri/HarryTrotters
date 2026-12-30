@@ -2828,6 +2828,13 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .ads-top li > * { margin-right: 8px; }
 .ads-actions { align-items: center; padding-top: 6px; border-top: 1px solid var(--border); }
 .ads-price { width: 110px; }
+.ads-presets { width: 100%; }
+.ads-presets button { flex: 1; min-height: 44px; }
+.ads-fold > .cmd-fold-btn { flex: none; width: 100%; }
+.ads-fold-body { display: flex; flex-direction: column; gap: 10px; padding: 2px 4px 14px; }
+.ads-body > .ads-fold + .ads-fold { margin-top: -8px; }
+.ads-settings .ads-body p { margin: 0; }
+.ads-new, .ads-reset { align-self: flex-start; }
 .ad-editor { display: flex; flex-direction: column; gap: 12px; }
 .ad-editor-preview { max-width: 360px; }
 .ad-editor-preview .ad-sticker { animation: none; }
@@ -2937,8 +2944,15 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .coins-board li.me { outline: 2px solid var(--accent); }
 .coins-rank { width: 26px; text-align: center; font-weight: 800; color: var(--muted); }
 .coins-num { width: 96px; }
-.coins-grant .input:not(.coins-num):not(.grow) { width: auto; max-width: 220px; }
-.coins-grant .grow { min-width: 160px; flex: 1; }
+/* Controls → Coins: one box to a line (side by side they cut their own hints:
+   "Pick the l", "+50 or -2"). */
+.ct-give { gap: 8px; }
+.ct-give > .btn { align-self: flex-start; min-width: 96px; }
+.ct-settings .input { scroll-margin: 12px 0 84px; }
+.ct-prize { display: flex; flex-direction: column; gap: 4px; }
+.ct-save { display: flex; align-items: center; gap: 8px; padding: 10px 4px; }
+.ct-save.changed { position: sticky; bottom: 4px; z-index: 1; margin-top: 8px; padding: 8px 8px 8px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.ct-give .coins-label { white-space: normal; overflow-wrap: anywhere; }
 .remove-ads-options { display: flex; flex-direction: column; gap: 8px; align-self: stretch; }
 .remove-ads-option {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; cursor: pointer;
@@ -3577,20 +3591,33 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .cmd-admin-head { display: flex; align-items: center; gap: 8px; }
 .cmd-admin-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 8px; }
 .cmd-admin-row:hover { background: var(--surface-2); }
-.cmd-admin-row code { font-weight: 800; color: var(--accent); min-width: 92px; }
+.cmd-admin-row code { font-weight: 800; color: var(--accent); }
 .cmd-admin-row.off code { color: var(--muted); text-decoration: line-through; }
 .cmd-house { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .cmd-house > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
 .cmd-admin .pos { color: #16a34a; } .cmd-admin .neg { color: #dc2626; }
-.cmd-house-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.cmd-house-table th { text-align: right; font-size: 12px; color: var(--muted); font-weight: 700; padding: 4px 6px; }
-.cmd-house-table td { text-align: right; padding: 5px 6px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
-.cmd-house-table th:first-child, .cmd-house-table td:first-child { text-align: left; }
+.cmd-games { list-style: none; margin: 0; padding: 0; }
+.cmd-games li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-top: 1px solid var(--border); min-width: 0; }
+.cmd-games-icon { flex: none; width: 26px; text-align: center; font-size: 19px; }
+.cmd-games-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.cmd-games-net { flex: none; font-variant-numeric: tabular-nums; }
+.cmd-h-note { font-weight: 400; }
+.cmd-find { width: 100%; min-height: 44px; font-size: 16px; }
+.cmd-fold { border-top: 1px solid var(--border); gap: 0; }
+.cmd-fold-btn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cmd-fold-btn:disabled { cursor: default; opacity: 1; }
+.cmd-fold-btn h4 { margin: 0; }
+.cmd-two-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cmd-plain-list { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 4px; }
+.cmd-admin :is(h4, p) { margin: 0; }
+.cmd-admin .ads-body { gap: 12px; padding-right: 8px; }
 .cmd-house-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 @media (min-width: 761px) {
   .dialog.cmd-admin, .dialog.controls-page { height: min(820px, calc(var(--vvh, 100dvh) - 40px)); }
 }
-.cmd-admin .ads-body, .controls-page .ads-body { flex-shrink: 1; }
+/* Pop-ups don't let their parts shrink (.panel-backdrop.center > .dialog > *), so
+   on an iPad or computer a long list pushed Save off the bottom. The list scrolls. */
+.panel-backdrop.center > .dialog.ads-settings > .ads-body { flex-shrink: 1; }
 /* Avatar decorations reach past the picture: keep them off the text beside it. */
 .cmd-whois > .avatar-btn, .cmd-whois > .deco, .cmd-whois > .avatar { margin: 8px 6px 8px 8px; }
 .cmd-ship-pair { gap: 18px; padding: 8px 8px 10px; }
@@ -3670,12 +3697,24 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .sd-compose { display: flex; gap: 8px; align-items: flex-end; }
 .sd-compose textarea { flex: 1; min-width: 0; font-weight: 400; }
 .sd-compose .btn { flex: none; min-height: 40px; }
-.sd-picker { width: auto; max-width: 46%; min-height: 34px; padding: 4px 8px; font-size: 14px; margin-right: 4px; }
+.sd-people-list { list-style: none; margin: 0; padding: 0; }
+.sd-people-list li + li { border-top: 1px solid var(--hairline); }
+.sd-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 8px 4px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sd-row.sd-open { padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.sd-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sd-row-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-new { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 700; }
+.sd-messages .sd-thread { max-height: none; flex: 1; }
 .shutdown-switch { position: absolute; top: max(12px, var(--sat)); right: max(16px, env(safe-area-inset-right)); z-index: 1; }
 .ctl-quick, .ctl-preview { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ctl-quick .btn { flex: 1 1 160px; justify-content: center; }
 .ctl-preview select { flex: 1 1 140px; width: auto; min-height: 40px; }
 .ctl-title { min-width: 0; font-size: 14px; flex: none; max-width: 45%; }
+.ctl-apply-text .ctl-title { max-width: none; }
+/* One gap between parts: the paragraphs brought margins of their own on top. */
+.ctl-four p, .controls-page .ads-body > p { margin: 0; }
+.ctl-four { gap: 8px; }
+.ctl-four .btn { min-height: 44px; }
 .ctl-lablog { margin: 4px 0 2px; }
 .preview-strip { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; padding-top: max(14px, var(--sat)); background: #111827; color: #fff; font-size: 13px; font-weight: 700; }
 .preview-strip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3807,7 +3846,8 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .usage-weeks li { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; min-width: 0; }
 .usage-week-track { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 84px; }
 .usage-week-bar { width: 70%; max-width: 36px; background: var(--accent); border-radius: 4px 4px 0 0; }
-.usage-weeks .tiny { white-space: nowrap; }
+.usage-weeks .tiny { white-space: nowrap; text-align: center; line-height: 1.25; }
+.usage-weeks li { justify-content: flex-start; }
 .usage-features, .usage-people { list-style: none; margin: 0; padding: 0; }
 .usage-features li, .usage-people li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); min-width: 0; }
 .usage-f-name, .usage-p-name { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }

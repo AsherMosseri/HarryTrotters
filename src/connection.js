@@ -115,6 +115,8 @@ function readUnsent() {
 }
 let count = readUnsent();
 let leftover = count;
+let live = 0; // this tab's own changes the server hasn't answered yet
+let era = 0; // one per account (forgetUnsent)
 function adjust(d) {
   const next = Math.max(0, readUnsent() + d);
   memoryCount = next;
@@ -138,18 +140,46 @@ if (typeof window !== 'undefined')
 
 // A change was made: counted until its promise settles (sent, or turned down).
 export function trackWrite(p) {
+  const mine = era;
+  live++;
   adjust(1);
-  const done = () => adjust(-1);
+  const done = () => {
+    if (mine !== era) return; // that account has gone, and its changes with it
+    live--;
+    adjust(-1);
+  };
   p.then(done, done);
   return p;
 }
 // Changes from an earlier visit: done once `drained` settles.
 export function settleLeftover(drained) {
-  if (!leftover) return;
-  const n = leftover;
-  leftover = 0;
-  const done = () => adjust(-n);
+  if (!leftover) {
+    drained.catch(() => {}); // it's turned down when someone signs out: nothing to do
+    return;
+  }
+  const mine = era;
+  const done = () => {
+    if (mine !== era) return;
+    adjust(-leftover);
+    leftover = 0;
+  };
   drained.then(done, done);
+}
+// The server just took a write of ours. Changes go out in the order they were
+// made, so every older one has gone too: the only ones still waiting are this
+// tab's own. (An earlier visit's, or a closed tab's, can't say so themselves.)
+export function heardFromServer() {
+  leftover = 0;
+  const n = live - readUnsent();
+  if (n < 0) adjust(n);
+}
+// Signed out: this device's next account can't send the last one's changes, so
+// they're gone, and the next person must not be told they're waiting.
+export function forgetUnsent() {
+  era++;
+  live = 0;
+  leftover = 0;
+  adjust(-readUnsent());
 }
 
 // { status, pending }: status = what the label shows ('online' or

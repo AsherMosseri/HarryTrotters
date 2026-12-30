@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
   ROBOT_TAB_PEOPLE,
@@ -18,7 +18,7 @@ import { runFromTimer } from '../matchTimer.js';
 import { newTaskDefaults, personId } from '../data/diff.js';
 import { mapChange } from '../data/merge.js';
 import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../util.js';
-import { ANIM_AREAS, applyAnim, celebrate, animOn } from '../motion.js';
+import { ANIM_AREAS, animLevel, applyAnim, celebrate, animOn, pickAnim } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
 import { useHeard } from '../data/heard.js';
@@ -146,6 +146,7 @@ import {
   AdBanner,
   AdsProvider,
   AdsSettings,
+  useLatestAds,
   CouponDialog,
   FullScreenAd,
   TakeoverSplash,
@@ -156,13 +157,14 @@ import {
   SubmitAdDialog,
   useAdsEngine,
 } from './Ads.jsx';
+import CoinTools from './CoinTools.jsx';
 import CommandsPage from './CommandsPage.jsx';
 import GameHost from './games/GameHost.jsx';
 import { ShutdownPage, shutdownUnread } from './Shutdown.jsx';
 import ControlsPage from './ControlsPage.jsx';
 import HiddenCoin from './HiddenCoin.jsx';
 import { PreviewBar } from './Preview.jsx';
-import { ControlsContext, commandCfgFor, makeControls, profileView } from '../controls.js';
+import { ControlsContext, commandCfgFor, makeControls, profileView, useV4 } from '../controls.js';
 import { CoinsDialog, Coins } from './Coins.jsx';
 import CoinPill from './CoinPill.jsx';
 import { PetRequestContext } from './PetRequest.jsx';
@@ -197,7 +199,7 @@ import CompetitionsDialog from './Competitions.jsx';
 import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, statusPatch } from '../batteries.js';
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
-import { confirmDialog } from './Dialogs.jsx';
+import { useSwitchUser } from './SwitchingUser.jsx';
 import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
@@ -341,6 +343,12 @@ function ThemeMenu({
       {colorsOn && (
         <>
           <h4>Color theme</h4>
+          {/* A seasonal look has its own colors, so no theme shows as picked. */}
+          {season?.look && (
+            <p className="muted small theme-covered">
+              {LOOKS.find((l) => l.id === season.look)?.label || 'The season’s look'} is covering your color theme. Pick one here to use it instead.
+            </p>
+          )}
           <div className="theme-tiles">
             {PALETTES.map((p) => (
               <ThemeTile key={p.id} label={p.label} on={!season?.look && palette === p.id} onClick={() => setPalette(p.id)} t={p} />
@@ -371,6 +379,19 @@ function ThemeMenu({
 }
 
 // Light, dark, or automatic; the color theme; and Calm chat (from your menu).
+// A password box with its name above it, so it's still there once you type.
+function PasswordField({ label, hint, value, onChange, autoComplete = 'new-password', autoFocus = false }) {
+  const id = useId();
+  return (
+    <div className="pw-field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+      </label>
+      <input id={id} className="input" type="password" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} autoFocus={autoFocus} />
+    </div>
+  );
+}
+
 // Your password: the current one, then a new one twice.
 function PasswordDialog({ account, onClose }) {
   useEscape(onClose);
@@ -411,9 +432,9 @@ function PasswordDialog({ account, onClose }) {
             </>
           ) : (
             <>
-              <input className="input" type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} placeholder="Current password" autoFocus={!isTouch} />
-              <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
-              <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
+              <PasswordField label="Current password" autoComplete="current-password" value={old} onChange={setOld} autoFocus={!isTouch} />
+              <PasswordField label="New password" hint={`At least ${PASSWORD_MIN} characters`} value={pw} onChange={setPw} />
+              <PasswordField label="New password again" value={again} onChange={setAgain} />
               {again && pw !== again && <p className="form-error">The two new passwords don’t match.</p>}
               {msg && <p className="form-error">{msg.text}</p>}
               <button className="btn primary" disabled={!ready}>
@@ -452,8 +473,8 @@ function ResetGate({ request, account }) {
           <p className="muted">
             If you asked for this, make a new password now. You’ll be signed out on your other devices. If you didn’t ask, keep your password.
           </p>
-          <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={`New password (at least ${PASSWORD_MIN} characters)`} />
-          <input className="input" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="New password again" />
+          <PasswordField label="New password" hint={`At least ${PASSWORD_MIN} characters`} value={pw} onChange={setPw} />
+          <PasswordField label="New password again" value={again} onChange={setAgain} />
           {again && pw !== again && <p className="form-error">The two passwords don’t match.</p>}
           {err && <p className="form-error">{err}</p>}
           <button className="btn primary big-btn" disabled={!ready} onClick={() => send(true)}>
@@ -471,6 +492,11 @@ function ResetGate({ request, account }) {
 const MOTION = [
   ['auto', 'Match device'],
   ['on', 'On'],
+  ['off', 'Off'],
+];
+const LEVELS_ANIM = [
+  ['on', 'On'],
+  ['less', 'Less'],
   ['off', 'Off'],
 ];
 function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameStyle }) {
@@ -504,10 +530,20 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
   }, [motion, celebrateOn, moveOn, pagesOn, tapsOn]);
   const deviceReduce = useMedia('(prefers-reduced-motion: reduce)');
   const allOff = motion === 'off' || (motion === 'auto' && deviceReduce);
+  // 4.0: one choice, On, Less or Off, and the rest under More.
+  const four = useV4();
+  const [more, setMore] = useState(false);
+  const now = { motion, areas: Object.fromEntries(ANIM_AREAS.map(([id]) => [id, areas[id][0] !== false])) };
+  const level = animLevel({ ...now, reduce: deviceReduce });
+  const setLevel = (to) => {
+    const next = pickAnim(to, now, deviceReduce);
+    setMotion(next.motion);
+    for (const [id] of ANIM_AREAS) areas[id][1](next.areas[id]);
+  };
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog appearance" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Appearance">
+        <div className={`dialog appearance${four ? ' ap4' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Appearance">
           <div className="panel-head">
             <h2>Appearance</h2>
             <span className="spacer" />
@@ -520,19 +556,51 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
             <div>
               <b>Animations</b>
               <span className="muted small">
-                {motion === 'auto' ? 'Follows Reduce Motion in your device’s settings.' : motion === 'on' ? 'Always on.' : 'Always off.'}
+                {four
+                  ? level === 'off' && motion === 'auto'
+                    ? 'Your device asks for less motion.'
+                    : level === 'on'
+                      ? 'Bursts, sliding tasks, page changes and taps.'
+                      : level === 'less'
+                        ? 'Only some of it moves. Pick which under More.'
+                        : 'Nothing moves.'
+                  : motion === 'auto'
+                    ? 'Follows Reduce Motion in your device’s settings.'
+                    : motion === 'on'
+                      ? 'Always on.'
+                      : 'Always off.'}
               </span>
             </div>
             <div className="seg" role="radiogroup" aria-label="Animations">
-              {MOTION.map(([id, label]) => (
-                <button key={id} role="radio" aria-checked={motion === id} className={motion === id ? 'on' : ''} onClick={() => setMotion(id)}>
-                  {label}
-                </button>
-              ))}
+              {(four ? LEVELS_ANIM : MOTION).map(([id, label]) => {
+                const on = (four ? level : motion) === id;
+                return (
+                  <button key={id} role="radio" aria-checked={on} className={on ? 'on' : ''} onClick={() => (four ? setLevel(id) : setMotion(id))}>
+                    {label}
+                  </button>
+                );
+              })}
             </div>
+            {four && (
+              <button className="link-btn appearance-more" aria-expanded={more} onClick={() => setMore(!more)}>
+                More <Icon name={more ? 'chevronUp' : 'chevronDown'} size={16} />
+              </button>
+            )}
           </div>
           {/* The four kinds, each with its own switch (grayed out while Animations is off). */}
-          <div className={`anim-areas${allOff ? ' all-off' : ''}`}>
+          {(!four || more) && <div className={`anim-areas${allOff ? ' all-off' : ''}`}>
+            {four && (
+              <label className="anim-area anim-match">
+                <span className="grow">
+                  <b>Match device</b>
+                  <span className="muted small">Off by itself while Reduce Motion is on in your device’s settings.</span>
+                </span>
+                <span className="switch">
+                  <input type="checkbox" checked={motion === 'auto'} onChange={(e) => setMotion(e.target.checked ? 'auto' : allOff ? 'off' : 'on')} />
+                  <span />
+                </span>
+              </label>
+            )}
             {ANIM_AREAS.map(([id, label, note]) => (
               <label key={id} className="anim-area">
                 <span className="grow">
@@ -550,7 +618,7 @@ function AppearanceDialog({ themeMenuProps, onClose, nameStyle = null, setNameSt
                 </span>
               </label>
             ))}
-          </div>
+          </div>}
           {nameStyle && <NameStyleSetting style={nameStyle} onChange={setNameStyle} />}
           <CoinFormatSetting />
         </div>
@@ -891,12 +959,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     newHere,
     setNewHere,
   });
-  // Switch user: what's waiting to be saved goes first (on a bad connection it
-  // doesn't hold them up; it's still on this device).
-  const switchUser = async () => {
-    await Promise.race([saveNow(), new Promise((r) => setTimeout(r, 2000))]);
-    return store.leave();
-  };
+  // Switch user: what's waiting to be saved goes first, and it says it's
+  // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
+  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow });
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -2145,6 +2210,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       saveSettings: (patch) => store.saveSettings(patch, actor).catch(fail),
+      // true once the server has it, false (after the toast) if it wouldn't take it.
+      saveCoinSettings: (coins) => ok(store.saveSettings({ coins }, actor)),
       // The lab check-in schedule, from what was on screen to what it should be:
       // only what changed is saved, with what's gone taken out (data/merge.js).
       saveSchedule: async (was, next) => {
@@ -3308,7 +3375,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       } else if (kind === 'requests') setShowRequests(id || true);
       else if (kind === 'channels') setChanDlg(id === 'requests' ? 'review' : 'request');
       else if (kind === 'adorder') setTrackId(id);
-      else if (kind === 'shutdown') setShutdownPage(true);
+      else if (kind === 'shutdown') setShutdownPage('messages');
       else if (kind === 'checkin') setView('today');
       else if (kind === 'lablog') {
         const lab = liveLab.current;
@@ -3573,12 +3640,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The ledger only loads whole (every entry anyone has, thousands by now, on
   // every start) once someone else's coins are needed: the Coins screen (its
   // boards, loans, team management's Everyone), casino reports, the Ads page,
-  // or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
+  // Controls' Coins tab, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
   // then it's just the entries your own balance is counted from, which is the
   // same balance. Once loaded it stays for the visit.
   // ledgerAll: the ledger on hand is the whole one, from the server.
   const [everyoneCoins, setEveryoneCoins] = useState(false);
-  const needEveryone = coinsOpen || adsPage || (disputesOpen && ownsReports);
+  // Controls → Coins: open since the owner first looked at it, and what's been
+  // typed there and not saved yet (kept when Controls closes).
+  const [coinToolsOpen, setCoinToolsOpen] = useState(false);
+  const [coinDraft, setCoinDraft] = useState({});
+  const needEveryone = coinsOpen || adsPage || coinToolsOpen || (disputesOpen && ownsReports);
   useEffect(() => {
     if (needEveryone) setEveryoneCoins(true);
   }, [needEveryone]);
@@ -3760,11 +3831,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     setBuddyLock(buddy.mine);
     return () => setBuddyLock(null);
   }, [buddy.mine]);
-  const openLoans = useCallback((id) => {
+  // bank: the bank's requests, the owner's own page with 4.0.
+  const openLoans = useCallback((id, bank = false) => {
     setLoanFocus(id || null);
-    setCoinsTab('loans');
+    setCoinsTab(bank === true && four ? 'bank' : 'loans');
     setCoinsOpen(true);
-  }, []);
+  }, [four]);
   // The market and pets (market.js): perks, purchases, pets, tournaments.
   const market = useMarketData(store, {
     actor,
@@ -3904,6 +3976,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const trackOrder = trackId ? adOrders.find((o) => o.id === trackId) : null;
   const activeOrders = useMemo(() => adOrders.filter((o) => orderActive(o, Date.now())).length, [adOrders]);
   // Ads switched off (Controls): as if they were paused.
+  const latestAds = useLatestAds(settings.ads);
   const adSettings = useMemo(
     () => (controls.isOn('ads') ? settings : { ...settings, ads: { ...(settings.ads || {}), paused: true } }),
     [settings, controls],
@@ -4587,7 +4660,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const meList4 = (close, onPhone, go) => {
     const coinsOn = controls.isOn('coins');
     const wrappedRow = actor.admin && !!store.wrapped;
-    const ownerRows = (ownsReports && coinsOn) || (isOwner && coinsOn) || isOwner || wrappedRow;
+    const everyoneRow = !!actor.admin && coinsOn && !!api.coinCheck;
+    const ownerRows = (ownsReports && coinsOn) || isOwner || wrappedRow || everyoneRow;
+    // One row: its words, how many wait, and the arrow every row that opens a page has.
+    const row = (label, onClick, waiting = 0) => (
+      <button onClick={onClick}>
+        {label}
+        {waiting > 0 && <span className="me-badge">{waiting}</span>}
+        <Icon name="chevron" size={16} />
+      </button>
+    );
     return (
       <div className="me4">
         <button className="me4-card" onClick={go('card', () => setProfileFor(actor.name), actor.name)}>
@@ -4612,69 +4694,56 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             <small>What reaches you</small>
           </button>
           {coinsOn && (
-            <button className="me4-tile" onClick={go('coins', () => setCoinsOpen(true))}>
+            <button className="me4-tile" aria-label="Jackson coins" onClick={go('coins', () => setCoinsOpen(true))}>
               <span className="me4-ic me4-ic-coin">
                 <Icon name="coin" size={26} />
               </span>
-              <b>Jackson coins</b>
-              <span className="me-coins">
-                <Coins n={shownWallet.balance} />
-              </span>
+              <b>Coins</b>
+              <small>
+                <Coins n={shownWallet.balance} max={9} />
+              </small>
             </button>
           )}
         </div>
         <section className="me4-group">
           <h3>Account</h3>
           <div className="me-list">
-            <button onClick={go('edit', () => setEditProfileFor(actor.name), actor.name)}>Edit profile</button>
-            <button onClick={go('password', () => setPasswordOpen(true))}>Change password</button>
-            {onPhone && <button onClick={go('tabs', () => setEditTabs(true))}>Edit tabs</button>}
-            {adOrders.length > 0 && (
-              <button onClick={go('orders', () => setOrdersOpen(true))}>
-                Orders & bookings {activeOrders > 0 && <span className="me-badge">{activeOrders}</span>}
-              </button>
-            )}
+            {row('Edit profile', go('edit', () => setEditProfileFor(actor.name), actor.name))}
+            {row('Change password', go('password', () => setPasswordOpen(true)))}
+            {onPhone && row('Edit tabs', go('tabs', () => setEditTabs(true)))}
+            {adOrders.length > 0 && row('Orders & bookings', go('orders', () => setOrdersOpen(true)), activeOrders)}
           </div>
         </section>
         <section className="me4-group">
           <h3>Help and feedback</h3>
           <div className="me-list">
-            <button onClick={go('help', () => setShowHelp(true))}>Help</button>
-            {controls.isOn('requests') && (
-              <button onClick={go('requests', () => setShowRequests(true))}>
-                {feedbackWords(four).menu} {newRequests > 0 && <span className="me-badge">{newRequests}</span>}
-              </button>
-            )}
+            {row('Help', go('help', () => setShowHelp(true)))}
+            {controls.isOn('requests') && row(feedbackWords(four).menu, go('requests', () => setShowRequests(true)), newRequests)}
           </div>
         </section>
         {ownerRows && (
           <section className="me4-group">
+            <h3>Admin</h3>
             <div className="me-list">
-              {wrappedRow && <button onClick={go('wrappedAdmin', () => setWrappedPage(true))}>Season Wrapped</button>}
-              {ownsReports && coinsOn && (
-                <button onClick={go('disputes', () => setDisputesOpen(true))}>
-                  Casino reports {openDisputes > 0 && <span className="me-badge">{openDisputes}</span>}
-                </button>
-              )}
-              {isOwner && coinsOn && (
-                <button onClick={go('coins', () => openLoans())}>
-                  Bank loans {loans.bankWaiting > 0 && <span className="me-badge">{loans.bankWaiting}</span>}
-                </button>
-              )}
-              {isOwner && <button onClick={go('controls', () => setControlsPage(true))}>Controls</button>}
-              {isOwner && store.usage && <button onClick={go('usage', () => setUsagePage(true))}>Usage</button>}
+              {wrappedRow && row('Season Wrapped', go('wrappedAdmin', () => setWrappedPage(true)))}
+              {everyoneRow &&
+                row(
+                  'Everyone’s coins',
+                  go('coins', () => {
+                    setCoinsTab('everyone');
+                    setCoinsOpen(true);
+                  }),
+                )}
+              {ownsReports && coinsOn && row('Casino reports', go('disputes', () => setDisputesOpen(true)), openDisputes)}
+              {isOwner && coinsOn && row('Bank loans', go('coins', () => openLoans(null, true)), loans.bankWaiting)}
+              {isOwner && row('Controls', go('controls', () => setControlsPage(true)))}
+              {isOwner && store.usage && row('Usage', go('usage', () => setUsagePage(true)))}
             </div>
           </section>
         )}
         <button
           className="link-btn me-switch"
-          onClick={async () =>
-            (await confirmDialog({
-              title: 'Switch user?',
-              body: 'You’ll sign in again with a name and password.',
-              okLabel: 'Switch user',
-            })) && switchUser()
-          }
+          onClick={askSwitch}
         >
           Switch user
         </button>
@@ -4740,13 +4809,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       </div>
       <button
         className="link-btn me-switch"
-        onClick={async () =>
-          (await confirmDialog({
-            title: 'Switch user?',
-            body: 'You’ll sign in again with a name and password.',
-            okLabel: 'Switch user',
-          })) && switchUser()
-        }
+        onClick={askSwitch}
       >
         Switch user
       </button>
@@ -4985,7 +5048,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     goals={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? <GoalsCard name={actor.name} day={goalDay} docs={goalDocs} compact /> : null}
                     goalsCount={controls.v4 && controls.isOn('coins') && controls.isOn('goals') ? goalsToday(actor.name, goalDay, goalDocs) : null}
                     onGoals={() => {
-                      setCoinsTab('wallet');
+                      setCoinsTab(four ? 'goals' : 'wallet'); // 4.0: their own tab
                       setCoinsOpen(true);
                     }}
                     balance={myWallet.balance}
@@ -5771,6 +5834,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {showRequests && (
                   <RequestsDialog
                     requests={requests}
+                    view={view}
                     actor={actor}
                     api={api}
                     focusId={showRequests === true ? null : showRequests}
@@ -6018,7 +6082,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     all={allViews}
                     order={byRank(allViews).map(([id]) => id)}
                     hidden={hiddenTabs}
-                    canHide={actor.admin && actor.name === REQUESTS_TO}
+                    // 4.0: tabs for the whole team are in Controls, Tabs.
+                    canHide={isOwner && !four}
                     onSave={(order, hidden) => {
                       api.saveProfile(actor.name, { tabOrder: order });
                       if (isOwner && hidden.join() !== hiddenTabs.join()) {
@@ -6308,6 +6373,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               }}
             />
           )}
+          {switchPopUp}
           {appearanceOpen && <AppearanceDialog
               themeMenuProps={themeMenuProps}
               nameStyle={four ? nameStyle : null}
@@ -6390,7 +6456,25 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               }}
               film={film.box}
               season={coinSeason}
-              coinTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
+              coinTools={
+                <>
+                  <CoinTools
+                    cfg={coinCfg}
+                    draft={coinDraft}
+                    setDraft={setCoinDraft}
+                    // Only what was changed; the season is never in it (only the server writes that).
+                    onSave={(coins) => api.saveCoinSettings(coins)}
+                    roster={roster}
+                    balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
+                    known={ledgerAll}
+                    ledger={ledger}
+                    onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
+                    onUndo={api.undoCoins}
+                    onOpen={() => setCoinToolsOpen(true)}
+                  />
+                  {store.coinSeason && <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} />}
+                </>
+              }
               me={actor.name}
               onClose={() => {
                 setControlsPage(false);
@@ -6403,6 +6487,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               shutdown={shutdown}
               replies={shutdownReplies}
               me={actor.name}
+              start={shutdownPage}
               roster={roster.filter((n) => n !== actor.name)}
               onSave={(data) => store.setShutdown(data, actor)}
               onDelete={(id) => store.deleteShutdownReply(id)}
@@ -6416,6 +6501,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               cfg={settings.commands}
               channels={convs.channels}
               bank={bank}
+              nameOf={(id, b) => (b?.name ? rename(b.name) : roster.find((n) => personId(n) === id))}
               lottery={lottery}
               onSave={(commands) => api.saveSettings({ commands })}
               onClose={() => setCommandsPage(false)}
@@ -6424,6 +6510,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {adsPage && (
             <AdsSettings
               initial={settings.ads}
+              latest={latestAds}
               roster={roster}
               stats={adStats}
               submissions={adSubs}
@@ -6434,17 +6521,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               onShowFull={(ad) => ads.value.showFull(ad)}
               onResetStats={() => store.resetAdStats()}
               onSave={(cfg) => api.saveAdSettings(cfg)}
-              coinsInitial={coinCfg}
-              onSaveCoins={(c) => {
-                // The season isn't a coin setting (only the server writes it).
-                const { season: _s, ...rest } = c;
-                const { season: _t, ...now } = coinCfg;
-                return JSON.stringify(rest) !== JSON.stringify(now) && api.saveSettings({ coins: rest });
-              }}
-              coinBalances={Object.fromEntries(roster.map((n) => [n, walletOf(n).balance]))}
               ledger={ledger}
-              onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
-              onUndoGrant={api.undoCoins}
               competitionDate={competitionDate}
               peopleStats={adPeople}
               onTry={ads.value.tryIt}

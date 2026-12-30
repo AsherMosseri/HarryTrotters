@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BOT, BS_MODES, TIMES } from '../../../functions/shared/arcade.js';
+import { BOT, BS_MODES, TIMES, turnLeft } from '../../../functions/shared/arcade.js';
 import * as bs from '../../../functions/shared/battleship.js';
 import { Icon } from '../shell/icons.jsx';
 import { confirmDialog } from '../Dialogs.jsx';
@@ -261,10 +261,10 @@ export function BattleshipCard({ g, me, act, Name, now, mv, msgId, conv, m, onRe
       <Versus g={g} Name={Name} />
       <div className="bs-card-meta">
         <ModeChip g={g} />
-        {g.status === 'placing' && <span className="muted small mono">{clock(g.placeBy - now)}</span>}
+        {g.status === 'placing' && <span className="muted small mono">{clock(Math.min(TIMES.placing, g.placeBy - now))}</span>}
         {g.status === 'playing' && !late && (
           <span className="muted small">
-            {g.turn === me ? 'you' : first(g.turn)} · <span className="mono">{clock(g.lastAt + TIMES.turn - now)}</span>
+            {g.turn === me ? 'you' : first(g.turn)} · <span className="mono">{clock(turnLeft(g.lastAt, TIMES.turn, now))}</span>
           </span>
         )}
       </div>
@@ -401,7 +401,7 @@ export function BattleshipView({ g, me, act, Name, now, mv, msgId }) {
         <div className="bs-news">
           <b>{player ? `Ships placed. Waiting for ${first(other)}…` : 'Placing ships…'}</b>
           <span className="small muted">
-            {BS_MODES[modeOf(g)].rules}. Starts when both fleets are in · <span className="mono">{clock(g.placeBy - now)}</span>
+            {BS_MODES[modeOf(g)].rules}. Starts when both fleets are in · <span className="mono">{clock(Math.min(TIMES.placing, g.placeBy - now))}</span>
           </span>
         </div>
       ) : news ? (
@@ -458,7 +458,7 @@ export function BattleshipView({ g, me, act, Name, now, mv, msgId }) {
               {!late && (
                 <>
                   {' '}
-                  · <span className="mono">{clock(g.lastAt + TIMES.turn - now)}</span>
+                  · <span className="mono">{clock(turnLeft(g.lastAt, TIMES.turn, now))}</span>
                 </>
               )}
             </span>
@@ -722,7 +722,7 @@ function Placer({ mv, msgId, me, placeBy, now, onResign }) {
       </div>
       <div className="bs-view-actions">
         <span className="small muted">
-          Both fleets in within <span className="mono">{clock(placeBy - now)}</span>
+          Both fleets in within <span className="mono">{clock(Math.min(TIMES.placing, placeBy - now))}</span>
         </span>
         <span className="grow" />
         <button type="button" className="link-btn small" onClick={onResign}>

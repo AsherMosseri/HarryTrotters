@@ -8,7 +8,7 @@ import { PAUSE_KEYS, keyLabel, laneOfKey } from '../../petgames/jamSettings.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet } from '../PetPhoto.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { movingOn, useFitCanvas, useFrames, useNoScroll, useOnHide } from './kit.js';
+import { movingOn, useFitCanvas, useFrames, useHoldXp, useNoScroll, useOnHide, useSay, useVisitPractice } from './kit.js';
 import JamSettings from './JamSettings.jsx';
 
 // Beat Run, Beat Pads and Pit Drums (3.8): Pet Jam's songs, clock, settings
@@ -89,7 +89,10 @@ function layoutFor(game, w, h, speed) {
   return { game, w, h, lead, laneW, x, hitY, cs, pps, gem, floorY: h - bottom + 6 };
 }
 
-export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, own = null, mode: diff = 'normal', settings, setSettings, audio: givenAudio, best, onEnd, onQuit }) {
+export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, own = null, mode: diff = 'normal', settings: saved, setSettings: saveSettings, audio: givenAudio, best, onEnd, onQuit }) {
+  // Practice from the "Out of steam" panel is for this visit, not a setting.
+  const { settings, setSettings, startPractice } = useVisitPractice(saved, saveSettings);
+  const say = useSay();
   const [{ song, chart, voice }] = useState(() => (own ? { song: own.song, chart: own.chart, voice: null } : builtIn(game, songId, diff)));
   const label = DIFF_NAMES[diff];
   const name = own ? own.name : song.name;
@@ -103,6 +106,7 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
   const S = useRef(settings);
   S.current = settings;
   const [phase, setPhaseState] = useState('loading');
+  useHoldXp(phase !== 'done' && phase !== 'failed');
   const phaseRef = useRef('loading');
   const setPhase = useCallback((p) => {
     phaseRef.current = p;
@@ -501,10 +505,10 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
             </span>
             <div className="pj-menu-btns">
               <button className="btn primary" onClick={resume} autoFocus={!isTouch}>
-                <Icon name="play" size={18} /> Resume
+                <Icon name="play" size={18} /> {say('Keep going', 'Resume')}
               </button>
               <button className="btn" onClick={restart}>
-                <Icon name="repeat" size={18} /> Restart
+                <Icon name="repeat" size={18} /> {say('Start over', 'Restart')}
               </button>
               <button className="btn" onClick={() => setPanel(true)}>
                 <Icon name="sliders" size={18} /> Settings
@@ -560,7 +564,7 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
                 Play again
               </button>
               <button className="btn" onClick={onQuit}>
-                Songs
+                {say('Back', 'Songs')}
               </button>
             </div>
           </div>
@@ -574,20 +578,19 @@ export default function BeatGame({ game, pet, photo, stage, chubby = 0, songId, 
             <span className="muted small">Practice mode can’t run out, and you can slow the song down.</span>
             <div className="pg-panel-btns">
               <button className="btn primary" onClick={restart} autoFocus={!isTouch}>
-                Try again
+                {say('Play again', 'Try again')}
               </button>
               <button
                 className="btn"
                 onClick={() => {
-                  setSettings({ ...settings, practice: true });
-                  S.current = { ...settings, practice: true };
+                  S.current = startPractice();
                   restart();
                 }}
               >
                 Practice
               </button>
               <button className="btn" onClick={onQuit}>
-                Songs
+                {say('Back', 'Songs')}
               </button>
             </div>
           </div>
@@ -622,7 +625,7 @@ function keyHint(game, keys) {
 function petSpot(L) {
   if (L.game === 'run') return { x: L.petX, y: L.groundY };
   if (L.game === 'pads') return { x: L.area.x + L.cs * 0.55, y: L.floorY };
-  return { x: Math.max(L.cs * 0.55 + 8, L.x[0] - L.laneW / 2 - L.cs * 0.6), y: L.floorY };
+  return Beat.drumsPet(L);
 }
 
 function posePet(el, g, L, now, beat, t) {

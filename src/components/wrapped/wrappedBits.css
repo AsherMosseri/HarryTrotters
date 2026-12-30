@@ -40,7 +40,10 @@ html[data-anim~='celebrate'] .wr-today-gift { animation: wr-giftshake 2.6s ease-
 
 /* ---------- team management's section (Roster) ---------- */
 .wr-admin { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; margin: 0 0 16px; }
-.panel-backdrop.center > .dialog.wr-admin-page { position: relative; padding-top: 20px; width: min(560px, calc(100vw - 32px)); }
+.panel-backdrop.center > .dialog.wr-admin-page { position: relative; padding: 14px 20px 20px; width: min(560px, calc(100vw - 32px)); }
+/* On a phone it's the whole screen, like every other page: 16px of page showed
+   down both sides, so everything in it sat further in than the title bar's edge. */
+@media (max-width: 760px) { .panel-backdrop.center > .dialog.wr-admin-page { width: 100%; padding-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px)); } }
 .wr-admin-page > .wr-admin { border: 0; background: none; padding: 0; margin: 0; }
 .wr-admin-page .wr-admin-head { padding-right: 44px; }
 .wr-admin-page .wr-admin-head h2 { flex: none; }

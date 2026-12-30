@@ -24,7 +24,8 @@ import { questionPrev, questionStreak } from './shared/streaks.js';
 import { timelineItems, timelineQuestion, whoItems, whoQuestion } from './shared/teamQuiz.js';
 import { AUTO_TIERS, simulate } from './shared/autoPath.js';
 import { memberOk } from './shared/team.js';
-import { learnDays } from './shared/usage.js';
+import { learnDays, usageTeam } from './shared/usage.js';
+import { managersFrom } from './shared/roster.js';
 
 export const QUIZ_BANKS = ['parts', 'rules', 'strategy', 'wiring', 'spot', 'code', 'gear'];
 export const TEAM_GAMES = ['who', 'timeline'];
@@ -113,8 +114,8 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
     const games = {};
     for (const g of [...GAMES, 'auto']) {
       const b = (stats.byBank || {})[g] || {};
-      const total = B.BANKS[g]?.length ?? null;
-      const seen = (state.banks?.[g]?.seen || []).length;
+      const total = B.sizeOf(g);
+      const seen = B.seenIn(g, state.banks?.[g]?.seen);
       games[g] = { answered: b.answered || 0, correct: b.correct || 0, seen: g === 'gear' ? state.banks?.gear?.n || 0 : seen, total, round: state.banks?.[g]?.round || 1 };
     }
     return {
@@ -132,18 +133,24 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
   async function teamData(kind, w, now) {
     if (kind === 'who') {
       const since = new Date(now - 120 * 86400000).toISOString().slice(0, 10);
-      const [logs, tasks, people] = await Promise.all([
+      const [logs, tasks, people, roles, bosses] = await Promise.all([
         db.collection('labLogs').where('day', '>=', since).get(),
         db.collection('tasks').where('status', '==', 'done').get(),
         db.collection('people').get(),
+        db.collection('roles').get(),
+        db.doc('settings/managers').get(),
       ]);
+      const docs = (q) => q.docs.map((d) => d.data());
       const items = whoItems({
         logs: logs.docs.map((d) => ({ id: d.id, ...d.data() })),
         tasks: tasks.docs.map((d) => ({ id: d.id, ...d.data() })),
         rename: w.rename,
         now,
       });
-      return { items, roster: [...new Set(people.docs.map((d) => w.rename(d.get('name') || '')).filter(Boolean))] };
+      // The team, not everyone who ever signed in: a test name or a spare
+      // account is never an answer.
+      const { team } = usageTeam({ people: docs(people), roles: docs(roles), managers: managersFrom(bosses.exists ? bosses.data() : null), rename: w.rename });
+      return { items, roster: team };
     }
     const [versions, milestones] = await Promise.all([db.collection('robotVersions').get(), db.collection('milestones').get()]);
     return {
@@ -325,7 +332,7 @@ export function learnFunctions({ db, renamer, personId, banks: loadBanks, timeZo
     const now = Date.now();
     const B = await loadBanks();
     const state = await db.runTransaction((tx) => loadState(tx, w));
-    const totals = Object.fromEntries(QUIZ_BANKS.map((b) => [b, B.BANKS[b]?.length || null]));
+    const totals = Object.fromEntries(QUIZ_BANKS.map((b) => [b, B.sizeOf(b) || null]));
     return { progress: progressOf(state, B), totals, today: { paid: await paidToday('quiz', w, now), cap: AWARD_CAPS.quiz } };
   });
 

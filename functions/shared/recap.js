@@ -20,6 +20,7 @@
 // numbers. The week after a break compares with the last week that had
 // team days (compareWeek), not with the empty break.
 
+import { emptyRun, runTotal } from './runs.js';
 import { teamDay, teamMidnight } from './coins.js';
 import { hoursOf, mergedMs, msByPerson } from './hours.js';
 import { addDay, streaksOf, weekStart } from './streaks.js';
@@ -155,16 +156,20 @@ export function buildRecap(data, now = Date.now(), week = recapWeek(now)) {
 
   // Practice runs (a run without a type is practice).
   const practice = (list) => list.filter((r) => (r.type || 'practice') === 'practice');
-  const total = (r) => (Number(r.auto) || 0) + (Number(r.teleop) || 0) + (Number(r.endgame) || 0);
   const weekRuns = practice(runs.filter((r) => r.date >= week && r.date < nextWeek));
   const lastRuns = practice(runs.filter((r) => r.date >= lastWeek && r.date < lastEnd));
-  const avg = (list) => (list.length ? Math.round(list.reduce((t, r) => t + total(r), 0) / list.length) : 0);
+  // A run saved with no points isn't a 0: it's left out, like on the Match log.
+  const withPoints = (list) => list.filter((r) => !emptyRun(r));
+  const avg = (list) => (list.length ? Math.round(list.reduce((t, r) => t + runTotal(r), 0) / list.length) : 0);
   const runStats = {
     count: weekRuns.length,
     last: lastRuns.length,
-    best: weekRuns.length ? Math.max(...weekRuns.map(total)) : 0,
-    avg: avg(weekRuns),
-    avgLast: avg(lastRuns),
+    best: weekRuns.length ? Math.max(...weekRuns.map(runTotal)) : 0,
+    avg: avg(withPoints(weekRuns)),
+    avgLast: avg(withPoints(lastRuns)),
+    // How many of them had points (a recap from before this doesn't say).
+    scored: withPoints(weekRuns).length,
+    scoredLast: withPoints(lastRuns).length,
   };
 
   // From the lab log: a few lines worth reading, one per person. Longer notes

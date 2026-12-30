@@ -7,6 +7,7 @@ import ModePicker, { ModeChip } from './ModePicker.jsx';
 import { JamAudio, audioSupported } from '../../petgames/jamAudio.js';
 import { PetWithGear } from '../PetGear.jsx';
 import { PhotoPet, photoPetOf } from '../PetPhoto.jsx';
+import { useV4 } from '../../controls.js';
 import { Icon } from '../shell/icons.jsx';
 import { PlainName } from '../common.jsx';
 import JamSettings from './JamSettings.jsx';
@@ -62,6 +63,7 @@ export function Stars({ n, of = 5 }) {
 }
 
 export default function JamMenu({ me, market, bests, docs, settings, setSettings, onPlay }) {
+  const v4 = useV4();
   const last = useMemo(readLast, []);
   const [songId, setSongId] = useState(SONGS.some((s) => s.id === last.song) ? last.song : SONGS[0].id);
   // The difficulty: as last picked (before 3.5 it was kept with the song).
@@ -211,7 +213,8 @@ export default function JamMenu({ me, market, bests, docs, settings, setSettings
               : `Practice mode is on (${Math.round(settings.practiceRate * 100)}% speed). Practice runs aren’t on the board.`}
           </p>
         )}
-        <div className="pg-best-row">
+        {/* 4.0: Play stays in reach under the long song list. */}
+        <div className={`pg-best-row${v4 ? ' pg-play-bar' : ''}`}>
           <button className="btn pj-settings-btn" onClick={() => setPanel(true)}>
             <Icon name="sliders" size={18} /> Settings
           </button>

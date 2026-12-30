@@ -7,6 +7,9 @@ import { confirmDialog } from './Dialogs.jsx';
 import { undoable } from '../undo.js';
 import { useV4 } from '../controls.js';
 import { Icon } from './shell/icons.jsx';
+import { RowMenu } from './shell/RowMenu.jsx';
+import { guessArea } from '../feedbackArea.js';
+import './you.css';
 import { FEEDBACK_TYPES, MAX_TAGS, TAG_GROUPS, feedbackFilter, tagGroup, tagsOf, toggleTag, typeLabel, typeOf } from '../../functions/shared/feedback.js';
 
 export const REQUEST_STATUSES = [
@@ -90,6 +93,14 @@ function RequestItem({ r, actor, api, focused, onMakeTask, four = false }) {
   // Only REQUESTS_TO (Asher) sets the status, replies, and turns ideas into tasks.
   const owner = actor.name === REQUESTS_TO;
   const canDelete = owner || r.by === actor.name;
+  const setStatus = (to) => {
+    const from = r.status;
+    api.updateRequest(r.id, { status: to });
+    undoable({ text: `Request: ${statusOf(to).label}`, undo: () => api.updateRequest(r.id, { status: from }) });
+  };
+  const remove = async () =>
+    (await confirmDialog({ title: four ? 'Delete this feedback?' : 'Delete this idea?', body: 'Its votes go with it.', okLabel: 'Delete', danger: true })) &&
+    api.deleteRequest(r.id, r.shot || null);
   return (
     <li ref={ref} className={`request${focused ? ' focused' : ''}${r.status === 'new' && owner ? ' unseen' : ''}`}>
       <div className="request-head">
@@ -170,17 +181,17 @@ function RequestItem({ r, actor, api, focused, onMakeTask, four = false }) {
         >
           👎 {downs.length || ''}
         </button>
-        {owner && (
+        {four && owner && !replying && (
+          <button className="link-btn small" onClick={() => setReplying(true)}>
+            {r.reply ? 'Edit reply' : 'Reply'}
+          </button>
+        )}
+        {!four && owner && (
           <>
             <select
               className="request-status-select"
               value={r.status}
-              onChange={(e) => {
-                const from = r.status;
-                const to = e.target.value;
-                api.updateRequest(r.id, { status: to });
-                undoable({ text: `Request: ${statusOf(to).label}`, undo: () => api.updateRequest(r.id, { status: from }) });
-              }}
+              onChange={(e) => setStatus(e.target.value)}
               aria-label="Status"
             >
               {REQUEST_STATUSES.map((s) => (
@@ -194,26 +205,26 @@ function RequestItem({ r, actor, api, focused, onMakeTask, four = false }) {
                 {r.reply ? 'Edit reply' : 'Reply'}
               </button>
             )}
-            {four && !retag && (
-              <button className="link-btn small" onClick={() => setRetag(true)}>
-                Tags
-              </button>
-            )}
             <button className="link-btn small" onClick={() => onMakeTask(r)}>
               Make a task
             </button>
           </>
         )}
         <span className="spacer" />
-        {canDelete && (
-          <button
-            className="link-btn small danger"
-            onClick={async () =>
-              (await confirmDialog({ title: four ? 'Delete this feedback?' : 'Delete this idea?', body: 'Its votes go with it.', okLabel: 'Delete', danger: true })) &&
-              api.deleteRequest(r.id, r.shot || null)
-            }
-            aria-label="Delete idea"
-          >
+        {/* 4.0: the owner's status, tags, task and delete in one menu; the status shows once, at the top. */}
+        {four && owner && (
+          <RowMenu
+            label="Status, tags and more"
+            items={[
+              ...REQUEST_STATUSES.map((s) => ({ label: s.label, icon: s.id === r.status ? 'check' : 'right', note: s.id === r.status ? 'Now' : '', run: () => s.id !== r.status && setStatus(s.id) })),
+              { label: 'Change tags', icon: 'tag', run: () => setRetag(true) },
+              { label: 'Make a task', icon: 'tasks', run: () => onMakeTask(r) },
+              { label: 'Delete', icon: 'trash', danger: true, run: remove },
+            ]}
+          />
+        )}
+        {canDelete && !(four && owner) && (
+          <button className="link-btn small danger" onClick={remove} aria-label="Delete idea">
             Delete
           </button>
         )}
@@ -362,10 +373,12 @@ function TagPicker({ type: type0, tags: tags0, onSave, onCancel }) {
 }
 
 // The short sheet. The keyboard opens here (a typing sheet the person asked for).
-function NewFeedback({ api, onClose, onSent }) {
+function NewFeedback({ api, view, onClose, onSent }) {
   const [text, setText] = useState('');
   const [type, setType] = useState('idea');
-  const [tags, setTags] = useState([]);
+  // The area is guessed from the page behind this; all of them show on request.
+  const [tags, setTags] = useState(() => guessArea(view));
+  const [pickArea, setPickArea] = useState(false);
   const [shot, setShot] = useState(null);
   const [busy, setBusy] = useState('');
   const box = useRef(null);
@@ -434,13 +447,27 @@ function NewFeedback({ api, onClose, onSent }) {
             </div>
           )}
           <div className="fb-areas-head">
-            <b>Areas</b>
-            <span className="muted small">
-              Pick up to {MAX_TAGS}
-              {tags.length ? ` · ${tags.length} picked` : ''}
-            </span>
+            <b>Area</b>
+            {pickArea ? (
+              <span className="muted small">
+                Pick up to {MAX_TAGS}
+                {tags.length ? ` · ${tags.length} picked` : ''}
+              </span>
+            ) : (
+              <>
+                {tags.map((t) => (
+                  <span key={t} className={`fb-tag g-${tagGroup(t)}`}>
+                    {t}
+                  </span>
+                ))}
+                {!tags.length && <span className="muted small">Optional</span>}
+                <button type="button" className="link-btn" aria-expanded={false} onClick={() => setPickArea(true)}>
+                  {tags.length ? 'Change' : 'Pick one'}
+                </button>
+              </>
+            )}
           </div>
-          <TagGroups tags={tags} onToggle={(t) => setTags(toggleTag(tags, t))} />
+          {pickArea && <TagGroups tags={tags} onToggle={(t) => setTags(toggleTag(tags, t))} />}
           <div className="fb-new-foot">
             <span className="muted tiny">Goes straight to {firstName(REQUESTS_TO)}.</span>
             {/* Nothing typed yet: nothing to send. */}
@@ -486,7 +513,7 @@ function AreaSheet({ tags, onChange, onClose }) {
   );
 }
 
-function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) {
+function FeedbackDialog({ requests, actor, api, view, focusId, onMakeTask, onClose }) {
   const focused = requests.find((r) => r.id === focusId);
   const [tab, setTab] = useState(focused ? tabOf(focused) : 'open');
   const [type, setType] = useState('');
@@ -502,6 +529,9 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
   const inTab = TABS.find(([id]) => id === tab)[2];
   const shown = requests.filter((r) => inTab(r) && match(r));
   const filtered = !!type || areas.length > 0;
+  // Nothing at all: only the card with its button. Nothing on this tab: no filters over it.
+  const none = !requests.length;
+  const tabEmpty = !requests.some(inTab);
   const newBtn = (big) => (
     <button className={`btn primary${big ? ' big-btn fb-new-big' : ' fb-new-btn'}`} onClick={() => setSheet('new')}>
       <Icon name="plus" size={16} /> New feedback
@@ -514,7 +544,7 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
           <div className="panel-head">
             <h2 id="requests-title">Feedback</h2>
             <span className="spacer" />
-            {newBtn(false)}
+            {!none && newBtn(false)}
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
@@ -524,27 +554,27 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
               ✓ Sent to {firstName(REQUESTS_TO)}. Thanks!
             </p>
           )}
-          <div className="segmented request-tabs" role="tablist">
+          {!none && <div className="segmented request-tabs" role="tablist">
             {TABS.map(([id, label, has]) => (
               <button key={id} role="tab" aria-selected={tab === id} className={`plain-seg${tab === id ? ' on' : ''}`} onClick={() => setTab(id)}>
                 {label} <span className="muted">{requests.filter(has).length}</span>
               </button>
             ))}
-          </div>
-          <div className="chip-scroll fb-filters" role="group" aria-label="Filter">
+          </div>}
+          {!tabEmpty && <div className="fb-filters" role="group" aria-label="Filter">
             <button className={`chip pill-nowrap${!type ? ' on' : ''}`} aria-pressed={!type} onClick={() => setType('')}>
               All
             </button>
             {FEEDBACK_TYPES.map((t) => (
               <button key={t.id} className={`chip pill-nowrap${type === t.id ? ' on' : ''}`} aria-pressed={type === t.id} onClick={() => setType(type === t.id ? '' : t.id)}>
-                {t.label}
+                {t.id === 'change' ? 'Change' : t.label}
               </button>
             ))}
             <button className={`chip pill-nowrap${areas.length ? ' on' : ''}`} onClick={() => setSheet('areas')} aria-haspopup="dialog">
               {areas.length ? `Areas · ${areas.length}` : 'Areas'}
             </button>
-          </div>
-          {areas.length > 0 && (
+          </div>}
+          {!tabEmpty && areas.length > 0 && (
             <div className="fb-chips fb-on">
               {areas.map((t) => (
                 <button key={t} className={`fb-tag g-${tagGroup(t)}`} onClick={() => setAreas(areas.filter((x) => x !== t))} aria-label={`Stop filtering by ${t}`}>
@@ -553,14 +583,23 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
               ))}
             </div>
           )}
-          <ul className="request-list">
+          {none && (
+            <WhenSure of="?Requests">
+              <div className="empty-card">
+                <h2>No feedback yet</h2>
+                <p className="muted">Found a bug or have an idea? It goes straight to {firstName(REQUESTS_TO)}.</p>
+                {newBtn(true)}
+              </div>
+            </WhenSure>
+          )}
+          {!none && <ul className="request-list">
             {shown.map((r) => (
               <RequestItem key={r.id} r={r} actor={actor} api={api} focused={r.id === focusId} onMakeTask={onMakeTask} four />
             ))}
             {!shown.length && (
               <li className="request-empty fb-empty">
-                <p className="muted"><WhenSure of="?Requests">{filtered ? 'Nothing matches these filters.' : tab === 'open' ? 'No feedback yet. Found a bug or have an idea?' : 'Nothing here yet.'}</WhenSure></p>
-                {filtered ? (
+                <p className="muted"><WhenSure of="?Requests">{!tabEmpty ? 'Nothing matches these filters.' : tab === 'open' ? 'Nothing open. Found a bug or have an idea?' : 'Nothing here yet.'}</WhenSure></p>
+                {!tabEmpty && filtered ? (
                   <button
                     className="btn"
                     onClick={() => {
@@ -570,15 +609,14 @@ function FeedbackDialog({ requests, actor, api, focusId, onMakeTask, onClose }) 
                   >
                     Clear filters
                   </button>
-                ) : (
-                  tab === 'open' && newBtn(true)
-                )}
+                ) : null}
               </li>
             )}
-          </ul>
+          </ul>}
           {sheet === 'new' && (
             <NewFeedback
               api={api}
+              view={view}
               onClose={() => setSheet('')}
               onSent={() => {
                 setSheet('');
