@@ -21,7 +21,8 @@
 //   contrast  words straight on the scenery stand out by 4.5 to 1 (big ones 3
 //             to 1), or as much as they do without the look
 //   busy      Full: nothing moves or shows in front while someone types or a
-//             page scrolls, and nothing is drawn over a pop-up
+//             page scrolls, nothing is drawn over a pop-up, and competition
+//             mode has none of it
 //   frames    Full, on a processor 4 times slower: what a frame costs
 // Exit code 1 if anything fails.
 import { createRequire } from 'module';
@@ -379,6 +380,21 @@ async function busyCheck(vp, scheme) {
     return document.querySelector('.panel-backdrop [data-sn]') ? 'snow lies in it' : '';
   });
   check(!over, `${at}: nothing over a pop-up ${over}`);
+  // Competition mode: no scenery, no falling snow, no frost; all back afterwards.
+  await go(s, 'today');
+  const shows = () => page.evaluate(() => ['.wd-back', '.wd-near', '.ws-frost', '.pit-mode [data-sn]'].filter((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length)).join(' '));
+  await page.getByRole('button', { name: 'Competition mode' }).first().click();
+  await page.locator('.pit-mode').waitFor({ timeout: 5000 });
+  await sleep(500);
+  const inPit = await shows();
+  const held = await air();
+  await sleep(300);
+  check(!inPit && held.n === (await air()).n, `${at}: nothing in competition mode ${inPit}`);
+  await page.getByRole('button', { name: 'Usual Today' }).first().click();
+  await sleep(900);
+  const again = await air();
+  await sleep(300);
+  check((await shows()).startsWith('.wd-back .wd-near') && again.n !== (await air()).n, `${at}: and it snows on after it`);
   check(!s.errors.length, `${at}: no errors ${s.errors.join(' | ')}`);
   await s.ctx.close();
 }

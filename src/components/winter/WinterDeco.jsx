@@ -82,7 +82,9 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       run.current?.place();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       el.style.setProperty('--ground', groundOf(dark));
+      el.style.setProperty('--mist', dark ? '14 29 62' : '240 241 249');
       const at = places(w, h, small);
+      el.style.setProperty('--land', `${at.land + more}px`);
       const put = (c, { right, top, bottom, size }, draw) => {
         if (!c || c.dataset.key === `${size} ${dark}`) return;
         c.dataset.key = `${size} ${dark}`;
@@ -142,9 +144,10 @@ export default function WinterDeco({ dark, deco, moving, page }) {
     };
   }, [dark, small]);
 
-  // The scenery makes way for the page: it steps back behind words that lie on
-  // it, and the moon and the snowbot only show where nothing covers them. Looked
-  // at once a page has settled and after a scroll, never while things move.
+  // The scenery makes way for the page: the land fades into mist behind words
+  // that lie on it, the northern lights dim behind theirs, and the moon and the
+  // snowbot only show where nothing covers them. Looked at once a page has
+  // settled and after a scroll, never while things move.
   useEffect(() => {
     const el = back.current;
     const see = () => {
@@ -215,15 +218,25 @@ export default function WinterDeco({ dark, deco, moving, page }) {
     if (!moving || small) return undefined;
     const f = fall({ canvas: air.current, near: near.current, box: () => back.current.getBoundingClientRect(), dark, full });
     run.current = f;
-    // Under a pop-up nothing moves (or is drawn) at all.
+    // Under a pop-up, a photo or the film nothing moves (or is drawn) at all, or in competition
+    // mode (winter.css takes the whole world away there).
+    let shown = true;
     const covers = () => {
-      const on = !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate');
-      f.cover(on);
+      const on = !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate, .photo-viewer, body > .fm');
+      f.cover(on || !shown);
       near.current?.toggleAttribute('data-off', on);
     };
     covers();
     const mo = new MutationObserver(covers);
     mo.observe(document.body, { childList: true });
+    const ro = new ResizeObserver(([e]) => {
+      const now = e.contentRect.width > 0;
+      if (now === shown) return;
+      shown = now;
+      covers();
+      if (now) f.place();
+    });
+    ro.observe(back.current);
     const knock = (e) => {
       const host = e.target.closest?.('[data-sn]');
       if (host && full && Math.random() < 0.6) shed(near.current, host, e.clientX, dark);
@@ -239,6 +252,7 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       run.current = null;
       f.stop();
       mo.disconnect();
+      ro.disconnect();
       document.removeEventListener('click', knock, { capture: true });
       document.removeEventListener('focusin', into);
     };

@@ -72,9 +72,10 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd-back > .wd-bot { margin-bottom: var(--more, 0px); }
 .wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
-/* Words straight on the scenery (WinterDeco.jsx looks for them): it steps back behind them. */
-.wd-back > .wd-world { transition: opacity 0.6s; }
-.wd-back[data-on][data-words] > .wd-world { opacity: 0.22; }
+/* Words straight on the land (WinterDeco.jsx looks for them): a mist in the sky's color rolls in over it. */
+.wd-back::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(var(--land, 0px) + var(--lift, 0px)); background: linear-gradient(to bottom, rgb(var(--mist) / 0), rgb(var(--mist) / 70%) 24%, rgb(var(--mist) / 72%)); opacity: 0; transition: opacity 0.6s; }
+.wd-back[data-on][data-words]::before { opacity: 1; }
+.wd-back > :is(.wd-air, .wd-bot) { z-index: 2; }
 .wd-world, .wd-glow { opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on] > .wd-world { opacity: 1; }
 .wd-glow { position: absolute; left: -6%; top: 10%; width: 112%; height: 50%; }
@@ -96,6 +97,8 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd-near.dark > i:not(.wd-clump, .wd-puff) { background: radial-gradient(closest-side, rgb(226 237 255 / 72%) 0, rgb(226 237 255 / 52%) 38%, rgb(226 237 255 / 0) 100%); }
 .wd-near[data-quiet] > i:not(.wd-clump, .wd-puff) { opacity: 0 !important; }
 .wd-near[data-off], html.kb-open .wd-near { display: none; }
+/* Competition mode is for the match: none of it there. */
+.app:has(.pit-mode) > .wd, .app:has(> .wd):has(.pit-mode) > .ws-frost { display: none; }
 .wd-near > .wd-clump { background: center top / 100% auto no-repeat; }
 .wd-near > .wd-puff { border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(206 222 246 / 80%) 60%, rgb(206 222 246 / 0)); }
 /* The page's bottom (the tab bar, what's behind Tasks' quick add) is the snow's own color. */

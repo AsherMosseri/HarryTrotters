@@ -141,7 +141,7 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
   const look = () => {
     for (const [el, d] of dressed) if (!el.isConnected || !el.matches(d.rule.is)) undress(el, d);
     for (const el of document.querySelectorAll(ALL)) {
-      if (dressed.has(el) || el.closest('.panel-backdrop, .arcade-mode')) continue;
+      if (dressed.has(el) || el.closest('.panel-backdrop, .arcade-mode, .pit-mode')) continue;
       const rule = RULES.find((r) => el.matches(r.is));
       const d = { rule, host: rule.on ? el[rule.on] : el, key: null, seed: 1 + (count++ % 6) };
       dressed.set(el, d);
