@@ -8,6 +8,7 @@ import { promptDialog } from './Dialogs.jsx';
 import { PetWithGear } from './PetGear.jsx';
 import { PhotoPet } from './PetPhoto.jsx';
 import { Icon } from './shell/icons.jsx';
+import { problem, said } from '../toast.js';
 
 // Pets can die (3.3): the warning on a pet's card, the funeral card in
 // #general with Pay respects, "In memory" on the Pets shelf, the wait before
@@ -16,7 +17,6 @@ import { Icon } from './shell/icons.jsx';
 // decides and writes, so this only shows and asks. Nothing here costs coins.
 
 const first = (n = '') => n.split(' ')[0];
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const speciesName = (id) => SPECIES.find((s) => s.id === id)?.name || id;
 const ago = (at) => {
   const m = Math.max(0, Math.round((Date.now() - at) / 60000));
@@ -73,14 +73,14 @@ export function DeathOffRow({ onToast }) {
     setBusy(true);
     const r = await death.ask(reason);
     setBusy(false);
-    if (r?.note) onToast(said(r));
+    if (r?.note) onToast(r.ok ? said(r) : problem(r));
     else if (r?.ok) onToast(r.status === 'off' ? 'Pet death is off for you.' : 'Asked. Asher will answer soon.');
   };
   const turnBackOn = async () => {
     setBusy(true);
     const r = await death.answer(mine.id, 'restore', 'You turned it back on.');
     setBusy(false);
-    onToast(r?.ok ? 'Pet death is back on for you.' : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? 'Pet death is back on for you.' : problem(r));
   };
   return (
     <div className="pd-off-row">
@@ -147,7 +147,7 @@ export function PetDeathReview({ onToast }) {
     setBusy(`${a.id}:${decision}`);
     const r = await death.answer(a.id, decision, note);
     setBusy('');
-    onToast(r?.ok ? words.done : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? words.done : problem(r));
   };
   return (
     <section className="mk-sec" id="pet-death-asks">

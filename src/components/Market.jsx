@@ -30,6 +30,8 @@ import { useNeedsConnection } from '../connection.js';
 import { CandyShelf, YourCandy, candyOwed } from './CandyShop.jsx';
 import { useV4 } from '../controls.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
+import { problem } from '../toast.js';
+import { joinAmount } from '../../functions/shared/amount.js';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -52,7 +54,6 @@ function timeLeft(ms) {
   return h < 48 ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${Math.floor(h / 24)}d ${h % 24}h`;
 }
 const first = (n = '') => n.split(' ')[0];
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 // A tournament score: Tetris points, or Minesweeper seconds to clear.
 function scoreText(t, n) {
   if (t.game !== 'minesweeper') return Number(n).toLocaleString('en-US');
@@ -97,7 +98,7 @@ export default function MarketView({ actor, balance, onToast, onPlay, onOpenCoin
     const r = await market.run('buy', { item, ...extra });
     setBusy('');
     if (r?.ok) done?.(r);
-    else onToast(said(r) || 'That didn’t go through.');
+    else onToast(problem(r));
     return r;
   };
   if (!market) return null;
@@ -168,7 +169,7 @@ function PerksShelf({ actor, balance, buy, busy, onToast }) {
     if (status === 'declined' && !(await confirmDialog({ title: `Decline “${p.name}”?`, body: withExact(`${first(p.person)} gets ${coinStyled(p.price)} coins back.`, p.price), okLabel: 'Decline', danger: true })))
       return;
     const r = await market.run('marketManage', { action: 'decide', id: p.id, status });
-    if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) onToast(problem(r));
   };
   // Left in stock, and this person's count against their limit.
   const left = (p) => {
@@ -274,7 +275,7 @@ function PerksShelf({ actor, balance, buy, busy, onToast }) {
                           className="link-btn small danger"
                           onClick={async () => {
                             if (await confirmDialog({ title: `Remove “${p.name}”?`, body: 'Purchases already made stay in the list.', okLabel: 'Remove', danger: true }))
-                              market.deletePerk(p.id).catch((e) => onToast(e.message));
+                              market.deletePerk(p.id).catch((e) => onToast(problem(e)));
                           }}
                         >
                           Remove
@@ -521,7 +522,7 @@ function ExtraSwitch({ p, x, onToast }) {
     setBusy(true);
     const r = await market.run('buy', { action: 'extraSwitch', id: p.id, on: !on });
     setBusy(false);
-    if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) onToast(problem(r));
     else onToast(on ? `${x.name}: off.` : `${x.name}: back on.`);
   };
   return (
@@ -550,7 +551,7 @@ export function RemoveBanner({ banner, onToast, icon = false }) {
     if (!(await confirmDialog({ title: 'Take down this shout-out?', body: `“${banner.text}” by ${banner.person}. Their coins aren’t refunded.`, okLabel: 'Take down', danger: true })))
       return;
     const r = await market.run('marketManage', { action: 'removeBanner', id: banner.id });
-    if (!r?.ok) onToast?.(said(r) || 'That didn’t go through.');
+    if (!r?.ok) onToast?.(problem(r));
   };
   return icon ? (
     <button className="icon-btn small shout-x" onClick={remove} aria-label="Take down this shout-out" title="Take down">
@@ -639,7 +640,7 @@ function Finished({ t, actor, onToast }) {
     )
       return;
     const r = await market.run('marketManage', { action: 'deleteTournament', id: t.id });
-    onToast(r?.ok ? `${t.title} is deleted.` : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? `${t.title} is deleted.` : problem(r));
   };
   return (
     <li className="mk-row mk-done">
@@ -691,7 +692,7 @@ function Results({ t, actor, onToast, all = false }) {
     });
     if (!ok) return;
     const r = await market.run('marketManage', { action: 'voidResult', id: t.id, name });
-    onToast(r?.ok ? `${first(name)}’s result is voided.` : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? `${first(name)}’s result is voided.` : problem(r));
   };
   if (!ranked.length) return null;
   return (
@@ -726,7 +727,7 @@ function Review({ t, onToast }) {
     )
       return;
     const r = await market.run('marketManage', { action: 'review', id: t.id, run: run.id, clear });
-    if (!r?.ok) return onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) return onToast(problem(r));
     onToast(clear ? (r.counted ? 'Cleared. It counts now.' : 'Cleared. They already had a better score.') : 'Voided.');
   };
   return (
@@ -774,7 +775,7 @@ function Tournament({ t, actor, balance, onToast, onPlay }) {
     setBusy(true);
     const r = await market.run('joinTournament', { id: t.id });
     setBusy(false);
-    onToast(r?.ok ? 'You’re in. Good luck.' : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? 'You’re in. Good luck.' : problem(r));
   };
   return (
     <li className="mk-tour">
@@ -850,7 +851,7 @@ function CancelTournament({ t, onClose, onDone, onToast }) {
     setBusy(del ? 'delete' : 'keep');
     const r = await market.run('marketManage', { action: 'cancelTournament', id: t.id, ...(del && { delete: true }) });
     setBusy('');
-    if (!r?.ok) return onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) return onToast(problem(r));
     onDone(del);
   };
   useEffect(() => {
@@ -892,7 +893,7 @@ function TournamentForm({ form, setForm, onToast }) {
   const [error, setError] = useState('');
   const g = TOURNAMENT_GAMES[form.game];
   // Typed like amounts everywhere else: 50, 2.5k, 1,000.
-  const word = String(form.entry ?? '').replace(/\s+/g, '');
+  const word = joinAmount(form.entry).replace(/\s+/g, '');
   const read = readEntry(word);
   const hint = !word ? '' : read.error || (/[^\d,]/.test(word) ? `= ${exactCoins(read.entry)} coins` : '');
   const start = async () => {
@@ -903,11 +904,11 @@ function TournamentForm({ form, setForm, onToast }) {
       game: form.game,
       title: form.title.trim() || `${g.name} tournament`,
       // As typed ("2.5k", "1e40"): the server reads it with the same code.
-      entry: String(form.entry).replace(/\s+/g, ''),
+      entry: joinAmount(form.entry).replace(/\s+/g, ''),
       endsAt: Date.now() + form.hours * 3600000,
     });
     setBusy(false);
-    if (!r?.ok) return setError(said(r) || 'That didn’t go through.');
+    if (!r?.ok) return setError(problem(r).text);
     onToast('Tournament started.');
     setForm(null);
   };

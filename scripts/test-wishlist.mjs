@@ -103,6 +103,16 @@ eq(
 );
 eq(W.categoryList([{ id: 'a', name: 'A', color: '#123456', icon: '🔧' }]).map((c) => c.id), ['a', 'other'], 'Other is always there');
 eq(W.categoryList([{ id: 'a', name: '', color: 'red' }, { id: 'a', name: 'dup' }, null, { name: 'no id' }]).map((c) => [c.id, c.name, c.color]), [['a', 'Untitled', '#78716c'], ['other', 'Other', '#78716c']], 'bad entries are fixed or dropped');
+// Our own categories show the app's icons (4.0), never an emoji; one somebody
+// picked is theirs and stays. What's saved doesn't change.
+eq(cats.map((c) => !!W.ownIcon(c)), cats.map(() => true), 'the starting ten, as saved with their old emojis: the app’s icons');
+eq(new Set(cats.map((c) => W.ownIcon(c))).size, cats.length, 'each a different one');
+eq(W.ownIcon({ id: 'drivetrain', name: 'Wheels', icon: cats[0].icon }), W.ownIcon(cats[0]), 'renamed: still ours');
+eq(W.ownIcon({ id: 'drivetrain', name: 'Drivetrain', icon: '🏁' }), '', 'an emoji somebody picked for one of ours');
+eq(W.ownIcon({ id: 'c-1', name: 'Snacks', icon: cats[0].icon }), '', 'their own category with an emoji');
+eq(W.ownIcon({ id: 'c-1', name: 'Snacks', icon: '' }), 'tag', 'no icon picked: a plain tag');
+eq(W.categoryList([{ id: 'c-1', name: 'Snacks', icon: '' }])[0].icon, '', 'no icon picked is kept that way');
+eq(W.categoryList(cats), cats, 'the saved list comes back exactly as it was');
 // The editor's Save: what I did, on top of the newest saved list.
 {
   const wishes = [

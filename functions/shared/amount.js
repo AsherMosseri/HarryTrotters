@@ -30,6 +30,23 @@ const POWER = { '': 0, k: 3, m: 6, b: 9, t: 12, q: 15, qa: 15, qi: 18, sx: 21, s
   ud: 36, dd: 39, td: 42, qad: 45, qid: 48, sxd: 51, spd: 54, ocd: 57, nod: 60, vg: 63, uvg: 66, dvg: 69, tvg: 72, qavg: 75, qivg: 78, sxvg: 81, spvg: 84, ocvg: 87, novg: 90, tg: 93, utg: 96, dtg: 99 };
 // Exact whole numbers stop here (2^53, Number.MAX_SAFE_INTEGER + 1).
 const EXACT = 2n ** 53n;
+// The words the app writes itself (coinText.js), so what it says can be typed
+// back: "2.8 trillion", "2.8 with 77 zeros", "1 googol".
+const NAMED = { thousand: 'k', million: 'm', mil: 'm', billion: 'b', bil: 'b', trillion: 't', quadrillion: 'qa', quintillion: 'qi' };
+const NAME = Object.keys(NAMED).join('|');
+const NUM = '\\d[\\d,]*(?:\\.\\d+)?';
+const SPOKEN = new RegExp(`(^|\\s)(${NUM})(?:\\s+(${NAME})s?|\\s+with\\s+(\\d{1,3})\\s+zeros?|\\s+(googol))[.,!?]*(?=\\s|$)`, 'i');
+// Those words as one word ("2.8t", "2.8e77", "googol"), so a command's words
+// split where they should: "/slots 3 trillion" is one bet, not 3. Only the
+// first number in the text, and never after "for": that's somebody's reason
+// ("25 for 3 million views"). A loan's terms ("10%", "2w") don't count.
+export function joinAmount(text) {
+  const t = String(text ?? '');
+  const m = SPOKEN.exec(t);
+  if (!m || t.slice(0, m.index).split(/\s+/).some((w) => /^for$/i.test(w) || (/\d/.test(w) && !/^\d+(?:\.\d+)?%$|^\d+[dw]$/i.test(w)))) return t;
+  const one = m[3] ? m[2] + NAMED[m[3].toLowerCase()] : m[4] ? `${m[2]}e${m[4]}` : Number(m[2]) === 1 ? 'googol' : `${m[2]}e100`;
+  return t.slice(0, m.index) + m[1] + one + t.slice(m.index + m[0].length);
+}
 export const GOOGOL = 10n ** 100n;
 export const OVER_GOOGOL = 'That’s more than a googol.';
 
@@ -43,7 +60,7 @@ export const OVER_GOOGOL = 'That’s more than a googol.';
 export function readAmount(word) {
   if (typeof word === 'number') word = Number.isFinite(word) ? String(word) : '';
   if (typeof word !== 'string') return null;
-  const w = word.trim();
+  const w = joinAmount(word.trim());
   if (/^googol$/i.test(w)) return { amount: 1e100 };
   const m = RE.exec(w);
   if (!m) return null;

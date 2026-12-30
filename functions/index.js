@@ -2316,7 +2316,7 @@ export const play = onCall({ maxInstances: 5, invoker: 'public' }, withBalance(a
       const n = words[0] ? casino.parseBet(words[0], Math.floor(balance / casino.TICKET)) : 0;
       if (words[0] && (!n || n < 1)) return note('How many tickets?', `Tickets are ${casino.TICKET} coins. Try: /lottery 3`);
       const cost = (n || 0) * casino.TICKET;
-      if (cost > balance) return note(`That’s ${coinsText(cost)} coins. You have ${coinsText(balance)}.`);
+      if (cost > balance) return note(`That’s ${coinsText(cost, balance)} coins. You have ${coinsText(balance, cost)}.`);
       const big = betTooBig(cost, balance, data.cfg, myRules);
       if (big) return note(...big);
       const tickets = { ...(lot.tickets || {}) };

@@ -9,7 +9,8 @@ import { confirmDialog } from '../Dialogs.jsx';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
-import { dayText, hoursNum, rangeText } from '../../../functions/shared/wrapped.js';
+import { coinsText } from '../../../functions/shared/coinText.js';
+import { dayText, hoursNum, openProblem, rangeText } from '../../../functions/shared/wrapped.js';
 import './wrappedBits.css';
 
 const TEAM = '\u0000team';
@@ -34,7 +35,7 @@ function numbersOf(p) {
     ['Best match', p.comp.best ? `${p.comp.best.total} points` : '—'],
     ['Events', p.comp.events.length],
     ['Arcade wins', p.fun.arcadeWins],
-    ['Coins earned', p.fun.coins.toLocaleString('en-US')],
+    ['Coins earned', coinsText(p.fun.coins)],
     ['Messages', p.fun.messages],
     ['Top emoji', p.fun.topEmoji ? `${p.fun.topEmoji.e} × ${p.fun.topEmoji.n}` : '—'],
     ...(p.late ? [['Joined', `Late (${dayText(p.firstDay)})`]] : []),
@@ -74,7 +75,11 @@ export function WrappedAdminPage({ onClose, children }) {
 
 export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
   const open = state.open === true;
+  // The day the season started. Never an empty date box: an iPad fills one in
+  // with today by itself, and that opened as a season with nothing in it. So
+  // it's worked out first (the first lab shift), and only then can it change.
   const [start, setStart] = useState('');
+  const [firstDay, setFirstDay] = useState(''); // the day worked out, for a cleared box
   const [check, setCheck] = useState(null); // the preview: { win, start, people, team }
   const [who, setWho] = useState(TEAM);
   const [busy, setBusy] = useState('');
@@ -88,7 +93,10 @@ export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
       if (!r?.ok) setSaid(noteText(r));
       else {
         setCheck(r);
-        if (!start) setStart(r.start);
+        if (!start) {
+          setStart(r.start);
+          setFirstDay(r.start);
+        }
         if (who !== TEAM && !r.people[who]) setWho(TEAM);
       }
     } catch {
@@ -96,13 +104,16 @@ export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
     }
     setBusy('');
   };
+  // Why it can't open yet, in words: only the numbers you're looking at can.
+  const changed = !!check && start !== check.start;
+  const wrong = !check || open ? '' : changed ? 'You changed the day. Check the numbers again before you open it.' : openProblem(check.win, check.team);
   const openIt = async () => {
-    const from = start || check?.start;
-    if (!from) return preview();
+    const from = check?.start;
+    if (!from || wrong) return;
     if (
       !(await confirmDialog({
         title: 'Open Season Wrapped for everyone?',
-        body: `Everyone gets their story (${rangeText(from, check?.win?.to || from)}), Trotbot posts in #general and everyone gets a notification. The numbers are saved as they are now.`,
+        body: `Everyone gets their story (${rangeText(from, check.win.to)}), Trotbot posts in #general and everyone gets a notification. The numbers are saved as they are now.`,
         okLabel: 'Open for everyone',
       }))
     )
@@ -156,17 +167,17 @@ export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
           : 'Everyone’s season, slide by slide. Nobody sees anything until you open it. Check the numbers first.'}
       </p>
       <div className="wr-admin-row">
-        {!open && (
+        {!open && start && (
           <label>
             Season started
-            <input className="input" type="date" value={start} max={check?.win?.to} onChange={(e) => setStart(e.target.value)} />
+            <input className="input" type="date" value={start} max={check?.win?.to} onChange={(e) => setStart(e.target.value || firstDay)} />
           </label>
         )}
-        <button type="button" className="btn" onClick={preview} disabled={!!busy}>
+        <button type="button" className={`btn${!open && (!check || changed) ? ' primary' : ''}`} onClick={preview} disabled={!!busy}>
           <Icon name="eye" size={16} /> {busy === 'preview' ? 'Working it out…' : check ? 'Check again' : 'Preview'}
         </button>
         {!open ? (
-          <button type="button" className="btn primary" onClick={openIt} disabled={!!busy || !(start || check)}>
+          <button type="button" className={`btn${check && !changed ? ' primary' : ''}`} onClick={openIt} disabled={!!busy || !check || !!wrong}>
             {busy === 'open' ? 'Opening…' : 'Open for everyone'}
           </button>
         ) : (
@@ -175,13 +186,18 @@ export default function WrappedAdmin({ state = {}, call, onPlay, onToast }) {
           </button>
         )}
       </div>
-      {!open && !start && <p className="muted small">No day picked: it starts at the season’s first lab shift. Preview fills it in.</p>}
+      {!open && !start && <p className="muted small">It starts at the season’s first lab shift. Tap Preview to work out the day and the numbers; you can change the day after.</p>}
+      {wrong && (
+        <p className="wr-admin-said" role="status">
+          {wrong}
+        </p>
+      )}
       {said && (
         <p className="wr-admin-said" role="status">
           {said}
         </p>
       )}
-      {check && (
+      {check && !changed && (
         <div className="wr-check">
           <div className="wr-check-head">
             <select className="input" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Whose numbers">

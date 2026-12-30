@@ -2,10 +2,17 @@
    On an iPad Home Screen app, iPadOS 26 blurs about the top 2rem below the
    status bar too (its "scroll edge" fade), whatever is painted there, so
    the app starts below it: the header, sidebar top and coin balance stay
-   sharp. Phones and browsers are unchanged. */
-:root { --sat: env(safe-area-inset-top); }
+   sharp. Phones and browsers are unchanged.
+   So the empty strip under an iPad's clock is the status bar's own inset plus
+   --blur-room, and nothing else: every page's first row starts right at its
+   end. To try less on a real iPad, change this one number (close the app all
+   the way and open it again to see the blur as it really is).
+   iPadOS before 26 doesn't blur, so it keeps no room (anchor-name: Safari 26). */
+:root { --sat: env(safe-area-inset-top); --blur-room: 32px; }
 @media (display-mode: standalone) and (min-width: 761px) and (min-height: 600px) and (pointer: coarse) {
-  :root { --sat: calc(env(safe-area-inset-top) + 32px); }
+  @supports (anchor-name: --a) {
+    :root { --sat: calc(env(safe-area-inset-top) + var(--blur-room)); }
+  }
 }
 :root {
   --bg: #f5f6fa;
@@ -171,6 +178,11 @@ input[type='date'], input[type='time'], input[type='datetime-local'], input[type
   min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none;
 }
 input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'])::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
+/* DayInput.jsx: an empty box an iPad filled in by itself offers that day beside it. */
+.day-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.day-field > .input { flex: 1 1 160px; }
+.day-auto { flex: none; min-height: 44px; white-space: nowrap; }
+.due-cell > .day-auto, .llp-date-box > .day-auto { position: relative; z-index: 1; margin-left: 6px; }
 
 /* ---------- gate screens ---------- */
 .gate { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }
@@ -393,10 +405,11 @@ textarea.draft { resize: none; overflow: hidden; }
   position: fixed; inset: 0; z-index: 40; background: rgb(10 12 20 / 40%); overscroll-behavior: contain;
   display: flex; justify-content: flex-end; animation: fade 0.15s ease;
 }
-.panel-backdrop.center { justify-content: center; align-items: flex-start; padding: 6vh 16px 16px; overflow-y: auto; }
-/* Tall pop-ups scroll inside themselves (the title stays put) instead of the
-   whole backdrop scrolling, which iPad Safari would bounce back. */
-.panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; overscroll-behavior: none; }
+.panel-backdrop.center { justify-content: center; align-items: flex-start; padding: var(--pop-top, 6vh) 16px 16px; overflow-y: auto; }
+/* --pop-top (shell.css): how far down they start. Tall pop-ups scroll inside
+   themselves (the title stays put) instead of the whole backdrop scrolling,
+   which iPad Safari would bounce back. */
+.panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; overscroll-behavior: none; }
 .panel-backdrop.center > .dialog > * { flex-shrink: 0; }
 .panel-backdrop.center > .dialog > .panel-head:first-child { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 @keyframes fade { from { opacity: 0; } }
@@ -750,7 +763,7 @@ div.org-member { cursor: default; }
 button.wish-cat { cursor: pointer; min-height: 34px; }
 .wish-cat.on { background: var(--c); border-color: var(--c); color: #fff; }
 .wish-cat.on strong { opacity: 0.9; }
-.wish-cat-icon { font-size: 14px; line-height: 1; }
+.wish-cat-icon { display: inline-grid; place-items: center; font-size: 14px; line-height: 1; }
 .wish-meta .wish-cat { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .wish-filters { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-bottom: 14px; }
 .wish-search-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -772,7 +785,8 @@ button.wish-cat { cursor: pointer; min-height: 34px; }
 }
 .wish-group-head h2 { margin: 0; font-size: 18px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .wish-group-head > :not(h2, .spacer) { flex: none; }
-.wish-group-icon { font-size: 18px; }
+.wish-group-icon { display: inline-grid; place-items: center; font-size: 18px; }
+.wish-group-icon .icon { color: var(--c); }
 .wish-group-count { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .wish-chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); margin: 0 6px 0 4px; transition: transform 0.15s; }
 .wish-chev.open { transform: rotate(45deg) translate(-2px, -2px); }
@@ -1626,7 +1640,7 @@ h3.md-h { font-size: 16.5px; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .profile-effect { display: none; } }
 
 /* profile editor */
-.dialog.profile-editor { width: min(820px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; }
+.dialog.profile-editor { width: min(820px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; }
 /* The title and ✕ stay put while the editor scrolls under them. */
 .dialog.profile-editor > .panel-head { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
@@ -2023,7 +2037,7 @@ h3.md-h { font-size: 16.5px; }
 .app-fx .profile-effect span { font-size: 26px; animation-duration: calc(var(--d) * 2.5); }
 .app-fx .profile-effect img { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .app-backdrop.shift { animation: none; } }
-.dialog.theme-studio { width: min(560px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; }
+.dialog.theme-studio { width: min(560px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; }
 .dialog.theme-studio > .panel-head { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 .studio-backdrop { background: rgb(10 12 20 / 12%); }
 .studio-h { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -2941,6 +2955,14 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .coins-sent h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
 .coins-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .coins-board li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
+/* A long amount ("2.8 with 77 zeros") never runs into the name, or out of the gold card. */
+.coins-board .jcoins { flex: none; }
+@media (max-width: 360px) {
+  .coins-balance b { font-size: 26px; }
+  .coins-board li { gap: 6px; font-size: 14px; }
+  .coins-board .jcoins { gap: 0.2em; font-size: 13px; }
+  .coins-rank { width: 22px; }
+}
 .coins-board li.me { outline: 2px solid var(--accent); }
 .coins-rank { width: 26px; text-align: center; font-weight: 800; color: var(--muted); }
 .coins-num { width: 96px; }
@@ -3286,7 +3308,7 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
   html .panel-backdrop:not(.center) { --kb-behind: var(--surface); }
   html .panel-backdrop.center.arc-backdrop { --kb-behind: var(--arc-surface, #1c1736); }
   html .panel-backdrop.center:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.delete-msgs, .ll-quick, .ll-payoff))) { --kb-behind: rgb(10 12 20 / 40%); }
-  html.kb-open .panel-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
+  html:is(.kb-open, .kb-strip) .panel-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; }
   /* (A sheet's own shadow, only above it: not on the strip behind the keyboard.) */
   html.kb-open .panel-backdrop:not(.center) > .sheet { box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 30%); }
@@ -3339,8 +3361,16 @@ html.kb-open .phone-shell .chat-mobile-bar { padding-top: max(8px, var(--sat)); 
 html.kb-bar .panel { padding-bottom: calc(env(safe-area-inset-bottom) + var(--kb-bar, 0px)); }
 html.kb-bar .sheet { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
 html.kb-bar .panel-backdrop.center { padding-bottom: calc(16px + var(--kb-bar, 0px)); }
-html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - 6vh - 16px - var(--kb-bar, 0px)); }
+html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - var(--pop-top, 6vh) - 16px - var(--kb-bar, 0px)); }
 html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
+/* The same bar, when iPadOS ends the page at its top instead (kb-strip): nothing was drawn past
+   the page, and it showed as a black strip. The page's color goes on behind it, and the sidebar's
+   under the sidebar (upside down, so it starts with the color the sidebar ends in). */
+html.kb-strip { background: var(--kb-behind, var(--page-end, var(--surface))); }
+html.kb-strip body::after, html.kb-strip .sidebar::after { content: ''; position: fixed; top: 100%; left: 0; height: 160px; pointer-events: none; }
+html.kb-strip body::after { right: 0; z-index: -1; background: var(--kb-behind, var(--page-end, var(--surface))); }
+html.kb-strip .sidebar::after { width: inherit; background: var(--sidebar) bottom / 100% 100vh no-repeat; transform: scaleY(-1); }
+html.kb-strip .panel-backdrop { box-shadow: 0 0 0 100vmax rgb(10 12 20 / 40%); }
 
 /* ---------- a page iOS left short (keyboard.js, fitPage) ----------
    Put away while typing, a Home Screen app can come back as short as it was

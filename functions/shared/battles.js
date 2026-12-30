@@ -558,7 +558,7 @@ export function move({ pub, secret = {}, me, move: mv, balance = 0, now = Date.n
     if (m === 'decline') return end('', 'declined', back());
     if (m !== 'accept') return { error: 'Accept the battle first.' };
     if (now >= p.expiresAt) return { error: 'That battle ran out of time.' };
-    if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet)} coin bet. You have ${coinsText(balance)}.` };
+    if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet, balance)} coin bet. You have ${coinsText(balance, p.bet)}.` };
     Object.assign(p, { status: 'playing', round: 1, roundEnds: now + ROUND_MS, picked: [], startedAt: now });
     return out(p.bet ? [{ name: me, delta: -p.bet, entry: null }] : []);
   }

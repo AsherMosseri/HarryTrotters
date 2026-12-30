@@ -12,7 +12,7 @@
 // as you like (the same person twice too); a group can be the whole team.
 
 import { RULES_V4, giftEntry, overMax } from './coins.js';
-import { looksLikeAmount, parseAmount } from './amount.js';
+import { joinAmount, looksLikeAmount, parseAmount } from './amount.js';
 import { namesShort } from './groups.js';
 import { coinsText } from './coinText.js';
 
@@ -42,8 +42,7 @@ export const cleanReason = (s) =>
 // none. ambiguous: names that fit a first
 // name or the start of one ("@Priya" when there are two Iras).
 export function parseAsk(text, roster = []) {
-  const words = String(text || '')
-    .trim()
+  const words = joinAmount(String(text || '').trim())
     .split(/\s+/)
     .filter(Boolean);
   const at = words.findIndex((w) => looksLikeAmount(w.replace(/🪙$/u, '')));

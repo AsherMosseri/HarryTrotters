@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useHeard } from '../data/heard.js';
 import { Quiet, WhenHeard, WhenSure } from './Waiting.jsx';
@@ -507,11 +508,15 @@ function ShiftDialog({ shift, roster, tasks, isManager, me, pending, history, re
             <label className="field-label" htmlFor="sh-start">
               Start
             </label>
-            <input id="sh-start" type="datetime-local" className="input" value={s.start} onChange={(e) => set({ start: e.target.value })} />
+            <div className="day-field">
+              <DayInput id="sh-start" type="datetime-local" className="input" value={s.start} onPick={(v) => set({ start: v })} />
+            </div>
             <label className="field-label" htmlFor="sh-end">
               End
             </label>
-            <input id="sh-end" type="datetime-local" className="input" value={s.end} onChange={(e) => set({ end: e.target.value })} />
+            <div className="day-field">
+              <DayInput id="sh-end" type="datetime-local" className="input" value={s.end} onPick={(v) => set({ end: v })} />
+            </div>
             <span />
             <span className={`small${problem ? ' danger' : ' muted'}`}>
               {problem ||

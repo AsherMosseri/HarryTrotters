@@ -1,4 +1,5 @@
 import { Icon } from './shell/icons.jsx';
+import DayInput from './DayInput.jsx';
 import { Quiet } from './Waiting.jsx';
 import { useSure } from '../data/heard.js';
 import { useMemo, useState } from 'react';
@@ -121,12 +122,7 @@ export default function TableView({ tasks, api, onOpen, total }) {
               <td className="col-dueDate">
                 <label className="due-cell" onClick={(e) => e.stopPropagation()}>
                   {t.dueDate ? <DueChip dueDate={t.dueDate} status={t.status} /> : <span className="muted">—</span>}
-                  <input
-                    type="date"
-                    value={t.dueDate || ''}
-                    onChange={(e) => api.update(t, { dueDate: e.target.value })}
-                    aria-label="Due date"
-                  />
+                  <DayInput value={t.dueDate || ''} onPick={(dueDate) => api.update(t, { dueDate })} aria-label="Due date" />
                 </label>
               </td>
               <td className="col-updatedAt muted small" title={`${fullTime(t.updatedAt)} by ${t.updatedBy || '?'}`}>

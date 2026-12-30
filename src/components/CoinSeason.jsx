@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { WhenSure } from './Waiting.jsx';
 import { RESET_WORD } from '../../functions/shared/coinSeason.js';
-import { teamWeek, weeklyBoard } from '../coins.js';
+import { teamWeek, weeklyBoard, weeklyPlaces } from '../coins.js';
 import { Avatar, Overlay, PlainName } from './common.jsx';
 import { CoinNum } from './CoinNum.jsx';
 import { coinStyled } from '../coinFormat.js';
@@ -112,7 +112,7 @@ export function SeasonHall({ season, me }) {
         Season {season.n} ended {dayText(season.to)}. Final balances:
       </p>
       <div className="cs-hall-stats">
-        {f.richest && <HallStat icon="👑" label="Richest" who={f.richest.name} n={f.richest.balance} />}
+        {f.richest?.balance > 0 && <HallStat icon="👑" label="Richest" who={f.richest.name} n={f.richest.balance} />}
         {f.topEarner && <HallStat icon="🛠️" label="Most from tasks and lab hours" who={f.topEarner.name} n={f.topEarner.earned} />}
         {f.bestWin && <HallStat icon="🎰" label="Biggest win" who={f.bestWin.name} n={f.bestWin.best} />}
         {f.mostPlayed && <HallStat icon="🎲" label="Most games" who={f.mostPlayed.name} plain={`${f.mostPlayed.played} games`} />}
@@ -120,7 +120,7 @@ export function SeasonHall({ season, me }) {
       <ol className="coins-board">
         {(season.people || []).map((r) => (
           <li key={r.name} className={r.name === me ? 'me' : ''}>
-            <span className={`coins-rank${r.rank <= 3 ? ` top top-${r.rank}` : ''}`}>{r.rank}</span>
+            <span className={`coins-rank${r.rank <= 3 && r.balance > 0 ? ` top top-${r.rank}` : ''}`}>{r.rank}</span>
             <Avatar name={r.name} size={28} />
             <span className="grow">
               <PlainName name={r.name} />
@@ -151,6 +151,8 @@ const HallStat = ({ icon, label, who, n, plain }) => (
 export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }) {
   const mon = teamWeek(now);
   const rows = useMemo(() => weeklyBoard(bank, mon), [bank, mon]);
+  // Nobody who's down has a place (coins.js weeklyPlaces).
+  const places = weeklyPlaces(rows);
   const mineAt = rows.findIndex((r) => r.name === me);
   const shown = compact ? rows.slice(0, 3) : rows;
   const prize = cfg?.weekly?.prize;
@@ -166,11 +168,12 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
           Prize: {[prize, coins > 0 ? `${coinStyled(coins)} coins` : ''].filter(Boolean).join(' + ')}
         </p>
       )}
+      {shown.length > 0 && !places[0] && <p className="muted small cs-week-none">Nobody’s up this week yet.</p>}
       {shown.length ? (
         <ol className="coins-board">
           {shown.map((r, i) => (
             <li key={r.name} className={r.name === me ? 'me' : ''}>
-              <span className={`coins-rank${i < 3 ? ` top top-${i + 1}` : ''}`}>{i + 1}</span>
+              <span className={`coins-rank${places[i] && i < 3 ? ` top top-${i + 1}` : ''}`}>{places[i]}</span>
               <Avatar name={r.name} size={compact ? 22 : 28} />
               <span className="grow">
                 <PlainName name={r.name} />
@@ -185,8 +188,7 @@ export function WeeklyBoard({ bank, cfg, me, compact = false, now = Date.now() }
       )}
       {compact && mineAt >= 3 && (
         <p className="muted tiny">
-          You’re #{mineAt + 1} ({rows[mineAt].net >= 0 ? '+' : '−'}
-          {coinStyled(Math.abs(rows[mineAt].net))}).
+          You’re {places[mineAt] ? `#${places[mineAt]} (+${coinStyled(rows[mineAt].net)})` : rows[mineAt].net < 0 ? `at −${coinStyled(-rows[mineAt].net)}` : 'even'}.
         </p>
       )}
     </div>
@@ -236,23 +238,25 @@ export function NewSeasonCard({ season, cfg, onClose }) {
 export function ArcadeWeekStrip({ bank, cfg, me, onOpen, now = Date.now() }) {
   const mon = teamWeek(now);
   const rows = useMemo(() => weeklyBoard(bank, mon), [bank, mon]);
-  const mineAt = rows.findIndex((r) => r.name === me);
-  const sign = (n) => `${n >= 0 ? '+' : '−'}${coinStyled(Math.abs(n))}`;
+  const up = rows.slice(0, 3).filter((r) => r.net > 0);
+  const mine = weeklyPlaces(rows)[rows.findIndex((r) => r.name === me)];
   const prize = cfg?.weekly?.prize;
   return (
     <button className="cs-week-strip" onClick={onOpen} aria-label="This week’s casino board" data-tour="casino-week">
       <span aria-hidden="true">🏆</span>
       <span className="grow cs-week-strip-text">
         <b>This week</b>
-        {rows.length
-          ? rows.slice(0, 3).map((r, i) => (
+        {rows.length && !up.length
+          ? ' · nobody’s up yet'
+          : rows.length
+          ? up.map((r, i) => (
               <span key={r.name} className="cs-week-strip-row">
                 {' '}
-                {i + 1}. {first(r.name)} <span className={r.net >= 0 ? 'coins-plus' : 'coins-minus'}>{sign(r.net)}</span>
+                {i + 1}. {first(r.name)} <span className="coins-plus">+{coinStyled(r.net)}</span>
               </span>
             ))
           : <WhenSure of="?Bank" wait=" · …"> · nobody yet</WhenSure>}
-        {mineAt >= 3 && <span className="muted"> · you #{mineAt + 1}</span>}
+        {mine > 3 && <span className="muted"> · you #{mine}</span>}
         {prize && <span className="muted cs-week-strip-prize"> · Prize: {prize}</span>}
       </span>
       <span className="muted tiny">Board</span>

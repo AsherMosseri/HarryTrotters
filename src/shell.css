@@ -114,6 +114,15 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .shell .chat-head h2 { font-size: 20px; font-weight: 700; }
 .shell .chat-side { border-radius: 0; border-width: 0 0 0 1px; box-shadow: none; }
 .shell .content.robot { padding-top: max(16px, var(--sat)); }
+/* 4.0, iPad and computer: every page lines up, 28px from the sidebar and 28px
+   from the right (Tasks and Checklists stopped at 760px, Shifts at 760, Market
+   and Scout at 980, the rest wherever they liked). A page's own max-width
+   doesn't apply here; only a very wide window stops them, all at the same
+   place. Text that runs long is kept narrow inside its page instead. Chat, the
+   Arcade, the Tasks board and Robot's drawing fill the whole room. */
+.shell.v4 .content:not(.chat, .arc, .robot, .board-wide) { max-width: 1720px; }
+.shell.v4 .announce-banner:not(.board-wide) { max-width: 1664px; }
+.shell.v4 .content.today { padding-left: 28px; padding-right: 28px; }
 
 /* ---------- tasks ---------- */
 .shell .board { gap: 18px; }
@@ -512,8 +521,10 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .sidebar.rail { width: 62px; align-items: center; }
 .sidebar.rail .sb-top { padding: max(12px, var(--sat)) 0 4px; justify-content: center; }
 .sb-rail-tools { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--hairline); width: 44px; }
-.sidebar.rail .sb-scroll { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; width: 100%; }
-.sb-rail-btn { position: relative; display: grid; place-items: center; width: 42px; height: 40px; border: 0; border-radius: 9px; background: none; color: var(--muted); padding: 0; }
+.sidebar.rail .sb-scroll { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 8px 0; width: 100%; }
+/* The icons get a little shorter before the strip scrolls, so on an iPad on
+   its side every page fits (said outright: Safari wouldn't shrink them). */
+.sb-rail-btn { position: relative; display: grid; place-items: center; width: 42px; height: 40px; flex: 0 1 40px; min-height: 30px; border: 0; border-radius: 9px; background: none; color: var(--muted); padding: 0; }
 .sb-rail-btn:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
 .sb-rail-btn.active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); }
 .sb-rail-badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--sidebar); }
@@ -3518,7 +3529,7 @@ button.guess-last-line .icon { flex: none; }
 /* ---------- Export for the notebook (NotebookExport.jsx) ---------- */
 .dialog.nb-dialog { width: min(720px, 100%); }
 .nb-intro { margin: 0; }
-.nb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.nb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: start; }
 .nb-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nb-field.wide { grid-column: 1 / -1; }
 .nb-field .input { height: 44px; font-size: 16px; }
@@ -6321,14 +6332,16 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
    navy or themed sidebar). Pages scroll under it. In a browser it's just the
    strip's 11px; on a Home Screen iPad it's the status bar and the 2rem iPadOS
    blurs below it, so that blurred area is one calm color. (The strip itself
-   stays 11px: pop-ups and games that reach into the blurred area stay visible.) */
+   stays 11px: pop-ups and games that reach into the blurred area stay visible.)
+   --strip: light or dark was switched since the app opened, and the strip and iPadOS's status bar
+   still have the old color. The band stays with them: there are no words on it to read. */
 @media (min-width: 761px) {
-  .sidebar { background: linear-gradient(var(--top), var(--top)) top / 100% var(--band-h) no-repeat border-box, var(--sidebar); }
+  .sidebar { background: linear-gradient(var(--strip, var(--top)), var(--strip, var(--top))) top / 100% var(--band-h) no-repeat border-box, var(--sidebar); }
   :root[data-demo] .sidebar { background: var(--sidebar); }
   .shell-main { position: relative; }
   .shell-main::before {
     content: ''; position: absolute; z-index: 25; top: 0; left: 0; right: 0; height: var(--band-h);
-    background: var(--top); pointer-events: none;
+    background: var(--strip, var(--top)); pointer-events: none;
   }
   :root[data-demo] .shell-main::before { display: none; }
   /* Pop-ups dim the page but not that top band, which the strip (never dimmed) is part of. */
@@ -6338,7 +6351,7 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .panel-backdrop.center > .dialog.pg-dialog.playing { position: relative; }
   .panel-backdrop.center > .dialog.pg-dialog.playing::before {
     content: ''; position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: max(11px, env(safe-area-inset-top));
-    background: var(--top); pointer-events: none;
+    background: var(--strip, var(--top)); pointer-events: none;
   }
 }
 
@@ -6956,7 +6969,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-ms-link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
 .tk-ms-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .tk-toolbar { padding-top: 8px; }
-.tk-page { max-width: 760px; }
 .tk-mine, .tk-team { display: flex; flex-direction: column; gap: 4px; }
 .tk-empty { color: var(--muted); margin: 14px 2px; }
 .tk-group { margin-top: 10px; }
@@ -7178,7 +7190,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .nn-link { min-height: 40px; padding: 0; font-size: 14.5px; }
 .nn-compact .nn-title { font-size: 18px; }
 .nn-compact .nn-tall { min-height: 46px; }
-.nn-compact .nn-same-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* An overdue or due-today task, with its circle (TaskList.jsx TaskRow). */
 .t4-task { gap: 2px; padding: 10px 12px 6px; }
@@ -7192,7 +7203,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-mention-main .avatar { flex: none; }
 .t4-mention-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .t4-mention-text b { font-size: 16px; }
-.t4-mention-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.t4-mention-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; } /* shortened between words, TodayV4.jsx */
 .t4-reply { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; }
 
 /* For you to approve. */
@@ -7231,7 +7242,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* The side column's boxes under the team robot (TodayV4.jsx sideTiles), and
    the box Done this week or Before the event opens under them. */
 .t4-side-tiles .t4-tile { min-height: 116px; }
-.t4-side-tiles .tt-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
 .tt-faces { display: flex; align-items: center; }
 .tt-faces > * + * { margin-left: -8px; }
 .tt-faces .avatar { box-shadow: 0 0 0 2px var(--surface); }
@@ -7408,7 +7418,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* The page's own thin line, not a dark outline. */
 .tk-qa-bar .qa-line { border: 1px solid var(--border); }
 .tk-qa-bar .qa-line:focus-within { border-color: var(--accent); }
-.tk-qa-bar .qa { margin: 0; max-width: 760px; }
+.tk-qa-bar .qa { margin: 0; }
 .tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
 .qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
 
@@ -7467,13 +7477,15 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .t4-tile:active { transform: scale(0.98); }
-/* Only Today's tiles: the Appearance tiles' names share the class name, and
+/* Names and facts wrap between words, never cut off ("Before the e…",
+   "Bored and misses th…"): the tiles beside them grow to match.
+   Only Today's tiles: the Appearance tiles' names share the class name, and
    this made them small caps cut off ("COTTON C..."). */
-.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.3; overflow-wrap: break-word; }
 .tt-art { flex: 1; display: flex; align-items: center; width: 100%; min-height: 40px; color: var(--accent); }
 .tt-num { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tt-num small { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.tt-sub { max-width: 100%; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-sub { max-width: 100%; font-size: 13px; color: var(--muted); line-height: 1.3; overflow-wrap: break-word; }
 /* Goals ring */
 .tt-ring { transform: rotate(-90deg); }
 .tt-ring circle { fill: none; stroke-width: 6; }
@@ -7523,7 +7535,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 
 .s4 { container-type: inline-size; }
 /* Two tabs: Shift (your shift, who's there, up next) and Hours (totals, then the log). */
-.s4-body { max-width: 760px; }
 .s4-sec { margin: 0 0 22px; }
 .s4-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .s4-sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -7603,7 +7614,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .shell .s4-head { flex-wrap: nowrap; align-items: center; gap: 10px; }
 .shell .s4 .s4-seg.seg-fit { flex: none; width: auto; margin: 0; }
 :root:root:root .s4 .s4-seg[role='tablist'] > button { min-height: 40px; padding: 0 17px; }
-.shell:not(.phone-shell) .s4-head { max-width: 760px; margin-bottom: 16px; }
+.shell:not(.phone-shell) .s4-head { margin-bottom: 16px; }
 .s4-body > .s4-tiles { margin-top: 0; }
 @media (max-width: 360px) {
   .s4 .s4-tile { padding: 9px 8px; }
@@ -7673,16 +7684,18 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
-/* iPad Home Screen app (var(--sat) is the status bar): tall pop-ups (Log it,
-   the weekly recap, any centered dialog) start below the status bar, so their
-   top and Close aren't under the clock (4.0 audit P9). With no status bar
-   (a computer, Safari) max() keeps the old spacing. Phones are full screen
-   and already clear it. */
+/* iPad and computer: a centered pop-up starts below the page's title (52px
+   under the page's top edge, the tallest title), so no half of a word sticks
+   out above it (Wishlist, Match log, Outreach, Market). That also clears the
+   status bar of an iPad Home Screen app (var(--sat)). A short window keeps the
+   room for the pop-up instead. Phones are full screen and clear it already. */
 @media (min-width: 761px) {
-  .panel-backdrop.center { padding-top: max(6vh, calc(var(--sat, 0px) + 10px)); }
-  .panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - max(6vh, calc(var(--sat, 0px) + 10px)) - 16px); }
-  .panel-backdrop.center.ll-backdrop { padding-top: max(4vh, calc(var(--sat, 0px) + 10px)); }
-  .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - max(4vh, calc(var(--sat, 0px) + 10px)) - 4vh)); }
+  :root { --pop-top: max(6vh, calc(var(--sat, 0px) + 10px)); }
+  .panel-backdrop.center.ll-backdrop { padding-top: var(--pop-top); }
+  .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - var(--pop-top) - 4vh)); }
+}
+@media (min-width: 761px) and (min-height: 600px) {
+  :root { --pop-top: max(6vh, calc(max(24px, var(--sat, 0px)) + 52px)); }
 }
 
 /* ==========================================================================

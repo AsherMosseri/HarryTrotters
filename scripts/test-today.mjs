@@ -200,4 +200,11 @@ eq(T.batteryGauge([{ status: 'retired' }]), null, 'no live batteries: the tile h
 // Competition mode's button: big close to the event, small weeks away.
 eq([24, 3, 2, 0, -1, null].map(T.compModeFar), [true, true, false, false, true, true], 'Competition mode is small until two days before the event');
 
+// Whole words on Today's cards: a long message is shortened between words.
+eq(T.wholeWords('Can you bring the spare bearings tomorrow?', 90), 'Can you bring the spare bearings tomorrow?', 'short: as it is');
+eq(T.wholeWords('Inspection practice Thursday at four, bring safety glasses', 48), 'Inspection practice Thursday at four, bring…', 'cut between words');
+eq(T.wholeWords('Before the event, everyone', 18), 'Before the event…', 'no comma before the dots');
+eq(T.wholeWords('https://example.com/a-very-long-link-with-no-spaces', 20), 'https://example.com…', 'one long word can only be cut');
+eq([T.wholeWords(''), T.wholeWords(undefined)], ['', ''], 'nothing');
+
 done();

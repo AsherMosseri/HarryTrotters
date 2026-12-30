@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { parseDay } from '../milestones.js';
 import { TEAM_DAYS_MAX, TEAM_DAYS_AHEAD, cleanTeamDays, isSchoolDay, wasExamDay } from '../../functions/shared/school.js';
@@ -76,7 +77,7 @@ export default function TeamDaysDialog({ teamDays, today, actor, onSave, onClose
             Weekends, school breaks, exam weeks and days off never count against anyone: streaks, overdue tasks, reminders and the weekly recap skip them. Change a day for the team here.
           </p>
           <div className="row gap td-add">
-            <input type="date" className="input" min={today} max={last} value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
+            <DayInput className="input" min={today} max={last} value={day} onPick={setDay} aria-label="Day" />
             <button className="btn primary" disabled={!day || day < today || taken || tooFar || full || busy} onClick={add}>
               {day && kindFor(day) === 'off' ? 'Team’s off' : 'Team meets'}
             </button>

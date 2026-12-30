@@ -109,6 +109,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { afterMove, problem, toToast } from '../toast.js';
 import { useTopDim } from '../topDim.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
@@ -1208,7 +1209,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
 
   const fail = useCallback((e) => {
     console.error(e);
-    setToast({ text: e?.code === 'permission-denied' ? "You don't have permission to do that." : e?.message || 'Something went wrong.' });
+    setToast({ text: e?.code === 'permission-denied' ? "You don't have permission to do that." : e?.message || 'Something went wrong.', stays: true });
   }, []);
   // true once saved; false (after the toast) if it wasn't.
   const ok = useCallback(
@@ -1239,7 +1240,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       const byReason = new Map();
       for (const [name, reason] of loadFailures.current) byReason.set(reason, [...(byReason.get(reason) || []), name]);
       const text = [...byReason].map(([reason, names]) => `Couldn't load ${names.join(', ')}: ${reason}.`).join(' ');
-      setToast({ text });
+      setToast({ text, stays: true });
     },
     [],
   );
@@ -1482,7 +1483,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     } catch (e) {
       console.error(e);
       setPushStatus(store.pushStatus());
-      setToast({ text: `Couldn't turn on notifications: ${e?.message || e}` });
+      setToast({ text: `Couldn't turn on notifications: ${e?.message || e}`, stays: true });
     }
   };
   const disablePush = async () => {
@@ -2129,7 +2130,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         touchTask.current(task.id);
         try {
           if (await store.takeTask(task.id, actor, task)) return true;
-          setToast({ text: 'Someone just took this one.' });
+          setToast(problem('Someone just took this one.'));
           return false;
         } catch (e) {
           fail(e);
@@ -2304,7 +2305,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       saveWishCategories: async (change) => {
         try {
           const { full } = await store.saveWishCategories(change, actor);
-          if (full) setToast({ text: `Someone else added a category while you were editing, and there’s only room for ${WISH_LIMITS.cats}. Delete one, then save again.` });
+          if (full) setToast({ text: `Someone else added a category while you were editing, and there’s only room for ${WISH_LIMITS.cats}. Delete one, then save again.`, stays: true });
           return !full;
         } catch (e) {
           fail(e);
@@ -2803,7 +2804,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             },
             remove: async (k) => {
               const r = await api.kudos({ action: 'remove', id: k.id });
-              setToast({ text: r?.note ? r.note.title : 'Kudos removed' });
+              setToast(r?.note ? problem(r.note.title) : { text: 'Kudos removed' });
             },
           }
         : null,
@@ -2974,7 +2975,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     try {
       const where = await readLocation();
       const r = await store.labLocation({ action: 'check', shiftId: s.id, ...where }, actor);
-      if (r?.ok === false && r.note) setToast({ text: r.note.title });
+      if (r?.ok === false && r.note) setToast(problem(r.note.title));
     } catch (e) {
       fail(e);
     } finally {
@@ -3188,7 +3189,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     comment: async (logId, text) => {
       const r = commentData({ logId, text, roster, mentionsOn: controls.isOn('mentions') });
       if (r.error) return r;
-      await store.sendMessage('lab-log', r.data, actor, null, { onError: () => setToast({ text: 'Your comment didn’t go through.' }) });
+      await store.sendMessage('lab-log', r.data, actor, null, { onError: () => setToast(problem('Your comment didn’t go through.')) });
       return { ok: true };
     },
     editComment: async (m, text) => {
@@ -3251,6 +3252,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             e?.code === 'permission-denied'
               ? 'Couldn’t cancel: the shift is past the 15 minutes it can be taken back (check this device’s clock). End it instead.'
               : e?.message || 'Couldn’t cancel the shift. Try again.',
+          stays: true,
         });
         return false;
       },
@@ -3519,6 +3521,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       undoable({
         text: `Switched to ${now}`,
         undo: () => myLook.undo(before, from, allSeen.look),
+        stays: false, // the menu changes it back any time
       });
   };
   const themeMenuProps = {
@@ -3812,12 +3815,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         : [],
     [four, convs],
   );
-  const wrappedToast = useCallback((text) => setToast({ text }), []);
-  const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: wrappedToast });
+  const sayToast = useCallback((what, action) => setToast(toToast(what, action)), []);
+  const wrapped = useWrapped({ store, actor, four, places: wrappedPlaces, onToast: sayToast });
   wrappedShow.current = wrapped.open;
   const wrappedAdmin =
     four && actor.admin && store.wrapped ? (
-      <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={wrappedToast} />
+      <WrappedAdmin state={wrapped.state} call={(req) => store.wrapped(req, actor)} onPlay={wrapped.play} onToast={sayToast} />
     ) : null;
   coinSync.current = { noteServer: sync.noteServer, walletOf };
   // Hidden coins (3.2): on unless Controls turns them (or coins) off.
@@ -3863,7 +3866,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     photosOn: controls.isOn('photos'),
     inactive,
     coinsOffForTeam: (controls.doc?.off || []).includes('coins'),
-    onToast: (text) => setToast({ text }),
+    onToast: sayToast,
     onBalance: (b) => sync.noteServer(b),
   });
   cmdData.current = {
@@ -3954,7 +3957,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // The prize as paid (the server may pay less, or nothing), or null.
       prize: (tx) =>
         api.play({ action: 'prize', ...tx }).then((r) => {
-          if (r?.note) setToast({ text: r.note.title });
+          if (r?.note) setToast(problem(r.note.title));
           return r?.entry || null;
         }),
     }),
@@ -4059,6 +4062,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const sidebarOn = [...new Set(views.map(([id]) => (id === 'board' || id === 'table' ? 'tasks' : id)))];
   const weekPlanOn = four && sidebarOn.includes('tasks') && planDue(compDay, { manager: !!actor.admin, handled: planHandled });
   const page = taskView ? 'tasks' : view;
+  // The message at the bottom goes with the page it's about (toast.js). The
+  // account menu's own pages (Notifications, Help, Controls…) count too.
+  const here = [page, showHelp && 'help', showLog && 'log', showRequests && 'requests', showTrash && 'trash', adsPage && 'ads', commandsPage && 'commands', shutdownPage && 'shutdown', controlsPage && 'controls', usagePage && 'usage', wrappedPage && 'wrapped', notifyPage && 'notifications'].filter(Boolean).join('|');
+  const toastAt = useRef(null); // { toast, page, at }: where and when it came up
+  useEffect(() => {
+    const was = toastAt.current;
+    if (!toast || was?.toast !== toast) {
+      toastAt.current = toast && { toast, page: here, at: Date.now() };
+      return;
+    }
+    const next = afterMove({ toast, from: was.page, to: here, age: Date.now() - was.at });
+    if (next === 'adopt') was.page = here;
+    else if (next === 'close') setToast(null);
+  }, [toast, here]);
   const openPage = (id, sub = '') => {
     // Scout 2.0 (4.0): a tab of the Scout page ('scout:match', from the tour or the pit screen).
     if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now() });
@@ -4419,7 +4436,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         <div className="shell-main">{inner}</div>
       </div>
     ) : (
-      <div className="shell">
+      <div className={`shell${four ? ' v4' : ''}`}>
         <Sidebar
           on={sidebarOn}
           page={page}
@@ -4935,7 +4952,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {!phone && headCoins && <div className="coin-slot">{headCoins}</div>}
                 {pageHead}
                 {taskView && announcement && hiddenAnnouncement !== announcement.at && (
-                  <div className="announce-banner" role="status">
+                  <div className={`announce-banner${!four || tasksTab === 'board' ? ' board-wide' : ''}`} role="status">
                     <span className="announce-icon">
                       <Icon name="announce" size={20} />
                     </span>
@@ -5369,7 +5386,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                         setCoinsOpen(true);
                       }}
                       onPerson={openPerson}
-                      onToast={(text, action) => setToast({ text, ...(action && { action }) })}
+                      onToast={sayToast}
                       onOpenConv={(key) => openConv(key, { focus: false })}
                       onShifts={() => setView('shifts')}
                     />
@@ -5409,7 +5426,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     ask={labAsk}
                     onPerson={openPerson}
                     onOpenTask={setOpenId}
-                    onToast={(text) => setToast({ text })}
+                    onToast={sayToast}
                   />
                 ) : view === 'chat' && !currentConv ? (
                   <main className="content">
@@ -5573,7 +5590,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     actor={actor}
                     balance={myWallet.balance}
                     roster={roster}
-                    onToast={(text) => setToast({ text })}
+                    onToast={sayToast}
                     onOpenCoins={() => setCoinsOpen(true)}
                     onPlay={(t) => {
                       // The game command in #arcade, ready to send (the
@@ -5663,7 +5680,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                     wrapped={wrappedSeason(Date.now()) ? wrappedAdmin : null}
                   />
                 ) : (
-                  <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ''}`}>
+                  <main className={`content${four && tasksTab !== 'board' ? ' tk-page' : ' board-wide'}`}>
                     {four && tasksTab === 'mine' ? (
                       <MineList tasks={tasks} onOpen={setOpenId} filter={listFilter} onTeam={() => setTasksTab('team')} />
                     ) : four && tasksTab === 'team' ? (
@@ -6241,7 +6258,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               four={four}
               results={settings?.pastResults || {}}
               api={api}
-              onToast={(text) => setToast({ text })}
+              onToast={sayToast}
               onClose={() => setCompsOpen(false)}
             />
           )}
@@ -6250,7 +6267,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               list={disputes}
               api={api}
               wallet={walletOf}
-              onToast={(text) => setToast({ text })}
+              onToast={sayToast}
               onClose={() => {
                 setDisputesOpen(false);
                 goBack('disputes');
@@ -6266,7 +6283,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               everyone={ledgerAll}
               buddy={controls.isOn('coins') ? buddy : null}
               loanFocus={loanFocus}
-              onToast={(text) => setToast({ text })}
+              onToast={sayToast}
               initialTab={coinsTab}
               actor={actor}
               wallet={shownWallet}

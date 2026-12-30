@@ -12,7 +12,7 @@
 
 import { parseAsk } from '../functions/shared/coinRequests.js';
 import { coinRules, overMax } from '../functions/shared/coins.js';
-import { amountTip, parseAmount } from '../functions/shared/amount.js';
+import { amountTip, joinAmount, parseAmount } from '../functions/shared/amount.js';
 import { coinsText } from '../functions/shared/coinText.js';
 import { SUBTEAMS } from '../functions/shared/team.js';
 import { groupTargets } from './groups.js';
@@ -75,7 +75,8 @@ async function idea(text, ctx, { card, isOn, note }) {
 }
 
 // Coins: who, how much and why. The server checks it all again and posts the card.
-export async function coins(text, ctx) {
+export async function coins(typed, ctx) {
+  const text = joinAmount(typed); // "3 trillion" is one amount
   const usage = 'Try: /request @Leonard 25 for pizza';
   const note = (title, body = '') => ({ note: { title, body } });
   if (ctx.isOn && !ctx.isOn('coins')) return note('🪙 Jackson coins are off right now.');

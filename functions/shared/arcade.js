@@ -567,7 +567,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
       if (m === 'decline') return end('', 'declined', refund(p.a, p.bet));
       const accepting = m === 'accept' || (game === 'rps' && RPS[m]);
       if (!accepting) return { error: 'Accept the challenge first.' };
-      if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet)} coin bet. You have ${coinsText(balance)}.` };
+      if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet, balance)} coin bet. You have ${coinsText(balance, p.bet)}.` };
       Object.assign(p, { status: 'playing', lastAt: now });
       if (game === 'duel') startDuel(p, s, now, rng);
       if (game === 'battleship') startPlacing(p, s, now, rng);
@@ -724,7 +724,7 @@ export function move(game, { pub, secret = {}, me, move: mv, balance = 0, now = 
     if (m !== 'join') return { error: 'Join the crew?' };
     if (now >= p.endsAt) return resolve();
     if (p.crew.includes(me)) return { error: 'You’re already in.' };
-    if (p.bet > balance) return { error: `It costs ${coinsText(p.bet)} coins to join. You have ${coinsText(balance)}.` };
+    if (p.bet > balance) return { error: `It costs ${coinsText(p.bet, balance)} coins to join. You have ${coinsText(balance, p.bet)}.` };
     p.crew = [...p.crew, me];
     return out(take(me, p.bet));
   }
@@ -1272,7 +1272,7 @@ function empireMove(p, s, { me, m, balance, now, rng, out, nothing }) {
     if (m === 'join') {
       if (seated) return { error: 'You’re already in.' };
       if (p.seats.length >= empire.MAX_SEATS) return { error: 'All 4 seats are taken.' };
-      if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet)} coin bet. You have ${coinsText(balance)}.` };
+      if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet, balance)} coin bet. You have ${coinsText(balance, p.bet)}.` };
       p.seats = [...p.seats, { name: me }];
       p.crew = humans(p).filter((n) => n !== p.a);
       p.lastAt = now;

@@ -336,8 +336,10 @@ eq(best, { game: 'stack', mode: 'hard', value: 31, name: 'Pet Stack', text: '31 
 eq(share('pet', { best }).card.line, 'Lucas’s best in Pet Stack (hard): 31 high', 'a pet best');
 eq(share('pet', { best: { ...best, value: 0 } }).error, 'No best score there yet.', 'no best yet');
 const week = { mon: '2026-12-14', rows: [{ name: 'Owen Parker', net: 180 }, { name: ME, net: -40 }] };
-eq(share('week', { week }).card.line, 'Lucas is #2 on this week’s casino board (−40)', 'my place this week');
-eq(share('week', { week }).key, 'week-2026-12-14-2', 'one share per place per week');
+eq(share('week', { week }).error, 'You need to be up this week to have a place.', 'down 40: no place to share');
+const upWeek = { ...week, rows: week.rows.map((r) => (r.net < 0 ? { ...r, net: 40 } : r)) };
+eq(share('week', { week: upWeek }).card.line, 'Lucas is #2 on this week’s casino board (+40)', 'my place this week');
+eq(share('week', { week: upWeek }).key, 'week-2026-12-14-2', 'one share per place per week');
 eq(share('week', { week }, 'Priya Mehta').error, 'You aren’t on this week’s board yet.', 'not on the board');
 eq(share('nope', { m: slotsWin }).error, 'That can’t be shared.', 'not a kind of share');
 eq(share('result', { m: slotsWin }, '').error, 'That can’t be shared.', 'nobody signed in');

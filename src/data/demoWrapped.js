@@ -10,7 +10,7 @@ import { addDay } from '../../functions/shared/streaks.js';
 import { teamMidnight } from '../../functions/shared/coins.js';
 import { resultOf, sharePlace } from '../../functions/shared/arcadeHome.js';
 import { SOON } from '../../functions/shared/v4.js';
-import { WRAPPED_CONV, WRAPPED_POST, computeWrapped, defaultStart, newsCard, openNote, seasonFloor, seasonWindow, shareCard, shareKey, shareMsgId } from '../../functions/shared/wrapped.js';
+import { WRAPPED_CONV, WRAPPED_POST, computeWrapped, defaultStart, newsCard, openNote, openProblem, seasonFloor, seasonWindow, shareCard, shareKey, shareMsgId } from '../../functions/shared/wrapped.js';
 
 // A small seeded random (the same season every time).
 function rng(seedText) {
@@ -272,12 +272,16 @@ export function demoWrapped({ get, commit, uid, v4For, roster, listen = null, no
       if (a === 'open') {
         const win = seasonWindow(String(body.start || ''), t);
         if (win.error) return note(win.error);
+        const tooShort = openProblem(win);
+        if (tooShort) return note(tooShort);
         if (s.open === true) return { ok: true, already: true, win: winOf(s) };
         const had = state.wrappedData?.[win.sid];
         let w = winOf(win);
         if (had?.team) w = { sid: win.sid, from: had.from, to: had.to };
         else {
           const r = compute(win);
+          const nothing = openProblem(win, r.team);
+          if (nothing) return note(nothing);
           state.wrappedData = { ...(state.wrappedData || {}), [win.sid]: { team: r.team, people: r.people, from: win.from, to: win.to, at: t, by: me, told: false, watched: {} } };
         }
         state.wrapped = { open: true, sid: w.sid, from: w.from, to: w.to, openedAt: t, openedBy: me, closedAt: 0 };

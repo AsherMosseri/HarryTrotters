@@ -31,6 +31,7 @@
 //   settings/wrapped, taken in a transaction; only the call that holds it
 //   works the numbers out and opens it, and only the call that writes the
 //   #general post (created only if it isn't there) tells everyone.
+// - A season that starts today, or holds nothing, isn't opened (openProblem).
 // - Opened before and closed: opening again shows the same numbers.
 // - Moves no coins. Off without 4.0 ("Coming soon.").
 
@@ -51,9 +52,11 @@ import {
   coinsEarned,
   computeWrapped,
   defaultStart,
+  emptySeason,
   newsCard,
   seasonFloor,
   openNote,
+  openProblem,
   petGameHighlight,
   petHighlight,
   seasonWindow,
@@ -258,6 +261,8 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     const now = clock();
     const win = seasonWindow(String(body.start || ''), now);
     if (win.error) return note(win.error);
+    const tooShort = openProblem(win);
+    if (tooShort) return note(tooShort);
     const lock = token();
     const ref = db.doc(DOC);
     // Take the lock (or find it open already, or someone else opening it).
@@ -276,26 +281,35 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     // Opened before (then closed): the same numbers as then.
     const seasonRef = db.doc(`wrapped/${win.sid}`);
     let w = { sid: win.sid, from: win.from, to: win.to };
+    const letGo = () =>
+      db.runTransaction(async (tx) => {
+        const s = (await tx.get(ref)).data() || {};
+        if (s.lock === lock) tx.update(ref, { lock: '', lockAt: 0 });
+      });
     try {
       const had = await seasonRef.get();
-      if (had.exists && had.get('team')) w = { sid: win.sid, from: had.get('from'), to: had.get('to') };
+      // (unless there was nothing in them: then they're worked out again)
+      if (had.exists && !emptySeason(had.get('team'))) w = { sid: win.sid, from: had.get('from'), to: had.get('to') };
       else {
         const r = computeWrapped(await gather(win, who.rename));
+        const nothing = openProblem(win, r.team);
+        if (nothing) {
+          await letGo();
+          return note(nothing);
+        }
         const writes = Object.entries(r.people).map(([name, stats]) => [db.doc(`wrapped/${win.sid}/people/${personId(name)}`), stats]);
         for (let i = 0; i < writes.length; i += 400) {
           const batch = db.batch();
           for (const [d, stats] of writes.slice(i, i + 400)) batch.set(d, stats);
           await batch.commit();
         }
-        // Last, so a half-finished try is worked out again next time.
+        // Last, so a half-finished try is worked out again next time. Not told
+        // yet: news of an empty one wasn't news of this.
         await seasonRef.set({ team: r.team, from: win.from, to: win.to, at: now, by: who.me, told: false });
       }
     } catch (e) {
       // Let go of the lock, so the next tap can try again.
-      await db.runTransaction(async (tx) => {
-        const s = (await tx.get(ref)).data() || {};
-        if (s.lock === lock) tx.update(ref, { lock: '', lockAt: 0 });
-      });
+      await letGo();
       throw e;
     }
     // Open it, if the lock is still ours.

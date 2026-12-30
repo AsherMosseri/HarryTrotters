@@ -395,6 +395,25 @@ eq(W.openNote({ sid: '2026' }).open, 'wrapped', 'the notification opens Wrapped'
   eq((await api.wrapped({ action: 'mine' }, mem)).note.title, 'Coming soon.', 'demo: Coming soon without 4.0');
 }
 
+// ---------- what can't be opened: a season that starts today, or holds nothing ----------
+{
+  const nothing = W.computeWrapped({ window: win, people, resultOf }).team;
+  const some = W.computeWrapped({ window: win, people, shifts, resultOf }).team;
+  eq([W.emptySeason(nothing), W.emptySeason(some), W.emptySeason(null)], [true, false, true], 'a season with nothing in it, and one with lab hours');
+  eq(W.emptySeason(W.computeWrapped({ window: win, people, resultOf, messages: [{ conv: 'general', by: MIA, at: at('2026-09-20', 12), text: 'hi' }] }).team), false, 'one message is something');
+  ok(/today/.test(W.openProblem(W.seasonWindow('2026-12-16', dec16), some)), 'a season that starts today can’t open');
+  ok(/Nothing happened/.test(W.openProblem(win, nothing)), 'nor one with nothing in it');
+  eq(W.openProblem(win, some), '', 'a real one can');
+  eq(W.openProblem(win), '', 'before the numbers are worked out, only the day counts');
+  const { demoWrapped } = await import('../src/data/demoWrapped.js');
+  const now = at('2027-04-20', 12);
+  const state = {};
+  const api = demoWrapped({ get: () => state, commit: () => {}, uid: () => 'x', v4For: () => true, roster: () => [ASH, MIA], now: () => now });
+  const r = await api.wrapped({ action: 'open', start: '2027-04-20' }, { name: ASH, admin: true });
+  ok(/today/.test(r.note?.title), 'demo: opening a season that starts today is refused');
+  eq([state.wrapped, state.chat, state.inbox], [undefined, undefined, undefined], 'and nothing opened, was posted or told');
+}
+
 // ---------- when team management's card is on the Roster ----------
 eq(W.wrappedSeason(Date.parse('2026-12-28T12:00:00-05:00')), false, 'mid season: only in the account menu');
 eq(W.wrappedSeason(Date.parse('2027-03-31T23:30:00-04:00')), false, 'March 31, late at night here: not yet');

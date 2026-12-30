@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { STATUSES, SUBTEAMS, PRIORITIES } from '../config.js';
 import { Avatar, CloseIcon, Overlay } from './common.jsx';
 import { useEscape, isTouch } from '../util.js';
@@ -104,10 +105,12 @@ export default function NewTaskDialog({ initial, roster, milestones = [], me, fo
                     </button>
                   ))}
                 </div>
-                <input id="n-due" className="input" type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} aria-label="Due (pick a day)" />
+                <DayInput id="n-due" className="input" value={form.dueDate} onPick={(dueDate) => set({ dueDate })} aria-label="Due (pick a day)" />
               </div>
             ) : (
-              <input id="n-due" className="input" type="date" value={form.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+              <div className="day-field">
+                <DayInput id="n-due" className="input" value={form.dueDate} onPick={(dueDate) => set({ dueDate })} />
+              </div>
             )}
 
             <label className="field-label" htmlFor="n-ms">

@@ -147,6 +147,12 @@ eq(pv.team.emoji.some((x) => x.e === '🔧' || x.e === '😈'), false, 'preview:
 eq(title(await attempt('u-dan', { action: 'preview', start: '2099-01-01' })), 'The start can’t be in the future.', 'preview: a start in the future');
 eq(await stored(), [], 'preview: nothing stored');
 
+// ---------- what can't be opened ----------
+eq(/today/.test(title(await attempt('u-dan', { action: 'open', start: today }))), true, 'open: a season that starts today is refused');
+eq(/Nothing happened/.test(title(await attempt('u-dan', { action: 'open', start: addDay(today, -2) }))), true, 'open: a season with nothing in it is refused');
+const shut = (await db.doc('settings/wrapped').get()).data() || {};
+eq([await stored(), await posts(), shut.open === true, shut.lock || ''], [[], 0, false, ''], 'and nothing is stored, posted or open, and the lock is let go');
+
 // Someone puts a plain message under the post's id and Leo's card's id first.
 await db.doc(`channels/general/messages/${WRAPPED_POST('2026')}`).set({ by: LEO, at: 1, text: 'first!' });
 await db.doc(`channels/general/messages/${shareMsgId('2026', personId(LEO))}`).set({ by: MIA, at: 1, text: 'not his' });

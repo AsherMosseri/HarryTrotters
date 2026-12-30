@@ -11,17 +11,17 @@ import { Icon } from './shell/icons.jsx';
 import { onLoanForm, peekLoanForm, takeLoanForm } from '../loanCommand.js';
 import { coinStyled, withExact } from '../coinFormat.js';
 import { interestWords } from '../coinStats.js';
-import { amountTip, readAmount } from '../../functions/shared/amount.js';
+import { amountTip, joinAmount, readAmount } from '../../functions/shared/amount.js';
 import ServerButton from './ServerButton.jsx';
 
 // Typed like chat amounts: 500, 2.5k, 1,000,000, 7Sx or 2.5e40. NaN if it isn't one.
 const toCoins = (v) => {
-  const w = String(v ?? '').replace(/\s+/g, '');
+  const w = joinAmount(v).replace(/\s+/g, '');
   return (w && readAmount(w)?.amount) ?? NaN;
 };
 // What to say under a box that can't be read yet ('' when it reads fine).
 const amountHint = (v) => {
-  const w = String(v ?? '').replace(/\s+/g, '');
+  const w = joinAmount(v).replace(/\s+/g, '');
   if (!w) return '';
   return readAmount(w) ? amountTip(w) : 'Try 500, 2.5k, 7Sx or 2.5e40.';
 };

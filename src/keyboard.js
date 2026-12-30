@@ -88,6 +88,7 @@ export function installKeyboardFit() {
 
   let open = false; // a full keyboard is up
   let bar = false; // only the iPad suggestion bar
+  let strip = false; // that bar, with the page ending at its top: what's behind it is past the page
   let typedAt = -Infinity; // when a box last had focus
   let wokeAt = Date.now(); // when the app was opened, or last came back
   let touchedAt = 0; // the last tap or key
@@ -304,6 +305,7 @@ export function installKeyboardFit() {
     if (typing) typedAt = now;
     const wasOpen = open;
     const wasBar = bar;
+    const wasStrip = strip;
     if (window.innerHeight !== lastInner) {
       lastInner = window.innerHeight;
       resizedAt = now;
@@ -312,6 +314,7 @@ export function installKeyboardFit() {
     // The bar covers the page as it is now. Where iOS made the page itself shorter (for the
     // bar, or always by a status bar's worth), nothing is covered and no room is needed.
     const over = Math.max(0, (m ? m.height : page) - vv.height * scale);
+    strip = bar && over <= BAR_MIN;
     if (over <= BAR_MIN) bar = false;
     // Stretched over a page that stayed short: that keyboard is gone.
     if (!typing && stretched) open = false;
@@ -336,6 +339,7 @@ export function installKeyboardFit() {
     if (tight !== root.classList.contains('kb-short')) root.classList.toggle('kb-short', tight);
     if (open !== wasOpen) root.classList.toggle('kb-open', open);
     if (bar !== wasBar) root.classList.toggle('kb-bar', bar);
+    if (strip !== wasStrip) root.classList.toggle('kb-strip', strip);
     if (open !== wasOpen || bar !== wasBar) {
       // Once the layout has settled, keep the box you're typing in in view, and
       // when it goes away put back anything iOS scrolled to show the box.

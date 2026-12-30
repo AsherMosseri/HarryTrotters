@@ -71,7 +71,13 @@ eq(C.weeklyFromDocs(docs, '2026-12-07', rename), [{ name: 'Sam Lee', net: 35, pl
 // The Monday post.
 const post = C.weeklyPost(board, { prize: 'Pick the lab music for a week', paid: 0 });
 eq(post.split('\n')[0], '🏆 Last week’s casino board: Dee wins! Prize: Pick the lab music for a week.', 'winner and prize');
-eq(post.split('\n').slice(1, 4), ['🥇 Dee Park +120', '🥈 Maya Cohen +120', '🥉 Sam Lee −30'], 'top 3 with signs');
+eq(post.split('\n').slice(1), ['🥇 Dee Park +120', '🥈 Maya Cohen +120', 'A new week started this morning.'], 'medals for who’s up, never for a loss');
+eq(C.weeklyPost(board.slice(2), { prize: 'Cake' }), '', 'a week where everyone lost: nobody wins');
+// Places: only somebody who's up has one.
+eq(C.weeklyPlaces(board), [1, 2, null], 'a loss has no place');
+eq(C.weeklyPlaces([{ name: 'Sam Lee', net: -20, played: 1 }]), [null], 'the only player, down 20: not #1');
+eq(C.weeklyPlaces([{ name: 'Ana Ruiz', net: 0, played: 2 }]), [null], 'even isn’t up');
+eq(C.weeklyPlaces([]), [], 'nobody');
 eq(C.weeklyPost(board.slice(0, 1), { paid: 250 }).split('\n')[0], '🏆 Last week’s casino board: Dee wins! Prize: 250 coins.', 'a coin prize');
 eq(C.weeklyPost(board.slice(0, 1), { prize: 'Cake', paid: 1000 }).split('\n')[0], '🏆 Last week’s casino board: Dee wins! Prize: Cake + 1,000 coins.', 'both');
 eq(C.weeklyPost(board.slice(0, 1), {}).split('\n')[0], '🏆 Last week’s casino board: Dee wins!', 'no prize set');

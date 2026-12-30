@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { COIN_STYLES, coinLabel, coinTitle, exactCoins, formatCoins, getCoinStyle, setCoinStyle, signedCoins, subscribeCoinStyle } from '../coinFormat.js';
+import { COIN_STYLES, coinLabel, coinTitle, exactCoins, formatCoins, getCoinStyle, setCoinStyle, signedCoins, subscribeCoinStyle, tinyCoins } from '../coinFormat.js';
 
 // This device's coin number style (Appearance → Coin numbers). Every
 // component that shows coins reads it here, so a change shows everywhere at
@@ -24,18 +24,22 @@ export function useCoinFormat() {
   };
 }
 
-// A coin amount as text (a <span>, or `as="b"`): in Short, a long-press or
-// hover shows the exact number. max: the most characters it may take (a big
-// balance header); longer (commas past a trillion or so, coins go up to a
-// data could be bigger) is written short instead, with the exact number on hover.
+// A coin amount as text (a <span>, or `as="b"`): a long-press or hover shows
+// the exact number when the text hides it. max: the most characters it may
+// take (a balance header, a small tile); longer than that is written tiny
+// ("2.8t", "77 zeros"), with the exact number on hover.
 export function CoinNum({ n, signed = false, max = 0, as: Tag = 'span', className, ...rest }) {
   const style = useCoinStyle();
-  const fmt = (st) => (signed ? signedCoins(n, st) : formatCoins(n, st));
-  const long = max > 0 && fmt(style).length > max;
-  const st = long ? 'short' : style;
+  let text = signed ? signedCoins(n, style) : formatCoins(n, style);
+  let title = coinTitle(n, style);
+  if (max > 0 && text.length > max) {
+    const tiny = tinyCoins(n);
+    text = signed && Number(n) > 0 ? `+${tiny}` : tiny;
+    title = coinTitle(n, 'short', tiny);
+  }
   return (
-    <Tag className={className} title={coinTitle(n, st)} {...rest}>
-      {fmt(st)}
+    <Tag className={className} title={title} {...rest}>
+      {text}
     </Tag>
   );
 }

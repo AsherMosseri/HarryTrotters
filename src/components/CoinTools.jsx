@@ -119,7 +119,7 @@ function GiveCoins({ roster, balances, known, ledger, onGrant, onUndo }) {
                   </span>
                   <span className="muted tiny">{relTime(g.at)}</span>
                 </span>
-                <CoinNum as="b" signed max={16} n={g.amount} className={g.amount < 0 ? 'coins-minus' : 'coins-plus'} />
+                <CoinNum as="b" signed max={18} n={g.amount} className={g.amount < 0 ? 'coins-minus' : 'coins-plus'} />
                 <button
                   className="link-btn small"
                   onClick={() => {

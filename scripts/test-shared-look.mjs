@@ -39,6 +39,10 @@ check(/if \(saved \|\| home\) root\.style\.setProperty\('--band'/.test(html) && 
 check(/const first = !!band\?\.hasAttribute\('data-first'\)/.test(band) && /!homeScreen\) band\.style\.backgroundColor/.test(band), 'a first visit: the strip follows the theme, except in a Home Screen app');
 check(/meta\?\.setAttribute\('content'/.test(band), 'the theme-color tag follows the header when the theme settles or light/dark changes');
 
+// The room under an iPad's clock is for iPadOS 26's blur, so an older iPad doesn't leave it empty.
+const topCss = read('src/styles.css').slice(0, 1800);
+check(/display-mode: standalone\)[^{]*pointer: coarse\) \{\s*@supports \(anchor-name: --a\) \{\s*:root \{ --sat: calc\(env\(safe-area-inset-top\) \+ var\(--blur-room\)\); \}/.test(topCss) && /--blur-room: 32px;/.test(topCss), 'installed iPad: the clock and 32px for the blur, only where iPadOS blurs (26 and later)');
+
 // ---------- 4. 4.0: no clock in the top bar; Cancel shift on the Shifts card ----------
 // Without 4.0 (the team until launch) the clock and its pop-up stay as they were.
 const ws = read('src/components/Workspace.jsx');

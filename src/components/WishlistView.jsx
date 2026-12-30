@@ -6,6 +6,7 @@ import { relTime, useEscape, useLocalStorage, isTouch } from '../util.js';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { useV4 } from '../controls.js';
+import { CatIcon } from './CatIcon.jsx';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import PhotoViewer from './PhotoViewer.jsx';
 import WishCategories4, { useCategorySave } from './WishCategories4.jsx';
@@ -61,7 +62,7 @@ function CatChip({ cat, count, on, onClick }) {
       type={onClick ? 'button' : undefined}
     >
       <span className="wish-cat-icon" aria-hidden="true">
-        {cat.icon}
+        <CatIcon cat={cat} size={15} />
       </span>
       {cat.name}
       {count !== undefined && <strong>{count}</strong>}
@@ -408,7 +409,10 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                       className={`chip wish-cat-chip${form.category === c.id ? ' on' : ''}`}
                       onClick={() => set({ category: form.category === c.id ? '' : c.id })}
                     >
-                      <span aria-hidden="true">{c.icon}</span> {c.name}
+                      <span className="wish-cat-icon" aria-hidden="true">
+                        <CatIcon cat={c} size={17} />
+                      </span>{' '}
+                      {c.name}
                     </button>
                   ))}
                 </div>
@@ -479,7 +483,7 @@ function WishDialog({ wish, cats, actor, api, onClose }) {
                   {(!wish.id || !form.category) && <option value="">Pick one (or Other)</option>}
                   {cats.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.icon} {c.name}
+                      {c.icon || '✨'} {c.name}
                     </option>
                   ))}
                 </select>
@@ -622,7 +626,7 @@ function CategoriesDialog({ cats, wishes, api, onClose }) {
                   <select className="input wish-icon-pick" value={c.icon} onChange={(e) => edit(c.id, { icon: e.target.value })} aria-label={`Icon for ${c.name}`}>
                     {[...new Set([c.icon, ...CATEGORY_ICONS])].map((ic) => (
                       <option key={ic} value={ic}>
-                        {ic}
+                        {ic || '✨'}
                       </option>
                     ))}
                   </select>
@@ -923,7 +927,7 @@ export default function WishlistView({ wishes, savedCats, parts, actor, api, foc
         <section key={cat.id} className="wish-group" style={{ '--c': cat.color }}>
           <button className="wish-group-head" onClick={() => setFolded((x) => ({ ...x, [cat.id]: !shut }))} aria-expanded={!shut}>
             <span className="wish-group-icon" aria-hidden="true">
-              {cat.icon}
+              <CatIcon cat={cat} size={19} />
             </span>
             <h2>{cat.name}</h2>
             <span className="wish-group-count">{items.length}</span>

@@ -49,7 +49,7 @@ export function weeklyFunctions({ db, coinData, freshCoins, bankRef, timeZone, v
           byUid: 'trotbot',
           bot: true,
           at: now,
-          mentions: rows.slice(0, 3).map((r) => r.name),
+          mentions: rows.filter((r) => r.net > 0).slice(0, 3).map((r) => r.name),
           taskIds: [],
           replyTo: null,
           reactions: {},

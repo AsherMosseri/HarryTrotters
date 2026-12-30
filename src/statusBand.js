@@ -21,6 +21,9 @@
 // on the page below it. If the pinned color would make the header's text hard
 // to read (light/dark switched during the visit), the top takes the new color
 // at once instead: the strip is only 11px, the header's text matters more.
+// On an iPad there's an empty band between the strip and the page, though, and
+// that one stays the strip's color (--strip): turned light under a status bar
+// and a strip that were still dark, it was a white stripe across the top.
 // data-band-old marks the in-between time, for a note in Appearance.
 //
 // The key is status-band2: the colors saved under status-band: were the
@@ -64,14 +67,23 @@ const rgb = (css) => {
   return c && c[3] >= 0.99 ? c.slice(0, 3) : null;
 };
 
+// The top while the strip is held to the color the app opened with (pinned); live: the theme's
+// color now; ink: the text's; each [r, g, b] or null. header: what's behind words, band: the empty
+// band under the strip, old: some of it waits for the next launch.
+export function topColors({ pinned, live, ink }) {
+  const readable = !pinned || !ink || contrast(pinned, ink) >= 4.5;
+  return { header: readable ? pinned : live, band: pinned, old: !!pinned && !!live && live.join() !== pinned.join() };
+}
+
 export function installStatusBand() {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const band = document.querySelector('.status-bar-band');
   const first = !!band?.hasAttribute('data-first');
-  const pinned = first ? '' : band?.style.backgroundColor || '';
   const meta = document.querySelector('meta[name=theme-color]');
   const homeScreen = !!(window.navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches);
+  // A first launch from the Home Screen holds its color too (index.html), so it needs the same look after.
+  const pinned = first && !homeScreen ? '' : band?.style.backgroundColor || '';
   const probe = document.createElement('div');
   probe.className = 'status-band-probe';
   probe.setAttribute('aria-hidden', 'true');
@@ -97,19 +109,23 @@ export function installStatusBand() {
     if (!pinned) {
       // A first visit: the strip and the browser's top come along with the theme.
       if (solid && band && !homeScreen) band.style.backgroundColor = `rgb(${solid.join(', ')})`;
-      if (solid && !homeScreen) setTop(solid);
+      if (solid) setTop(solid);
       return;
     }
     const p = rgb(pinned);
-    const t = rgb(getComputedStyle(ink).color);
-    const readable = !p || !t || contrast(p, t) >= 4.5;
-    if (readable && root.style.getPropertyValue('--band') !== pinned) root.style.setProperty('--band', pinned);
-    if (!readable && root.style.getPropertyValue('--band')) root.style.removeProperty('--band');
-    const old = readable && !!solid && solid.join() !== p?.join();
-    if (old !== root.hasAttribute('data-band-old')) root.toggleAttribute('data-band-old', old);
+    const { header: head, old } = topColors({ pinned: p, live: solid, ink: rgb(getComputedStyle(ink).color) });
+    const readable = head === p;
+    const put = (name, value) => {
+      if (root.style.getPropertyValue(name) === value) return;
+      if (value) root.style.setProperty(name, value);
+      else root.style.removeProperty(name);
+    };
+    put('--band', readable ? pinned : '');
+    put('--strip', readable ? '' : pinned);
+    const note = old && !first;
+    if (note !== root.hasAttribute('data-band-old')) root.toggleAttribute('data-band-old', note);
     // The browser's top: the header's color (the pinned one, or the new one
     // once the pinned one stopped reading).
-    const head = readable ? p : solid;
     if (head) setTop(head);
   };
   const save = () => {

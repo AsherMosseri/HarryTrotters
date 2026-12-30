@@ -75,7 +75,7 @@ function MentionCard({ conv, msg, onOpenConv }) {
         <span className="t4-mention-text">
           <b>{title}</b>
           <small>
-            {[where, text].filter(Boolean).join(' · ')}
+            {[where, F.wholeWords(text)].filter(Boolean).join(' · ')}
           </small>
         </span>
       </button>
@@ -559,7 +559,7 @@ export default function TodayV4({
           )}
         </div>
         <div className="today-col t4-col side">
-          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add a task… “Fix intake @Leonard fri”" />}
+          {on.includes('tasks') && kit && <QuickAdd compact placeholder="Add “Fix intake @Sam fri”" />}
           {/* The check-in once answered: its own small box (Change still opens the times). */}
           {needs?.checkin && needs.checkinAnswered && <div className="t4-checkin">{needs.checkin}</div>}
           {/* The team robot, as itself: its face shows how the team's school week went. */}

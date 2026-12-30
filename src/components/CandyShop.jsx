@@ -11,6 +11,7 @@ import { confirmDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
 import ServerButton from './ServerButton.jsx';
 import { useEscape } from '../util.js';
+import { problem } from '../toast.js';
 
 // The candy shop: real candy Asher keeps at the lab. Buying is a call to the
 // server (functions/market.js buy), which checks the balance and the stock
@@ -21,7 +22,6 @@ import { useEscape } from '../util.js';
 
 const OWNER_FIRST = REQUESTS_TO.split(' ')[0];
 const first = (n = '') => n.split(' ')[0];
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const dayClock = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const chip = (s) => <span className={`mk-status s-${s}`}>{candyStatus(s, OWNER_FIRST)}</span>;
 
@@ -38,7 +38,7 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
   const owed = candyOwed(market.purchases);
   const run = async (fn, data) => {
     const r = await market.run(fn, data);
-    if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) onToast(problem(r));
     return r;
   };
   const decide = async (p, status) => {
@@ -61,7 +61,7 @@ export function CandyShelf({ actor, balance, buy, busy, onToast }) {
     try {
       await market.savePerk(p.id, clean);
     } catch (e) {
-      onToast(e?.message || 'That didn’t save.');
+      onToast(problem(e, 'That didn’t save.'));
     }
   };
   return (
@@ -177,7 +177,7 @@ export function YourCandy({ actor, onToast }) {
   const mine = market.purchases.filter((p) => p.candy && p.person === actor.name).sort((a, b) => b.at - a.at).slice(0, 20);
   const run = async (fn, data) => {
     const r = await market.run(fn, data);
-    if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+    if (!r?.ok) onToast(problem(r));
     return r;
   };
   if (!mine.length) return null;
