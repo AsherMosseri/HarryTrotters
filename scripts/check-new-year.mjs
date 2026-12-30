@@ -16,9 +16,10 @@ const SEED = { 'welcome-seen-v1': '1', 'seen-version': '"4.0.0"', 'seen-log-3.0'
 const browser = await chromium.launch();
 // The page's clock starts at `start` and runs on from there. version.json's
 // own date would correct it, so it isn't there.
-async function open(start, { w = 390, h = 844, who = 'member', view = 'home', seen = SEED, reduce = false } = {}) {
+async function open(start, { w = 390, h = 844, who = 'member', view = 'home', seen = SEED, reduce = false, site = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: reduce ? 'reduce' : 'no-preference', hasTouch: w < 1300 });
-  await ctx.route('**/version.json*', (r) => r.abort());
+  // site: what the site says the time is (null: it can't be asked).
+  await ctx.route('**/version.json*', (r) => (site ? setTimeout(() => r.fulfill({ json: {}, headers: { date: new Date(site).toUTCString() } }).catch(() => {}), 1500) : r.abort()));
   await ctx.addInitScript(
     ([startAt, keep]) => {
       const Real = Date;
@@ -125,6 +126,54 @@ for (const [day, why] of [['2026-12-31T18:00:00Z', 'December 31'], ['2027-01-02T
   const { page, ctx } = await open(day);
   await page.waitForTimeout(3500);
   eq(await up(page), 0, `${why}: nothing`);
+  await ctx.close();
+}
+// ---- a clock that's wrong: the site knows better ----
+{
+  const { page, ctx } = await open('2027-01-01T18:00:00Z', { site: '2026-12-20T18:00:00Z' });
+  let seen = 0;
+  for (let i = 0; i < 24; i++) (await page.waitForTimeout(250), (seen += await up(page)));
+  eq(seen, 0, 'the clock says January 1, the site December 20: never comes up');
+  await ctx.close();
+  const b = await open('2026-06-10T18:00:00Z', { site: '2027-01-01T18:00:00Z' });
+  ok(await b.page.waitForSelector('.ny', { timeout: 15000 }).then(() => true, () => false), 'the clock says June, the site January 1: it plays');
+  await b.ctx.close();
+}
+// ---- another tab, and a video in full screen ----
+{
+  const { page, ctx } = await open('2027-01-01T18:00:00Z', { w: 1440, h: 900 });
+  await page.waitForSelector('.ny', { timeout: 15000 });
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('new-year-seen')).length).then((n) => eq(n, 0, 'nobody touched it yet: not marked seen'));
+  await page.mouse.click(300, 300);
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('new-year-seen')).map((k) => localStorage.getItem(k)));
+  eq(keys, ['2027'], 'a tap: marked seen, for this person');
+  await ctx.close();
+}
+{
+  const { page, ctx } = await open('2027-01-01T04:59:45Z', { w: 1440, h: 900 });
+  await page.evaluate(() => {
+    const b = Object.assign(document.createElement('button'), { id: 'fs', textContent: 'x' });
+    b.onclick = () => (window.heard = (window.heard || 0) + 1) && !document.fullscreenElement && b.requestFullscreen();
+    b.style.cssText = 'position:fixed;top:300px;left:600px;z-index:99999';
+    document.body.append(b);
+  });
+  await page.click('#fs');
+  await page.waitForTimeout(19000);
+  eq(await up(page), 0, 'something full screen at midnight: it waits');
+  await page.evaluate(() => document.exitFullscreen());
+  ok(await page.waitForSelector('.ny', { timeout: 5000 }).then(() => true, () => false), '…and comes up after');
+  await ctx.close();
+}
+{
+  // Closed in one tab while the other was behind it.
+  const { page, ctx } = await open('2027-01-01T04:59:45Z', { w: 1440, h: 900 });
+  await page.evaluate(() => {
+    const set = localStorage.setItem.bind(localStorage);
+    const key = Object.keys(localStorage).find((k) => k.startsWith('page-tips'));
+    set(key.replace('page-tips', 'new-year-seen'), '2027');
+  });
+  await page.waitForTimeout(18000);
+  eq(await up(page), 0, 'closed in another tab: not again in this one');
   await ctx.close();
 }
 await browser.close();

@@ -14,6 +14,7 @@ eq(newYearOn(at('2027-01-01T05:00:00Z')), 2027, 'midnight: 2027');
 eq(newYearOn(at('2027-01-02T04:59:59Z')), 2027, 'all of January 1');
 eq(newYearOn(at('2027-01-02T05:00:00Z')), 0, 'January 2: over');
 eq(newYearOn(at('2028-01-01T17:00:00Z')), 2028, 'the year after, its own number');
+eq(newYearOn(at('2020-01-01T17:00:00Z')), 0, 'a device that lost its clock: no');
 eq(untilTurn(at('2027-01-01T04:00:00Z')), HOUR, 'an hour to midnight');
 eq(untilTurn(at('2027-01-01T05:00:00Z')), 24 * HOUR, 'at midnight: a day until it’s over');
 eq(untilTurn(at('2027-01-02T05:00:00Z')), 364 * 24 * HOUR, 'then until next year');

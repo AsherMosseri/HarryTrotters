@@ -14,7 +14,9 @@ import { askFont, createFilm } from './engine.js';
 // The team's mark (a stand-in for now): swap this one file. 1280 x 685.
 import markUrl from './mark.webp';
 import { LINES } from './times.js';
-import './film.css';
+// In the same file as the code: a style sheet that didn't come would leave the
+// film off the screen, still holding every tap.
+import css from './film.css?inline';
 
 // For looking at one moment, in dev and in the checks' own build only:
 // ?film&t=21.4 (stopped there), ?film&from=17, ?film&calm=1, ?film&no3d=1.
@@ -138,80 +140,83 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
 
   const tap = sound.blocked && mode !== 'ready';
   return createPortal(
-    <div
-      ref={root}
-      className={`fm${isPad() ? ' fm-pad' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="A message from Harry Trotters"
-      tabIndex={-1}
-      data-top-color="#000"
-    >
-      <div className="fm-safe" />
-      <div className="fm-stage">
-        <canvas className="fm-cv" aria-hidden="true" />
-        <div className="fm-bar fm-bar-t" />
-        <div className="fm-bar fm-bar-b" />
-        <div className="fm-count" aria-hidden="true" />
-        <div aria-hidden="true">
-          {LINES.map((line) => (
-            <p className="fm-line" key={line}>
-              {line.split(' ').map((w, i) => (
-                <Fragment key={i}>
-                  {i > 0 && ' '}
-                  <span>{w}</span>
-                </Fragment>
-              ))}
-            </p>
-          ))}
-        </div>
-        <div className="fm-lockup">
-          <img className="fm-mark" src={markUrl} alt="" width="1280" height="685" />
-          <h1 className="fm-h1">
-            <span className="fm-name">
-              <i>Harry </i>
-              <i>Trotters</i>
-            </span>{' '}
-            <span className="fm-rest">
-              is becoming a <em>real app.</em>
-            </span>
-          </h1>
-        </div>
-        <p className="fm-soon">Coming soon</p>
-        <div className="fm-veil" />
-      </div>
-      <button
-        type="button"
-        className={`fm-mute ${tap ? 'fm-pill fm-tap' : 'fm-ib'}`}
-        aria-pressed={tap ? undefined : sound.muted}
-        aria-label={tap ? undefined : sound.muted ? 'Turn sound on' : 'Mute'}
-        data-act="sound"
+    <>
+      <style>{css}</style>
+      <div
+        ref={root}
+        className={`fm${isPad() ? ' fm-pad' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="A message from Harry Trotters"
+        tabIndex={-1}
+        data-top-color="#000"
       >
-        <Speaker off={tap || sound.muted} />
-        {tap && 'Tap for sound'}
-      </button>
-      {ends || skipped ? (
-        <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" data-act="close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+        <div className="fm-safe" />
+        <div className="fm-stage">
+          <canvas className="fm-cv" aria-hidden="true" />
+          <div className="fm-bar fm-bar-t" />
+          <div className="fm-bar fm-bar-b" />
+          <div className="fm-count" aria-hidden="true" />
+          <div aria-hidden="true">
+            {LINES.map((line) => (
+              <p className="fm-line" key={line}>
+                {line.split(' ').map((w, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && ' '}
+                    <span>{w}</span>
+                  </Fragment>
+                ))}
+              </p>
+            ))}
+          </div>
+          <div className="fm-lockup">
+            <img className="fm-mark" src={markUrl} alt="" width="1280" height="685" />
+            <h1 className="fm-h1">
+              <span className="fm-name">
+                <i>Harry </i>
+                <i>Trotters</i>
+              </span>{' '}
+              <span className="fm-rest">
+                is becoming a <em>real app.</em>
+              </span>
+            </h1>
+          </div>
+          <p className="fm-soon">Coming soon</p>
+          <div className="fm-veil" />
+        </div>
+        <button
+          type="button"
+          className={`fm-mute ${tap ? 'fm-pill fm-tap' : 'fm-ib'}`}
+          aria-pressed={tap ? undefined : sound.muted}
+          aria-label={tap ? undefined : sound.muted ? 'Turn sound on' : 'Mute'}
+          data-act="sound"
+        >
+          <Speaker off={tap || sound.muted} />
+          {tap && 'Tap for sound'}
         </button>
-      ) : (
-        <button type="button" className="fm-skip" data-act="skip">
-          Skip
-        </button>
-      )}
-      {ends && (
-        <button type="button" className="fm-pill fm-replay fm-late" data-act="replay">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 5v5h5" />
-            <path d="M4.6 10A8 8 0 1 1 4 14" />
-          </svg>
-          Replay
-        </button>
-      )}
-      <div className="fm-say" aria-live="polite" />
-    </div>,
+        {ends || skipped ? (
+          <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" data-act="close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        ) : (
+          <button type="button" className="fm-skip" data-act="skip">
+            Skip
+          </button>
+        )}
+        {ends && (
+          <button type="button" className="fm-pill fm-replay fm-late" data-act="replay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 5v5h5" />
+              <path d="M4.6 10A8 8 0 1 1 4 14" />
+            </svg>
+            Replay
+          </button>
+        )}
+        <div className="fm-say" aria-live="polite" />
+      </div>
+    </>,
     document.body,
   );
 }

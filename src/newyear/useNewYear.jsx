@@ -5,7 +5,7 @@ import { Component, useEffect, useRef, useState, useSyncExternalStore } from 're
 import { chunk } from '../chunks.js';
 import { appCovered, cantWait, useUpdateWaiting } from '../cover.js';
 import { filmWaits } from '../film/rules.js';
-import { clockFixes, onClockFixed, serverNow } from '../serverTime.js';
+import { clockChecked, clockFixes, onClockFixed, serverNow } from '../serverTime.js';
 import { splashUp } from '../splash.js';
 import { newYearDue, newYearOn, untilTurn } from './rules.js';
 
@@ -14,6 +14,9 @@ const TWO_DAYS = 48 * 60 * 60 * 1000;
 const LONGEST_NAP = 60 * 60 * 1000; // a timer isn't right for days: look again
 const LOOK_EVERY = 400;
 const LOAD_AGAIN = 60 * 1000;
+// A clock that's wrong would show it on the wrong day: the site says what time
+// it is on every open. Offline there's nobody to ask, so not for long.
+const CLOCK_WAIT = 8000;
 
 // Anything wrong in it closes it. The app under it is never touched.
 class Guard extends Component {
@@ -30,8 +33,9 @@ class Guard extends Component {
 }
 
 // known, flow, tour, gate: like useFilm's (what comes first when the app
-// opens). seen, onSeen(year): kept on this device.
-export function useNewYear({ known, preview, flow, tour, gate, seen, onSeen }) {
+// opens). seen, onSeen(year): kept on this device. seenNow: read from it again
+// (another tab may have closed it).
+export function useNewYear({ known, preview, flow, tour, gate, seen, seenNow, onSeen }) {
   const [at, setAt] = useState(serverNow); // the time, as of the last look
   const [Show, setShow] = useState(null);
   const [up, setUp] = useState(0); // the year on screen
@@ -39,7 +43,8 @@ export function useNewYear({ known, preview, flow, tour, gate, seen, onSeen }) {
   const update = useUpdateWaiting();
   const fixes = useSyncExternalStore(onClockFixed, clockFixes, clockFixes);
   const now = useRef({});
-  now.current = { flow, tour, gate, update };
+  now.current = { flow, tour, gate, update, seenNow, onSeen };
+  const [since] = useState(() => performance.now());
   const year = newYearOn(at);
   const due = !failed && newYearDue({ year, seen, known, preview });
   const near = !!year || untilTurn(at) < TWO_DAYS;
@@ -55,10 +60,13 @@ export function useNewYear({ known, preview, flow, tour, gate, seen, onSeen }) {
     };
     const back = () => !document.hidden && again();
     again();
+    // A computer that slept with the window open says it with one of these.
     document.addEventListener('visibilitychange', back);
+    for (const e of ['focus', 'pageshow', 'online']) window.addEventListener(e, back);
     return () => {
       clearTimeout(t);
       document.removeEventListener('visibilitychange', back);
+      for (const e of ['focus', 'pageshow', 'online']) window.removeEventListener(e, back);
     };
   }, [fixes]);
 
@@ -84,11 +92,17 @@ export function useNewYear({ known, preview, flow, tour, gate, seen, onSeen }) {
 
   useEffect(() => {
     if (!due || !Show || up) return undefined;
-    const go = () => !filmWaits({ ...now.current, splash: splashUp(), hidden: document.hidden, busy: cantWait() || appCovered() }) && setUp(year);
+    const go = () => {
+      const n = now.current;
+      if (!clockChecked() && performance.now() - since < CLOCK_WAIT) return;
+      if (newYearOn(serverNow()) !== year) return setAt(serverNow());
+      if (n.seenNow() >= year) return n.onSeen(year);
+      if (!filmWaits({ ...n, splash: splashUp(), hidden: document.hidden, busy: cantWait() || appCovered() })) setUp(year);
+    };
     go();
     const t = setInterval(go, LOOK_EVERY);
     return () => clearInterval(t);
-  }, [due, Show, up, year]);
+  }, [due, Show, up, year, since]);
 
   const close = () => setUp(0);
   const fail = (e) => {

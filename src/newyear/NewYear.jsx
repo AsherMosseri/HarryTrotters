@@ -6,7 +6,9 @@ import { coverApp, useCantWait, useUpdateWaiting } from '../cover.js';
 import { isPad, useCoverPage } from '../coverPage.js';
 import { animOn } from '../motion.js';
 import { createShow } from './show.js';
-import './newyear.css';
+// In the same file as the code: a style sheet that didn't come would leave
+// this off the screen, still holding every tap.
+import css from './newyear.css?inline';
 
 // An update that came in the middle goes on this long after the last tap. It
 // isn't marked seen then, so whoever comes back to that device still gets it.
@@ -58,24 +60,27 @@ export default function NewYear({ year, onSeen, onClose, onFail }) {
   }, [update, taps]);
 
   return createPortal(
-    <div ref={root} className={`ny${isPad() ? ' ny-pad' : ''}${calm ? ' ny-calm' : ''}`} role="dialog" aria-modal="true" aria-label={`Happy New Year ${year}`} tabIndex={-1} data-top-color="#050b18">
-      <canvas className="ny-sky" aria-hidden="true" />
-      <div className="ny-fit">
-        <h1 className="ny-words">
-          <span className="ny-word">HAPPY</span> <span className="ny-word">NEW</span> <span className="ny-word">YEAR</span>
-        </h1>
-        <div className="ny-year" aria-hidden="true">
-          {year}
+    <>
+      <style>{css}</style>
+      <div ref={root} className={`ny${isPad() ? ' ny-pad' : ''}${calm ? ' ny-calm' : ''}`} role="dialog" aria-modal="true" aria-label={`Happy New Year ${year}`} tabIndex={-1} data-top-color="#050b18">
+        <canvas className="ny-sky" aria-hidden="true" />
+        <div className="ny-fit">
+          <h1 className="ny-words">
+            <span className="ny-word">HAPPY</span> <span className="ny-word">NEW</span> <span className="ny-word">YEAR</span>
+          </h1>
+          <div className="ny-year" aria-hidden="true">
+            {year}
+          </div>
         </div>
+        <canvas className="ny-paper" aria-hidden="true" />
+        {!calm && <p className="ny-hint">Tap for more fireworks</p>}
+        <button type="button" className="ny-close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
       </div>
-      <canvas className="ny-paper" aria-hidden="true" />
-      {!calm && <p className="ny-hint">Tap for more fireworks</p>}
-      <button type="button" className="ny-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18" />
-        </svg>
-      </button>
-    </div>,
+    </>,
     document.body,
   );
 }
