@@ -798,10 +798,10 @@ export function shareFrom(kind, src, me) {
     const at = (w?.rows || []).findIndex((r) => r.name === me);
     if (at < 0) return { error: 'You aren’t on this week’s board yet.' };
     const row = w.rows[at];
-    const sign = row.net >= 0 ? '+' : '−';
+    if (!(row.net > 0)) return { error: 'You need to be up this week to have a place.' };
     return {
       key: shareKeyOf('week', `${w.mon}-${at + 1}`),
-      card: { kind, game: 'week', icon: '🏆', title: 'This week’s casino board', line: `${who} is #${at + 1} on this week’s casino board (${sign}${coinsText(Math.abs(row.net))})`, button: 'See the board', open: 'arcade:week' },
+      card: { kind, game: 'week', icon: '🏆', title: 'This week’s casino board', line: `${who} is #${at + 1} on this week’s casino board (+${coinsText(row.net)})`, button: 'See the board', open: 'arcade:week' },
     };
   }
   return { error: 'That can’t be shared.' };

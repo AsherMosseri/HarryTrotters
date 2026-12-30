@@ -408,7 +408,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                   <ol className="coins-board">
                     {board.map((r, i) => (
                       <li key={r.name} className={r.name === actor.name ? 'me' : ''}>
-                        <span className={`coins-rank${places[i] && i < 3 ? ` top top-${i + 1}` : ''}`}>{places[i]}</span>
+                        <span className={`coins-rank${places[i] && i < 3 && r.coins > 0 ? ` top top-${i + 1}` : ''}`}>{places[i]}</span>
                         <Avatar name={r.name} size={28} />
                         <span className="grow">
                           <PlainName name={r.name} />

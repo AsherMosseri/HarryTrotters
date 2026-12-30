@@ -278,6 +278,9 @@ export function weeklyBoard(banks, mon) {
     .map((r) => ({ name: r.name, net: r.w.net || 0, played: r.w.played || 0 }))
     .sort((a, b) => b.net - a.net || b.played - a.played || a.name.localeCompare(b.name));
 }
+// Each row's place on that board, or null: only somebody who's up has one, so
+// a week of losses crowns nobody.
+export const weeklyPlaces = (rows = []) => rows.map((r, i) => (r.net > 0 ? i + 1 : null));
 // The same from raw bank docs (the server's read of the bank collection):
 // docs under old names add up under the current name.
 export function weeklyFromDocs(docs = [], mon, rename = (n) => n) {
@@ -293,11 +296,10 @@ export function weeklyFromDocs(docs = [], mon, rename = (n) => n) {
 }
 // The #arcade post for a finished week: "🏆 Last week’s casino board…".
 export function weeklyPost(rows, { prize = '', paid = 0 } = {}) {
-  const top = rows.slice(0, 3);
+  const top = rows.filter((r) => r.net > 0).slice(0, 3);
   if (!top.length) return '';
   const medal = ['🥇', '🥈', '🥉'];
-  const sign = (n) => `${n >= 0 ? '+' : '−'}${coinsText(Math.abs(n))}`;
-  const lines = top.map((r, i) => `${medal[i]} ${r.name} ${sign(r.net)}`);
+  const lines = top.map((r, i) => `${medal[i]} ${r.name} +${coinsText(r.net)}`);
   const win = top[0].name.split(' ')[0];
   const gift = [prize, paid > 0 ? `${coinsText(paid)} coins` : ''].filter(Boolean).join(' + ');
   return `🏆 Last week’s casino board: ${win} wins!${gift ? ` Prize: ${gift}.` : ''}\n${lines.join('\n')}\nA new week started this morning.`;

@@ -1321,15 +1321,17 @@ function Economy({ c, by, at, Name }) {
           </div>
         </div>
       );
-    case 'leaderboard':
+    case 'leaderboard': {
+      // Nobody stands on the podium with 0 coins or in debt.
+      const up = c.top.slice(0, 3).filter((r) => r.coins > 0);
       return (
         <div className="cz-leaderboard">
-          <Podium top={c.top.slice(0, 3)} Name={Name} />
-          {c.top.length > 3 && (
-            <ol className="cmd-leaders" start={4}>
-              {c.top.slice(3).map((r, i) => (
+          {up.length > 0 && <Podium top={up} Name={Name} />}
+          {c.top.length > up.length && (
+            <ol className="cmd-leaders" start={up.length + 1}>
+              {c.top.slice(up.length).map((r, i) => (
                 <li key={r.name}>
-                  <span className="cmd-medal mono">{i + 4}</span>
+                  <span className="cmd-medal mono">{r.coins > 0 ? i + up.length + 1 : '–'}</span>
                   <Avatar name={r.name} size={22} />
                   <Name name={r.name} />
                   <span className="grow" />
@@ -1342,6 +1344,7 @@ function Economy({ c, by, at, Name }) {
           )}
         </div>
       );
+    }
     default:
       return null;
   }

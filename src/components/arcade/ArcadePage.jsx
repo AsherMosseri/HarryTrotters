@@ -36,6 +36,8 @@ import { LABEL as GAME_LABEL } from '../../../functions/shared/arcade.js';
 import { isBot } from '../../../functions/shared/empire.js';
 import { BEAT_NAMES } from '../../../functions/shared/beatGames.js';
 import { coinsText } from '../../../functions/shared/coinText.js';
+import { weeklyPlaces } from '../../../functions/shared/coins.js';
+import { boardPlaces } from '../../coinStats.js';
 import { GameArt, ArcadeMark } from './art.jsx';
 import StartSheet from './StartSheet.jsx';
 import ShareSheet from './ShareSheet.jsx';
@@ -344,7 +346,8 @@ export default function ArcadePage({
   const shelfOn = (shelf) => (shelf === 'casino' ? coinsOn : true);
   const gameOn = (x) => (!x.feature || controls.isOn(x.feature)) && (x.bet !== 'required' && x.bet !== 'tickets' ? true : coinsOn) && (x.id !== 'jackpot' || !!jackpot);
   const cup = tourneys.find(isCatCup);
-  const myWeek = week?.rows?.findIndex((r) => r.name === me) ?? -1;
+  // Your place this week, if you have one (somebody who's down doesn't).
+  const myWeek = week?.rows ? weeklyPlaces(week.rows)[week.rows.findIndex((r) => r.name === me)] : null;
 
   const header = (
     <header className="arc-head">
@@ -474,8 +477,8 @@ export default function ArcadePage({
         <div className="arc-card arc-card-week">
           <h3 className="arc-card-title">This week’s casino board</h3>
           {week.strip}
-          {myWeek >= 0 && (
-            <button type="button" className="btn arc-btn small" onClick={() => askShare({ kind: 'week', title: 'your place', line: `You’re #${myWeek + 1} this week.` })}>
+          {myWeek && (
+            <button type="button" className="btn arc-btn small" onClick={() => askShare({ kind: 'week', title: 'your place', line: `You’re #${myWeek} this week.` })}>
               <Icon name="share" size={16} /> Share my place
             </button>
           )}
@@ -493,7 +496,7 @@ export default function ArcadePage({
             <ol className="arc-board">
               {board.rows.slice(0, 5).map((r, i) => (
                 <li key={r.name} className={r.name === me ? 'me' : ''}>
-                  <span className="arc-board-n mono">{i + 1}</span>
+                  <span className="arc-board-n mono">{boardPlaces(board.rows)[i]}</span>
                   <Avatar name={r.name} size={24} />
                   <DisplayName name={r.name} className="grow arc-board-name" />
                   <CoinNum n={r.coins} max={8} className="arc-coin-text mono" />
