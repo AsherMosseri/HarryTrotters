@@ -398,10 +398,11 @@ textarea.draft { resize: none; overflow: hidden; }
   position: fixed; inset: 0; z-index: 40; background: rgb(10 12 20 / 40%); overscroll-behavior: contain;
   display: flex; justify-content: flex-end; animation: fade 0.15s ease;
 }
-.panel-backdrop.center { justify-content: center; align-items: flex-start; padding: 6vh 16px 16px; overflow-y: auto; }
-/* Tall pop-ups scroll inside themselves (the title stays put) instead of the
-   whole backdrop scrolling, which iPad Safari would bounce back. */
-.panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; overscroll-behavior: none; }
+.panel-backdrop.center { justify-content: center; align-items: flex-start; padding: var(--pop-top, 6vh) 16px 16px; overflow-y: auto; }
+/* --pop-top (shell.css): how far down they start. Tall pop-ups scroll inside
+   themselves (the title stays put) instead of the whole backdrop scrolling,
+   which iPad Safari would bounce back. */
+.panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; overscroll-behavior: none; }
 .panel-backdrop.center > .dialog > * { flex-shrink: 0; }
 .panel-backdrop.center > .dialog > .panel-head:first-child { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 @keyframes fade { from { opacity: 0; } }
@@ -1631,7 +1632,7 @@ h3.md-h { font-size: 16.5px; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .profile-effect { display: none; } }
 
 /* profile editor */
-.dialog.profile-editor { width: min(820px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; }
+.dialog.profile-editor { width: min(820px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; }
 /* The title and ✕ stay put while the editor scrolls under them. */
 .dialog.profile-editor > .panel-head { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
@@ -2028,7 +2029,7 @@ h3.md-h { font-size: 16.5px; }
 .app-fx .profile-effect span { font-size: 26px; animation-duration: calc(var(--d) * 2.5); }
 .app-fx .profile-effect img { width: 40px; height: 40px; }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion='on']) .app-backdrop.shift { animation: none; } }
-.dialog.theme-studio { width: min(560px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; }
+.dialog.theme-studio { width: min(560px, calc(100vw - 32px)); max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; }
 .dialog.theme-studio > .panel-head { position: sticky; top: 0; z-index: 5; background: var(--surface); }
 .studio-backdrop { background: rgb(10 12 20 / 12%); }
 .studio-h { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -3352,7 +3353,7 @@ html.kb-open .phone-shell .chat-mobile-bar { padding-top: max(8px, var(--sat)); 
 html.kb-bar .panel { padding-bottom: calc(env(safe-area-inset-bottom) + var(--kb-bar, 0px)); }
 html.kb-bar .sheet { padding-bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
 html.kb-bar .panel-backdrop.center { padding-bottom: calc(16px + var(--kb-bar, 0px)); }
-html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - 6vh - 16px - var(--kb-bar, 0px)); }
+html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - var(--pop-top, 6vh) - 16px - var(--kb-bar, 0px)); }
 html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
 
 /* ---------- a page iOS left short (keyboard.js, fitPage) ----------

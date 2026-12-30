@@ -203,7 +203,7 @@ html:root:root .arc .btn.primary:hover, html:root:root .arc .arc-btn-go:hover { 
 /* ---------- sheets (start, share, rob) ---------- */
 html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index: 50; } /* over the full-screen game (Share from it) */
 .arc-sheet {
-  width: min(520px, 100%); max-height: calc(var(--vvh, 100dvh) - 6vh - 16px); overflow-y: auto; overscroll-behavior: contain;
+  width: min(520px, 100%); max-height: calc(var(--vvh, 100dvh) - var(--pop-top, 6vh) - 16px); overflow-y: auto; overscroll-behavior: contain;
   background: var(--arc-surface); border: 1px solid var(--arc-line); border-radius: 20px; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; outline: none;
 }

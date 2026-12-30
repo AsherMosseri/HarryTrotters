@@ -7673,16 +7673,18 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
-/* iPad Home Screen app (var(--sat) is the status bar): tall pop-ups (Log it,
-   the weekly recap, any centered dialog) start below the status bar, so their
-   top and Close aren't under the clock (4.0 audit P9). With no status bar
-   (a computer, Safari) max() keeps the old spacing. Phones are full screen
-   and already clear it. */
+/* iPad and computer: a centered pop-up starts below the page's title (52px
+   under the page's top edge, the tallest title), so no half of a word sticks
+   out above it (Wishlist, Match log, Outreach, Market). That also clears the
+   status bar of an iPad Home Screen app (var(--sat)). A short window keeps the
+   room for the pop-up instead. Phones are full screen and clear it already. */
 @media (min-width: 761px) {
-  .panel-backdrop.center { padding-top: max(6vh, calc(var(--sat, 0px) + 10px)); }
-  .panel-backdrop.center > .dialog { max-height: calc(var(--vvh, 100dvh) - max(6vh, calc(var(--sat, 0px) + 10px)) - 16px); }
-  .panel-backdrop.center.ll-backdrop { padding-top: max(4vh, calc(var(--sat, 0px) + 10px)); }
-  .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - max(4vh, calc(var(--sat, 0px) + 10px)) - 4vh)); }
+  :root { --pop-top: max(6vh, calc(var(--sat, 0px) + 10px)); }
+  .panel-backdrop.center.ll-backdrop { padding-top: var(--pop-top); }
+  .panel-backdrop.center > .dialog.ll-sheet { height: min(760px, calc(var(--vvh, 100dvh) - var(--pop-top) - 4vh)); }
+}
+@media (min-width: 761px) and (min-height: 600px) {
+  :root { --pop-top: max(6vh, calc(max(24px, var(--sat, 0px)) + 52px)); }
 }
 
 /* ==========================================================================
