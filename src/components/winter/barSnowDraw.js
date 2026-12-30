@@ -14,8 +14,13 @@ export const LAYERS = [
   { id: 'front', min: 6, max: 15, gap: 50, seed: 44, hang: true },
 ];
 
+// edge: the line where the snow ends, clear on a page that's nearly as light.
 const COLORS = {
-  // edge: the line where the snow ends, clear on a page that's nearly as light.
+  light: { hi: [255, 255, 255], low: [158, 183, 222], edge: [122, 152, 198], line: 0.75, shade: [96, 128, 178] },
+  dark: { hi: [244, 249, 255], low: [104, 130, 174], edge: [255, 255, 255], line: 0.25, shade: [28, 48, 92] },
+};
+// Winter's own, lit like the snow on its cards (snowCap.js).
+const WINTER = {
   light: { hi: [255, 255, 255], low: [140, 170, 218], edge: [150, 178, 220], line: 0.5, shade: [96, 128, 178] },
   dark: { hi: [244, 249, 255], low: [92, 124, 180], edge: [255, 255, 255], line: 0.25, shade: [28, 48, 92] },
 };
@@ -63,8 +68,8 @@ export function at(layer, list, x, w) {
   return { up, down, face: sum ? face / sum : 0, tall: sum ? Math.max(up, round / sum) : up };
 }
 
-export function drawLayer(g, layer, w, dark, dpr = 1) {
-  const c = dark ? COLORS.dark : COLORS.light;
+export function drawLayer(g, layer, w, dark, dpr = 1, winter = false) {
+  const c = (winter ? WINTER : COLORS)[dark ? 'dark' : 'light'];
   const W = Math.round(w * dpr);
   const H = Math.round(TALL * dpr);
   const img = g.createImageData(W, H);
@@ -113,15 +118,31 @@ export function drawLayer(g, layer, w, dark, dpr = 1) {
         }
         continue;
       }
-      // Bright on top, white in the light, blue where it curls under at the bar's edge
-      // (like the snow on the cards: snowCap.js), and darker in the creases.
-      const n = soft(x, y) * 0.1 + soft(x * 2.3, y * 2.3) * 0.05;
-      const crease = Math.min(1, Math.max(0, face)) * 0.2 - Math.max(0, -face) * 0.06;
-      const t = layer.hang ? (y - top) / Math.max(8, end - top) : Math.min(1, (y - top) / 26);
-      let lit = 1.12 - t * t * 0.62 - Math.max(0, t - 0.55) * 0.9 - crease - (1 - Math.min(1, tall / 20)) * 0.06 + n;
-      lit = Math.min(1, Math.max(0, lit));
-      const grain = (rnd() - 0.5) * 7;
-      const rim = Math.max(0, 1 - (y - top) / 0.9) * c.line;
+      const n = soft(x, y);
+      const m = soft(x * 2.3, y * 2.3);
+      let lit;
+      let rim;
+      let grain;
+      if (winter) {
+        // Bright on top, white in the light, blue where it curls under at the bar's edge,
+        // and darker in the creases.
+        const crease = Math.min(1, Math.max(0, face)) * 0.2 - Math.max(0, -face) * 0.06;
+        const t = layer.hang ? (y - top) / Math.max(8, end - top) : Math.min(1, (y - top) / 26);
+        lit = 1.12 - t * t * 0.62 - Math.max(0, t - 0.55) * 0.9 - crease - (1 - Math.min(1, tall / 20)) * 0.06 + n * 0.1 + m * 0.05;
+        lit = Math.min(1, Math.max(0, lit));
+        grain = (rnd() - 0.5) * 7;
+        rim = Math.max(0, 1 - (y - top) / 0.9) * c.line;
+      } else {
+        // Lit from the upper left: which way the ball of snow faces here.
+        // (The creases are between the mounds' tops; lower down it's one bank of snow.)
+        const nx = face * Math.min(1, Math.max(0.12, (BASE - y) / (up * 0.75))) + n * 0.16 + m * 0.08;
+        const ny = y < BASE ? (BASE - y) / tall : ((BASE - y) / Math.max(6, down)) * 0.8;
+        const nz = Math.sqrt(Math.max(0.05, 1 - nx * nx * 0.8 - ny * ny * 0.8));
+        lit = Math.min(1, Math.max(0, -nx * 0.42 + ny * 0.52 + nz * 0.6 + 0.12));
+        lit = lit * lit * (3 - 2 * lit);
+        grain = (rnd() - 0.5) * 9;
+        rim = Math.max(0, 1 - Math.min(y - top, layer.hang ? end - y : 99) / 0.9) * c.line;
+      }
       for (let k = 0; k < 3; k++) {
         const v = c.low[k] + (c.hi[k] - c.low[k]) * lit;
         px[o + k] = v + (c.edge[k] - v) * rim + grain;

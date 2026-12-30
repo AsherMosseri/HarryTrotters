@@ -18,14 +18,14 @@ let grown = 0; // ms of growing so far, for as long as the app is open
 // The four pictures, kept: the bar goes away in a chat and comes back after,
 // and drawing them again made that Back a little late on an old iPhone.
 let kept = { key: '', pics: [] };
-const pictures = (w, dpr, dark) => {
-  const key = `${w} ${dpr} ${dark}`;
+const pictures = (w, dpr, dark, winter) => {
+  const key = `${w} ${dpr} ${dark} ${winter}`;
   if (kept.key !== key) {
     const pics = LAYERS.map((l) => {
       const cv = document.createElement('canvas');
       cv.width = Math.round(w * dpr);
       cv.height = Math.round(TALL * dpr);
-      drawLayer(cv.getContext('2d'), l, w, dark, dpr);
+      drawLayer(cv.getContext('2d'), l, w, dark, dpr, winter);
       return cv;
     });
     kept = { key, pics };
@@ -41,7 +41,7 @@ const STEPS = [
   [0.55, 0.8, 0.95, 1, 1], // front: the thin strip at the start
 ];
 
-export default function BarSnow({ dark, still }) {
+export default function BarSnow({ dark, still, winter = false }) {
   const box = useRef(null);
   // The pictures: again for another width, or light and dark.
   useLayoutEffect(() => {
@@ -53,7 +53,7 @@ export default function BarSnow({ dark, still }) {
       const key = `${w} ${dpr}`;
       if (!w || key === was) return;
       was = key;
-      const pics = pictures(w, dpr, dark);
+      const pics = pictures(w, dpr, dark, winter);
       [...el.children].forEach((cv, i) => {
         cv.width = pics[i].width;
         cv.height = pics[i].height;
@@ -64,7 +64,7 @@ export default function BarSnow({ dark, still }) {
     const ro = new ResizeObserver(draw);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [dark]);
+  }, [dark, winter]);
   useLayoutEffect(() => {
     if (still) {
       grown = GROW_MS;
