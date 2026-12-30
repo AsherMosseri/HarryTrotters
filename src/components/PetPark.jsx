@@ -422,7 +422,7 @@ function EventForm({ ev, onClose, onToast }) {
     if (r?.ok) {
       onToast(ev ? 'Event saved.' : 'Event started.');
       onClose();
-    } else setError(problem(r));
+    } else setError(problem(r).text);
   };
   return (
     <Overlay>

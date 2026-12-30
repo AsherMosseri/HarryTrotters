@@ -27,6 +27,9 @@ eq([toToast('Saved.'), toToast(problem('No.')), toToast('Shared.', { label: 'Ope
 const files = readdirSync('src', { recursive: true }).filter((f) => /\.jsx?$/.test(f));
 const bare = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/(?:onToast\??\.?|setToast)\((?!problem)[^;\n]*?(?:\.note\.title|said\(r\) \|\||\be\??\.message|didn’t|Couldn.t)[^\n]*/g)].map((m) => `${f}: ${m[0]}`)).filter((l) => !/stays: true|problem\(/.test(l));
 eq(bare, [], 'every refusal in the app uses problem()');
+const drawn = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/(\w+)\(problem\((?:[^()]|\([^()]*\))*\)(?!\.text)/g)].filter((m) => !/^(onToast|setToast)$/.test(m[1])).map((m) => `${f}: ${m[0]}`));
+eq(drawn, [], '…and a form that draws the words gets the words (problem(r).text): a whole message blanks the app');
+eq(problem({ error: 'Already yours.' }).text, 'Already yours.', 'an answer with { error }');
 eq(toastStays({ text: 'Quota exceeded', stays: true }), true, 'an error whose words don’t say so');
 
 const said = { text: 'Perk saved.' };

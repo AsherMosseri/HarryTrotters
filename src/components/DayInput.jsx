@@ -5,17 +5,20 @@
 //
 // onPick(value) instead of onChange; everything else goes to the input.
 import { useEffect, useRef, useState } from 'react';
-import { autoWords, filledIn } from '../autoDate.js';
+import { AUTO_MS, autoWords, filledIn } from '../autoDate.js';
 import { isIOS } from '../data/push.js';
 import { todayISO } from '../milestones.js';
 
 export default function DayInput({ value, onPick, type = 'date', inputRef, onFocus, onPointerDown, ...rest }) {
   const at = useRef(-Infinity); // when the box was last tapped or got the focus
+  const once = useRef(''); // what the device filled in since then
   const [auto, setAuto] = useState('');
   useEffect(() => {
     if (value) setAuto('');
   }, [value]);
   const now = (then) => (e) => {
+    // (A tap also gives it the focus: the same opening.)
+    if (performance.now() - at.current > AUTO_MS) once.current = '';
     at.current = performance.now();
     then?.(e);
   };
@@ -29,7 +32,10 @@ export default function DayInput({ value, onPick, type = 'date', inputRef, onFoc
         onPointerDown={now(onPointerDown)}
         onChange={(e) => {
           const v = e.target.value;
-          if (filledIn({ ios: isIOS(), had: value, value: v, since: performance.now() - at.current, auto, today: todayISO(), min: rest.min, max: rest.max })) return setAuto(v);
+          if (filledIn({ ios: isIOS(), had: value, value: v, since: performance.now() - at.current, auto: once.current, today: todayISO(), min: rest.min, max: rest.max })) {
+            once.current = v;
+            return setAuto(v);
+          }
           setAuto('');
           onPick(v);
         }}

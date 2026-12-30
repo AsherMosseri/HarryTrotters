@@ -4924,7 +4924,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {!phone && headCoins && <div className="coin-slot">{headCoins}</div>}
                 {pageHead}
                 {taskView && announcement && hiddenAnnouncement !== announcement.at && (
-                  <div className="announce-banner" role="status">
+                  <div className={`announce-banner${!four || tasksTab === 'board' ? ' board-wide' : ''}`} role="status">
                     <span className="announce-icon">
                       <Icon name="announce" size={20} />
                     </span>

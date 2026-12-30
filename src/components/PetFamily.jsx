@@ -219,7 +219,7 @@ function WinterGearSection({ pet, onToast }) {
     setBusy(g.id);
     const r = await market.petEvent({ action: 'claimSeason', gear: g.id });
     setBusy('');
-    if (r?.note || r?.error) return onToast?.(r.note || r.error);
+    if (r?.note || r?.error) return onToast?.(problem(r));
     onToast?.(`The ${g.name} is yours. Dress a pet in it: Style.`);
   };
   return (

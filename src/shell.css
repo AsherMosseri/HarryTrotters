@@ -121,7 +121,7 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
    place. Text that runs long is kept narrow inside its page instead. Chat, the
    Arcade, the Tasks board and Robot's drawing fill the whole room. */
 .shell.v4 .content:not(.chat, .arc, .robot, .board-wide) { max-width: 1720px; }
-.shell.v4 .announce-banner { max-width: 1664px; }
+.shell.v4 .announce-banner:not(.board-wide) { max-width: 1664px; }
 .shell.v4 .content.today { padding-left: 28px; padding-right: 28px; }
 
 /* ---------- tasks ---------- */

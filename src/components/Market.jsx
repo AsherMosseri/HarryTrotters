@@ -31,6 +31,7 @@ import { CandyShelf, YourCandy, candyOwed } from './CandyShop.jsx';
 import { useV4 } from '../controls.js';
 import { PageTitle } from './shell/ConnectionPill.jsx';
 import { problem } from '../toast.js';
+import { joinAmount } from '../../functions/shared/amount.js';
 
 // The market (F1): spend Jackson coins on pet care, real perks team
 // management adds, short-lived chat extras, and game tournaments. Every buy
@@ -892,7 +893,7 @@ function TournamentForm({ form, setForm, onToast }) {
   const [error, setError] = useState('');
   const g = TOURNAMENT_GAMES[form.game];
   // Typed like amounts everywhere else: 50, 2.5k, 1,000.
-  const word = String(form.entry ?? '').replace(/\s+/g, '');
+  const word = joinAmount(form.entry).replace(/\s+/g, '');
   const read = readEntry(word);
   const hint = !word ? '' : read.error || (/[^\d,]/.test(word) ? `= ${exactCoins(read.entry)} coins` : '');
   const start = async () => {
@@ -903,11 +904,11 @@ function TournamentForm({ form, setForm, onToast }) {
       game: form.game,
       title: form.title.trim() || `${g.name} tournament`,
       // As typed ("2.5k", "1e40"): the server reads it with the same code.
-      entry: String(form.entry).replace(/\s+/g, ''),
+      entry: joinAmount(form.entry).replace(/\s+/g, ''),
       endsAt: Date.now() + form.hours * 3600000,
     });
     setBusy(false);
-    if (!r?.ok) return setError(problem(r));
+    if (!r?.ok) return setError(problem(r).text);
     onToast('Tournament started.');
     setForm(null);
   };

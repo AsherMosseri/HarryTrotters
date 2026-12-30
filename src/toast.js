@@ -6,7 +6,7 @@
 export const toastStays = (t) => t.stays ?? (t.action?.label === 'Undo' || !!t.gone);
 // What the server's answer says, or an error: { note: { title, body } }, or
 // { message }.
-export const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ') || r?.message || '';
+export const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ') || r?.message || (typeof r?.error === 'string' ? r.error : '');
 // The toast for something that didn't work. what: an answer, an error, or the
 // words themselves.
 export const problem = (what, words = 'That didn’t go through.') => ({ text: (typeof what === 'string' ? what : said(what)) || words, stays: true });

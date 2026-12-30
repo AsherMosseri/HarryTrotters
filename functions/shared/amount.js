@@ -32,17 +32,18 @@ const POWER = { '': 0, k: 3, m: 6, b: 9, t: 12, q: 15, qa: 15, qi: 18, sx: 21, s
 const EXACT = 2n ** 53n;
 // The words the app writes itself (coinText.js), so what it says can be typed
 // back: "2.8 trillion", "2.8 with 77 zeros", "1 googol".
-const NAMED = { thousand: 'k', million: 'm', billion: 'b', trillion: 't', quadrillion: 'qa', quintillion: 'qi' };
+const NAMED = { thousand: 'k', million: 'm', mil: 'm', billion: 'b', bil: 'b', trillion: 't', quadrillion: 'qa', quintillion: 'qi' };
 const NAME = Object.keys(NAMED).join('|');
 const NUM = '\\d[\\d,]*(?:\\.\\d+)?';
-const SPOKEN = new RegExp(`(^|\\s)(${NUM})(?:\\s+(${NAME})s?|\\s+with\\s+(\\d{1,3})\\s+zeros?|\\s+(googol))(?=\\s|$)`, 'i');
+const SPOKEN = new RegExp(`(^|\\s)(${NUM})(?:\\s+(${NAME})s?|\\s+with\\s+(\\d{1,3})\\s+zeros?|\\s+(googol))[.,!?]*(?=\\s|$)`, 'i');
 // Those words as one word ("2.8t", "2.8e77", "googol"), so a command's words
 // split where they should: "/slots 3 trillion" is one bet, not 3. Only the
-// first number in the text: what comes after it can be somebody's reason.
+// first number in the text, and never after "for": that's somebody's reason
+// ("25 for 3 million views"). A loan's terms ("10%", "2w") don't count.
 export function joinAmount(text) {
   const t = String(text ?? '');
   const m = SPOKEN.exec(t);
-  if (!m || t.slice(0, m.index).split(/\s+/).some(looksLikeAmount)) return t;
+  if (!m || t.slice(0, m.index).split(/\s+/).some((w) => /^for$/i.test(w) || (/\d/.test(w) && !/^\d+(?:\.\d+)?%$|^\d+[dw]$/i.test(w)))) return t;
   const one = m[3] ? m[2] + NAMED[m[3].toLowerCase()] : m[4] ? `${m[2]}e${m[4]}` : Number(m[2]) === 1 ? 'googol' : `${m[2]}e100`;
   return t.slice(0, m.index) + m[1] + one + t.slice(m.index + m[0].length);
 }

@@ -10,7 +10,7 @@
 // fresh and writes the spend itself. These checks are shared with demo mode.
 
 import { MAX_BALANCE, RULES_V4, capWin, overMax, teamMidnight, teamDay } from './coins.js';
-import { OVER_GOOGOL, amountTip, readAmount } from './amount.js';
+import { OVER_GOOGOL, amountTip, joinAmount, readAmount } from './amount.js';
 import { weekStart } from './streaks.js';
 import { PET_ITEMS, careAfter, gearBought, petItem, shopGearItem } from './pets.js';
 import { SOON } from './v4.js';
@@ -364,7 +364,7 @@ const HOUR = 3600000;
 // "2.5e40" or "googol" (amount.js, the same as the rest of the app). Returns
 // { entry } (whole coins, 1 to rules.max: the ceiling of whoever sets it) or { error }.
 export function readEntry(v, rules = RULES_V4) {
-  const word = typeof v === 'number' ? v : String(v ?? '').replace(/\s+/g, '');
+  const word = typeof v === 'number' ? v : joinAmount(v).replace(/\s+/g, '');
   if (word === '') return { error: 'How much is the entry?' };
   const r = readAmount(word);
   if (!r) return { error: 'Type the entry like 50, 2.5k or 1,000.' };

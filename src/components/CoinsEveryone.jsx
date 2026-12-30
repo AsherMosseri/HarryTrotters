@@ -11,7 +11,7 @@ import { casinoOf, earnedOf, inChip } from '../coinStats.js';
 import { coinLabel, exactCoins, coinStyled, withExact } from '../coinFormat.js';
 import { FIXABLE, gameLabel, reverseCheck, reversedIn } from '../../functions/shared/disputes.js';
 import { REQUESTS_TO } from '../config.js';
-import { amountTip, readAmount } from '../../functions/shared/amount.js';
+import { amountTip, joinAmount, readAmount } from '../../functions/shared/amount.js';
 
 const OWNER = REQUESTS_TO.split(' ')[0];
 
@@ -332,7 +332,7 @@ function AdjustCoins({ name, balance, history = [], onCheck, onAdjust }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   // Typed like chat amounts: 500, 2.5k, 1,000 or 1m.
-  const word = amount.replace(/\s+/g, '');
+  const word = joinAmount(amount).replace(/\s+/g, '');
   const read = word ? readAmount(word) : null;
   const n = read?.amount ?? NaN;
   const tip = !word ? '' : !read ? 'Try 500, 2.5k, 7Sx or 2.5e40.' : amountTip(word);

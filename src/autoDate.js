@@ -8,7 +8,8 @@ export const AUTO_MS = 900;
 
 // Did the device fill the box in by itself? had: what was in it before;
 // since: ms since the box was tapped or got the focus; auto: what it already
-// filled in this time (it does that once, so another day is somebody's);
+// filled in since this opening (it does that once, so another one is
+// somebody's);
 // today, min, max: the only days it ever fills in.
 export function filledIn({ ios, had, value, since, auto = '', today = '', min = '', max = '' }) {
   if (!ios || had || !value || since > AUTO_MS) return false;

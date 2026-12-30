@@ -5,6 +5,7 @@
 import { amountTip, joinAmount, looksLikeAmount, parseAmount, readAmount } from '../functions/shared/amount.js';
 import { parseBet } from '../functions/shared/casino.js';
 import { parseAsk } from '../functions/shared/coinRequests.js';
+import { readEntry } from '../functions/shared/market.js';
 import { GIFT_MAX, giftEntry } from '../functions/shared/coins.js';
 import { coinsText } from '../functions/shared/coinText.js';
 import { parseCommand } from '../src/commands.js';
@@ -20,6 +21,10 @@ eq([parseAmount('3 trillion'), parseAmount('3 Trillions'), parseAmount('2 millio
 eq([parseAmount('trillion'), parseAmount('3 trill'), parseAmount('3 with zeros'), parseAmount('3 trillion cookies')], [null, null, null, null], 'not an amount');
 eq(joinAmount('@Kim Vale 3 trillion for 2 million cookies'), '@Kim Vale 3t for 2 million cookies', 'only the amount: the reason keeps its words');
 eq(joinAmount('@Kim Vale 5 for 2 million cookies'), '@Kim Vale 5 for 2 million cookies', '…whichever comes first');
+for (const t of ['@Kim $25 for 3 million views', '@Kim 25🪙 for 3 million views', '500🪙 for 3 million parts', '@Kim 2w for 3 million parts', 'bank for 3 million parts']) eq(joinAmount(t), t, `the reason is left alone: ${t}`);
+eq([joinAmount('bank 10% 3 million'), joinAmount('@Kim 2w 3 million for parts')], ['bank 10% 3m', '@Kim 2w 3m for parts'], 'a loan’s terms can come first');
+eq(['3 trillion.', '3 million!', '3 mil', '3 million, please'].map(joinAmount), ['3t', '3m', '3m', '3m please'], 'a period or comma after it, and "mil"');
+eq([readEntry('2 thousand').entry, readEntry('1 000').entry, readEntry('2.8 trillion').error === readEntry('2.8t').error], [2000, 1000, true], 'a tournament’s entry box');
 eq([parseCommand('/slots 3 trillion').args, parseCommand('/roulette 2.8 with 77 zeros red').args, parseCommand('/remind 10m 3 trillion things').args], ['3t', '2.8e77 red', '10m 3 trillion things'], 'a bet in words is the whole bet; other commands keep the text as typed');
 eq(parseCommand('/request a slide worth 3 million points').args, 'a slide worth 3 million points', 'so does an idea');
 eq(parseAsk('Kim Vale 3 trillion for pizza', ['Kim Vale']).amount, 3e12, '/request reads it too');
