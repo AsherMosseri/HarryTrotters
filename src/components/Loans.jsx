@@ -6,7 +6,6 @@ import { REQUESTS_TO } from '../config.js';
 import { relTime } from '../util.js';
 import { Avatar } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
-import { Switch } from './Ads.jsx';
 import { Icon } from './shell/icons.jsx';
 import { onLoanForm, peekLoanForm, takeLoanForm } from '../loanCommand.js';
 import { coinStyled, withExact } from '../coinFormat.js';

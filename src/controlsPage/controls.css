@@ -107,3 +107,4 @@ p.ctl-foot, .ctl-foot > p { font-size: 14px; }
 .controls-page .panel-head .icon-btn { flex: none; width: 44px; height: 44px; margin: -3px; }
 /* Holds the hidden words inside it, or they stretch the whole box on a phone. */
 .controls-page .help-scroll { position: relative; }
+.controls-page .panel-head .help-back { margin-left: -13px; }
