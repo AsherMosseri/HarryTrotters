@@ -11,7 +11,16 @@ const run = (t) => {
   raf = 0;
   const now = [...wants];
   wants.clear();
-  for (const fn of now) fn(t);
+  for (const fn of now) {
+    try {
+      fn(t);
+    } catch (e) {
+      // One that fails is reported, and never stops the others.
+      setTimeout(() => {
+        throw e;
+      });
+    }
+  }
 };
 const wake = () => {
   if (held || timer || raf || !wants.size) return;

@@ -224,12 +224,12 @@ export default function WinterDeco({ dark, deco, moving, page }) {
     if (!moving || small) return undefined;
     const f = snows ? fall({ canvas: air.current, near: near.current, box: () => back.current.getBoundingClientRect(), dark, full }) : null;
     run.current = f;
-    // Under a pop-up, a photo or the film nothing moves (or is drawn) at all,
-    // Today's band neither, nor in competition mode (winter.css takes the
-    // whole world away there).
+    // Under a pop-up, a full screen page (a game, Pet City), a photo or the
+    // film nothing moves (or is drawn) at all, Today's band neither, nor in
+    // competition mode (winter.css takes the whole world away there).
     let shown = true;
     const covers = () => {
-      const on = !shown || !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate, .photo-viewer, body > .fm');
+      const on = !shown || !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate, .photo-viewer, body > .fm, body > :is([role="dialog"], [role="alertdialog"]):not(.tour)');
       holdPictures(on);
       f?.cover(on);
       document.documentElement.toggleAttribute('data-wd-hold', on);

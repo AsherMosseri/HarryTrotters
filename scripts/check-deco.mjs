@@ -432,6 +432,20 @@ async function busyCheck(vp, scheme) {
   const band = await air();
   await sleep(600);
   check(before > 3 && under === 0 && band.n === (await air()).n, `${at}: everything holds still under a pop-up (${before} things moved, ${under} under it)`);
+  // The same under a full screen page, and it goes on once that's closed.
+  await go(s, 'market');
+  await page.getByRole('button', { name: 'Full screen' }).first().click();
+  await page.locator('.city-overlay').waitFor({ timeout: 8000 });
+  await sleep(600);
+  const city = await air();
+  await sleep(600);
+  const cityStill = city.n === (await air()).n;
+  await page.keyboard.press('Escape');
+  await page.locator('.city-overlay').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+  await sleep(300);
+  const back = await air();
+  await sleep(600);
+  check(cityStill && back.n !== (await air()).n, `${at}: everything holds still under Pet City in full screen, then goes on`);
   // Competition mode: no scenery, no falling snow, no frost; all back afterwards.
   await go(s, 'today');
   const shows = () => page.evaluate(() => ['.wd-back', '.wd-near', '.ws-frost', '.pit-mode [data-sn]'].filter((q) => [...document.querySelectorAll(q)].some((e) => e.getClientRects().length)).join(' '));
