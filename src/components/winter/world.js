@@ -514,7 +514,7 @@ export function places(w, h, small = false) {
   const size = Math.round(64 * u);
   return {
     u,
-    land: Math.round((phone ? 20 : 26) * u + 62 * u), // how high the mountains reach
+    land: Math.round((phone ? 20 : 26) * u + 80 * u), // how high the tallest pines reach
     moon: { right: (phone ? 46 : 130) - (phone ? 105 : 154), top: Math.round(h * 0.27) - (phone ? 105 : 154), size: phone ? 210 : 308 },
     bot: { right: Math.round(AT * u - size / 2), bottom: Math.round((phone ? 20 : 26) * u - 10 * u), size },
   };

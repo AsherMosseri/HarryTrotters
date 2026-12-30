@@ -155,7 +155,7 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       const land = box.bottom - lift - places(box.width, box.height, small).land;
       el.toggleAttribute('data-words', wordsIn(land, box.bottom, sc));
       // (The northern lights fill the sky's middle.)
-      if (lights.current) el.toggleAttribute('data-sky-words', wordsIn(box.top + box.height * 0.24, Math.min(land, box.top + box.height * 0.6), sc));
+      if (lights.current) el.toggleAttribute('data-sky-words', wordsIn(box.top + box.height * 0.19, Math.min(land, box.top + box.height * 0.6), sc));
       const c = moon.current;
       if (c) {
         // The moon itself and a little air, without its glow.

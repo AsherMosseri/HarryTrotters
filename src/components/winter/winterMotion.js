@@ -82,7 +82,8 @@ export function fall({ canvas, near, box, dark, full }) {
     if (!r.width || !r.height) return;
     w = r.width;
     h = r.height;
-    dpr = Math.min(w * h > 500000 ? 1.5 : 2, window.devicePixelRatio || 1);
+    // (Soft flakes: they look the same at 1.5, for half the pixels.)
+    dpr = Math.min(w * h > 500000 ? 1.25 : 1.5, window.devicePixelRatio || 1);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     const n = Math.round(Math.min(full ? 130 : 70, (w * h) / (full ? 5600 : 9500)));

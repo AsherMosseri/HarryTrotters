@@ -112,7 +112,8 @@ const jump = (page, ms) => page.evaluate((ms) => document.querySelectorAll('.bar
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Performance.enable');
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  await page.evaluate(() => document.querySelector('.ws-screen-snow')?.remove());
+  // (Without the page's own snow and scenery: check-deco.mjs measures those.)
+  await page.evaluate(() => document.querySelectorAll('.ws-screen-snow, .wd').forEach((e) => e.remove()));
   const cost = async () => {
     const get = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
     await sleep(1500);

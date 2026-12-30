@@ -52,7 +52,7 @@ export function capShape(w, { up = 13, hang = 5, r = 14, seed = 1, ends = 'round
   };
 }
 
-const LIGHT = { top: [255, 255, 255], face: [243, 248, 255], under: [150, 180, 224], deep: [116, 150, 204], line: [150, 178, 220], shadow: [44, 74, 128], cast: 0.3 };
+const LIGHT = { top: [255, 255, 255], face: [246, 250, 255], under: [182, 205, 238], deep: [142, 172, 219], line: [158, 185, 224], shadow: [44, 74, 128], cast: 0.3 };
 const DARK = { top: [255, 255, 255], face: [214, 227, 247], under: [104, 136, 190], deep: [70, 98, 152], line: [200, 216, 242], shadow: [2, 8, 22], cast: 0.55 };
 
 // Room around the shape in the picture: the shadow under it.

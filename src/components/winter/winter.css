@@ -74,7 +74,7 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
 /* Words straight on the scenery (WinterDeco.jsx looks for them): it steps back behind them. */
 .wd-back > .wd-world { transition: opacity 0.6s; }
-.wd-back[data-on][data-words] > .wd-world { opacity: 0.26; }
+.wd-back[data-on][data-words] > .wd-world { opacity: 0.22; }
 .wd-world, .wd-glow { opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on] > .wd-world { opacity: 1; }
 .wd-glow { position: absolute; left: -6%; top: 10%; width: 112%; height: 50%; }
