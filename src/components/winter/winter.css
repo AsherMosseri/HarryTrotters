@@ -103,8 +103,8 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd-near > .wd-puff { border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(206 222 246 / 80%) 60%, rgb(206 222 246 / 0)); }
 /* The page's bottom (the tab bar, what's behind Tasks' quick add) is the snow's own color. */
 :root[data-season='winter'][data-deco] { --page-end: #d6e2f5; }
-@media (prefers-color-scheme: dark) { :root[data-season='winter'][data-deco]:not([data-theme='light']) { --page-end: #101d34; } }
-:root[data-season='winter'][data-deco][data-theme='dark'] { --page-end: #101d34; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter'][data-deco]:not([data-theme='light']) { --page-end: #172847; } }
+:root[data-season='winter'][data-deco][data-theme='dark'] { --page-end: #172847; }
 /* Tasks' rows are cut off at their sides (they swipe), but not above: snow lies on them. */
 :root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .tk-row:has(> .tk-face[data-sn]) { overflow: visible; clip-path: inset(-14px 0 0 0); }
 /* So are a few cards, for their round corners. */
