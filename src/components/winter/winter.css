@@ -73,9 +73,9 @@
 /* The land goes on under what's pinned to the page's bottom. */
 .wd-back { background: linear-gradient(var(--ground), var(--ground)) 0 100% / 100% calc(var(--lift, 0px) + var(--more, 0px) + 1px) no-repeat; }
 /* The page starts in its own color, as far down as Tasks' tabs on a phone reach (--clear), and the sky comes up below. */
-.wd-back::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--clear, 60px) + 17%); background: linear-gradient(to bottom, var(--top) var(--clear, 60px), color-mix(in srgb, var(--top) 85%, transparent) calc(var(--clear, 60px) + 3%), color-mix(in srgb, var(--top) 20%, transparent) calc(100% - 4.5%), transparent); }
+.wd-back::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: calc(var(--clear, 60px) + 17%); background: linear-gradient(to bottom, var(--top) var(--clear, 60px), color-mix(in srgb, var(--top) 85%, transparent) calc(var(--clear, 60px) + 3%), color-mix(in srgb, var(--top) 20%, transparent) calc(100% - 4.5%), transparent); }
 .wd-back > .wd-bot { margin-bottom: var(--more, 0px); }
-.wd-back > .wd-moon { z-index: 1; }
+.wd-back > .wd-moon { z-index: 2; }
 .wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
 /* Words straight on the land (WinterDeco.jsx looks for them): a mist in the sky's color rolls in over it. */

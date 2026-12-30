@@ -420,8 +420,9 @@ async function busyCheck(vp, scheme) {
   });
   check(!over, `${at}: nothing over a pop-up ${over}`);
   // Nor does anything move under one: Today's band, the northern lights, the snow.
+  // (The clump that the tap knocked off just ends, out of sight.)
   await go(s, 'today');
-  const moves = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest('.wd, .ws-live')).length);
+  const moves = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.target?.closest('.wd, .ws-live') && !a.effect.target.matches('.wd-clump, .wd-puff')).length);
   const before = await moves();
   await page.locator('.t4-task .tk-face').first().click();
   await page.locator('.panel-backdrop').first().waitFor({ timeout: 5000 });

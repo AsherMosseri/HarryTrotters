@@ -26,7 +26,7 @@ const RULES = [
   { is: '.composer-row > textarea', up: 11, hang: 3, r: 21, on: 'parentElement' },
   { is: '.column-body > .card, .phone-cards > .card', up: 9, hang: 4, r: 10 },
   { is: '.llp-day', up: 12, hang: 5, r: 14 },
-  { is: '.nn-card, .robot-card, .shout-out, .t4-tile', up: 14, hang: 6, r: 14 },
+  { is: '.nn-card, .robot-card, .shout-out, .t4-tile', up: 13, hang: 6, r: 14 },
   { is: '.qa-line', up: 12, hang: 4, r: 14 },
   { is: '.tk-list > .tk-row:not(.nn-card *, .t4-box *) > .tk-face', up: 11, hang: 5, r: 14 },
   { is: '.s4-card, .ms-count, .ms-suggest, .cl4-row, .pt4-row, .s2-needed, .ev-meter, .fat-extra, .pi-now, .rs4-card, .pet-card.big, .rt4-card', up: 12, hang: 5, r: 14 },
