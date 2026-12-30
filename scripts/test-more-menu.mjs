@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { checks } from './assert.mjs';
 import { moreGroups } from '../src/moreGroups.js';
 import { dimmedTop, isIPhone } from '../src/topDim.js';
-import { readColor } from '../src/statusBand.js';
+import { readColor, topColors } from '../src/statusBand.js';
 
 const { eq, ok, done } = checks();
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
@@ -30,6 +30,16 @@ eq(moreGroups(['parts'], true).at(-1), ['fun', 'Fun', []], 'Season Wrapped has i
 }
 
 // ---------- the top strip ----------
+// Light or dark switched while the app is open: the strip (and iPadOS's status bar) can't change
+// until it's opened again, so the band under it, which has no words on an iPad, stays with it.
+{
+  const [dark, light, ink, paper] = [[26, 39, 56], [226, 234, 245], [14, 26, 46], [231, 237, 246]];
+  eq(topColors({ pinned: dark, live: dark, ink: paper }), { header: dark, band: dark, old: false }, 'opened in dark: all one color');
+  eq(topColors({ pinned: dark, live: light, ink }), { header: light, band: dark, old: true }, 'switched to light: the header turns light, the band stays with the strip (no white stripe), and Appearance says so');
+  eq(topColors({ pinned: light, live: dark, ink: paper }), { header: dark, band: light, old: true }, 'switched to dark: the same the other way');
+  eq(topColors({ pinned: light, live: [250, 232, 240], ink }), { header: light, band: light, old: true }, 'another light theme: the top keeps the old color, as before');
+  eq(topColors({ pinned: dark, live: null, ink: null }), { header: dark, band: dark, old: false }, 'a color that cannot be read changes nothing');
+}
 const sheet = { color: [10, 12, 20, 0.4], image: false };
 const page = { color: [0, 0, 0, 0], image: true };
 const solid = { color: [255, 255, 255, 1], image: false };

@@ -6331,14 +6331,16 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
    navy or themed sidebar). Pages scroll under it. In a browser it's just the
    strip's 11px; on a Home Screen iPad it's the status bar and the 2rem iPadOS
    blurs below it, so that blurred area is one calm color. (The strip itself
-   stays 11px: pop-ups and games that reach into the blurred area stay visible.) */
+   stays 11px: pop-ups and games that reach into the blurred area stay visible.)
+   --strip: light or dark was switched since the app opened, and the strip and iPadOS's status bar
+   still have the old color. The band stays with them: there are no words on it to read. */
 @media (min-width: 761px) {
-  .sidebar { background: linear-gradient(var(--top), var(--top)) top / 100% var(--band-h) no-repeat border-box, var(--sidebar); }
+  .sidebar { background: linear-gradient(var(--strip, var(--top)), var(--strip, var(--top))) top / 100% var(--band-h) no-repeat border-box, var(--sidebar); }
   :root[data-demo] .sidebar { background: var(--sidebar); }
   .shell-main { position: relative; }
   .shell-main::before {
     content: ''; position: absolute; z-index: 25; top: 0; left: 0; right: 0; height: var(--band-h);
-    background: var(--top); pointer-events: none;
+    background: var(--strip, var(--top)); pointer-events: none;
   }
   :root[data-demo] .shell-main::before { display: none; }
   /* Pop-ups dim the page but not that top band, which the strip (never dimmed) is part of. */
@@ -6348,7 +6350,7 @@ button.bs-cell:focus-visible { outline: 2px solid var(--accent); outline-offset:
   .panel-backdrop.center > .dialog.pg-dialog.playing { position: relative; }
   .panel-backdrop.center > .dialog.pg-dialog.playing::before {
     content: ''; position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: max(11px, env(safe-area-inset-top));
-    background: var(--top); pointer-events: none;
+    background: var(--strip, var(--top)); pointer-events: none;
   }
 }
 
