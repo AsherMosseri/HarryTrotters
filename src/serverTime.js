@@ -5,19 +5,33 @@
 // only replaces a quick one's guess after a while (the network may change).
 let skew = 0;
 let best = { rtt: Infinity, at: 0 };
+let checked = false;
+let fixes = 0;
+const subs = new Set();
+// Whoever waits for a day (the launch film, New Year's) hears when the clock
+// turned out to be this far off, whichever answer said so.
+const FAR_OFF = 5000;
+const setSkew = (to) => {
+  const far = Math.abs(to - skew) > FAR_OFF;
+  skew = to;
+  if (!far) return;
+  fixes++;
+  subs.forEach((f) => f());
+};
 export const setServerSkew = (serverNow, sentAt) => {
   if (!serverNow) return;
+  checked = true;
   const now = Date.now();
   if (sentAt == null) {
-    if (best.rtt === Infinity) skew = serverNow - now;
+    if (best.rtt === Infinity) setSkew(serverNow - now);
     return;
   }
   const rtt = Math.max(0, now - sentAt);
   // A quick answer from a while ago counts for less: 20 ms a second.
   const bar = best.rtt + (now - best.at) / 50;
   if (rtt <= bar) {
-    skew = serverNow - (sentAt + now) / 2;
     best = { rtt, at: now };
+    setSkew(serverNow - (sentAt + now) / 2);
   }
 };
 export const serverNow = () => Date.now() + skew;
@@ -29,18 +43,15 @@ export const serverNow = () => Date.now() + skew;
 // sat there while the device slept says what time it was then, not now.
 const WRONG = 60 * 60 * 1000;
 const TOO_SLOW = 60 * 1000;
-let fixes = 0;
-const subs = new Set();
 export const siteTime = (date, askedAt = Date.now()) => {
   const at = Date.parse(date || '');
   if (Date.now() - askedAt > TOO_SLOW) return;
-  if (!at || Math.abs(at - serverNow()) < WRONG) return;
-  const was = skew;
-  setServerSkew(at);
-  if (skew === was) return;
-  fixes++;
-  subs.forEach((f) => f());
+  if (!at) return;
+  checked = true;
+  if (Math.abs(at - serverNow()) >= WRONG) setServerSkew(at);
 };
+// Has anybody confirmed the time since the app was opened?
+export const clockChecked = () => checked;
 export const clockFixes = () => fixes;
 export const onClockFixed = (f) => {
   subs.add(f);
