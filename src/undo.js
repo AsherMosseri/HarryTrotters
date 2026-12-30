@@ -6,6 +6,8 @@
 // app closes first, `gone` never runs, so it must only finish something that is
 // safe to leave half-done (like deleting a file that nothing points to any more).
 //
+// It stays up when you go to another page (toast.js), unless stays is false.
+//
 // Never use this for anything that pays or takes coins: those keep a confirm.
 // Workspace.jsx sets the sink (its toast); with no sink the change just stays.
 
@@ -18,10 +20,10 @@ export function setUndoSink(fn) {
   };
 }
 
-export function undoable({ text, undo, gone, label = 'Undo' }) {
+export function undoable({ text, undo, gone, label = 'Undo', stays = true }) {
   if (!sink) {
     gone?.();
     return;
   }
-  sink({ text, action: { label, run: undo }, gone });
+  sink({ text, action: { label, run: undo }, gone, stays });
 }

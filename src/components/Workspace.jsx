@@ -109,6 +109,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { afterMove } from '../toast.js';
 import { useTopDim } from '../topDim.js';
 import { answeredWith, opened } from '../myLook.js';
 import { useLookSync, useMyLook } from '../useMyLook.js';
@@ -1192,7 +1193,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
 
   const fail = useCallback((e) => {
     console.error(e);
-    setToast({ text: e?.code === 'permission-denied' ? "You don't have permission to do that." : e?.message || 'Something went wrong.' });
+    setToast({ text: e?.code === 'permission-denied' ? "You don't have permission to do that." : e?.message || 'Something went wrong.', stays: true });
   }, []);
   // true once saved; false (after the toast) if it wasn't.
   const ok = useCallback(
@@ -1223,7 +1224,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       const byReason = new Map();
       for (const [name, reason] of loadFailures.current) byReason.set(reason, [...(byReason.get(reason) || []), name]);
       const text = [...byReason].map(([reason, names]) => `Couldn't load ${names.join(', ')}: ${reason}.`).join(' ');
-      setToast({ text });
+      setToast({ text, stays: true });
     },
     [],
   );
@@ -3504,6 +3505,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       undoable({
         text: `Switched to ${now}`,
         undo: () => myLook.undo(before, from, allSeen.look),
+        stays: false, // the menu changes it back any time
       });
   };
   const themeMenuProps = {
@@ -4044,6 +4046,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const sidebarOn = [...new Set(views.map(([id]) => (id === 'board' || id === 'table' ? 'tasks' : id)))];
   const weekPlanOn = four && sidebarOn.includes('tasks') && planDue(compDay, { manager: !!actor.admin, handled: planHandled });
   const page = taskView ? 'tasks' : view;
+  // The message at the bottom goes with the page it's about (toast.js). The
+  // account menu's own pages (Notifications, Help, Controls…) count too.
+  const here = [page, showHelp && 'help', showLog && 'log', showRequests && 'requests', showTrash && 'trash', adsPage && 'ads', commandsPage && 'commands', shutdownPage && 'shutdown', controlsPage && 'controls', usagePage && 'usage', wrappedPage && 'wrapped', notifyPage && 'notifications'].filter(Boolean).join('|');
+  const toastAt = useRef(null); // { toast, page, at }: where and when it came up
+  useEffect(() => {
+    const was = toastAt.current;
+    if (!toast || was?.toast !== toast) {
+      toastAt.current = toast && { toast, page: here, at: Date.now() };
+      return;
+    }
+    const next = afterMove({ toast, from: was.page, to: here, age: Date.now() - was.at });
+    if (next === 'adopt') was.page = here;
+    else if (next === 'close') setToast(null);
+  }, [toast, here]);
   const openPage = (id, sub = '') => {
     // Scout 2.0 (4.0): a tab of the Scout page ('scout:match', from the tour or the pit screen).
     if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now() });
