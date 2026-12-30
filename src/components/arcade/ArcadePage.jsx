@@ -49,6 +49,7 @@ import { BegSheet, CoinTiles, DailySheet, RobSheet, WorkSheet } from './CoinActs
 import './play.css';
 import './arcade.css';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
+import { problem } from '../../toast.js';
 
 
 const first = (n) => (n === 'Trotbot' ? 'Trotbot' : String(n || '').split(' ')[0]);
@@ -298,7 +299,7 @@ export default function ArcadePage({
   const runAct = async (game, args = []) => {
     const r = await api.play({ action: 'run', game, args, conv: 'arcade' });
     if (!actOpen.current) {
-      if (r?.note) onToast([r.note.title, r.note.body].filter(Boolean).join(' '));
+      if (r?.note) onToast(problem(r));
       else setPending({ id: r?.id || '', at: Date.now(), game });
     }
     return r;

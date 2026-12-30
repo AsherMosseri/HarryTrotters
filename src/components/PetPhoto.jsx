@@ -5,6 +5,7 @@ import { useMarket } from '../market.js';
 import { usePic } from '../petPics.js';
 import { confirmDialog, promptDialog } from './Dialogs.jsx';
 import { Icon } from './shell/icons.jsx';
+import { problem } from '../toast.js';
 
 // Photos of real pets beside their drawn ones (3.0.9). A person adds one
 // cut-out photo of their real pet; it shows as a framed sticker beside their
@@ -16,7 +17,6 @@ import { Icon } from './shell/icons.jsx';
 
 const PetPhotoDialog = lazyPage(() => import('./PetPhotoDialog.jsx'), { over: true });
 const first = (n = '') => n.split(' ')[0];
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const ago = (at) => {
   const m = Math.max(0, Math.round((Date.now() - at) / 60000));
   if (m < 2) return 'just now';
@@ -143,7 +143,7 @@ export function PetPhotoRow({ pet, lead = true, onToast }) {
     setBusy(true);
     const r = await photos.remove(born);
     setBusy(false);
-    onToast(r?.ok ? 'Photo removed.' : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? 'Photo removed.' : problem(r));
   };
   return (
     <div className="pp-row">
@@ -173,7 +173,7 @@ export function PetPhotoRow({ pet, lead = true, onToast }) {
               setBusy(true);
               const r = await market.run('pet', { action: 'photoAsPet', on, ...(born ? { born } : {}) });
               setBusy(false);
-              if (!r?.ok) onToast(said(r) || 'That didn’t go through.');
+              if (!r?.ok) onToast(problem(r));
             }}
           />
           Show the photo as {pet.name}, instead of the drawing
@@ -213,7 +213,7 @@ export function PetPhotoReview({ onToast }) {
     setBusy(`${id}:${decision}`);
     const r = await photos.decide(id, decision, note);
     setBusy('');
-    onToast(r?.ok ? done : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? done : problem(r));
   };
   const decline = async (p) => {
     const note = await promptDialog({

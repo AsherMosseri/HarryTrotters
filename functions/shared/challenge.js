@@ -134,7 +134,7 @@ export function move({ pub, me, move: mv, balance = 0, now = Date.now(), rng = s
   if (m === 'decline') return end('declined', back);
   if (m !== 'accept') return { error: 'Accept the challenge first.' };
   if (now >= p.expiresAt) return { error: 'That challenge ran out of time.' };
-  if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet)} coin bet. You have ${coinsText(balance)}.` };
+  if (p.bet > balance) return { error: `It’s a ${coinsText(p.bet, balance)} coin bet. You have ${coinsText(balance, p.bet)}.` };
   const r = roll(p.kind, p, rng);
   const { winner, ...shown } = r;
   const bet = p.bet;

@@ -303,8 +303,9 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
           for (const [d, stats] of writes.slice(i, i + 400)) batch.set(d, stats);
           await batch.commit();
         }
-        // Last, so a half-finished try is worked out again next time.
-        await seasonRef.set({ team: r.team, from: win.from, to: win.to, at: now, by: who.me, told: had.exists && had.get('told') === true });
+        // Last, so a half-finished try is worked out again next time. Not told
+        // yet: news of an empty one wasn't news of this.
+        await seasonRef.set({ team: r.team, from: win.from, to: win.to, at: now, by: who.me, told: false });
       }
     } catch (e) {
       // Let go of the lock, so the next tap can try again.

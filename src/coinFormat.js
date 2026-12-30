@@ -73,6 +73,7 @@ export function formatCoins(n, style = 'commas') {
 // ("77 zeros"). Its title has the rest (coinTitle's third value).
 export function tinyCoins(n) {
   const v = whole(n);
+  if (v >= GOOGOL) return formatCoins(n);
   if (v < 999.95e18) return formatCoins(n, 'short');
   const { zeros } = zerosOf(v);
   return zeros >= 100 ? formatCoins(n) : `${Number(n) < 0 ? MINUS : ''}${zeros} zeros`;

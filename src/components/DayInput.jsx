@@ -1,7 +1,7 @@
 // A date (or time) box that can be empty. An iPad or iPhone fills an empty one
 // in with today as soon as its picker opens (autoDate.js): that isn't an
 // answer, so the box stays empty and offers "Use today" beside it, for when
-// today is the day. Any day picked in the picker counts right away.
+// today is the day. Any other day picked in the picker counts right away.
 //
 // onPick(value) instead of onChange; everything else goes to the input.
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +29,7 @@ export default function DayInput({ value, onPick, type = 'date', inputRef, onFoc
         onPointerDown={now(onPointerDown)}
         onChange={(e) => {
           const v = e.target.value;
-          if (filledIn({ ios: isIOS(), had: value, value: v, since: performance.now() - at.current })) return setAuto(v);
+          if (filledIn({ ios: isIOS(), had: value, value: v, since: performance.now() - at.current, auto, today: todayISO(), min: rest.min, max: rest.max })) return setAuto(v);
           setAuto('');
           onPick(v);
         }}

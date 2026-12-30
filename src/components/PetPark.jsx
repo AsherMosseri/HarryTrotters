@@ -18,6 +18,7 @@ import { Tile, TodayRow } from './shell/TodayRow.jsx';
 import { petCityFact } from '../../functions/shared/today.js';
 import { XpBar } from './Pet.jsx';
 import { CityNavContext } from '../cityNav.js';
+import { problem } from '../toast.js';
 
 // The pet park and team events (3.0.4). The park (Pet City since 3.10,
 // city/PetCity.jsx) has every teammate's pets in it; an event is a meter the whole team's lab time fills,
@@ -28,7 +29,6 @@ import { CityNavContext } from '../cityNav.js';
 
 const speciesName = (id) => SPECIES.find((x) => x.id === id)?.name || id;
 const hours1 = (n) => n.toFixed(1);
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const dayLabel = (day) => new Date(`${day}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
 // ---------- the party ----------
@@ -330,7 +330,7 @@ export function EventsAdmin({ onToast }) {
     });
     if (!ok) return;
     const r = await market.petEvent({ action: 'end', id: ev.id });
-    onToast(r?.ok ? `${ev.title} ended.` : said(r) || 'That didn’t go through.');
+    onToast(r?.ok ? `${ev.title} ended.` : problem(r));
   };
   return (
     <section className="mk-sec">
@@ -422,7 +422,7 @@ function EventForm({ ev, onClose, onToast }) {
     if (r?.ok) {
       onToast(ev ? 'Event saved.' : 'Event started.');
       onClose();
-    } else setError(said(r) || 'That didn’t go through.');
+    } else setError(problem(r));
   };
   return (
     <Overlay>

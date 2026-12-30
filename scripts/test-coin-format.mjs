@@ -15,6 +15,8 @@ const eq = (got, want, msg) => {
   }
 };
 
+eq([formatCoins(Infinity), tinyCoins(Infinity), formatCoins(Infinity, 'short')].join('|'), '1 googol|1 googol|1 googol', 'a broken amount never says NaN');
+
 // [n, commas, plain, short]
 const CASES = [
   [0, '0', '0', '0'],

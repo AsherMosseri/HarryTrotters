@@ -154,7 +154,7 @@ export function buyCheck(item, ctx) {
   const aliases = ctx.aliases || [me];
   const mine = (ctx.purchases || []).filter((x) => aliases.includes(x.person));
   const [kind, id] = String(item || '').split(/:(.*)/s);
-  const afford = (price) => (price > balance ? { error: `That’s ${coinsText(price)} coins. You have ${coinsText(balance)}.` } : null);
+  const afford = (price) => (price > balance ? { error: `That’s ${coinsText(price, balance)} coins. You have ${coinsText(balance, price)}.` } : null);
 
   if (kind === 'pet') {
     const it = petItem(id);
@@ -409,7 +409,7 @@ export function joinCheck(t, { me, aliases = [me], balance, now = Date.now() }) 
   if (!t || t.status !== 'open') return { error: 'That tournament is over.' };
   if (now >= t.endsAt) return { error: 'That tournament just ended.' };
   if (aliases.some((n) => t.players?.[n])) return { error: 'You’re already in.' };
-  if (t.entry > balance) return { error: `The entry is ${coinsText(t.entry)} coins. You have ${coinsText(balance)}.` };
+  if (t.entry > balance) return { error: `The entry is ${coinsText(t.entry, balance)} coins. You have ${coinsText(balance, t.entry)}.` };
   return { pot: Number(potOf({ ...t, players: { ...t.players, [me]: {} } })), player: { joinedAt: now, best: null, at: null } };
 }
 

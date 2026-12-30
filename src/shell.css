@@ -119,8 +119,9 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
    and Scout at 980, the rest wherever they liked). A page's own max-width
    doesn't apply here; only a very wide window stops them, all at the same
    place. Text that runs long is kept narrow inside its page instead. Chat, the
-   Arcade and Robot's drawing fill the whole room. */
-.shell.v4 .content:not(.chat, .arc, .robot) { max-width: 1720px; }
+   Arcade, the Tasks board and Robot's drawing fill the whole room. */
+.shell.v4 .content:not(.chat, .arc, .robot, .board-wide) { max-width: 1720px; }
+.shell.v4 .announce-banner { max-width: 1664px; }
 .shell.v4 .content.today { padding-left: 28px; padding-right: 28px; }
 
 /* ---------- tasks ---------- */
@@ -3528,7 +3529,7 @@ button.guess-last-line .icon { flex: none; }
 /* ---------- Export for the notebook (NotebookExport.jsx) ---------- */
 .dialog.nb-dialog { width: min(720px, 100%); }
 .nb-intro { margin: 0; }
-.nb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.nb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; align-items: start; }
 .nb-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .nb-field.wide { grid-column: 1 / -1; }
 .nb-field .input { height: 44px; font-size: 16px; }

@@ -18,6 +18,7 @@ const WORDS = [
 // { lead, zeros } of a number from 1e21 up: 2.8 and 77. places: how many
 // decimals the 2.8 may have (one; more for an exact amount).
 export function zerosOf(v, places = 1) {
+  if (v >= GOOGOL) return { lead: '1', zeros: 100 };
   // toExponential rounds 9.96e40 up to "1.0e+41" itself.
   const [m, e] = v.toExponential(places).split('e');
   return { lead: String(Number(m)), zeros: Number(e) };
@@ -41,7 +42,20 @@ export function bigText(v, places = 1) {
   return `${tenths / 10} ${WORDS[i][1]}`;
 }
 
-export const coinsText = (n) => {
+// other: another amount in the same line ("That's 2 trillion coins. You have 2
+// trillion."): when they'd read the same but aren't, as many digits as it
+// takes to tell them apart.
+export const coinsText = (n, other) => {
   if (typeof n !== 'number' || !Number.isFinite(n)) return String(n);
-  return Math.abs(n) >= WORDS_FROM ? `${n < 0 ? '-' : ''}${bigText(Math.abs(n))}` : n.toLocaleString('en-US');
+  const v = Math.abs(n);
+  if (v < WORDS_FROM) return n.toLocaleString('en-US');
+  let text = bigText(v);
+  if (typeof other === 'number' && Number.isFinite(other) && other !== n && bigText(Math.abs(other)) === text) {
+    if (v < ZEROS_FROM) return n.toLocaleString('en-US');
+    for (let places = 2; places <= 15; places++) {
+      text = zerosText(v, places);
+      if (text !== zerosText(Math.abs(other), places)) break;
+    }
+  }
+  return `${n < 0 ? '-' : ''}${text}`;
 };

@@ -101,7 +101,7 @@ export function buy(pot, { me, word, cfg, balance, now = Date.now() }) {
   if (!left) return { error: ['You have all your tickets for today.', `That’s ${perDay} a day. The draw is at ${DRAW_TEXT}.`] };
   if (n > left) return { error: [`You can buy ${left} more today.`, `${per} You have ${have}.`] };
   const cost = n * price;
-  if (!(cost <= balance)) return { error: [`That’s ${coinsText(cost)} coins. You have ${coinsText(Math.max(0, Math.floor(Number(balance) || 0)))}.`, per] };
+  if (!(cost <= balance)) return { error: [`That’s ${coinsText(cost, balance)} coins. You have ${coinsText(Math.max(0, Math.floor(Number(balance) || 0)), cost)}.`, per] };
   const tickets = { ...(pot.tickets || {}), [me]: have + n };
   const paid = { ...(pot.paid || {}), [me]: paidBy(pot, me) + cost };
   return {

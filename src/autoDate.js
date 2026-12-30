@@ -7,8 +7,15 @@
 export const AUTO_MS = 900;
 
 // Did the device fill the box in by itself? had: what was in it before;
-// since: ms since the box was tapped or got the focus.
-export const filledIn = ({ ios, had, value, since }) => !!ios && !had && !!value && since <= AUTO_MS;
+// since: ms since the box was tapped or got the focus; auto: what it already
+// filled in this time (it does that once, so another day is somebody's);
+// today, min, max: the only days it ever fills in.
+export function filledIn({ ios, had, value, since, auto = '', today = '', min = '', max = '' }) {
+  if (!ios || had || !value || since > AUTO_MS) return false;
+  if (auto) return value === auto;
+  const day = /^\d{4}-\d\d-\d\d$/.test(value);
+  return !day || !today || [today, min, max].includes(value);
+}
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const clock = (t) => {

@@ -42,6 +42,7 @@ import { AdoptWaitNote, DeathOffRow, InMemory, PetDeathReview, PetNeglect } from
 import { Icon } from './shell/icons.jsx';
 import { PetItems, drawOwnPet } from './PetItems.jsx';
 import { FatBox, FatNote, FatView, slimFat, useFatLevel } from './city/fat.jsx';
+import { problem, said } from '../toast.js';
 
 // Pets in the market, and their family (3.0): your pets with what they wear,
 // their title and level, a style sheet for the gear levels unlock, the one
@@ -50,7 +51,6 @@ import { FatBox, FatNote, FatView, slimFat, useFatLevel } from './city/fat.jsx';
 // checked again on the server (functions/petfamily.js); this only asks.
 
 const first = (n = '') => n.split(' ')[0];
-const said = (r) => [r?.note?.title, r?.note?.body].filter(Boolean).join(' ');
 const speciesName = (id) => SPECIES.find((s) => s.id === id)?.name || id;
 const RING_NAME = Object.fromEntries(RINGS.map((r) => [r.id, r.name]));
 const SLOT_NAME = { ...Object.fromEntries(GEAR_SLOTS.map((s) => [s.id, s.name])), ring: 'Chat ring', baby: 'Baby', room: 'Pets' };
@@ -314,7 +314,7 @@ function OwnedPet({ entry, lead, levels, roster, actor, offered, onToast, onPlay
     setBusy(true);
     const r = await market.run('pet', { born: pet.adoptedAt, ...data });
     setBusy(false);
-    if (r?.note) onToast(said(r));
+    if (r?.note) onToast(r.ok ? said(r) : problem(r));
     return r;
   };
   const next = nextUnlock(st.level, pet.species);
@@ -633,7 +633,7 @@ function Offer({ gift, mine, onToast }) {
     const r = await market.run('pet', { action, id: gift.id });
     setBusy(false);
     if (r?.ok) done?.(r);
-    else onToast(said(r) || 'That didn’t go through.');
+    else onToast(problem(r));
   };
   return (
     <li className="pf-offer">

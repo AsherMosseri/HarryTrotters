@@ -49,6 +49,7 @@ import { addDay, weekStart } from '../../../functions/shared/streaks.js';
 import { isExamDay, isTeamDay } from '../../../functions/shared/school.js';
 import './lablog.css';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
+import { problem } from '../../toast.js';
 
 // A date filter that looks the same everywhere: Safari draws an empty date
 // field as a blank box with its own minimum width, so the native field sits
@@ -1029,7 +1030,7 @@ export default function LabLogPage({
         setBusyReact(logId);
         try {
           const r = await latest.current.api.react(logId, emoji, on, hasEntry);
-          if (r?.note) latest.current.onToast?.(r.note.title);
+          if (r?.note) latest.current.onToast?.(problem(r.note.title));
         } finally {
           setBusyReact('');
         }
@@ -1205,7 +1206,7 @@ export default function LabLogPage({
             nudged={nudged}
             onNudge={async (r) => {
               const res = await api.nudge(r);
-              if (res?.note) return onToast?.(res.note.title);
+              if (res?.note) return onToast?.(problem(res.note.title));
               const next = [...new Set([...nudged, r.id])];
               setNudged(next);
               saveNudged(today, next);

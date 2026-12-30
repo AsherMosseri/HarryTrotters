@@ -15,6 +15,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { lazyPage } from '../lazyPage.jsx';
 import { onWrappedGo } from './wrappedNav.js';
 import './wrappedBits.css';
+import { problem } from '../../toast.js';
 
 const WrappedStory = lazyPage(() => import('./WrappedStory.jsx'), { over: true });
 // Watched on this device (per person: a shared iPad, or demo mode's two people).
@@ -86,7 +87,7 @@ export function useWrapped({ store, actor, four, places = [], onToast }) {
       const d = mine?.sid === sid && mine.who === actor.name ? mine : await load();
       setStory({ data: d, name: actor.name, preview: false });
     } catch (e) {
-      onToast?.(e.message || 'Couldn’t load your Wrapped. Try again in a moment.');
+      onToast?.(problem(e, 'Couldn’t load your Wrapped. Try again in a moment.'));
     }
   }, [on, mine, sid, load, actor.name, onToast]);
   // A chat card's "Watch yours".

@@ -14,7 +14,7 @@ import { GROUP_ROWS, MORE_COMMANDS, runMore } from './moreCommands.js';
 import { isCoinAsk, runRequest } from './requestCommand.js';
 import { groupNotify, groupTargets } from './groups.js';
 import { coinRules, overMax } from '../functions/shared/coins.js';
-import { amountTip, looksLikeAmount, parseAmount } from '../functions/shared/amount.js';
+import { amountTip, joinAmount, looksLikeAmount, parseAmount } from '../functions/shared/amount.js';
 import { loanOff, runLoan } from './loanCommand.js';
 import { coinsText } from '../functions/shared/coinText.js';
 import { isOverdue } from '../functions/shared/school.js';
@@ -133,11 +133,15 @@ export function arcadeNote(parsed, conv, roster = []) {
   return arcadeOnly(parsed.cmd.name, conv, { coinAsk });
 }
 
+const COIN_WORDS = new Set(['economy', 'casino', 'arcade']);
 // "/8ball will it work" → { cmd, args: 'will it work' }; null if it isn't one.
 export function parseCommand(text) {
   const m = /^\/([a-z0-9]+)(?:\s+([\s\S]*))?$/i.exec(text.trim());
   const cmd = m && commandByName[m[1].toLowerCase()];
-  return cmd ? { cmd, args: (m[2] || '').trim() } : null;
+  if (!cmd) return null;
+  const args = (m[2] || '').trim();
+  // "/slots 3 trillion" bets 3 trillion, not 3. (Only where words are coins.)
+  return { cmd, args: COIN_WORDS.has(cmd.group) ? joinAmount(args) : args };
 }
 
 // Commands that start with what you've typed so far ("/r" → remind, roll, rate).
