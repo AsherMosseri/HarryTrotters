@@ -2946,6 +2946,14 @@ body:has(.bottom-nav):has(.composer) .toast { bottom: calc(150px + env(safe-area
 .coins-sent h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
 .coins-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .coins-board li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: var(--surface-2); font-weight: 600; }
+/* A long amount ("2.8 with 77 zeros") never runs into the name, or out of the gold card. */
+.coins-board .jcoins { flex: none; }
+@media (max-width: 360px) {
+  .coins-balance b { font-size: 26px; }
+  .coins-board li { gap: 6px; font-size: 14px; }
+  .coins-board .jcoins { gap: 0.2em; font-size: 13px; }
+  .coins-rank { width: 22px; }
+}
 .coins-board li.me { outline: 2px solid var(--accent); }
 .coins-rank { width: 26px; text-align: center; font-weight: 800; color: var(--muted); }
 .coins-num { width: 96px; }

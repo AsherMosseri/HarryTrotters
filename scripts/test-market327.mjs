@@ -126,7 +126,7 @@ eq(potOf(t3), BigInt(big) * 3n, 'potOf: entry × players, exactly');
 const j = joinCheck({ ...t3, status: 'open', endsAt: now + H, pot: Number(potOf(t3)) }, { me: 'D', balance: 1e41, now });
 eq(j.pot, Number(BigInt(big) * 4n), 'joinCheck pot is entry × 4');
 eq(joinCheck({ status: 'open', endsAt: now + H, entry: 10, pot: 20, players: players(['A', 'B']) }, { me: 'D', balance: 100, now }).pot, 30, 'small pots as before');
-eq(joinCheck({ status: 'open', endsAt: now + H, entry: big, pot: 0, players: {} }, { me: 'D', balance: 1e40, now }).error, 'The entry is 2.5e40 coins. You have 1e40.', 'can’t afford a huge entry');
+eq(joinCheck({ status: 'open', endsAt: now + H, entry: big, pot: 0, players: {} }, { me: 'D', balance: 1e40, now }).error, 'The entry is 2.5 with 40 zeros coins. You have 1 with 40 zeros.', 'can’t afford a huge entry');
 // One winner gets the whole pot, to the coin.
 const exactSum = (list) => list.reduce((t, x) => t + BigInt(x), 0n);
 let po = payoutOf(t3);

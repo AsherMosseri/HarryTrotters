@@ -21,9 +21,9 @@ import { Coin } from './Coin.jsx';
 export { Coin };
 // The number follows Appearance → Coin numbers (coinFormat.js); `exact`
 // always writes it in full with commas (what was just sent or paid). A number
-// longer than max characters (16 by default: a huge balance with commas runs
-// off a row) is written short, with the exact one on hover.
-export const Coins = ({ n, size, exact = false, max = 16 }) => (
+// longer than max characters (17 by default: "2.8 with 77 zeros" fits a row)
+// is written short, with the exact one on hover.
+export const Coins = ({ n, size, exact = false, max = 17 }) => (
   <span className="jcoins">
     <Coin size={size} />
     {exact ? coinStyled(n) : <CoinNum n={n} max={max} />}
@@ -155,8 +155,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
           {!page && <div className="coins-balance" ref={cardRef}>
             <span className="muted small">Your balance</span>
             <b>
-              {/* Up to 13 characters (9,999,999,999,999): a bigger balance is written short. */}
-              <Coins n={wallet.balance} size={30} max={13} />
+              <Coins n={wallet.balance} size={30} />
             </b>
             <span className="muted small">
               {f.n(pay.task)} for each task you finish (up to {cfg.tasksPerDay} a day) · {f.n(pay.hour)} an hour at the lab, paid per 15 minutes
@@ -261,7 +260,7 @@ export function CoinsDialog({ actor, wallet, roster, ranked = roster, data, cfg,
                           {x.note ? ` · ${x.note}` : ''}
                         </span>
                       </span>
-                      <CoinNum as="b" signed max={16} n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
+                      <CoinNum as="b" signed max={18} n={x.amount} className={x.amount < 0 ? 'coins-minus' : x.amount > 0 ? 'coins-plus' : 'muted'} />
                       {onAdjust && (
                         <span className="cv-rev-slot">
                           <ReverseButton rev={rev} x={x} />

@@ -4,8 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { coinScale, coinStats } from '../coinStats.js';
 import { useControls } from '../controls.js';
-import { formatCoins } from '../coinFormat.js';
-import { sciText } from '../../functions/shared/coinText.js';
+import { formatCoins, tinyCoins } from '../coinFormat.js';
 import { WhenSure } from './Waiting.jsx';
 import { CoinNum, useCoinFormat } from './CoinNum.jsx';
 import { Avatar } from './common.jsx';
@@ -17,12 +16,10 @@ const first = (n) => String(n || '').split(' ')[0];
 const dayText = (day, opts = { weekday: 'short', month: 'short', day: 'numeric' }) =>
   new Date(`${day}T12:00:00`).toLocaleDateString(undefined, opts);
 const atText = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-// Axis labels: this device's style while short enough, else Short (1.2Qa, 1e40).
-// From 1e21 up, powers of ten in scientific (1e25, 1e50), not "10Sp".
+// Axis labels: this device's style while short enough, else tiny (1.2Qa, "25 zeros").
 function axisText(v, style) {
-  if (v >= 1e21) return sciText(v);
   const s = formatCoins(v, style);
-  return s.length <= 6 ? s : formatCoins(v, 'short');
+  return s.length <= 6 ? s : tinyCoins(v);
 }
 
 // ---------- the tab ----------

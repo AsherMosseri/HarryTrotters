@@ -1,8 +1,8 @@
 // The Jackson coin number formatter (src/coinFormat.js): commas, no commas,
 // and short (1k, 1.1k, 82.2k, 2.3m, 1.5b), signs, rounding, and the exact
-// hover text. 3.1.5: up to a googol (Qa … Dc, scientific, "1 googol").
+// hover text. Up to a googol: words, then how many zeros (never 1e98).
 // Run: node scripts/test-coin-format.mjs
-import { DEFAULT_STYLE, coinLabel, coinStyled, coinTitle, exactCoins, exactNote, formatCoins, getCoinStyle, setCoinStyle, signedCoins } from '../src/coinFormat.js';
+import { DEFAULT_STYLE, coinLabel, coinStyled, coinTitle, exactCoins, exactNote, formatCoins, getCoinStyle, setCoinStyle, signedCoins, tinyCoins } from '../src/coinFormat.js';
 import { coinsText } from '../functions/shared/coinText.js';
 
 let failures = 0;
@@ -127,92 +127,86 @@ for (const [raw, c, s] of LABELS) {
 }
 eq(coinLabel(undefined), '', 'label of nothing');
 
-// 3.1.5: up to a googol. Short names every -illion to Dc, then scientific,
-// then "1 googol"; commas and plain write every digit below 1e21.
+// Up to a googol (3.1.5). From a trillion, words people know (trillion,
+// quadrillion, quintillion); from 1e21, how many zeros it has: never "1e98"
+// (nobody can read that in a leaderboard). Short: 2.8t, 2.8Qa, 2.8Qi, then the zeros.
 const BIG = [
-  // [n, commas, plain, short]
-  [1e12, '1,000,000,000,000', '1000000000000', '1t'],
-  [999950e9, '999,950,000,000,000', '999950000000000', '1Qa'],
-  [1e15, '1,000,000,000,000,000', '1000000000000000', '1Qa'],
-  [1.1e16, '11,000,000,000,000,000', '11000000000000000', '11Qa'],
-  [999949e12, '999,949,000,000,000,000', '999949000000000000', '999.9Qa'],
-  [999950e12, '999,950,000,000,000,000', '999950000000000000', '1Qi'],
-  [3e18, '3,000,000,000,000,000,000', '3000000000000000000', '3Qi'],
-  [1e21, '1e21', '1e21', '1Sx'],
-  [2.5e24, '2.5e24', '2.5e24', '2.5Sp'],
-  [1e27, '1e27', '1e27', '1Oc'],
-  [4.2e30, '4.2e30', '4.2e30', '4.2No'],
-  [1.5e33, '1.5e33', '1.5e33', '1.5Dc'],
-  [999.94e33, '1e36', '1e36', '999.9Dc'],
-  [999.95e33, '1e36', '1e36', '1Ud'],
-  [1.23e36, '1.2e36', '1.2e36', '1.2Ud'],
-  [2.5e40, '2.5e40', '2.5e40', '25Dd'],
-  [9.96e40, '1e41', '1e41', '99.6Dd'],
-  [3e45, '3e45', '3e45', '3Qad'],
-  // 3.2.10: every -illion on up to a googol.
-  [1e42, '1e42', '1e42', '1Td'],
-  [1e48, '1e48', '1e48', '1Qid'],
-  [1e51, '1e51', '1e51', '1Sxd'],
-  [1e54, '1e54', '1e54', '1Spd'],
-  [1e57, '1e57', '1e57', '1Ocd'],
-  [1e60, '1e60', '1e60', '1Nod'],
-  [1e63, '1e63', '1e63', '1Vg'],
-  [1e66, '1e66', '1e66', '1Uvg'],
-  [1e69, '1e69', '1e69', '1Dvg'],
-  [1e72, '1e72', '1e72', '1Tvg'],
-  [1e75, '1e75', '1e75', '1Qavg'],
-  [1e78, '1e78', '1e78', '1Qivg'],
-  [1e81, '1e81', '1e81', '1Sxvg'],
-  [1e84, '1e84', '1e84', '1Spvg'],
-  [1e87, '1e87', '1e87', '1Ocvg'],
-  [1e90, '1e90', '1e90', '1Novg'],
-  [1e93, '1e93', '1e93', '1Tg'],
-  [1e96, '1e96', '1e96', '1Utg'],
-  [1.5e99, '1.5e99', '1.5e99', '1.5Dtg'],
-  [5e99, '5e99', '5e99', '5Dtg'],
-  [999.95e96, '1e99', '1e99', '1Dtg'],
+  // [n, commas and plain, short, tiny (a small tile)]
+  [2.8e12, '2.8 trillion', '2.8t', '2.8t'],
+  [1e12, '1 trillion', '1t', '1t'],
+  [999950e9, '1 quadrillion', '1Qa', '1Qa'],
+  [1.1e16, '11 quadrillion', '11Qa', '11Qa'],
+  [999949e12, '999.9 quadrillion', '999.9Qa', '999.9Qa'],
+  [999950e12, '1 quintillion', '1Qi', '1Qi'],
+  [3e18, '3 quintillion', '3Qi', '3Qi'],
+  [999.96e18, '1 with 21 zeros', '1 with 21 zeros', '21 zeros'],
+  [1e21, '1 with 21 zeros', '1 with 21 zeros', '21 zeros'],
+  [2.5e24, '2.5 with 24 zeros', '2.5 with 24 zeros', '24 zeros'],
+  [9.96e40, '1 with 41 zeros', '1 with 41 zeros', '41 zeros'],
+  [2.8e77, '2.8 with 77 zeros', '2.8 with 77 zeros', '77 zeros'],
+  [1e98, '1 with 98 zeros', '1 with 98 zeros', '98 zeros'],
+  [9.99e99, '1 googol', '1 googol', '1 googol'],
   [1e100, '1 googol', '1 googol', '1 googol'],
   [2e100, '1 googol', '1 googol', '1 googol'],
-  [-1.1e16, '−11,000,000,000,000,000', '−11000000000000000', '−11Qa'],
-  [-3e45, '−3e45', '−3e45', '−3Qad'],
+  [-1.1e16, '−11 quadrillion', '−11Qa', '−11Qa'],
+  [-3e45, '−3 with 45 zeros', '−3 with 45 zeros', '−45 zeros'],
 ];
-for (const [n, c, p, sh] of BIG) {
+for (const [n, c, sh, tiny] of BIG) {
   eq(formatCoins(n, 'commas'), c, `commas ${n}`);
-  eq(formatCoins(n, 'plain'), p, `plain ${n}`);
+  eq(formatCoins(n, 'plain'), c, `plain ${n}`);
   eq(formatCoins(n, 'short'), sh, `short ${n}`);
+  eq(tinyCoins(n), tiny, `tiny ${n}`);
+  eq(coinsText(n), c.replace('−', '-'), `the server writes it the same: ${n}`);
 }
-// Short is never "1000" of any unit, all the way up.
-for (let e = 3; e <= 96; e += 3)
-  for (const m of [999.94, 999.95, 999.99, 1000]) {
-    const sh = formatCoins(m * 10 ** e, 'short');
-    if (/^1000/.test(sh)) eq(sh, 'rolls over', `short ${m}e${e}`);
-    if (sh.length > 9) eq(sh, 'at most 9 characters', `short ${m}e${e}`);
+// Every digit is still there right under a trillion.
+eq(formatCoins(999999999999), '999,999,999,999', 'just under a trillion: every digit');
+eq(coinsText(999999999999), '999,999,999,999', 'the server too');
+// Never "1000" of anything, never scientific, and always short enough for a
+// narrow row; a tile's version fits 10 characters.
+const rank = (t) => {
+  const [, lead, word, zeros] = t.match(/^([\d.,]+)(?: (googol|trillion|quadrillion|quintillion|with (\d+) zeros))?$/) || [];
+  const e = word === 'googol' ? 100 : zeros ? Number(zeros) : { trillion: 12, quadrillion: 15, quintillion: 18 }[word] || 0;
+  return Number(lead?.replace(/,/g, '')) * 10 ** e;
+};
+let before = 0;
+for (let e = 9; e <= 100; e++)
+  for (const m of [1, 1.04, 1.26, 2.8, 9.94, 9.96, 9.99]) {
+    const t = formatCoins(m * 10 ** e);
+    if (/e\+?\d|^1000/.test(t) || (e >= 12 && t.length > 17)) eq(t, 'readable', `${m}e${e}`);
+    if (tinyCoins(m * 10 ** e).length > 13 || (e >= 12 && tinyCoins(m * 10 ** e).length > 9)) eq(tinyCoins(m * 10 ** e), 'tiny', `${m}e${e}`);
+    // What it says never goes down as the number goes up: the order still reads right.
+    if (!(rank(t) >= before)) eq(t, `at least ${before}`, `order at ${m}e${e}`);
+    before = rank(t);
   }
-for (let e = 36; e <= 100; e++) if (formatCoins(1.234 * 10 ** e, 'short').length > 9) eq(formatCoins(1.234 * 10 ** e, 'short'), 'short', `1.234e${e}`);
+// The exact amount (a tap or a hover, and the line under a confirm).
+eq(exactCoins(2812345678901), '2,812,345,678,901', 'exact: every digit');
+eq(exactCoins(2.84512e77), '2.84512 with 77 zeros', 'exact past 1e21: more of the number');
+eq(coinTitle(2812345678901, 'commas'), '2,812,345,678,901', 'words hide digits: the title has them');
+eq(coinTitle(2.84512e77, 'commas'), 'About 2.84512 with 77 zeros', 'and past 1e21');
+eq(coinTitle(1e98, 'commas'), undefined, 'nothing hidden: no title');
+eq(coinTitle(1e98, 'commas', tinyCoins(1e98)), 'About 1 with 98 zeros', 'a tile shows only the zeros: its title has the rest');
 eq(coinTitle(1.1e16, 'short'), 'About 11,000,000,000,000,000', 'title past 2^53 says About');
 eq(coinTitle(1e15, 'short'), '1,000,000,000,000,000', 'title below 2^53 is exact');
 eq(coinTitle(1e100, 'short'), undefined, 'no title when short is all there is');
-eq(signedCoins(2.5e40, 'short'), '+25Dd', 'signed 2.5e40');
-eq(signedCoins(-1.1e16, 'commas'), '−11,000,000,000,000,000', 'signed −1.1e16');
+eq(signedCoins(2.5e40, 'short'), '+2.5 with 40 zeros', 'signed 2.5e40');
+eq(signedCoins(-1.1e16, 'commas'), '−11 quadrillion', 'signed −1.1e16');
 eq(coinLabel('Slots: won 11000000000000000', 'short'), 'Slots: won 11Qa', 'label 1.1e16');
-eq(coinLabel('Coin flip: won 2.5e+40 (capped at a googol)', 'short'), 'Coin flip: won 25Dd (capped at a googol)', 'label 2.5e+40, capped');
-eq(coinLabel('Gave 1e+21 each to @Programming (4 people)', 'commas'), 'Gave 1e21 each to @Programming (4 people)', 'label 1e+21 each');
-eq(coinLabel('Bet held: Mines 3e+45 (playing)', 'short'), 'Bet held: Mines 3Qad (playing)', 'label held 3e+45');
-eq(coinsText(1.1e16), '11,000,000,000,000,000', 'server text 1.1e16');
-eq(coinsText(2.5e40), '2.5e40', 'server text 2.5e40');
-eq(coinsText(1e100), '1 googol', 'server text a googol');
-eq(coinsText(-3e45), '-3e45', 'server text −3e45');
+eq(coinLabel('Coin flip: won 2.5e+40 (capped at a googol)'), 'Coin flip: won 2.5 with 40 zeros (capped at a googol)', 'label 2.5e+40, capped');
+eq(coinLabel('Gave 1e+21 each to @Programming (4 people)', 'commas'), 'Gave 1 with 21 zeros each to @Programming (4 people)', 'label 1e+21 each');
+eq(coinLabel('Bet held: Mines 3e+45 (playing)', 'short'), 'Bet held: Mines 3 with 45 zeros (playing)', 'label held 3e+45');
+eq(coinLabel('Balance set to 2.5e40'), 'Balance set to 2.5 with 40 zeros', 'a label from before');
 eq(coinsText(1234), '1,234', 'server text 1,234');
 // The default since the coin reset: with commas (Node has no localStorage).
 eq(DEFAULT_STYLE, 'commas', 'the default style is commas');
 eq(getCoinStyle(), 'commas', 'no setting saved: commas');
-eq(exactNote(1.1e16), '', 'no exact note with commas (every digit is shown)');
+eq(exactNote(1.1e11), '', 'no exact note with commas (every digit is shown)');
+eq(exactNote(2812345678901), 'Exactly 2,812,345,678,901 coins.', 'but words get one');
 // The line under a confirm with Short picked.
 setCoinStyle('short');
 eq(exactNote(1.1e16), 'About 11,000,000,000,000,000 coins.', 'exact note past 2^53 says About');
 eq(exactNote(1e15), 'Exactly 1,000,000,000,000,000 coins.', 'exact note below 2^53');
-eq(exactNote(3e21), 'About 3e21 coins.', 'exact note under 3Sx: About 3e21');
-eq(exactNote(2.5e40), 'About 2.5e40 coins.', 'exact note under 25Dd: About 2.5e40');
+eq(exactNote(3e21), '', 'nothing more to say under 3 with 21 zeros');
+eq(exactNote(2.512e40), 'About 2.512 with 40 zeros coins.', 'more of the number under 2.5 with 40 zeros');
 
 // coinStyled follows the person's Coin numbers setting (cards, tournaments,
 // the coin season card, pet food prices all use it).
@@ -222,9 +216,9 @@ setCoinStyle('plain');
 eq(coinStyled(1234567), '1234567', 'coinStyled with no commas');
 setCoinStyle('short');
 eq(coinStyled(1234567), '1.2m', 'coinStyled short');
-eq(coinStyled(3e45), '3Qad', 'coinStyled short: a huge pot stays short on a phone');
+eq(coinStyled(3e45), '3 with 45 zeros', 'coinStyled short: a huge pot');
 setCoinStyle('commas');
-eq(coinStyled(3e45), '3e45', 'coinStyled commas: past 1e21 it is scientific, never 46 digits');
+eq(coinStyled(3e45), '3 with 45 zeros', 'coinStyled commas: never 46 digits, never 3e45');
 
 // No coin amount on screen skips the formatter: these places once printed raw
 // numbers or toLocaleString (screens audit #11).

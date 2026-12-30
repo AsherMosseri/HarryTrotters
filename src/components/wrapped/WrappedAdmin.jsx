@@ -9,6 +9,7 @@ import { confirmDialog } from '../Dialogs.jsx';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { useEscape } from '../../util.js';
+import { coinsText } from '../../../functions/shared/coinText.js';
 import { dayText, hoursNum, openProblem, rangeText } from '../../../functions/shared/wrapped.js';
 import './wrappedBits.css';
 
@@ -34,7 +35,7 @@ function numbersOf(p) {
     ['Best match', p.comp.best ? `${p.comp.best.total} points` : '—'],
     ['Events', p.comp.events.length],
     ['Arcade wins', p.fun.arcadeWins],
-    ['Coins earned', p.fun.coins.toLocaleString('en-US')],
+    ['Coins earned', coinsText(p.fun.coins)],
     ['Messages', p.fun.messages],
     ['Top emoji', p.fun.topEmoji ? `${p.fun.topEmoji.e} × ${p.fun.topEmoji.n}` : '—'],
     ...(p.late ? [['Joined', `Late (${dayText(p.firstDay)})`]] : []),
