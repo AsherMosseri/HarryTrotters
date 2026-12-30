@@ -94,6 +94,22 @@ html:root:root .arc .arc-play .cz-actions > .btn.primary { background: var(--arc
 .arcm-coin-slot { width: 28px; height: 5px; border-radius: 3px; background: #000; box-shadow: 0 0 0 2px #ffcb45, 0 0 8px rgb(255 203 69 / 55%); }
 .calm-chat .arcm-coin-slot { box-shadow: 0 0 0 2px #ffcb45; }
 
+/* iPad and computer: the cabinet stands as tall as the screen allows, with
+   room under it for what you won and Play again, and the whole machine (reels,
+   lamps, lever and their motion) grows by the same factor. The steps are what
+   fits at that height on an iPad Home Screen app, the tightest case. */
+@media (min-width: 761px) and (min-height: 680px) {
+  .arc .arc-play .arcm-cabinet { --sl: 1.3; justify-content: center; min-height: min(740px, calc(100dvh - var(--sat, 0px) - env(safe-area-inset-bottom) - 310px)); }
+  .arc .arc-play .arcm-cabinet > :is(.cz-machine, .arcm-cabinet-base) { zoom: var(--sl); }
+}
+@media (min-width: 761px) and (min-height: 745px) { .arc .arc-play .arcm-cabinet { --sl: 1.6; } }
+@media (min-width: 761px) and (min-height: 810px) { .arc .arc-play .arcm-cabinet { --sl: 1.85; } }
+@media (min-width: 761px) and (min-height: 890px) { .arc .arc-play .arcm-cabinet { --sl: 1.95; } }
+@media (min-width: 800px) and (min-height: 1000px) {
+  .arc .arc-game-card.arc-stage-slots { width: min(800px, 100%); }
+  .arc .arc-play .arcm-cabinet { --sl: 2.3; }
+}
+
 /* ---------- dice: a felt tray ---------- */
 .arc .arc-play .cz-table.arcm-tray {
   padding: 28px 14px; gap: 12px; border-radius: 26px;
