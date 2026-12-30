@@ -247,3 +247,13 @@ export function batteryGauge(list = []) {
   const robot = live.filter((b) => b.status === 'robot').length;
   return { charged, robot, total: live.length, level: charged / live.length };
 }
+
+// A long message on a small card, shortened between words (a word cut in two
+// reads as a mistake). One long word, like a link, can only be cut.
+export function wholeWords(text = '', most = 90) {
+  const s = String(text || '').trim();
+  if (s.length <= most) return s;
+  const cut = s.slice(0, most);
+  const at = /\s/.test(s[most - 1]) ? most - 1 : cut.search(/\s\S*$/);
+  return `${(at > most / 3 ? cut.slice(0, at) : cut.slice(0, most - 1)).replace(/[\s,;:.–—-]+$/, '')}…`;
+}

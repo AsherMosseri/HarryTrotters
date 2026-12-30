@@ -7180,7 +7180,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .nn-link { min-height: 40px; padding: 0; font-size: 14.5px; }
 .nn-compact .nn-title { font-size: 18px; }
 .nn-compact .nn-tall { min-height: 46px; }
-.nn-compact .nn-same-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* An overdue or due-today task, with its circle (TaskList.jsx TaskRow). */
 .t4-task { gap: 2px; padding: 10px 12px 6px; }
@@ -7194,7 +7193,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .t4-mention-main .avatar { flex: none; }
 .t4-mention-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .t4-mention-text b { font-size: 16px; }
-.t4-mention-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.t4-mention-text small { font-size: 13.5px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; } /* shortened between words, TodayV4.jsx */
 .t4-reply { flex: none; min-height: 44px; padding: 0 14px; border-radius: 12px; }
 
 /* For you to approve. */
@@ -7233,7 +7232,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* The side column's boxes under the team robot (TodayV4.jsx sideTiles), and
    the box Done this week or Before the event opens under them. */
 .t4-side-tiles .t4-tile { min-height: 116px; }
-.t4-side-tiles .tt-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
 .tt-faces { display: flex; align-items: center; }
 .tt-faces > * + * { margin-left: -8px; }
 .tt-faces .avatar { box-shadow: 0 0 0 2px var(--surface); }
@@ -7469,13 +7467,15 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
   border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer;
 }
 .t4-tile:active { transform: scale(0.98); }
-/* Only Today's tiles: the Appearance tiles' names share the class name, and
+/* Names and facts wrap between words, never cut off ("Before the e…",
+   "Bored and misses th…"): the tiles beside them grow to match.
+   Only Today's tiles: the Appearance tiles' names share the class name, and
    this made them small caps cut off ("COTTON C..."). */
-.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t4-tile .tt-label { max-width: 100%; font-size: 12.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); line-height: 1.3; overflow-wrap: break-word; }
 .tt-art { flex: 1; display: flex; align-items: center; width: 100%; min-height: 40px; color: var(--accent); }
 .tt-num { font-family: var(--mono); font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tt-num small { font-family: inherit; font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.tt-sub { max-width: 100%; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-sub { max-width: 100%; font-size: 13px; color: var(--muted); line-height: 1.3; overflow-wrap: break-word; }
 /* Goals ring */
 .tt-ring { transform: rotate(-90deg); }
 .tt-ring circle { fill: none; stroke-width: 6; }
