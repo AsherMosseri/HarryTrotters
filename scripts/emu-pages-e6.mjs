@@ -85,6 +85,7 @@ await step('coins', async () => {
   await p.locator('.controls-page [data-page=coins]').click();
   await p.waitForTimeout(420); // a tap in a page's first 350 ms doesn't count
   await p.locator('.controls-page [data-page=cointools]').click();
+  await p.waitForTimeout(420);
   await p.locator('.cmd-fold-btn:has-text("Prices to stop ads")').click();
   const week = p.locator('input[aria-label="No ads for a week"]');
   eq(await week.inputValue(), '100', 'the price they set before');
