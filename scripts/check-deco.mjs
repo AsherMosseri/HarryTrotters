@@ -651,7 +651,9 @@ async function seamCheck(vp, scheme) {
   await s.ctx.close();
 }
 
-// Medium rests: no frame asked for, nothing moving.
+// Medium rests: no frame asked for, nothing moving. (A chat's message box
+// redraws every few seconds with any look, or none: 2 to 4% here. Snow that
+// never stops was 13 to 31%.)
 async function restCheck(vp) {
   const s = await open({ vp, scheme: 'dark', level: 'medium', fixed: false });
   for (const view of ['board', 'chat']) {
@@ -667,7 +669,7 @@ async function restCheck(vp) {
     const frames = await s.page.evaluate(() => window.__cost.size);
     const left = await s.page.evaluate(() => [document.querySelectorAll('.wd-back canvas').length, document.querySelectorAll('.wd-back img').length]);
     check(!left[0] && left[1] > 1, `${view} ${vp} medium: the scenery is images, its canvases are gone (${left[1]} and ${left[0]})`);
-    check(frames <= 4 && !start && busy < 0.03, `${view} ${vp} medium: at rest (${frames} frames in 4 s, ${start} things moving, ${(busy * 100).toFixed(1)}% busy)`);
+    check(frames <= 4 && !start && busy < 0.08, `${view} ${vp} medium: at rest (${frames} frames in 4 s, ${start} things moving, ${(busy * 100).toFixed(1)}% busy)`);
   }
   await s.ctx.close();
 }
