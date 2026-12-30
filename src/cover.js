@@ -64,7 +64,10 @@ export function holdCover(now = Date.now(), longest = LONGEST_WAIT) {
   games.set(id, now + longest);
   return () => games.delete(id);
 }
-export const cantWait = (now = Date.now()) => [...games.values()].some((until) => now < until);
+// A video someone made full screen is on top of everything the app can draw: a
+// cover would be hidden under it, holding the taps.
+const fullScreen = () => typeof document !== 'undefined' && !!(document.fullscreenElement || document.webkitFullscreenElement);
+export const cantWait = (now = Date.now()) => fullScreen() || [...games.values()].some((until) => now < until);
 export function useCantWait(on, longest) {
   const yes = !!on;
   useEffect(() => (yes ? holdCover(Date.now(), longest) : undefined), [yes, longest]);

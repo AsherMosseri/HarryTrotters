@@ -94,10 +94,10 @@ const browser = () => {
 {
   const h = browser();
   let closed = 0;
-  const step = backStep(h);
+  const step = backStep(h, 7);
   h.on(() => step.popped());
   step.open(() => closed++);
-  eq([h.at, h.state.film], [1, true], 'open: one step added');
+  eq([h.at, h.state.film], [1, 7], 'open: one step added');
   h.back();
   h.land();
   eq([closed, h.at], [1, 0], 'back: closes, and the app is where it was');
@@ -112,7 +112,7 @@ const browser = () => {
   step.close();
   step.open(() => closed++); // React runs effects twice in dev
   h.land();
-  eq([closed, h.at, h.state.film], [1, 1, true], 'opened again before the step back landed: still open');
+  eq([closed, h.at, h.state.film], [1, 1, 7], 'opened again before the step back landed: still open');
   h.back();
   h.land();
   eq([closed, h.at], [2, 0], '…and back closes it');
@@ -121,13 +121,26 @@ const browser = () => {
   const h = browser();
   h.pushState({ petCity: true });
   let closed = 0;
-  const step = backStep(h);
+  const step = backStep(h, 7);
   h.on(() => step.popped());
   step.open(() => closed++);
-  eq(h.state, { petCity: true, film: true }, 'on a page with a step of its own: both are there');
+  eq(h.state, { petCity: true, film: 7 }, 'on a page with a step of its own: both are there');
   h.back();
   h.land();
   eq([closed, h.state], [1, { petCity: true }], '…and back only closes the film');
+}
+{
+  // Reloaded while it was up: the old step is on the app's own entry.
+  const h = browser();
+  backStep(h, 1).open(() => {});
+  const step = backStep(h, 2);
+  h.on(() => step.popped());
+  const at = h.at;
+  step.open(() => {});
+  eq(h.at, at + 1, 'a step left from before a reload isn’t taken for its own: it adds one');
+  step.close();
+  h.land();
+  eq(h.at, at, '…and goes back only over that one');
 }
 
 // ---- what's under it ----

@@ -120,6 +120,7 @@ import { CityNavContext, cityTrips, tripTo } from '../cityNav.js';
 import LabLogPage from './lablog/LabLogPage.jsx';
 import { useWrapped } from './wrapped/WrappedHub.jsx';
 import { useFilm } from '../film/useFilm.jsx';
+import { useNewYear } from '../newyear/useNewYear.jsx';
 import WrappedAdmin, { WrappedAdminPage } from './wrapped/WrappedAdmin.jsx';
 import { wrappedSeason } from '../../functions/shared/wrapped.js';
 import { commentData, entryMsgId, isComment, labRoute, logIsBy } from '../../functions/shared/labPage.js';
@@ -217,7 +218,6 @@ import { LEVELS, LOOKS, activeLook, lookChoice, lookTheme, pickerDone, pickerDue
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
-import { useNewYearMidnight } from './winter/NewYear.jsx';
 import { isOverdue, setTeamDays } from '../../functions/shared/school.js';
 
 // Versions were renumbered once (2.0 became 1.9, 2.1 became 2.0, and so
@@ -941,6 +941,23 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       /* storage unavailable: the account remembers it */
     }
   };
+  // New Year's (src/newyear): the last one closed on this device.
+  const newYearSeenNow = () => {
+    try {
+      return Number(localStorage.getItem(myKey('new-year-seen')) || 0);
+    } catch {
+      return 0;
+    }
+  };
+  const [newYearSeen, setNewYearSeen] = useState(newYearSeenNow);
+  const sawNewYear = (year) => {
+    setNewYearSeen(year);
+    try {
+      localStorage.setItem(myKey('new-year-seen'), String(year));
+    } catch {
+      /* storage unavailable: seen until the app is closed */
+    }
+  };
   // Page tips seen (4.0, src/tour/chapters.js): { start, [page]: when }.
   const [tipsSeen, setTipsSeen] = useLocalStorage(useMemo(() => myKey('page-tips'), [myKey]), {});
   // All of that follows the account, not the device (seen.js): allSeen is what
@@ -1046,7 +1063,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // 4.0 in the version log (versionGate.js): what's new, the log and the
   // Update now prompt skip it until it's on for you.
   const four = controls.v4 === true;
-  useTopDim(four);
   // Off again when this person's workspace goes (signing out on a shared device).
   useEffect(() => {
     setHas4(four);
@@ -1487,7 +1503,6 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // In the season the team navy gets Winter by default; a holiday look is
   // only ever someone's own pick. Out of season it's all off by itself.
   const winter = useWinterState({ four, themesOn: controls.isOn('themes'), palette, choice: seasonChoice });
-  useNewYearMidnight(four && winter.season);
   const sysDark = useMedia('(prefers-color-scheme: dark)');
   const darkNow = theme === 'dark' || (theme === 'system' && sysDark);
   // What screens read (useWinter): the season's answer plus light or dark now (for snow's color).
@@ -4319,6 +4334,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     gate,
     onSeen: sawFilm,
   });
+  // Offline the account's own copy never comes, but someone who has used the
+  // app here before has no welcome waiting.
+  const newYear = useNewYear({
+    known: who !== 'wait' || usedHere({ version: seenVersion, flow: firstRec }),
+    preview: !!actor.preview,
+    flow,
+    tour: !!tour,
+    gate,
+    seen: newYearSeen,
+    seenNow: newYearSeenNow,
+    onSeen: sawNewYear,
+  });
+  useTopDim(four || !!newYear);
   // Pick your look: how everything was when it opened ("Keep my current look"
   // puts it back, and it's what "Current" means). Kept on this device until
   // it's answered, so closing the app in the middle loses nothing (myLook.js).
@@ -6530,7 +6558,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             />
           )}
           {wrapped.node}
-          {film.node}
+          {/* Never both: only one page can hold the taps (cover.js). */}
+          {film.node || newYear}
           {phone && (
             <>
               {!chatConvFull && <BottomNav

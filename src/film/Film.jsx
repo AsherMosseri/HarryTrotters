@@ -3,18 +3,20 @@
 // stays as it was and hears no keys, the phone's back closes it, the screen
 // doesn't sleep, and where you were typing gets its place back.
 // Loaded only when it's about to play (useFilm.jsx).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { coverApp, guardInput, useUpdateWaiting } from '../cover.js';
+import { coverApp, useUpdateWaiting } from '../cover.js';
+import { isPad, useCoverPage } from '../coverPage.js';
 import { animOn } from '../motion.js';
 import { soundSession } from '../petgames/soundSession.js';
 import { useWakeLock } from '../wakeLock.js';
-import { backStep } from './backStep.js';
 import { askFont, createFilm } from './engine.js';
 // The team's mark (a stand-in for now): swap this one file. 1280 x 685.
 import markUrl from './mark.webp';
 import { LINES } from './times.js';
-import './film.css';
+// In the same file as the code: a style sheet that didn't come would leave the
+// film off the screen, still holding every tap.
+import css from './film.css?inline';
 
 // For looking at one moment, in dev and in the checks' own build only:
 // ?film&t=21.4 (stopped there), ?film&from=17, ?film&calm=1, ?film&no3d=1.
@@ -34,12 +36,6 @@ export async function ready() {
   await img.decode();
 }
 
-// First in line, so the app's own pages (Pet City's way back) don't hear ours.
-const step = backStep(window.history);
-window.addEventListener('popstate', (e) => step.popped() && e.stopImmediatePropagation(), true);
-
-const isPad = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const SCROLLS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 // An update that came in the middle (UpdateGate.jsx) waits for it to end, not
 // for someone who left the last picture up.
 const LEFT_UP = 10000;
@@ -52,28 +48,6 @@ const Speaker = ({ off }) => (
     {off ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />}
   </svg>
 );
-
-// What was being typed in, with its cursor.
-function whereTyping() {
-  const el = document.activeElement;
-  if (!el || el === document.body) return null;
-  let sel = null;
-  try {
-    if (el.selectionStart != null) sel = [el.selectionStart, el.selectionEnd, el.selectionDirection];
-  } catch {
-    /* not a text field */
-  }
-  return { el, sel };
-}
-function backTo(spot) {
-  if (!spot?.el.isConnected) return;
-  spot.el.focus({ preventScroll: true });
-  try {
-    if (spot.sel) spot.el.setSelectionRange(...spot.sel);
-  } catch {
-    /* not a text field */
-  }
-}
 
 export default function Film({ ctx = null, onStart, onClose, onFail }) {
   const root = useRef(null);
@@ -127,12 +101,6 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
     };
   }, [ctx]);
 
-  // The phone's back.
-  useEffect(() => {
-    step.open(() => now.current.onClose());
-    return () => step.close();
-  }, []);
-
   // Its buttons (guardInput: the page under it hears no taps, and React would
   // only hear them there).
   const acts = {
@@ -153,40 +121,11 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
   };
   now.current.acts = acts;
 
-  // Keys, taps and the cursor stay here while it's up.
-  useLayoutEffect(() => {
-    const el = root.current;
-    let spot = whereTyping();
-    el.focus({ preventScroll: true });
-    const focus = (e) => {
-      if (el.contains(e.target)) return;
-      // Something under it took the cursor (a pop-up that just came in): it has it back after.
-      spot = whereTyping() || spot;
-      el.focus({ preventScroll: true });
-    };
-    const onKey = (e) => {
-      if (e.type !== 'keydown' || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        now.current.onClose();
-      } else if (e.key === 'm' || e.key === 'M') now.current.acts.sound();
-      else if (e.key === 'Tab') {
-        e.preventDefault();
-        const all = [...el.querySelectorAll('button')];
-        const i = all.indexOf(document.activeElement);
-        const n = e.shiftKey ? (i < 1 ? all.length : i) - 1 : (i + 1) % all.length;
-        all[n]?.focus({ preventScroll: true });
-      } else if (SCROLLS.includes(e.key) && !(e.key === ' ' && e.target.closest?.('button'))) e.preventDefault();
-    };
-    const onTap = (e) => el.contains(e.target) && now.current.acts[e.target.closest('button')?.dataset.act]?.(e);
-    const free = guardInput({ el, onKey, onTap });
-    document.addEventListener('focusin', focus, true);
-    return () => {
-      document.removeEventListener('focusin', focus, true);
-      free();
-      backTo(spot);
-    };
-  }, []);
+  useCoverPage(root, {
+    onClose: () => now.current.onClose(),
+    onKey: (e) => (e.key === 'm' || e.key === 'M') && now.current.acts.sound(),
+    onTap: (e) => now.current.acts[e.target.closest('button')?.dataset.act]?.(e),
+  });
 
   // A button that just went (Skip) mustn't leave the keys nowhere.
   useEffect(() => {
@@ -201,80 +140,83 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
 
   const tap = sound.blocked && mode !== 'ready';
   return createPortal(
-    <div
-      ref={root}
-      className={`fm${isPad() ? ' fm-pad' : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label="A message from Harry Trotters"
-      tabIndex={-1}
-      data-top-color="#000"
-    >
-      <div className="fm-safe" />
-      <div className="fm-stage">
-        <canvas className="fm-cv" aria-hidden="true" />
-        <div className="fm-bar fm-bar-t" />
-        <div className="fm-bar fm-bar-b" />
-        <div className="fm-count" aria-hidden="true" />
-        <div aria-hidden="true">
-          {LINES.map((line) => (
-            <p className="fm-line" key={line}>
-              {line.split(' ').map((w, i) => (
-                <Fragment key={i}>
-                  {i > 0 && ' '}
-                  <span>{w}</span>
-                </Fragment>
-              ))}
-            </p>
-          ))}
-        </div>
-        <div className="fm-lockup">
-          <img className="fm-mark" src={markUrl} alt="" width="1280" height="685" />
-          <h1 className="fm-h1">
-            <span className="fm-name">
-              <i>Harry </i>
-              <i>Trotters</i>
-            </span>{' '}
-            <span className="fm-rest">
-              is becoming a <em>real app.</em>
-            </span>
-          </h1>
-        </div>
-        <p className="fm-soon">Coming soon</p>
-        <div className="fm-veil" />
-      </div>
-      <button
-        type="button"
-        className={`fm-mute ${tap ? 'fm-pill fm-tap' : 'fm-ib'}`}
-        aria-pressed={tap ? undefined : sound.muted}
-        aria-label={tap ? undefined : sound.muted ? 'Turn sound on' : 'Mute'}
-        data-act="sound"
+    <>
+      <style>{css}</style>
+      <div
+        ref={root}
+        className={`fm${isPad() ? ' fm-pad' : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="A message from Harry Trotters"
+        tabIndex={-1}
+        data-top-color="#000"
       >
-        <Speaker off={tap || sound.muted} />
-        {tap && 'Tap for sound'}
-      </button>
-      {ends || skipped ? (
-        <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" data-act="close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
+        <div className="fm-safe" />
+        <div className="fm-stage">
+          <canvas className="fm-cv" aria-hidden="true" />
+          <div className="fm-bar fm-bar-t" />
+          <div className="fm-bar fm-bar-b" />
+          <div className="fm-count" aria-hidden="true" />
+          <div aria-hidden="true">
+            {LINES.map((line) => (
+              <p className="fm-line" key={line}>
+                {line.split(' ').map((w, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && ' '}
+                    <span>{w}</span>
+                  </Fragment>
+                ))}
+              </p>
+            ))}
+          </div>
+          <div className="fm-lockup">
+            <img className="fm-mark" src={markUrl} alt="" width="1280" height="685" />
+            <h1 className="fm-h1">
+              <span className="fm-name">
+                <i>Harry </i>
+                <i>Trotters</i>
+              </span>{' '}
+              <span className="fm-rest">
+                is becoming a <em>real app.</em>
+              </span>
+            </h1>
+          </div>
+          <p className="fm-soon">Coming soon</p>
+          <div className="fm-veil" />
+        </div>
+        <button
+          type="button"
+          className={`fm-mute ${tap ? 'fm-pill fm-tap' : 'fm-ib'}`}
+          aria-pressed={tap ? undefined : sound.muted}
+          aria-label={tap ? undefined : sound.muted ? 'Turn sound on' : 'Mute'}
+          data-act="sound"
+        >
+          <Speaker off={tap || sound.muted} />
+          {tap && 'Tap for sound'}
         </button>
-      ) : (
-        <button type="button" className="fm-skip" data-act="skip">
-          Skip
-        </button>
-      )}
-      {ends && (
-        <button type="button" className="fm-pill fm-replay fm-late" data-act="replay">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M4 5v5h5" />
-            <path d="M4.6 10A8 8 0 1 1 4 14" />
-          </svg>
-          Replay
-        </button>
-      )}
-      <div className="fm-say" aria-live="polite" />
-    </div>,
+        {ends || skipped ? (
+          <button type="button" className={`fm-ib fm-close${ends && !skipped ? ' fm-late' : ''}`} aria-label="Close" data-act="close">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        ) : (
+          <button type="button" className="fm-skip" data-act="skip">
+            Skip
+          </button>
+        )}
+        {ends && (
+          <button type="button" className="fm-pill fm-replay fm-late" data-act="replay">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 5v5h5" />
+              <path d="M4.6 10A8 8 0 1 1 4 14" />
+            </svg>
+            Replay
+          </button>
+        )}
+        <div className="fm-say" aria-live="polite" />
+      </div>
+    </>,
     document.body,
   );
 }
