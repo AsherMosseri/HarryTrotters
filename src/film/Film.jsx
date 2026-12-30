@@ -3,13 +3,13 @@
 // stays as it was and hears no keys, the phone's back closes it, the screen
 // doesn't sleep, and where you were typing gets its place back.
 // Loaded only when it's about to play (useFilm.jsx).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { coverApp, guardInput, useUpdateWaiting } from '../cover.js';
+import { coverApp, useUpdateWaiting } from '../cover.js';
+import { isPad, useCoverPage } from '../coverPage.js';
 import { animOn } from '../motion.js';
 import { soundSession } from '../petgames/soundSession.js';
 import { useWakeLock } from '../wakeLock.js';
-import { backStep } from './backStep.js';
 import { askFont, createFilm } from './engine.js';
 // The team's mark (a stand-in for now): swap this one file. 1280 x 685.
 import markUrl from './mark.webp';
@@ -34,12 +34,6 @@ export async function ready() {
   await img.decode();
 }
 
-// First in line, so the app's own pages (Pet City's way back) don't hear ours.
-const step = backStep(window.history);
-window.addEventListener('popstate', (e) => step.popped() && e.stopImmediatePropagation(), true);
-
-const isPad = () => /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const SCROLLS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '];
 // An update that came in the middle (UpdateGate.jsx) waits for it to end, not
 // for someone who left the last picture up.
 const LEFT_UP = 10000;
@@ -52,28 +46,6 @@ const Speaker = ({ off }) => (
     {off ? <path d="M16 9.5l5 5M21 9.5l-5 5" /> : <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />}
   </svg>
 );
-
-// What was being typed in, with its cursor.
-function whereTyping() {
-  const el = document.activeElement;
-  if (!el || el === document.body) return null;
-  let sel = null;
-  try {
-    if (el.selectionStart != null) sel = [el.selectionStart, el.selectionEnd, el.selectionDirection];
-  } catch {
-    /* not a text field */
-  }
-  return { el, sel };
-}
-function backTo(spot) {
-  if (!spot?.el.isConnected) return;
-  spot.el.focus({ preventScroll: true });
-  try {
-    if (spot.sel) spot.el.setSelectionRange(...spot.sel);
-  } catch {
-    /* not a text field */
-  }
-}
 
 export default function Film({ ctx = null, onStart, onClose, onFail }) {
   const root = useRef(null);
@@ -127,12 +99,6 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
     };
   }, [ctx]);
 
-  // The phone's back.
-  useEffect(() => {
-    step.open(() => now.current.onClose());
-    return () => step.close();
-  }, []);
-
   // Its buttons (guardInput: the page under it hears no taps, and React would
   // only hear them there).
   const acts = {
@@ -153,40 +119,11 @@ export default function Film({ ctx = null, onStart, onClose, onFail }) {
   };
   now.current.acts = acts;
 
-  // Keys, taps and the cursor stay here while it's up.
-  useLayoutEffect(() => {
-    const el = root.current;
-    let spot = whereTyping();
-    el.focus({ preventScroll: true });
-    const focus = (e) => {
-      if (el.contains(e.target)) return;
-      // Something under it took the cursor (a pop-up that just came in): it has it back after.
-      spot = whereTyping() || spot;
-      el.focus({ preventScroll: true });
-    };
-    const onKey = (e) => {
-      if (e.type !== 'keydown' || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        now.current.onClose();
-      } else if (e.key === 'm' || e.key === 'M') now.current.acts.sound();
-      else if (e.key === 'Tab') {
-        e.preventDefault();
-        const all = [...el.querySelectorAll('button')];
-        const i = all.indexOf(document.activeElement);
-        const n = e.shiftKey ? (i < 1 ? all.length : i) - 1 : (i + 1) % all.length;
-        all[n]?.focus({ preventScroll: true });
-      } else if (SCROLLS.includes(e.key) && !(e.key === ' ' && e.target.closest?.('button'))) e.preventDefault();
-    };
-    const onTap = (e) => el.contains(e.target) && now.current.acts[e.target.closest('button')?.dataset.act]?.(e);
-    const free = guardInput({ el, onKey, onTap });
-    document.addEventListener('focusin', focus, true);
-    return () => {
-      document.removeEventListener('focusin', focus, true);
-      free();
-      backTo(spot);
-    };
-  }, []);
+  useCoverPage(root, {
+    onClose: () => now.current.onClose(),
+    onKey: (e) => (e.key === 'm' || e.key === 'M') && now.current.acts.sound(),
+    onTap: (e) => now.current.acts[e.target.closest('button')?.dataset.act]?.(e),
+  });
 
   // A button that just went (Skip) mustn't leave the keys nowhere.
   useEffect(() => {
