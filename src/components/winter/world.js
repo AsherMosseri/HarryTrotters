@@ -476,14 +476,17 @@ export function paintPage(g, img, w, h, dark, { small = false } = {}) {
   const u = unit(w, small);
   const ground = h - (phone ? 20 : 26) * u;
   const sky = g.createLinearGradient(0, 0, 0, h);
+  const clear = Math.min(0.12, 64 / h); // under a phone's sticky tabs
   if (dark) {
     sky.addColorStop(0, 'rgba(8, 18, 40, 0)');
-    sky.addColorStop(0.16, 'rgba(8, 18, 40, 0.86)');
+    sky.addColorStop(clear, 'rgba(8, 18, 40, 0.03)');
+    sky.addColorStop(clear + 0.17, 'rgba(8, 18, 40, 0.86)');
     sky.addColorStop(0.55, 'rgba(12, 27, 58, 0.94)');
     sky.addColorStop(1, 'rgba(26, 48, 88, 1)');
   } else {
     sky.addColorStop(0, 'rgba(222, 234, 250, 0)');
-    sky.addColorStop(0.2, 'rgba(220, 233, 251, 0.8)');
+    sky.addColorStop(clear, 'rgba(222, 234, 250, 0.03)');
+    sky.addColorStop(clear + 0.17, 'rgba(220, 233, 251, 0.8)');
     sky.addColorStop(0.62, 'rgba(240, 240, 248, 0.95)');
     sky.addColorStop(0.86, 'rgba(255, 240, 230, 1)');
     sky.addColorStop(1, 'rgba(246, 240, 242, 1)');
@@ -511,6 +514,7 @@ export function places(w, h, small = false) {
   const size = Math.round(64 * u);
   return {
     u,
+    land: Math.round((phone ? 20 : 26) * u + 62 * u), // how high the mountains reach
     moon: { right: (phone ? 46 : 130) - (phone ? 105 : 154), top: Math.round(h * 0.27) - (phone ? 105 : 154), size: phone ? 210 : 308 },
     bot: { right: Math.round(AT * u - size / 2), bottom: Math.round((phone ? 20 : 26) * u - 10 * u), size },
   };

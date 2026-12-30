@@ -66,10 +66,15 @@ canvas.ws-winter[data-on] { opacity: 1; }
 .wd { position: fixed; pointer-events: none; }
 .wd-back { z-index: -1; overflow: hidden; contain: strict; }
 .wd-back > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.wd-back > .wd-world { height: calc(100% - var(--more, 0px)); }
 .wd-back > :is(.wd-world, .wd-bot) { transform: translateY(calc(-1 * var(--lift, 0px))); }
-.wd-back::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lift, 0px); background: var(--ground); }
+.wd-back::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lift, 0px) + var(--more, 0px)); background: var(--ground); }
+.wd-back > .wd-bot { margin-bottom: var(--more, 0px); }
 .wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
-.wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot) { opacity: 1; }
+.wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
+/* Words straight on the scenery (WinterDeco.jsx looks for them): it steps back behind them. */
+.wd-back > .wd-world { transition: opacity 0.6s; }
+.wd-back[data-on][data-words] > .wd-world { opacity: 0.42; }
 .wd-world, .wd-lights { opacity: 0; transition: opacity 0.9s; }
 .wd-back[data-on] > .wd-world { opacity: 1; }
 .wd-back > .wd-lights { left: -6%; top: 10%; width: 112%; height: 50%; }
@@ -97,6 +102,9 @@ canvas.ws-winter[data-on] { opacity: 1; }
 :root[data-season='winter'][data-deco][data-theme='dark'] { --page-end: #101d34; }
 /* Tasks' rows are cut off at their sides (they swipe), but not above: snow lies on them. */
 :root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .tk-row:has(> .tk-face[data-sn]) { overflow: visible; clip-path: inset(-14px 0 0 0); }
+/* So are a few cards, for their round corners. */
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) :is(.rt4-card, .rs4-card, .lq-band)[data-sn] { overflow: visible; clip-path: inset(-14px 0 0 0 round 0 0 14px 14px); }
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .lq-card[data-sn] { overflow: visible; }
 /* Words straight on the page have the scenery behind them: the gray ones get a little stronger. */
 :root[data-season='winter'] .app { --muted: #4a5669; }
 @media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) .app { --muted: #a9b7cb; } }
@@ -115,7 +123,11 @@ canvas.ws-winter[data-on] { opacity: 1; }
 /* Full: from a dusting to a pile. (--sn-at: how long the app has been open.) */
 [data-sn-grow] [data-sn]::before { animation: sn-pile 90s linear var(--sn-at, 0ms) both; }
 [data-sn][data-sn-shed]::before { animation: sn-back 16s cubic-bezier(.3,.6,.5,1) both; }
-@keyframes sn-pile { 0% { transform: scaleY(0.34); } 35% { transform: scaleY(0.68); } 100% { transform: none; } }
+/* The ledge under the sidebar's name, and the open row right below it: one snow is enough. */
+.sidebar:has(.sb-scroll > :first-child .sb-row.active) .sb-top::before { display: none; }
+/* Rows that scroll past the sidebar's bottom fade out before its snow. */
+.sidebar:has(> .sb-foot[data-sn]) .sb-scroll { -webkit-mask-image: linear-gradient(to top, transparent 5px, #000 17px); mask-image: linear-gradient(to top, transparent 5px, #000 17px); }
+@keyframes sn-pile { 0% { transform: scaleY(0.3); } 12% { transform: scaleY(0.52); } 36% { transform: scaleY(0.74); } 100% { transform: none; } }
 @keyframes sn-back { 0% { transform: scaleY(0.4); } 100% { transform: none; } }
 
 /* ---------- small marks (every level) ---------- */

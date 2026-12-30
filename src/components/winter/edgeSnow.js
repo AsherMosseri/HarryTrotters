@@ -74,7 +74,7 @@ function pump() {
 }
 
 const opened = performance.now();
-export const pileAge = () => (window.__decoAge || 0) + performance.now() - opened;
+export const pileAge = () => performance.now() - opened;
 
 export function snowEdges({ dark = false, full = false, grows = false } = {}) {
   const root = document.documentElement;

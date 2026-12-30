@@ -14,8 +14,39 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { aurora, groundOf, loadWorld, paintBot, paintMoon, paintPage, places } from './world.js';
 import { snowEdges } from './edgeSnow.js';
 import { fall, shed } from './winterMotion.js';
+import { onScrollEnd } from '../../decoMotion.js';
 
 const pageBox = () => (document.querySelector('.app > .shell-v2 .app-scroll, .app .app-scroll') || document.documentElement).getBoundingClientRect();
+// Something on the page at this spot (a card, a picture, a button, words)?
+const PLAIN = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
+const thing = (el) => /^(IMG|SVG|CANVAS|VIDEO|BUTTON|INPUT|TEXTAREA|SELECT|A)$/i.test(el.tagName) || !PLAIN.test(getComputedStyle(el).backgroundColor) || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+const roomFor = (r, sc) => {
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+    const x = r.left + (r.width * i) / 4;
+    const y = r.top + (r.height * j) / 4;
+    for (const el of document.elementsFromPoint(x, y)) {
+      if (el === sc || !sc.contains(el)) break;
+      if (thing(el)) return false;
+    }
+  }
+  return true;
+};
+// Words with nothing but the scenery behind them, below `top`?
+const wordsBelow = (top, sc) => {
+  const end = sc.getBoundingClientRect().bottom;
+  const walk = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let n = walk.nextNode(), i = 0; n && i < 4000; n = walk.nextNode(), i++) {
+    if (!n.data.trim()) continue;
+    range.selectNodeContents(n);
+    const r = range.getBoundingClientRect();
+    if (!r.width || r.bottom < top || r.top > end) continue;
+    let el = n.parentElement;
+    while (el && el !== sc && PLAIN.test(getComputedStyle(el).backgroundColor) && getComputedStyle(el).backgroundImage === 'none') el = el.parentElement;
+    if (!el || el === sc) return true;
+  }
+  return false;
+};
 // The last one painted, for coming back from the Arcade.
 let kept = { key: '', cv: null };
 
@@ -45,7 +76,10 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       const w = Math.round(r.width);
       const h = Math.round(r.height);
       if (w < 100 || h < 100 || document.documentElement.classList.contains('kb-open')) return;
-      Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${w}px`, height: `${h}px` });
+      // (On a phone the tab bar's snow lies on its see-through top: the ground goes on under it.)
+      const more = w <= 760 ? 20 : 0;
+      Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${w}px`, height: `${h + more}px` });
+      el.style.setProperty('--more', `${more}px`);
       run.current?.place();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       el.style.setProperty('--ground', groundOf(dark));
@@ -108,6 +142,52 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       ro.disconnect();
     };
   }, [dark, small]);
+
+  // The scenery makes way for the page: it steps back behind words that lie on
+  // it, and the moon and the snowbot only show where nothing covers them. Looked
+  // at once a page has settled and after a scroll, never while things move.
+  useEffect(() => {
+    const el = back.current;
+    const see = () => {
+      const sc = document.querySelector('.app .app-scroll');
+      if (!sc || !el.dataset.on || document.hidden || document.querySelector('.panel-backdrop')) return;
+      const box = el.getBoundingClientRect();
+      const lift = parseFloat(el.style.getPropertyValue('--lift')) || 0;
+      el.toggleAttribute('data-words', wordsBelow(box.bottom - lift - places(box.width, box.height, small).land, sc));
+      const c = moon.current;
+      if (c) {
+        // The moon itself, without its glow.
+        const size = c.offsetWidth / 5;
+        const y = c.offsetTop + c.offsetHeight / 2;
+        const spots = [0, 0.16, 0.34, 0.52, 0.68].flatMap((f) => [0, -0.09, 0.09].map((g) => [f * box.width, g * box.height]));
+        const at = spots.find(([dx, dy]) => roomFor(new DOMRect(box.left + c.offsetLeft + c.offsetWidth / 2 - dx - size / 2, box.top + y + dy - size / 2, size, size), sc));
+        // It only moves while it's out of sight.
+        if (at && !c.hasAttribute('data-room')) c.style.transform = `translate(${-at[0]}px, ${at[1]}px)`;
+        const here = new DOMMatrixReadOnly(getComputedStyle(c).transform);
+        c.toggleAttribute('data-room', !!at && Math.abs(here.m41 + at[0]) < 1 && Math.abs(here.m42 - at[1]) < 1);
+        if (at && !c.hasAttribute('data-room')) later(1000);
+      }
+      const b = bot.current.getBoundingClientRect();
+      bot.current.toggleAttribute('data-room', roomFor(new DOMRect(b.left + b.width * 0.2, b.top + b.height * 0.1, b.width * 0.6, b.height * 0.8), sc));
+    };
+    let timers = [];
+    const later = (ms) => timers.push(setTimeout(see, ms));
+    [250, 900, 2300, 5000].forEach(later);
+    const off = onScrollEnd(() => later(60));
+    const again = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      later(400);
+    };
+    window.addEventListener('resize', again);
+    document.addEventListener('click', again, { capture: true, passive: true });
+    return () => {
+      timers.forEach(clearTimeout);
+      off();
+      window.removeEventListener('resize', again);
+      document.removeEventListener('click', again, { capture: true });
+    };
+  }, [page, dark, small]);
 
   // What a page pins to its bottom (the message box, Tasks' quick add) stands
   // in the snow: the land comes up that far, so the snowbot isn't behind it.
