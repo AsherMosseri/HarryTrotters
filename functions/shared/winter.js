@@ -131,9 +131,9 @@ export const lookTheme = (l) => ({ accent: l.accent, colors: l.colors, sidebar: 
 
 // ---------- how much decoration ----------
 export const LEVELS = [
-  { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, nothing moving' },
-  { id: 'medium', label: 'Medium', blurb: 'A header scene on Today, frost, a little snow' },
-  { id: 'full', label: 'Full', blurb: 'Snow behind every screen, piling up on the tab bar' },
+  { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, a quiet horizon, nothing moving' },
+  { id: 'medium', label: 'Medium', blurb: 'The season’s scenery, frost in the corners, snow falling behind the page' },
+  { id: 'full', label: 'Full', blurb: 'Everything: snow all around, piling up while the app is open' },
 ];
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 export const DEFAULT_LEVEL = 'medium';
@@ -152,6 +152,10 @@ export function decoFor(level, { moving = true } = {}) {
     frost: medium, // growing out of the screen's corners
     snowHeader: medium && moving, // snow falling in the Today header
     snowAll: full && moving, // light snow over every screen
+    // Winter's own world (components/winter/WinterDeco.jsx); its horizon is on every level.
+    edges: medium, // snow lying on cards, the sidebar and the message box
+    air: medium && moving, // snow falling behind every page
+    near: full && moving, // big soft flakes in front, the piles growing, clumps sliding off
     caps: full, // snow on the tab icons
     drifts: full, // snow piling up on the bottom bar
   };

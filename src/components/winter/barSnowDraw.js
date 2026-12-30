@@ -16,8 +16,8 @@ export const LAYERS = [
 
 const COLORS = {
   // edge: the line where the snow ends, clear on a page that's nearly as light.
-  light: { hi: [255, 255, 255], low: [158, 183, 222], edge: [122, 152, 198], line: 0.75, shade: [96, 128, 178] },
-  dark: { hi: [244, 249, 255], low: [104, 130, 174], edge: [255, 255, 255], line: 0.25, shade: [28, 48, 92] },
+  light: { hi: [255, 255, 255], low: [140, 170, 218], edge: [150, 178, 220], line: 0.5, shade: [96, 128, 178] },
+  dark: { hi: [244, 249, 255], low: [92, 124, 180], edge: [255, 255, 255], line: 0.25, shade: [28, 48, 92] },
 };
 
 const random = (seed) => {
@@ -113,17 +113,15 @@ export function drawLayer(g, layer, w, dark, dpr = 1) {
         }
         continue;
       }
-      // Lit from the upper left: which way the ball of snow faces here.
-      const n = soft(x, y) * 0.16 + soft(x * 2.3, y * 2.3) * 0.08;
-      // (The creases are between the mounds' tops; lower down it's one bank of snow.)
-      const nx = face * Math.min(1, Math.max(0.12, (BASE - y) / (up * 0.75))) + n;
-      const ny = y < BASE ? (BASE - y) / tall : ((BASE - y) / Math.max(6, down)) * 0.8;
-      const nz = Math.sqrt(Math.max(0.05, 1 - nx * nx * 0.8 - ny * ny * 0.8));
-      let lit = -nx * 0.42 + ny * 0.52 + nz * 0.6 + 0.12;
+      // Bright on top, white in the light, blue where it curls under at the bar's edge
+      // (like the snow on the cards: snowCap.js), and darker in the creases.
+      const n = soft(x, y) * 0.1 + soft(x * 2.3, y * 2.3) * 0.05;
+      const crease = Math.min(1, Math.max(0, face)) * 0.2 - Math.max(0, -face) * 0.06;
+      const t = layer.hang ? (y - top) / Math.max(8, end - top) : Math.min(1, (y - top) / 26);
+      let lit = 1.12 - t * t * 0.62 - Math.max(0, t - 0.55) * 0.9 - crease - (1 - Math.min(1, tall / 20)) * 0.06 + n;
       lit = Math.min(1, Math.max(0, lit));
-      lit = lit * lit * (3 - 2 * lit);
-      const grain = (rnd() - 0.5) * 9;
-      const rim = Math.max(0, 1 - Math.min(y - top, layer.hang ? end - y : 99) / 0.9) * c.line;
+      const grain = (rnd() - 0.5) * 7;
+      const rim = Math.max(0, 1 - (y - top) / 0.9) * c.line;
       for (let k = 0; k < 3; k++) {
         const v = c.low[k] + (c.hi[k] - c.low[k]) * lit;
         px[o + k] = v + (c.edge[k] - v) * rim + grain;

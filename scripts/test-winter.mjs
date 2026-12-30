@@ -66,10 +66,11 @@ eq(PALETTES.some((p) => W.LOOK_IDS.includes(p.id)), false, 'no look id clashes w
 
 // ---------- the levels ----------
 const still = { moving: false };
-eq(W.decoFor('subtle'), { level: 'subtle', scene: 'small', accents: true, frost: false, snowHeader: false, snowAll: false, caps: false, drifts: false }, 'Subtle: a small scene and accents, nothing moving');
-eq(W.decoFor('medium'), { level: 'medium', scene: 'full', accents: true, frost: true, snowHeader: true, snowAll: false, caps: false, drifts: false }, 'Medium: the scene, frost, snow in the Today header only');
-eq(W.decoFor('full'), { level: 'full', scene: 'full', accents: true, frost: true, snowHeader: true, snowAll: true, caps: true, drifts: true }, 'Full: snow everywhere, capped icons, drifts');
+eq(W.decoFor('subtle'), { level: 'subtle', scene: 'small', accents: true, frost: false, snowHeader: false, snowAll: false, edges: false, air: false, near: false, caps: false, drifts: false }, 'Subtle: a small scene and accents, nothing moving');
+eq(W.decoFor('medium'), { level: 'medium', scene: 'full', accents: true, frost: true, snowHeader: true, snowAll: false, edges: true, air: true, near: false, caps: false, drifts: false }, 'Medium: the scene, frost, snow on things and falling behind them');
+eq(W.decoFor('full'), { level: 'full', scene: 'full', accents: true, frost: true, snowHeader: true, snowAll: true, edges: true, air: true, near: true, caps: true, drifts: true }, 'Full: snow everywhere, capped icons, drifts');
 eq([W.decoFor('medium', still).snowHeader, W.decoFor('full', still).snowAll], [false, false], 'Reduce Motion or Calm chat: no snow falls');
+eq([W.decoFor('full', still).air, W.decoFor('full', still).near, W.decoFor('full', still).edges], [false, false, true], 'still: the snow lies there, none falls');
 eq(W.decoFor('full', still).caps, true, 'still Full: the art stays, only the motion stops');
 eq(W.decoFor('???').level, 'medium', 'unknown level: Medium');
 

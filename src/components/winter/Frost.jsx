@@ -15,7 +15,7 @@ const CORNERS = ['tl', 'tr', 'bl', 'br'];
 const reachFor = (w, h) => (w <= 760 ? { rx: Math.min(160, w * 0.4), ry: Math.min(140, h * 0.2) } : { rx: 230, ry: 210 });
 const ROOMY = 70; // the canvas goes this much past the reach, so no needle meets its edge
 // Nothing to grow around: the frost itself, falling snow, the page's backdrop.
-const SKIP = '.ws-frost, .ws-snow, .app-backdrop, .kb-fixed-probe, .sr-only, .xp-pop';
+const SKIP = '.ws-frost, .ws-snow, .wd, .app-backdrop, .kb-fixed-probe, .sr-only, .xp-pop';
 const OUT = 24;
 const DRAWN = '.bar-snow, img, svg, canvas, video, iframe, input, select, textarea';
 

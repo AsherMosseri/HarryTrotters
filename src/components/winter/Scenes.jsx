@@ -1,5 +1,6 @@
 import { memo, useId } from 'react';
 import { lookById } from '../../../functions/shared/winter.js';
+import WinterScene from './WinterScene.jsx';
 
 // The header scenes for the season's looks (4.0, src/winter.js): a night
 // landscape behind Today's band, drawn by hand as one SVG per look in one
@@ -8,7 +9,7 @@ import { lookById } from '../../../functions/shared/winter.js';
 // sits on. 1600 x 100, anchored bottom right (xMaxYMax slice): a phone shows
 // the right ~400 (the look's centerpiece), wider screens more of the hills.
 //
-//   Winter     pines on snowy hills, a crescent moon, stars
+//   Winter     painted, not an SVG: WinterScene.jsx and world.js
 //   Christmas  a decorated tree with a gold star, presents, warm string lights
 //   Hanukkah   a hanukkiah (eight lights in a row, the shamash raised in the
 //              middle), dreidels, silver sparkles
@@ -139,40 +140,6 @@ const PINES = [
   [1250, 72, 24],
   [1276, 74, 16],
 ];
-
-// ---------- Winter ----------
-function WinterArt({ uid }) {
-  const stars = starField(7, 70, { avoid: [[1300, 26, 26]] });
-  return (
-    <>
-      <defs>
-        <radialGradient id={`${uid}moon`}>
-          <stop offset="0" stopColor="#dce9fb" stopOpacity="0.3" />
-          <stop offset="1" stopColor="#dce9fb" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${uid}snow`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#eef4fb" />
-          <stop offset="1" stopColor="#b9cbe3" />
-        </linearGradient>
-      </defs>
-      <Stars list={stars} />
-      <circle cx="1300" cy="28" r="34" fill={`url(#${uid}moon)`} />
-      <path d="M1296 16a12.5 12.5 0 1 0 12.4 20.6a10.2 10.2 0 1 1 -12.4 -20.6Z" fill="#f3f7fd" />
-      <Land far="#5c7cb0" near={`url(#${uid}snow)`} nearShade="#9db4d6" ground="#0d1f42" glow="#dce9fb" />
-      {PINES.map(([x, y, h]) => (
-        <Pine key={x} x={x} y={y} h={h} {...PINE} />
-      ))}
-      {/* The centerpiece: a stand of snowy pines on the right. */}
-      <Pine x={1420} y={86} h={58} {...PINE} />
-      <Pine x={1466} y={88} h={74} {...PINE} />
-      <Pine x={1512} y={87} h={50} {...PINE} />
-      <Pine x={1556} y={89} h={64} {...PINE} />
-      <Pine x={1376} y={88} h={34} {...PINE} />
-      {/* a snowdrift at their feet */}
-      <path d="M1340 92C1380 84 1420 86 1450 88S1530 82 1600 86V92Z" fill="#eef4fb" opacity="0.9" />
-    </>
-  );
-}
 
 // ---------- Christmas ----------
 const BULBS = ['#ffcf5c', '#ff6a5c', '#7fe0a6', '#fff1c4', '#ffb05c'];
@@ -538,12 +505,13 @@ function NewYearArt({ uid, year }) {
   );
 }
 
-const ART = { winter: WinterArt, christmas: ChristmasArt, hanukkah: HanukkahArt, kwanzaa: KwanzaaArt, newyear: NewYearArt };
+const ART = { christmas: ChristmasArt, hanukkah: HanukkahArt, kwanzaa: KwanzaaArt, newyear: NewYearArt };
 
-// The scene for a look. Decorative only (aria-hidden).
-function SeasonScene({ look, year, className = '' }) {
+// The scene for a look. Decorative only (aria-hidden). whole: behind the whole of Today's band.
+function SeasonScene({ look, year, className = '', whole = false }) {
   const Art = ART[look];
   const uid = `ws${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  if (look === 'winter') return <WinterScene className={className} whole={whole} />;
   if (!Art) return null;
   return (
     <svg className={`ws-scene ${className}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMaxYMax slice" aria-hidden="true" focusable="false">

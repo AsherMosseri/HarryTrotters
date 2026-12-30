@@ -29,6 +29,23 @@
   .t4-band.ws-band.ws-small { --ws-h: 54px; }
 }
 
+/* Winter's own band (WinterScene.jsx): one picture behind all of it, whose
+   front snow is the dark ground the words are on. Snow lies on its top edge, so
+   the picture is rounded off itself. */
+.t4-band.ws-band[data-scene='winter'] { overflow: visible; }
+[data-scene='winter'] > .ws-art { height: 100%; border-radius: inherit; overflow: hidden; }
+[data-scene='winter'] > .ws-band-snow { border-radius: inherit; }
+canvas.ws-winter { opacity: 0; transition: opacity 0.6s; }
+canvas.ws-winter[data-on] { opacity: 1; }
+/* Smoke over the cabin and the snowbot's light (--u: a hundredth of the scene). */
+.ws-live { --u: calc(var(--ws-h) / 100); position: absolute; z-index: -1; right: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ws-live .smoke { position: absolute; right: calc(133 * var(--u)); top: calc(34 * var(--u)); width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgb(214 226 246 / 60%), rgb(214 226 246 / 0)); opacity: 0; animation: ws-smoke 7.5s linear infinite; }
+.ws-live .smoke:nth-child(2) { animation-delay: -2.5s; }
+.ws-live .smoke:nth-child(3) { animation-delay: -5s; }
+.ws-live .beacon { position: absolute; right: calc(100 * var(--u) - 13px); top: calc(53 * var(--u) - 13px); width: 26px; height: 26px; background: radial-gradient(closest-side, rgb(255 214 130 / 85%), rgb(255 190 96 / 0)); animation: ws-beacon 3.6s ease-in-out infinite alternate; }
+@keyframes ws-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 18% { opacity: .8; } 100% { opacity: 0; transform: translate(17px, -30px) scale(3); } }
+@keyframes ws-beacon { from { opacity: .15; } to { opacity: 1; } }
+
 /* ---------- New Year: the countdown line in the band ---------- */
 .ws-ny {
   flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; min-height: 32px;
@@ -43,6 +60,63 @@
    only): it falls in the gaps between cards and never on text, buttons,
    the sidebar or the tab bar. */
 .ws-screen-snow { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100dvh; pointer-events: none; }
+
+/* ---------- Winter's world (WinterDeco.jsx) ---------- */
+/* The horizon, the northern lights and the falling snow, behind the page. */
+.wd { position: fixed; pointer-events: none; }
+.wd-back { z-index: -1; overflow: hidden; contain: strict; }
+.wd-back > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.wd-back > :is(.wd-world, .wd-bot) { transform: translateY(calc(-1 * var(--lift, 0px))); }
+.wd-back::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lift, 0px); background: var(--ground); }
+.wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
+.wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot) { opacity: 1; }
+.wd-world, .wd-lights { opacity: 0; transition: opacity 0.9s; }
+.wd-back[data-on] > .wd-world { opacity: 1; }
+.wd-back > .wd-lights { left: -6%; top: 10%; width: 112%; height: 50%; }
+@media (max-width: 760px) { .wd-back > .wd-lights { left: -45%; width: 190%; height: 36%; top: 16%; } }
+.wd-back[data-on] > .wd-lights { opacity: 0.3; }
+.wd-back[data-on] > .wd-lights[data-sway] { animation: wd-sway 26s ease-in-out infinite alternate; }
+@keyframes wd-sway {
+  0% { opacity: 0.2; transform: translateX(-2.5%) scaleY(0.92); }
+  40% { opacity: 0.4; transform: translateX(0.5%) scaleY(1.05); }
+  70% { opacity: 0.26; transform: translateX(2%) scaleY(0.98); }
+  100% { opacity: 0.38; transform: translateX(3%) scaleY(1.08); }
+}
+/* The big soft flakes, over the page and under pop-ups (40). They're only there while they move. */
+.wd-near { inset: 0; z-index: 21; overflow: hidden; contain: strict; }
+.wd-near > i { position: absolute; left: 0; top: 0; display: block; }
+.wd-near > i:not(.wd-clump, .wd-puff) { border-radius: 50%; will-change: transform; transform: translateY(-60px); background: radial-gradient(closest-side, rgb(176 197 230 / 75%) 0, rgb(176 197 230 / 60%) 38%, rgb(176 197 230 / 0) 100%); transition: opacity 0.25s; }
+.wd-near.dark > i:not(.wd-clump, .wd-puff) { background: radial-gradient(closest-side, rgb(226 237 255 / 72%) 0, rgb(226 237 255 / 52%) 38%, rgb(226 237 255 / 0) 100%); }
+.wd-near[data-quiet] > i:not(.wd-clump, .wd-puff) { opacity: 0 !important; }
+.wd-near[data-off], html.kb-open .wd-near { display: none; }
+.wd-near > .wd-clump { background: center top / 100% auto no-repeat; }
+.wd-near > .wd-puff { border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(206 222 246 / 80%) 60%, rgb(206 222 246 / 0)); }
+/* The page's bottom (the tab bar, what's behind Tasks' quick add) is the snow's own color. */
+:root[data-season='winter'][data-deco] { --page-end: #d6e2f5; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter'][data-deco]:not([data-theme='light']) { --page-end: #101d34; } }
+:root[data-season='winter'][data-deco][data-theme='dark'] { --page-end: #101d34; }
+/* Tasks' rows are cut off at their sides (they swipe), but not above: snow lies on them. */
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .tk-row:has(> .tk-face[data-sn]) { overflow: visible; clip-path: inset(-14px 0 0 0); }
+/* Words straight on the page have the scenery behind them: the gray ones get a little stronger. */
+:root[data-season='winter'] .app { --muted: #4a5669; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) .app { --muted: #a9b7cb; } }
+:root[data-season='winter'][data-theme='dark'] .app { --muted: #a9b7cb; }
+
+/* ---------- Snow lying on things (edgeSnow.js) ----------
+   --sn: the picture, --sn-up: how far it stands over the edge, --sn-h: its height. */
+[data-sn-rel] { position: relative; }
+[data-sn]::before {
+  content: ''; position: absolute; z-index: 1; display: block; pointer-events: none; box-sizing: border-box;
+  left: calc(-1 * var(--sn-bl, 0px)); right: calc(-1 * var(--sn-bl, 0px)); width: auto; top: calc(-1 * var(--sn-up) - var(--sn-bt, 0px)); height: var(--sn-h); margin: 0; padding: 0; border: 0;
+  background: var(--sn) 0 0 / 100% 100% no-repeat; transform-origin: 50% var(--sn-up);
+}
+[data-sn='bottom']::before { top: calc(100% - var(--sn-up)); }
+[data-sn='box']::before { left: var(--sn-x); right: auto; top: calc(var(--sn-y) - var(--sn-up)); width: var(--sn-w); }
+/* Full: from a dusting to a pile. (--sn-at: how long the app has been open.) */
+[data-sn-grow] [data-sn]::before { animation: sn-pile 90s linear var(--sn-at, 0ms) both; }
+[data-sn][data-sn-shed]::before { animation: sn-back 16s cubic-bezier(.3,.6,.5,1) both; }
+@keyframes sn-pile { 0% { transform: scaleY(0.34); } 35% { transform: scaleY(0.68); } 100% { transform: none; } }
+@keyframes sn-back { 0% { transform: scaleY(0.4); } 100% { transform: none; } }
 
 /* ---------- small marks (every level) ---------- */
 /* A snowflake (or the look's own mark) after the page title on phones. */
