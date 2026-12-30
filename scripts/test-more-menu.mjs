@@ -46,5 +46,5 @@ eq(readColor('rgb(10 12 20 / 40%)'), [10, 12, 20, 0.4], 'and one written the new
 eq(readColor('color(srgb 1 0.5 0)'), [255, 128, 0, 1], 'and a mixed one');
 ok(isIPhone('Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)'), 'an iPhone');
 ok(!isIPhone('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)') && !isIPhone('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'never an iPad, which blurs when the strip changes');
-ok(/useTopDim\(four\)/.test(src('components/Workspace.jsx')), 'only with 4.0');
+eq([...src('components/Workspace.jsx').matchAll(/useTopDim\((.*)\);/g)].map((m) => m[1]), ['four || !!newYear'], 'only with 4.0, or while New Year’s is up');
 done();
