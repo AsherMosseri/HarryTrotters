@@ -89,6 +89,7 @@ import * as wishlist from '../../functions/shared/wishlist.js';
 import * as ftcLib from '../../functions/shared/ftc.js';
 import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
 import { demoKudos, seedKudos } from './demoKudos.js';
+import { FILM_NEEDS_4, filmOf, nextAt, stopped } from '../film/rules.js';
 
 const KEY = 'ftc32313-demo-v14';
 const listeners = new Set();
@@ -4855,6 +4856,12 @@ export const demoStore = {
   },
   async saveControls(patch, actor) {
     state.controls = mergeInto(state.controls, { ...patch, by: actor.name, updatedAt: Date.now() });
+    commit();
+  },
+  async setFilm(on, actor) {
+    if (on && state.controls?.v4Live !== true) throw new Error(FILM_NEEDS_4);
+    const film = on ? { at: nextAt(filmOf(state.controls), Date.now()), by: actor.name } : stopped(actor.name);
+    state.controls = mergeInto(state.controls, { film, by: actor.name, updatedAt: Date.now() });
     commit();
   },
   subscribeShutdown(cb) {

@@ -5,6 +5,7 @@ import CountUp from '../CountUp.jsx';
 import { CoinNum, useCoinFormat } from '../CoinNum.jsx';
 import { coinStyled } from '../../coinFormat.js';
 import { celebrate } from '../../motion.js';
+import { useCantWait } from '../../cover.js';
 import { useEscape } from '../../util.js';
 import { useV4 } from '../../controls.js';
 import * as fun from '../../../functions/shared/funGames.js';
@@ -49,6 +50,8 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   const [boom, setBoom] = useState(false);
   const playing = phase === 'play' || boom;
   useEscape(() => !playing && onClose());
+  // Against someone, or for the board: from the countdown on, it goes on without you.
+  useCantWait((phase === 'count' || phase === 'play') && fun.COMPETITIVE.includes(pick?.mode));
 
   const begin = (p) => {
     setPick(p);
@@ -481,6 +484,7 @@ function Play({ game, session, pick, api, actor, onEnd }) {
     <MinesPlay
       opts={opts}
       server={server}
+      canPause={!competitive}
       bot={bot}
       other={other}
       onChange={(g) => send({ game, board: minesText(g), score: 0, lines: 0, cells: g.opened, over: g.lost, done: false })}

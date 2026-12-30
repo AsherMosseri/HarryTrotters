@@ -86,8 +86,8 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if isManager();
     }
-    // settings/names (renames): only the renamePerson function writes it (it refuses manager
-    // names and names already taken). settings/managers, settings/team.inactive: the server's.
+    // settings/names (renames): only renamePerson writes it (it refuses manager
+    // names and names taken). settings/managers, settings/team.inactive: the server's.
     match /settings/{id} {
       function validShutdown(d) {
         return d.keys().hasOnly(['on', 'message', 'question', 'people', 'at', 'endedAt', 'by', 'updatedAt'])
@@ -106,8 +106,9 @@ service cloud.firestore {
         let b = resource == null ? {} : resource.data.get('teamDays', {});
         return t.keys().hasOnly(['meet', 'off', 'by', 'at']) && oneDay(t.get('meet', []), b.get('meet', [])) && oneDay(t.get('off', []), b.get('off', []));
       }
+      function filmOk(f) { return f is map && f.keys().hasOnly(['at', 'by']) && f.at is int && f.by is string; }
       allow read: if isMember();
-      // Server only: coinSeason (coin reset), usage, partsEmpire (empireBoard), names, wrapped.
+      // Server only: coinSeason, usage, partsEmpire, names, wrapped.
       allow write: if isManager() && !(id in ['shutdown', 'controls', 'loans', 'wishlist', 'coinSeason', 'usage', 'partsEmpire', 'names', 'managers', 'wrapped'])
         && (id != 'team' || (request.resource.data.get('inactive', 0) == (resource == null ? 0 : resource.data.get('inactive', 0))
           && daysOk(request.resource.data.get('teamDays', {}))));
@@ -115,11 +116,11 @@ service cloud.firestore {
       allow write: if id == 'wishlist' && isManager()
         && request.resource.data.keys().hasOnly(['categories', 'by', 'updatedAt'])
         && request.resource.data.categories is list && request.resource.data.categories.size() <= 30;
-      // settings/controls: Asher's switches (src/controls.js). Asher only.
-      // v4Live: 4.0 is on for everyone (his Launch 4.0); v4LiveAt: when.
-      // checkinPopup: ask the lab check-in with the pop-up, not Today's card (4.0).
+      // settings/controls: Asher's switches (controls.js). Asher only.
+      // v4Live: 4.0 is on for everyone; v4LiveAt: when. film: { at, by }.
       allow write: if id == 'controls' && isOwner()
-        && request.resource.data.keys().hasOnly(['off', 'tabsOff', 'channelsOff', 'labLog', 'applyToMe', 'v4Live', 'v4LiveAt', 'checkinPopup', 'by', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['off', 'tabsOff', 'channelsOff', 'labLog', 'applyToMe', 'v4Live', 'v4LiveAt', 'checkinPopup', 'film', 'by', 'updatedAt'])
+        && filmOk(request.resource.data.get('film', {'at': 0, 'by': ''}))
         && request.resource.data.get('applyToMe', false) is bool && request.resource.data.get('checkinPopup', false) is bool
         && request.resource.data.get('v4Live', false) is bool && request.resource.data.get('v4LiveAt', 0) is int
         && request.resource.data.get('off', []) is list && request.resource.data.get('tabsOff', []) is list

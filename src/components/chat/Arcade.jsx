@@ -3,6 +3,7 @@ import { Avatar } from '../common.jsx';
 import { BOT, C4_COLS, C4_ROWS, RACES, RPS, TIMES, isLive, turnLeft } from '../../../functions/shared/arcade.js';
 import { AWARD_CAPS } from '../../../functions/shared/coins.js';
 import { serverNow } from '../../serverTime.js';
+import { ONE_ROUND, useCantWait } from '../../cover.js';
 import { FunShare, RaceCard } from './FunCards.jsx';
 import { BattleshipCard, BattleshipView } from './Battleship.jsx';
 import { useHeld } from './useReveals.js';
@@ -429,6 +430,7 @@ function Duel({ g, me, act, Name, now }) {
   const player = me === g.a || me === g.b;
   const arcade = useArcade();
   const on = g.status === 'playing';
+  useCantWait(on && player, ONE_ROUND);
   // Against Trotbot the card says when DRAW is (g.timed): this phone shows it
   // on its own clock and times your tap from the moment it's on the screen,
   // so a slow connection can neither hide DRAW nor cost you the shot.
@@ -764,6 +766,7 @@ function TypeRace({ g, me, act, Name, now }) {
   const input = useRef(null);
   const going = g.status === 'playing';
   const done = (g.results || []).some((r) => r.name === me);
+  useCantWait(going && !done && typed !== '');
   const text = g.text || '';
   const norm = (s) => s.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
   let good = 0;

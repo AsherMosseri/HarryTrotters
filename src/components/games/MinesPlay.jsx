@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as M from '../../../functions/shared/minesweeper.js';
 import { Icon } from '../shell/icons.jsx';
 import { celebrate } from '../../motion.js';
+import { useAppCovered } from '../../cover.js';
 
 // Minesweeper on this device: the same rules the server replays
 // (functions/shared/minesweeper.js). Every tap that does something is saved
@@ -87,8 +88,9 @@ export function MiniMines({ text, w, h, cell = 5, label, sub }) {
 // other: { name, board, cells, done, over } from a live race. onChange(game)
 // after each tap (for the race picture); onEnd({ moves, summary }), or for a
 // server game onEnd({ server: its last answer, summary }). server: { send(from,
-// acts) } when the server has the board (see above).
-export default function MinesPlay({ opts, bot, other, server, onChange, onEnd }) {
+// acts) } when the server has the board (see above). canPause: a game alone,
+// against nobody: its clock stops while something covers the whole app.
+export default function MinesPlay({ opts, bot, other, server, canPause, onChange, onEnd }) {
   const gRef = useRef(null);
   if (!gRef.current) gRef.current = server ? blankGame(opts.level) : M.newGame(opts);
   const g = gRef.current;
@@ -122,11 +124,24 @@ export default function MinesPlay({ opts, bot, other, server, onChange, onEnd })
     return () => ro.disconnect();
   }, [g]);
 
+  // The board can't be seen or tapped then, so the time isn't theirs.
+  const covered = useAppCovered();
+  const paused = useRef(0); // since when
+  const clock = () => (paused.current || performance.now()) - t0.current;
+  useEffect(() => {
+    if (!covered || !canPause) return undefined;
+    paused.current = performance.now();
+    return () => {
+      t0.current += performance.now() - paused.current;
+      paused.current = 0;
+    };
+  }, [covered, canPause]);
+
   // The clock (and Trotbot) tick until the game ends.
   useEffect(() => {
     const t = setInterval(() => {
-      if (ended.current || !t0.current) return;
-      const ms = performance.now() - t0.current;
+      if (ended.current || !t0.current || paused.current) return;
+      const ms = clock();
       if (bot) bot.advance(ms);
       setNow(ms);
     }, 100);
@@ -136,7 +151,7 @@ export default function MinesPlay({ opts, bot, other, server, onChange, onEnd })
   const act = (kind, i) => {
     if (server) return serverAct(kind, i);
     if (ended.current) return;
-    const ms = Math.max(lastMs.current, Math.round(performance.now() - t0.current));
+    const ms = Math.max(lastMs.current, Math.round(clock()));
     if (!M.act(g, kind, i, ms)) return;
     lastMs.current = ms;
     moves.current.push(ms, kind, i);

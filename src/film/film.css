@@ -1,0 +1,63 @@
+/* The launch film (Film.jsx, engine.js). It's over the whole app and looks the
+   same in every theme, so it brings its own colors and resets: the app's navy
+   (shell.css --sidebar), its light-navy accent, and Wrapped's gold. The
+   --fm-* sizes are worked out by engine.js layout() from the screen and the
+   font the device has. */
+.fm {
+  --fm-ink: #03060d; --fm-gold: #ffd166; --fm-t: env(safe-area-inset-top, 0px); --fm-b: env(safe-area-inset-bottom, 0px); --fm-l: env(safe-area-inset-left, 0px); --fm-r: env(safe-area-inset-right, 0px);
+  --fm-own: 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fm-display: 'Barlow Condensed', var(--fm-own);
+  --fm-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+  position: fixed; inset: 0; z-index: 2147483647; overflow: hidden; color: #fff; background: var(--fm-ink); font: 16px/1.4 var(--fm-body); letter-spacing: normal; text-align: left; outline: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none;
+}
+/* The font hasn't come: the device's own, until engine.js says so. */
+.fm-plain { --fm-display: var(--fm-own); }
+/* An iPad keeps its strip at the top (statusBand.js): the film goes under it. */
+.fm-pad { z-index: 2147483600; }
+.fm, .fm * { box-sizing: border-box; }
+.fm [hidden] { display: none !important; }
+.fm-safe { position: absolute; visibility: hidden; pointer-events: none; padding: var(--fm-t) var(--fm-r) var(--fm-b) var(--fm-l); }
+.fm-stage { position: absolute; inset: 0; will-change: transform; }
+.fm-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fm-bar { position: absolute; left: 0; right: 0; background: #000; height: var(--fm-bar); will-change: transform; }
+.fm-bar-t { top: 0; transform: translateY(-101%); } .fm-bar-b { bottom: 0; transform: translateY(101%); }
+
+.fm-count { position: absolute; left: 0; right: 0; top: calc(50% - var(--fm-count) * 0.5); text-align: center; font: 800 var(--fm-count) / 1 var(--fm-display); font-variant-numeric: tabular-nums; opacity: 0; will-change: transform, opacity; }
+.fm .fm-line {
+  position: absolute; margin: 0; left: calc(var(--fm-l) + max(24px, 6vw)); right: calc(var(--fm-r) + max(24px, 6vw)); top: var(--fm-line-y); text-align: center; text-wrap: balance;
+  font: 700 var(--fm-line) / 1.12 var(--fm-display); letter-spacing: -0.005em; color: #fff; text-shadow: 0 2px 22px rgb(3 6 13 / 90%), 0 0 4px rgb(3 6 13 / 60%); visibility: hidden; will-change: transform;
+}
+.fm-line span { display: inline-block; white-space: pre; }
+
+.fm-lockup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; visibility: hidden; will-change: transform; }
+.fm .fm-mark { display: block; width: var(--fm-horse); max-width: none; height: auto; aspect-ratio: 1280 / 685; margin-bottom: calc(var(--fm-horse) * -0.035); filter: drop-shadow(0 10px 26px rgb(0 0 0 / 55%)); will-change: transform; }
+.fm .fm-h1 { margin: 0; padding: 0; color: #fff; font: 800 32px/1.4 var(--fm-display); letter-spacing: normal; }
+/* The letters are cut out of the box's background, so it reaches down past the
+   tail of the "y" (--fm-tail), in the color the gradient ends in. */
+.fm-name { --fm-tail: 0.16em; display: block; white-space: nowrap; font-size: var(--fm-name); line-height: 0.92; letter-spacing: -0.02em; padding: 0.04em 0.04em calc(0.09em + var(--fm-tail)); margin-bottom: calc(var(--fm-tail) * -1); transform-origin: 50% calc(50% - var(--fm-tail) / 2); will-change: transform;
+  background: linear-gradient(100deg, transparent 42%, #fff 50%, transparent 58%) var(--fm-sheen, 150%) 0 / 260% calc(100% - var(--fm-tail)) no-repeat, linear-gradient(180deg, #fff 18%, #cfd9e8 56%, #8ea3c2 100%) 0 0 / 100% calc(100% - var(--fm-tail)) no-repeat, #8ea3c2;
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fm-stack .fm-name i { display: block; } .fm-name i { font-style: normal; }
+.fm-rest { display: block; font-size: var(--fm-rest); font-weight: 700; line-height: 1.15; letter-spacing: 0; margin-top: 0.3em; color: #fff; text-shadow: 0 2px 18px rgb(3 6 13 / 85%); white-space: nowrap; }
+.fm-rest em { font-style: normal; color: var(--fm-gold); }
+.fm .fm-soon { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font: 700 var(--fm-soon) / 1.1 var(--fm-display); letter-spacing: 0.02em; color: #fff; visibility: hidden; }
+.fm-soon::before { content: ''; display: block; width: 1.5em; height: 3px; border-radius: 2px; margin: 0 auto 0.5em; background: var(--fm-gold); }
+
+.fm button { appearance: none; -webkit-appearance: none; margin: 0; border: 0; color: #fff; font: 600 16px/1 var(--fm-body); cursor: pointer; touch-action: manipulation; }
+.fm .fm-ib { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / 13%); }
+.fm-ib svg { width: 22px; height: 22px; }
+.fm button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.fm .fm-mute { position: absolute; z-index: 5; top: calc(var(--fm-t) + 12px); left: calc(var(--fm-l) + 14px); }
+.fm .fm-close { position: absolute; z-index: 5; top: calc(var(--fm-t) + 12px); right: calc(var(--fm-r) + 14px); }
+.fm .fm-skip { position: absolute; z-index: 5; top: calc(var(--fm-t) + 12px); right: calc(var(--fm-r) + 8px); height: 44px; padding: 0 12px; background: none; font-size: 14px; color: rgb(255 255 255 / 72%); text-shadow: 0 0 6px #03060d, 0 0 2px #03060d; }
+.fm .fm-pill { display: inline-flex; align-items: center; gap: 9px; height: 48px; padding: 0 22px 0 18px; border-radius: 999px; background: rgb(255 255 255 / 14%); white-space: nowrap; }
+.fm-pill svg { width: 20px; height: 20px; }
+/* The browser wants a tap before any sound: the speaker button says so. */
+.fm .fm-tap { height: 44px; padding: 0 18px 0 14px; background: #fff; color: var(--fm-ink); }
+.fm .fm-replay { position: absolute; z-index: 5; left: 50%; bottom: calc(var(--fm-b) + var(--fm-replay-b, 34px)); transform: translateX(-50%); }
+@media (hover: hover) { .fm :is(.fm-ib, .fm-replay):hover { background: rgb(255 255 255 / 24%); } .fm .fm-skip:hover { color: #fff; } }
+.fm-late { animation: fm-late 0.8s ease both; }
+@keyframes fm-late { from { opacity: 0; } }
+.fm-veil { position: absolute; inset: 0; background: var(--fm-ink); opacity: 0; pointer-events: none; }
+.fm-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

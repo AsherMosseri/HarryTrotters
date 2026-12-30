@@ -8,8 +8,10 @@ import { HEARD_NOTHING, accountKind, deviceSeen, heard, mergeSeen, seenPatch, us
 // still missing it and saves it then.
 // The very first save and a look someone picked don't wait as long: a phone
 // closed for good after a few seconds would lose them (moving to the new web
-// address depends on that first save). Each change starts the wait again, so
-// dragging a slider is still one write; whatever else is waiting goes along.
+// address depends on that first save). Nor does the launch film (src/film): the
+// person's other devices shouldn't play it again. Each change starts the wait
+// again, so dragging a slider is still one write; whatever else is waiting
+// goes along.
 const SAVE_AFTER = 8000;
 const SAVE_SOON = 1500;
 
@@ -64,7 +66,7 @@ export function useSeen({ store, person, preview = false, device, peopleIn, join
     });
   }, [store, person]);
   const patchText = patch ? JSON.stringify(patch) : '';
-  const soon = !!patch && (!!patch.look || !Object.keys(account.seen || {}).length);
+  const soon = !!patch && (!!patch.look || !!patch.film || !Object.keys(account.seen || {}).length);
   useEffect(() => {
     if (!patchText) return undefined;
     const t = setTimeout(save, soon ? SAVE_SOON : SAVE_AFTER);
@@ -83,6 +85,6 @@ export function useSeen({ store, person, preview = false, device, peopleIn, join
     };
   }, [save]);
 
-  // saveNow: before signing out, while it's still allowed.
-  return { who, loaded: account.loaded, all, saveNow: save };
+  // account: the account's part alone. saveNow: before signing out, while it's still allowed.
+  return { who, loaded: account.loaded, all, account: account.seen, saveNow: save };
 }

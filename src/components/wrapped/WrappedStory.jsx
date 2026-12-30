@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CloseIcon, Overlay } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
 import { animOn } from '../../motion.js';
+import { useAppCovered } from '../../cover.js';
 import { useEscape } from '../../util.js';
 import { GROUPS, slidesFor, topStats } from '../../../functions/shared/wrapped.js';
 import { Floaters, SLIDES, SummaryCard } from './slides.jsx';
@@ -48,6 +49,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   const [dir, setDir] = useState(1);
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const covered = useAppCovered();
   const [waiting, setWaiting] = useState(false);
   const [sound, setSound] = useState(() => !music.muted());
   const [lap, setLap] = useState(0);
@@ -76,11 +78,11 @@ export default function WrappedStory({ data, name, preview = false, places = [],
     music.setPart(PART[s.group] || 'intro');
     if (ENERGY[s.kind] != null) music.setEnergy(ENERGY[s.kind]);
   }, [s.group, s.kind]);
-  // Paused while held or in the background.
+  // Paused while held, covered or in the background.
   useEffect(() => {
-    if (held || hidden) music.pause();
+    if (held || hidden || covered) music.pause();
     else music.resume();
-  }, [held, hidden]);
+  }, [held, hidden, covered]);
   // Things pulse on the beat (not when calm).
   useEffect(() => {
     if (calm) return undefined;
@@ -204,7 +206,7 @@ export default function WrappedStory({ data, name, preview = false, places = [],
   };
 
   const last = s.kind === 'summary';
-  const stop = held || hidden || waiting || last;
+  const stop = held || hidden || covered || waiting || last;
   const way = calm ? 'fade' : WAYS[at % WAYS.length];
   const onWait = useCallback((w) => setWaiting(w), []);
   const render = (slide, i, out) => {

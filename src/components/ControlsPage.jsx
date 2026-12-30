@@ -9,6 +9,7 @@ import { undoable } from '../undo.js';
 import { useGifSearch } from './chat/Pickers.jsx';
 import { GIPHY_API_KEY } from '../config.js';
 import { freshSeason } from '../../functions/shared/coinSeason.js';
+import { FILM_NEEDS_4, filmOf } from '../film/rules.js';
 
 const ANYONE = '\u0000any';
 // Asher's Controls (controls.js): turn tabs, channels, and features off for
@@ -37,6 +38,9 @@ export default function ControlsPage({
   // 4.0 (settings/controls v4Live): launch(withReset) → { ok } or { error }.
   // Owner only, and never in Help or the update log.
   launch4 = null,
+  // The launch film (src/film/useFilm.jsx box). Owner only, and never in Help
+  // or the update log either.
+  film = null,
   // 3.2, once: move past coin and game cards into #arcade (functions/moveArcade.js).
   moveToArcade = null,
   watchMoveToArcade = null,
@@ -48,6 +52,7 @@ export default function ControlsPage({
   // Kept here, not in the section: looking at another tab mid-launch mustn't
   // lose "Launching…" or what went wrong.
   const [four, setFour] = useState({ asking: false, reset: null, busy: false, msg: '', failed: false });
+  const [filmNow, setFilmNow] = useState({ asking: false, busy: '', msg: '', at: 0 });
   const list = (key) => doc[key] || [];
   // Turn ids on or off in one of the lists (off, tabsOff, channelsOff).
   // Each switch changes the whole team at once, so it offers Undo (puts the list back).
@@ -206,6 +211,7 @@ export default function ControlsPage({
                   <Switch checked={!!doc.applyToMe} onChange={(v) => onSave({ applyToMe: v })} label="Apply to me too" />
                 </div>
                 {launch4 && <FourSection live={doc.v4Live === true} launch={launch4} onSave={onSave} season={season} state={four} setState={setFour} />}
+                {film && <FilmSection film={filmOf(doc)} live={doc.v4Live === true} box={film} state={filmNow} setState={setFilmNow} />}
               </>
             )}
             {tab === 'tabs' && (
@@ -709,6 +715,73 @@ function FourSection({ live, launch, onSave, season, state, setState }) {
               {busy ? 'Launching…' : 'Launch 4.0'}
             </button>
             <button className="btn" disabled={busy} onClick={() => put({ asking: false })}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {msg && (
+        <p className="muted small" role="status">
+          {msg}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// The launch film (src/film): watch it here first, then play it for everyone.
+// It's asked about in the box, like the launch. The switch is only on once the
+// server has it (setFilm), so what this says is what everyone has.
+function FilmSection({ film, live, box, state, setState }) {
+  const { asking, busy } = state;
+  const put = (patch) => setState((s) => ({ ...s, ...patch }));
+  const at = film?.at || 0;
+  // Ready before it's pressed.
+  const { warm } = box;
+  useEffect(() => warm(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (what, fn, bad) => {
+    put({ busy: what, msg: '', at });
+    const r = await fn();
+    put({ busy: '', msg: r.ok ? '' : r.error || bad, ...(r.ok && { asking: false }) });
+  };
+  const play = () => run('play', () => box.play(true), 'It didn’t play for anyone: that didn’t go through. Try again in a minute.');
+  // It can go through even when its answer gets lost.
+  const msg = state.at === at ? state.msg : '';
+  return (
+    <section className="cmd-admin-group ctl-four ctl-film" aria-label="Launch film">
+      <div className="cmd-admin-head">
+        <h4>Launch film</h4>
+      </div>
+      <p className="small">
+        <b>{at ? `Played for everyone ${relTime(at)}` : 'It isn’t playing for anyone'}</b>
+      </p>
+      {at > 0 && <p className="muted small">Anyone who hasn’t seen it sees it once, next time they open the app, for 14 days.</p>}
+      <div className="row gap wrap">
+        {/* Not off while it loads: a button that goes off lets go of the focus it gets back after. */}
+        <button className="btn" disabled={!!busy && busy !== 'watch'} onClick={() => busy || run('watch', box.watch, '')}>
+          Watch it first
+        </button>
+        {!asking && (
+          <button className={`btn${at ? '' : ' primary'}`} disabled={!live || !!busy} onClick={() => put({ asking: true, msg: '' })}>
+            {at ? 'Play it again for everyone…' : 'Play it for everyone…'}
+          </button>
+        )}
+        {at > 0 && (
+          <button className="btn" disabled={!!busy} onClick={() => run('stop', () => box.play(false), 'It’s still on: that didn’t go through. Try again in a minute.')}>
+            Stop showing it
+          </button>
+        )}
+      </div>
+      {!live && <p className="muted small">{FILM_NEEDS_4}</p>}
+      {asking && live && (
+        <div className="cs-reset-box" role="group" aria-label="Play it for everyone">
+          <b>{at ? 'Play it again for everyone?' : 'Play it for everyone?'}</b>
+          <p className="muted small">Everyone with the app open sees it right away. Anyone else sees it once, next time they open it.</p>
+          <div className="row gap wrap">
+            <button className="btn primary" disabled={!!busy} onClick={play}>
+              {busy === 'play' ? 'Starting…' : at ? 'Play it again' : 'Play it'}
+            </button>
+            <button className="btn" disabled={!!busy} onClick={() => put({ asking: false })}>
               Cancel
             </button>
           </div>

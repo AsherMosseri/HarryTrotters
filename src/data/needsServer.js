@@ -80,7 +80,9 @@ export const FILE_CALLS = [
   'uploadOutreachPhoto',
   'uploadScoutPhoto',
 ];
-const REFUSED = new Set([...SERVER_CALLS, ...COIN_WRITES, ...FILE_CALLS]);
+// The owner's press that plays the launch film for everyone: now or not at all.
+export const NOW_ONLY = ['setFilm'];
+const REFUSED = new Set([...SERVER_CALLS, ...COIN_WRITES, ...FILE_CALLS, ...NOW_ONLY]);
 
 // Store methods that only read, and background bookkeeping the real app
 // doesn't count as a change waiting to send (or that runs by itself).

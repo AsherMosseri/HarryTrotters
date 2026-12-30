@@ -3792,6 +3792,7 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 
 /* Coin seasons and the weekly casino board (CoinSeason.jsx). */
 .cs-reset-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.ctl-film .cs-reset-box { margin-top: 10px; }
 .cs-reset-box .input { max-width: 220px; }
 .cs-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cs-check input { width: 18px; height: 18px; flex: none; }

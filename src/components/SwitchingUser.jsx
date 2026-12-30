@@ -1,5 +1,6 @@
 import './you.css';
 import { useRef, useState } from 'react';
+import { useCantWait } from '../cover.js';
 import { isOnline, onConnection, pendingCount, useSync } from '../connection.js';
 import { switchUser } from '../switchUser.js';
 import { Overlay } from './common.jsx';
@@ -61,6 +62,8 @@ function SwitchingUser({ state, onHurry, onAgain, onStay, onClose }) {
 export function useSwitchUser({ store, actor, saveNow = async () => {} }) {
   const [state, setState] = useState(null);
   const run = useRef(null);
+  // Someone on their way out: what covers the app waits for the next person.
+  useCantWait(!!state && state !== 'failed');
   const go = () => {
     if (actor.preview) return store.leave(); // looking as a teammate: there's nobody to sign out
     // Anything counted as waiting: one more small write, and once that's

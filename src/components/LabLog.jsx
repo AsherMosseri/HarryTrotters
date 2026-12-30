@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { AutoTextarea, Avatar, CloseIcon, DisplayName, Overlay, usePeople } from './common.jsx';
 import { Icon } from './shell/icons.jsx';
 import { isTouch, useEscape } from '../util.js';
+import { ONE_ROUND, useCantWait } from '../cover.js';
 import { animOn, celebrate } from '../motion.js';
 import {
   AREAS,
@@ -725,6 +726,7 @@ export function VoiceButton({ onRecorded, onError, disabled, busy }) {
   const [since, setSince] = useState(0);
   const [now, setNow] = useState(0);
   const [hint, setHint] = useState('');
+  const [asking, setAsking] = useState(false); // the browser is asking for the microphone
   const held = useRef(false);
   const rec = useRef(null);
   const timer = useRef(null);
@@ -740,21 +742,26 @@ export function VoiceButton({ onRecorded, onError, disabled, busy }) {
     const id = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(id);
   }, [since]);
+  // Nothing plays over someone who's talking: it would be in their note.
+  useCantWait(asking || since, ONE_ROUND);
   if (!canRecord()) return null;
   const start = async () => {
     if (disabled || rec.current) return;
     held.current = true;
     setHint('');
     let stream;
+    setAsking(true);
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
+      setAsking(false);
       held.current = false;
       onError?.('The microphone is blocked. Allow it in your browser’s settings to record.');
       return;
     }
     // Let go while the browser asked for the microphone: nothing to record yet.
     if (!held.current) {
+      setAsking(false);
       stream.getTracks().forEach((t) => t.stop());
       setHint('Hold the button while you talk.');
       return;
@@ -773,6 +780,7 @@ export function VoiceButton({ onRecorded, onError, disabled, busy }) {
     };
     r.start(250);
     rec.current = r;
+    setAsking(false);
     setSince(t0);
     setNow(t0);
     timer.current = setTimeout(stop, MAX_VOICE);
