@@ -114,6 +114,14 @@ button.sb-head-row { width: 100%; border: 0; background: none; color: var(--mute
 .shell .chat-head h2 { font-size: 20px; font-weight: 700; }
 .shell .chat-side { border-radius: 0; border-width: 0 0 0 1px; box-shadow: none; }
 .shell .content.robot { padding-top: max(16px, var(--sat)); }
+/* 4.0, iPad and computer: every page lines up, 28px from the sidebar and 28px
+   from the right (Tasks and Checklists stopped at 760px, Shifts at 760, Market
+   and Scout at 980, the rest wherever they liked). A page's own max-width
+   doesn't apply here; only a very wide window stops them, all at the same
+   place. Text that runs long is kept narrow inside its page instead. Chat, the
+   Arcade and Robot's drawing fill the whole room. */
+.shell.v4 .content:not(.chat, .arc, .robot) { max-width: 1720px; }
+.shell.v4 .content.today { padding-left: 28px; padding-right: 28px; }
 
 /* ---------- tasks ---------- */
 .shell .board { gap: 18px; }
@@ -6958,7 +6966,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .tk-ms-link { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
 .tk-ms-dot { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .tk-toolbar { padding-top: 8px; }
-.tk-page { max-width: 760px; }
 .tk-mine, .tk-team { display: flex; flex-direction: column; gap: 4px; }
 .tk-empty { color: var(--muted); margin: 14px 2px; }
 .tk-group { margin-top: 10px; }
@@ -7408,7 +7415,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 /* The page's own thin line, not a dark outline. */
 .tk-qa-bar .qa-line { border: 1px solid var(--border); }
 .tk-qa-bar .qa-line:focus-within { border-color: var(--accent); }
-.tk-qa-bar .qa { margin: 0; max-width: 760px; }
+.tk-qa-bar .qa { margin: 0; }
 .tk-qa-bar .qa-line { box-shadow: var(--shadow-lg); }
 .qa-more-btn { flex: none; width: 42px; height: 42px; border-radius: 10px; color: var(--muted); }
 
@@ -7525,7 +7532,6 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 
 .s4 { container-type: inline-size; }
 /* Two tabs: Shift (your shift, who's there, up next) and Hours (totals, then the log). */
-.s4-body { max-width: 760px; }
 .s4-sec { margin: 0 0 22px; }
 .s4-sec-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 .s4-sec-head h2 { margin: 0; font-size: 13px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
@@ -7605,7 +7611,7 @@ button.bk-pt, button.bk-bar, button.bk-tray { cursor: pointer; }
 .shell .s4-head { flex-wrap: nowrap; align-items: center; gap: 10px; }
 .shell .s4 .s4-seg.seg-fit { flex: none; width: auto; margin: 0; }
 :root:root:root .s4 .s4-seg[role='tablist'] > button { min-height: 40px; padding: 0 17px; }
-.shell:not(.phone-shell) .s4-head { max-width: 760px; margin-bottom: 16px; }
+.shell:not(.phone-shell) .s4-head { margin-bottom: 16px; }
 .s4-body > .s4-tiles { margin-top: 0; }
 @media (max-width: 360px) {
   .s4 .s4-tile { padding: 9px 8px; }

@@ -4407,7 +4407,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         <div className="shell-main">{inner}</div>
       </div>
     ) : (
-      <div className="shell">
+      <div className={`shell${four ? ' v4' : ''}`}>
         <Sidebar
           on={sidebarOn}
           page={page}
