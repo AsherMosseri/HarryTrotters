@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay } from './common.jsx';
 import { useConnection } from '../connection.js';
@@ -135,11 +136,11 @@ export default function NotebookExport({ api, actor, roster, shifts, tasks, mile
             </div>
             <label className="nb-field">
               <span className="mf-label">From</span>
-              <input className="input mono" type="date" value={range.from} max={range.to || undefined} onChange={(e) => setDate({ from: e.target.value })} />
+              <DayInput className="input mono" value={range.from} max={range.to || undefined} onPick={(from) => setDate({ from })} />
             </label>
             <label className="nb-field">
               <span className="mf-label">To</span>
-              <input className="input mono" type="date" value={range.to} min={range.from || undefined} onChange={(e) => setDate({ to: e.target.value })} />
+              <DayInput className="input mono" value={range.to} min={range.from || undefined} onPick={(to) => setDate({ to })} />
             </label>
             <label className="nb-field full-sm">
               <span className="mf-label">Area</span>

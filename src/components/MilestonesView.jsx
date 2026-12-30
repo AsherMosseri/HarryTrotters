@@ -1,4 +1,5 @@
 import { Icon } from './shell/icons.jsx';
+import DayInput from './DayInput.jsx';
 import { Quiet, WhenSure } from './Waiting.jsx';
 import { useSure } from '../data/heard.js';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -245,14 +246,9 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
                 <label className="field-label" htmlFor="m-start">
                   {four ? 'Starts (optional)' : 'Starts'}
                 </label>
-                <input
-                  id="m-start"
-                  className="input"
-                  type="date"
-                  value={form.start}
-                  onChange={(e) => set({ start: e.target.value })}
-                  required={!four}
-                />
+                <div className="day-field">
+                  <DayInput id="m-start" className="input" value={form.start} onPick={(start) => set({ start })} required={!four} />
+                </div>
               </>
             ) : (
               <>
@@ -268,7 +264,9 @@ export function MilestoneDialog({ roster, onClose, onCreate }) {
             <label className="field-label" htmlFor="m-end">
               Ends
             </label>
-            <input id="m-end" className="input" type="date" value={form.end} onChange={(e) => set({ end: e.target.value })} required />
+            <div className="day-field">
+              <DayInput id="m-end" className="input" value={form.end} onPick={(end) => set({ end })} required />
+            </div>
           </div>
           {badDates && <p className="form-error">The end date is before the start date.</p>}
           <textarea
@@ -376,26 +374,20 @@ function MilestonePanel({ item, roster, api, isManager, onClose, onOpenTask, onA
               <label className="field-label" htmlFor="mp-start">
                 Starts
               </label>
-              <input
-                id="mp-start"
-                className="input"
-                type="date"
-                value={m.start || ''}
-                onChange={(e) =>
-                  e.target.value && set({ start: e.target.value, ...(m.end && m.end < e.target.value ? { end: e.target.value } : {}) })
-                }
-              />
+              <div className="day-field">
+                <DayInput
+                  id="mp-start"
+                  className="input"
+                  value={m.start || ''}
+                  onPick={(start) => start && set({ start, ...(m.end && m.end < start ? { end: start } : {}) })}
+                />
+              </div>
               <label className="field-label" htmlFor="mp-end">
                 Ends
               </label>
-              <input
-                id="mp-end"
-                className="input"
-                type="date"
-                value={m.end || ''}
-                min={m.start}
-                onChange={(e) => e.target.value && set({ end: e.target.value })}
-              />
+              <div className="day-field">
+                <DayInput id="mp-end" className="input" value={m.end || ''} min={m.start} onPick={(end) => end && set({ end })} />
+              </div>
             </div>
 
             <label className="field-label">Notes</label>

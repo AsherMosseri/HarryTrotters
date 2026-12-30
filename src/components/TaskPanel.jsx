@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { SUBTEAMS, PRIORITIES, STATUSES, statusById, priorityById } from '../config.js';
 import { fullTime, relTime, useEscape } from '../util.js';
 import { Avatar, CloseIcon, DraftInput, Overlay, StatusSelect } from './common.jsx';
@@ -386,12 +387,11 @@ export default function TaskPanel({ task, api, roster, milestones = [], parts = 
                 Due
               </label>
               <div className="row gap">
-                <input
+                <DayInput
                   id="f-due"
                   className="input"
-                  type="date"
                   value={task.dueDate || ''}
-                  onChange={(e) => undoSet({ dueDate: e.target.value }, e.target.value ? 'Due date changed' : 'Due date cleared')}
+                  onPick={(dueDate) => undoSet({ dueDate }, dueDate ? 'Due date changed' : 'Due date cleared')}
                 />
                 {task.dueDate && (
                   <button className="link-btn" onClick={() => undoSet({ dueDate: '' }, 'Due date cleared')}>

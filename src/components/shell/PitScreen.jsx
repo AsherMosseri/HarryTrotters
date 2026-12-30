@@ -1,4 +1,5 @@
 import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import DayInput from '../DayInput.jsx';
 import { WhenSure } from '../Waiting.jsx';
 import { Avatar } from '../common.jsx';
 import { Icon } from './icons.jsx';
@@ -414,7 +415,7 @@ function DelayForm({ delay, field, matches, settings, api, onDone }) {
             <div className="pm-onfield-sched">
               <label className="mf-field small">
                 <span>Q{parseInt(n, 10)} was scheduled for</span>
-                <input className="input mono" type="time" value={typed ?? (found ? zoneHhmm(found.time, tz) : '')} onChange={(e) => setTyped(e.target.value || null)} />
+                <DayInput className="input mono" type="time" value={typed ?? (found ? zoneHhmm(found.time, tz) : '')} onPick={(v) => setTyped(v || null)} />
               </label>
               <p className="muted small">
                 {typed ? 'Typed in.' : found ? HOW[found.how] : 'Not on our schedule. Pull from FTC Events, or type when it was scheduled.'}
@@ -855,7 +856,7 @@ function LeaveForm({ settings, today, api, onDone }) {
       <div className="pm-onfield-sched">
         <label className="mf-field small">
           <span>Matches end at (optional)</span>
-          <input className="input mono" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <DayInput className="input mono" type="time" value={end} onPick={setEnd} />
         </label>
         <p className="muted small">Leave it empty to use the schedule and the delay. A time typed here is for today only.</p>
       </div>
@@ -924,7 +925,7 @@ function MatchForm({ match, event, onSave, onDelete, onCancel }) {
         </label>
         <label className="mf-field">
           <span>Time</span>
-          <input className="input mono" type="time" value={f.time} onChange={(e) => set({ time: e.target.value })} />
+          <DayInput className="input mono" type="time" value={f.time} onPick={(time) => set({ time })} />
         </label>
       </div>
       <div className="mf-row">

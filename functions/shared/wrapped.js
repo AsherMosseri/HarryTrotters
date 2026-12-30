@@ -74,6 +74,15 @@ export function seasonWindow(start, now) {
   const toMs = Math.min(now, nextMidnight(today));
   return { from: start, to: today, fromMs, toMs, sid: seasonIdOf(start), days: dayCount(start, today) };
 }
+// Why this season can't be opened, in plain words ('' when it can): it starts
+// the day it ends (an iPad's date picker fills in today by itself), or there's
+// nothing in it. team: computeWrapped's numbers, when they're worked out.
+export const emptySeason = (team) => !team || !['ms', 'tasks', 'logs', 'messages', 'matches', 'scouted', 'arcadeWins'].some((k) => team[k] > 0);
+export function openProblem(win, team) {
+  if (win.from >= win.to) return 'That’s today, so there’s no season to show yet. Pick the day the season started.';
+  if (team !== undefined && emptySeason(team)) return `Nothing happened from ${rangeText(win.from, win.to).replace(' – ', ' to ')}, so there’s nothing to show. Pick an earlier day.`;
+  return '';
+}
 export const dayCount = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000) + 1;
 // "Sep 8, 2026 – Apr 20, 2027"
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

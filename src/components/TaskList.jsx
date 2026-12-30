@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { STATUSES } from '../config.js';
 import { dueInfo, useMedia } from '../util.js';
 import { Avatar, CloseIcon, usePeople } from './common.jsx';
@@ -372,7 +373,7 @@ export function QuickAdd({ compact = false, placeholder = 'Add a task: “Fix in
           >
             No date
           </button>
-          <input type="date" className="input qa-date" value={dueDate || ''} onChange={(e) => setFix({ ...fix, dueDate: e.target.value })} aria-label="Pick a day" />
+          <DayInput className="input qa-date" value={dueDate || ''} onPick={(day) => setFix({ ...fix, dueDate: day })} aria-label="Pick a day" />
         </div>
       )}
     </form>

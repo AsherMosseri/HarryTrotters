@@ -171,6 +171,11 @@ input[type='date'], input[type='time'], input[type='datetime-local'], input[type
   min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none;
 }
 input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'])::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; }
+/* DayInput.jsx: an empty box an iPad filled in by itself offers that day beside it. */
+.day-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.day-field > .input { flex: 1 1 160px; }
+.day-auto { flex: none; min-height: 44px; white-space: nowrap; }
+.due-cell > .day-auto, .llp-date-box > .day-auto { position: relative; z-index: 1; margin-left: 6px; }
 
 /* ---------- gate screens ---------- */
 .gate { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }

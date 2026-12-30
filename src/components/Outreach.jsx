@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { useSure } from '../data/heard.js';
 import { WhenSure } from './Waiting.jsx';
 import { Avatar, CloseIcon, Overlay, PlusIcon } from './common.jsx';
@@ -263,11 +264,11 @@ function ExportDialog({ events, onClose }) {
             </div>
             <label className="nb-field">
               <span className="mf-label">From</span>
-              <input className="input mono" type="date" value={range.from} max={range.to || undefined} onChange={(e) => (setPreset(''), setRange((r) => ({ ...r, from: e.target.value })))} />
+              <DayInput className="input mono" value={range.from} max={range.to || undefined} onPick={(from) => (setPreset(''), setRange((r) => ({ ...r, from })))} />
             </label>
             <label className="nb-field">
               <span className="mf-label">To</span>
-              <input className="input mono" type="date" value={range.to} min={range.from || undefined} onChange={(e) => (setPreset(''), setRange((r) => ({ ...r, to: e.target.value })))} />
+              <DayInput className="input mono" value={range.to} min={range.from || undefined} onPick={(to) => (setPreset(''), setRange((r) => ({ ...r, to })))} />
             </label>
           </div>
           <div className="nb-actions">

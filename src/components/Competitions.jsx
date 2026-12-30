@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import DayInput from './DayInput.jsx';
 import { WhenSure } from './Waiting.jsx';
 import { Icon } from './shell/icons.jsx';
 import { CloseIcon, Overlay, PlusIcon } from './common.jsx';
@@ -148,19 +149,20 @@ function CompForm({ initial, onSave, onCancel, onDelete }) {
         <label className="field-label" htmlFor="cm-start">
           Starts
         </label>
-        <input
-          id="cm-start"
-          className="input"
-          type="date"
-          value={f.start}
-          onChange={(e) => set({ start: e.target.value, ...(f.end && e.target.value && f.end < e.target.value ? { end: '' } : {}) })}
-          required
-        />
+        <div className="day-field">
+          <DayInput
+            id="cm-start"
+            className="input"
+            value={f.start}
+            onPick={(start) => set({ start, ...(f.end && start && f.end < start ? { end: '' } : {}) })}
+            required
+          />
+        </div>
         <label className="field-label" htmlFor="cm-end">
           Last day
         </label>
         <div className="cm-end">
-          <input id="cm-end" className="input" type="date" value={f.end || ''} min={f.start || undefined} onChange={(e) => set({ end: e.target.value })} />
+          <DayInput id="cm-end" className="input" value={f.end || ''} min={f.start || undefined} onPick={(end) => set({ end })} />
           {f.end ? (
             <button type="button" className="link-btn" onClick={() => set({ end: '' })}>
               One day

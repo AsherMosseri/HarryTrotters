@@ -1,4 +1,5 @@
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import DayInput from '../DayInput.jsx';
 import { WhenSure } from '../Waiting.jsx';
 import { Avatar, CloseIcon, DisplayName, Overlay, usePeople } from '../common.jsx';
 import { Icon } from '../shell/icons.jsx';
@@ -66,7 +67,7 @@ function DateField({ label, value, min, max, onChange }) {
       <span>{label}</span>
       <span className={`llp-date-box${value ? ' set' : ''}`}>
         <span className="llp-date-text">{value ? new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Any day'}</span>
-        <input ref={ref} type="date" value={value} min={min || undefined} max={max || undefined} onClick={open} onChange={(e) => onChange(e.target.value)} aria-label={`${label} date`} />
+        <DayInput inputRef={ref} value={value} min={min || undefined} max={max || undefined} onClick={open} onPick={onChange} aria-label={`${label} date`} />
       </span>
     </label>
   );
