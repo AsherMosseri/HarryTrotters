@@ -79,7 +79,7 @@ export function fall({ canvas, near, box, dark, full }) {
   };
   const place = () => {
     const r = box();
-    if (!r.width || !r.height) return;
+    if (!r.width || !r.height || (r.width === w && r.height === h)) return;
     w = r.width;
     h = r.height;
     // (Soft flakes: they look the same at 1.5, for half the pixels.)

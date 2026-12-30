@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { aurora, groundOf, loadWorld, paintBot, paintMoon, paintPage, places } from './world.js';
 import { snowEdges } from './edgeSnow.js';
 import { fall, shed } from './winterMotion.js';
-import { onScrollEnd } from '../../decoMotion.js';
+import { onScrollEnd, scrollingNow } from '../../decoMotion.js';
 
 const pageBox = () => (document.querySelector('.app > .shell-v2 .app-scroll, .app .app-scroll') || document.documentElement).getBoundingClientRect();
 // Something on the page at this spot (a card, a picture, a button, words)?
@@ -71,6 +71,7 @@ export default function WinterDeco({ dark, deco, moving, page }) {
     const paint = () => {
       timer = 0;
       if (gone || !img) return;
+      if (scrollingNow()) return soon(); // never in the middle of a scroll
       const r = pageBox();
       const w = Math.round(r.width);
       const h = Math.round(r.height);
