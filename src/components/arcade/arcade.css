@@ -312,7 +312,7 @@ html:root .panel-backdrop.arc-backdrop { background: rgb(5 3 15 / 62%); z-index:
 :root .app.arcade-mode .bottom-nav button { color: #bdb6e3; }
 :root .app.arcade-mode .bottom-nav button.on { color: #f5f3ff; }
 .app.arcade-mode .app-scroll { overflow: hidden; overflow: clip; }
-html.kb-open:has(.app.arcade-mode) { --kb-behind: #120f24; } /* styles.css, "on-screen keyboard" */
+html:is(.kb-open, .kb-strip):has(.app.arcade-mode) { --kb-behind: #120f24; } /* styles.css, "on-screen keyboard" */
 .app.arcade-mode { height: 100vh; height: var(--vvh, 100dvh); min-height: 0; }
 
 /* Phones: start and share sheets rise from the bottom and fit what's in them. */

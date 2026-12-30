@@ -610,6 +610,48 @@ const PAGES = [
     },
   },
   {
+    id: 'pad-bar-strip', // a keyboard attached: only its shortcut bar, 55 to 70 points, and the page ends at it
+    device: 'iPad Pro 11',
+    viewport: { width: 1180, height: 820 },
+    view: 'checklists',
+    run: async ({ page, look, sim, shot }) => {
+      // The colors drawn at these points.
+      const colors = async (pts) => {
+        const png = (await page.screenshot({ scale: 'css' })).toString('base64');
+        return page.evaluate(async ([b64, at]) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${b64}`;
+          await img.decode();
+          const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d');
+          c.drawImage(img, 0, 0);
+          return at.map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3));
+        }, [png, pts]);
+      };
+      const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 14);
+      await page.locator('button:has-text("New checklist")').first().click();
+      const box = page.locator('.content input:visible, .panel-backdrop input:visible').first();
+      await box.tap();
+      for (const bar of [55, 70]) for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await sim({ layer: 820 - bar });
+        await sleep(700);
+        const end = 820 - bar;
+        const [pageEnd, strip, side, sideStrip] = await colors([[700, end - 6], [700, end + bar / 2], [120, end - 6], [120, end + bar / 2]]);
+        check(near(pageEnd, strip), `iPad with a keyboard attached (${bar} points, ${scheme}): behind the shortcut bar is the page's own color (${strip}, page ${pageEnd})`);
+        check(near(side, sideStrip), `and the sidebar's under the sidebar (${sideStrip}, sidebar ${side})`);
+        // Chromium spreads <body>'s color past the page by itself; iPadOS doesn't: <html> needs its own.
+        check(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor !== 'rgba(0, 0, 0, 0)'), 'and the page has a color of its own there');
+        const b = await box.boundingBox();
+        check(b.y + b.height <= end && !(await look()).kb, `the box is on screen and the app isn't squeezed for a whole keyboard`);
+        await shot(`${bar}-${scheme}`);
+      }
+      await page.evaluate(() => document.activeElement.blur());
+      await sim({});
+      await sleep(2200);
+      check(await page.evaluate(() => !document.documentElement.classList.contains('kb-strip')), 'and nothing stays behind once it goes');
+    },
+  },
+  {
     id: 'always-a-bit-short', // the page is always a status bar shorter than 100lvh
     start: { layer: 797, lvh: 844, svh: 797 },
     view: 'chat',

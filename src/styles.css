@@ -3301,7 +3301,7 @@ html.kb-open .panel-backdrop.center > .dialog { max-height: calc(var(--vvh) - 24
   html .panel-backdrop:not(.center) { --kb-behind: var(--surface); }
   html .panel-backdrop.center.arc-backdrop { --kb-behind: var(--arc-surface, #1c1736); }
   html .panel-backdrop.center:is(.kudos-backdrop, .db-backdrop, .ask-backdrop, :has(> .dialog:is(.delete-msgs, .ll-quick, .ll-payoff))) { --kb-behind: rgb(10 12 20 / 40%); }
-  html.kb-open .panel-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
+  html:is(.kb-open, .kb-strip) .panel-backdrop:not(:has(> .dialog.profile-card)) { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, var(--surface))); }
   html.kb-open .panel-backdrop.center:not(:has(> .dialog.profile-card)) { padding-bottom: 0; }
   /* (A sheet's own shadow, only above it: not on the strip behind the keyboard.) */
   html.kb-open .panel-backdrop:not(.center) > .sheet { box-shadow: 0 -12px 40px -12px rgb(0 0 0 / 30%); }
@@ -3356,6 +3356,14 @@ html.kb-bar .sheet { padding-bottom: calc(max(18px, env(safe-area-inset-bottom))
 html.kb-bar .panel-backdrop.center { padding-bottom: calc(16px + var(--kb-bar, 0px)); }
 html.kb-bar .panel-backdrop.center > .dialog { max-height: calc(100dvh - var(--pop-top, 6vh) - 16px - var(--kb-bar, 0px)); }
 html.kb-bar .sc-table { padding-bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--kb-bar, 0px)); }
+/* The same bar, when iPadOS ends the page at its top instead (kb-strip): nothing was drawn past
+   the page, and it showed as a black strip. The page's color goes on behind it, and the sidebar's
+   under the sidebar (upside down, so it starts with the color the sidebar ends in). */
+html.kb-strip { background: var(--kb-behind, var(--page-end, var(--surface))); }
+html.kb-strip body::after, html.kb-strip .sidebar::after { content: ''; position: fixed; top: 100%; left: 0; height: 160px; pointer-events: none; }
+html.kb-strip body::after { right: 0; z-index: -1; background: var(--kb-behind, var(--page-end, var(--surface))); }
+html.kb-strip .sidebar::after { width: inherit; background: var(--sidebar) bottom / 100% 100vh no-repeat; transform: scaleY(-1); }
+html.kb-strip .panel-backdrop { box-shadow: 0 0 0 100vmax rgb(10 12 20 / 40%); }
 
 /* ---------- a page iOS left short (keyboard.js, fitPage) ----------
    Put away while typing, a Home Screen app can come back as short as it was
