@@ -159,6 +159,8 @@
 
 /* Pit. */
 .s2-pit { display: flex; flex-direction: column; gap: 16px; padding: 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+/* In a column, a field's 140px is its height: a big gap under Team number. */
+.s2-pit > .mf-field { flex: none; }
 .s2-sheet .s2-pit { border: 0; padding: 0; background: none; }
 .s2-same { align-self: flex-start; min-height: 48px; display: inline-flex; align-items: center; gap: 6px; }
 .s2-notes { width: 100%; font-size: 16px; resize: vertical; }
