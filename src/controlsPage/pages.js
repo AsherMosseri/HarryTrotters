@@ -195,8 +195,9 @@ export function searchList(pages, { has = () => true } = {}) {
     out.push({ id: `p-${p.id}`, title: p.label, words: p.words, text: '', page: p.id });
     for (const i of p.items) {
       if (!has(i.id)) continue;
-      out.push({ id: i.id, title: i.title, words: i.words, text: i.hint || '', item: i, where: p.label });
+      // One of a group before the group: "gif" is most likely just GIFs.
       for (const s of i.items || []) out.push({ id: `${s.key}-${s.id}`, title: s.title, words: s.words, text: s.hint || '', item: s, where: `${p.label}, ${i.title}` });
+      out.push({ id: i.kind === 'switch' ? `${i.key}-${i.id}` : i.id, title: i.title, words: i.words, text: i.hint || '', item: i, where: p.label });
     }
   }
   for (const [id, s] of Object.entries(SUBPAGES)) if (has(id)) out.push({ id: `p-${id}`, title: s.label, words: s.words, text: '', page: id });

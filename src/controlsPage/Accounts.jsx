@@ -91,10 +91,8 @@ export default function Accounts({ people, account, me }) {
               {asking === n && a?.hasPassword && !a.asked && (
                 <div className="cs-reset-box ctl-ask" role="group" aria-label={`Reset ${n}’s password`}>
                   <b>Reset {n.split(' ')[0]}’s password?</b>
-                  <p>
-                    {a.devices ? 'They’ll get a pop-up to confirm first.' : 'They’re not signed in anywhere, so they can’t be asked first.'}
-                    {a.setAt ? ` It was set ${relTime(a.setAt)}.` : ''}
-                  </p>
+                  <p>{a.devices ? 'They’ll get a pop-up to confirm first.' : 'They’re not signed in anywhere, so they can’t be asked first.'}</p>
+                  {a.setAt > 0 && <p className="ctl-hint">Password set {relTime(a.setAt)}</p>}
                   <div className="row gap wrap">
                     <button className="btn danger" onClick={() => reset(n)}>
                       {a.devices ? 'Ask them' : 'Reset anyway'}

@@ -60,7 +60,7 @@ export default function GifLookup() {
           </button>
         ))}
         {status === 'loading' && !results.length && <p className="muted small">Loading…</p>}
-        {status === 'error' && <p className="muted small">Couldn't reach GIPHY. Check the connection.</p>}
+        {status === 'error' && <p className="muted small">Couldn’t reach GIPHY. Check the connection.</p>}
         {status === 'ready' && !results.length && <p className="muted small">No GIFs found.</p>}
       </div>
       <p className="giphy-credit">Powered by GIPHY</p>

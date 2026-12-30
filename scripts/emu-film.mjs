@@ -64,6 +64,7 @@ const box = boss.locator('.ctl-film');
 const openControls = async () => {
   await boss.locator('.me-chip').first().click();
   await boss.locator('button:text-is("Controls")').first().click();
+  await boss.locator('.controls-page [data-page=launch]').click(); // the card on top, or its row
   await box.scrollIntoViewIfNeeded();
 };
 const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/emu-film-${name}.png` });

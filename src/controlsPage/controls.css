@@ -1,8 +1,8 @@
 /* The owner's Controls (components/ControlsPage.jsx): Help's window (help.css)
    with cards of rows and switches in it. */
-.panel-backdrop.center > .dialog.controls-page { --off: #92400e; --off-bg: #fef3c7; gap: 0; }
-:root[data-theme='dark'] .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .panel-backdrop.center > .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; } }
+.panel-backdrop.center > .dialog.controls-page { --off: #92400e; --off-bg: #fef3c7; --hero: var(--accent); --hero-ink: #fff; gap: 0; }
+:root[data-theme='dark'] .panel-backdrop.center > .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; --hero: var(--surface); --hero-ink: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .panel-backdrop.center > .dialog.controls-page { --off: #fcd34d; --off-bg: #3f2f0c; --hero: var(--surface); --hero-ink: var(--accent); } }
 @media (min-width: 761px) { .panel-backdrop.center > .dialog.controls-page { width: 620px; } }
 .controls-page .help-scroll { gap: 14px; padding-top: 14px; }
 .controls-page :is(p, h3) { margin: 0; }
@@ -14,7 +14,7 @@
 
 /* ---- the front ---- */
 .ctl-hero { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; background: var(--accent-soft); }
-.ctl-hero-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--accent); color: #fff; }
+.ctl-hero-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--hero); color: var(--hero-ink); }
 .ctl-hero-text { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; }
 .ctl-hero-text > b { font-size: 18px; line-height: 1.25; }
 .ctl-group-of { display: flex; flex-direction: column; gap: 7px; }
@@ -26,7 +26,7 @@
 .ctl-pad > h3 + p { margin-top: -6px; }
 .ctl-card > .help-row { min-height: 50px; }
 .ctl-card > .help-row .small { flex: none; font-size: 14px; font-weight: 500; }
-.ctl-card > .help-row .ctl-hint { font-weight: 400; }
+.ctl-card > .help-row .grow > .ctl-hint { display: block; }
 /* Something that's off: the one thing here with a color of its own. */
 .ctl-off { flex: none; display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--off-bg); color: var(--off); font-size: 13px; font-weight: 650; line-height: 1.4; }
 .ctl-off.bad { background: var(--danger); color: #fff; }
@@ -74,11 +74,12 @@ p.ctl-foot, .ctl-foot > p { font-size: 14px; }
 .controls-page .cs-check { gap: 10px; min-height: 44px; font-size: 15px; }
 .controls-page .cs-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
 .controls-page .cs-check > span { display: flex; flex-direction: column; gap: 2px; }
+.acct-row { min-height: 60px; }
 .ctl-ask { margin: 0 14px 14px; }
 .acct-waiting { color: var(--accent); font-weight: 600; }
 .acct-locked { color: var(--danger-text, var(--danger)); font-weight: 600; }
 .ctl-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; }
-.ctl-person { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ctl-person { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 56px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .ctl-person:hover { background: var(--surface-2); }
 /* Loans, coins and the coin season bring their own rows (Loans.jsx, CoinTools.jsx, CoinSeason.jsx). */
 .ctl-embed { display: flex; flex-direction: column; gap: 14px; }
@@ -102,3 +103,7 @@ p.ctl-foot, .ctl-foot > p { font-size: 14px; }
   .ctl-hero { flex-wrap: wrap; }
   .ctl-hero > .btn { flex: 1 0 100%; justify-content: center; }
 }
+/* Back and Close are big enough to tap, without pushing the title over. */
+.controls-page .panel-head .icon-btn { flex: none; width: 44px; height: 44px; margin: -3px; }
+/* Holds the hidden words inside it, or they stretch the whole box on a phone. */
+.controls-page .help-scroll { position: relative; }

@@ -1,7 +1,7 @@
 // Emulator check for the owner's Ads page and coin settings through the real
 // app and the real rules: every ad change saves right away (and a tab's own
 // amount really goes away), an ad you're writing only with its Save, and the
-// coin settings (Controls → Coins) send only what was changed.
+// coin settings (Controls → Coins and Arcade → Coin tools) send only what was changed.
 // Names are made up, except the owner's (src/config.js). Run inside:
 //   timeout 600 npx firebase-tools@15.39.0 emulators:exec --only firestore,auth --project demo-fixe6 "node scripts/emu-pages-e6.mjs"
 import { checks } from './assert.mjs';
@@ -48,7 +48,8 @@ const controls = async () => {
 
 await step('ads', async () => {
   await controls();
-  await p.locator('.ctl-quick button:has-text("Ads")').click();
+  await p.locator('.controls-page [data-page=ads]').click();
+  await p.locator('.controls-page [data-page=adsettings]').click();
   const page = p.locator('[role=dialog][aria-label="Ads"]');
   await page.locator('.ads-people .chip:has-text("Ola Reed")').click();
   ok(await until(async () => (await ads()).people.length === 2), 'someone picked: saved, with no Save to press');
@@ -80,7 +81,8 @@ await step('ads', async () => {
 
 await step('coins', async () => {
   await controls();
-  await p.locator('.controls-page [role=tab]:has-text("Coins")').click();
+  await p.locator('.controls-page [data-page=coins]').click();
+  await p.locator('.controls-page [data-page=cointools]').click();
   await p.locator('.cmd-fold-btn:has-text("Prices to stop ads")').click();
   const week = p.locator('input[aria-label="No ads for a week"]');
   eq(await week.inputValue(), '100', 'the price they set before');

@@ -222,7 +222,7 @@ export default function ControlsPage({
                     <LaunchCard show={hero} state={four} onOpen={() => open('launch')} />
                   </WhenSure>
                 )}
-                <SearchBox key="search" value={q} onChange={setQ} placeholder="Search, like “GIFs” or “loans”" label="Search Controls" />
+                <SearchBox key="search" value={q} onChange={setQ} placeholder="Find a switch, like “GIFs”" label="Search Controls" />
                 {typed ? (
                   found.length ? (
                     <div className="ctl-card ctl-found">
