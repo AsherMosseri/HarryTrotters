@@ -4,7 +4,7 @@
 // Run: node scripts/test-controls.mjs
 import { readFileSync } from 'node:fs';
 import { FEATURES, FEATURE_GROUPS, makeControls } from '../src/controls.js';
-import { FRONT, SUBPAGES, controlsPages, flip, isOff, offWords, searchList, stateOf, switchesIn } from '../src/controlsPage/pages.js';
+import { FRONT, SUBPAGES, controlsPages, flip, isOff, offWords, searchList, stateOf, unflip, switchesIn } from '../src/controlsPage/pages.js';
 import { searchTopics } from '../src/help/search.js';
 import { checks } from './assert.mjs';
 
@@ -81,10 +81,12 @@ const before = { off: ['polls', 'fonts', 'borders'], tabsOff: ['scout'], channel
 const off = flip(before, looks, false);
 eq(Object.keys(off.patch), ['off'], 'only the list it’s in is saved');
 eq([...off.patch.off].sort(), [...ids, 'polls'].sort(), 'mixed, all off: every one, none twice, the rest as they were');
-eq({ ...before, ...off.patch, ...off.undo }, before, '…Undo: exactly what was there');
+eq({ ...before, ...unflip(before, { ...before, ...off.patch }, looks) }, before, '…Undo: exactly what was there');
 const on = flip(before, looks, true);
 eq(on.patch.off, ['polls'], 'mixed, all on: only its own come back');
-eq({ ...before, ...on.patch, ...on.undo }, before, '…Undo: exactly what was there');
+eq({ ...before, ...unflip(before, { ...before, ...on.patch }, looks) }, before, '…Undo: exactly what was there');
+// Something else switched on another device before Undo: it stays as they left it.
+eq(unflip(before, { ...before, off: [...off.patch.off.filter((id) => id !== 'polls'), 'gifs'] }, looks).off, ['fonts', 'borders', 'gifs'], 'Undo only takes back its own');
 eq(before.off, ['polls', 'fonts', 'borders'], 'what’s on hand isn’t changed');
 // One switch leaves the others alone.
 const fonts = looks.items.find((s) => s.id === 'fonts');
@@ -93,7 +95,7 @@ eq(flip({}, fonts, false).patch, { off: ['fonts'] }, 'from nothing saved');
 // A page can hold two lists (Chat: features and channels).
 const chat = flip(before, page('chat'), false);
 eq(Object.keys(chat.patch).sort(), ['channelsOff', 'off'], 'all of Chat: its two lists, not the tabs');
-eq({ ...before, ...chat.patch, ...chat.undo }, before, '…Undo: both back');
+eq({ ...before, ...unflip(before, { ...before, ...chat.patch }, page('chat')) }, before, '…Undo: both back');
 eq(stateOf({ ...before, ...chat.patch }, page('chat')).state, 'off', '…and all of it is off');
 ok(isOff({ ...before, ...chat.patch }, fonts), '…a look that was off still is');
 // What it saves is what the app reads.

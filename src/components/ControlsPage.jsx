@@ -4,7 +4,7 @@ import { BackButton, PageRow, SearchBox, usePages } from '../help/pages.jsx';
 import { enoughTyped, searchTopics } from '../help/search.js';
 import '../help/help.css';
 import '../controlsPage/controls.css';
-import { FRONT, SUBPAGES, controlsPages, flip, offWords, searchList, stateOf } from '../controlsPage/pages.js';
+import { FRONT, SUBPAGES, controlsPages, flip, offWords, searchList, stateOf, unflip } from '../controlsPage/pages.js';
 import { Item } from '../controlsPage/Switches.jsx';
 import { FilmSection, FourSection, LaunchCard, launchCard } from '../controlsPage/Launch.jsx';
 import Accounts from '../controlsPage/Accounts.jsx';
@@ -69,6 +69,24 @@ export default function ControlsPage({
   // or what went wrong.
   const [four, setFour] = useState({ asking: false, reset: null, busy: false, msg: '', failed: false });
   const [filmNow, setFilmNow] = useState({ asking: false, busy: '', msg: '', at: 0 });
+  // 4.0 turned back off, here or on another device: what the launch said is old.
+  const liveNow = doc.v4Live === true;
+  const wasLive = useRef(liveNow);
+  useEffect(() => {
+    if (wasLive.current && !liveNow) setFour((s) => (s.busy ? s : { asking: false, reset: null, busy: false, msg: '', failed: false }));
+    wasLive.current = liveNow;
+  }, [liveNow]);
+  // A double tap on a row: the page opens under the finger, and the second tap
+  // mustn't switch something off for everyone.
+  const openedAt = useRef(0);
+  useLayoutEffect(() => {
+    openedAt.current = page ? performance.now() : 0;
+  }, [page]);
+  const tooSoon = (e) => {
+    if (!page || !e.detail || performance.now() - openedAt.current > 350) return; // detail 0: from the keyboard
+    e.preventDefault();
+    e.stopPropagation();
+  };
   // Escape closes what's on top first, then goes back one page, then closes this.
   useEscape(() => (page ? back() : onClose()), !covered);
   // Back from Shutdown, Commands or Ads: on the row that opened it.
@@ -92,8 +110,8 @@ export default function ControlsPage({
     return onSave(patch);
   };
   const butYou = doc.applyToMe ? '' : ' but you';
-  // Each switch changes the whole team at once, so it offers Undo (puts the
-  // lists back). More than one at a time off is asked about first, and so is a
+  // Each switch changes the whole team at once, so it offers Undo (puts
+  // those back). More than one at a time off is asked about first, and so is a
   // group with some on and some off, since either way changes all of it.
   const turn = async (item, on) => {
     const { all, off, state } = stateOf(latest.current, item);
@@ -119,9 +137,9 @@ export default function ControlsPage({
       danger: true,
     });
   const apply = (item, on, what) => {
-    const { patch, undo } = flip(latest.current, item, on);
-    save(patch);
-    undoable({ text: `${what} ${on ? 'on' : 'off'} for everyone`, undo: () => save(undo) });
+    const before = latest.current;
+    save(flip(before, item, on).patch);
+    undoable({ text: `${what} ${on ? 'on' : 'off'} for everyone`, undo: () => save(unflip(before, latest.current, item)) });
   };
   // Loans are the bank's (the server saves them), so it can say no.
   const [loanNow, setLoanNow] = useState({ want: null, busy: false, err: '' });
@@ -137,7 +155,7 @@ export default function ControlsPage({
   const go = { flip: turn, save, loans: turnLoans };
 
   // ---------- the pages ----------
-  const live = doc.v4Live === true;
+  const live = liveNow;
   const played = filmOf(doc);
   const hero = launch4 ? launchCard({ live, liveAt: doc.v4LiveAt, filmAt: film ? played?.at : 1 }) : '';
   const pages = useMemo(() => controlsPages({ views, channels }), [views, channels]);
@@ -219,7 +237,7 @@ export default function ControlsPage({
               <>
                 {hero && !typed && (
                   <WhenSure of="?Controls" lines={2}>
-                    <LaunchCard show={hero} state={four} onOpen={() => open('launch')} />
+                    <LaunchCard show={hero} state={four} film={filmNow} onOpen={() => open('launch')} />
                   </WhenSure>
                 )}
                 <SearchBox key="search" value={q} onChange={setQ} placeholder="Find a switch, like “GIFs”" label="Search Controls" />
@@ -248,14 +266,14 @@ export default function ControlsPage({
                 )}
               </>
             ) : (
-              <div className="help-page ctl-page" key={page}>
+              <div className="help-page ctl-page" key={page} onClickCapture={tooSoon}>
                 {here.items.length > 0 && <div className="ctl-card">{items(here.items)}</div>}
                 {links.length > 0 && <div className="ctl-card">{links.map((id) => row(id))}</div>}
                 {page === 'launch' && (
-                  <>
+                  <WhenSure of="?Controls" lines={4}>
                     {launch4 && <FourSection live={live} launch={launch4} onSave={onSave} season={season} state={four} setState={setFour} />}
                     {film && <FilmSection film={played} live={live} box={film} state={filmNow} setState={setFilmNow} />}
-                  </>
+                  </WhenSure>
                 )}
                 {page === 'people' && <SeeAs people={people} onPreview={onPreview} />}
                 {page === 'accounts' && <Accounts people={people} account={account} me={me} />}

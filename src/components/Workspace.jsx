@@ -1593,10 +1593,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       .map((d) => ({ ...d, announce: false, private: true, members: (d.members || []).map(rename) }))
       .map((d) => ({ ...d, mine: d.members.includes(actor.name) }));
     for (const d of priv) merged.set(d.id, d);
-    const shown = (c) => (!c.deleted || c.id === 'announcements' || c.id === 'general') && controls.channelOn(c.id);
-    const channels = [...merged.values()]
-      .filter((c) => shown(c) && (!c.private || c.mine))
-      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name))
+    const exists = (c) => !c.deleted || c.id === 'announcements' || c.id === 'general';
+    const shown = (c) => exists(c) && controls.channelOn(c.id);
+    // Switched off or not: Controls lists these, or one that's off for its
+    // owner too (Apply to me too) couldn't be turned back on.
+    const everyChannel = [...merged.values()]
+      .filter((c) => exists(c) && (!c.private || c.mine))
+      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
+    const channels = everyChannel
+      .filter(shown)
       .map((c) => ({ ...c, key: c.id, kind: 'channel', label: `#${c.name}` }));
     const teamPrivate = actor.admin
       ? priv.filter((c) => !c.mine && shown(c)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ ...c, key: c.id, kind: 'channel', label: `#${c.name}` }))
@@ -1613,6 +1618,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     const dmsOn = controls.isOn('dms');
     return {
       channels,
+      everyChannel,
       dms: dmsOn ? dms.filter((d) => d.mine) : [],
       teamDms: dmsOn ? dms.filter((d) => !d.mine) : [],
       teamPrivate,
@@ -6476,7 +6482,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             <ControlsPage
               doc={{ ...controlsDoc, tabsOff: hiddenTabs }}
               views={showRobot ? VIEWS : VIEWS.filter(([id]) => id !== 'robot')}
-              channels={convs.channels}
+              channels={convs.everyChannel}
               people={roster.filter((n) => n !== actor.name)}
               shutdown={shutdown}
               commandsOff={(settings.commands?.off || []).length}

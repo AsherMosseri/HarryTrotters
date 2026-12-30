@@ -18,7 +18,12 @@ export function OnOff({ state, onChange, label, disabled }) {
           if (el) el.indeterminate = state === 'mixed';
         }}
         disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
+        onChange={(e) => {
+          const on = e.target.checked;
+          // The tap clears it, and a question that's canceled draws nothing new.
+          e.target.indeterminate = state === 'mixed';
+          onChange(on);
+        }}
         aria-label={label}
       />
       <span />

@@ -70,7 +70,7 @@ export function controlsPages({ views = [], channels = [] } = {}) {
         { kind: 'switch', key: 'off', id: 'dms', title: 'Direct messages', hint: 'Sending and reading DMs', words: 'dms private' },
         group('g-files', 'Photos and files', 'Photos, videos and files, old ones too', ['photos', 'files']),
         group('g-gifs', 'GIFs, stickers and emoji', 'GIFs, stickers and the team’s own emoji', ['gifs', 'stickers', 'teamEmoji']),
-        group('g-polls', 'Polls', 'All polls, and the ones people have to answer', ['polls', 'requiredPolls']),
+        group('g-polls', 'Polls and required polls', 'All polls, and the ones people have to answer', ['polls', 'requiredPolls']),
         group('g-mentions', 'Mentions', '@someone, and @everyone', ['mentions', 'everyone']),
         group('g-tools', 'Message tools', 'Reactions, replies, editing, pins and more', ['reactions', 'replies', 'editing', 'pins', 'search', 'linkPreviews', 'formatting', 'makeTask']),
         f('channelRequests'),
@@ -165,20 +165,31 @@ export function stateOf(doc, x) {
   const off = all.filter((s) => isOff(doc, s));
   return { all, off, state: !off.length ? 'on' : off.length === all.length ? 'off' : 'mixed' };
 }
-// Turn them on or off. patch: what to save (only the lists it touches); undo:
-// those lists as they were, so Undo puts back exactly what was there.
+// Turn them on or off. patch: what to save (only the lists it touches).
 export function flip(doc, x, on) {
   const patch = {};
-  const undo = {};
   const list = switchesIn(x);
   for (const key of KEYS) {
     const ids = list.filter((s) => s.key === key).map((s) => s.id);
     if (!ids.length) continue;
     const cur = doc?.[key] || [];
-    undo[key] = cur;
     patch[key] = on ? cur.filter((id) => !ids.includes(id)) : [...new Set([...cur, ...ids])];
   }
-  return { patch, undo };
+  return { patch };
+}
+// Undo that: these switches as they were in `before`, and every other one as it
+// is `now` (something else may have been switched since, on another device).
+export function unflip(before, now, x) {
+  const patch = {};
+  const list = switchesIn(x);
+  for (const key of KEYS) {
+    const ids = list.filter((s) => s.key === key).map((s) => s.id);
+    if (!ids.length) continue;
+    const was = before?.[key] || [];
+    const cur = now?.[key] || [];
+    patch[key] = [...was.filter((id) => ids.includes(id) || cur.includes(id)), ...cur.filter((id) => !ids.includes(id) && !was.includes(id))];
+  }
+  return patch;
 }
 // "Judging off", "3 off": a page's few words on the front. A long name is "1
 // off", so it fits beside the page's name on a phone.

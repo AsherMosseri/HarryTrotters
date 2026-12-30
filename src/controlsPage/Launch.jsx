@@ -15,9 +15,20 @@ const NEW_FOR = 30 * 864e5;
 // that it's a normal row ('').
 export const launchCard = ({ live, liveAt = 0, filmAt = 0, now = Date.now() }) => (!live ? 'launch' : !filmAt && now - liveAt < NEW_FOR ? 'film' : '');
 
-export function LaunchCard({ show, state, onOpen }) {
+// state: the launch's, film: the film's (both kept in ControlsPage).
+export function LaunchCard({ show, state, film: play = {}, onOpen }) {
   const film = show === 'film';
-  const wrong = !film && state.failed;
+  const words = film
+    ? play.busy === 'play'
+      ? 'Starting…'
+      : play.msg
+        ? 'The film didn’t start'
+        : '4.0 is on for everyone'
+    : state.busy
+      ? 'Launching…'
+      : state.failed
+        ? 'The launch may not have gone through'
+        : 'Only you have 4.0 right now';
   return (
     <section className="ctl-hero" aria-label={film ? 'Launch film' : 'Launch 4.0'}>
       <span className="ctl-hero-ic" aria-hidden="true">
@@ -25,7 +36,7 @@ export function LaunchCard({ show, state, onOpen }) {
       </span>
       <span className="ctl-hero-text">
         <b>{film ? 'Play the launch film' : 'Launch 4.0'}</b>
-        <span>{film ? '4.0 is on for everyone' : state.busy ? 'Launching…' : wrong ? 'The launch may not have gone through' : 'Only you have 4.0 right now'}</span>
+        <span>{words}</span>
       </span>
       <button type="button" className="btn primary" data-page="launch" onClick={onOpen}>
         {film ? 'Open film page' : 'Open launch page'}

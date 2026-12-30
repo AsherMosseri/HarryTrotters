@@ -49,6 +49,7 @@ const controls = async () => {
 await step('ads', async () => {
   await controls();
   await p.locator('.controls-page [data-page=ads]').click();
+  await p.waitForTimeout(420); // a tap in a page's first 350 ms doesn't count
   await p.locator('.controls-page [data-page=adsettings]').click();
   const page = p.locator('[role=dialog][aria-label="Ads"]');
   await page.locator('.ads-people .chip:has-text("Ola Reed")').click();
@@ -82,6 +83,7 @@ await step('ads', async () => {
 await step('coins', async () => {
   await controls();
   await p.locator('.controls-page [data-page=coins]').click();
+  await p.waitForTimeout(420); // a tap in a page's first 350 ms doesn't count
   await p.locator('.controls-page [data-page=cointools]').click();
   await p.locator('.cmd-fold-btn:has-text("Prices to stop ads")').click();
   const week = p.locator('input[aria-label="No ads for a week"]');

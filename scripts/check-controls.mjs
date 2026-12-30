@@ -57,7 +57,7 @@ async function open({ w = 1180, h = 820, scheme = 'light', controls = null, redu
 }
 const title = (box) => box.locator('.panel-head h2').textContent();
 const focused = (page) => page.evaluate(() => document.activeElement?.closest('[data-page]')?.dataset.page || document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName);
-const settle = (page) => page.waitForTimeout(350);
+const settle = (page) => page.waitForTimeout(420); // a tap in a page's first 350 ms doesn't count
 const flipIn = (box, id) => box.locator(`[data-item="${id}"] .ctl-switch`).first();
 const ask = (page) => page.locator('[role=alertdialog], [role=dialog]:not(.controls-page)').last();
 const sorted = (a = []) => [...a].sort();
@@ -82,6 +82,7 @@ const sorted = (a = []) => [...a].sort();
 
   // Escape: one page at a time, then it closes.
   await box.locator('[data-page=coins]').click();
+  await settle(page);
   await box.locator('[data-page=loans]').click();
   await settle(page);
   eq(await title(box), 'Loan settings', 'a page inside a page');
@@ -175,6 +176,42 @@ const sorted = (a = []) => [...a].sort();
   await ask(page).locator('button', { hasText: /^Turn all off$/ }).click();
   await settle(page);
   eq(sorted((await demo(page)).off), sorted([...held.off, 'profilePictures', 'gifAvatars']), '…then both are off');
+  await ctx.close();
+}
+
+// ---------- a double tap, and switches that are off for the owner too ----------
+{
+  const { ctx, page, box } = await open({ controls: { ...MIXED, applyToMe: true } });
+  const r = await box.locator('[data-page="tabs"]').boundingBox();
+  for (const part of [0.5, 0.8, 0.93, 0.97]) {
+    await page.mouse.dblclick(r.x + r.width * part, r.y + r.height / 2);
+    await settle(page);
+    eq((await demo(page)).tabsOff, ['judging'], `double tap on Tabs at ${part}: nothing switched`);
+    await page.keyboard.press('Escape');
+    await settle(page);
+  }
+  await box.locator('[data-page="chat"]').click();
+  await settle(page);
+  await box.locator('[data-item="g-channels"] .ctl-fold').click();
+  const general = box.locator('[data-item="g-channels"] .ctl-subs .ctl-line', { hasText: '#general' });
+  await general.locator('.ctl-switch').click();
+  await settle(page);
+  eq((await demo(page)).channelsOff, ['general'], 'Apply to me too, #general off');
+  eq(await general.locator('input').isChecked(), false, '…it’s still listed, as off');
+  await page.keyboard.press('Escape');
+  await settle(page);
+  ok(/2 off/.test(await box.locator('[data-page="chat"]').textContent()), '…and the front counts it');
+  await box.locator('[data-page="chat"]').click();
+  await settle(page);
+  await box.locator('[data-item="g-channels"] .ctl-fold').click();
+  await general.locator('.ctl-switch').click();
+  await settle(page);
+  eq((await demo(page)).channelsOff, [], '…and it can be turned back on');
+  const some = box.locator('[data-item="g-mentions"] > .ctl-line input');
+  await box.locator('[data-item="g-mentions"] > .ctl-line .ctl-switch').click();
+  await page.locator('button:visible', { hasText: /^Cancel$/ }).last().click();
+  await settle(page);
+  eq(await some.evaluate((el) => el.indeterminate), true, 'a mixed group, canceled: still mixed for a screen reader');
   await ctx.close();
 }
 
