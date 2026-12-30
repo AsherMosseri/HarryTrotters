@@ -494,7 +494,7 @@ export default function TodayV4({
                 <i className="beacon" />
               </div>
             )}
-            {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} />}
+            {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} clocked={scene === 'winter'} />}
           </>
         )}
         {band ? (

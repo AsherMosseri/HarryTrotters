@@ -2,41 +2,34 @@
 // the band's words, as dark snow) and the look's tiles. The painter is loaded
 // when it's first needed; until then the box shows its own night sky.
 import { useEffect, useRef } from 'react';
+import { still } from './still.js';
 
 export default function WinterScene({ whole = false, className = '' }) {
   const ref = useRef(null);
   useEffect(() => {
-    const cv = ref.current;
+    const el = ref.current;
     let gone = false;
     let ro = null;
     import('./world.js').then(async ({ loadWorld, paintBand }) => {
       const img = await loadWorld();
       if (gone) return;
-      let was = '';
       const paint = () => {
-        const w = cv.offsetWidth;
-        const h = cv.offsetHeight;
-        const dpr = 2;
-        const key = `${w} ${h}`;
-        if (!w || !h || key === was) return;
-        was = key;
-        cv.width = w * dpr;
-        cv.height = h * dpr;
-        const g = cv.getContext('2d');
-        g.scale(dpr, dpr);
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        if (!w || !h) return;
         // The band: its scene is as tall as --ws-h (winter.css).
-        const art = whole ? parseFloat(getComputedStyle(cv).getPropertyValue('--ws-h')) || 104 : h * 1.04;
-        paintBand(g, img, w, h, art);
-        cv.dataset.on = '1';
+        const art = whole ? parseFloat(getComputedStyle(el).getPropertyValue('--ws-h')) || 104 : h * 1.04;
+        still(el, `band ${w} ${h} ${art}`, w, h, 2, (g) => paintBand(g, img, w, h, art));
+        el.dataset.on = '1';
       };
       paint();
       ro = new ResizeObserver(paint);
-      ro.observe(cv);
+      ro.observe(el);
     }).catch(() => {});
     return () => {
       gone = true;
       ro?.disconnect();
     };
   }, [whole]);
-  return <canvas ref={ref} className={`ws-scene ws-winter ${className}`} aria-hidden="true" />;
+  return <div ref={ref} className={`ws-scene ws-winter ${className}`} aria-hidden="true" />;
 }

@@ -3,20 +3,25 @@
 // has shown.
 //
 //   the horizon   behind every page: sky, moon and stars or a pale morning,
-//                 hills, pines, the cabin and the snowbot (world.js). Painted
-//                 once per size; the northern lights over it sway slowly on Full.
-//   the edges     snow on cards, the sidebar and the message box (edgeSnow.js)
-//   the air       falling snow and loose clumps (winterMotion.js)
+//                 hills, pines, the cabin and the snowbot (world.js), each an
+//                 image made once per size (still.js)
+//   the edges     Medium and Full: snow on cards, the sidebar and the message
+//                 box (edgeSnow.js)
+//   the air       Full: falling snow and loose clumps (winterMotion.js), and
+//                 the northern lights sway
 //
 // Still (Reduce Motion, Animations off, Calm chat): the horizon and the snow
 // lying on things, all of it there from the start.
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { aurora, groundOf, loadWorld, paintBot, paintMoon, paintPage, places } from './world.js';
 import { snowEdges } from './edgeSnow.js';
+import { still } from './still.js';
+import { holdPictures } from './winterClock.js';
 import { fall, shed } from './winterMotion.js';
 import { onScrollEnd, scrollingNow } from '../../decoMotion.js';
 
-const pageBox = () => (document.querySelector('.app > .shell-v2 .app-scroll, .app .app-scroll') || document.documentElement).getBoundingClientRect();
+// The page: the box that scrolls. (A phone's and a wide screen's are two different ones.)
+const pageEl = () => document.querySelector('.app .app-scroll');
 // Something on the page at this spot (a card, a picture, a button, words)?
 const PLAIN = /^(rgba\(0, 0, 0, 0\)|transparent)$/;
 const thing = (el) => el.matches('.day-sep, .new-sep, hr') || /^(IMG|SVG|CANVAS|VIDEO|BUTTON|INPUT|TEXTAREA|SELECT|A)$/i.test(el.tagName) || !PLAIN.test(getComputedStyle(el).backgroundColor) || [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
@@ -31,23 +36,44 @@ const roomFor = (r, sc) => {
   }
   return true;
 };
-// Words with nothing but the scenery behind them, between these heights?
-const wordsIn = (top, end, sc) => {
-  const walk = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT);
+// The lines of words in this box with nothing but the scenery behind them.
+const bareWords = (sc, box) => {
+  const out = [];
   const range = document.createRange();
+  const known = new Map(); // element → is the scenery right behind it?
+  const bare = (el) => {
+    if (!el || el === sc) return true;
+    if (!known.has(el)) {
+      const s = getComputedStyle(el);
+      known.set(el, PLAIN.test(s.backgroundColor) && s.backgroundImage === 'none' && bare(el.parentElement));
+    }
+    return known.get(el);
+  };
+  const walk = document.createTreeWalker(sc, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(), i = 0; n && i < 4000; n = walk.nextNode(), i++) {
     if (!n.data.trim()) continue;
     range.selectNodeContents(n);
     const r = range.getBoundingClientRect();
-    if (!r.width || r.bottom < top || r.top > end) continue;
-    let el = n.parentElement;
-    while (el && el !== sc && PLAIN.test(getComputedStyle(el).backgroundColor) && getComputedStyle(el).backgroundImage === 'none') el = el.parentElement;
-    if (!el || el === sc) return true;
+    if (!r.width || r.bottom < box.top || r.top > box.bottom || !bare(n.parentElement)) continue;
+    out.push(...range.getClientRects());
   }
-  return false;
+  return out;
 };
-// The last one painted, for coming back from the Arcade.
-let kept = { key: '', cv: null };
+// Fits the scenery to what a page pins to its edges. At the bottom (the
+// message box, Tasks' quick add): it stands in the snow, the land comes up that
+// far, so the snowbot isn't behind it. At the top, Tasks' tabs on a phone: they
+// have the page's own color, and stay when it scrolls, so the sky starts below
+// the place they have in the page.
+const fit = (el) => {
+  const sc = pageEl();
+  if (!el || !sc) return;
+  const pinned = sc.querySelector('.tk-qa-bar, .composer');
+  el.style.setProperty('--lift', `${Math.min(90, pinned ? pinned.offsetHeight - (pinned.matches('.composer') ? 10 : 22) : 0)}px`);
+  const tabs = sc.querySelector(':scope > .tk-seg-row');
+  const next = tabs && getComputedStyle(tabs).position === 'sticky' && tabs.nextElementSibling;
+  if (next) el.style.setProperty('--clear', `${Math.round(next.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop + 8)}px`);
+  else el.style.removeProperty('--clear');
+};
 
 export default function WinterDeco({ dark, deco, moving, page }) {
   const back = useRef(null);
@@ -58,7 +84,7 @@ export default function WinterDeco({ dark, deco, moving, page }) {
   const air = useRef(null);
   const near = useRef(null);
   const run = useRef(null);
-  const { level, edges } = deco;
+  const { level, edges, air: snows } = deco;
   const full = level === 'full';
   const small = level === 'subtle';
 
@@ -72,7 +98,7 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       timer = 0;
       if (gone || !img) return;
       if (scrollingNow()) return soon(); // never in the middle of a scroll
-      const r = pageBox();
+      const r = (pageEl() || document.documentElement).getBoundingClientRect();
       const w = Math.round(r.width);
       const h = Math.round(r.height);
       if (w < 100 || h < 100 || document.documentElement.classList.contains('kb-open')) return;
@@ -80,47 +106,23 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       const more = w <= 760 ? 20 : 0;
       Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${w}px`, height: `${h + more}px` });
       el.style.setProperty('--more', `${more}px`);
+      fit(el);
       run.current?.place();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       el.style.setProperty('--ground', groundOf(dark));
       el.style.setProperty('--mist', dark ? '14 29 62' : '240 241 249');
       const at = places(w, h, small);
       el.style.setProperty('--land', `${at.land + more}px`);
-      const put = (c, { right, top, bottom, size }, draw) => {
-        if (!c || c.dataset.key === `${size} ${dark}`) return;
-        c.dataset.key = `${size} ${dark}`;
-        c.width = c.height = size * dpr;
+      const mode = `${dark ? 'night' : 'day'} ${dpr}`;
+      const put = (name, c, { right, top, bottom, size }, draw) => {
+        if (!c) return;
         Object.assign(c.style, { right: `${right}px`, top: top === undefined ? 'auto' : `${top}px`, bottom: bottom === undefined ? 'auto' : `${bottom}px`, width: `${size}px`, height: `${size}px` });
-        const g = c.getContext('2d');
-        g.scale(dpr, dpr);
-        draw(g, size);
+        still(c, `${name} ${size} ${mode}`, size, size, dpr, (g) => draw(g, size));
       };
-      put(moon.current, at.moon, (g, size) => paintMoon(g, size));
-      put(bot.current, at.bot, (g, size) => paintBot(g, img, size, at.u, dark));
-      const key = [w, h, dpr, dark, small].join(' ');
-      if (kept.key !== key) {
-        const cv = document.createElement('canvas');
-        cv.width = w * dpr;
-        cv.height = h * dpr;
-        const g = cv.getContext('2d');
-        g.scale(dpr, dpr);
-        paintPage(g, img, w, h, dark, { small });
-        kept = { key, cv };
-      }
-      const out = world.current;
-      if (out.dataset.key !== key) {
-        out.width = kept.cv.width;
-        out.height = kept.cv.height;
-        out.getContext('2d').drawImage(kept.cv, 0, 0);
-        out.dataset.key = key;
-      }
-      if (lights.current && !lights.current.dataset.on) {
-        const c = lights.current;
-        c.width = 420;
-        c.height = 120;
-        aurora(c.getContext('2d'), 420, 120, 1);
-        c.dataset.on = '1';
-      }
+      still(world.current, `page ${w} ${h} ${small} ${mode}`, w, h, dpr, (g) => paintPage(g, img, w, h, dark, { small }));
+      put('moon', moon.current, at.moon, (g, size) => paintMoon(g, size));
+      put('bot', bot.current, at.bot, (g, size) => paintBot(g, img, size, at.u, dark));
+      if (lights.current) still(lights.current, 'lights', 420, 120, 1, (g) => aurora(g, 420, 120, 1));
       el.dataset.on = '1';
     };
     const soon = () => {
@@ -135,31 +137,40 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       () => {}, // offline before it was ever loaded: the page as it always was
     );
     const ro = new ResizeObserver(soon);
-    const sc = document.querySelector('.app .app-scroll');
-    if (sc) ro.observe(sc);
     ro.observe(document.documentElement);
+    // The page of now (page says when it's another one), and an announcement coming or going at its top.
+    const mo = new MutationObserver(soon);
+    const sc = pageEl();
+    if (sc) {
+      ro.observe(sc);
+      mo.observe(sc, { childList: true });
+    }
     return () => {
       gone = true;
       clearTimeout(timer);
       ro.disconnect();
+      mo.disconnect();
     };
-  }, [dark, small]);
+  }, [page, dark, small]);
 
   // The scenery makes way for the page: the land fades into mist behind words
-  // that lie on it, the northern lights dim behind theirs, and the moon and the
-  // snowbot only show where nothing covers them. Looked at once a page has
-  // settled and after a scroll, never while things move.
+  // that lie on it, the northern lights and the falling snow dim behind theirs,
+  // and the moon and the snowbot only show where nothing covers them. Looked at
+  // once a page has settled and after a scroll, never while things move.
   useEffect(() => {
     const el = back.current;
     const see = () => {
-      const sc = document.querySelector('.app .app-scroll');
+      const sc = pageEl();
       if (!sc || !el.dataset.on || document.hidden || document.querySelector('.panel-backdrop')) return;
       const box = el.getBoundingClientRect();
       const lift = parseFloat(el.style.getPropertyValue('--lift')) || 0;
       const land = box.bottom - lift - places(box.width, box.height, small).land;
-      el.toggleAttribute('data-words', wordsIn(land, box.bottom, sc));
+      const lines = bareWords(sc, box);
+      const between = (top, end) => lines.some((r) => r.bottom >= top && r.top <= end);
+      el.toggleAttribute('data-words', between(land, box.bottom));
       // (The northern lights fill the sky's middle.)
-      if (lights.current) el.toggleAttribute('data-sky-words', wordsIn(box.top + box.height * 0.19, Math.min(land, box.top + box.height * 0.6), sc));
+      if (lights.current) el.toggleAttribute('data-sky-words', between(box.top + box.height * 0.19, Math.min(land, box.top + box.height * 0.6)));
+      run.current?.words(lines.map((r) => ({ left: r.left - box.left, right: r.right - box.left, top: r.top - box.top, bottom: r.bottom - box.top })));
       const c = moon.current;
       if (c) {
         // The moon itself and a little air, without its glow.
@@ -195,37 +206,33 @@ export default function WinterDeco({ dark, deco, moving, page }) {
     };
   }, [page, dark, small]);
 
-  // What a page pins to its bottom (the message box, Tasks' quick add) stands
-  // in the snow: the land comes up that far, so the snowbot isn't behind it.
+  // (A page's message box can come a little after the page.)
   useEffect(() => {
-    const lift = () => {
-      const pinned = document.querySelector('.app-scroll .tk-qa-bar, .app-scroll .composer');
-      back.current?.style.setProperty('--lift', `${Math.min(90, pinned ? pinned.offsetHeight - (pinned.matches('.composer') ? 10 : 22) : 0)}px`);
-    };
-    lift();
-    const t = [150, 700, 2000].map((ms) => setTimeout(lift, ms));
+    const t = [150, 700, 2000].map((ms) => setTimeout(() => fit(back.current), ms));
     return () => t.forEach(clearTimeout);
   }, [page]);
 
   // Snow on the edges of things.
   useLayoutEffect(() => {
     if (!edges) return undefined;
-    const s = snowEdges({ dark, full, grows: full && moving });
+    const s = snowEdges({ dark, full, grows: snows });
     return () => s.stop();
-  }, [dark, edges, full, moving]);
+  }, [dark, edges, full, snows]);
 
-  // What moves.
+  // What moves: on Full the snow, on Medium only what's in Today's band.
   useEffect(() => {
     if (!moving || small) return undefined;
-    const f = fall({ canvas: air.current, near: near.current, box: () => back.current.getBoundingClientRect(), dark, full });
+    const f = snows ? fall({ canvas: air.current, near: near.current, box: () => back.current.getBoundingClientRect(), dark, full }) : null;
     run.current = f;
-    // Under a pop-up, a photo or the film nothing moves (or is drawn) at all, or in competition
-    // mode (winter.css takes the whole world away there).
+    // Under a pop-up, a photo or the film nothing moves (or is drawn) at all,
+    // Today's band neither, nor in competition mode (winter.css takes the
+    // whole world away there).
     let shown = true;
     const covers = () => {
-      const on = !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate, .photo-viewer, body > .fm');
-      f.cover(on || !shown);
-      near.current?.toggleAttribute('data-off', on);
+      const on = !shown || !!document.querySelector('.panel-backdrop, .dialog, .sheet, .lp-gate, .photo-viewer, body > .fm');
+      holdPictures(on);
+      f?.cover(on);
+      document.documentElement.toggleAttribute('data-wd-hold', on);
     };
     covers();
     const mo = new MutationObserver(covers);
@@ -235,45 +242,47 @@ export default function WinterDeco({ dark, deco, moving, page }) {
       if (now === shown) return;
       shown = now;
       covers();
-      if (now) f.place();
+      if (now) f?.place();
     });
     ro.observe(back.current);
     const knock = (e) => {
-      const host = e.target.closest?.('[data-sn]');
-      if (host && full && Math.random() < 0.6) shed(near.current, host, e.clientX, dark);
+      const host = f && e.target.closest?.('[data-sn]');
+      if (host && Math.random() < 0.6) shed(near.current, host, e.clientX, dark);
     };
     // Tapping into the message box shakes its snow off.
     const into = (e) => {
-      const host = full && e.target.matches?.('textarea') && e.target.closest('[data-sn="box"]');
+      const host = f && e.target.matches?.('textarea') && e.target.closest('[data-sn="box"]');
       if (host) shed(near.current, host, e.target.getBoundingClientRect().left + 60 + Math.random() * 80, dark);
     };
     document.addEventListener('click', knock, { capture: true, passive: true });
     document.addEventListener('focusin', into);
     return () => {
       run.current = null;
-      f.stop();
+      f?.stop();
+      holdPictures(false);
+      document.documentElement.removeAttribute('data-wd-hold');
       mo.disconnect();
       ro.disconnect();
       document.removeEventListener('click', knock, { capture: true });
       document.removeEventListener('focusin', into);
     };
-  }, [dark, full, small, moving]);
+  }, [dark, full, small, moving, snows]);
 
   return (
     <>
       {/* Today has the moon and the snowbot in its own band. */}
       <div className="wd wd-back" aria-hidden="true" data-today={page.startsWith('today') ? '' : undefined} ref={back}>
-        <canvas className="wd-world" ref={world} />
-        {dark && !small && <canvas className="wd-moon" ref={moon} />}
-        <canvas className="wd-bot" ref={bot} />
+        <div className="wd-world" ref={world} />
+        {dark && !small && <div className="wd-moon" ref={moon} />}
+        <div className="wd-bot" ref={bot} />
         {dark && !small && (
           <div className="wd-glow">
-            <canvas className="wd-lights" data-sway={full && moving ? '' : undefined} ref={lights} />
+            <div className="wd-lights" data-sway={snows ? '' : undefined} ref={lights} />
           </div>
         )}
-        {moving && !small && <canvas className="wd-air" ref={air} />}
+        {snows && <canvas className="wd-air" ref={air} />}
       </div>
-      {full && moving && <div className={`wd wd-near${dark ? ' dark' : ''}`} aria-hidden="true" ref={near} />}
+      {snows && <div className={`wd wd-near${dark ? ' dark' : ''}`} aria-hidden="true" ref={near} />}
     </>
   );
 }

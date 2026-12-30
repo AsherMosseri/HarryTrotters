@@ -89,18 +89,36 @@ function fillBelow(g, y, w, bottom, step = 4) {
   g.fill();
 }
 
-// The pieces in one tint: haze laid over them, as thick as the distance.
-function tinted(img, haze, mist) {
-  const c = document.createElement('canvas');
-  c.width = img.naturalWidth;
-  c.height = img.naturalHeight;
+// The pieces in one tint: haze laid over them, as thick as the distance. There's
+// one canvas for it, so a tint is only good until the next one. ids: the pieces
+// needed.
+const PINES = ['pine1', 'pine2', 'pine3', 'pine4', 'pine5'];
+let tint = null;
+function tinted(img, haze, mist, ids) {
+  const c = (tint ||= document.createElement('canvas'));
+  if (!c.width || c.width !== img.naturalWidth) {
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+  }
   const g = c.getContext('2d');
-  g.drawImage(img, 0, 0);
-  g.globalCompositeOperation = 'source-atop';
   g.fillStyle = rgba(haze, mist);
-  g.fillRect(0, 0, c.width, c.height);
+  for (const { x, y, w, h } of ids.map((id) => PARTS[id])) {
+    g.globalCompositeOperation = 'copy';
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    g.drawImage(img, x, y, w, h, x, y, w, h);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillRect(x, y, w, h);
+    g.restore();
+  }
   return c;
 }
+// A picture is done: the canvas gives its memory back.
+const untint = () => {
+  if (tint) tint.width = tint.height = 0;
+};
 const stand = (g, pic, id, x, y, tall, flip = false) => {
   const p = PARTS[id];
   const k = tall / p.foot;
@@ -296,22 +314,23 @@ function land(g, img, w, h, u, pal, { ground, bank, peak = 46 }) {
   const R = (x) => w - x * u;
   const wide = w > 640 * u;
   mountains(g, w, ground - 34 * u, peak * u, pal.peaks, 4);
-  const pics = pal.rows.map((p) => tinted(img, p.haze, p.mist));
+  const pines = (n, k = 1) => tinted(img, pal.rows[n].haze, pal.rows[n].mist * k, PINES);
   // Far: a forest standing close together.
   const y1 = ridge(3, ground - 38 * u, 7 * u, 420 * u);
-  row(g, pics[0], (x) => y1(x) + 3 * u, w, { step: 6.5 * u, tall: 22 * u, open: 0.16, seed: 5 });
+  row(g, pines(0), (x) => y1(x) + 3 * u, w, { step: 6.5 * u, tall: 22 * u, open: 0.16, seed: 5 });
   hill(g, y1, w, h, pal.rows[0].snow, 26 * u);
   if (night) pool(g, R(420), ground - 40 * u, 260 * u, 16 * u, pal.glow, 0.16);
   // The middle: a hill with groups of pines and the cabin.
   const y2 = ridge(8, ground - 22 * u, 8 * u, 520 * u);
-  row(g, pics[1], (x) => y2(x) + 4 * u, w, { step: 15 * u, tall: 40 * u, vary: 0.8, open: 0.5, seed: 12, not: [[R(196), R(110)]] });
+  const middle = pines(1);
+  row(g, middle, (x) => y2(x) + 4 * u, w, { step: 15 * u, tall: 40 * u, vary: 0.8, open: 0.5, seed: 12, not: [[R(196), R(110)]] });
   hill(g, y2, w, h, pal.rows[1].snow, 30 * u, pal.rim, 0.35);
   ripples(g, y2, w, 24 * u, pal.rows[0].snow[1], 0.3, 2);
   const cx = R(152);
   const cy = y2(cx) + 9 * u;
   if (pal.warm) pool(g, cx, cy - 14 * u, 74 * u, 40 * u, WARM, 0.36 * pal.warm);
-  row(g, pics[1], () => cy - 2 * u, R(110), { from: R(204), step: 17 * u, tall: 50 * u, vary: 0.3, open: -1, seed: 77 });
-  const cabin = tinted(img, pal.rows[2].haze, pal.warm < 1 ? pal.life : 0.05);
+  row(g, middle, () => cy - 2 * u, R(110), { from: R(204), step: 17 * u, tall: 50 * u, vary: 0.3, open: -1, seed: 77 });
+  const cabin = tinted(img, pal.rows[2].haze, pal.warm < 1 ? pal.life : 0.05, ['cabin']);
   stand(g, cabin, 'cabin', cx, cy, 42 * u);
   if (pal.warm) {
     // Its windows stay lit whatever the haze, and light the snow outside.
@@ -344,12 +363,12 @@ function land(g, img, w, h, u, pal, { ground, bank, peak = 46 }) {
   g.restore();
   // Nearer: a bright hill, a few pines.
   const y3 = ridge(21, ground - 9 * u, 6 * u, 610 * u);
-  row(g, pics[2], (x) => y3(x) + 3 * u, w, { step: 24 * u, tall: 52 * u, vary: 0.9, open: 0.66, seed: 31, not: [[R(236), R(0)], [-9, 30 * u]] });
+  row(g, pines(2), (x) => y3(x) + 3 * u, w, { step: 24 * u, tall: 52 * u, vary: 0.9, open: 0.66, seed: 31, not: [[R(236), R(0)], [-9, 30 * u]] });
   hill(g, y3, w, h, pal.rows[2].snow, 24 * u, pal.rim, 0.6);
   ripples(g, y3, w, 20 * u, pal.rows[1].snow[1], 0.4, 6);
   // Up front.
   const y4 = ridge(34, ground, bank, 700 * u);
-  const near = tinted(img, pal.rows[2].haze, pal.rows[2].mist * 0.95);
+  const near = pines(2, 0.95);
   const big = [
     [30, 92, 'pine1'],
     [-2, 78, 'pine4'],
@@ -378,7 +397,7 @@ function land(g, img, w, h, u, pal, { ground, bank, peak = 46 }) {
 // The snowbot, its shadow and its lights, standing at x, y.
 function snowbot(g, img, x, y, u, pal) {
   pool(g, x + 13 * u, y - 0.6 * u, 26 * u, 3.6 * u, pal.front[2], 0.7);
-  stand(g, tinted(img, pal.rows[2].haze, pal.life), 'bot', x, y, BOT * u);
+  stand(g, tinted(img, pal.rows[2].haze, pal.life, ['bot']), 'bot', x, y, BOT * u);
   const k = (BOT * u) / PARTS.bot.foot;
   pool(g, x, y + (22 - PARTS.bot.foot) * k, 8.5 * u, 8.5 * u, WARM, 0.4);
   if (pal.warm === 1) return;
@@ -412,6 +431,7 @@ export function paintBand(g, img, w, h, art) {
   const y = land(g, img, w, h, u, pal, { ground: art - 9 * u, bank: 2.6 * u, peak: 27 });
   const x = w - AT * u;
   snowbot(g, img, x, y(x) + 4 * u, u, pal);
+  untint();
 }
 
 // Northern lights: a few hanging curtains, green low down, violet above.
@@ -465,8 +485,8 @@ export function aurora(g, w, h, a) {
   g.restore();
 }
 
-// Behind a page, w x h. dark: dark mode. The top is see-through, so the page
-// starts in its own color under the header. The moon and the snowbot are
+// Behind a page, w x h. dark: dark mode. (Its top is under the page's own color:
+// .wd-back::after in winter.css.) The moon and the snowbot are
 // pictures of their own (paintMoon, paintBot): Today has them in its band.
 const unit = (w, small) => (small ? (w <= 760 ? 1 : 1.25) : w <= 760 ? 1.5 : Math.min(2.3, Math.max(1.8, w / 640)));
 export const groundOf = (dark) => rgba((dark ? NIGHT : DAY).front[2]);
@@ -476,17 +496,13 @@ export function paintPage(g, img, w, h, dark, { small = false } = {}) {
   const u = unit(w, small);
   const ground = h - (phone ? 20 : 26) * u;
   const sky = g.createLinearGradient(0, 0, 0, h);
-  const clear = Math.min(0.12, 64 / h); // under a phone's sticky tabs
   if (dark) {
-    sky.addColorStop(0, 'rgba(8, 18, 40, 0)');
-    sky.addColorStop(clear, 'rgba(8, 18, 40, 0.03)');
-    sky.addColorStop(clear + 0.17, 'rgba(8, 18, 40, 0.86)');
+    sky.addColorStop(0, 'rgba(8, 18, 40, 0.86)');
     sky.addColorStop(0.55, 'rgba(12, 27, 58, 0.94)');
     sky.addColorStop(1, 'rgba(26, 48, 88, 1)');
   } else {
-    sky.addColorStop(0, 'rgba(222, 234, 250, 0)');
-    sky.addColorStop(clear, 'rgba(222, 234, 250, 0.03)');
-    sky.addColorStop(clear + 0.17, 'rgba(220, 233, 251, 0.8)');
+    sky.addColorStop(0, 'rgba(220, 233, 251, 0.8)');
+    sky.addColorStop(0.29, 'rgba(220, 233, 251, 0.8)');
     sky.addColorStop(0.62, 'rgba(240, 240, 248, 0.95)');
     sky.addColorStop(0.86, 'rgba(255, 240, 230, 1)');
     sky.addColorStop(1, 'rgba(246, 240, 242, 1)');
@@ -494,18 +510,14 @@ export function paintPage(g, img, w, h, dark, { small = false } = {}) {
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
   if (dark) {
-    g.save();
-    g.beginPath();
-    g.rect(0, 70, w, h);
-    g.clip();
     stars(g, w, h * 0.8, Math.round((w * h) / 5200), pal.star * 0.8, 7);
-    g.restore();
   } else if (!small) {
     // A low sun in the mist.
     pool(g, w * 0.3, ground - 46 * u, 240 * u, 90 * u, [255, 222, 188], 0.75);
     pool(g, w * 0.3, ground - 50 * u, 34 * u, 34 * u, [255, 247, 232], 0.95);
   }
   land(g, img, w, h, u, pal, { ground, bank: 5 * u });
+  untint();
 }
 // Where the moon and the snowbot go on a page w wide: { right, top or bottom, size } in px.
 export function places(w, h, small = false) {
@@ -524,4 +536,5 @@ export function paintMoon(g, size) {
 }
 export function paintBot(g, img, size, u, dark) {
   snowbot(g, img, size / 2, size - 6 * u, u, dark ? NIGHT : DAY);
+  untint();
 }

@@ -132,8 +132,8 @@ export const lookTheme = (l) => ({ accent: l.accent, colors: l.colors, sidebar: 
 // ---------- how much decoration ----------
 export const LEVELS = [
   { id: 'subtle', label: 'Subtle', blurb: 'Winter colors, a small scene, nothing moving', winter: 'A small scene, quiet hills behind the page, nothing moving' },
-  { id: 'medium', label: 'Medium', blurb: 'A header scene on Today, frost, a little snow', winter: 'Hills and pines behind every page, snow on the cards, frost in the corners' },
-  { id: 'full', label: 'Full', blurb: 'Snow behind every screen, piling up on the tab bar', winter: 'All of it, with snow falling all around and piling up while the app is open' },
+  { id: 'medium', label: 'Medium', blurb: 'A header scene on Today, frost, a little snow', winter: 'Hills and pines behind every page, snow on the cards, frost in the corners, and snow falling at the top of Today' },
+  { id: 'full', label: 'Full', blurb: 'Snow behind every screen, piling up on the tab bar', winter: 'All of it, with snow falling on every page and piling up while the app is open' },
 ];
 export const LEVEL_IDS = LEVELS.map((l) => l.id);
 export const DEFAULT_LEVEL = 'medium';
@@ -154,8 +154,7 @@ export function decoFor(level, { moving = true } = {}) {
     snowAll: full && moving, // light snow over every screen
     // Winter's own world (components/winter/WinterDeco.jsx); its horizon is on every level.
     edges: medium, // snow lying on cards, the sidebar and the message box
-    air: medium && moving, // snow falling behind every page
-    near: full && moving, // big soft flakes in front, the piles growing, clumps sliding off
+    air: full && moving, // snow falling behind every page and in front, the piles growing, clumps sliding off
     caps: full, // snow on the tab icons
     drifts: full, // snow piling up on the bottom bar
   };

@@ -5,12 +5,22 @@
 // (winter.css). So the snow moves, slides and goes away with the thing itself,
 // takes no room and no taps, and scrolling costs nothing.
 //
-// On Full it starts as a dusting and piles up over a minute and a half; a tap
-// on a card can knock a clump loose (winterMotion.js), and what's left of it
-// there grows back.
+// On Full it starts as deep as it lies on Medium and piles up past that over a
+// minute and a half, a hair at a time (nothing animates meanwhile); a tap on a
+// card can knock a clump loose (winterMotion.js), and what's left of it there
+// grows back.
 import { drawCap, CAP_PAD } from './snowCap.js';
 
 export const PILE_MS = 90000;
+const STEP_MS = 5000;
+// How big the pictures are drawn: Medium, and Full once it's all come down.
+export const DEEP = { medium: 0.82, full: 1.1 };
+// How much of Full's lies there after ms: from Medium's (a touch more, for the
+// rounding to whole pixels) to all of it, faster at first.
+export const pileAt = (ms) => {
+  const from = DEEP.medium / DEEP.full + 0.035;
+  return from + (1 - from) * (1 - (1 - Math.min(1, ms / PILE_MS)) ** 1.6);
+};
 
 // What gets snow, the first match wins. up: the most it stands over the edge,
 // hang: the most it hangs below, r: the corners' radius, min: not on anything
@@ -23,6 +33,8 @@ const RULES = [
   { is: '.sb-row.active', up: 7, hang: 3, r: 7, min: 36 },
   { is: '.sb-foot', up: 7, hang: 4, r: 0, ends: 'flat' },
   { is: '.composer-row > textarea', up: 11, hang: 3, r: 21, on: 'parentElement' },
+  { is: '.column-body > .card, .phone-cards > .card', up: 9, hang: 4, r: 10 },
+  { is: '.llp-day', up: 12, hang: 5, r: 14 },
   { is: '.nn-card, .robot-card, .shout-out, .t4-tile', up: 14, hang: 6, r: 14 },
   { is: '.qa-line', up: 12, hang: 4, r: 14 },
   { is: '.tk-list > .tk-row:not(.nn-card *, .t4-box *) > .tk-face', up: 11, hang: 5, r: 14 },
@@ -77,13 +89,16 @@ const opened = performance.now();
 export const pileAge = () => performance.now() - opened;
 
 export function snowEdges({ dark = false, full = false, grows = false } = {}) {
-  const root = document.documentElement;
   const dressed = new Map(); // element → { rule, host, key }
   let count = 0;
   let gone = false;
   const dpr = Math.min(2, Math.ceil(window.devicePixelRatio || 1));
-  const k = full ? 1 : 0.82;
+  const k = full ? DEEP.full : DEEP.medium;
 
+  // (What a tap knocked off is growing back at its own pace.)
+  const pile = (host) => {
+    if (grows && !host.hasAttribute('data-sn-shed')) host.style.setProperty('--sn-k', pileAt(pileAge()).toFixed(3));
+  };
   const paint = (el, d) => {
     if (gone || !el.isConnected) return undefined;
     const { rule, host } = d;
@@ -113,7 +128,7 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
       // (The ::before is placed inside the border.)
       host.style.setProperty('--sn-bl', `${host.clientLeft}px`);
       host.style.setProperty('--sn-bt', `${host.clientTop}px`);
-      if (grows) host.style.setProperty('--sn-at', `${-Math.round(pileAge())}ms`);
+      pile(host);
       if (!host.hasAttribute('data-sn')) {
         // The ::before needs something to sit on. (Nothing in these is placed by an
         // outer box; scripts/check-deco.mjs checks that nothing moves.)
@@ -136,7 +151,7 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
     ro.unobserve(el);
     dressed.delete(el);
     for (const a of ['data-sn', 'data-sn-rel', 'data-sn-shed']) d.host.removeAttribute(a);
-    for (const v of ['--sn', '--sn-up', '--sn-h', '--sn-at', '--sn-x', '--sn-y', '--sn-w', '--sn-bl', '--sn-bt']) d.host.style.removeProperty(v);
+    for (const v of ['--sn', '--sn-up', '--sn-h', '--sn-k', '--sn-x', '--sn-y', '--sn-w', '--sn-bl', '--sn-bt']) d.host.style.removeProperty(v);
   };
   const look = () => {
     for (const [el, d] of dressed) if (!el.isConnected || !el.matches(d.rule.is)) undress(el, d);
@@ -154,18 +169,20 @@ export function snowEdges({ dark = false, full = false, grows = false } = {}) {
   const app = document.getElementById('root');
   mo.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   let timer = 0;
-  if (grows && pileAge() < PILE_MS) {
-    root.setAttribute('data-sn-grow', '');
-    timer = setTimeout(() => root.removeAttribute('data-sn-grow'), PILE_MS - pileAge() + 500);
+  if (grows) {
+    timer = setInterval(() => {
+      for (const { host } of dressed.values()) pile(host);
+      // (A little longer than the pile takes, for what's still growing back.)
+      if (pileAge() > PILE_MS + 20000) clearInterval(timer);
+    }, STEP_MS);
   }
   look();
   return {
     stop() {
       gone = true;
-      clearTimeout(timer);
+      clearInterval(timer);
       mo.disconnect();
       ro.disconnect();
-      root.removeAttribute('data-sn-grow');
       for (const [el, d] of [...dressed]) undress(el, d);
     },
   };

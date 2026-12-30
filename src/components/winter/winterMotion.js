@@ -1,18 +1,20 @@
-// Everything that moves in winter (4.0), in one loop: three depths of falling
-// snow, and the clumps that slide off a card you tap.
+// What moves behind and over the pages on Full (4.0 winter): three depths of
+// falling snow, and the clumps that slide off a card you tap.
 //
 //   far     many small flakes, slow, behind the page's content
 //   middle  fewer, bigger, some with their six arms showing; also behind
 //   near    a handful of big soft ones out of focus, in front (Full), always
 //           moving: they fade away whenever the rest holds still
 //
-// The far and middle ones share one canvas, drawn 30 times a second from small
-// pictures made once. The near ones are a few elements the graphics chip moves
-// on its own (one long animation each, held with the rest).
+// The far and middle ones share one canvas, drawn by winterClock.js from small
+// pictures made once; where words lie on the page they're only just there. The
+// near ones are a few elements the graphics chip moves on its own (one long
+// animation each, held with the rest).
 // Nothing is drawn while a page scrolls, in a hidden tab, while someone types,
 // or under a pop-up.
 import { onScrollEnd, scrollingNow } from '../../decoMotion.js';
 import { drawCap } from './snowCap.js';
+import { nextPicture, noPicture } from './winterClock.js';
 
 const TAU = Math.PI * 2;
 const canvasOf = (size, draw) => {
@@ -52,6 +54,23 @@ const crystal = (rgb, twig) =>
     }
   });
 
+// Where words are, as squares of the page: words(rects) and at(x, y).
+const CELL = 12;
+const FAINT = 0.14; // the most a flake shows behind words
+function wordMap() {
+  let set = new Set();
+  const key = (i, j) => j * 1000 + i;
+  return {
+    words(rects) {
+      set = new Set();
+      for (const r of rects)
+        for (let j = Math.floor((r.top - 8) / CELL); j <= (r.bottom + 8) / CELL; j++)
+          for (let i = Math.floor((r.left - 10) / CELL); i <= (r.right + 10) / CELL; i++) set.add(key(i, j));
+    },
+    at: (x, y) => set.has(key(Math.floor(x / CELL), Math.floor(y / CELL))),
+  };
+}
+
 export function fall({ canvas, near, box, dark, full }) {
   const g = canvas.getContext('2d');
   const rgb = dark ? '236, 243, 255' : '124, 154, 202';
@@ -64,18 +83,17 @@ export function fall({ canvas, near, box, dark, full }) {
   let big = [];
   let bigFor = '';
   let resting = 0;
-  let raf = 0;
+  let going = false;
   let last = 0;
-  let drawn = 0;
   let time = Math.random() * 100;
   let still = false;
   let typing = 0;
-  let covered = false;
+  const map = wordMap();
   const rnd = Math.random;
   const flake = (y) => {
     const mid = rnd() < (full ? 0.26 : 0.2);
     const s = mid ? 5 + rnd() * 5 : 1.7 + rnd() ** 2 * 2.6;
-    return { x: rnd() * w, y: y ?? rnd() * h, s, vy: mid ? 24 + s * 2.2 : 9 + s * 4, p: rnd() * TAU, q: 0.3 + rnd() * 0.7, a: mid ? 0.5 + rnd() * 0.4 : 0.35 + rnd() * 0.5, pic: mid && s > 7 ? arms[rnd() < 0.5 ? 0 : 1] : dot, turn: (rnd() - 0.5) * 0.7, mid };
+    return { x: rnd() * w, y: y ?? rnd() * h, s, vy: mid ? 24 + s * 2.2 : 9 + s * 4, p: rnd() * TAU, q: 0.3 + rnd() * 0.7, a: mid ? 0.5 + rnd() * 0.4 : 0.35 + rnd() * 0.5, pic: mid && s > 7 ? arms[rnd() < 0.5 ? 0 : 1] : dot, turn: (rnd() - 0.5) * 0.7, mid, dim: 0 };
   };
   const place = () => {
     const r = box();
@@ -121,7 +139,7 @@ export function fall({ canvas, near, box, dark, full }) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     for (const f of flakes) {
-      g.globalAlpha = f.a;
+      g.globalAlpha = f.a + (Math.min(f.a, FAINT) - f.a) * f.dim;
       if (f.pic === dot) g.drawImage(dot, f.x - f.s, f.y - f.s, f.s * 2, f.s * 2);
       else {
         const c = Math.cos(f.p * f.turn) * dpr;
@@ -142,39 +160,38 @@ export function fall({ canvas, near, box, dark, full }) {
     }
     still = on;
   };
-  const stopped = () => document.hidden || covered || typing > performance.now() || scrollingNow();
+  const stopped = () => document.hidden || typing > performance.now() || scrollingNow();
   const frame = (t) => {
-    raf = 0;
+    going = false;
     if (stopped()) {
       last = 0;
       quiet(true);
-      // A scroll, a pop-up and a hidden tab say when they're over; typing just ends.
+      // A scroll and a hidden tab say when they're over; typing just ends.
       if (typing > performance.now() && !document.hidden) setTimeout(start, typing - performance.now() + 20);
       return;
     }
     quiet(false);
-    const dt = last ? Math.min(0.06, (t - last) / 1000) : 0.016;
+    const step = last ? Math.min(0.07, (t - last) / 1000) : 0.033;
     last = t;
-    time += dt;
+    time += step;
     // A light wind that comes and goes.
     const wind = 7 * Math.sin(time * 0.11) + 5 * Math.sin(time * 0.037 + 2);
-    if (t - drawn >= 31) {
-      const step = Math.min(0.07, (t - drawn) / 1000 || 0.033);
-      drawn = t;
-      for (const f of flakes) {
-        f.p += f.q * step;
-        f.y += f.vy * step;
-        f.x += (Math.sin(f.p) * (f.mid ? 11 : 6) + wind * (f.mid ? 1 : 0.6)) * step;
-        if (f.y > h + f.s) Object.assign(f, flake(-f.s - rnd() * 20));
-        if (f.x < -12) f.x = w + 10;
-        else if (f.x > w + 12) f.x = -10;
-      }
-      draw();
+    for (const f of flakes) {
+      f.p += f.q * step;
+      f.y += f.vy * step;
+      f.x += (Math.sin(f.p) * (f.mid ? 11 : 6) + wind * (f.mid ? 1 : 0.6)) * step;
+      if (f.y > h + f.s) Object.assign(f, flake(-f.s - rnd() * 20));
+      if (f.x < -12) f.x = w + 10;
+      else if (f.x > w + 12) f.x = -10;
+      f.dim += ((map.at(f.x, f.y) ? 1 : 0) - f.dim) * Math.min(1, step * 7);
     }
-    raf = requestAnimationFrame(frame);
+    draw();
+    start();
   };
   const start = () => {
-    if (!raf && w) raf = requestAnimationFrame(frame);
+    if (going || !w) return;
+    going = true;
+    nextPicture(frame);
   };
   place();
   start();
@@ -187,16 +204,18 @@ export function fall({ canvas, near, box, dark, full }) {
   return {
     place() {
       place();
-      if (w && !raf) draw();
+      if (w && !going) draw();
       start();
     },
+    words: map.words,
+    // (Under a pop-up the clock stands still; the big ones too.)
     cover(on) {
-      covered = on;
-      if (!on) start();
+      if (!on) return start();
+      last = 0;
+      quiet(true);
     },
     stop() {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      noPicture(frame);
       clearTimeout(resting);
       w = 0;
       off();
@@ -216,6 +235,8 @@ const clumpOf = (dark, i) => {
   return clumps.get(key);
 };
 let lately = 0;
+const REGROW = 14000; // (winter.css has it too)
+const timers = new WeakMap(); // host → what comes next for its snow
 export function shed(layer, host, x, dark) {
   const now = performance.now();
   if (now - lately < 1600 || !layer) return;
@@ -259,8 +280,14 @@ export function shed(layer, host, x, dark) {
       { duration: 620 + Math.random() * 500, delay: late ? 120 + n * 40 : 600, fill: 'both', easing: 'ease-out' },
     ).onfinish = () => p.remove();
   }
-  host.removeAttribute('data-sn-shed');
-  void host.offsetWidth;
-  host.setAttribute('data-sn-shed', '');
-  setTimeout(() => host.removeAttribute('data-sn-shed'), 16500);
+  // What's left of the snow there sinks, then slowly grows back to what the
+  // pile is by then (winter.css). All of it eases from wherever it is, so
+  // another tap in the middle never makes it jump.
+  const next = (ms, fn) => timers.set(host, setTimeout(fn, ms));
+  clearTimeout(timers.get(host));
+  host.setAttribute('data-sn-shed', 'off');
+  next(800, () => {
+    host.setAttribute('data-sn-shed', 'back');
+    next(REGROW + 500, () => host.removeAttribute('data-sn-shed'));
+  });
 }
