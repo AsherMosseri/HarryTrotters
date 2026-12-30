@@ -51,7 +51,7 @@ export default function FunGame({ start, api, actor, roster, isOn, onClose }) {
   const playing = phase === 'play' || boom;
   useEscape(() => !playing && onClose());
   // Against someone, or for the board: from the countdown on, it goes on without you.
-  useCantWait((phase === 'count' || playing) && fun.COMPETITIVE.includes(pick?.mode));
+  useCantWait((phase === 'count' || phase === 'play') && fun.COMPETITIVE.includes(pick?.mode));
 
   const begin = (p) => {
     setPick(p);

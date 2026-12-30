@@ -303,7 +303,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   /* ---------- playing it ---------- */
   let ac = null, muteG = null, run = null, muted = false, blocked = false, base = 0, clock = 0, raf = 0, veil = 0, veilAt = -9, frozen = false, away = 0, started = false;
   // Skipping: leave goes 0 to 1 while the scene fades, arrive 1 to 0 while the headline comes.
-  let skipping = 0, leave = 0, arrive = 0;
+  let skipping = 0, leave = 0, arrive = 0, leaveBy = 0;
   const timers = new Set();
   let waking = null; // the first play's sound, already on its way
   let waits = true, early = false; // the clock hasn't started; Skip was tapped by then
@@ -360,7 +360,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     raf = requestAnimationFrame(() => {
       if (gone || frozen || document.hidden) return;
       try {
-        time = at();
+        time = skipping ? Math.min(at(), leaveBy) : at();
         if (skipping) {
           leave = clamp((now() - skipping) / OUT); veil = smooth(leave);
           if (leave >= 1) land();
@@ -378,6 +378,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     if (waits) { early = true; return; } // it starts there
     if (mode !== 'play' || skipping || time >= SKIP_TO) return; // on its way, or there
     skipping = now(); frozen = false;
+    leaveBy = time < T.slam ? T.slam - 0.01 : Infinity; // the headline doesn't flash by on the way out
     stopScore(OUT); loop();
   }
   function land() {
