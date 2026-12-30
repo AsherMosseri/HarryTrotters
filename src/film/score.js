@@ -2,7 +2,7 @@
 // audio files): score(ctx, out, t0, from) is everything at or after `from`
 // seconds, starting at t0 on the audio clock. pump(until) makes the notes due
 // by then; it says whether any are left.
-import { BEAT, LOCK, PARTS_LOCKING, SHELLS, T, lerp, rng } from './times.js';
+import { BEAT, LOCK, PARTS_LOCKING, RT, SHELLS, T, lerp, rng } from './times.js';
 
 const mtof = (m) => 440 * 2 ** ((m - 69) / 12);
 export function score(ctx, out, t0, from = 0) {
@@ -62,6 +62,13 @@ export function score(ctx, out, t0, from = 0) {
     swell(t, 0.95, [38, 50, 57 + (i > 2 ? 1 : 0)], lerp(0.06, 0.13, k), 300, 700 + i * 260, 240);
   }
   rise(T.count + 3.4, 1.6, 0.13, 260, 3200);
+  // 3a. The lines wake up: the same D minor, very soft, with small bells climbing as they gather.
+  boom(T.scene, 0.42, 70, 32, 1.8);
+  pad(T.scene, T.each + 0.4, [38, 45, 50, 53], 0.075, 1.2, 0.5, 620);
+  pad(T.scene + 0.6, T.each * 2 - 0.4, [62, 69], 0.02, 1.8, 1.2, 1500);
+  [62, 65, 69, 74, 69, 74, 77, 81].forEach((m, i) => bell(T.scene + 0.4375 * (i + 0.5), m, 0.035 + i * 0.005, i % 2 ? 0.4 : -0.4, 1.6));
+  // and one low note when the whole robot stands there in light
+  boom(RT.whole, 0.34, 66, 36, 1.4, 0.6); [74, 81, 86].forEach((m, i) => bell(RT.whole + i * 0.02, m, 0.055, i * 0.3 - 0.3, 2.2));
   // 3. Four lines, four chords (D minor, B flat, G minor, A), eight beats each.
   const chords = [[38, 45, 50, 53], [34, 46, 50, 53], [31, 43, 50, 58], [33, 45, 52, 61]];
   const ost = [[50, 57, 62, 57], [50, 58, 62, 58], [50, 55, 62, 58], [49, 57, 64, 57]];
@@ -83,10 +90,10 @@ export function score(ctx, out, t0, from = 0) {
     hits.forEach((h, i) => { if (t + h * BEAT < stopAt) drum(t + h * BEAT, 0.3 + l * 0.05 + (l === 3 ? i * 0.012 : 0), i % 2 ? 128 : 98, i % 2 ? 0.25 : -0.25); });
   }
   for (let i = 0; i < PARTS_LOCKING; i++) clack(LOCK(i), 0.2, i % 2 ? 0.4 : -0.4);
-  for (let i = 0; i < 8; i++) tick(16 + i * 0.1875, 0.34 + i * 0.03, 2900 + (i % 3) * 420);     // the wires plugging in
-  boom(17.5, 0.5, 60, 38, 1.6, 0.5); rise(17.45, 1.1, 0.09, 180, 2400);                          // power on
-  rise(16.9, stopAt - 16.9, 0.2, 240, 6800);
-  late((t) => { const g = ctx.createGain(), x = at(17); g.gain.setValueAtTime(0.0002, x); g.gain.exponentialRampToValueAtTime(0.05, at(stopAt - 0.02)); g.gain.linearRampToValueAtTime(0.0001, at(stopAt)); g.connect(both(0.8, 0.2)); const f = filt('lowpass', 1500, 1, g); [45, 57].forEach((m) => { const o = osc('sawtooth', mtof(m), 17, stopAt - 17, f); o.frequency.exponentialRampToValueAtTime(mtof(m + 12), at(stopAt)); }); })(17);
+  for (let i = 0; i < 8; i++) tick(19.5 + i * 0.1875, 0.34 + i * 0.03, 2900 + (i % 3) * 420);     // the wires plugging in
+  boom(RT.power, 0.5, 60, 38, 1.6, 0.5); rise(RT.power - 0.05, 1.1, 0.09, 180, 2400);                          // power on
+  rise(20.4, stopAt - 20.4, 0.2, 240, 6800);
+  late((t) => { const g = ctx.createGain(), x = at(20.5); g.gain.setValueAtTime(0.0002, x); g.gain.exponentialRampToValueAtTime(0.05, at(stopAt - 0.02)); g.gain.linearRampToValueAtTime(0.0001, at(stopAt)); g.connect(both(0.8, 0.2)); const f = filt('lowpass', 1500, 1, g); [45, 57].forEach((m) => { const o = osc('sawtooth', mtof(m), 20.5, stopAt - 20.5, f); o.frequency.exponentialRampToValueAtTime(mtof(m + 12), at(stopAt)); }); })(20.5);
   // (half a second of nothing but the hall)
   // 4. The hit: D major, wide open.
   boom(T.slam, 1.0, 105, 27, 2.6, 0.5); boom(T.slam, 0.6, 180, 48, 0.6);
@@ -106,7 +113,7 @@ export function score(ctx, out, t0, from = 0) {
   [[4, 78], [5.5, 81], [6, 86], [8, 77], [9, 82], [10, 86], [12, 79], [13, 84], [14, 88]].forEach(([b, m], i) => bell(T.slam + b * BEAT, m, 0.22, i % 2 ? 0.3 : -0.3, 1.5));
   SHELLS.forEach(([t, x, , s]) => { rise(t - 0.7, 0.68, 0.018, 900, 2600, 9); pop(t, 0.2 * s, (x - 0.5) * 1.4); });
   // 5. Home: a warm D with the ninth, slow bells, and it lets go.
-  resolve(28);
+  resolve(31.5);
   function resolve(t) {
     boom(t, 0.42, 70, 36, 2.4);
     pad(t, 9, [38, 45, 50, 54, 57, 64], 0.09, 0.5, 6.5, 1500);

@@ -3,18 +3,21 @@
 // drift, and any moment can be drawn by itself.
 export const T = {
   count: 1.5, n: 5,                 // 5 4 3 2 1, a second each
-  lines: 6.5, each: 3.5,            // four lines
-  hush: 20.5,                       // dark and silent
-  slam: 21.0, rest: 21.875,         // logo + name, then the rest of the headline
-  soon: 28.4, end: 29.4,            // Coming soon; the buttons
+  scene: 6.5,                       // the glowing lines wake up, with no words yet
+  lines: 10, each: 3.5,             // four lines
+  hush: 24,                         // dark and silent
+  slam: 24.5, rest: 25.375,         // logo + name, then the rest of the headline
+  soon: 31.9, end: 32.9,            // Coming soon; the buttons
 };
 export const LINES = ['All those hours in the lab.', 'Every task. Every match.', 'We built this together…', '…and it’s about to get bigger.'];
 export const BEAT = 0.4375;                // 8 beats a line, 137 a minute (feels like 69)
-export const LOCK = (i) => 10 + i * BEAT;  // when each robot part clicks in
+export const LOCK = (i) => 13.5 + i * BEAT;  // when each robot part turns solid
+// The robot: its lines drift in, every one is in place (whole), the wires plug in, the power comes on.
+export const RT = { lock: LOCK, gather: 7, whole: 13.1, wire: 19.4, wireEnd: 21, power: 21 };
 export const SHELLS = [                    // fireworks: time, x, y (of the screen), size, colors
-  [21.75, .20, .19, 1.0, 0], [22.2, .82, .15, 1.1, 1], [22.75, .48, .11, .8, 2], [23.1, .10, .36, .9, 1], [23.5, .90, .33, 1.0, 0],
-  [24.0, .30, .13, 1.1, 2], [24.4, .74, .20, 1.0, 1], [24.8, .10, .22, .9, 0], [25.15, .91, .15, .95, 2], [25.4, .06, .46, .8, 1],
-  [25.6, .95, .44, .8, 0], [25.85, .22, .14, 1.05, 0], [26.05, .80, .13, 1.05, 1], [26.35, .50, .14, 1.35, 0],
+  [25.25, .20, .19, 1.0, 0], [25.70, .82, .15, 1.1, 1], [26.25, .48, .11, .8, 2], [26.60, .10, .36, .9, 1], [27.00, .90, .33, 1.0, 0],
+  [27.50, .30, .13, 1.1, 2], [27.90, .74, .20, 1.0, 1], [28.30, .10, .22, .9, 0], [28.65, .91, .15, .95, 2], [28.90, .06, .46, .8, 1],
+  [29.10, .95, .44, .8, 0], [29.35, .22, .14, 1.05, 0], [29.55, .80, .13, 1.05, 1], [29.85, .50, .14, 1.35, 0],
 ];
 
 export const PARTS_LOCKING = 15;    // robot3d.js: parts lock on steps 0 to 14

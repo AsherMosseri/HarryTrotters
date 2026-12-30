@@ -11,16 +11,17 @@
 //     onSound({ muted, blocked })  blocked: the browser wants a tap first
 //     onFail(e)  it can't go on: close it
 //     test       { t, from, no3d } (Film.jsx: only while testing)
+import { gearPts, meshed } from './gears.js';
 import { createRobot } from './robot3d.js';
 import { score } from './score.js';
 import stillUrl from './still.webp';
-import { LINES, LOCK, SHELLS, T, TAU, clamp, inC, lerp, outC, outE, rng, seg, smooth } from './times.js';
+import { LINES, RT, SHELLS, T, TAU, clamp, inC, lerp, outC, outE, rng, seg, smooth } from './times.js';
 
-const gearPts = (r, teeth, depth) => { const o = []; for (let i = 0; i < teeth; i++) for (const [k, d] of [[-0.28, 0], [-0.17, 1], [0.17, 1], [0.28, 0]]) { const a = ((i + k) / teeth) * TAU; o.push([Math.cos(a) * (r + d * depth), Math.sin(a) * (r + d * depth)]); } return o; };
 const now = () => performance.now() / 1000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-// Skip goes to the last seconds, not out: nobody misses the news.
-const SKIP_TO = 27.95;
+// Skip goes to the last seconds, not out: nobody misses the news. The scene
+// fades (OUT, seconds), then the headline eases in (IN).
+const SKIP_TO = 31.45, OUT = 0.5, IN = 1.1;
 
 // Film.jsx asks for the font as soon as the film is on its way, so most
 // devices have it by the start.
@@ -57,7 +58,6 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     const bar = Math.max(sat + 62, H * (tall ? 0.105 : 0.1)), low = H < 480;
     root.classList.toggle('fm-stack', tall);
     const set = (k, v) => root.style.setProperty(k, typeof v === 'number' ? v.toFixed(2) + 'px' : v);
-    set('--fm-bar', low ? H * 0.13 : bar);
     // Fit the type to the screen by measuring it, whatever font the device has.
     const room = Math.min(W - 2 * Math.max(sx, 22), 1180);
     const wide = (node, css, px) => { set(css, 100); const w = node.scrollWidth || 1; return (px / w) * 100; };
@@ -73,10 +73,11 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     set('--fm-horse', horse);
     const soon = Math.max(26, rest * (tall ? 1.32 : 1.05));
     set('--fm-soon', soon);
-    set('--fm-count', m * (low ? 0.36 : 0.4));
+    set('--fm-count', m * 0.36);
     // The longest line in two rows on a phone, one row on a wide screen.
     let line = tall ? Math.min(W * 0.1, H * 0.062, 76) : Math.min(W * 0.05, H * 0.088, 78);
-    set('--fm-line', line); set('--fm-line-y', H * (low ? 0.64 : tall ? 0.665 : 0.705));
+    const lineY = H * (low ? 0.64 : tall ? 0.665 : 0.705), barH = low ? H * 0.13 : bar, y0 = barH + H * 0.015, y1 = lineY - H * 0.012;   // the robot's room: under the bar, over the words
+    set('--fm-bar', barH); set('--fm-line', line); set('--fm-line-y', lineY);
     const lockH = el.h1.offsetHeight + el.horse.offsetHeight;
     const gap = tall ? soon * 1.1 : soon * 0.75, soonH = el.soon.offsetHeight;
     const replay = low ? 12 : clamp(H * 0.05, 26, 60); set('--fm-replay-b', replay);
@@ -84,7 +85,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     const total = lockH + gap + soonH;
     const fit = Math.min(0.94, (bottom - (low ? sat + 8 : top)) / total);
     const mid = low ? (sat + 8 + bottom) / 2 : clamp(H * 0.475, top + (total * fit) / 2, bottom - (total * fit) / 2);
-    V = { m, tall, low, fit, up: mid - (total * fit) / 2 + (lockH * fit) / 2 - H / 2, soonY: mid + (total * fit) / 2 - soonH, bar: low ? H * 0.13 : bar, logoY: H / 2 - lockH / 2 + horse * 0.27, horse, lockH };
+    V = { free: { w: W - 2 * sx, h: y1 - y0, y: (y0 + y1) / 2 - (y1 - y0) * 0.045 }, m, tall, low, fit, up: mid - (total * fit) / 2 + (lockH * fit) / 2 - H / 2, soonY: mid + (total * fit) / 2 - soonH, bar: barH, logoY: H / 2 - lockH / 2 + horse * 0.27, horse, lockH };
     el.soon.style.top = V.soonY.toFixed(1) + 'px';
     dust = null; robotSize(); draw();
   }
@@ -113,27 +114,27 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     }
   }
   /* ---------- the team's robot (robot3d.js), drawn on its own canvas and laid into the scene ---------- */
-  const RT = { lock: LOCK, gather: 7.4, wire: 15.9, wireEnd: 17.5, power: 17.5 };
   const rc = document.createElement('canvas'); let bot = null, tried = false, rScale = 1, slow = 0, lastT = 0;
   const still = new Image(); still.src = stillUrl;                                  // no 3D on this device: the finished robot, as a picture
   const lost = () => { bot = null; };
   function robotSize() { if (!bot || !W) return; const k = Math.min(cv.width / W, Math.sqrt(2.6e6 / (W * H))) * rScale; bot.size(W, H, k); }
   function robotOn() {
     if (tried) return; tried = true;
-    try { if (no3d) throw 0; bot = createRobot(rc); rc.addEventListener('webglcontextlost', lost); robotSize(); bot.draw(20, RT, shot(20)); bot.draw(9, RT, shot(9)); } catch { bot = null; }
+    try { if (no3d) throw 0; bot = createRobot(rc); rc.addEventListener('webglcontextlost', lost); robotSize(); bot.draw(23.5, RT, shot(23.5)); bot.draw(9, RT, shot(9)); } catch { bot = null; }
   }
   // Where the camera is: it circles from one side to the other, then pushes in.
   function shot(t) {
-    const k = seg(t, T.lines, T.hush), mm = Math.min((W * (V.tall ? 0.98 : 0.6)) / 640, (H * (V.low ? 0.45 : V.tall ? 0.42 : 0.5)) / 490) * (calm ? 1 : lerp(0.9, 1.0, smooth(k)) + inC(seg(t, 17, 20.5)) * 0.12);
-    return { yaw: calm ? -0.8 : lerp(0.72, -0.84, k), pitch: calm ? 0.3 : lerp(0.44, 0.2, smooth(k)), dist: H / (2 * Math.tan((12 * Math.PI) / 180)) / mm, mm, ty: 185, ox: 0, oy: (V.low ? 0.375 : V.tall ? 0.385 : 0.375) - 0.5, calm };
+    const k = seg(t, T.scene, T.hush), f = V.free, push = calm ? 0 : inC(seg(t, 20.5, 24));
+    const mm = Math.min(f.w / 640, f.h / 535) * (calm ? 1 : lerp(0.9, 0.93, smooth(k)) + push * 0.07);
+    return { yaw: calm ? -0.8 : lerp(0.72, -0.84, k), pitch: calm ? 0.3 : lerp(0.44, 0.2, smooth(k)), dist: H / (2 * Math.tan((12 * Math.PI) / 180)) / mm, mm, ty: 185, ox: 0, oy: f.y / H - 0.5, top: V.bar / H, bottom: 0, calm };
   }
   function robot(t, a) {
     robotOn(); const s = shot(t);
     if (bot) {
       // A phone that can't keep up gets a softer picture, not a jerky one.
       const d = t - lastT; lastT = t; if (!frozen && !calm && d > 0 && d < 0.5) { slow = slow * 0.93 + d * 0.07; if (slow > 0.03 && rScale > 0.5 && t > 7.5) { rScale *= 0.75; slow = 0.016; robotSize(); } }
-      bot.draw(t, RT, s); cx.globalAlpha = a * (calm ? smooth(seg(t, T.lines, T.lines + 1.2)) : 1); cx.drawImage(rc, 0, 0, W, H);
-    } else if (still.naturalWidth) { const h = 560 * s.mm, w = (h * still.naturalWidth) / still.naturalHeight; cx.globalAlpha = a * (calm ? 1 : smooth(seg(t, 9, 15))); cx.drawImage(still, W / 2 - w / 2, H * (s.oy + 0.5) - h / 2, w, h); }
+      bot.draw(t, RT, s); cx.globalAlpha = a * (calm ? smooth(seg(t, T.scene, T.scene + 1.2)) : 1); cx.drawImage(rc, 0, 0, W, H);
+    } else if (still.naturalWidth) { const h = 560 * s.mm, w = (h * still.naturalWidth) / still.naturalHeight; cx.globalAlpha = a * (calm ? 1 : smooth(seg(t, 8, 13))); cx.drawImage(still, W / 2 - w / 2, H * (s.oy + 0.5) - h / 2, w, h); }
     cx.globalAlpha = 1;
   }
 
@@ -189,10 +190,10 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
       floor(camera(0.5 + (calm ? 0 : t * 0.02), 0.26, 46, m / 34, W / 2, H * 0.74, 0), 0.3 * a);
       motes(t, 0.35 * a, SKY);
     }
-    if (t >= T.count - 0.3 && t < T.lines + 0.5) countdown(t);
-    if (t >= T.lines && t < T.hush + 0.02) {
-      const k = seg(t, T.lines, T.hush), a = smooth(seg(t, T.lines, T.lines + 0.8)) * (1 - seg(t, T.hush - 0.07, T.hush));
-      const warm = smooth(seg(t, 16.8, 20.4)), v = shot(t), ox = W / 2, oy = H * (v.oy + 0.5), cam = camera(-v.yaw, v.pitch, v.dist, v.mm, ox, oy, v.ty);
+    if (t >= T.count - 0.3 && t < T.scene + 0.5) countdown(t);
+    if (t >= T.scene && t < T.hush + 0.02) {
+      const k = seg(t, T.scene, T.hush), a = smooth(seg(t, T.scene, T.scene + 0.8)) * (1 - seg(t, T.hush - 0.07, T.hush));
+      const warm = smooth(seg(t, 20.3, 23.9)), v = shot(t), ox = W / 2, oy = H * (v.oy + 0.5), cam = camera(-v.yaw, v.pitch, v.dist, v.mm, ox, oy, v.ty);
       orb(ox, oy, m * lerp(0.62, 0.8, k), m * lerp(0.62, 0.8, k), NAVY, a * lerp(0.4, 0.62, k));
       if (!calm) beams(t, a, warm);
       orb(ox, oy + v.mm * 60, m * (0.4 + 0.42 * warm), m * (0.4 + 0.42 * warm), GOLD, a * warm * 0.3);
@@ -203,7 +204,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
       const sh = cx.createLinearGradient(0, H * 0.56, 0, H * 0.78); sh.addColorStop(0, 'rgba(3,6,13,0)'); sh.addColorStop(1, 'rgba(3,6,13,.82)'); cx.fillStyle = sh; cx.fillRect(0, H * 0.56, W, H * 0.44);
     }
     if (s >= 0) {
-      const calmK = smooth(seg(t, 27.6, 29.2)), ly = V.logoY + V.up * 0.9 * (calm ? 1 : calmK), inn = calm ? smooth(seg(s, 0, 1)) : seg(s, 0, 0.12);
+      const calmK = smooth(seg(t, 31.1, 32.7)), ly = V.logoY + V.up * 0.9 * (calm ? 1 : calmK), inn = calm ? smooth(seg(s, 0, 1)) : seg(s, 0, 0.12);
       // the burst: one bright bloom behind the logo that opens and settles. No strobing.
       const bloom = calm ? 0 : Math.exp(-s * 1.7) * inn;
       orb(W / 2, H * 0.48, Math.max(W, m) * 0.95, H * 0.75, NAVY, inn * lerp(0.62, 0.55, calmK));
@@ -237,32 +238,33 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     });
     el.lockup.style.visibility = s >= 0 ? 'visible' : 'hidden';
     if (s >= 0) {
-      const k = smooth(seg(t, 27.7, 29.1)), kr = seg(t, T.rest - 0.11, T.rest + 0.02);
-      el.lockup.style.transform = calm ? `translateY(${V.up.toFixed(2)}px) scale(${V.fit.toFixed(4)})` : `translateY(${(V.up * k).toFixed(2)}px) scale(${lerp(Math.min(1, V.fit / 0.94) * (1 + Math.min(s, 7) * 0.004), V.fit, k).toFixed(4)})`;
+      const k = smooth(seg(t, 31.2, 32.6)), kr = seg(t, T.rest - 0.11, T.rest + 0.02);
+      const ease = calm ? 1 : 1 - 0.045 * arrive;
+      el.lockup.style.transform = calm ? `translateY(${V.up.toFixed(2)}px) scale(${V.fit.toFixed(4)})` : `translateY(${(V.up * k).toFixed(2)}px) scale(${(ease * lerp(Math.min(1, V.fit / 0.94) * (1 + Math.min(s, 7) * 0.004), V.fit, k)).toFixed(4)})`;
       if (calm) { const a = smooth(seg(s, 0, 0.9)); st(el.horse, 'none', a); st(el.name, 'none', a); st(el.rest, 'none', smooth(seg(t, T.rest, T.rest + 0.9))); el.name.style.setProperty('--fm-sheen', '150%'); }
       else {
         const z = outE(seg(s, 0, 0.42)), a = seg(s, 0, 0.03);
         st(el.horse, `scale(${lerp(2.3, 1, z).toFixed(4)})`, a); st(el.name, `scale(${lerp(1.7, 1, z).toFixed(4)})`, a);
         st(el.rest, `scale(${lerp(1.5, 1, outE(seg(t, T.rest - 0.1, T.rest + 0.3))).toFixed(4)})`, kr);
-        el.name.style.setProperty('--fm-sheen', lerp(150, -60, smooth(seg(t, 23.2, 24.9))).toFixed(1) + '%');
+        el.name.style.setProperty('--fm-sheen', lerp(150, -60, smooth(seg(t, 26.7, 28.4))).toFixed(1) + '%');
       }
     }
     const so = smooth(seg(t, T.soon, T.soon + 1)); el.soon.style.visibility = so > 0 ? 'visible' : 'hidden'; st(el.soon, calm ? 'none' : `translateY(${((1 - outC(seg(t, T.soon, T.soon + 1))) * 16).toFixed(2)}px)`, so);
 
     // ----- the frame: cinema bars close as the lights go down and open on the hit
-    const b = calm ? 0 : outC(seg(t, 0.1, 1.2)) * (1 - outE(seg(s, 0, 0.6)));
+    const b = calm ? 0 : (1 - smooth(leave)) * outC(seg(t, 0.1, 1.2)) * (1 - outE(seg(s, 0, 0.6)));
     st(el.bars[0], `translateY(${(-(1 - b) * 101).toFixed(2)}%)`); st(el.bars[1], `translateY(${((1 - b) * 101).toFixed(2)}%)`);
     // the hit: one push down that settles, gone in under half a second. Never a
     // rattle: bright edges going back and forth flash (over 3 a second is a risk
     // to some people; this is measured at 60 frames a second, not 30).
-    const push = !calm && s > 0 ? (s / 0.06) * Math.exp(1 - s / 0.06) * 16 : 0, tick = !calm && t >= T.count && t < T.lines ? Math.exp(-cu * 14) * 2 : 0;
+    const push = !calm && s > 0 ? (s / 0.06) * Math.exp(1 - s / 0.06) * 16 : 0, tick = !calm && t >= T.count && t < T.scene ? Math.exp(-cu * 14) * 2 : 0;
     stage.style.transform = push > 0.15 || tick > 0.15 ? `translate(${(Math.sin(t * 71) * tick).toFixed(2)}px, ${(Math.cos(t * 93) * tick + push).toFixed(2)}px)` : 'none';
-    el.veil.style.opacity = hush ? 0 : veil;
+    el.veil.style.opacity = hush && !skipping ? 0 : veil;
   }
   function beams(t, a, warm) {                                       // arena lights
     cx.globalCompositeOperation = 'lighter';
     [[-0.05, 0.5, 0.0], [1.05, 0.5, 1.9], [0.3, 0.46, 3.1], [0.7, 0.54, 4.6]].forEach(([x0, aim, ph], i) => {
-      const X = x0 * W, tx = (aim + Math.sin(t * 0.45 + ph) * 0.13) * W, ty = H * 0.66, w = W * (V.tall ? 0.2 : 0.1), g = cx.createLinearGradient(X, 0, tx, ty), rgb = warm > 0.5 && i > 1 ? GOLD : SKY, p = a * (i > 1 ? smooth(seg(t, 13.4, 14.4)) : smooth(seg(t, 9.6, 11))) * 0.17;
+      const X = x0 * W, tx = (aim + Math.sin(t * 0.45 + ph) * 0.13) * W, ty = H * 0.66, w = W * (V.tall ? 0.2 : 0.1), g = cx.createLinearGradient(X, 0, tx, ty), rgb = warm > 0.5 && i > 1 ? GOLD : SKY, p = a * (i > 1 ? smooth(seg(t, 16.9, 17.9)) : smooth(seg(t, 12.4, 14))) * 0.17;
       if (p < 0.005) return; g.addColorStop(0, `rgba(${rgb},${p})`); g.addColorStop(1, `rgba(${rgb},0)`); cx.fillStyle = g; cx.beginPath(); cx.moveTo(X - 6, -4); cx.lineTo(X + 6, -4); cx.lineTo(tx + w, ty); cx.lineTo(tx - w, ty); cx.closePath(); cx.fill();
     });
     cx.globalCompositeOperation = 'source-over';
@@ -271,25 +273,37 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     if (a < 0.004) return; const L = Math.hypot(W, H) * 0.8, g = cx.createRadialGradient(W / 2, y, 0, W / 2, y, L); g.addColorStop(0, `rgba(${GOLD},${a.toFixed(3)})`); g.addColorStop(0.45, `rgba(${GOLD},${(a * 0.38).toFixed(3)})`); g.addColorStop(1, `rgba(${GOLD},0)`); cx.fillStyle = g;
     const r = rng(5), rot = calm ? 0 : t * 0.045; for (let i = 0; i < 18; i++) { const c = (i / 18) * TAU + r() * 0.2 + rot, w = 0.035 + r() * 0.07; cx.beginPath(); cx.moveTo(W / 2, y); cx.lineTo(W / 2 + Math.cos(c - w) * L, y + Math.sin(c - w) * L); cx.lineTo(W / 2 + Math.cos(c + w) * L, y + Math.sin(c + w) * L); cx.closePath(); cx.fill(); }
   }
-  const GEAR = gearPts(1, 30, 0.085), GEAR2 = gearPts(1, 12, 0.2);
+  const NA = 24, NB = 12, GEAR = gearPts(NA), GEAR2 = gearPts(NB);
+  // The biggest set of three that fits between the bars: the small ones swing up and down on a tall screen, out to the sides on a wide one.
+  function gearFit() {
+    const w = W / 2 - 14, h = H / 2 - V.bar - 10, D = (NA + NB) / 2, big = NA / 2 + 1, small = NB / 2 + 1; let best = null;
+    for (let a = 0; a <= 1.4; a += 0.02) { const px = Math.min(w / Math.max(big, D * Math.cos(a) + small), h / Math.max(big, D * Math.sin(a) + small)); if (!best || px > best.px + 0.01) best = { px, a }; }
+    return { px: Math.min(best.px / 1.05, (V.m * 0.36) / (NA / 2)), a: best.a };
+  }
   function countdown(t) {
-    const u = t - T.count, i = clamp(Math.floor(u), 0, T.n - 1), k = u - Math.floor(u), out = 1 - smooth(seg(t, T.lines - 0.12, T.lines + 0.4)), a = smooth(seg(t, T.count - 0.3, T.count + 0.3)) * out, r = V.m * (V.low ? 0.33 : 0.36), X = W / 2, Y = H / 2;
-    // the gear turns one notch a second, like a ratchet
-    const turn = calm ? 0 : ((i + outE(seg(k, 0, 0.45))) * TAU) / 30, big = calm ? 1 : 1 + inC(seg(t, T.lines - 0.15, T.lines + 0.4)) * 1.2;
+    const u = t - T.count, i = clamp(Math.floor(u), 0, T.n - 1), k = u - Math.floor(u), out = 1 - smooth(seg(t, T.scene - 0.12, T.scene + 0.4)), a = smooth(seg(t, T.count - 0.3, T.count + 0.3)) * out, X = W / 2, Y = H / 2;
+    const { px, a: dir } = V.gears ||= gearFit(), r = (px * NA) / 2;
+    // the big gear turns one tooth a second, like a ratchet, and the small ones turn with it, tooth for tooth
+    const turn = calm ? 0 : ((i + outE(seg(k, 0, 0.45))) * TAU) / NA, big = calm ? 1 : 1 + smooth(seg(t, T.scene - 0.15, T.scene + 0.4)) * 0.05;
     orb(X, Y, r * 2.1, r * 2.1, NAVY, a * (0.42 + 0.22 * (calm ? 0 : Math.exp(-k * 4))));
-    cx.save(); cx.translate(X, Y); cx.scale(big, big); cx.globalAlpha = a; cx.lineJoin = 'round';
-    const path = (G, R, rot, dx = 0, dy = 0) => { const c = Math.cos(rot), s = Math.sin(rot); cx.beginPath(); G.forEach(([x, y], j) => { const p = [dx + (x * c - y * s) * R, dy + (x * s + y * c) * R]; j ? cx.lineTo(...p) : cx.moveTo(...p); }); cx.closePath(); };
-    cx.lineWidth = 2; cx.strokeStyle = 'rgba(143,180,238,.75)'; path(GEAR, r, turn); cx.stroke(); cx.fillStyle = 'rgba(20,40,75,.32)'; cx.fill();
-    // two smaller gears meshed with it, off to the sides
-    cx.strokeStyle = 'rgba(143,180,238,.34)';
-    for (const [sx, an] of [[1, -0.62], [-1, 2.5]]) { const R2 = r * 0.4, d = r * 1.085 + R2 * 1.02; path(GEAR2, R2, -turn * 2.5 + 0.12 * sx, Math.cos(an) * d, Math.sin(an) * d); cx.stroke(); cx.beginPath(); cx.arc(Math.cos(an) * d, Math.sin(an) * d, R2 * 0.36, 0, TAU); cx.stroke(); }
-    cx.lineWidth = Math.max(3, r * 0.026); cx.strokeStyle = 'rgba(255,255,255,.13)'; cx.beginPath(); cx.arc(0, 0, r * 0.84, 0, TAU); cx.stroke();
-    cx.strokeStyle = '#ffd166'; cx.lineCap = 'round'; cx.beginPath(); cx.arc(0, 0, r * 0.84, -TAU / 4, -TAU / 4 + TAU * clamp(u / T.n, 0.0001, 1)); cx.stroke();
+    cx.save(); cx.translate(X, Y); cx.scale(big, big); cx.globalAlpha = a; cx.lineJoin = 'round'; cx.lineWidth = clamp(px * 0.12, 1.1, 2);
+    const gear = (G, n, rot, dx, dy, ink, fill) => { const c = Math.cos(rot) * px, s = Math.sin(rot) * px; cx.beginPath(); G.forEach(([x, y], j) => { const p = [dx + x * c - y * s, dy + x * s + y * c]; j ? cx.lineTo(...p) : cx.moveTo(...p); }); cx.closePath(); cx.fillStyle = fill; cx.fill(); cx.strokeStyle = ink; cx.stroke(); };
+    gear(GEAR, NA, turn, 0, 0, 'rgba(143,180,238,.8)', 'rgba(20,40,75,.34)');
+    for (const an of [-dir, Math.PI - dir]) {
+      const d = ((NA + NB) / 2) * px, x = Math.cos(an) * d, y = Math.sin(an) * d, rot = meshed(NA, NB, turn, an);
+      gear(GEAR2, NB, rot, x, y, 'rgba(143,180,238,.6)', 'rgba(20,40,75,.26)');
+      cx.beginPath(); cx.arc(x, y, px * 1.7, 0, TAU); cx.stroke();
+      for (let j = 0; j < 3; j++) { const b = rot + (j * TAU) / 3; cx.beginPath(); cx.arc(x + Math.cos(b) * px * 3, y + Math.sin(b) * px * 3, px * 0.62, 0, TAU); cx.stroke(); }
+    }
+    cx.lineWidth = Math.max(3, r * 0.026); cx.strokeStyle = 'rgba(255,255,255,.13)'; cx.beginPath(); cx.arc(0, 0, r * 0.8, 0, TAU); cx.stroke();
+    cx.strokeStyle = '#ffd166'; cx.lineCap = 'round'; cx.beginPath(); cx.arc(0, 0, r * 0.8, -TAU / 4, -TAU / 4 + TAU * clamp(u / T.n, 0.0001, 1)); cx.stroke();
     cx.restore(); cx.globalAlpha = 1;
   }
 
   /* ---------- playing it ---------- */
   let ac = null, muteG = null, run = null, muted = false, blocked = false, base = 0, clock = 0, raf = 0, veil = 0, veilAt = -9, frozen = false, away = 0, started = false;
+  // Skipping: leave goes 0 to 1 while the scene fades, arrive 1 to 0 while the headline comes.
+  let skipping = 0, leave = 0, arrive = 0;
   const timers = new Set();
   let waking = null; // the first play's sound, already on its way
   let waits = true, early = false; // the clock hasn't started; Skip was tapped by then
@@ -318,7 +332,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     const off = ac.state !== 'running';
     if (off === blocked) return;
     blocked = off;
-    if (off) stopScore(0); else startScore(at());
+    if (off) stopScore(0); else if (!skipping) startScore(at());
     tell();
   }
   function stopScore(fade = 0.25) { if (!run) return; const r = run; run = null; r.gain.setTargetAtTime(0, ac.currentTime, fade / 4 || 0.001); later(() => r.disconnect(), fade * 1000 + 300); }
@@ -329,7 +343,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     feed();
   }
   async function play(from = 0) {
-    frozen = false; audioOn(); cancelAnimationFrame(raf); saidIx = -1; time = from; if (setFont()) layout(); waits = true; to('play'); draw();
+    frozen = false; skipping = leave = arrive = 0; audioOn(); cancelAnimationFrame(raf); saidIx = -1; time = from; if (setFont()) layout(); waits = true; to('play'); draw();
     // Start the picture with the sound.
     const ok = await (waking || wake());
     waking = null;
@@ -347,7 +361,10 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
       if (gone || frozen || document.hidden) return;
       try {
         time = at();
-        veil = 1 - smooth(clamp((now() - veilAt) / 0.7));
+        if (skipping) {
+          leave = clamp((now() - skipping) / OUT); veil = smooth(leave);
+          if (leave >= 1) land();
+        } else { const p = clamp((now() - veilAt) / IN); arrive = (1 - p) ** 3; veil = 1 - smooth(clamp(p * 1.25)); }
         if (mode === 'play' && time >= T.end) to('final');
         if (plain && unwritten(time) && setFont()) layout();
         say(); draw();
@@ -359,11 +376,15 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   function say() { const i = time >= T.soon ? 5 : time >= T.slam ? 4 : time >= T.lines ? Math.min(3, Math.floor((time - T.lines) / T.each)) : -1; if (i !== saidIx) { saidIx = i; $('say').textContent = i < 0 ? '' : i < 4 ? LINES[i] : i === 4 ? `${el.h1.textContent}` : el.soon.textContent; } }
   function skip() {
     if (waits) { early = true; return; } // it starts there
-    if (mode !== 'play') return;
-    time = base = SKIP_TO; clock = now(); veilAt = now(); veil = 1; frozen = false;
+    if (mode !== 'play' || skipping || time >= SKIP_TO) return; // on its way, or there
+    skipping = now(); frozen = false;
+    stopScore(OUT); loop();
+  }
+  function land() {
+    skipping = leave = 0; arrive = veil = 1;
+    time = base = SKIP_TO; clock = veilAt = now();
     if (setFont()) layout();
     if (!blocked) startScore(base);
-    draw(); loop();
   }
   // The speaker button. A tap is what the browser was waiting for: the music
   // comes in where the picture is.
@@ -381,7 +402,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
   function seen(e) {
     if (gone || frozen) return;
     if (document.hidden || e?.type === 'pagehide') { if (!away) away = now(); ac?.suspend().catch(() => {}); return; }
-    if (away) { clock += now() - away; veilAt += now() - away; away = 0; }
+    if (away) { clock += now() - away; veilAt += now() - away; if (skipping) skipping += now() - away; away = 0; }
     if (waits) { ac?.resume().catch(() => {}); return; }
     if (ac && !blocked) wake().then((ok) => { if (!ok && !gone && !away) heard(); });
     loop();
@@ -409,7 +430,7 @@ export function createFilm(root, { calm: isCalm = () => false, ctx = null, onSta
     } catch (e) { if (!gone) onFail?.(e); }
   }, 30);
 
-  function seek(t) { cancelAnimationFrame(raf); stopScore(); frozen = true; waits = false; to(t >= T.end ? 'final' : 'play'); time = t; veil = 0; if (setFont()) layout(); say(); draw(); if (!started) { started = true; onStart?.(); } }
+  function seek(t) { cancelAnimationFrame(raf); stopScore(); frozen = true; waits = false; to(t >= T.end ? 'final' : 'play'); time = t; veil = skipping = leave = arrive = 0; if (setFont()) layout(); say(); draw(); if (!started) { started = true; onStart?.(); } }
   return {
     skip, sound, seek,
     sleep: () => seen({ type: 'pagehide' }), // the app is being put away (soundSession.js)

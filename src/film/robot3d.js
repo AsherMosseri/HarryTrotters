@@ -181,7 +181,9 @@ function build(withEye) {
     return p;
   };
   hub('exp', -1, [-240, 60, -30]); hub('con', 1, [240, 80, -30]);
-  const panel = P('panel', 14, [-220, 20, 20]); panel.box('print', 5, 72, 196, M([-181, 116, 10])).box('print', 11, 76, 14, M([-181, 116, -82])).box('print', 11, 76, 14, M([-181, 116, 102])).box('print', 9, 4, 170, M([-181, 82, 10]));
+  const panel = P('panel', 13, [-220, 20, 20]); panel.box('print', 5, 72, 196, M([-181, 116, 10])).box('print', 11, 76, 14, M([-181, 116, -82])).box('print', 11, 76, 14, M([-181, 116, 102])).box('print', 9, 4, 170, M([-181, 82, 10]));
+  // the red alliance sign: it slides down into the holder last of all
+  P('sign', 14, [0, 150, 0], { slide: true }).box('sign', 2.4, 62, 168, M([-184.9, 118, 10])).decal('signFace', 168, 62, M([-186.4, 118, 10], [0, -Math.PI / 2, 0]));
   const bat = P('battery', 14, [220, 60, 20]); bat.box('batt', 48, 40, 128, M([164, 100, 6])).box('batt', 40, 52, 112, M([164, 104, 6])).box('strap', 51, 54, 24, M([164, 104, 6])); bat.box('strap', 5, 26, 30, M([191, 108, 6]));
   const sw = P('switch', 14, [170, 40, -160]); sw.box('black', 20, 26, 28, M([106, 196, -128])).box('dark', 13, 19, 4, M([106, 196, -143.5], [0.2, 0, 0]));
   // the googly eye on the front bar
@@ -220,15 +222,17 @@ const label = (g, s, x, y, font, color) => { g.font = font; g.fillStyle = color;
 const tape = (s) => tex(128, 96, (g, w, h) => { g.fillStyle = '#1f6fd6'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 8; i++) g.fillRect(0, i * 13, w, 4); g.save(); g.translate(w / 2, h / 2); g.rotate(-0.08); label(g, s, 0, 0, '600 58px "Bradley Hand","Segoe Print","Comic Sans MS",cursive', '#0b1a3a'); g.restore(); });
 const face = (name) => (g, w, h) => { const G = g.createLinearGradient(0, 0, w, h); G.addColorStop(0, '#1b1d22'); G.addColorStop(1, '#101115'); g.fillStyle = G; g.fillRect(0, 0, w, h); g.fillStyle = '#3b3f48'; g.beginPath(); g.moveTo(w * 0.5, 0); g.lineTo(w * 0.74, 0); g.lineTo(w * 0.42, h); g.lineTo(w * 0.18, h); g.fill();
   if (name === 'EXPANSION') { g.fillStyle = '#f3f3f0'; g.fillRect(w * 0.12, h * 0.1, w * 0.6, h * 0.18); label(g, 'STRAFER 1', w * 0.42, h * 0.195, '700 58px Arial,Helvetica,sans-serif', '#4a4c52'); }
-  g.fillStyle = '#f3f3f0'; g.fillRect(w * 0.26, h * 0.42, w * 0.72, h * 0.36); g.textAlign = 'left'; g.fillStyle = '#101115'; g.font = 'italic 800 62px Arial,Helvetica,sans-serif'; g.textBaseline = 'middle'; g.fillText(name, w * 0.29, h * 0.52); g.fillText('HUB', w * 0.29, h * 0.69); g.fillStyle = '#1a1a1a'; g.fillRect(w * 0.06, h * 0.4, w * 0.15, h * 0.46); };
+  g.fillStyle = '#f3f3f0'; g.fillRect(w * 0.25, h * 0.42, w * 0.67, h * 0.36); g.textAlign = 'left'; g.fillStyle = '#101115'; g.font = 'italic 800 54px Arial,Helvetica,sans-serif'; g.textBaseline = 'middle'; g.fillText(name, w * 0.275, h * 0.52, w * 0.62); g.fillText('HUB', w * 0.275, h * 0.69); g.fillStyle = '#1a1a1a'; g.fillRect(w * 0.06, h * 0.4, w * 0.15, h * 0.46); };
 const TEX = {
   expFace: () => tex(512, 420, face('EXPANSION')), conFace: () => tex(512, 420, face('CONTROL')),
+  signFace: () => tex(1024, 378, (g, w, h) => { g.fillStyle = '#d3142a'; g.fillRect(0, 0, w, h); label(g, '32313', w / 2, h * 0.53, '800 300px Arial,Helvetica,sans-serif', '#ffffff'); }),
   ports: () => tex(48, 300, (g, w, h) => { g.fillStyle = '#141519'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8642c'; g.fillRect(6, 10, 36, 118); g.fillRect(6, 168, 36, 92); g.fillStyle = '#eceae4'; for (let i = 0; i < 9; i++) g.fillRect(12, 18 + i * 27, 26, 17); g.fillStyle = '#33353b'; for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) g.fillRect(15 + k * 8, 24 + i * 27, 3, 6); }),
   label: () => tex(512, 128, (g, w, h) => { g.fillStyle = '#f7b71d'; g.fillRect(0, 0, w, h); for (const x of [0, 256]) { g.fillStyle = '#fbfaf6'; g.fillRect(x + 40, 14, 150, 100); label(g, 'goBILDA', x + 115, 42, '800 32px Arial,Helvetica,sans-serif', '#1a1a1a'); label(g, '5203 SERIES', x + 115, 82, '700 19px Arial,Helvetica,sans-serif', '#1a1a1a'); } }),
   servoLabel: () => tex(256, 112, (g, w, h) => { g.fillStyle = '#f4f2ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#f7b71d'; g.fillRect(0, h - 26, w, 26); label(g, 'goBILDA', w / 2, 42, '800 44px Arial,Helvetica,sans-serif', '#1a1a1a'); }),
   sleeve: () => { const t = tex(64, 64, (g, w, h) => { g.fillStyle = '#0d0e10'; g.fillRect(0, 0, w, h); g.lineWidth = 3; for (let i = -64; i < 128; i += 16) { g.strokeStyle = '#4b4e56'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.strokeStyle = '#2b2d33'; g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; },
 };
 const LOOK = {
+  sign: { color: 0xc9101f, metalness: 0, roughness: 0.42 }, signFace: { metalness: 0, roughness: 0.42, map: 'signFace' },
   metal: { color: 0xaeb4be, metalness: 0.92, roughness: 0.34 }, steel: { color: 0xdfe3ea, metalness: 1, roughness: 0.22 }, can: { color: 0x9da3ab, metalness: 0.85, roughness: 0.42 },
   rubber: { color: 0x17181b, metalness: 0, roughness: 0.62 }, black: { color: 0x131417, metalness: 0.1, roughness: 0.42 }, dark: { color: 0x232429, metalness: 0.5, roughness: 0.4 },
   yellow: { color: 0xf5a90b, metalness: 0.25, roughness: 0.4 }, label: { metalness: 0.05, roughness: 0.45, map: 'label' }, servo: { color: 0x6d7074, metalness: 0.05, roughness: 0.5 }, servo2: { color: 0x4d5055, metalness: 0.05, roughness: 0.5 }, servoLabel: { metalness: 0, roughness: 0.5, map: 'servoLabel' },
@@ -254,15 +258,15 @@ const LINE_VS = `
     float w = px * (5.5 + s.z * 5.0); vec4 c = position.x < 0.5 ? ca : cb;
     vec2 off = (vec2(-d.y, d.x) * position.y + d * (position.x * 2.0 - 1.0)) * w;
     c.xy += off / res * c.w; gl_Position = c;
-    vUv = vec2(mix(-w, L + w, position.x), position.y * w) / px; vLen = L / px; vA = s.y * mix(smoothstep(0.0, 0.12, born), 1.0, calm) * mix(k.w < 0.22 ? 1.0 : 0.05 + 0.3 * k.w * k.w, 1.0, g * g); vHot = max(s.z, 0.0);
+    vUv = vec2(mix(-w, L + w, position.x), position.y * w) / px; vLen = L / px; vA = s.y * mix(smoothstep(0.0, 0.12, born), 1.0, calm) * mix(k.w < 0.13 ? 1.0 : 0.02 + 0.2 * k.w * k.w, 1.0, g * g * g); vHot = max(s.z, 0.0);
   }`;
 const LINE_FS = `
-  varying vec2 vUv; varying float vA, vHot, vLen; uniform vec3 cool, hot; uniform float a;
+  varying vec2 vUv; varying float vA, vHot, vLen; uniform vec3 cool, hot; uniform float a; uniform vec2 res, edge;
   void main() {
     float x = max(max(-vUv.x, vUv.x - vLen), 0.0), d = length(vec2(x, vUv.y));
     float core = smoothstep(1.35, 0.35, d), halo = exp(-d * d * 0.16) * 0.3;
     float dotA = exp(-dot(vec2(vUv.x, vUv.y), vec2(vUv.x, vUv.y)) * 0.3) * 0.5;      // a point of light at each end
-    float v = (core * 0.85 + halo + dotA) * vA * a; if (v < 0.004) discard;
+    float v = (core * 0.85 + halo + dotA) * vA * a * smoothstep(0.0, 0.12, 1.0 - edge.x - gl_FragCoord.y / res.y) * smoothstep(0.0, 0.12, gl_FragCoord.y / res.y - edge.y); if (v < 0.004) discard;
     vec3 c = min(mix(cool, hot, clamp(vHot, 0.0, 1.0)) * v, 1.0);
     gl_FragColor = vec4(c, max(c.r, max(c.g, c.b)));      // see-through light: the page behind still shows
   }`;
@@ -314,12 +318,12 @@ export function createRobot(canvas, { low = false, eye = EYE } = {}) {
       const wa = s[0].clone().add(base), wb = s[1].clone().add(base);
       A.push(...s[0].toArray()); B.push(...s[1].toArray());
       if (s.star) { const c = star(s.star.clone().add(base)), e = 0.55; SA.push(...s[0].clone().sub(s.star).multiplyScalar(e).add(c).toArray()); SB.push(...s[1].clone().sub(s.star).multiplyScalar(e).add(c).toArray()); } else { SA.push(...star(wa).toArray()); SB.push(...star(wb).toArray()); }
-      K.push(i, 6.3 + r() * 2.1, r(), r());
+      K.push(i, 6.5 + r() * 2.8, r(), r());
     });
   });
   const lg = new THREE.InstancedBufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); lg.setIndex([0, 1, 2, 0, 2, 3]); lg.instanceCount = K.length / 4;
   for (const [n, a, s] of [['a', A, 3], ['b', B, 3], ['sa', SA, 3], ['sb', SB, 3], ['k', K, 4]]) lg.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), s));
-  const LU = { res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, px: { value: 1 }, calm: { value: 0 }, a: { value: 1 }, place: { value: place }, st: { value: st }, cool: { value: new THREE.Color(0.36, 0.62, 1.0) }, hot: { value: new THREE.Color(1.0, 0.8, 0.42) } };
+  const LU = { res: { value: new THREE.Vector2(1, 1) }, t: { value: 0 }, px: { value: 1 }, calm: { value: 0 }, a: { value: 1 }, edge: { value: new THREE.Vector2(0, 0) }, place: { value: place }, st: { value: st }, cool: { value: new THREE.Color(0.36, 0.62, 1.0) }, hot: { value: new THREE.Color(1.0, 0.8, 0.42) } };
   const lines = new THREE.Mesh(lg, new THREE.ShaderMaterial({ defines: { NP: nLines }, uniforms: LU, vertexShader: LINE_VS, fragmentShader: LINE_FS, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, toneMapped: false })); lines.frustumCulled = false; lines.renderOrder = 5; root.add(lines);
 
   // wires
@@ -346,13 +350,12 @@ export function createRobot(canvas, { low = false, eye = EYE } = {}) {
     draw(t, T, view) {
       const calm = view.calm, power = calm ? 1 : smooth(seg(t, T.power, T.power + 0.5)), roll = calm ? 0 : Math.max(0, t - T.power) ** 2 * 2.2;
       parts.forEach((p, i) => {
-        const L = T.lock(p.lock), g = calm ? 1 : seg(t, T.gather, Math.max(T.gather + 1.8, L - 0.75)), k = calm ? 0 : 1 - outE(seg(t, L - 0.5, L)), hot = calm || t < L ? 0 : Math.exp(-(t - L) * 3.6);
-        const bob = k * Math.sin(t * 1.1 + i * 1.9) * 7;
+        const L = T.lock(p.lock), g = calm ? 1 : seg(t, T.gather + p.lock * 0.13, T.whole - 2.66 + p.lock * 0.19), k = calm || !p.slide ? 0 : 1 - smooth(seg(t, L - 0.62, L)), hot = calm || t < L ? 0 : Math.exp(-(t - L) * 3.6);
         q.identity(); if (p.at) { const a = p.spin && !p.eye ? roll * (p.rate ? p.rate * 0.22 : p.hand ? 1 : 1) : 0; e.set(p.spin === 'x' ? a + (p.lay || 0) : 0, p.spin === 'y' ? a : 0, 0); if (p.eye) e.set(p.tilt, 0, calm ? 0.35 : Math.sin(t * 7.5) * 0.9 * Math.exp(-Math.max(0, t - L) * 0.55) * (t > L ? 1 : 0) + Math.sin(t * 9) * power * 0.45 * (t < 30 ? 1 : 0)); q.setFromEuler(e); }
-        const at = p.at || ZERO; tm.compose(POS.set(at.x + p.from.x * k * 0.62, at.y + p.from.y * k * 0.62 + bob, at.z + p.from.z * k * 0.62), q, ONE);
-        p.group.matrixAutoUpdate = false; p.group.matrix.copy(tm); place[i].copy(tm);
-        const on = calm ? 2 : seg(t, L - 0.16, L + 0.3) * 1.3; p.uni.on.value = on > 1.25 ? 2 : on - 0.02; p.uni.heat.value = hot * 0.32; p.group.visible = on > 0; for (const m of p.meshes) m.castShadow = m.userData.cast && on > 1;
-        const done = calm ? 1 : smooth(seg(t, L + 0.05, L + 0.95));
+        const at = p.at || ZERO; tm.compose(POS.set(at.x + p.from.x * k * 0.62, at.y + p.from.y * k * 0.62, at.z + p.from.z * k * 0.62), q, ONE);
+        p.group.matrixAutoUpdate = false; p.group.matrix.copy(tm); place[i].copy(tm); if (p.slide) place[i].setPosition(at.x, at.y, at.z);
+        const on = calm ? 2 : p.slide ? smooth(seg(t, L - 1.15, L - 0.6)) * 1.3 : smooth(seg(t, L - 0.42, L + 0.34)) * 1.3; p.uni.on.value = on > 1.25 ? 2 : on - 0.02; p.uni.heat.value = hot * 0.32; p.group.visible = on > 0; for (const m of p.meshes) m.castShadow = m.userData.cast && on > 1;
+        const done = calm ? 1 : smooth(seg(t, L - 0.1, L + 0.95));
         st[i].set(g, calm ? 0 : (p.segs.length > 260 ? 0.55 - 0.27 * smooth(g) : 0.6 - 0.02 * smooth(g)) * (1 - done) + hot * (p.segs.length > 260 ? 0.12 : 0.28), hot, 0);
       });
       const wk = calm ? 9 : ((t - T.wire) / (T.wireEnd - T.wire)); for (const w of W) { const o = clamp((wk - w.a) / (w.b - w.a)); w.uni.on.value = o >= 1 ? 1.2 : o - 0.001; w.uni.heat.value = calm ? 0 : Math.exp(-Math.max(0, wk - w.b) * 6) * (o >= 1 ? 0.25 : 0); w.m.visible = o > 0; }
@@ -360,10 +363,10 @@ export function createRobot(canvas, { low = false, eye = EYE } = {}) {
       for (const l of leds) { l.m.visible = calm || t > T.lock(byId.exp.lock) + 0.1; l.m.material.color.copy(l.c).multiplyScalar(0.12 + 1.1 * power); l.l.intensity = 2200 * power; }
       gold.intensity = calm ? 2500 : 7000 * smooth(seg(t, T.power - 0.2, T.power + 2.6)); key.intensity = calm ? 2.9 : 1.8 + 1.3 * power; gl.toneMappingExposure = calm ? 1.12 : 0.95 + 0.2 * power;
       sh.material.opacity = calm ? 0.8 : 0.8 * smooth(seg(t, T.lock(0), T.lock(8)));
-      LU.t.value = t; LU.calm.value = calm ? 1 : 0; lines.visible = !calm;
+      LU.t.value = t; LU.edge.value.set(view.top || 0, view.bottom || 0); LU.calm.value = calm ? 1 : 0; lines.visible = !calm;
       // On a big screen the crossing lines flicker where they pass each other, more
       // than three times a second at full brightness: softer while they all move.
-      LU.a.value = big ? 1 - 0.45 * smooth(seg(t, 8.3, 9.2)) * (1 - smooth(seg(t, 12.7, 13.7))) : 1;
+      LU.a.value = big ? 1 - 0.45 * smooth(seg(t, 8, 9.2)) * (1 - smooth(seg(t, T.whole - 1.2, T.whole))) : 1;
       const d = view.dist, cy = Math.cos(view.pitch); cam.position.set(Math.sin(view.yaw) * d * cy, view.ty + Math.sin(view.pitch) * d, Math.cos(view.yaw) * d * cy); cam.lookAt(0, view.ty, 0); cam.setViewOffset(1000, 1000 / cam.aspect, -view.ox * 1000, -view.oy * (1000 / cam.aspect), 1000, 1000 / cam.aspect);
       gl.render(scene, cam);
     },
