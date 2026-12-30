@@ -160,7 +160,9 @@ html:root:root .arc .btn.primary:hover, html:root:root .arc .arc-btn-go:hover { 
 .arc :focus-visible { outline: 2px solid var(--arc-b); outline-offset: 2px; }
 
 /* ---------- cards ---------- */
-.arc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.arc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.arc-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.arc-col:empty { display: none; } /* coins and the jackpot switched off */
 .arc-card { background: var(--arc-surface); border: 1px solid var(--arc-line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .arc-card-head { display: flex; align-items: center; gap: 8px; }
 .arc-card-head .arc-card-title { flex: 1; }

@@ -467,100 +467,106 @@ export default function ArcadePage({
 
   const cards = (
     <div className="arc-cards">
-      {jackpot && (
-        <div className="arc-card arc-card-jackpot">
-          {/* The booth (JackpotStrip in the Arcade's look) has the card's one title. */}
-          <ArcadeMode.Provider value={true}>{jackpot}</ArcadeMode.Provider>
-        </div>
-      )}
-      {coinsOn && week && (
-        <div className="arc-card arc-card-week">
-          <h3 className="arc-card-title">This week’s casino board</h3>
-          {week.strip}
-          {myWeek && (
-            <button type="button" className="btn arc-btn small" onClick={() => askShare({ kind: 'week', title: 'your place', line: `You’re #${myWeek} this week.` })}>
-              <Icon name="share" size={16} /> Share my place
-            </button>
-          )}
-        </div>
-      )}
-      {coinsOn && board && (
-        <div className="arc-card arc-card-board">
+      {/* Two columns side by side, each as tall as its own cards (in rows, the
+          short casino board was stretched to a big empty box beside the jackpot). */}
+      <div className="arc-col">
+        {jackpot && (
+          <div className="arc-card arc-card-jackpot">
+            {/* The booth (JackpotStrip in the Arcade's look) has the card's one title. */}
+            <ArcadeMode.Provider value={true}>{jackpot}</ArcadeMode.Provider>
+          </div>
+        )}
+        {coinsOn && week && (
+          <div className="arc-card arc-card-week">
+            <h3 className="arc-card-title">This week’s casino board</h3>
+            {week.strip}
+            {myWeek && (
+              <button type="button" className="btn arc-btn small" onClick={() => askShare({ kind: 'week', title: 'your place', line: `You’re #${myWeek} this week.` })}>
+                <Icon name="share" size={16} /> Share my place
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="arc-col">
+        {coinsOn && board && (
+          <div className="arc-card arc-card-board">
+            <div className="arc-card-head">
+              <h3 className="arc-card-title">Coin leaderboard</h3>
+              <button type="button" className="btn arc-btn small" onClick={() => onCoins('board')}>
+                See all
+              </button>
+            </div>
+            {board.rows ? (
+              <ol className="arc-board">
+                {board.rows.slice(0, 5).map((r, i) => (
+                  <li key={r.name} className={r.name === me ? 'me' : ''}>
+                    <span className="arc-board-n mono">{boardPlaces(board.rows)[i]}</span>
+                    <Avatar name={r.name} size={24} />
+                    <DisplayName name={r.name} className="grow arc-board-name" />
+                    <CoinNum n={r.coins} max={8} className="arc-coin-text mono" />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <button type="button" className="btn arc-btn" onClick={board.load}>
+                Show the top 5
+              </button>
+            )}
+          </div>
+        )}
+        <div className="arc-card arc-card-tourney" data-tour="tournaments">
           <div className="arc-card-head">
-            <h3 className="arc-card-title">Coin leaderboard</h3>
-            <button type="button" className="btn arc-btn small" onClick={() => onCoins('board')}>
-              See all
-            </button>
+            <h3 className="arc-card-title">Tournaments</h3>
+            {isManager && (
+              <button type="button" className="btn arc-btn small" onClick={() => setTourneyForm(!tourneyForm)} aria-expanded={tourneyForm}>
+                {tourneyForm ? 'Close' : 'Start one'}
+              </button>
+            )}
           </div>
-          {board.rows ? (
-            <ol className="arc-board">
-              {board.rows.slice(0, 5).map((r, i) => (
-                <li key={r.name} className={r.name === me ? 'me' : ''}>
-                  <span className="arc-board-n mono">{boardPlaces(board.rows)[i]}</span>
-                  <Avatar name={r.name} size={24} />
-                  <DisplayName name={r.name} className="grow arc-board-name" />
-                  <CoinNum n={r.coins} max={8} className="arc-coin-text mono" />
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <button type="button" className="btn arc-btn" onClick={board.load}>
-              Show the top 5
-            </button>
-          )}
-        </div>
-      )}
-      <div className="arc-card arc-card-tourney" data-tour="tournaments">
-        <div className="arc-card-head">
-          <h3 className="arc-card-title">Tournaments</h3>
-          {isManager && (
-            <button type="button" className="btn arc-btn small" onClick={() => setTourneyForm(!tourneyForm)} aria-expanded={tourneyForm}>
-              {tourneyForm ? 'Close' : 'Start one'}
-            </button>
-          )}
-        </div>
-        {tourneys.length ? (
-          <ul className="arc-rows tight">
-            {tourneys.map((m) => {
-              const t = m.cmd.game || {};
-              const cupNow = isCatCup(m);
-              return (
-                <li key={m.id} className="arc-row" data-tour={cupNow ? 'cat-cup' : undefined}>
-                  <span className="arc-row-art">
-                    <GameArt id={cupNow ? 'cup' : 'chess'} size={30} />
-                  </span>
-                  <span className="arc-row-text">
-                    <b>{cupNow ? 'Cat Cup' : t.name || 'Tournament'}</b>
-                    <span className="arc-row-meta">
-                      {t.status === 'signup' ? 'Sign-up is open' : t.status === 'done' ? `${first(t.winner)} won` : 'The bracket is on'}
-                      {t.game && !cupNow ? ` · ${gameName(t.game)}` : ''}
+          {tourneys.length ? (
+            <ul className="arc-rows tight">
+              {tourneys.map((m) => {
+                const t = m.cmd.game || {};
+                const cupNow = isCatCup(m);
+                return (
+                  <li key={m.id} className="arc-row" data-tour={cupNow ? 'cat-cup' : undefined}>
+                    <span className="arc-row-art">
+                      <GameArt id={cupNow ? 'cup' : 'chess'} size={30} />
                     </span>
-                  </span>
-                  <button type="button" className={`btn arc-row-go${t.status === 'signup' ? ' primary' : ''}`} onClick={() => setGameId(m.id)}>
-                    {t.status === 'signup' ? 'Sign up' : 'Bracket'}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>No tournaments right now. {isManager ? 'Start one for the team.' : 'Team management starts them.'}</WhenSure></p>
-        )}
-        {tourneyForm && isManager && (
-          <div className="arc-tourney-form">
-            <TourneyForm
-              coinsOn={coinsOn}
-              create={async (t) => {
-                const r = await api.play({ action: 'tourney', op: 'create', t, conv: 'arcade' });
-                if (!r?.note) setTourneyForm(false);
-                return r;
-              }}
-            />
-            <button type="button" className="btn arc-btn small" onClick={() => setEmpireEdit(true)}>
-              Edit the Parts Empire board
-            </button>
-          </div>
-        )}
+                    <span className="arc-row-text">
+                      <b>{cupNow ? 'Cat Cup' : t.name || 'Tournament'}</b>
+                      <span className="arc-row-meta">
+                        {t.status === 'signup' ? 'Sign-up is open' : t.status === 'done' ? `${first(t.winner)} won` : 'The bracket is on'}
+                        {t.game && !cupNow ? ` · ${gameName(t.game)}` : ''}
+                      </span>
+                    </span>
+                    <button type="button" className={`btn arc-row-go${t.status === 'signup' ? ' primary' : ''}`} onClick={() => setGameId(m.id)}>
+                      {t.status === 'signup' ? 'Sign up' : 'Bracket'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="arc-quiet"><WhenSure of={['?Channel', '?LiveGames']}>No tournaments right now. {isManager ? 'Start one for the team.' : 'Team management starts them.'}</WhenSure></p>
+          )}
+          {tourneyForm && isManager && (
+            <div className="arc-tourney-form">
+              <TourneyForm
+                coinsOn={coinsOn}
+                create={async (t) => {
+                  const r = await api.play({ action: 'tourney', op: 'create', t, conv: 'arcade' });
+                  if (!r?.note) setTourneyForm(false);
+                  return r;
+                }}
+              />
+              <button type="button" className="btn arc-btn small" onClick={() => setEmpireEdit(true)}>
+                Edit the Parts Empire board
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
