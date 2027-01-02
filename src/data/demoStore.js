@@ -15,7 +15,7 @@ import { newRequestTitle } from '../../functions/shared/feedback.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.js';
 import { readSettings, shareChange, sharingSummary } from '../../functions/shared/scoutExport.js';
-import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
+import { claimId, cleanMatch, flatPts, isClaim } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { NAME_FAIL, rosterMatch } from '../../functions/shared/signin.js';
@@ -955,6 +955,7 @@ if (!state.labSpotSeeded) {
 }
 if (!state.scoutSeeded) seedScout();
 if (!state.scout2Seeded) seedScout2();
+if (state.scout2Seeded < 3) seedScout3();
 if (!state.petsFamilySeeded) seedPetFamily();
 // The Lab log page (4.0, demoLabPage.js): weeks of logs, comments, reactions and missing logs.
 if (!state.labPageSeeded) seedLabPage(state, uid);
@@ -1746,7 +1747,7 @@ function seedScout2() {
   state.scoutData = (state.scoutEntries || [])
     .filter((e, i) => i % 3 !== 2)
     .map((e, i) => ({ id: e.id, kind: 'match', team: e.team, event: e.event, d: fromRatings(e, i), by: e.createdBy, byUid: e.createdByUid, at: e.createdAt }));
-  const photo = (by, ago) => ({ id: uid(), path: 'scout/demo', url: DEMO_ROBOT, thumbUrl: DEMO_ROBOT, width: 160, height: 120, by, at: now - ago * min });
+  const photo = (by, ago) => ({ id: uid(), path: `scout/demo-${uid()}`, url: DEMO_ROBOT, thumbUrl: DEMO_ROBOT, width: 160, height: 120, by, at: now - ago * min });
   const pit = (team, d, by, ago, event = DEMO_EVENT) => ({ id: `p${uid()}`, kind: 'pit', team, event, d, by, byUid: `demo-${personId(by)}`, at: now - ago * min });
   state.scoutData.push(
     pit(24601, { drivetrain: 'Mecanum', scoresIn: ['Hive', 'Flower'], autoCapabilities: ['Leave / Park', 'Launches', 'Tips Hive'], parksAtEnd: true, endgameFlowers: true, extraNotes: 'Two-stage launcher. Very proud of their auto.', photos: [photo('Owen Parker', 170)] }, 'Owen Parker', 170),
@@ -1784,6 +1785,45 @@ function seedScout2() {
     { id: 'demo-key-1', name: 'Stallyn Scout', partnerId: 'stallyn-scout', hint: 'htk_Xq3v', createdAt: now - 3 * 86400000, createdBy: REQUESTS_TO, lastUsedAt: now - 14 * min, received: 11, revoked: false, revokedAt: 0, canRead: true, share: { matches: true, pit: true, photos: false, autos: true }, lastReadAt: now - 9 * min, reads: 37, sent: 212 },
   ];
   state.scout2Seeded = 1;
+}
+// The new Scout pages in the demo: who they'd want as a partner on the
+// matches already scouted, and somebody watching a robot in the next match.
+function seedScout3() {
+  const rated = new Map((state.scoutEntries || []).map((e) => [e.id, Object.values(e.ratings || {})]));
+  state.scoutData = (state.scoutData || []).map((x, i) => {
+    const r = rated.get(x.id) || [];
+    if (x.kind !== 'match' || x.d?.wantPartner || !r.length || i % 4 === 3) return x;
+    const mean = r.reduce((a, b) => a + b, 0) / r.length;
+    return { ...x, d: { ...x.d, wantPartner: mean >= 3.8 ? 'Yes' : mean >= 2.8 ? 'Maybe' : 'No', ...(x.d.brokeDown == null ? { brokeDown: mean < 2 } : {}) } };
+  });
+  state.scoutData = [
+    ...state.scoutData.filter((x) => !isClaim(x)),
+    { id: claimId('demo-emma-novak'), kind: 'claim', team: 0, event: DEMO_EVENT, d: { match: '', at: 0 }, by: 'Emma Novak', byUid: 'demo-emma-novak', at: 0, pretend: true },
+  ];
+  // The rest of the teams on the demo's schedule.
+  const more = [
+    [8565, 'Night Shift', 'Yonkers, NY', [2, 2, 0, 5]],
+    [23122, 'Quantum Quokkas', 'Queens, NY', [2, 2, 0, 4.5]],
+    [12454, 'Bolts and Jolts', 'Trenton, NJ', [1, 3, 0, 4]],
+    [16626, 'Cedar Circuits', 'Albany, NY', [1, 3, 0, 3.5]],
+    [21229, 'Rookie’s Revenge', 'Hartford, CT', [1, 3, 0, 2.5]],
+    [18421, 'Paper Airplanes', 'Brooklyn, NY', [0, 4, 0, 1]],
+    [6022, 'To Infinity and Beyond', 'New Rochelle, NY', [0, 4, 0, 0.5]],
+  ].filter(([n]) => !(state.scoutTeams || []).some((t) => t.number === n));
+  const now = Date.now();
+  state.scoutTeams = [
+    ...(state.scoutTeams || []),
+    ...more.map(([number, name, city, [w, l, t, rp]], i) => ({ id: String(number), number, name, city, event: DEMO_EVENT, source: 'api', rank: { rank: 13 + i, wins: w, losses: l, ties: t, played: w + l + t, rp, tb1: 40 - i * 3, tb2: 80 - i * 5 }, notes: '', notesBy: '', syncedAt: now - 20 * 60000 })),
+  ];
+  state.scout2Seeded = 3;
+}
+// Emma is always watching a robot in the next match, whenever the demo is open.
+function demoClaims(list) {
+  if (!list.some((x) => x.pretend)) return list;
+  const now = Date.now();
+  const next = demoEventMatches()?.matches.find((m) => !m.score && m.time > now - 4 * 60000);
+  const team = (next?.red || []).concat(next?.blue || []).filter((n) => n !== 32313)[1];
+  return list.flatMap((x) => (!x.pretend ? [x] : team ? [{ ...x, team, d: { match: next.label, at: now }, at: now }] : []));
 }
 // Tournaments that ended get paid, the way payTournaments does it.
 function settleDemoTournaments(now = Date.now()) {
@@ -1979,6 +2019,15 @@ function snapLag() {
   } catch {
     return 0;
   }
+}
+
+// Firestore refuses undefined anywhere in what it's given, so this does too:
+// a save that would fail in the real app fails here.
+function noUndefined(x, at = '') {
+  if (x === undefined) throw new Error(`Unsupported field value: undefined (found in field ${at})`);
+  if (Array.isArray(x)) x.forEach((v, i) => noUndefined(v, `${at}[${i}]`));
+  else if (x && Object.getPrototypeOf(x) === Object.prototype) for (const [k, v] of Object.entries(x)) noUndefined(v, at ? `${at}.${k}` : k);
+  return x;
 }
 
 function listen(fn) {
@@ -5376,6 +5425,7 @@ export const demoStore = {
     return listen(() => cb({ ...(state.scoutPicks || {}) }));
   },
   async saveScoutTeam({ number, ...data }, actor) {
+    noUndefined({ number, ...data });
     const id = String(number);
     const was = (state.scoutTeams || []).find((t) => t.id === id);
     state.scoutTeams = [...(state.scoutTeams || []).filter((t) => t.id !== id), mergeInto(was, { id, number, ...data, updatedAt: Date.now(), updatedBy: actor.name })];
@@ -5392,10 +5442,12 @@ export const demoStore = {
     commit();
   },
   async createScoutEntry(entry, actor) {
+    noUndefined(entry);
     state.scoutEntries = [...(state.scoutEntries || []), { id: `s${uid()}`, ...entry, createdBy: actor.name, createdByUid: actor.uid || 'demo', createdAt: Date.now() }];
     commit();
   },
   async updateScoutEntry(id, patch, actor) {
+    noUndefined(patch);
     state.scoutEntries = (state.scoutEntries || []).map((e) => (e.id === id ? { ...e, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : e));
     commit();
   },
@@ -5406,7 +5458,7 @@ export const demoStore = {
   // Scout 2.0 (4.0): match details and pit scouts, and a partner site's
   // entries (made up here; the real ones come through the scoutFeed function).
   subscribeScoutData(cb) {
-    return listen(() => cb([...(state.scoutData || [])]));
+    return listen(() => cb(demoClaims([...(state.scoutData || [])])));
   },
   subscribeScoutImports(cb) {
     return listen(() => cb([...(state.scoutImports || [])]));
@@ -5414,14 +5466,17 @@ export const demoStore = {
   async createScoutMatch(entry, detail, actor) {
     const id = `s${uid()}`;
     const at = Date.now();
-    state.scoutEntries = [...(state.scoutEntries || []), { id, ...entry, createdBy: actor.name, createdByUid: actor.uid || 'demo', createdAt: at }];
-    state.scoutData = [...(state.scoutData || []), { id, kind: 'match', team: entry.team, event: entry.event || '', d: detail, by: actor.name, byUid: actor.uid || 'demo', at }];
+    const made = noUndefined({ id, ...entry, createdBy: actor.name, createdByUid: actor.uid || 'demo', createdAt: at });
+    const doc = noUndefined({ id, kind: 'match', team: entry.team, event: entry.event || '', d: detail, by: actor.name, byUid: actor.uid || 'demo', at });
+    state.scoutEntries = [...(state.scoutEntries || []), made];
+    state.scoutData = [...(state.scoutData || []), doc];
     commit();
   },
+  // (The same as firebaseStore's: the team comes from the patch or prev.)
   async updateScoutMatch(id, patch, detail, prev, actor) {
+    noUndefined(patch);
+    const doc = noUndefined({ id, kind: 'match', team: patch.team ?? prev?.team, event: prev?.event ?? patch.event ?? '', d: detail, by: prev?.by || actor.name, byUid: prev?.byUid || actor.uid || 'demo', at: prev?.at || Date.now(), updatedAt: Date.now() });
     state.scoutEntries = (state.scoutEntries || []).map((e) => (e.id === id ? { ...e, ...patch, updatedAt: Date.now(), updatedBy: actor.name } : e));
-    const was = (state.scoutData || []).find((x) => x.id === id);
-    const doc = { id, kind: 'match', team: patch.team ?? was?.team, event: was?.event ?? patch.event ?? '', d: detail, by: was?.by || actor.name, byUid: was?.byUid || actor.uid || 'demo', at: was?.at || Date.now(), updatedAt: Date.now() };
     state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== id), doc];
     commit();
   },
@@ -5430,21 +5485,49 @@ export const demoStore = {
     state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
     commit();
   },
-  async saveScoutPit(id, { team, event, d, prev = null }, actor) {
-    const key = id || `p${uid()}`;
-    const doc = { id: key, kind: 'pit', team, event: event || '', d, by: prev?.by || actor.name, byUid: prev?.byUid || actor.uid || 'demo', at: prev?.at || Date.now(), ...(prev ? { updatedAt: Date.now() } : {}) };
-    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== key), doc];
+  async saveScoutClaim({ team, event, match }, actor) {
+    const byUid = actor.uid || 'demo';
+    const doc = { id: claimId(byUid), kind: 'claim', team, event: event || '', d: { match, at: Date.now() }, by: actor.name, byUid, at: Date.now() };
+    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== doc.id), doc];
+    commit();
+  },
+  async clearScoutClaim(actor) {
+    const id = claimId(actor.uid || 'demo');
+    if (!(state.scoutData || []).some((x) => x.id === id)) return;
+    state.scoutData = state.scoutData.filter((x) => x.id !== id);
+    commit();
+  },
+  async createScoutPit(id, { team, event, d }, actor) {
+    const doc = noUndefined({ id, kind: 'pit', team, event: event || '', d, by: actor.name, byUid: actor.uid || 'demo', at: Date.now() });
+    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== id), doc];
+    commit();
+  },
+  async updateScoutPit(id, patch) {
+    const { set = {}, unset = [], add = [], take = [] } = noUndefined(patch);
+    const was = (state.scoutData || []).find((x) => x.id === id);
+    if (!was) throw Object.assign(new Error('No document to update'), { code: 'not-found' });
+    const d = Object.fromEntries(Object.entries({ ...was.d, ...set }).filter(([k]) => !unset.includes(k)));
+    const photos = [...(was.d.photos || []), ...add.filter((p) => !(was.d.photos || []).some((q) => q.path === p.path))].filter((p) => !take.some((q) => q.path === p.path));
+    const { photos: _, ...rest } = d;
+    state.scoutData = state.scoutData.map((x) => (x.id === id ? { ...x, d: { ...rest, ...(photos.length ? { photos } : {}) }, updatedAt: Date.now() } : x));
     commit();
   },
   async deleteScoutData(id) {
     state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
     commit();
   },
+  // Tests: localStorage 'demo-upload-lag' (ms) is a slow connection.
   async uploadScoutPhoto({ thumb, width, height }, actor) {
+    const lag = Number(localStorage.getItem('demo-upload-lag')) || 0;
+    if (lag) await new Promise((r) => setTimeout(r, lag));
     const url = await dataUrl(thumb);
-    return { id: uid(), path: 'scout/demo', url, thumbUrl: url, width, height, by: actor.name, at: Date.now() };
+    const id = uid();
+    return { id, path: `scout/demo-${id}`, url, thumbUrl: url, width, height, by: actor.name, at: Date.now() };
   },
-  async deleteScoutPhoto() {},
+  // (There's no photo storage here: which ones were deleted is kept for tests.)
+  async deleteScoutPhoto(photo) {
+    (globalThis.__scoutPhotosDeleted ||= []).push(photo.path || photo.url);
+  },
   // The owner's partner keys. Like the server: the key is shown once and
   // only a short hint of it is kept.
   // The same as functions/scoutFeed.js scoutPartnerActions: 'sharing' for

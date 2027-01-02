@@ -4,20 +4,28 @@
 // scouted (ours and a partner's, marked), its autos with a replay, pit
 // scouts, photos and videos, and notes. Partner entries their admins marked
 // Not used are folded away and left out of every average.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import TeamStats from '../TeamStats.jsx';
-import { DisplayName, Overlay } from '../common.jsx';
+import { DisplayName } from '../common.jsx';
 import { confirmDialog, promptDialog } from '../Dialogs.jsx';
-import { relTime, useEscape } from '../../util.js';
+import { relTime, useMedia } from '../../util.js';
 import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
-import { RATINGS, TEAM_NOTES_MAX, balanced, rankText, tagKind, tagLabel } from '../../../functions/shared/scout.js';
+import { RATINGS, TEAM_NOTES_MAX, balanced, tagKind, tagLabel } from '../../../functions/shared/scout.js';
 import { estimate, startCounts } from '../../../functions/shared/scout2.js';
 import { ScoreBadge, fmt } from './parts.jsx';
-import { MatchScout } from './MatchScout.jsx';
-import { PitScout } from './PitScout.jsx';
 import { PathsView } from './AutoMap.jsx';
+import { MatchAnswers } from './Count.jsx';
+import { fromSaved, toSave } from './matchModel.js';
+import { PitFlow } from './Pit.jsx';
+import { loosePhotos } from './pitSave.js';
+import { StarCompare, StarKey, StarView } from './RatingStar.jsx';
+import { STAR_NAMES } from './starMath.js';
+import { TeamSearch } from './TeamSearch.jsx';
+import { settle } from './secondTap.js';
+import { Flow, Head } from './pieces.jsx';
+import { officially, one } from './pickText.js';
 
 const pct = (v) => (v == null ? '–' : `${Math.round(v)}%`);
 const num1 = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -51,6 +59,7 @@ export function LookFields({ d = {} }) {
     d.endgamePark === true ? ['Parked at end', 'good'] : d.endgamePark === false ? ['Didn’t park', 'bad'] : null,
     d.brokeDown ? ['Broke down', 'bad'] : null,
     d.lotsOfFouls ? ['Lots of fouls', 'bad'] : null,
+    d.wantPartner ? [`Want them: ${d.wantPartner}`, d.wantPartner === 'No' ? 'bad' : 'good'] : null,
   ].filter(Boolean);
   if (!nums.length && !chips.length) return null;
   return (
@@ -85,28 +94,44 @@ const ratingLine = (r) =>
     </span>
   ));
 
-function Sheet({ title, onClose, children }) {
-  useEscape(onClose);
+// Changing a saved match: everything about it, open on one screen.
+// was: the answers of a try that didn't save.
+function EditMatch({ look, was = null, team, onSave, onClose }) {
+  const [m, set] = useState(() => was || fromSaved({ team: look.team, match: look.match, alliance: look.alliance, d: look.d, ratings: look.ratings, note: look.note, path: look.path, tags: look.tags }));
+  const wide = useMedia('(min-width: 760px)');
+  const title = `Change ${look.match ? `${look.team} in ${look.match}` : look.team}`;
   return (
-    <Overlay>
-      <div className="s2-sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="s2-sheet-top">
-          <h2>{title}</h2>
-          <button className="btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-        <div className="s2-sheet-body">{children}</div>
-      </div>
-    </Overlay>
+    <Flow
+      label={title}
+      className="sq-after"
+      onClose={onClose}
+      head={<Head title={title} sub={team.name} onBack={onClose} back="Back without saving" />}
+      foot={
+        <button type="button" className="btn primary sq-save" onClick={() => onSave(toSave(m), m)}>
+          Save changes
+        </button>
+      }
+    >
+      <MatchAnswers m={m} set={set} wide={wide} editing />
+    </Flow>
   );
 }
 
-export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, schedule, rows, pitsAll }) {
+// "2 scouts want them as a partner, 1 maybe."
+const wantText = (w = {}) => {
+  const yes = w.Yes || 0;
+  const rest = [w.Maybe ? `${w.Maybe} maybe` : '', w.No ? `${w.No} ${w.No === 1 ? 'doesn’t' : 'don’t'}` : ''].filter(Boolean).join(', ');
+  if (!yes && !rest) return '';
+  return `${yes ? `${yes} ${yes === 1 ? 'scout wants' : 'scouts want'} them as a partner` : 'Nobody has said they want them as a partner'}${rest ? `, ${rest}` : ''}`;
+};
+
+export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, pitsAll, me, nameOf }) {
   const [notes, setNotes] = useState(team.notes || '');
   const [made, setMade] = useState([]);
   const [editing, setEditing] = useState(null);
   const [editPit, setEditPit] = useState(null);
+  const pitsNow = useRef(pitsAll);
+  pitsNow.current = pitsAll;
   useEffect(() => setNotes(team.notes || ''), [team.notes]);
   const { stats, sum } = info;
   const used = info.looks.filter((l) => l.approved !== false);
@@ -127,9 +152,13 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
     api.deleteScoutMatch(l.id, !!l.detail);
   };
   const delPit = async (p) => {
-    if (!(await confirmDialog({ title: 'Delete this pit scout?', body: 'Its photos go too.', okLabel: 'Delete', danger: true }))) return;
-    for (const ph of p.d?.photos || []) api.deleteScoutPhoto(ph);
+    const photos = p.d?.photos || [];
+    const loose = () => loosePhotos(photos, pitsNow.current, p.id);
+    const body = !photos.length ? '' : loose().length === photos.length ? 'Its photos go too.' : 'Photos another pit scout shows too are kept.';
+    if (!(await confirmDialog({ title: 'Delete this pit scout?', body, okLabel: 'Delete', danger: true }))) return;
+    const go = loose(); // as it is now: somebody may have saved meanwhile
     api.deleteScoutData(p.id);
+    go.forEach((ph) => api.deleteScoutPhoto(ph));
   };
   const dont = (picks.dont || []).includes(team.number);
   const toggleDont = () => api.saveScoutPicks({ dont: dont ? (picks.dont || []).filter((n) => n !== team.number) : [...(picks.dont || []), team.number] });
@@ -149,7 +178,7 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
         <Badge look={l} />
         {canEdit(l) && (
           <span className="sc-entry-btns">
-            <button className="icon-btn" onClick={() => setEditing(l)} aria-label="Edit this match">
+            <button className="icon-btn" onClick={() => setEditing({ look: l })} aria-label="Edit this match">
               <Icon name="edit" size={16} />
             </button>
             <button className="icon-btn" onClick={() => delLook(l)} aria-label="Delete this match">
@@ -211,27 +240,21 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
 
   return (
     <section className="sc-detail s2-team">
-      <button className="text-btn sc-back" onClick={onBack}>
-        <Icon name="left" size={16} /> All teams
-      </button>
-      <div className="sc-d-head">
+      <div className="sc-d-head sq-d-head">
+        <button type="button" className="sq-back" onClick={onBack} aria-label="Back">
+          <Icon name="left" size={24} />
+        </button>
         <span className="sc-d-num mono">{team.number}</span>
         <div className="sc-d-title">
           <h2>{team.name || (team.number === TEAM_NUMBER ? 'Harry Trotters' : 'No name yet')}</h2>
           <p className="muted small">
-            {team.city}
-            {team.rank?.rank ? (
-              <>
-                {team.city ? ' · ' : ''}
-                <span className="mono">{rankText(team.rank)}</span>
-              </>
-            ) : null}
+            {[team.city, officially(team.rank)].filter(Boolean).join('. ')}
           </p>
         </div>
       </div>
       <div className="sc-d-btns">
         <button className="btn primary" onClick={onScout}>
-          <Icon name="scout" size={16} /> Scout a match
+          <Icon name="scout" size={16} /> Count a match
         </button>
         <button className="btn" onClick={onPit}>
           <Icon name="wrench" size={16} /> Pit scout
@@ -280,6 +303,11 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
             From <span className="mono">{stats.n}</span> scouted {stats.n === 1 ? 'match' : 'matches'}
             {src !== 'all' ? (src === 'ours' ? ', ours only' : ', the partner’s only') : ''}. Leaving, parking and Hive tips count; Pollen and Nectar are counts.
           </p>
+          {wantText(stats.want) && (
+            <p className="sq-want">
+              <Icon name="heart" size={16} /> {wantText(stats.want)}
+            </p>
+          )}
         </div>
         {photo && (
           <a className="s2-card-photo" href={photo.url} target="_blank" rel="noreferrer noopener">
@@ -324,11 +352,10 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
           <div className="s2-card-paths">
             <PathsView paths={info.paths} compact />
             <p className="small">
-              <b className="mono">{info.paths.length}</b> {info.paths.length === 1 ? 'auto' : 'autos'} mapped
+              <b className="mono">{info.paths.length}</b> {info.paths.length === 1 ? 'auto' : 'autos'} drawn
               {starts[0] ? (
                 <>
-                  {' '}
-                  · starts most at <b>{starts[0].label}</b>
+                  , starts most at <b>{starts[0].label}</b>
                 </>
               ) : null}
             </p>
@@ -343,19 +370,16 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
             <ScoreBadge value={score} />
           </span>
         </div>
-        <div className="sc-bars">
-          {RATINGS.map(([id, label]) => {
-            const v = sum.ratings[id];
-            return (
-              <div key={id} className="sc-bar-row">
-                <span className="sc-bar-label">{label}</span>
-                <span className="sc-bar-track" aria-hidden="true">
-                  <i style={{ width: `${v == null ? 0 : (v / 5) * 100}%` }} />
-                </span>
-                <b className="mono sc-bar-n">{fmt(v)}</b>
+        <div className="sq-teamstar">
+          <StarView value={sum.ratings} label={`Team ${team.number}, our ratings`} />
+          <dl className="sq-star-dl">
+            {RATINGS.map(([id]) => (
+              <div key={id}>
+                <dt>{STAR_NAMES[id]}</dt>
+                <dd className={sum.ratings[id] == null ? 'none' : ''}>{sum.ratings[id] == null ? 'Not rated' : one(sum.ratings[id])}</dd>
               </div>
-            );
-          })}
+            ))}
+          </dl>
         </div>
       </div>
 
@@ -520,25 +544,21 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
       </details>
 
       {editing && (
-        <Sheet title={`Edit ${editing.match || 'match'} · ${team.number}`} onClose={() => setEditing(null)}>
-          <MatchScout
-            teams={rows}
-            schedule={schedule}
-            editing
-            initial={{ team: editing.team, match: editing.match, alliance: editing.alliance, d: editing.d, ratings: editing.ratings, note: editing.note, path: editing.path }}
-            onCancel={() => setEditing(null)}
-            onSave={(v) => {
-              onUpdateMatch(editing, v);
-              setEditing(null);
-            }}
-          />
-        </Sheet>
+        <EditMatch
+          look={editing.look}
+          was={editing.was}
+          team={team}
+          onClose={() => setEditing(null)}
+          onSave={(v, m) => {
+            const { look } = editing;
+            settle();
+            setEditing(null);
+            // (Turned down: it opens again with everything in it.)
+            onUpdateMatch(look, v).then((ok) => ok === false && setEditing((now) => now || { look, was: m }));
+          }}
+        />
       )}
-      {editPit && (
-        <Sheet title={`Edit pit scout · ${team.number}`} onClose={() => setEditPit(null)}>
-          <PitScout teams={rows} pits={pitsAll} event={event} initial={editPit} api={api} onSaved={() => setEditPit(null)} onCancel={() => setEditPit(null)} />
-        </Sheet>
-      )}
+      {editPit && <PitFlow team={team.number} name={team.name} pits={pitsAll} event={event} me={me} nameOf={nameOf} initial={editPit} api={api} onSaved={(_, said) => (setEditPit(null), said && api.tell(`Saved. ${said}`))} onClose={() => setEditPit(null)} />}
     </section>
   );
 }
@@ -563,9 +583,10 @@ const COMPARE_ROWS = [
   ['Problems seen', (r) => r.info.stats.problems.brokeDown + r.info.stats.problems.lotsOfFouls, (v) => String(v), 'low'],
   ['Drive', (r) => r.info.pits[0]?.d?.drivetrain, (v) => v || '–', null],
   ['Auto (pit)', (r) => (r.info.pits[0]?.d?.autoCapabilities || []).join(', '), (v) => v || '–', null],
-  ['Autos mapped', (r) => r.info.paths.length, (v) => String(v), null],
+  ['Autos drawn', (r) => r.info.paths.length, (v) => String(v), null],
+  ['Want them as a partner', (r) => r.info.stats.want?.Yes || 0, (v) => String(v), 'high'],
   ['Rating, 1 to 5', (r) => r.score, (v) => fmt(v), 'high'],
-  ['Reliability', (r) => r.sum.ratings.reliability, (v) => fmt(v), 'high'],
+  ...RATINGS.map(([id]) => [`${STAR_NAMES[id]}, 1 to 5`, (r) => r.sum.ratings[id], (v) => fmt(v), 'high']),
   ['Matches scouted', (r) => r.info.stats.n, (v) => String(v), null],
   ['Rank here', (r) => r.rank?.rank || null, (v) => (v ? `#${v}` : '–'), 'low'],
 ];
@@ -576,34 +597,68 @@ function num1r(v) {
 export function Compare({ rows, picked, onPick, onClose, onOpenTeam, sourceBar }) {
   const teams = picked.map((n) => rows.find((r) => r.number === n)).filter(Boolean);
   const left = rows.filter((r) => !picked.includes(r.number));
+  // A start: the teams with the most matches scouted.
+  const seen = rows.filter((r) => r.sum.n > 0).sort((a, b) => b.sum.n - a.sum.n || a.number - b.number).slice(0, 8);
   return (
     <section className="sc-detail s2-compare" data-tour="scout-compare-table">
-      <button className="text-btn sc-back" onClick={onClose}>
-        <Icon name="left" size={16} /> All teams
-      </button>
-      <h2 className="s2-compare-title">Compare teams</h2>
+      <Head title="Compare teams" sub="Two or three, side by side" onBack={onClose} back="Back" />
       {sourceBar}
-      <div className="sc-chips">
-        {teams.map((t) => (
-          <button key={t.number} className="sc-chip on" onClick={() => onPick(picked.filter((n) => n !== t.number))} aria-label={`Take ${t.number} out`}>
-            <b className="mono">{t.number}</b> <Icon name="cross" size={14} />
-          </button>
-        ))}
-        {picked.length < 3 && (
-          <label className="s2-compare-add">
-            <span className="visually-hidden">Add a team</span>
-            <select className="input" value="" onChange={(e) => e.target.value && onPick([...picked, Number(e.target.value)])}>
-              <option value="">{picked.length ? 'Add a team…' : 'Pick a team…'}</option>
-              {left.map((r) => (
-                <option key={r.number} value={r.number}>
-                  {r.number} {r.name}
-                </option>
+      {teams.length > 0 && (
+        <div className="sq-cmp-on">
+          {teams.map((t, k) => (
+            <div key={t.number} className={`sq-cmp-t k${k}`}>
+              <StarKey k={k} />
+              <span>
+                <b>{t.number}</b> {t.name}
+              </span>
+              <button type="button" onClick={() => onPick(picked.filter((n) => n !== t.number))} aria-label={`Take ${t.number} out`}>
+                <Icon name="cross" size={18} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {picked.length < 3 && (
+        <TeamSearch teams={left} big={!picked.length} limit={6} label="Add a team to compare, by number or name" placeholder={picked.length ? 'Add another: number or name' : 'Number or name'} more={(t) => ({ sub: t.est != null ? `About ${Math.round(t.est)} points a match` : t.sum?.n ? '' : 'Nobody has watched them yet' })} onPick={(n) => onPick([...picked, n])}>
+          {!picked.length && seen.length > 0 && (
+            <div className="sq-offs">
+              {seen.map((r) => (
+                <button key={r.number} type="button" className="sq-chip" onClick={() => onPick([...picked, r.number])} title={r.name || undefined}>
+                  <Icon name="plus" size={16} /> {r.number}
+                </button>
               ))}
-            </select>
-          </label>
-        )}
-      </div>
-      {teams.length < 2 && <p className="muted small">Pick two or three teams to see them side by side. Green is the best in a row.</p>}
+            </div>
+          )}
+        </TeamSearch>
+      )}
+      {teams.length < 2 && <p className="sq-hint">{teams.length ? 'Add one more to see them over each other.' : 'Pick two or three teams. Their stars go over each other, and the best number in each row is green.'}</p>}
+      {teams.length > 1 && teams.some((t) => t.score != null) && (
+        <div className="sq-cmp-star">
+          <StarCompare series={teams.map((t) => ({ name: `${t.number}`, value: t.sum.ratings }))} />
+          <dl className="sq-star-dl many" style={{ '--n': teams.length }}>
+            <div className="head" aria-hidden="true">
+              <dt />
+              {teams.map((t, k) => (
+                <dd key={t.number}>
+                  <StarKey k={k} />
+                  {t.number}
+                </dd>
+              ))}
+            </div>
+            {RATINGS.map(([id]) => (
+              <div key={id}>
+                <dt>{STAR_NAMES[id]}</dt>
+                {teams.map((t) => (
+                  <dd key={t.number} className={t.sum.ratings[id] == null ? 'none' : ''}>
+                    <span className="visually-hidden">{t.number}: </span>
+                    {t.sum.ratings[id] == null ? 'No rating' : one(t.sum.ratings[id])}
+                  </dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       {teams.length > 0 && (
         <div className="s2-compare-wrap">
           <table className="s2-compare-table">

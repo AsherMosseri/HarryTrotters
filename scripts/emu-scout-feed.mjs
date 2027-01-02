@@ -157,7 +157,7 @@ const data = (who, extra = {}) => ({ kind: 'match', team: 16759, event: 'DEMO', 
 ok(!(await denied(setDoc(doc(member.db, 'scoutData', 's1'), data(member)))), 'a teammate saves a match’s details as themself');
 ok(await denied(setDoc(doc(member.db, 'scoutData', 's2'), data(member, { by: 'Asher Mosseri' }))), 'not as someone else');
 ok(await denied(setDoc(doc(member.db, 'scoutData', 's3'), data(member, { byUid: owner.uid }))), 'not with another device');
-ok(await denied(setDoc(doc(member.db, 'scoutData', 's4'), data(member, { kind: 'meme' }))), 'only match or pit');
+ok(await denied(setDoc(doc(member.db, 'scoutData', 's4'), data(member, { kind: 'meme' }))), 'only match, pit or claim');
 ok(await denied(setDoc(doc(member.db, 'scoutData', 's5'), data(member, { d: Object.fromEntries(Array.from({ length: 41 }, (_, i) => [`k${i}`, i])) }))), 'at most 40 fields');
 ok(await denied(setDoc(doc(member.db, 'scoutData', 's6'), data(member, { coins: 5 }))), 'no other fields');
 const other = await device('Ana Ruiz');
@@ -167,6 +167,28 @@ ok(await denied(updateDoc(doc(manager.db, 'scoutData', 's1'), { by: 'Leonard Bra
 ok(!(await denied(updateDoc(doc(member.db, 'scoutData', 's1'), { d: { teleopPollen: 5 }, updatedAt: 2 }))), 'its scout changes it');
 ok(await denied(deleteDoc(doc(other.db, 'scoutData', 's1'))), 'another teammate can’t delete it');
 ok(!(await denied(deleteDoc(doc(member.db, 'scoutData', 's1')))), 'its scout deletes it');
+
+// ---------- rules: who's watching a robot (kind 'claim') ----------
+const mine = `claim-${member.uid}`;
+const claim = (who, extra = {}) => data(who, { kind: 'claim', d: { match: 'Q1', at: 1 }, ...extra });
+ok(!(await denied(setDoc(doc(member.db, 'scoutData', mine), claim(member)))), 'a teammate says they’re watching a robot');
+ok(!(await denied(setDoc(doc(member.db, 'scoutData', mine), claim(member, { team: 9794, d: { match: 'Q2', at: 2 }, at: 2 })))), 'and then the next one, in the same place');
+ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${other.uid}`), claim(member))), 'not in someone else’s place');
+ok(await denied(setDoc(doc(other.db, 'scoutData', mine), claim(other))), 'nobody writes over yours');
+ok(await denied(setDoc(doc(member.db, 'scoutData', 's7'), claim(member))), 'only one a person: no other id');
+ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${member.uid}`), claim(member, { by: 'Ana Ruiz' }))), 'nor with someone else’s name');
+// A match or a pit scout in someone's place would keep them from ever saying it.
+const third = await device('Sofia Moreau');
+for (const kind of ['match', 'pit']) {
+  ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${third.uid}`), data(member, { kind }))), `no ${kind} in someone else’s place`);
+  ok(await denied(setDoc(doc(member.db, 'scoutData', mine), data(member, { kind }))), `nor your own turned into a ${kind}`);
+}
+ok(await denied(setDoc(doc(member.db, 'scoutData', 'claim-nobody'), data(member))), 'nor with any claim- id');
+ok(await denied(setDoc(doc(manager.db, 'scoutData', `claim-${third.uid}`), data(manager, { kind: 'pit' }))), 'nor does team management');
+ok(!(await denied(setDoc(doc(third.db, 'scoutData', `claim-${third.uid}`), claim(third)))), 'so their place is free');
+ok(!(await denied(setDoc(doc(member.db, 'scoutData', 'pclaim-1'), data(member, { kind: 'pit' })))), 'any other id is fine');
+ok(!(await denied(getDoc(doc(other.db, 'scoutData', mine)))), 'the others see it');
+ok(!(await denied(deleteDoc(doc(member.db, 'scoutData', mine)))), 'and it goes when they’re done');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

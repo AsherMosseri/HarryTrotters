@@ -3296,6 +3296,7 @@ html.kb-open #root { box-shadow: 0 0 0 100vmax var(--kb-behind, var(--page-end, 
 html.kb-open .panel-backdrop,
 html.kb-open .checkin-gate,
 html.kb-open .sc-table,
+html.kb-open .sq-flow,
 html.kb-open .dg-screen { inset: auto 0; top: var(--vvt); height: var(--vvh); }
 /* If a reading is ever wrong, the dimmed backdrop must not leave a strip of page showing: let its dim spread past its edges. The update screen has no text box, so it ignores the keyboard altogether. */
 html.kb-open .panel-backdrop { box-shadow: 0 0 0 100vmax rgb(10 12 20 / 40%); }
@@ -3330,7 +3331,7 @@ html.kb-open .toast { bottom: auto; top: calc(var(--vvt) + var(--vvh) - 64px); }
    behind Start), the form showed through the strip under it (Add a wish), and
    its home-bar padding made an empty band over the keyboard (the keyboard
    covers the home bar). The row is right after the last box. */
-html.kb-open :is(.wish-dialog > .wish-save-bar, .run-dialog > .dialog-actions, .arc-sheet-foot, .s2-foot, .sc-form:not(.editing) .sc-f-foot, .report-actions, .fb-new-foot) {
+html.kb-open :is(.wish-dialog > .wish-save-bar, .run-dialog > .dialog-actions, .arc-sheet-foot, .sc-form:not(.editing) .sc-f-foot, .report-actions, .fb-new-foot) {
   position: static; padding-bottom: 12px;
 }
 /* A sheet's title stays pinned at its top: a box scrolled into view stops below it. */

@@ -98,6 +98,8 @@ const QUIET = new Set([
   'addLabTouch',
   'addCityVisit',
   'setRaceLive',
+  'saveScoutClaim',
+  'clearScoutClaim',
   'bumpAdStats',
   'useWallets',
   'scaleTick',

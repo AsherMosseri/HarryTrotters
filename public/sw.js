@@ -47,6 +47,11 @@ const SCOPE_PATH = new URL(SCOPE).pathname;
 const PREFIX = `ftc-${SCOPE_PATH}|`;
 const CACHE = PREFIX + BUILD;
 const FONTS = `ftc-fonts|${SCOPE_PATH}`;
+// The sign reader for Pit scouting (reader/{its version}/…, vite.config.js):
+// big, and most people never need it, so it isn't in MANIFEST. Once somebody
+// opens Pit scouting it's kept here, over updates of the app, until the reader
+// itself has a new version.
+const READER = `ftc-reader|${SCOPE_PATH}`;
 // The redesign's own worker (…/next/) is the one for pages under it.
 const NESTED = SCOPE_PATH + 'next/';
 // Waiting longer than this for the network on a page load falls back to the saved copy.
@@ -204,7 +209,7 @@ async function killCheck(force) {
   if (!BUILD || (!force && Date.now() - lastCheck < 60000)) return;
   lastCheck = Date.now();
   if (await enabled()) return;
-  for (const k of await caches.keys()) if (k.startsWith(PREFIX) || k === FONTS) await caches.delete(k);
+  for (const k of await caches.keys()) if (k.startsWith(PREFIX) || k === FONTS || k === READER) await caches.delete(k);
   const sub = await self.registration.pushManager?.getSubscription().catch(() => null);
   if (!sub) await self.registration.unregister();
 }
@@ -224,6 +229,7 @@ self.addEventListener('fetch', (event) => {
     const rel = url.pathname.slice(SCOPE_PATH.length);
     // Never from a copy.
     if (['sw.js', 'version.json', 'offline.json'].includes(rel)) return;
+    if (rel.startsWith('reader/')) return void event.respondWith(reader(req, url, rel));
     if (req.mode === 'navigate' || rel === '' || rel === 'index.html') event.respondWith(page(event));
     else event.respondWith(file(req, url));
     return;
@@ -364,6 +370,24 @@ async function file(req, url) {
   const res = await fetch(req);
   // Something from this build that wasn't in the list: keep it for next time.
   if (cache && res.ok && same(rel)) cache.put(req, res.clone()).catch(() => {});
+  return res;
+}
+
+async function reader(req, url, rel) {
+  const cache = await caches.open(READER);
+  const key = url.origin + url.pathname;
+  const hit = await cache.match(key, { ignoreVary: true });
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.status === 200) {
+    const copy = res.clone();
+    const mine = SCOPE + rel.split('/').slice(0, 2).join('/') + '/';
+    // (Out of room is fine: it's asked for again next time.)
+    (async () => {
+      await cache.put(key, copy);
+      for (const old of await cache.keys()) if (!old.url.startsWith(mine)) await cache.delete(old);
+    })().catch(() => {});
+  }
   return res;
 }
 

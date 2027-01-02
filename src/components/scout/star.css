@@ -1,0 +1,71 @@
+/* The rating star (RatingStar.jsx). Everything that moves with a finger is a
+   transform or one small path; no blur, no filters. */
+.rs { min-width: 0; --rs-a: var(--accent); --rs-hi: color-mix(in oklab, var(--accent) 78%, #fff); --rs-lo: color-mix(in oklab, var(--accent) 92%, #000); --rs-line: color-mix(in srgb, var(--text) 15%, var(--surface)); max-width: 400px; margin: 0 auto; width: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rs-top { position: relative; height: 44px; }
+.rs-top p { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; }
+.rs-key { font-size: 14px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.rs-say { gap: 9px; font-size: 19px; opacity: 0; }
+.rs-say b { font-weight: 650; }
+.rs-say-n { min-width: 30px; height: 34px; padding: 0 9px; border-radius: 9px; background: var(--rs-btn, var(--accent)); color: #fff; font-weight: 750; font-size: 21px; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.rs-say-n:empty { display: none; }
+.rs-say-w { color: var(--muted); }
+.rs.dragging .rs-say { opacity: 1; }
+.rs.dragging .rs-key { opacity: 0; }
+.rs-star { position: relative; touch-action: manipulation; width: 100%; aspect-ratio: 358 / 396; cursor: default; }
+.rs-svg { position: absolute; left: 0; top: 0; display: block; overflow: visible; }
+@supports (color: oklch(from red l c h)) { .rs { --rs-hi: oklch(from var(--accent) calc(l + 0.13) calc(c * 1.18) h); --rs-lo: oklch(from var(--accent) calc(l - 0.02) c h); } }
+
+.rs-bed { fill: color-mix(in srgb, var(--surface-2) 60%, var(--surface)); }
+.rs-ring { fill: none; stroke: var(--rs-line); stroke-width: 1; stroke-linejoin: round; }
+.rs-edge { stroke: color-mix(in srgb, var(--text) 24%, var(--surface)); stroke-width: 1.5; }
+.rs-ring.on { stroke: color-mix(in srgb, var(--rs-a) 60%, var(--surface)); stroke-width: 2; }
+.rs-line { stroke: color-mix(in srgb, var(--text) 20%, var(--surface)); stroke-width: 1.5; stroke-dasharray: 1 5; stroke-linecap: round; }
+.rs-light { fill: var(--rs-hi); }
+.rs-dark { fill: var(--rs-lo); }
+.rs-rim { fill: none; stroke: var(--rs-a); stroke-width: 2; stroke-linejoin: round; }
+.rs-dot { fill: color-mix(in srgb, var(--text) 34%, var(--surface)); }
+
+.rs-name { position: absolute; font-size: 14.5px; font-weight: 650; line-height: 1.18; white-space: nowrap; pointer-events: none; color: var(--text); transition: opacity 0.12s linear; }
+/* The big number sits over these two while you pull them (the name is at the top then). */
+.rs-name.on { opacity: 0; }
+.rs-name small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+
+/* The round handles: 44 px to a finger, a ring with the number in it to the eye. */
+.rs-grip { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: grid; place-items: center; outline: none; will-change: transform; cursor: grab; -webkit-tap-highlight-color: transparent; }
+.rs-knob { width: 31px; height: 31px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2.5px solid var(--rs-a); color: var(--text); font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px rgb(0 0 0 / 22%); transition: scale 0.16s ease, background-color 0.16s ease; }
+.rs-knob > * { grid-area: 1 / 1; }
+.rs-knob i { display: none; width: 9px; height: 9px; }
+.rs-knob i::before { content: ''; display: block; width: 7px; height: 7px; border: solid var(--rs-a); border-width: 2.5px 0 0 2.5px; rotate: 45deg; translate: 1px 2px; border-radius: 1px; }
+.rs-grip.none .rs-knob { width: 25px; height: 25px; border: 2px dashed color-mix(in srgb, var(--rs-a) 75%, var(--surface)); background: var(--surface); box-shadow: none; }
+.rs-grip.none .rs-knob i { display: block; }
+.rs-grip.on { z-index: 3; cursor: grabbing; }
+.rs-grip.on .rs-knob { scale: 1.3; border-style: solid; }
+.rs-grip:focus-visible .rs-knob { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--rs-a); }
+.rs.dragging { cursor: grabbing; }
+
+/* The number over the finger. */
+.rs-bubble { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; }
+.rs-bubble span { position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 20px; background: var(--rs-btn, var(--accent)); color: #fff; display: grid; place-items: center; font-size: 40px; font-weight: 800; line-height: 1; opacity: 0; scale: 0.6; transition: scale 0.16s cubic-bezier(0.2, 1.3, 0.4, 1), opacity 0.12s linear; box-shadow: 0 6px 18px rgb(0 0 0 / 28%); }
+.rs-bubble.on span { opacity: 1; scale: 1; }
+.rs-bubble.zero span { background: var(--muted); }
+.rs-foot { margin: 6px 0 0; text-align: center; font-size: 14px; line-height: 20px; color: var(--muted); }
+/* The very first time: the five points lean out once or twice, to show they move. */
+:root[data-anim~='move'] .rs.new .rs-knob { animation: rs-lean 1.5s calc(0.7s + var(--i) * 0.09s) 2 cubic-bezier(0.4, 0, 0.3, 1) both; }
+@keyframes rs-lean { 0%, 62%, 100% { translate: 0 0; } 28% { translate: var(--dx) var(--dy); } }
+
+/* Showing */
+.rs-val { position: absolute; translate: -50% -50%; min-width: 34px; height: 25px; padding: 0 6px; border-radius: 13px; background: var(--surface); border: 2px solid var(--rs-a); display: grid; place-items: center; font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.rs-s { --c: #1d5fd1; }
+.rs-s1 { --c: #c2500a; }
+.rs-s2 { --c: #0b7d62; }
+.rs-s > path:first-child { fill: color-mix(in srgb, var(--c) 17%, transparent); stroke: var(--c); stroke-width: 3; stroke-linejoin: round; }
+.rs-s1 > path:first-child { stroke-dasharray: 8 5; }
+.rs-s2 > path:first-child { stroke-dasharray: 2 5; stroke-linecap: round; }
+.rs-s > :not(path:first-child) { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .rs { --rs-btn: var(--button-dark, #2a4f8f); } }
+:root[data-theme='dark'] .rs { --rs-btn: var(--button-dark, #2a4f8f); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .rs-s { --c: #7db2ff; } :root:not([data-theme='light']) .rs-s1 { --c: #ffab5e; } :root:not([data-theme='light']) .rs-s2 { --c: #5cd6b3; } }
+:root[data-theme='dark'] .rs-s { --c: #7db2ff; }
+:root[data-theme='dark'] .rs-s1 { --c: #ffab5e; }
+:root[data-theme='dark'] .rs-s2 { --c: #5cd6b3; }
+.rs-legend { flex: none; overflow: visible; }

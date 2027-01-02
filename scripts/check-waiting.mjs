@@ -63,6 +63,7 @@ const FINE = [
   /^The team.s lab time fills the meter/i,
   /Nobody sees one until you approve it/i,
   /It.s all for show; none of/i,
+  /^New to this\? Try counting, nothing is saved$/i,
 ];
 // Learn's numbers come from its own request, not a list; it says – until then.
 const OTHER = ['learn'];

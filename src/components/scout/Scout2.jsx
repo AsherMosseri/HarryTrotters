@@ -1,56 +1,69 @@
-// Scout 2.0 (4.0): the Scout page for people with 4.0 (everyone else keeps
-// Scout.jsx as it was). Teams with an estimate of their points and who still
-// needs a pit scout or photo; a match scouted phase by phase (MatchScout);
-// pit scouting with photos (PitScout); each team's page with one summary
-// card, its autos laid over each other, and Compare (TeamPage.jsx); the pick
-// list. Entries a partner site sent (scoutImports, functions/scoutFeed.js)
-// show next to ours, marked with its name; Ours / Partner / All picks which
-// count. A match scouted here is an ordinary scoutEntries doc (so the old
-// screens still show its ratings, tags and note) with its details under the
-// same id in scoutData. Nothing here pays coins.
+// Scout (4.0): the Scout page for people with 4.0 (everyone else keeps
+// Scout.jsx as it was). It opens on the next match: tap the robot you want to
+// watch and count (Home.jsx, Count.jsx). Under it: pit scouting (Pit.jsx), the
+// pick list (Picks2.jsx), all teams, Compare and each team's page
+// (TeamPage.jsx), and for the owner the partner apps. Every screen is one step
+// deeper, and back (the button, or the phone's own) comes out one at a time.
+//
+// Entries a partner site sent (scoutImports, functions/scoutFeed.js) show next
+// to ours, marked with its name; Ours / Partner / All picks which count. A
+// match scouted here is an ordinary scoutEntries doc (so the old screens still
+// show its ratings, tags and note) with its details under the same id in
+// scoutData. Nothing here pays coins.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
-import { useLocalStorage } from '../../util.js';
+import { firstName, useLocalStorage } from '../../util.js';
+import { confirmDialog } from '../Dialogs.jsx';
+import { undoable } from '../../undo.js';
 import { sameName } from '../../../functions/shared/team.js';
-import { TEAM_NUMBER, sortMatches } from '../../../functions/shared/matches.js';
+import { TEAM_NUMBER, sortMatches, withDelay } from '../../../functions/shared/matches.js';
 import { REQUESTS_TO } from '../../config.js';
 import { balanced, rankText, summarize } from '../../../functions/shared/scout.js';
-import { matchStats, scoutedIn, stillNeeded, tagsFromMatch } from '../../../functions/shared/scout2.js';
-import { PickList } from './Picks.jsx';
+import { teamDay } from '../../../functions/shared/coins.js';
+import { searchTeams } from '../../../functions/shared/teamSearch.js';
+import { isClaim, matchStats, scoutedIn, stillNeeded, watching } from '../../../functions/shared/scout2.js';
 import { AddTeam, PullBar, ScoreBadge, useScout } from './parts.jsx';
-import { MatchScout } from './MatchScout.jsx';
-import { PitScout } from './PitScout.jsx';
 import { PartnerApps } from './PartnerApps.jsx';
 import { SharedLine, useSharing } from './SharedLine.jsx';
 import { Compare, TeamPage } from './TeamPage.jsx';
+import { Home, isOver, labelAfter, nextScheduled } from './Home.jsx';
+import { CountFlow } from './Count.jsx';
+import { PitFlow, PitPage, pitStates } from './Pit.jsx';
+import { PicksPage } from './Picks2.jsx';
+import { Head, list, useNow } from './pieces.jsx';
+import { useBack } from './backSteps.js';
+import { startPhotos, useWaitingPhotos } from './photoQueue.js';
+import { settle } from './secondTap.js';
+import { dropMatch, keepMatch, loadMatch, loadPits } from './scoutDrafts.js';
+import { emptyMatch, matchStarted, tagsAfter, toSave } from './matchModel.js';
+import { tableOrder } from './pickText.js';
 import './scout2.css';
+import './scout4.css';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
 
-const TABS = [
-  ['teams', 'Teams', 'team'],
-  ['match', 'Scout a match', 'scout'],
-  ['pit', 'Pit', 'wrench'],
-  ['picks', 'Picks', 'order'],
-];
 export const SOURCES = [
   ['ours', 'Ours'],
   ['partner', 'Partner'],
   ['all', 'All'],
 ];
-const DERIVED_TAGS = ['autoScores', 'brokeDown', 'penalties'];
 
 // Both alliances of one of our matches, for before the full schedule is pulled.
 function lineOf(m) {
   const us = [TEAM_NUMBER, ...(m.partners || [])];
   const them = m.opponents || [];
   const [red, blue] = m.alliance === 'blue' ? [them, us] : [us, them];
-  return { label: m.label, number: m.number, time: m.time, red, blue, score: m.ours ? m.ours : null };
+  return { label: m.label, number: m.number, time: m.time, red, blue, score: m.ours ? m.ours : null, ...(m.done ? { done: true } : {}) };
 }
+
+// The screens under the front page, as others ask for them ('scout:pit').
+let lastAsk = 0;
+const SCREENS = { pit: 'pit', picks: 'picks', teams: 'teams' };
 
 export default function Scout2({ actor, settings, matches, api, rename, onMakeTask = null, ask = null }) {
   const isManager = !!actor.admin;
   const isOwner = !!actor.admin && actor.name === REQUESTS_TO;
+  const me = actor.name;
   const event = settings.compEvent?.code || '';
   const { teams: allTeams, entries: allEntries, picks } = useScout(api);
   const [allData, setData] = useState([]);
@@ -59,24 +72,8 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   useEffect(() => api.subscribeScoutData?.(setData), [api]);
   useEffect(() => api.subscribeScoutImports?.(setImports), [api]);
   useEffect(() => api.subscribeEventMatches?.(event, setEventDoc), [api, event]);
-  const [tab, setTab] = useLocalStorage('scout2-tab', 'teams');
   const [src, setSrc] = useLocalStorage('scout-src', 'all');
-  const [detail, setDetail] = useState(0);
-  const [compare, setCompare] = useState(null);
-  const [prefill, setPrefill] = useState(null); // { team, n }
-  const [pitFor, setPitFor] = useState(null); // { team, n }
-  const [partners, setPartners] = useState(false);
-  const [adding, setAdding] = useState(false);
   const sharing = useSharing(api);
-  // The tour, or the pit screen's Scout button, asks for a tab.
-  useEffect(() => {
-    if (!ask?.tab || !TABS.some(([id]) => id === ask.tab)) return;
-    setTab(ask.tab);
-    setDetail(0);
-    setCompare(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ask?.n]);
-
   const up = (x) => String(x || '').toUpperCase();
   const inEvent = (x) => !event || !x.event || up(x.event) === up(event);
   const srcOk = (x) => src === 'all' || x.src === src;
@@ -126,7 +123,11 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
       t.looks.sort((a, b) => (b.at || 0) - (a.at || 0));
       t.pits.sort((a, b) => (b.at || 0) - (a.at || 0));
       for (const p of t.pits) for (const ph of p.d?.photos || []) t.photos.push({ ...ph, at: ph.at || p.at, by: ph.by || p.by, partner: p.partner, approved: p.approved });
-      t.photos = t.photos.filter(counted).sort((a, b) => (b.at || 0) - (a.at || 0));
+      // (A pit scout added to by somebody else has the first one's photos too.)
+      t.photos = t.photos
+        .filter(counted)
+        .sort((a, b) => (b.at || 0) - (a.at || 0))
+        .filter((p, i, all) => all.findIndex((q) => q.url === p.url) === i);
       const used = t.looks.filter(counted);
       t.sum = summarize([...used, ...t.ratingOnly.filter(counted)].map((x) => ({ ratings: x.ratings || {}, tags: x.tags || [] })));
       // The matches that count (a partner's entry turned down doesn't), the
@@ -141,7 +142,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, src]);
-  // "N matches scouted" in the header: the selected source's, counted ones only.
+  // "N matches scouted": the selected source's, counted ones only.
   const scouted = useMemo(() => scoutedIn(data.looks, src), [data, src]);
   const empty = { looks: [], paths: [], pits: [], photos: [], videos: [], notes: [], autos: [], ratingOnly: [], sum: summarize([]), stats: matchStats([]) };
   const infoOf = (n) => teamInfo.get(n) || empty;
@@ -169,11 +170,14 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     for (const [n, t] of teamInfo) for (const x of [...t.looks, ...t.ratingOnly]) if (x.approved !== false) out.push({ team: n, ratings: x.ratings || {}, tags: x.tags || [] });
     return out;
   }, [teamInfo]);
+  // With the field running behind, the times as they are now, like everywhere
+  // else (our own matches come in already moved).
+  const day = teamDay(useNow(60000));
   const schedule = useMemo(() => {
-    if (eventDoc?.matches?.length) return sortMatches(eventDoc.matches.filter((m) => m.label));
+    if (eventDoc?.matches?.length) return sortMatches(withDelay(eventDoc.matches.filter((m) => m.label), settings, day));
     return sortMatches(matches.filter((m) => m.label && (!m.event || !event || up(m.event) === up(event))).map(lineOf));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventDoc, matches, event]);
+  }, [eventDoc, matches, event, settings.compDelay, day]);
 
   const mineOf = (e) => e.createdByUid === actor.uid || sameName(rename(e.createdBy || ''), actor.name);
   const canEdit = (look) => look.src === 'ours' && (isManager || mineOf(look.entry));
@@ -182,20 +186,187 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   };
   const saveMatch = ({ entry, detail: d }) => {
     addTeamIfNew(entry.team);
-    api.createScoutMatch({ ...entry, event }, d);
+    return api.createScoutMatch({ ...entry, event }, d);
   };
-  const updateMatch = (look, { entry, detail: d }) => {
-    const tags = [...new Set([...(look.tags || []).filter((t) => !DERIVED_TAGS.includes(t)), ...tagsFromMatch(d)])];
-    api.updateScoutMatch(look.id, { match: entry.match, ratings: entry.ratings, tags, note: entry.note }, d, look.detail);
+  const updateMatch = (look, { entry, detail: d }) =>
+    api.updateScoutMatch(look.id, { team: look.team, event: look.entry.event || '', match: entry.match, ratings: entry.ratings, tags: tagsAfter(look.tags, d), note: entry.note }, d, look.detail);
+
+  /* ---------- where you are ---------- */
+  // The front page, then whatever was opened from it, top last:
+  // { at: 'pit' | 'picks' | 'teams' | 'team' | 'compare', n, teams, top }.
+  const [stack, setStack] = useState([]);
+  const here = stack[stack.length - 1] || { at: 'home' };
+  const page = useRef(null);
+  const homeTop = useRef(0);
+  const back2 = useRef(null); // where the page was, for the screen you come back to
+  const topOf = () => scrollerOf(page.current)?.scrollTop || 0;
+  const openScreen = (next) => {
+    const top = topOf();
+    if (!stack.length) homeTop.current = top;
+    setStack((s) => [...s.map((x, i) => (i === s.length - 1 ? { ...x, top } : x)), next]);
   };
-  const go = (t) => {
-    setTab(t);
-    setDetail(0);
-    setCompare(null);
+  const goBack = () => {
+    back2.current = stack.length > 1 ? stack[stack.length - 2].top || 0 : homeTop.current;
+    setStack((s) => s.slice(0, -1));
   };
-  const shown = TABS.some(([id]) => id === tab) ? tab : 'teams';
-  const open = detail ? rows.find((t) => t.number === detail) || { number: detail, name: '', sum: summarize([]), info: empty } : null;
-  const sourceBar = (
+  const goHome = () => setStack([]);
+  const openTeam = (n) => openScreen({ at: 'team', n });
+  const setCompared = (teams) => setStack((s) => s.map((x, i) => (i === s.length - 1 ? { ...x, teams } : x)));
+  // A screen you open starts at its top; one you come back to is where you left it.
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) return void (first.current = false);
+    const at = back2.current;
+    back2.current = null;
+    if (at != null) {
+      const el = scrollerOf(page.current);
+      if (el) el.scrollTop = at;
+      return;
+    }
+    page.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }, [here.at, here.n, stack.length]);
+
+  /* ---------- a match ---------- */
+  // m: the one being counted (or null). It's kept on this device on every
+  // tap; kept: the one that was, to go on with.
+  const [m, setM] = useState(null);
+  const [practice, setPractice] = useState(false);
+  const [kept, setKept] = useState(() => loadMatch(me, { event }));
+  const [match, setMatch] = useState(''); // '': the next one
+  const [said, setSaid] = useState('');
+  useEffect(() => setKept(loadMatch(me, { event })), [me, event]);
+  useEffect(() => {
+    if (m && !practice) keepMatch(me, m);
+  }, [m, practice, me]);
+  const apiNow = useRef(api);
+  apiNow.current = api;
+  const claimed = m && !practice ? `${m.team}|${m.match}` : '';
+  useEffect(() => {
+    if (!claimed) return undefined;
+    const [team, label] = claimed.split('|');
+    // Said again now and then: a note this old is ignored, and the robot may
+    // have been picked long before its match.
+    const tell = () => apiNow.current.saveScoutClaim?.({ team: Number(team), event, match: label });
+    tell();
+    const t = setInterval(tell, 5 * 60000);
+    return () => {
+      clearInterval(t);
+      apiNow.current.clearScoutClaim?.();
+    };
+  }, [claimed, event]);
+  const nameOf = (n) => firstName(rename(n || '') || 'Somebody');
+  const teamName = (n) => rows.find((r) => r.number === n)?.name || '';
+  const watch = async (team, label = '', alliance = '') => {
+    if (kept && kept.team === team && (kept.match === label || !label)) return resume();
+    if (kept && !(await confirmDialog({ title: `Throw away ${kept.team}${kept.match ? ` in ${kept.match}` : ''}?`, body: 'You started counting them and didn’t save it. Only one match can be open at a time.', okLabel: 'Throw it away', danger: true }))) return;
+    dropMatch(me);
+    setKept(null);
+    setSaid('');
+    setPractice(false);
+    setM(emptyMatch({ team, match: label, alliance: alliance || allianceIn(schedule, team, label), event, name: teamName(team) }));
+  };
+  const tryIt = () => {
+    setPractice(true);
+    setM(emptyMatch({ team: 0, alliance: 'red' }));
+  };
+  const resume = () => {
+    setPractice(false);
+    setM({ ...kept, name: teamName(kept.team) || kept.name });
+  };
+  const leaveMatch = () => {
+    if (!practice) setKept(m && matchStarted(m) ? m : null);
+    setM(null);
+    setPractice(false);
+  };
+  const throwAway = () => {
+    const was = kept;
+    dropMatch(me);
+    setKept(null);
+    undoable({
+      text: `Threw away ${was.team}${was.match ? ` in ${was.match}` : ''}.`,
+      undo: () => {
+        keepMatch(me, was);
+        setKept(was);
+      },
+    });
+  };
+  const saveIt = () => {
+    settle(); // the tab bar is under Save
+    if (practice) return leaveMatch();
+    const was = m;
+    const { team, match: label } = m;
+    saveMatch(toSave(m)).then((ok) => {
+      // Turned down: it's back as a match you started.
+      if (ok !== false || loadMatch(me, { event })) return;
+      keepMatch(me, was);
+      setKept(was);
+      setSaid('');
+    });
+    dropMatch(me);
+    setKept(null);
+    setM(null);
+    goHome();
+    // On to the next match. (Not past the end of the schedule.)
+    // (One with no match number was some other match: the page stays on its own.)
+    const then = label ? labelAfter(schedule, label) : '';
+    if (then) setMatch(then === nextScheduled(schedule)?.label ? '' : then);
+    const place = tableOrder(picks.order || [], { dont: picks.dont, taken: picks.taken }).open.indexOf(team) + 1;
+    requestAnimationFrame(() => page.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' }));
+    setSaid(`Saved ${team}${label ? ` in ${label}` : ''}.${place ? ` They’re number ${place} on the pick list.` : ''}`);
+  };
+
+  /* ---------- pits ---------- */
+  const [pit, setPit] = useState(null); // { team, photo }
+  const [pitSaid, setPitSaid] = useState('');
+  const [draftsAt, setDraftsAt] = useState(0);
+  // Photos from the pits still on this device go up (again) once Scout opens.
+  const photosUp = useWaitingPhotos();
+  useEffect(() => void startPhotos(api, me), [api, me]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const pitDrafts = useMemo(() => loadPits(me, { event }), [me, event, draftsAt, photosUp]);
+  const findBox = useRef(null);
+  const openPit = (team, photo = null) => {
+    setPitSaid('');
+    setPit({ team, photo });
+  };
+  const closePit = () => {
+    setPit(null);
+    setDraftsAt((n) => n + 1);
+  };
+  const states = useMemo(() => pitStates(data.pitsAll, event), [data.pitsAll, event]);
+  const listed = rows.filter((r) => !r.virtual && r.number !== TEAM_NUMBER);
+  const pitLeft = listed.filter((r) => !states.get(r.number)?.done).length;
+
+  /* ---------- others open a screen here ---------- */
+  const [adding, setAdding] = useState(false);
+  const [partners, setPartners] = useState(false);
+  // The tour, or the pit screen's Scout button. The tour's stops need the
+  // thing they talk about on the screen: counting opens as practice (nothing
+  // is saved), and a pit opens on the first team left.
+  useEffect(() => {
+    // (Once each: coming back to Scout later doesn't open it again.)
+    if (!ask?.tab || ask.n === lastAsk) return;
+    lastAsk = ask.n;
+    const at = SCREENS[ask.tab];
+    setM(null);
+    setPit(null);
+    setPartners(false);
+    setAdding(false);
+    setStack(at ? [{ at }] : []);
+    if (!ask.tour) return;
+    if (ask.tab === 'match') tryIt();
+    if (ask.tab === 'pit') setPit({ team: listed.find((r) => !states.get(r.number)?.done)?.number || listed[0]?.number || TEAM_NUMBER, photo: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask?.n]);
+
+  /* ---------- the screens ---------- */
+  const hasPartner = allImports.length > 0;
+  // With nothing from a partner there's nothing to choose, and a choice made
+  // back then doesn't hide our own.
+  useEffect(() => {
+    if (!hasPartner && src === 'partner') setSrc('all');
+  }, [hasPartner, src, setSrc]);
+  const sourceBar = hasPartner ? (
     <div className="segmented s2-src" role="radiogroup" aria-label="Whose scouting counts" data-tour="scout-source">
       {SOURCES.map(([id, label]) => (
         <button key={id} role="radio" aria-checked={src === id} className={`plain-seg${src === id ? ' on' : ''}`} onClick={() => setSrc(id)}>
@@ -203,129 +374,145 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
         </button>
       ))}
     </div>
-  );
-
+  ) : null;
   // The team list's search and its "more" chips live here, so they're still
   // there when you come back from a team.
   const [listQ, setListQ] = useState('');
   const [allNeeded, setAllNeeded] = useState(false);
-  // The team list (not a team, Compare or another tab) has the event line and Partner apps.
-  const list = shown === 'teams' && !open && !compare;
-  // A team, Compare or another tab starts at the top of the page. Back from
-  // a team you opened in the list: the list is where you left it.
-  const firstView = useRef(true);
-  const listAt = useRef(null);
-  const openTeam = (n) => {
-    listAt.current = scrollerOf(document.querySelector('main.s2'))?.scrollTop ?? null;
-    setDetail(n);
-  };
-  useLayoutEffect(() => {
-    if (firstView.current) return void (firstView.current = false);
-    const at = listAt.current;
-    if (list && at != null) {
-      listAt.current = null;
-      const el = scrollerOf(document.querySelector('main.s2'));
-      if (el) el.scrollTop = at;
-      return;
-    }
-    if (list || shown !== 'teams' || compare) listAt.current = null;
-    document.querySelector('main.s2')?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
-  }, [shown, detail, !!compare]); // eslint-disable-line react-hooks/exhaustive-deps
+  const order = tableOrder((picks.order || []).filter((n) => rows.some((r) => r.number === n)), { dont: picks.dont, taken: picks.taken }).open;
+  const plural = (n, a, b = `${a}s`) => `${n} ${n === 1 ? a : b}`;
+  const homeRows = [
+    { id: 'pit', title: 'Pit scouting', icon: 'wrench', sub: pitDrafts.size ? `You started ${list([...pitDrafts.keys()].slice(0, 3).map(String))}` : listed.length ? (pitLeft ? `${plural(pitLeft, 'team')} left to visit` : 'Every team is done') : 'Photos and five quick questions', onClick: () => openScreen({ at: 'pit' }), tour: 'scout-tab-pit' },
+    { id: 'picks', title: 'Pick list', icon: 'order', sub: order.length ? `First: ${order.slice(0, 3).join(', ')}` : 'Who we’d want as partners', onClick: () => openScreen({ at: 'picks' }), tour: 'scout-tab-picks' },
+    { id: 'teams', title: 'All teams', icon: 'team', sub: rows.length ? `${plural(rows.length, 'team')}, ${plural(scouted, 'match', 'matches')} scouted` : 'Every team here, and what we know', onClick: () => openScreen({ at: 'teams' }), tour: 'scout-tab-teams' },
+    { id: 'compare', title: 'Compare teams', icon: 'swap', sub: 'Two or three, side by side', onClick: () => openScreen({ at: 'compare', teams: [] }) },
+    { id: 'add', title: 'Add a team', icon: 'plus', sub: 'One that isn’t on the list', onClick: () => setAdding(true) },
+    ...(isOwner ? [{ id: 'partners', title: 'Partner apps', icon: 'link', sub: 'Share scouting with another team', onClick: () => setPartners(true), tour: 'scout-partners' }] : []),
+  ];
+  const open = here.at === 'team' ? rows.find((t) => t.number === here.n) || { number: here.n, name: '', sum: summarize([]), info: empty } : null;
+  const claims = useMemo(() => allData.filter(isClaim), [allData]);
   return (
-    <main className="content scout s2">
-      <header className="sc-head s2-head">
-        <div>
-          <PageTitle className="sc-title">Scout</PageTitle>
-          {list && (
-            <p className="muted small">
-              {event ? (
-                <>
-                  {settings.compEvent?.name || event} · <span className="mono">{rows.length}</span> teams · <span className="mono">{scouted}</span> {scouted === 1 ? 'match' : 'matches'} scouted
-                </>
-              ) : (
-                'Scout matches and pits, see every team, and make the pick list.'
-              )}
-            </p>
-          )}
-        </div>
-        {isOwner && list && (
-          <button className="btn s2-partner-btn" onClick={() => setPartners(true)} data-tour="scout-partners">
-            <Icon name="link" size={16} /> Partner apps
-          </button>
-        )}
+    <main className={`content scout s2 sq at-${here.at}`} ref={page}>
+      {stack.map((x, i) => (
+        <Step key={i} onBack={goBack} />
+      ))}
+      <header className={`sc-head s2-head${here.at === 'home' ? '' : ' sq-under-title'}`}>
+        <PageTitle className="sc-title">Scout</PageTitle>
       </header>
-      <div className="segmented sc-tabs" role="tablist" aria-label="Scout">
-        {TABS.map(([id, label, icon]) => (
-          <button key={id} role="tab" aria-selected={shown === id} className={`plain-seg${shown === id ? ' on' : ''}`} onClick={() => go(id)} data-tour={`scout-tab-${id}`}>
-            <Icon name={icon} size={16} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
 
-      {shown === 'teams' &&
-        (compare ? (
-          <Compare rows={rows} picked={compare} onPick={setCompare} onClose={() => setCompare(null)} onOpenTeam={(n) => (setCompare(null), setDetail(n))} sourceBar={sourceBar} />
-        ) : open ? (
-          <TeamPage
-            team={open}
-            info={open.info || infoOf(open.number)}
-            actor={actor}
-            isManager={isManager}
-            canEdit={canEdit}
-            api={api}
+      {here.at === 'home' && (
+        <>
+          <Home
             event={event}
-            picks={picks}
-            sourceBar={sourceBar}
-            src={src}
-            onMakeTask={onMakeTask}
-            onBack={() => setDetail(0)}
-            onScout={() => (setPrefill({ team: open.number, n: Date.now() }), go('match'))}
-            onPit={() => (setPitFor({ team: open.number, n: Date.now() }), go('pit'))}
-            onCompare={() => setCompare([open.number])}
-            onUpdateMatch={updateMatch}
+            eventName={settings.compEvent?.name}
+            teams={rows}
             schedule={schedule}
-            rows={rows}
-            pitsAll={data.pitsAll}
+            match={match}
+            setMatch={setMatch}
+            watchingIn={(label, now) => new Map([...watching(claims, { event, match: label, now, uid: actor.uid })].map(([n, names]) => [n, names.map(nameOf)]))}
+            countedIn={(label) => {
+              const out = new Map();
+              for (const l of data.looks) if (label && l.src === 'ours' && l.match === label) out.set(l.team, [...new Set([...(out.get(l.team) || []), nameOf(l.by)])]);
+              return out;
+            }}
+            mineIn={(label) => data.looks.some((l) => l.src === 'ours' && l.match === label && mineOf(l.entry))}
+            onPick={watch}
+            onTry={tryIt}
+            rows={homeRows}
+            draft={kept}
+            onResume={resume}
+            onThrowAway={throwAway}
+            saved={said}
           />
-        ) : (
-          <TeamsList
-            rows={rows}
-            needed={needed}
-            settings={settings}
-            isManager={isManager}
-            event={event}
-            api={api}
-            sourceBar={sourceBar}
-            q={listQ}
-            setQ={setListQ}
-            allNeeded={allNeeded}
-            setAllNeeded={setAllNeeded}
-            onOpen={openTeam}
-            onAdd={() => setAdding(true)}
-            onCompare={() => setCompare([])}
-            onPit={(n) => (setPitFor({ team: n, n: Date.now() }), go('pit'))}
-          />
-        ))}
-      {shown === 'match' && (
-        <section className="sc-sec">
           <SharedLine names={sharing.match} />
-          <MatchScout key={prefill?.n || 0} teams={rows} schedule={schedule} initial={prefill?.team ? { team: prefill.team, alliance: allianceIn(schedule, prefill.team) } : {}} onSave={saveMatch} />
-        </section>
+        </>
       )}
-      {shown === 'pit' && (
-        <section className="sc-sec">
+      {here.at === 'pit' && (
+        <>
+          <PitPage teams={rows} pits={data.pitsAll} event={event} me={me} nameOf={nameOf} drafts={pitDrafts} saved={pitSaid} onOpen={openPit} onBack={goBack} api={api} boxRef={findBox} />
           <SharedLine names={sharing.pit} />
-          <PitScout key={pitFor?.n || 0} teams={rows} pits={data.pitsAll} event={event} needed={needed.filter((t) => !t.pit)} prefillTeam={pitFor?.team || 0} api={api} />
-        </section>
+        </>
       )}
-      {shown === 'picks' && (
-        <PickList rows={rows.filter((r) => !r.virtual)} picks={picks} isManager={isManager} entries={pickEntries} api={api} onOpenTeam={(n) => (go('teams'), setDetail(n))} />
+      {here.at === 'picks' && <PicksPage rows={rows.filter((r) => !r.virtual)} picks={picks} isManager={isManager} entries={pickEntries} api={api} onOpenTeam={openTeam} onBack={goBack} />}
+      {here.at === 'teams' && (
+        <TeamsList
+          rows={rows}
+          needed={needed}
+          settings={settings}
+          isManager={isManager}
+          event={event}
+          api={api}
+          scouted={scouted}
+          sourceBar={sourceBar}
+          q={listQ}
+          setQ={setListQ}
+          allNeeded={allNeeded}
+          setAllNeeded={setAllNeeded}
+          onBack={goBack}
+          onOpen={openTeam}
+          onAdd={() => setAdding(true)}
+          onCompare={() => openScreen({ at: 'compare', teams: [] })}
+          onPit={openPit}
+        />
       )}
-      {adding && <AddTeam teams={allTeams} event={event} api={api} onClose={() => setAdding(false)} />}
+      {here.at === 'compare' && <Compare rows={rows} picked={here.teams || []} onPick={setCompared} onClose={goBack} onOpenTeam={openTeam} sourceBar={sourceBar} />}
+      {here.at === 'team' && (
+        <TeamPage
+          key={here.n}
+          team={open}
+          info={open.info || infoOf(open.number)}
+          isManager={isManager}
+          canEdit={canEdit}
+          api={api}
+          event={event}
+          picks={picks}
+          sourceBar={sourceBar}
+          src={src}
+          onMakeTask={onMakeTask}
+          onBack={goBack}
+          onScout={() => watch(open.number, nextFor(schedule, open.number)?.label || '')}
+          onPit={() => openPit(open.number)}
+          onCompare={() => openScreen({ at: 'compare', teams: [open.number] })}
+          onUpdateMatch={updateMatch}
+          pitsAll={data.pitsAll}
+          me={me}
+          nameOf={nameOf}
+        />
+      )}
+
+      {m && <CountFlow m={m} set={setM} onSave={saveIt} onClose={leaveMatch} practice={practice} />}
+      {pit && (
+        <PitFlow
+          key={pit.team}
+          team={pit.team}
+          name={teamName(pit.team)}
+          known={allTeams.some((t) => t.number === pit.team)}
+          pits={data.pitsAll}
+          event={event}
+          me={me}
+          nameOf={nameOf}
+          mayEdit={(p) => isManager || p.byUid === actor.uid || sameName(rename(p.by || ''), me)}
+          photo={pit.photo}
+          api={api}
+          onClose={closePit}
+          onSaved={(n, said) => {
+            closePit();
+            setPitSaid(`Saved ${n}${teamName(n) ? ` ${teamName(n)}` : ''}. ${said || 'Who’s next?'}`);
+            // (Opened from somewhere else than Pit scouting: that line isn't there.)
+            if (said && here.at !== 'pit') api.tell(`Saved ${n}. ${said}`);
+            if (here.at === 'pit') page.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+          }}
+        />
+      )}
+      {adding && <AddTeam className="sq-add" teams={allTeams} event={event} api={api} onClose={() => setAdding(false)} />}
       {partners && <PartnerApps api={api} onClose={() => (setPartners(false), sharing.refresh())} />}
     </main>
   );
+}
+// One screen deep: the phone's own back comes out of it.
+function Step({ onBack }) {
+  useBack(onBack);
+  return null;
 }
 
 // The box that scrolls the page around el (the app's main area, or the page).
@@ -336,10 +523,13 @@ function scrollerOf(el) {
   return document.scrollingElement;
 }
 
-// A team's alliance in the next match it's in (for "Scout this team").
-function allianceIn(schedule, n) {
-  const m = schedule.find((x) => !x.score && ((x.red || []).includes(n) || (x.blue || []).includes(n)));
-  return m ? ((m.red || []).includes(n) ? 'red' : 'blue') : '';
+// The next match a team is in (for "Count a match" on its page).
+const has = (m, n) => (m.red || []).includes(n) || (m.blue || []).includes(n);
+const nextFor = (schedule, n, now = Date.now()) => schedule.find((m) => !isOver(m) && has(m, n) && (!m.time || m.time > now - 4 * 60000)) || null;
+// A team's side in a match on the schedule.
+function allianceIn(schedule, n, label) {
+  const m = schedule.find((x) => x.label === label);
+  return m && has(m, n) ? ((m.red || []).includes(n) ? 'red' : 'blue') : '';
 }
 
 const SORTS = [
@@ -349,70 +539,78 @@ const SORTS = [
   ['score', 'Rating'],
 ];
 
-function TeamsList({ rows, needed, settings, isManager, event, api, sourceBar, q, setQ, allNeeded, setAllNeeded, onOpen, onAdd, onCompare, onPit }) {
+function TeamsList({ rows, needed, settings, isManager, event, api, scouted, sourceBar, q, setQ, allNeeded, setAllNeeded, onBack, onOpen, onAdd, onCompare, onPit }) {
   const [sort, setSort] = useLocalStorage('scout2-sort', 'number');
   const neededFor = new Map(needed.map((t) => [t.number, t]));
   const shown = useMemo(() => {
-    const text = q.trim().toLowerCase().replace(/^#/, '');
-    const list = rows.filter((t) => !text || String(t.number).startsWith(text) || (t.name || '').toLowerCase().includes(text));
+    // While you look for one, the best fits first (misspelled is fine).
+    if (q.trim()) return searchTeams(q, rows, { limit: rows.length }).map((r) => r.team);
     const by = {
       number: (a, b) => a.number - b.number,
       points: (a, b) => (b.est ?? -1) - (a.est ?? -1) || a.number - b.number,
       rank: (a, b) => (a.rank?.rank || 999) - (b.rank?.rank || 999) || a.number - b.number,
       score: (a, b) => (b.score ?? -1) - (a.score ?? -1) || a.number - b.number,
     }[sort] || ((a, b) => a.number - b.number);
-    return [...list].sort(by);
+    return [...rows].sort(by);
   }, [rows, q, sort]);
   return (
     <section className="sc-sec">
+      <Head title="All teams" sub={rows.length ? `${rows.length} ${rows.length === 1 ? 'team' : 'teams'}${event && settings.compEvent?.name ? ` at ${settings.compEvent.name}` : ''}, ${scouted} ${scouted === 1 ? 'match' : 'matches'} scouted` : ''} onBack={onBack} back="Back to Scout" />
       {sourceBar}
-      {needed.length > 0 && (
+      <div className="sq-find-box">
+        <Icon name="search" size={20} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number or name" aria-label="Find a team" type="text" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+        {q && (
+          <button type="button" className="sq-find-x" onClick={() => setQ('')} aria-label="Clear">
+            <Icon name="cross" size={18} />
+          </button>
+        )}
+      </div>
+      <div className="sq-tools kb-fold">
+        <button className="btn" onClick={onCompare} data-tour="scout-compare">
+          <Icon name="swap" size={18} /> Compare
+        </button>
+        <button className="btn" onClick={onAdd}>
+          <Icon name="plus" size={18} /> Add a team
+        </button>
+      </div>
+      {needed.length > 0 && !q.trim() && (
         <div className="s2-needed" data-tour="scout-needs">
           <div className="s2-needed-head">
             <b>Still need scouting here</b>
             <span className="muted small">
-              <span className="mono">{needed.length}</span> {needed.length === 1 ? 'team' : 'teams'} without a pit scout or a photo
+              {needed.length} {needed.length === 1 ? 'team' : 'teams'} without a pit scout or a photo
             </span>
           </div>
           <div className="sc-chips">
-            {(allNeeded ? needed : needed.slice(0, 10)).map((t) => (
+            {(allNeeded ? needed : needed.slice(0, 5)).map((t) => (
               <button key={t.number} type="button" className="sc-chip s2-need-chip" onClick={() => onPit(t.number)} title={!t.pit ? 'Needs a pit scout' : 'Needs a photo'}>
                 <b className="mono">{t.number}</b>
                 <span className="muted small">{!t.pit && !t.photo ? 'pit, photo' : !t.pit ? 'pit' : 'photo'}</span>
               </button>
             ))}
-            {needed.length > 10 && (
-              <button type="button" className="text-btn" onClick={() => setAllNeeded(!allNeeded)}>
-                {allNeeded ? 'Fewer' : `${needed.length - 10} more`}
+            {needed.length > 5 && (
+              <button type="button" className="sc-chip s2-need-chip s2-need-more" onClick={() => setAllNeeded(!allNeeded)}>
+                {allNeeded ? 'Fewer' : `${needed.length - 5} more`}
               </button>
             )}
           </div>
         </div>
       )}
-      <div className="sc-bar">
-        <label className="sc-search">
-          <Icon name="search" size={16} />
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Number or name" inputMode="search" aria-label="Find a team" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-        </label>
-        <div className="segmented sc-sorts kb-fold" role="radiogroup" aria-label="Sort by">
+      <PullBar settings={settings} isManager={isManager} event={event} api={api} hasTeams={rows.length > 0} />
+      {!q.trim() && rows.length > 0 && (
+        <div className="segmented sq-sorts kb-fold" role="radiogroup" aria-label="Sort by">
           {SORTS.map(([id, label]) => (
             <button key={id} role="radio" aria-checked={sort === id} className={`plain-seg${sort === id ? ' on' : ''}`} onClick={() => setSort(id)}>
               {label}
             </button>
           ))}
         </div>
-        <button className="btn kb-fold" onClick={onCompare} data-tour="scout-compare">
-          <Icon name="swap" size={16} /> Compare
-        </button>
-        <button className="btn kb-fold" onClick={onAdd}>
-          <Icon name="plus" size={16} /> Add team
-        </button>
-      </div>
-      <PullBar settings={settings} isManager={isManager} event={event} api={api} hasTeams={rows.length > 0} />
+      )}
       {rows.length === 0 ? (
         <p className="sc-empty"><WhenSure of="?ScoutTeams" lines={2}>{isManager ? 'No teams yet. Pull them from FTC Events above, or add them by hand.' : 'No teams yet. Team management pulls them from FTC Events; you can also add one by hand.'}</WhenSure></p>
       ) : shown.length === 0 ? (
-        <p className="sc-empty">No team matches “{q}”.</p>
+        <p className="sc-empty">No team fits “{q}”.</p>
       ) : (
         <ul className="sc-teams">
           {shown.map((t) => {

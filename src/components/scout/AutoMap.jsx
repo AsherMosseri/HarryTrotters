@@ -11,6 +11,7 @@ import { Icon } from '../shell/icons.jsx';
 import { Overlay } from '../common.jsx';
 import { useEscape } from '../../util.js';
 import { animOn } from '../../motion.js';
+import { useBack } from './backSteps.js';
 import { Field } from '../learn/Field.jsx';
 import { cleanScoutPath, mirrorPath, mirrorPoint, pairPts, pointAlong, startCounts, startsFor, tidyStroke } from '../../../functions/shared/scout2.js';
 
@@ -32,14 +33,24 @@ function onSide(path, alliance) {
 }
 
 // The small field in the Auto phase: the path so far, and the button to map it.
-export function AutoMapButton({ path, alliance, onChange }) {
-  const [open, setOpen] = useState(false);
+// small: one plain button (while counting, next to Undo). onOpen(true or
+// false): the editor opened or closed.
+export function AutoMapButton({ path, alliance, onChange, small = false, onOpen = null }) {
+  const [open, setOpened] = useState(false);
+  const setOpen = (on) => {
+    setOpened(on);
+    onOpen?.(on);
+  };
   const shown = onSide(path, path?.alliance || alliance);
   return (
-    <div className="s2-automap" data-tour="scout-automap">
-      <button type="button" className="s2-automap-btn" onClick={() => setOpen(true)}>
-        {path ? (
-          <Field plain className="s2-mini" label="The auto you mapped">
+    <div className={`s2-automap${small ? ' small' : ''}`} data-tour="scout-automap">
+      <button type="button" className={small ? 'btn s2-automap-small' : 's2-automap-btn'} onClick={() => setOpen(true)}>
+        {small ? (
+          <>
+            <Icon name={path ? 'check' : 'route'} size={18} /> {path ? 'Auto drawn' : 'Draw the auto'}
+          </>
+        ) : path ? (
+          <Field plain className="s2-mini" label="The auto you drew">
             <polyline points={ptsAttr(shown.points)} className="s2-path" />
             {shown.marks.map((m, i) => (
               <circle key={i} cx={m.x} cy={m.y} r={3.6} className={`s2-mark ${m.k}`} />
@@ -50,11 +61,15 @@ export function AutoMapButton({ path, alliance, onChange }) {
             <Icon name="route" size={22} />
           </span>
         )}
-        <span className="s2-automap-text">
-          <b>{path ? 'Auto mapped' : 'Map the auto'}</b>
-          <span className="muted small">{path ? 'Tap to change it' : 'Draw where it drove, with one finger'}</span>
-        </span>
-        <Icon name="chevron" size={18} />
+        {!small && (
+          <>
+            <span className="s2-automap-text">
+              <b>{path ? 'Auto drawn' : 'Draw the auto'}</b>
+              <span className="muted small">{path ? 'Tap to change it' : 'Show where it drove, with one finger'}</span>
+            </span>
+            <Icon name="chevron" size={18} />
+          </>
+        )}
       </button>
       {open && (
         <AutoMapEditor
@@ -73,6 +88,7 @@ export function AutoMapButton({ path, alliance, onChange }) {
 
 export function AutoMapEditor({ initial, alliance: startAlliance = 'red', onClose, onDone }) {
   useEscape(onClose);
+  useBack(onClose);
   const first = onSide(initial, startAlliance);
   const [alliance, setAlliance] = useState(startAlliance === 'blue' ? 'blue' : 'red');
   const [start, setStart] = useState(first.start);
@@ -165,13 +181,13 @@ export function AutoMapEditor({ initial, alliance: startAlliance = 'red', onClos
 
   return (
     <Overlay>
-      <div className="s2-sheet" role="dialog" aria-modal="true" aria-label="Map the auto">
+      <div className="s2-sheet" role="dialog" aria-modal="true" aria-label="Draw the auto">
         <div className="s2-sheet-top">
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
           <h2>
-            Map the auto <span className={`s2-al-tag ${alliance}`}>{alliance === 'blue' ? 'Blue' : 'Red'}</span>
+            Draw the auto <span className={`s2-al-tag ${alliance}`}>{alliance === 'blue' ? 'Blue' : 'Red'}</span>
           </h2>
           <button className="btn primary" onClick={done}>
             Done
@@ -262,10 +278,10 @@ export function PathsView({ paths, compact = false }) {
     raf.current = requestAnimationFrame(tick);
   };
   const starts = startCounts(list.map((p) => p.path));
-  if (!list.length) return compact ? null : <p className="sc-empty"><WhenSure of={['?ScoutEntries', '?ScoutData']}>No autos mapped yet. Map one from Scout a match (Auto).</WhenSure></p>;
+  if (!list.length) return compact ? null : <p className="sc-empty"><WhenSure of={['?ScoutEntries', '?ScoutData']}>No autos drawn yet. Draw one while you count a match, or after.</WhenSure></p>;
   return (
     <div className={`s2-paths${compact ? ' compact' : ''}`}>
-      <Field plain label={`${list.length} mapped ${list.length === 1 ? 'auto' : 'autos'}, from the red side`}>
+      <Field plain label={`${list.length} ${list.length === 1 ? 'auto' : 'autos'} drawn, from the red side`}>
         {list.map((p, i) => (
           <g key={p.id || i} className={`s2-pathset ${p.src}`}>
             <polyline points={ptsAttr(p.pts)} className="s2-path over" />

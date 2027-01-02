@@ -37,6 +37,13 @@ export const CHOICES = [
   ['scoringRating', 'Scoring', 'teleop', ['Weak', 'OK', 'Strong']],
   ['defense', 'Defense', 'teleop', ['None', 'Some', 'Heavy']],
 ];
+// "Want them as a partner?": our own plans for alliance selection. Kept with
+// the match, shown on the team page and the pick list, and NEVER sent to a
+// partner: that's why it isn't one of CHOICES, which the partner's docs and
+// both ways of sharing are built from, and why scoutExport.js goes through
+// shareable() below.
+export const WANT = ['Yes', 'Maybe', 'No'];
+export const PRIVATE_KEYS = ['wantPartner'];
 export const MATCH_KEYS = [...COUNTERS, ...YES_NO, ...CHOICES].map(([k]) => k);
 export const PHASES = [
   ['auto', 'Auto'],
@@ -62,6 +69,7 @@ export function cleanMatch(raw = {}) {
   }
   for (const k of yesNoKeys) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   for (const [k, opts] of Object.entries(choiceOptions)) if (opts.includes(raw[k])) out[k] = raw[k];
+  if (WANT.includes(raw.wantPartner)) out.wantPartner = raw.wantPartner;
   if (out.autoDidNothing) {
     out.autoLeave = false;
     out.autoPark = false;
@@ -71,6 +79,8 @@ export function cleanMatch(raw = {}) {
   if (out.teleopNectar > 0 && out.doesNectar == null) out.doesNectar = true;
   return out;
 }
+// A match's details without what stays on our team.
+export const shareable = (d = {}) => Object.fromEntries(Object.entries(d).filter(([k]) => !PRIVATE_KEYS.includes(k)));
 export const matchHasContent = (d) => Object.keys(d || {}).length > 0;
 // Has anything in this phase of the form been answered? The phase tabs get
 // their check only then (they used to get one just for being passed, with
@@ -123,9 +133,11 @@ export function scoutedIn(looks = [], src = 'all') {
 }
 
 export function matchStats(list = []) {
-  const ds = list
-    .map((x) => x?.d || {})
-    .filter(matchHasContent)
+  const all = list.map((x) => x?.d || {});
+  const ds = all
+    // Wanting them says nothing about what the robot did: on its own it isn't
+    // a counted match.
+    .filter((d) => matchHasContent(shareable(d)))
     .map((d) => (d.doesNectar == null && d.teleopNectar > 0 ? { ...d, doesNectar: true } : d));
   const has = (k) => ds.filter((d) => d[k] != null).map((d) => d[k]);
   const ests = ds.map(estimate);
@@ -157,6 +169,11 @@ export function matchStats(list = []) {
     },
     usual: { scoringRating: mode(has('scoringRating'), choiceOptions.scoringRating), defense: mode(has('defense'), choiceOptions.defense) },
     problems: { brokeDown: has('brokeDown').filter(Boolean).length, lotsOfFouls: has('lotsOfFouls').filter(Boolean).length },
+    // How many matches answered these, and how many said yes (the pick list's
+    // reasons: "parked 3 of 4 times", "broke down in 1 of 3 matches").
+    parked: { yes: has('endgamePark').filter(Boolean).length, of: has('endgamePark').length },
+    broke: { yes: has('brokeDown').filter(Boolean).length, of: has('brokeDown').length },
+    want: Object.fromEntries(WANT.map((w) => [w, all.filter((d) => d.wantPartner === w).length])),
   };
 }
 
@@ -175,7 +192,48 @@ export function matchLine(d = {}) {
   if (d.scoringRating) parts.push(`Scoring: ${d.scoringRating}`);
   if (d.defense) parts.push(`Defense: ${d.defense}`);
   if (d.endgamePark != null) parts.push(`Parked: ${d.endgamePark ? 'Yes' : 'No'}`);
+  if (d.wantPartner) parts.push(`Want them: ${d.wantPartner}`);
   return parts.join(' · ');
+}
+
+// ---------- Counting a match ----------
+
+// The big buttons count what was seen. A counter nobody touched is a real 0
+// only when something else was counted in the same part of the match (they
+// were watching that part, and saw none); otherwise it's left out (unknown).
+// taps: { counter key: n }.
+export function countsFrom(taps = {}) {
+  const out = {};
+  for (const phase of ['auto', 'teleop']) {
+    const keys = COUNTERS.filter(([, , p]) => p === phase).map(([k]) => k);
+    if (keys.some((k) => Number(taps[k]) > 0)) for (const k of keys) out[k] = Number(taps[k]) || 0;
+  }
+  return out;
+}
+
+// ---------- Who's watching which robot ----------
+// Nobody is assigned a robot. Picking one leaves a small note for the others
+// (scoutData/claim-{uid}, one a person: { kind: 'claim', team, event,
+// d: { match, at } }), taken away on saving or leaving. It never blocks
+// anyone, and a forgotten one stops counting after CLAIM_MS.
+export const CLAIM_MS = 10 * 60000;
+export const claimId = (uid) => `claim-${uid}`;
+export const isClaim = (x) => x?.kind === 'claim';
+// data: every scoutData doc → Map of team number → [names] for this match,
+// without your own. now: on this device's clock; one from a clock that runs a
+// little ahead still counts.
+export function watching(data = [], { event = '', match = '', now = Date.now(), uid = '' } = {}) {
+  const out = new Map();
+  for (const c of data) {
+    if (!isClaim(c) || (c.event || '') !== event || !match || c.d?.match !== match) continue;
+    if (c.byUid === uid || !c.by) continue;
+    const age = now - Number(c.d?.at);
+    if (!(age < CLAIM_MS && age > -CLAIM_MS)) continue;
+    const list = out.get(Number(c.team)) || [];
+    if (!list.includes(c.by)) list.push(c.by);
+    out.set(Number(c.team), list);
+  }
+  return out;
 }
 
 // ---------- Pit scouting ----------

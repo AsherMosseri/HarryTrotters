@@ -239,6 +239,7 @@ const setDoc = (...a) => queued(fsSetDoc(...a));
 const updateDoc = (...a) => queued(fsUpdateDoc(...a));
 const deleteDoc = (...a) => queued(fsDeleteDoc(...a));
 const quietSetDoc = (...a) => queued(fsSetDoc(...a), true);
+const quietDeleteDoc = (...a) => queued(fsDeleteDoc(...a), true);
 // Counted like the others, but this one says whether the server really did it
 // (it waits as long as that takes: race it).
 const deleteHeard = (...a) => sureOf(fsDeleteDoc(...a));
@@ -257,6 +258,10 @@ function writeBatch(dbRef, { quiet = false } = {}) {
 // Changes made on an earlier visit that were still waiting when the app
 // closed: counted until Firestore has sent everything it had waiting.
 settleLeftover(waitForPendingWrites(db));
+
+// Firestore throws on undefined anywhere in what it's given: left out instead.
+const noUndefined = (x) =>
+  Array.isArray(x) ? x.map(noUndefined) : x && Object.getPrototypeOf(x) === Object.prototype ? Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined).map(([k, v]) => [k, noUndefined(v)])) : x;
 
 // Coins can't wait offline (coin safety): a spend or grant queued on the
 // device would show before the server has taken it. Refused at once instead.
@@ -1636,24 +1641,28 @@ export const firebaseStore = {
   createScoutMatch(entry, detail, actor) {
     const ref = doc(collection(db, 'scoutEntries'));
     const batch = writeBatch(db);
-    batch.set(ref, { ...entry, createdBy: actor.name, createdByUid: actor.uid, createdAt: serverTimestamp() });
-    batch.set(doc(db, 'scoutData', ref.id), { kind: 'match', team: entry.team, event: entry.event || '', d: detail, by: actor.name, byUid: actor.uid, at: Date.now() });
+    batch.set(ref, { ...noUndefined(entry), createdBy: actor.name, createdByUid: actor.uid, createdAt: serverTimestamp() });
+    batch.set(doc(db, 'scoutData', ref.id), { kind: 'match', team: entry.team, event: entry.event || '', d: noUndefined(detail), by: actor.name, byUid: actor.uid, at: Date.now() });
     return batch.commit();
   },
-  // prev: the details doc as it is (null for an entry from before 4.0).
+  // patch: the entry's changes, always with its team and event. prev: the
+  // details doc as it is (null for an entry from before 4.0, or from 3.12).
   updateScoutMatch(id, patch, detail, prev, actor) {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'scoutEntries', id), { ...patch, updatedAt: serverTimestamp(), updatedBy: actor.name });
-    batch.set(doc(db, 'scoutData', id), {
-      kind: 'match',
-      team: patch.team ?? prev?.team,
-      event: prev?.event ?? patch.event ?? '',
-      d: detail,
-      by: prev?.by || actor.name,
-      byUid: prev?.byUid || actor.uid,
-      at: prev?.at || Date.now(),
-      updatedAt: Date.now(),
-    });
+    batch.update(doc(db, 'scoutEntries', id), { ...noUndefined(patch), updatedAt: serverTimestamp(), updatedBy: actor.name });
+    batch.set(
+      doc(db, 'scoutData', id),
+      noUndefined({
+        kind: 'match',
+        team: patch.team ?? prev?.team,
+        event: prev?.event ?? patch.event ?? '',
+        d: detail,
+        by: prev?.by || actor.name,
+        byUid: prev?.byUid || actor.uid,
+        at: prev?.at || Date.now(),
+        updatedAt: Date.now(),
+      }),
+    );
     return batch.commit();
   },
   deleteScoutMatch(id, hasDetail) {
@@ -1662,9 +1671,32 @@ export const firebaseStore = {
     if (hasDetail) batch.delete(doc(db, 'scoutData', id));
     return batch.commit();
   },
-  saveScoutPit(id, { team, event, d, prev = null }, actor) {
-    const ref = id ? doc(db, 'scoutData', id) : doc(collection(db, 'scoutData'));
-    return setDoc(ref, { kind: 'pit', team, event: event || '', d, by: prev?.by || actor.name, byUid: prev?.byUid || actor.uid, at: prev?.at || Date.now(), ...(prev ? { updatedAt: Date.now() } : {}) });
+  // Who's watching which robot (shared/scout2.js watching): one small doc a
+  // person, written on picking a robot and taken away on saving or leaving.
+  // Quiet: not one of the changes the offline strip counts.
+  saveScoutClaim({ team, event, match }, actor) {
+    return quietSetDoc(doc(db, 'scoutData', `claim-${actor.uid}`), { kind: 'claim', team, event: event || '', d: { match, at: Date.now() }, by: actor.name, byUid: actor.uid, at: Date.now() });
+  },
+  clearScoutClaim(actor) {
+    return quietDeleteDoc(doc(db, 'scoutData', `claim-${actor.uid}`));
+  },
+  // A new pit scout (id: made by the form, so its photos know where to go).
+  createScoutPit(id, { team, event, d }, actor) {
+    return setDoc(doc(db, 'scoutData', id), { kind: 'pit', team, event: event || '', d: noUndefined(d), by: actor.name, byUid: actor.uid, at: Date.now() });
+  },
+  // patch (pitSave.js pitPatch): only the answers that changed, so a save that
+  // waited for Wi-Fi doesn't undo what somebody else did to the others.
+  updateScoutPit(id, { set = {}, unset = [], add = [], take = [] }) {
+    const ref = doc(db, 'scoutData', id);
+    const batch = writeBatch(db);
+    batch.update(ref, {
+      ...Object.fromEntries(Object.entries(noUndefined(set)).map(([k, v]) => [`d.${k}`, v])),
+      ...Object.fromEntries(unset.map((k) => [`d.${k}`, deleteField()])),
+      ...(add.length ? { 'd.photos': arrayUnion(...add.map(noUndefined)) } : {}),
+      updatedAt: Date.now(),
+    });
+    if (take.length) batch.update(ref, { 'd.photos': arrayRemove(...take.map(noUndefined)) });
+    return batch.commit();
   },
   deleteScoutData(id) {
     return deleteDoc(doc(db, 'scoutData', id));
