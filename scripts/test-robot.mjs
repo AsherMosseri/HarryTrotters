@@ -333,6 +333,25 @@ await test('back closes one card at a time, then leaves', async () => {
   assert.equal(offs.length, 2);
 });
 
+await test('two cards closed one after the other on a very slow phone never leave the app', async () => {
+  // Ten times as fast: going back takes the browser 90 ms.
+  for (const second of [20, 45, 65, 75, 95, 120, 170]) {
+    const list = [{}];
+    let n = 0;
+    let least = 0;
+    let pop;
+    const h = { get state() { return list[Math.max(0, n)]; }, pushState: (s) => (list.splice(++n, 99, s)), replaceState: (s) => (list[n] = s), go: (d) => setTimeout(() => ((n += d), (least = Math.min(least, n)), pop()), 90) };
+    const steps = backSteps({ history: h, listen: (f) => (pop = f), later: (f, ms) => setTimeout(f, ms / 10) });
+    const offs = [1, 2].map(() => steps.add({ back: () => assert.fail('nobody went back') }));
+    await new Promise((r) => setTimeout(r, 20));
+    offs[1]();
+    await new Promise((r) => setTimeout(r, second));
+    offs[0]();
+    await new Promise((r) => setTimeout(r, 700));
+    assert.deepEqual([least, h.state.scout || 0], [0, 0], `${second}`);
+  }
+});
+
 // uploadRobotVersion as it is in firebaseStore.js, with a pretend server where
 // only team management may delete.
 await test('stopping an upload never leaves a file without its version', async () => {

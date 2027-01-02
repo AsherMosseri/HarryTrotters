@@ -1862,7 +1862,7 @@ scene('11 deleted while its drawing goes up', phone(), async (t) => {
   await t.tap('Delete');
   await sleep(600);
   await t.tap(p.locator('.toast button', { hasText: 'Undo' }));
-  await sleep(2600);
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).robot.pins.some((x) => x.text === 'See the drawing' && x.photo), DB, { timeout: 15000 }).catch(() => {});
   ok((await pinsOf(t)).some((x) => x.text === 'See the drawing' && x.photo) && (await gone()) === 1, 'undone before the drawing was up, it still gets it');
   // Somebody else deletes it.
   await t.tap('Close');

@@ -12,13 +12,14 @@ export function backSteps({ history, listen, later = (f, ms) => setTimeout(f, ms
   const open = []; // { back } bottom to top
   let waiting = false; // a check is on its way
   let going = false; // our own step back is on its way
+  let late = null; // …and hasn't come for a while: never a second one meanwhile
   const depth = () => Number(history.state?.scout) || 0;
   const check = () => {
     waiting = false;
     if (going) return;
     const have = depth();
     for (let i = have; i < open.length; i++) history.pushState({ ...history.state, scout: i + 1 }, '');
-    if (have > open.length) {
+    if (have > open.length && !late) {
       going = true;
       history.go(open.length - have);
       // (If nothing comes of it, because the step was already gone, carry on.
@@ -27,6 +28,12 @@ export function backSteps({ history, listen, later = (f, ms) => setTimeout(f, ms
       later(() => {
         if (!going) return;
         going = false;
+        const mine = (late = {});
+        later(() => {
+          if (late !== mine) return;
+          late = null;
+          soon();
+        }, 3000);
         if (depth() > open.length) history.replaceState({ ...history.state, scout: open.length }, '');
         soon();
       }, 600);
@@ -40,6 +47,7 @@ export function backSteps({ history, listen, later = (f, ms) => setTimeout(f, ms
     later(check, 0);
   };
   listen(() => {
+    late = null;
     if (going) {
       going = false;
       return soon();
