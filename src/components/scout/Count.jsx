@@ -242,10 +242,10 @@ export function MatchAnswers({ m, set, wide, editing = false, which = editing })
                 </span>
               )).flatMap((x, i) => (i ? [' ', x] : [x]))}
             </b>
-            <span>
+            {(counted(m).length > 0 || points(m) > 0) && <span>
               {`About ${points(m)} ${points(m) === 1 ? 'point' : 'points'}, from leaving, parking and Hive tips`}
               {m.exact ? '' : didAuto(m)}
-            </span>
+            </span>}
           </div>
           {!editing && (
             <button type="button" className="sq-fix" onClick={() => setFix(!fix)} aria-expanded={fix}>

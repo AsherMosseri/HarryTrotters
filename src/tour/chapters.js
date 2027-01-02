@@ -28,9 +28,6 @@ export function startSteps(entry, steps) {
 const WORDS = {
   '4.0.0': {
     coins: { tile: 'Your coins', title: 'Your coins', text: 'Your coins are always up here. Tap them to see what they’re from.' },
-    // (Scout was made over after these were written.)
-    'scout-match': { tile: 'Scout a match', title: 'Scout a match', text: 'Tap the robot you want to watch, then tap once for each thing it scores.' },
-    'scout-pit': { title: 'Pit scouting', text: 'Find a team by number, name or a picture of their sign. Then five quick questions.' },
   },
 };
 export const cleanTour = (entry, steps) => steps.map((s) => ({ ...s, ...WORDS[entry?.version]?.[s.id] }));
