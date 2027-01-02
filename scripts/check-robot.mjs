@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bigRobot } from './robot-model.mjs';
+import { bigRobot, smallRobot } from './robot-model.mjs';
 
 const require = createRequire(import.meta.url);
 let pw;
@@ -400,7 +400,7 @@ for (const [name, size] of [['phone', phone()], ['desk', desk()]])
     await t.tap('Up');
     await t.tap('Right');
     let at = await t.robot('r.place(x)', K);
-    ok(near(at[1] - home[1], 0.0127, 1e-4) && near(at[0] - home[0], 0.0127, 1e-4), 'the buttons move it half an inch');
+    ok(near(at[1] - home[1], 0.0127, 1e-4) && near(home[0] - at[0], 0.0127, 1e-4), 'the buttons move it half an inch (Right is the robot’s left on the opening view)');
     await t.tap('Undo');
     await sleep(100);
     at = await t.robot('r.place(x)', K);
@@ -624,7 +624,7 @@ scene('7 news phone', phone(), async (t) => {
   await t.tap(p.locator('.rb-tab', { hasText: 'What’s new' }));
   await p.locator('.rb-rows.changes').waitFor();
   const rows = await p.locator('.rb-rows.changes .rb-row').allInnerTexts();
-  ok(rows.length === 2 && /Claw\s+New/.test(rows[0]) && /Intake\s+Moved 2 in up/.test(rows[1]), `in words: ${rows.join(' / ').replace(/\n/g, ' ')}`);
+  ok(rows.length === 2 && /Claw\s+New/.test(rows[0]) && /Intake\s+Moved up 2 in/.test(rows[1]), `in words: ${rows.join(' / ').replace(/\n/g, ' ')}`);
   ok(!(await p.getByRole('radio', { name: 'Side by side' }).count()), 'no side by side on a phone');
   await t.shot('news-phone');
   await t.tap(p.locator('.rb-row', { hasText: 'Claw' }));
@@ -725,6 +725,7 @@ scene('8 empty', phone(), async (t) => {
 } });
 const withFile = (url = 'https://files.example.com/robot.glb', size = 0) => async (t) => {
   await t.open('?demo&open=view:robot', '.rb-dock');
+  await t.p.evaluate(() => localStorage.removeItem('robot-version')); // somebody new to it
   await t.p.locator('.rb-tab', { hasText: 'Suggestions' }).click();
   await t.change('d.robot.versions.push({ id: "web1", name: "From the web", url: a.url, size: a.size, parts: 66, by: "Maya Torres", byUid: "x", at: Date.now() })', { url, size });
 };
@@ -848,6 +849,19 @@ for (const [name, size] of SIZES)
     await look('suggestions');
     await t.tap(p.locator('.rb-sug').first());
     await look('suggestion');
+    // All of the robot, in the room there is.
+    await t.still();
+    const room = await p.evaluate(() => {
+      const r = document.querySelector('.rb-canvas').__robot;
+      const s = document.querySelector('.rb-stage').getBoundingClientRect();
+      const box = (q) => document.querySelector(q)?.getBoundingClientRect();
+      const [c, top] = [box('.rb-panel'), box('.rb-top')];
+      const beside = c.width < s.width * 0.7 && c.left > s.left + 100;
+      const free = { l: 0, r: beside ? c.left - s.left : s.width, t: Math.max(0, top.bottom - s.top), b: beside ? s.height : c.top - s.top };
+      const e = r.extent();
+      return { free, e, out: Math.max(free.l - e.l, e.r - free.r, free.t - e.t, e.b - free.b), fill: Math.max((e.r - e.l) / (free.r - free.l), (e.b - e.t) / (free.b - free.t)) };
+    });
+    ok(room.out < 1 && room.fill > 0.72, `a suggestion shows the whole robot, as big as fits (${JSON.stringify(room)})`);
     await t.tap('Link a task or part').catch(() => t.tap('Change links'));
     await look('suggestion links');
     await t.tap('Close');
@@ -864,7 +878,8 @@ for (const [name, size] of SIZES)
     await look('move');
     await t.tap(p.getByRole('radio', { name: 'Turn' }));
     await look('turn');
-    await t.tap(p.locator('.rb-btn', { hasText: 'Saved ideas' }));
+    ok(await p.evaluate(() => { const c = document.querySelector('.rb-panel.move'); const b = c.getBoundingClientRect(); return [...c.querySelectorAll('button')].every((e) => e.getBoundingClientRect().bottom <= b.bottom + 1); }), 'moving parts: every button shows, none cut through');
+    await t.tap(p.locator('.rb-btn', { hasText: /deas/ }).last());
     await look('ideas');
     await t.tap('Back');
     await t.tap('Done moving parts');
@@ -891,6 +906,593 @@ scene('9 safe areas', phone(), async (t) => {
   const box = await p.locator('.rb-tabs').boundingBox();
   ok(box.x + box.width <= 844 - 59 && (await t.btn('Move parts around').boundingBox()).x < 844 - 59 - 200, 'on its side, clear of the camera');
   await t.shot('safe-areas-landscape');
+});
+
+/* ---------- nothing gets lost, and nothing else breaks ---------- */
+const openVersions = async (t) => {
+  await t.tap(t.p.locator('.rb-tab').first());
+  if (await t.p.getByRole('radio', { name: 'Versions' }).count()) await t.tap(t.p.getByRole('radio', { name: 'Versions' }));
+};
+const addFile = async (t, nodes, first) => {
+  await openVersions(t);
+  await t.tap('Add a version');
+  await t.p.locator('.rb-file input').setInputFiles({ name: 'odd.glb', mimeType: 'model/gltf-binary', buffer: smallRobot(nodes) });
+  await t.p.locator('.rb-file small', { hasText: 'part' }).waitFor();
+  const says = await t.p.locator('.rb-file small').innerText();
+  await t.tap('Add it');
+  await t.p.locator('.rb-upload').waitFor({ state: 'detached' });
+  await t.p.waitForFunction((k) => document.querySelector('.rb-canvas')?.__robot.hasPart(k), first);
+  await t.tap('Close');
+  await t.still();
+  return says;
+};
+const asksToClose = (t) => t.p.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+const fromList = async (t, name) => {
+  await t.tap('Pieces');
+  await t.p.locator('.rb-find input').fill(name);
+  await t.tap(t.p.locator('.rb-row'));
+};
+const write = async (t, words = 'Words that matter', key = 'Drivetrain/Wheel FR') => {
+  await t.tapPiece(key);
+  await t.tap('Suggest a change');
+  await t.p.locator('.rb-say textarea').fill(words);
+};
+const leave = (t) => t.p.locator('.sidebar button', { hasText: 'Today' }).first().click();
+const B = (x = 0, y = 0, z = 0, r = 0.05) => [x - r, y - r, z - r, x + r, y + r, z + r];
+const toast = (t) => t.p.locator('.toast').first().innerText().catch(() => '');
+const twice = async (t, el) => {
+  const b = await el.boundingBox();
+  const at = [b.x + b.width / 2, b.y + b.height / 2];
+  for (let i = 0; i < 2; i++) {
+    await t.touch('touchStart', [at]);
+    await sleep(25);
+    await t.touch('touchEnd', []);
+    await sleep(110);
+  }
+  await sleep(400);
+};
+
+scene('11 half written', desk(), async (t) => {
+  const { p, ok } = t;
+  await write(t);
+  ok(await asksToClose(t), 'closing or reloading the app asks');
+  await leave(t);
+  await p.getByText('Throw this suggestion away?').waitFor();
+  await t.tap('Keep writing');
+  ok((await p.locator('.rb-say textarea').inputValue()) === 'Words that matter', 'another page asks, and staying keeps the words');
+  await p.locator('.rb-say textarea').fill('');
+  await t.tap('Link a task or a part');
+  await p.locator('.rb-links select').first().selectOption({ index: 1 });
+  await leave(t);
+  await t.tap('Keep writing');
+  ok(await p.locator('.rb-form').isVisible(), 'a link alone counts too');
+  await leave(t);
+  await t.tap('Throw it away');
+  await sleep(400);
+  ok(!(await p.locator('.rb').count()) && !(await asksToClose(t)), 'Throw it away leaves, and nothing asks after');
+  // Switching who's signed in.
+  await p.locator('.sidebar button', { hasText: 'Robot' }).first().click();
+  await p.locator('.rb-dock').waitFor();
+  await write(t, 'Still here');
+  await p.evaluate(() => import('/src/leaveGuard.js').then((m) => (window.__held = m.heldBack('', () => (window.__left = true)))));
+  await p.getByText('Throw this suggestion away?').waitFor();
+  ok(await p.evaluate(() => window.__held && !window.__left), 'switching user asks too');
+  await t.tap('Keep writing');
+});
+scene('11 back twice', phone(), async (t) => {
+  const { p, ok } = t;
+  await write(t);
+  await p.waitForFunction(() => Number(history.state?.scout) > 0);
+  await sleep(200);
+  await p.evaluate(() => (history.back(), setTimeout(() => history.back(), 90)));
+  await p.getByText('Throw this suggestion away?').waitFor();
+  await sleep(400);
+  await t.tap('Keep writing');
+  await sleep(500);
+  ok(!(await p.locator('.ask').count()) && (await p.locator('.rb-say textarea').inputValue()) === 'Words that matter', 'Back twice asks once');
+  await t.back();
+  await t.tap('Throw it away');
+  await sleep(600);
+  ok(!(await p.locator('.ask').count()) && !(await p.locator('.rb-form').count()) && (await p.locator('.rb').count()), 'and it’s gone');
+});
+scene('11 one piece', desk(1180, 820), async (t) => {
+  const { p, ok } = t;
+  const says = await addFile(t, [{ name: 'Everything', box: [0, 0, 0, 0.3, 0.1, 0.2] }], 'Everything');
+  ok(/1 part$/.test(says), `a file that is one single part is taken (${says})`);
+  await p.locator('.rb-pull input').fill('100');
+  await t.still();
+  ok(await p.locator('.rb-canvas').count(), 'Pull apart is fine with it');
+  await p.locator('.rb-pull input').fill('0');
+  await t.tapPiece('Everything');
+  ok(await p.locator('.rb-panel h2', { hasText: 'Everything' }).isVisible(), 'it can be tapped');
+  const a = await t.robot("r.place('Everything')");
+  await t.tap('Move it');
+  await t.tap('Up');
+  ok(near((await t.robot("r.place('Everything')"))[1] - a[1], 0.0127, 1e-5), 'and moved');
+  await t.tap('Undo');
+  await t.tap('Done moving parts');
+  await t.tap(p.locator('.rb-tab').first());
+  await t.tap(p.getByRole('radio', { name: 'What’s new' }));
+  await p.locator('.rb-rows.changes').waitFor();
+  ok(/Everything\s+New/.test(await p.locator('.rb-rows.changes').innerText()), 'and compared');
+  await t.tap('Close');
+  await addFile(t, [{ name: 'Painted Plate', boxes: [B(), B(0.1)] }], 'Painted Plate');
+  await t.tapPiece('Painted Plate');
+  ok(await p.locator('.rb-panel h2', { hasText: /^Painted Plate$/ }).isVisible(), 'a part of two colors goes by its own name');
+});
+scene('11 slashes', desk(1180, 820), async (t) => {
+  const { p, ok } = t;
+  await addFile(t, [{ name: 'R', children: [1, 2, 4] }, { name: 'Plate 1/4 in', box: B(0, 0, 0, 0.1) }, { name: 'Plate 1', box: B(), translation: [0.3, 0, 0], children: [3] }, { name: '4 in', box: B(), translation: [0, 0.2, 0] }, { name: 'constructor', box: B(), translation: [-0.3, 0, 0] }], 'Plate 1');
+  await t.tap('Move parts around');
+  for (const k of ['Plate 1/4 in##2', 'Plate 1/4 in', 'constructor']) {
+    await t.tapPiece(k);
+    const a = await t.robot('r.place(x)', k);
+    await t.tap('Up');
+    ok(near((await t.robot('r.place(x)', k))[1] - a[1], 0.0127, 1e-5), `${k} is its own piece`);
+  }
+});
+scene('11 breaks', desk(), async (t) => {
+  const { p, ok } = t;
+  await write(t, 'Written before it broke');
+  const draw = (bad) => p.evaluate((b) => {
+    const g = WebGL2RenderingContext.prototype;
+    g.__d ||= g.drawElements;
+    g.drawElements = b ? () => { throw new Error('made up'); } : g.__d;
+    document.querySelector('.rb-canvas')?.__robot.turn(0.1, 0);
+  }, bad);
+  await draw(true);
+  await p.getByText('This file couldn’t be opened').waitFor();
+  t.errors.length = 0;
+  ok(await p.locator('.sidebar button', { hasText: 'Today' }).first().isVisible(), 'the page says so, and the app goes on');
+  ok(await p.getByText('kept under Suggestions').isVisible(), 'and what you were writing is kept');
+  await p.screenshot(shots ? { path: `${shots}/broke-desk.png` } : {});
+  await draw(false).catch(() => {});
+  await t.tap('Pick another version');
+  await t.tap(p.locator('.rb-ver', { hasText: 'v1' }));
+  await p.locator('.rb-dock').waitFor();
+  await t.still();
+  ok((await t.robot("r.hasPart('Claw')")) === false, 'another version really opens');
+  await t.tap(p.locator('.rb-tab', { hasText: 'Suggestions' }));
+  await t.tap(p.locator('.rb-sug', { hasText: 'Written before it broke' }));
+  ok((await p.locator('.rb-say textarea').inputValue()) === 'Written before it broke', 'and the suggestion, as it was');
+});
+for (const which of ['suggestions', 'ideas', 'writing'])
+  scene(`11 last version gone, ${which}`, phone(), async (t) => {
+    const { p, ok } = t;
+    if (which === 'suggestions') await t.tap(p.locator('.rb-tab', { hasText: 'Suggestions' }));
+    else if (which === 'ideas') {
+      await t.tap('Move parts around');
+      await t.tap(p.locator('.rb-btn', { hasText: 'Saved ideas' }));
+    } else await write(t);
+    await t.stub("(async () => { for (const id of ['sample-1', 'sample-2']) await s.deleteRobotVersion({ id }); await s.putBackRobotPin({ id: 'left', versionId: 'sample-1', key: 'A', text: 'left over', by: 'Maya Torres', at: 1 }); })()");
+    await sleep(700);
+    if (which !== 'suggestions') await t.tap('OK');
+    if (which === 'writing') ok((await p.locator('.rb-say textarea').inputValue()) === 'Words that matter' && (await t.btn('Send it').isDisabled()), 'the words stay, to copy');
+    else ok(await p.getByText('No robot yet').isVisible(), 'the page is still there');
+  });
+scene('11 ways', desk(), async (t) => {
+  const { p, ok } = t;
+  const K = 'Electronics/Battery';
+  await t.tap('Move parts around');
+  await t.tap('Pick from a list');
+  await p.locator('.rb-find input').fill('battery');
+  await t.tap(p.locator('.rb-row'));
+  const at = async () => [...(await t.spot(K)), await t.robot('r.place(x)', K)];
+  for (const [view, spin] of [['Reset', 0], ['Front', 0], ['Side', 0], ['Top', 0], ['Reset', Math.PI], ['Reset', 1.9]]) {
+    await t.tap(view);
+    if (spin) await t.robot('r.turn(x, 0)', spin);
+    await t.still();
+    const name = `${view}${spin ? ` turned ${spin.toFixed(1)}` : ''}`;
+    const went = {};
+    for (const w of ['Left', 'Right', 'Up', 'Down', 'Forward', 'Back']) {
+      const a = await at();
+      await t.tap(w);
+      await sleep(60);
+      const b = await at();
+      went[w] = [b[0] - a[0], b[1] - a[1], b[3].map((v, i) => v - a[3][i])];
+      await t.tap('Undo');
+      await sleep(40);
+    }
+    ok(went.Left[0] < -0.5 && went.Right[0] > 0.5, `${name}: Left goes left and Right goes right (${went.Left[0].toFixed(1)}, ${went.Right[0].toFixed(1)})`);
+    if (view === 'Top') ok(went.Forward[1] < -0.5 && went.Back[1] > 0.5, `${name}: Forward goes up the screen`);
+    else ok(went.Up[1] < -0.5 && went.Down[1] > 0.5, `${name}: Up goes up`);
+    ok(Object.values(went).every(([, , m]) => m.filter((v) => Math.abs(v) > 1e-6).length === 1 && near(Math.hypot(...m), 0.0127, 1e-6)), `${name}: half an inch, one way`);
+  }
+  await t.tap('Reset');
+  await t.tap(p.getByRole('radio', { name: 'Turn' }));
+  await t.tap('Turn left');
+  ok(await t.btn('Undo').isEnabled(), 'turning works too');
+});
+scene('11 finger taken away', phone(), async (t) => {
+  const { p, ok } = t;
+  const K = 'Electronics/Battery';
+  await t.tap('Move parts around');
+  await t.tapPiece(K);
+  await t.still();
+  const home = await t.robot('r.place(x)', K);
+  const box = await p.locator('.rb-canvas').boundingBox();
+  const h = await t.robot('r.handleAt()');
+  const grab = async (dx = 0) => {
+    const from = [box.x + h.x + dx, box.y + h.y];
+    await t.touch('touchStart', [from]);
+    for (let i = 1; i <= 6; i++) {
+      await t.touch('touchMove', [[from[0], from[1] - i * 8]]);
+      await sleep(20);
+    }
+  };
+  await grab();
+  await t.touch('touchCancel', []);
+  await t.still();
+  const at = await t.robot('r.place(x)', K);
+  ok(at[1] - home[1] > 0.01 && (await t.btn('Undo').isEnabled()) && (await t.btn('Save this idea').isEnabled()), 'it stays where it got to, with Undo and Save');
+  await t.drag([[60, box.y + 60]], [[150, box.y + 60]]);
+  await t.still();
+  ok((await t.robot('r.place(x)', K)).every((v, i) => near(v, at[i], 1e-6)), 'the next touch turns the robot, and nothing jumps');
+  await t.tap('Done moving parts');
+  await t.tap('Don’t save');
+  await t.still();
+  ok((await t.robot('r.place(x)', K)).every((v, i) => near(v, home[i], 1e-5)), 'and the page shows it where it belongs');
+});
+for (const [name, size] of [['390', phone()], ['320', phone(320, 568)], ['desk', desk()]])
+  scene(`11 handles ${name}`, size, async (t) => {
+    const { p, ok } = t;
+    const K = 'Electronics/Battery';
+    await t.tap('Move parts around');
+    await t.tapPiece(K);
+    await t.tap('Put it back').catch(() => {});
+    await t.still();
+    const box = await p.locator('.rb-canvas').boundingBox();
+    for (const dx of [-21, 21]) {
+      const a = await t.robot('r.place(x)', K);
+      const h = await t.robot('r.handleAt()');
+      const from = [box.x + h.x + dx, box.y + h.y];
+      if (size.hasTouch) await t.drag([from], [[from[0], from[1] - 30]], 8, 20);
+      else {
+        await p.mouse.move(...from);
+        await p.mouse.down();
+        await p.mouse.move(from[0], from[1] - 30, { steps: 8 });
+        await p.mouse.up();
+      }
+      await t.still();
+      const b = await t.robot('r.place(x)', K);
+      ok(b[1] - a[1] > 0.005 && near(a[0], b[0], 1e-5), `${dx} px to the side still gets hold of the arrow`);
+      await t.tap('Undo');
+    }
+  }, { wait: '.rb-dock' });
+scene('11 memory', desk(1180, 820), async (t) => {
+  const { p, ok } = t;
+  const body = bigRobot({ parts: 1200, triangles: 60000 });
+  await p.route('https://files.example.com/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'content-type': 'model/gltf-binary' }, body }));
+  await t.change('d.robot.versions = [{ id: "web2", name: "Web", url: "https://files.example.com/robot.glb", parts: 1200, by: "Maya Torres", at: Date.now() }]');
+  await t.open();
+  const mem = async () => {
+    for (let i = 0; i < 3; i++) (await t.cdp.send('HeapProfiler.collectGarbage'), await sleep(120));
+    const u = await t.cdp.send('Runtime.getHeapUsage');
+    return (u.usedSize + (u.backingStorageSize || 0)) / 1e6;
+  };
+  const trip = async () => {
+    await leave(t);
+    await sleep(250);
+    await p.locator('.sidebar button', { hasText: 'Robot' }).first().click();
+    await p.locator('.rb-dock').waitFor();
+    await t.still();
+  };
+  const held = await p.evaluateHandle(() => ({ canvas: document.querySelector('.rb-canvas') }));
+  for (let i = 0; i < 3; i++) await trip();
+  ok(await held.evaluate((h) => !h.canvas.__robot), 'the old picture holds on to nothing');
+  await held.dispose();
+  await leave(t);
+  const a = await mem();
+  await p.locator('.sidebar button', { hasText: 'Robot' }).first().click();
+  for (let i = 0; i < 9; i++) await trip();
+  await leave(t);
+  await sleep(300);
+  const b = await mem();
+  ok(b - a < 8, `ten more visits, and it levels off (${a.toFixed(1)} to ${b.toFixed(1)} MB)`);
+});
+for (const [name, size] of [['844', phone(844, 390)], ['667', phone(667, 375)], ['932', phone(932, 430)]])
+  scene(`11 on its side ${name}`, size, async (t) => {
+    const { p, ok } = t;
+    await fromList(t, 'wheel fr');
+    await t.tap('Suggest a change');
+    const [ink, box, foot] = await Promise.all(['.rb-ink', '.rb-say textarea', '.sq-foot .rb-btn'].map((s) => p.locator(s).boundingBox()));
+    ok(box.y >= 0 && box.y + 60 <= foot.y && box.x >= ink.x + ink.width, `the words are right there, beside the picture (${JSON.stringify(box)})`);
+    ok(ink.y + ink.height <= foot.y + 2, 'and all of the picture shows');
+    await t.shot(`suggest-side-${name}`);
+  });
+for (const [name, size] of [['390', phone()], ['ipad', pad()], ['side', phone(844, 390)]])
+  scene(`11 show all ${name}`, size, async (t) => {
+    const { p, ok } = t;
+    await t.tapPiece('Intake/Intake Roller');
+    await t.tap('Hide it');
+    const free = async (what) => {
+      await sleep(250);
+      for (const f of await t.fits(what)) ok(false, f);
+      const on = await p.evaluate(() => { const b = document.querySelector('.rb-showall').getBoundingClientRect(); return [0.1, 0.5, 0.9].every((x) => document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2)?.closest('.rb-showall')); });
+      ok(on, `${what}: nothing covers Show all pieces`);
+    };
+    await free('home');
+    await t.tap('Move parts around');
+    await free('moving');
+    await t.tapPiece('Electronics/Battery');
+    await free('moving a part');
+    await t.shot(`show-all-${name}`);
+  });
+for (const [name, size] of [['390', phone()], ['320', phone(320, 568)], ['ipad', pad()], ['side', phone(844, 390)]])
+  scene(`11 bigger text ${name}`, size, async (t) => {
+    const { p, ok } = t;
+    await p.evaluate(() => { for (const e of document.querySelectorAll('.rb-tab')) for (const x of [e, ...e.querySelectorAll('small, i')]) x.style.fontSize = `${parseFloat(getComputedStyle(x).fontSize) * 1.4}px`; });
+    await sleep(300);
+    const out = await p.evaluate(() => [...document.querySelectorAll('.rb-tab')].filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || e.scrollWidth > e.clientWidth + 1; }).map((e) => e.textContent));
+    ok(!out.length, `with much bigger text every button is on the screen (${out})`);
+    await t.shot(`bigger-text-${name}`);
+  });
+scene('11 turned down', phone(), async (t) => {
+  const { p, ok } = t;
+  const no = "throw Object.assign(new Error('no'), { code: 'permission-denied' })";
+  // A version that can't be deleted keeps its drawings.
+  await t.change("Object.assign(d.robot.pins[0], { versionId: 'sample-2', photo: { path: 'scout/x', url: 'data:,', thumbUrl: 'data:,' } })");
+  await t.open();
+  await t.stub(`for (const k of ['deleteRobotVersion', 'createRobotPin', 'saveRobotLayout']) { s['_' + k] = s[k]; s[k] = async () => { ${no} }; }`);
+  await openVersions(t);
+  await t.tap(p.locator('[aria-label^="Delete v2"]'));
+  await t.tap('Delete');
+  await sleep(400);
+  ok(!(await p.evaluate(() => (globalThis.__scoutPhotosDeleted || []).length)) && (await t.db()).robot.versions.length === 2, 'a version that couldn’t be deleted keeps its drawings');
+  await t.tap('Close');
+  // A suggestion.
+  await write(t, 'Please keep me');
+  await t.tap('Send it');
+  await sleep(300);
+  ok(/didn’t send/.test(await toast(t)), 'a suggestion that’s turned down says so');
+  ok(await p.locator('.rb-sug', { hasText: 'Please keep me' }).getByText('Not sent').isVisible(), 'and waits in the list');
+  ok(await asksToClose(t), 'closing the app asks while it waits');
+  await t.shot('not-sent');
+  await t.tap(p.locator('.rb-sug', { hasText: 'Please keep me' }));
+  ok((await p.locator('.rb-say textarea').inputValue()) === 'Please keep me', 'with its words');
+  await t.stub('s.createRobotPin = s._createRobotPin');
+  await t.tap('Send it');
+  await sleep(300);
+  ok((await pinsOf(t)).filter((x) => x.text === 'Please keep me').length === 1 && !(await p.getByText('Not sent').count()) && !(await asksToClose(t)), 'the second time it goes');
+  await t.tap('Close');
+  // An idea, while you're still at it.
+  await t.tap('Move parts around');
+  await t.tapPiece('Electronics/Battery');
+  await t.tap('Up');
+  const at = await t.robot("r.place('Electronics/Battery')");
+  await t.tap('Save this idea');
+  await p.locator('.ask input').fill('Higher');
+  await t.tap('Save');
+  await sleep(400);
+  ok(/didn’t save/.test(await toast(t)) && (await t.btn('Save this idea').isEnabled()) && !(await p.getByText('Idea: Higher').count()), 'an idea that’s turned down isn’t called saved');
+  ok((await t.robot("r.place('Electronics/Battery')")).every((v, i) => near(v, at[i], 1e-9)), 'and what you moved is still moved');
+  // And on the way out.
+  await t.tap('Done moving parts');
+  await t.tap('Save it');
+  ok((await p.locator('.ask input').inputValue()) === 'Higher', 'the name is still there');
+  await t.tap('Save');
+  await sleep(400);
+  await t.stub('s.saveRobotLayout = s._saveRobotLayout');
+  await p.locator('.toast').waitFor({ state: 'detached', timeout: 20000 });
+  await t.tap('Move parts around');
+  await t.tap(p.locator('.rb-btn', { hasText: 'Saved ideas' }));
+  await t.tap(p.locator('.rb-ver', { hasText: 'Higher' }));
+  await t.still();
+  ok(near((await t.robot("r.place('Electronics/Battery')"))[1], at[1], 1e-6) && (await t.btn('Save this idea').isEnabled()), 'left, and it waits in Saved ideas');
+  await t.tap('Save this idea');
+  await t.tap('Save');
+  await sleep(300);
+  ok((await t.db()).robot.layouts.some((l) => l.name === 'Higher'), 'and saves');
+});
+scene('11 hidden on the way out', desk(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await t.tapPiece('Electronics/Battery');
+  await t.tap('Up');
+  await t.tap(p.locator('.rb-part'));
+  await p.locator('.rb-find input').fill('claw base');
+  await t.tap('Hide Claw Base');
+  await t.tap('Close');
+  await leave(t);
+  await t.tap('Save it');
+  await p.locator('.ask input').fill('No claw');
+  await t.tap('Save');
+  await sleep(400);
+  ok((await t.db()).robot.layouts.at(-1).hidden.join() === 'Claw/Claw Base' && !(await p.locator('.rb').count()), 'saving on the way out saves what’s hidden now');
+});
+scene('11 double taps', phone(), async (t) => {
+  const { p, ok } = t;
+  await write(t);
+  const n = (await pinsOf(t)).length;
+  await twice(t, t.btn('Send it'));
+  ok((await pinsOf(t)).length === n + 1 && (await p.locator('.rb-panel h2', { hasText: 'Suggestions' }).isVisible()), 'Send it twice sends once, and stays on the page');
+  await t.tap(p.locator('.rb-sug', { hasText: 'Words that matter' }));
+  await twice(t, t.btn('Delete'));
+  ok((await pinsOf(t)).length === n && (await p.locator('.rb').count()), 'Delete twice deletes one');
+  await t.tap('Close');
+  await t.tap('Move parts around');
+  await t.tapPiece('Electronics/Battery');
+  await t.tap('Up');
+  await twice(t, t.btn('Save this idea'));
+  ok(await p.locator('.ask input').isVisible(), 'Save this idea twice asks for the name');
+  await p.locator('.ask input').fill('Twice');
+  await twice(t, t.btn('Save'));
+  ok((await t.db()).robot.layouts.filter((l) => l.name === 'Twice').length === 1 && (await p.locator('.rb-panel.move').isVisible()), 'Save twice saves once, and stays');
+  await t.tap('Done moving parts');
+  await openVersions(t);
+  await t.tap('Add a version');
+  await p.locator('.rb-file input').setInputFiles(file({}));
+  await p.locator('.rb-file small', { hasText: 'part' }).waitFor();
+  await twice(t, t.btn('Add it'));
+  await p.locator('.rb-upload').waitFor({ state: 'detached' });
+  ok((await t.db()).robot.versions.length === 3 && (await p.locator('.rb').count()), 'Add it twice adds one, and stays');
+  await twice(t, p.locator('[aria-label^="Delete made-up"]'));
+  ok(await p.locator('.ask').isVisible(), 'the bin twice asks');
+  await twice(t, t.btn('Delete'));
+  await sleep(300);
+  ok((await t.db()).robot.versions.length === 2 && !(await p.locator('.ask').count()) && (await p.locator('.rb').count()), 'Delete twice deletes one version');
+});
+scene('11 deleted while its drawing goes up', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.stub('const u = s.uploadScoutPhoto.bind(s); s.uploadScoutPhoto = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return u(...a); }');
+  const gone = () => p.evaluate(() => (globalThis.__scoutPhotosDeleted || []).length);
+  const one = async () => {
+    await fromList(t, 'wheel fr');
+    await t.tap('Suggest a change');
+    const b = await p.locator('.rb-ink').boundingBox();
+    await t.drag([[b.x + 40, b.y + 60]], [[b.x + 200, b.y + 150]]);
+    await t.tap('Send it');
+    await t.tap(p.locator('.rb-sug', { hasText: 'See the drawing' }).first());
+  };
+  await one();
+  ok((await pinsOf(t)).at(-1).text === 'See the drawing', 'a drawing with no words has some for the old page');
+  await t.tap('Delete');
+  await sleep(2500);
+  ok(/Suggestion deleted/.test(await toast(t)), 'Undo is still there when the drawing is up');
+  await t.tap(p.locator('.toast button', { hasText: 'Undo' }));
+  await sleep(300);
+  ok((await pinsOf(t)).some((x) => x.text === 'See the drawing' && x.photo) && !(await gone()), 'and brings it back, drawing and all');
+  await t.tap(p.locator('.rb-sug', { hasText: 'See the drawing' }).first());
+  await t.tap('Delete');
+  await p.locator('.toast').waitFor({ state: 'detached', timeout: 15000 });
+  await sleep(200);
+  ok((await gone()) === 1, 'not undone, its file goes too');
+  await t.tap('Close');
+  await one();
+  await t.tap('Delete');
+  await sleep(600);
+  await t.tap(p.locator('.toast button', { hasText: 'Undo' }));
+  await sleep(2600);
+  ok((await pinsOf(t)).some((x) => x.text === 'See the drawing' && x.photo) && (await gone()) === 1, 'undone before the drawing was up, it still gets it');
+  // Somebody else deletes it.
+  await t.tap('Close');
+  const before = await gone();
+  await one();
+  const id = (await pinsOf(t)).at(-1).id;
+  await t.stub(`s.deleteRobotPin(${JSON.stringify(id)})`);
+  await sleep(2600);
+  ok((await gone()) === before + 1 && !/didn’t send/.test(await toast(t)), 'somebody else deleted it: no file left, and nothing to try again');
+});
+scene('11 a piece that isn’t there', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.change("d.robot.pins.push({ id: 'noPiece', versionId: 'sample-2', key: 'Arm/Old Hook <1>', point: [0, 0, 0], text: 'Bend this hook', resolved: false, taskId: '', partId: '', by: 'Maya Torres', byUid: 'x', at: Date.now() })");
+  await t.open();
+  await t.tap(p.locator('.rb-tab', { hasText: 'Suggestions' }));
+  await t.tap(p.locator('.rb-sug', { hasText: 'Bend this hook' }));
+  ok(await p.getByText('This piece isn’t in this version.').isVisible(), 'it says so');
+  ok(!/, on\s*$/.test(await p.locator('.rb-by').innerText()), 'and nothing is left hanging');
+});
+scene('11 version deleted by somebody', desk(), async (t) => {
+  const { p, ok } = t;
+  await t.still();
+  const home = await t.robot("r.place('Electronics/Battery')");
+  await t.tap('Move parts around');
+  await t.tapPiece('Electronics/Battery');
+  for (let i = 0; i < 4; i++) await t.tap('Up');
+  await t.stub("s.deleteRobotVersion({ id: 'sample-2' })");
+  await p.getByText('was deleted', { exact: false }).waitFor();
+  ok(/what you moved is gone too/.test(await p.locator('.ask').innerText()), 'it says what happened');
+  await t.shot('version-gone');
+  await t.tap('OK');
+  await t.still();
+  ok(!(await p.locator('.rb-panel').count()) && near((await t.robot("r.place('Electronics/Battery')"))[1], home[1], 0.05) && near((await t.robot("r.place('Electronics/Battery')"))[1], 0.09652, 0.02), 'and the other version is as it was');
+  await write(t, 'For the next one', 'Drivetrain/Wheel FR');
+  await t.stub("s.putBackRobotPin({ id: 'z', versionId: 'sample-1', key: 'A', text: 'z', at: 1 })");
+  ok((await p.locator('.rb-say textarea').inputValue()) === 'For the next one', 'writing goes on while others change things');
+});
+scene('11 mirrored', desk(1180, 820), async (t) => {
+  const { ok } = t;
+  const L = [0, 0, 0, 0.2, 0.06, 0.1];
+  const nodes = ['x', 'y', 'z'].map((a, i) => ({ name: `Mirror ${a}`, box: L, translation: [0, i * 0.3, 0], scale: [0, 1, 2].map((k) => (k === i ? -1 : 1)) }));
+  await addFile(t, [{ name: 'R', children: [1, 2, 3] }, ...nodes], 'Mirror x');
+  await t.tap('Move parts around');
+  for (const a of 'xyz') {
+    await t.tapPiece(`Mirror ${a}`);
+    const from = await t.robot('r.boxOf(x)', `Mirror ${a}`);
+    await t.tap('Up');
+    const to = await t.robot('r.boxOf(x)', `Mirror ${a}`);
+    ok(to.every((v, i) => near(v - from[i], i % 3 === 1 ? 0.0127 : 0, 1e-5)), `a part mirrored in ${a} moves, and isn’t flipped (${to.map((v, i) => (v - from[i]).toFixed(3))})`);
+  }
+});
+scene('11 stop an upload', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.stub('s.uploadRobotVersion = (f, m, a, on, signal) => new Promise(() => (window.__signal = signal))');
+  await openVersions(t);
+  await t.tap('Add a version');
+  await p.locator('.rb-file input').setInputFiles(file({}));
+  await p.locator('.rb-file small', { hasText: 'part' }).waitFor();
+  await t.tap('Add it');
+  const x = p.locator('.sheet button[aria-label=Close], .rb-upload [aria-label=Close]').first();
+  await t.tap(x);
+  await p.getByText('Stop uploading?').waitFor();
+  await t.shot('stop-upload');
+  await t.tap('Keep going');
+  ok(await p.locator('.rb-upload').count(), 'Keep going keeps going');
+  await sleep(500);
+  await t.tap(x);
+  await t.tap('Stop it');
+  await sleep(300);
+  ok(!(await p.locator('.rb-upload').count()) && (await p.evaluate(() => window.__signal.aborted)) && !(await p.locator('.toast').count()), 'Stop it stops it, and the page is free');
+});
+scene('11 undo by keyboard', desk(), async (t) => {
+  const { p, ok } = t;
+  await t.tapPiece('Electronics/Battery');
+  await t.tap('Move it');
+  await t.tap('Up');
+  await t.tap('Up');
+  await t.btn('Undo').focus();
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Enter');
+  await sleep(200);
+  const on = () => p.evaluate(() => document.activeElement?.textContent?.trim().slice(0, 30) || document.activeElement?.tagName);
+  ok((await t.btn('Undo').isDisabled()) && (await on()) === 'Undo', `Undo until it turns off, and the keyboard is still there (${await on()})`);
+  await t.tap('Done moving parts');
+  await t.tapPiece('Intake/Intake Roller');
+  await t.tap('Hide it');
+  await t.btn('Show all pieces').focus();
+  await p.keyboard.press('Enter');
+  await sleep(250);
+  ok(await p.evaluate(() => !!document.activeElement.closest('.rb')), 'a button that goes away hands it on');
+});
+scene('11 help', desk(), async (t) => {
+  const { p, ok } = t;
+  await p.locator('.me-chip').first().click();
+  await p.locator('.me-list button', { hasText: /^Help$/ }).first().click();
+  await p.locator('.help4').waitFor();
+  await p.locator('.help4 input').first().fill('robot');
+  await sleep(300);
+  const all = await p.evaluate(() => document.querySelector('.help4').textContent);
+  ok(/Move parts around/.test(all), 'Help has this page');
+  ok(!/Pins: tap the robot|Sandbox: move or rotate|Compare: two versions/.test(all), 'with 4.0, Help has none of the old page’s lines');
+});
+scene('11 signing out', phone(), async (t) => {
+  const { p, ok } = t;
+  await p.evaluate(async () => (await caches.open('robot-files')).put('https://robot.invalid/x', new Response('a robot')));
+  ok(await p.evaluate(() => caches.has('robot-files')), 'a robot is kept on this device');
+  await p.evaluate(() => import('/src/data/demoStore.js').then((m) => void m.demoStore.leave()));
+  await sleep(1500);
+  ok(!(await p.evaluate(() => caches.has('robot-files'))), 'signing out clears it');
+});
+scene('11 remembers the version', phone(), async (t) => {
+  const { p, ok } = t;
+  await openVersions(t);
+  await t.tap(p.locator('.rb-ver', { hasText: 'v1' }));
+  await p.getByText('Older version').waitFor();
+  await p.waitForFunction(() => localStorage.getItem('robot-version') === 'sample-1');
+  await t.open();
+  ok(await p.getByText('Older version').isVisible(), 'the version you had open opens again');
+  await addFile(t, [{ name: 'Brand new', box: B() }], 'Brand new');
+  ok(await p.evaluate(() => localStorage.getItem('robot-version') !== 'sample-1'), 'adding one goes to it');
+});
+scene('11 save question', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await t.tapPiece('Electronics/Battery');
+  await t.tap('Up');
+  await t.tap('Done moving parts');
+  const b = await p.locator('.ask-actions .btn').evaluateAll((l) => l.map((e) => [e.textContent, e.getBoundingClientRect().top, e.className]).sort((x, y) => x[1] - y[1]));
+  ok(b.map((x) => x[0]).join() === 'Save it,Keep moving,Don’t save' && /primary/.test(b[0][2]) && !/danger/.test(b[2][2]), `Save it first, Don’t save last and quiet (${b.map((x) => x[0])})`);
+  await t.shot('save-question');
 });
 
 /* ---------- a big one ---------- */
