@@ -187,10 +187,10 @@ export function News({ tab, setTab, versions, version, other, onVersion, onOther
 
 /* ---------- suggestions ---------- */
 export const wordsOf = (p) => p.text || DRAWN;
-export function PinRow({ pin, name, rename, pic, onOpen }) {
+export function PinRow({ pin, name, rename, pic, onResend, onOpen }) {
   const s = stateOf(pin);
-  const src = pin.photo?.thumbUrl || pin.photo?.url || pic;
-  return (
+  const src = pin.photo?.thumbUrl || pin.photo?.url || pic?.url;
+  const row = (
     <button type="button" className="rb-sug" onClick={() => onOpen(pin.id)}>
       {src && <img src={src} alt="" loading="lazy" />}
       <span>
@@ -202,14 +202,29 @@ export function PinRow({ pin, name, rename, pic, onOpen }) {
       <em className={`rb-state ${s}`}>{stateLabel(s)}</em>
     </button>
   );
+  if (pic?.state !== 'failed' || pin.photo) return row;
+  return (
+    <div className="rb-unsent">
+      {row}
+      <NotSent onResend={() => onResend(pin.id)} />
+    </div>
+  );
 }
-export function Suggestions({ unsent, onUnsent, pins, version, versions, nameOf, rename, pics, onOpen, onPieces, ...panel }) {
+const NotSent = ({ onResend }) => (
+  <p className="rb-note" role="alert">
+    Drawing not sent.{' '}
+    <button type="button" className="rb-inline" onClick={onResend}>
+      Try again
+    </button>
+  </p>
+);
+export function Suggestions({ unsent, onUnsent, pins, version, versions, nameOf, rename, pics, onResend, onOpen, onPieces, ...panel }) {
   const mine = sortPins(pins.filter((p) => p.versionId === version.id));
   const open = mine.filter(isOpen);
   const done = mine.filter((p) => !isOpen(p));
   const older = sortPins(pins.filter((p) => p.versionId !== version.id && isOpen(p) && versions.some((v) => v.id === p.versionId)));
   const [show, setShow] = useState({});
-  const list = (pp) => pp.map((p) => <PinRow key={p.id} pin={p} name={nameOf(p)} rename={rename} pic={pics[p.id]?.url} onOpen={onOpen} />);
+  const list = (pp) => pp.map((p) => <PinRow key={p.id} pin={p} name={nameOf(p)} rename={rename} pic={pics[p.id]} onResend={onResend} onOpen={onOpen} />);
   const fold = (id, label, pp) =>
     pp.length > 0 && (
       <>
@@ -264,14 +279,7 @@ export function OneSuggestion({ pin, name, here, missing, versionName, onVersion
         </button>
       )}
       {pic?.state === 'up' && !pin.photo && <p className="rb-note">Sending the drawing…</p>}
-      {pic?.state === 'failed' && !pin.photo && (
-        <p className="rb-note" role="alert">
-          The drawing didn’t send.{' '}
-          <button type="button" className="rb-inline" onClick={onResend}>
-            Try again
-          </button>
-        </p>
-      )}
+      {pic?.state === 'failed' && !pin.photo && <NotSent onResend={onResend} />}
       <Pick label="How it’s going" className="states" value={s} onChange={onState} options={STATES} />
       {(task || part) && (
         <div className="rb-chips">
@@ -374,8 +382,10 @@ function Btn({ off, onClick, main, children }) {
 }
 export function MoveParts({ name, moved, small, mini, M, how, setHow, onNudge, onBackOne, onUndo, onAllBack, onSave, onIdeas, ideas, onList, idea, ...panel }) {
   const n = movedCount(M);
+  // A word in its name is never cut in two, unless it's a very long one.
+  const word = Math.max(...name.split(/\s+/).map((w) => w.length));
   const which = (
-    <button type="button" className="rb-part" onClick={onList} aria-label={`${name}. Pick another part`}>
+    <button type="button" className={`rb-part${word > 12 ? ' cut' : word > 8 ? ' mid' : ''}`} onClick={onList} aria-label={`${name}. Pick another part`}>
       <b>{name}</b>
       <Icon name="chevronDown" size={18} />
     </button>

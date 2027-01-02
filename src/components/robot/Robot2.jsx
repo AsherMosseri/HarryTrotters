@@ -3,13 +3,13 @@
 // for people without 4.0, and both use the same robotVersions, robotPins and
 // robotLayouts. The 3D part (robot/viewer.js) loads when there's a robot to show.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Icon } from '../shell/icons.jsx';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
 import PhotoViewer from '../PhotoViewer.jsx';
 import { alertDialog, confirmDialog, promptDialog } from '../Dialogs.jsx';
 import { reducedMotion, useEscape } from '../../util.js';
 import { useSure } from '../../data/heard.js';
-import { isOnline } from '../../connection.js';
 import { guardPage, holdReload } from '../../leaveGuard.js';
 import { undoable } from '../../undo.js';
 import { useBack } from '../scout/backSteps.js';
@@ -22,6 +22,7 @@ import { SuggestForm, begun, emptySuggestion, photoOf, started } from './Suggest
 import { Upload } from './Upload.jsx';
 import { loadViewer, useEngine, useRobotFile } from './load.js';
 import { Safe } from './Safe.jsx';
+import { checkDrawings, letDrawingGo, pauseDrawing, resumeDrawing, sendDrawing } from './drawings.js';
 import { dropUnsent, keepUnsent, useUnsent } from './unsent.js';
 import './robot4.css';
 
@@ -106,9 +107,10 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   const [picked, setPicked] = useState(null); // a line in What's new
   const [adding, setAdding] = useState(false);
   const [photo, setPhoto] = useState(null);
-  const [pics, setPics] = useState({}); // drawings on their way up: { url, state, blob }
 
   const unsent = useUnsent(actor.uid);
+  const pics = {}; // drawings that aren't on their suggestion yet: { url, state, blob }
+  for (const x of unsent) if (x.kind === 'drawing') pics[x.pin] = x;
   const [broke, setBroke] = useState(null);
 
   /* ---------- the 3D part ---------- */
@@ -381,6 +383,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   };
   const askMoves = async () => {
     if (!unsaved(now.current.M)) return true;
+    if (asking.current.name) return false; // (being named right now: that's the answer)
     const mine = session.current;
     const a = await once('moves', () => confirmDialog({ title: 'Save what you moved?', body: 'You can save it as an idea. The real robot never changes.', okLabel: 'Save it', altLabel: 'Don’t save', altLast: true, cancelLabel: 'Keep moving' }));
     if (a === 'alt' || session.current !== mine) return true;
@@ -389,6 +392,8 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   const askWords = async () => !begun(now.current.form) || once('words', () => confirmDialog({ title: 'Throw this suggestion away?', okLabel: 'Throw it away', cancelLabel: 'Keep writing', danger: true }));
   // Every way from one card to another comes through here.
   const to = async (next) => {
+    // A part in somebody's hand is put down first, so it counts.
+    if (viewer.current?.holding()) flushSync(() => viewer.current.letGo());
     const s = now.current;
     const inMove = (x) => x.some((c) => c.mode === 'move');
     if (s.stack.some((c) => c.mode === 'suggest') && !next.some((c) => c.mode === 'suggest') && !(await askWords())) return false;
@@ -585,38 +590,10 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
     setForm(emptySuggestion());
     go({ mode: 'suggest', key: top.key, spot: top.spot, view: viewer.current?.angle() }, true);
   };
-  // Drawings that are up, and the suggestions that went away before theirs
-  // was: 'undo' (Undo can still bring it back) or 'gone'. No file is left that
-  // nothing points to.
-  const sent = useRef(new Map());
-  const left = useRef(new Map());
-  const sendDrawing = async (id, blob, url) => {
-    setPics((p) => ({ ...p, [id]: { url, blob, state: 'up' } }));
-    const put = (state) => setPics((p) => ({ ...p, [id]: { url, blob, state } }));
-    const without = () => {
-      const a = left.current.get(id);
-      if (a === 'gone' && sent.current.has(id)) {
-        api.deleteScoutPhoto(sent.current.get(id));
-        sent.current.delete(id);
-      }
-      return !!a;
-    };
-    try {
-      if (!isOnline()) throw new Error('offline');
-      if (!sent.current.has(id)) sent.current.set(id, await api.uploadRobotDrawing(blob));
-      if (without()) return;
-      await api.putRobotDrawing(id, sent.current.get(id));
-      sent.current.delete(id);
-      put('sent');
-    } catch (e) {
-      // Somebody else deleted it meanwhile.
-      if (e?.code === 'not-found' && !left.current.has(id)) left.current.set(id, 'gone');
-      if (without()) return;
-      console.warn('drawing', e);
-      put('failed');
-      undoable({ text: 'The drawing didn’t send. Your words did.', label: 'Try again', undo: () => sendDrawing(id, blob, url) });
-    }
-  };
+  const resend = (id) => sendDrawing(api, actor.uid, id, pics[id].blob);
+  useEffect(() => {
+    if (sure) checkDrawings(api, Object.values(pics), data.pins);
+  }, [sure, data.pins, unsent.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = () => {
     const f = form;
     if (!started(f) || !version) return;
@@ -633,11 +610,10 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   const sendWords = async (it) => {
     const { id, form: f, card, versionId: vid, point, view } = it;
     dropUnsent(id);
-    left.current.delete(id);
     // (Offline it waits on this device and sends later, so this isn't waited for.)
     api.createRobotPin({ versionId: vid, key: card.key, point, text: f.text.trim() || DRAWN, taskId: f.taskId, partId: f.partId, ...(view ? { view } : {}), ...statePatch('todo') }, id).then((ok) => {
       if (ok !== false) return;
-      left.current.set(id, 'gone');
+      letDrawingGo(api, id);
       keepUnsent(it);
       const here = !!stage.current;
       undoable({
@@ -648,7 +624,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
     });
     if (f.lines.length && it.shot) {
       const blob = await photoOf(it.shot, f.lines);
-      if (blob && left.current.get(id) !== 'gone') sendDrawing(id, blob, URL.createObjectURL(blob));
+      if (blob) sendDrawing(api, actor.uid, id, blob);
     }
   };
   // One that didn't send, as it was.
@@ -658,27 +634,22 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
     setShot(it.shot);
     setForm(it.form);
   };
-  const urls = useRef(pics);
-  urls.current = pics;
-  useEffect(() => () => Object.values(urls.current).forEach((p) => URL.revokeObjectURL(p.url)), []);
 
   const deletePin = async (p) => {
     await back();
-    left.current.set(p.id, 'undo');
+    pauseDrawing(p.id);
     const done = api.deleteRobotPin(p.id);
-    const drawn = () => p.photo || sent.current.get(p.id);
     undoable({
       text: 'Suggestion deleted',
       undo: () => {
-        left.current.delete(p.id);
-        api.putBackRobotPin(drawn() ? { ...p, photo: drawn() } : p);
+        const drawn = resumeDrawing(p.id);
+        const photo = p.photo || drawn;
+        api.putBackRobotPin(photo ? { ...p, photo } : p);
       },
       gone: async () => {
-        if ((await done) === false) return left.current.delete(p.id);
-        left.current.set(p.id, 'gone');
-        const drawing = drawn();
-        sent.current.delete(p.id);
-        if (drawing?.path) api.deleteScoutPhoto(drawing);
+        if ((await done) === false) return resumeDrawing(p.id);
+        letDrawingGo(api, p.id);
+        if (p.photo?.path) api.deleteScoutPhoto(p.photo);
       },
     });
   };
@@ -909,7 +880,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
               </Tile>
             </div>
             {piecePins.map((p) => (
-              <PinRow key={p.id} pin={p} name={linksOf(p, tasks, parts) || 'Suggestion'} rename={rename} pic={pics[p.id]?.url} onOpen={(id) => openPin(id, true)} />
+              <PinRow key={p.id} pin={p} name={linksOf(p, tasks, parts) || 'Suggestion'} rename={rename} pic={pics[p.id]} onResend={resend} onOpen={(id) => openPin(id, true)} />
             ))}
           </Panel>
         )}
@@ -959,7 +930,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
           />
         )}
         {mode === 'list' && version && (
-          <Suggestions {...frame} unsent={unsent.filter((x) => x.kind === 'pin')} onUnsent={openUnsent} pins={data.pins} version={version} versions={versions} nameOf={(p) => nameOf(p.key)} rename={rename} pics={pics} onOpen={(id) => openPin(id, true)} onPieces={() => go({ mode: 'pieces' }, true)} />
+          <Suggestions {...frame} unsent={unsent.filter((x) => x.kind === 'pin')} onUnsent={openUnsent} pins={data.pins} version={version} versions={versions} nameOf={(p) => nameOf(p.key)} rename={rename} pics={pics} onResend={resend} onOpen={(id) => openPin(id, true)} onPieces={() => go({ mode: 'pieces' }, true)} />
         )}
         {pin && version && (
           <OneSuggestion
@@ -986,7 +957,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
             rename={rename}
             pic={pics[pin.id]}
             onPhoto={setPhoto}
-            onResend={() => sendDrawing(pin.id, pics[pin.id].blob, pics[pin.id].url)}
+            onResend={() => resend(pin.id)}
           />
         )}
         {mode === 'pin' && !pin && (
@@ -1034,6 +1005,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
           onUpload={api.uploadRobotVersion}
         />
       )}
+      {photo && <Step onBack={() => setPhoto(null)} />}
       {photo && <PhotoViewer photos={[photo]} index={0} onIndex={() => {}} onClose={() => setPhoto(null)} />}
     </main>
   );

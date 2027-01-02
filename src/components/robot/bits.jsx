@@ -42,10 +42,12 @@ export function Panel({ label, title = label, sub = null, onClose, close = 'Clos
           <h2>{title}</h2>
           {sub}
         </div>
-        {right}
-        <button type="button" className="rb-x" onClick={onClose} aria-label={close}>
-          <CloseIcon />
-        </button>
+        <div className="rb-head-r">
+          {right}
+          <button type="button" className="rb-x" onClick={onClose} aria-label={close}>
+            <CloseIcon />
+          </button>
+        </div>
       </div>
       <div className="rb-body">{children}</div>
       {foot && <div className="rb-foot">{foot}</div>}

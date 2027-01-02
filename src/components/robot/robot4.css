@@ -104,6 +104,7 @@
 .rb-panel.tall { height: 64%; }
 .rb-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
 .rb-head-t { flex: 1; min-width: 0; }
+.rb-head-r { flex: none; align-self: flex-start; display: flex; align-items: center; gap: 8px; }
 .rb-head h2 { font-size: 21px; line-height: 1.2; font-weight: 720; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .rb-head p { margin-top: 2px; font-size: 14.5px; line-height: 1.35; color: var(--muted); text-wrap: pretty; }
 .rb-x, .rb-back { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--rb-fill); color: inherit; display: grid; place-items: center; cursor: pointer; align-self: flex-start; }
@@ -190,6 +191,7 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb-sug > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .rb-sug b { font-size: 16px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .rb-sug small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.rb-unsent .rb-note { margin: -2px 0 10px; }
 .rb-state { flex: none; padding: 3px 9px; border-radius: 9px; font-style: normal; font-size: 13.5px; font-weight: 650; background: var(--rb-fill); }
 .rb-state.doing { background: color-mix(in srgb, var(--st-progress) 24%, var(--surface)); }
 .rb-state.done { background: color-mix(in srgb, var(--st-done) 22%, var(--surface)); }
@@ -228,7 +230,8 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb:is(.tiny, .short).is-move .rb-head { padding-block: 8px 6px; }
 .rb:is(.tiny, .short).is-move .rb-head h2 { font-size: 17px; }
 .rb:is(.tiny, .short).is-move .rb-head .rb-pick { width: 132px; }
-.rb:is(.tiny, .short).is-move .rb-x { align-self: center; }
+.rb:is(.tiny, .short).is-move :is(.rb-head-r, .rb-x) { align-self: center; }
+.rb:is(.tiny, .short).is-move .rb-head-r { margin-left: auto; }
 .rb:is(.tiny, .short).is-move .rb-body { padding-block: 2px 8px; gap: 6px; }
 .rb:is(.tiny, .short).is-move :is(.rb-ways, .rb-three, .rb-foot-2) { gap: 6px; }
 .rb:is(.tiny, .short).is-move .rb-foot { padding-block: 6px 8px; }
@@ -236,6 +239,11 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb-four { display: grid; grid-template-columns: 0.8fr 1.1fr 0.8fr 1.1fr; gap: 6px; }
 .rb-four .rb-btn { padding: 4px 2px; font-size: 14.5px; }
 .rb:is(.tiny, .short).is-move .rb-part { width: 100%; }
+.rb-part:not(.cut) b { overflow-wrap: break-word; }
+.rb:is(.tiny, .short).is-move .rb-part.mid b { font-size: 14.5px; }
+/* (Large text: Move and Turn go under the name when they don't fit beside it.) */
+.rb:is(.tiny, .short).is-move .rb-head:has(.rb-part) { flex-wrap: wrap; }
+.rb:is(.tiny, .short).is-move .rb-head-t:has(.rb-part) { min-width: min-content; }
 .rb.mini.short.is-move .rb-panel { top: 4px; max-height: calc(100% - 8px); }
 .rb.mini.short.is-move .rb-head { padding-block: 4px; }
 .rb.mini.short.is-move .rb-body { gap: 4px; padding-bottom: 6px; }
@@ -327,6 +335,7 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb.short.side .rb-panel.tall { height: calc(100% - 16px); }
 .rb.short .rb-head { padding-top: 10px; }
 .rb.short.phone .rb-tabs { width: auto; }
+.rb.short.phone:not([class*='is-']) .rb-top { right: calc(266px + env(safe-area-inset-right)); padding-right: 0; } /* (beside Reset, Front, Side and Top, however large the text) */
 .rb.short.phone[class*='is-'] .rb-top { display: none; }
 .rb.short.phone .rb-low { right: max(10px, env(safe-area-inset-right)); }
 .rb.short.phone.side .rb-panel { right: max(8px, env(safe-area-inset-right)); }

@@ -668,7 +668,7 @@ scene('6 drawing fails', phone(), async (t) => {
   await t.tap(p.locator('.rb-inline', { hasText: 'Try again' }));
   await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).robot.pins.some((x) => x.photo), DB);
   await sleep(200);
-  ok(!(await p.getByText('didn’t send.').count()), 'and the drawing, on the second try');
+  ok(!(await p.getByText('Drawing not sent').count()), 'and the drawing, on the second try');
 });
 
 /* ---------- what's new, and versions ---------- */
@@ -1131,6 +1131,322 @@ for (const [a, b] of [[[390, 844], [844, 390]], [[1180, 820], [820, 1180]], [[10
     await t.shot(`turned-upload-${b[0]}`);
     ok((await t.fits('a version, turned')).join() === '', 'and it still fits');
   });
+
+// Text at 1.4 times its size, as it is now and as it changes.
+const largeText = (p) =>
+  p.evaluate(() => {
+    const all = '.rb *, .rb-flow *, .rb-upload *';
+    const big = () => {
+      const grow = [...document.querySelectorAll(all)].filter((e) => !e.__big && !e.closest('svg') && (e.matches('input, select, textarea') || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())));
+      for (const [e, px] of grow.map((x) => [x, parseFloat(getComputedStyle(x).fontSize)])) (e.__big = true), (e.style.fontSize = `${px * 1.4}px`);
+    };
+    big();
+    new MutationObserver(big).observe(document.body, { childList: true, subtree: true });
+  });
+for (const [w, h] of [[667, 375], [320, 568], [844, 390], [390, 844]])
+  scene(`12 large text ${w}`, phone(w, h), async (t) => {
+    const { p, ok } = t;
+    await largeText(p);
+    await sleep(300);
+    await t.still();
+    ok((await t.fits('home')).join() === '', `nothing covers anything (${await t.fits('home')})`);
+    await t.shot(`large-home-${w}`);
+    await t.loc('.rb-tab', 'Pieces').click();
+    await p.locator('.rb-find input').fill('wheel fr');
+    await p.locator('.rb-row', { hasText: 'Wheel FR' }).first().click();
+    await t.still();
+    await t.tap('Suggest a change');
+    await sleep(300);
+    // The piece is all in the picture, with some air around it.
+    const pic = await p.evaluate(() => {
+      const d = document.querySelector('.rb-draw canvas').getContext('2d').getImageData(0, 0, 900, 690).data;
+      let n = 0, edge = 0;
+      for (let y = 0; y < 690; y += 3) for (let x = 0; x < 900; x += 3) if (d[(y * 900 + x) * 4 + 3] > 200) { n++; if (x < 6 || y < 6 || x > 893 || y > 683) edge++; }
+      return { full: n / (230 * 300), edge };
+    });
+    ok(pic.full > 0.1 && pic.full < 0.7 && !pic.edge, `the picture to draw on shows the whole piece (${JSON.stringify(pic)})`);
+    await t.shot(`large-suggest-${w}`);
+    await p.locator('.rb-flow').getByRole('button', { name: /^(Back|Cancel)$/ }).click();
+    await sleep(800);
+    await t.tap(p.locator('.rb-panel .rb-x'));
+    await t.tap('Move parts around');
+    await sleep(700);
+    await t.tap('Pick from a list');
+    await p.locator('.rb-find input').fill('battery');
+    await p.locator('.rb-row', { hasText: 'Battery' }).first().click();
+    await sleep(400);
+    const lines = await p.locator('.rb-part b').evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    ok(lines === 1, `“Battery” is on one line (${lines})`);
+    await t.shot(`large-move-${w}`);
+  });
+
+/* ---------- drawings that didn't send ---------- */
+const drawOne = async (t, piece = 'wheel fr') => {
+  await fromList(t, piece);
+  await t.tap('Suggest a change');
+  const b = await t.p.locator('.rb-ink').boundingBox();
+  await t.drag([[b.x + 40, b.y + 60]], [[b.x + 200, b.y + 150]]);
+  await t.p.locator('.rb-form textarea').fill(`draw ${piece}`);
+  await t.tap('Send it');
+};
+const elsewhere = async (t) => {
+  await t.p.locator('.bottom-nav button', { hasText: 'Tasks' }).click();
+  await t.p.locator('.rb').waitFor({ state: 'detached' });
+};
+const backToRobot = async (t) => {
+  await t.p.locator('.bottom-nav button', { hasText: 'More' }).click();
+  await t.p.getByText('Robot', { exact: true }).first().click();
+  await t.p.locator('.rb-dock').waitFor({ timeout: 30000 });
+};
+// Does the browser ask before it closes the app?
+const asksFirst = (p) => p.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+scene('12 a drawing that didn’t send', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.stub('const u = s.uploadScoutPhoto.bind(s); s.uploadScoutPhoto = async (...a) => { await window.__wait; if (window.__no) throw new Error("no signal"); return u(...a); }');
+  await p.evaluate(() => { window.__wait = new Promise((r) => (window.__go = r)); });
+  await drawOne(t);
+  await p.waitForFunction(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })), null, { timeout: 5000 }).catch(() => {});
+  ok(await asksFirst(p), 'while it’s on its way, closing the app asks first');
+  await elsewhere(t);
+  ok(await asksFirst(p), 'on another page too');
+  await p.evaluate(() => { window.__no = true; window.__go(); });
+  await p.locator('.toast', { hasText: 'The drawing didn’t send' }).waitFor();
+  ok(await asksFirst(p), 'and while it hasn’t sent');
+  await backToRobot(t);
+  await t.loc('.rb-tab', 'Suggestions').click();
+  await p.locator('.rb-unsent', { hasText: 'Drawing not sent' }).waitFor();
+  ok(await p.locator('.rb-unsent img').isVisible(), 'after coming back, the list shows it, and says it wasn’t sent');
+  await t.shot('unsent-list');
+  await p.locator('.rb-unsent .rb-sug').click();
+  ok(await p.locator('.rb-panel .rb-note', { hasText: 'Drawing not sent' }).isVisible() && (await p.locator('.rb-photo img').isVisible()), 'and so does the suggestion');
+  await t.shot('unsent-open');
+  await t.tap('Back');
+  await p.evaluate(() => { window.__no = false; });
+  await t.tap(p.locator('.rb-unsent .rb-inline'));
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).robot.pins.some((x) => x.text === 'draw wheel fr' && x.photo), DB);
+  await sleep(200);
+  ok(!(await p.locator('.rb-unsent').count()) && !(await asksFirst(p)), 'Try again sends it, and nothing is held anymore');
+  // Somebody deletes the suggestion while you're on another page.
+  await t.tap('Close');
+  await p.evaluate(() => { window.__no = true; });
+  await drawOne(t, 'battery');
+  await p.locator('.rb-unsent').waitFor();
+  const id = (await pinsOf(t)).find((x) => x.text === 'draw battery').id;
+  await elsewhere(t);
+  await t.stub(`s.deleteRobotPin(${JSON.stringify(id)})`);
+  ok(await asksFirst(p), 'kept');
+  await backToRobot(t);
+  await sleep(600);
+  ok(!(await asksFirst(p)), 'the suggestion was deleted: its drawing is let go');
+});
+scene('12 switch user', phone(), async (t) => {
+  const { p, ok } = t;
+  const asked = [];
+  p.on('dialog', (d) => (asked.push(d.type()), d.accept()));
+  await t.stub('s.uploadScoutPhoto = async () => { throw new Error("no signal"); }; s.saveRobotLayout = async () => { throw new Error("no"); }');
+  await drawOne(t);
+  await p.locator('.rb-unsent').waitFor();
+  await p.locator('[aria-label*="Your account"], .phone-top .avatar-btn, .phone-top button:has(.avatar)').first().click();
+  await t.tap(p.getByRole('button', { name: 'Switch user' }).first());
+  const words = await p.locator('.dialog.ask').innerText();
+  ok(/Not sent yet from the Robot page: 1 drawing/.test(words) && /lose it/.test(words), `it says what would be lost (${words.replace(/\n+/g, ' | ')})`);
+  await t.shot('switch-unsent');
+  await t.tap(p.locator('.ask-actions .btn.danger'));
+  await p.waitForURL((u) => !/demo&open/.test(String(u)), { timeout: 15000 });
+  await sleep(1000);
+  ok(!asked.length, 'signed out, the browser doesn’t ask about it again');
+});
+scene('12 signed out for real', phone(), async (t) => {
+  const { p, ok } = t;
+  // (The real app signs out without loading again.)
+  await t.stub('s.uploadScoutPhoto = async () => { throw new Error("no signal"); }; s.uploadRobotVersion = (f, m, a, on, signal) => new Promise(() => (window.__signal = signal))');
+  await drawOne(t);
+  await p.locator('.rb-unsent').waitFor();
+  await openVersions(t);
+  await t.tap('Add a version');
+  await p.locator('.rb-file input').setInputFiles(file({}));
+  await p.locator('.rb-file small', { hasText: 'part' }).waitFor();
+  await t.tap('Add it');
+  const told = await p.evaluate(() => import('/src/leaveGuard.js').then((m) => [m.lostOnLeave?.(), m.guarded()]));
+  ok(/1 drawing/.test(told[0]) && /still uploading/.test(told[0]) && told[1], `both are counted (${told[0]})`);
+  const after = await p.evaluate(() => import('/src/leaveGuard.js').then((m) => (m.signedOut(), m.lostOnLeave())));
+  ok(after === '' && (await p.evaluate(() => window.__signal.aborted)), 'signed out: nothing is left, and the upload stops');
+});
+
+/* ---------- uploading ---------- */
+const startUpload = async (t) => {
+  const { p } = t;
+  await t.stub('s.uploadRobotVersion = (f, m, a, on, signal) => new Promise((yes, no) => { window.__signal = signal; window.__part = on; window.__done = yes; signal.addEventListener("abort", () => no(new Error("stopped"))); })');
+  await openVersions(t);
+  await t.tap('Add a version');
+  await p.locator('.rb-file input').setInputFiles(file({}));
+  await p.locator('.rb-file small', { hasText: 'part' }).waitFor();
+  await t.tap('Add it');
+  await p.waitForFunction(() => window.__part);
+};
+const closeUp = (t) => t.p.locator('.sheet button[aria-label=Close], .rb-upload [aria-label=Close]').last();
+scene('12 leaving while it uploads', desk(), async (t) => {
+  const { p, ok } = t;
+  await startUpload(t);
+  // (The pop-up covers the menu: gone to by a link, or a notification.)
+  await p.evaluate(() => document.querySelector('.sidebar button:not(.on)[class]') && [...document.querySelectorAll('.sidebar button')].find((b) => /Tasks/.test(b.textContent)).click());
+  await p.locator('.rb').waitFor({ state: 'detached' });
+  ok(await asksFirst(p), 'on another page, closing the app still asks');
+  await p.evaluate(() => window.__done());
+  await sleep(300);
+  ok(!(await asksFirst(p)), 'until it’s done');
+});
+scene('12 stopping near the end', phone(), async (t) => {
+  const { p, ok } = t;
+  await startUpload(t);
+  await p.evaluate(() => window.__part(0.7));
+  await t.tap(closeUp(t));
+  await p.getByText('Stop uploading?').waitFor();
+  await p.evaluate(() => window.__part(1));
+  await sleep(400);
+  ok(!(await p.getByText('Stop uploading?').count()) && (await p.locator('.rb-upload').count()), 'all of it is up: the question goes away by itself');
+  await t.tap(closeUp(t));
+  ok(!(await p.getByText('Stop uploading?').count()) && !(await p.evaluate(() => window.__signal.aborted)), 'closing doesn’t offer to stop it, and doesn’t');
+  await p.evaluate(() => window.__done());
+  await sleep(300);
+  ok(!(await asksFirst(p)), 'and it finishes');
+  await sleep(700);
+  await t.tap('Close');
+  await sleep(700);
+  await startUpload(t);
+  await t.tap(closeUp(t));
+  await p.getByText('Stop uploading?').waitFor();
+  await p.evaluate(() => window.__done());
+  await sleep(400);
+  ok(!(await p.getByText('Stop uploading?').count()) && !(await p.locator('.rb-upload').count()), 'done while it asks: both go away');
+});
+
+/* ---------- back, and moving parts ---------- */
+scene('12 back from a big drawing', phone(), async (t) => {
+  const { p, ok } = t;
+  await drawOne(t);
+  await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).robot.pins.some((x) => x.photo), DB);
+  await t.tap(p.locator('.rb-sug', { hasText: 'draw wheel fr' }).first());
+  await t.tap(p.locator('.rb-photo'));
+  const big = () => p.locator('.photo-viewer').count();
+  await sleep(300);
+  ok(await big(), 'the drawing opens big');
+  await t.back();
+  await sleep(400);
+  ok(!(await big()) && (await p.locator('.rb-words').isVisible()), 'back closes it, and the suggestion stays');
+  await t.back();
+  await sleep(300);
+  ok(await p.locator('.rb-panel h2', { hasText: 'Suggestions' }).isVisible(), 'then the suggestion');
+});
+const pickPart = async (t, name) => {
+  await t.tap('Pick from a list');
+  await t.p.locator('.rb-find input').fill(name);
+  await t.p.locator('.rb-row').first().click();
+  await sleep(300);
+};
+scene('12 back while naming', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await pickPart(t, 'claw base');
+  await t.tap('Up');
+  await t.back();
+  await t.tap('Save it');
+  await p.getByText('Name this idea').waitFor();
+  await sleep(700);
+  await t.back();
+  await sleep(400);
+  ok(await p.getByText('Name this idea').isVisible(), 'the name is still being asked');
+  ok((await p.locator('.dialog.ask').count()) === 1, 'and only that');
+  await p.locator('.ask-field input').fill('claw up');
+  await t.tap(t.loc('.ask-actions .btn.primary'));
+  await sleep(900);
+  ok((await t.db()).robot.layouts.some((l) => l.name === 'claw up') && !(await p.locator('.dialog.ask').count()), 'it saves, with no second question');
+});
+scene('12 nothing moved', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  const n = (await t.db()).robot.layouts.length;
+  await t.tap(p.getByRole('button', { name: /^Saved ideas/ }));
+  await t.tap(p.locator('.rb-idea .rb-ver').first());
+  await sleep(700);
+  await t.tap('Put all back');
+  ok((await t.btn('Save this idea').getAttribute('aria-disabled')) === 'true', 'nothing moved: nothing to save');
+  ok(!(await asksFirst(p)), 'and nothing to lose');
+  await t.tap('Done moving parts');
+  await sleep(300);
+  ok(!(await p.locator('.dialog.ask').count()) && !(await p.locator('.rb-panel').count()) && (await t.db()).robot.layouts.length === n, 'closing doesn’t ask');
+});
+scene('12 back with a handle in hand', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await pickPart(t, 'claw base');
+  await t.still();
+  const at = await t.robot('r.handleAt()');
+  const b = await p.locator('.rb-canvas').boundingBox();
+  const [x, y] = [b.x + at.x, b.y + at.y];
+  await t.touch('touchStart', [[x, y]]);
+  for (let i = 1; i <= 6; i++) {
+    await t.touch('touchMove', [[x, y - i * 8]]);
+    await sleep(20);
+  }
+  await p.goBack();
+  await sleep(500);
+  ok(await p.getByText('Save what you moved?').isVisible(), 'the drag counts, so it asks');
+  await t.touch('touchEnd', []);
+  await t.tap('Keep moving');
+  await t.still();
+  ok(await p.locator('.rb-panel.move').isVisible() && !(await t.btn('Undo').getAttribute('aria-disabled')), 'and the move is still there');
+});
+
+/* ---------- the update screen ---------- */
+const newUpdate = (p, more = {}) => p.evaluate((m) => window.dispatchEvent(new CustomEvent('update-found', { detail: { version: 'zzz', code: 'zzz', release: '9.9', changelog: [], ...m } })), more);
+scene('12 update while something isn’t saved', phone(), async (t) => {
+  const { p, ok } = t;
+  const gate = () => p.locator('.update-gate').count();
+  await p.clock.install();
+  await t.tap('Move parts around');
+  await pickPart(t, 'claw base');
+  await t.tap('Up');
+  await newUpdate(p);
+  await sleep(1500);
+  ok(!(await gate()), 'it waits while parts are moved');
+  await p.clock.fastForward(170000);
+  await sleep(300);
+  ok(!(await gate()), 'almost 3 minutes later too');
+  await newUpdate(p);
+  await p.clock.fastForward(11000);
+  await p.locator('.update-gate').waitFor({ timeout: 5000 }).catch(() => {});
+  ok(await gate(), 'after 3 minutes it shows');
+});
+scene('12 update once it’s saved', phone(), async (t) => {
+  const { p, ok } = t;
+  const gate = () => p.locator('.update-gate').count();
+  await t.tap('Move parts around');
+  await pickPart(t, 'claw base');
+  await t.tap('Up');
+  await newUpdate(p);
+  await sleep(700);
+  ok(!(await gate()), 'it waits');
+  await t.tap('Done moving parts');
+  await t.tap(p.getByRole('button', { name: 'Don’t save' }));
+  await p.locator('.update-gate').waitFor({ timeout: 3000 }).catch(() => {});
+  ok(await gate(), 'and shows once you’ve left it');
+});
+scene('12 update with nothing to lose', phone(), async (t) => {
+  const { p, ok } = t;
+  await newUpdate(p);
+  await sleep(120);
+  ok(await p.locator('.update-gate').count(), 'it shows right away, as always');
+});
+scene('12 update asked for', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await pickPart(t, 'claw base');
+  await t.tap('Up');
+  await newUpdate(p, { asked: true });
+  await sleep(300);
+  ok(await p.locator('.update-gate').count(), 'Check for updates shows it right away');
+});
 
 scene('11 half written', desk(), async (t) => {
   const { p, ok } = t;
