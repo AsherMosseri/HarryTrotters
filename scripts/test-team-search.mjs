@@ -4,7 +4,7 @@
 // silly sits above a good match. Made-up teams, plus thousands of made-up
 // slips (a fixed sequence, so every run is the same).
 import { checks } from './assert.mjs';
-import { digitScore, parseQuery, plainName, searchTeams, slips, soundOf, teamsFromSign, typedNumber } from '../functions/shared/teamSearch.js';
+import { digitScore, numberOnSign, parseQuery, plainName, searchTeams, slips, soundOf, teamsFromSign, typedNumber } from '../functions/shared/teamSearch.js';
 
 const { eq, ok, done } = checks();
 const T = [
@@ -40,6 +40,15 @@ for (const [q, want] of [
   ['16236 gear', 16236], ['gear 16236', 16236], ['16236 gear goblins', 16236], ['gear goblins 16235', 16236], ['9794 cardboard', 9794],
 ])
   eq(first(q), want, `“${q}”`);
+
+{
+  const more = [...T, { number: 18421, name: 'Paper Airplanes' }, { number: 21229, name: 'Rookies Return' }];
+  const top = (q) => searchTeams(q, more).map((r) => r.team.name);
+  for (const q of ['papr plane', 'paper plane', 'papper planes', 'airplane', 'planes', 'plane']) eq(top(q)[0], 'Paper Airplanes', `“${q}”`);
+  eq(top('robotics'), ['Kraken Robotics'], '“robotics”: only who has it in their name');
+  eq(top('robtics')[0], 'Kraken Robotics', 'also misspelled');
+  eq(searchTeams('robotics', more.filter((t) => t.number !== 26700)), [], 'and nobody by chance');
+}
 
 /* ---------- an exact number always wins ---------- */
 for (const t of T) eq(first(String(t.number)), t.number, `${t.number} finds ${t.name}`);
@@ -152,4 +161,14 @@ eq(sign(''), [], 'nothing read');
 ok(sign('16326').length >= 1 && sign('16326')[0] === 16326, 'a number close to another team’s is the exact one');
 eq(teamsFromSign([{ text: '16236', sure: 0.9 }], []), [], 'no teams to match');
 
+/* ---------- a number on the sign that isn't on the list ---------- */
+const read = (...a) => a.map(([text, sure = 0.9]) => ({ text, sure }));
+eq(numberOnSign(read(['19784\nThe New Ones']), T), 19784, 'a clear number that is nobody’s here');
+eq(numberOnSign(read(['19784', 0.65], ['FTC 19784', 0.7]), T), 19784, 'read twice, less sure');
+eq(numberOnSign(read(['19784', 0.62]), T), 0, 'read once and not so sure: not offered');
+eq(numberOnSign(read(['16236\nGear Goblins']), T), 0, 'not one that is on the list');
+eq(numberOnSign(read(['16238']), T), 0, 'nor one digit off: that team was offered');
+eq(numberOnSign(read(['2026 2027']), T), 0, 'nor a year');
+eq(numberOnSign(read(['555-19784', 0.9], ['A19784B', 0.9], ['$1,984.50', 0.9]), T), 0, 'nor a piece of something else');
+eq(numberOnSign(read(['19784 55512']), T), 0, 'two of them: no guessing');
 done();

@@ -52,7 +52,7 @@ export function slips(a, b, max = 9) {
   return prev[b.length];
 }
 // How many slips a word of this length may have and still be the same word.
-const allowed = (len) => (len < 3 ? 0 : len < 5 ? 1 : len < 8 ? 2 : 3);
+const allowed = (len) => (len < 3 ? 0 : len < 5 ? 1 : len < 9 ? 2 : 3);
 
 // How a word sounds, roughly: "kobalt" and "cobalt", "nite" and "night".
 export function soundOf(word) {
@@ -77,6 +77,8 @@ function wordFit(q, w, start) {
   if (start && w.startsWith(q)) return 0.9 + 0.08 * (q.length / w.length);
   const max = allowed(q.length);
   let best = 0;
+  // The end of a word written as one ("plane" for Airplanes), give or take its s.
+  if (q.length >= 4 && w.length > q.length && (w.endsWith(q) || w.endsWith(`${q}s`))) best = 0.8;
   if (max) {
     const d = slips(q, w, max);
     // A three or four letter word with a slip has to keep its first letter:
@@ -311,4 +313,21 @@ export function teamsFromSign(reads, teams, { limit = 4 } = {}) {
     .filter((r) => r.score >= 22)
     .sort((a, b) => b.score - a.score || Number(a.team.number) - Number(b.team.number))
     .slice(0, limit);
+}
+
+// The team number a sign says when that team isn't on the list, or 0. Only a
+// plain one: four or five digits on their own, surely read, and not a year or
+// one slip from a team that is on the list (that one was offered already).
+export function numberOnSign(reads, teams) {
+  const points = new Map();
+  for (const { text, sure = 0.5 } of reads) {
+    if (sure < 0.6) continue;
+    const seen = new Set();
+    for (const line of String(text || '').normalize('NFKC').split(/\n+/)) for (const m of line.matchAll(/(?<![\p{L}\d.,:/-])\d{4,5}(?![\p{L}\d.,:/-])/gu)) seen.add(Number(m[0]));
+    for (const n of seen) points.set(n, (points.get(n) || 0) + sure);
+  }
+  const year = (n) => n >= 2000 && n <= 2099;
+  const [best, second] = [...points].filter(([n]) => n >= 1000 && !year(n) && !teams.some((t) => slips(String(n), String(t.number), 1) <= 1)).sort((a, b) => b[1] - a[1]);
+  // Read once it has to be very clear; two different ones have to differ a lot.
+  return best && best[1] >= 0.75 && best[1] - (second?.[1] || 0) >= 0.5 ? best[0] : 0;
 }
