@@ -427,7 +427,7 @@ function AtTheTable({ rows, order, marks, isManager, onMark, onClose }) {
                     <small>{no ? 'We won’t pick them' : took ? 'Another alliance picked them' : small(t)}</small>
                   </span>
                   {isManager && (
-                    <button type="button" className="btn" onClick={() => onMark(no ? 'dont' : 'taken', n)}>
+                    <button type="button" className="sq-trow-b" onClick={() => onMark(no ? 'dont' : 'taken', n)}>
                       {no ? 'Can pick' : took ? 'Not picked' : 'Picked'}
                     </button>
                   )}

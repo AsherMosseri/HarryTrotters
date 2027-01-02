@@ -55,8 +55,8 @@
 .sq-bot-name { font-size: 15.5px; line-height: 1.25; font-weight: 550; overflow-wrap: anywhere; }
 .sq-bot-note { margin-top: auto; display: inline-flex; align-items: flex-start; gap: 6px; padding-top: 6px; font-size: 14px; line-height: 1.25; font-weight: 650; }
 .sq-bot-note .icon { flex: none; margin-top: 1px; }
-:root[data-anim~='taps'] :is(.sq-bot, .sq-opt, .sq-tap, .sq-arrow, .sq-chip, .sq-photo-add) { transition: scale 0.11s ease, background-color 0.14s ease, border-color 0.14s ease; }
-:root[data-anim~='taps'] :is(.sq-bot, .sq-opt, .sq-tap, .sq-arrow, .sq-chip, .sq-photo-add):active:not(:disabled) { scale: 0.97; }
+:root[data-anim~='taps'] :is(.sq-bot, .sq-opt, .sq-tap, .sq-arrow, .sq-chip, .sq-photo-add, .sq-trow-b) { transition: scale 0.11s ease, background-color 0.14s ease, border-color 0.14s ease; }
+:root[data-anim~='taps'] :is(.sq-bot, .sq-opt, .sq-tap, .sq-arrow, .sq-chip, .sq-photo-add, .sq-trow-b):active:not(:disabled) { scale: 0.97; }
 .sq-tonext, .sq-try { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .sq-try { margin: -6px 0 -4px; font-size: 14.5px; font-weight: 550; }
 .sq-tonext + .sq-find { margin-top: -6px; }
@@ -93,16 +93,19 @@
 .sq-showall { justify-content: center; color: var(--accent); font-weight: 600; min-height: 52px; }
 
 /* ---------- full-screen ---------- */
-.sq-flow { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: var(--bg); color: var(--text); outline: none; overscroll-behavior: none; --kb-behind: var(--bg); }
-.sq-flow > .sq-head { flex: none; padding: max(15px, var(--sat)) max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); }
+.sq-flow { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: var(--app-bg, var(--bg)); background-color: var(--bg); color: var(--text); outline: none; overscroll-behavior: none; --kb-behind: var(--bg); }
+/* The status bar's room is the page's top color, like everywhere (shell.css,
+   "Themes line up"): a red or blue heading starts under it. */
+.sq-flow::before { content: ''; flex: none; height: var(--band-h); background: var(--top); }
+.sq-flow > .sq-head { flex: none; padding: 4px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); }
 .sq-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); }
-.sq-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px max(16px, env(safe-area-inset-right)) max(14px, calc(env(safe-area-inset-bottom) + 4px)) max(16px, env(safe-area-inset-left)); background: var(--bg); border-top: 1px solid var(--hairline, var(--border)); }
+.sq-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px max(16px, env(safe-area-inset-right)) max(14px, calc(env(safe-area-inset-bottom) + 4px)) max(16px, env(safe-area-inset-left)); background: var(--page-end, var(--bg)); border-top: 1px solid var(--hairline, var(--border)); }
 .sq-save { min-height: 54px; width: 100%; justify-content: center; font-size: 17.5px; font-weight: 700; border-radius: 15px; }
 .sq-foot-n { text-align: center; color: var(--muted); font-size: 14px; }
 .sq-foot-n b { color: var(--text); }
 
 /* Counting. */
-.sq-who { flex: none; display: flex; align-items: center; gap: 2px; color: #fff; background: #4a5266; padding: max(15px, calc(var(--sat) + 2px)) max(14px, env(safe-area-inset-right)) 9px max(16px, env(safe-area-inset-left)); }
+.sq-who { flex: none; display: flex; align-items: center; gap: 2px; color: #fff; background: #4a5266; padding: 7px max(14px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
 .sq-who.red { background: var(--sq-red); }
 .sq-who.blue { background: var(--sq-blue); }
 .sq-who-t { flex: 1; min-width: 0; }
@@ -163,7 +166,7 @@
 .sq-answers { display: flex; flex-direction: column; gap: 22px; max-width: 560px; margin: 0 auto; }
 .sq-answers.wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; max-width: 1040px; align-items: start; }
 .sq-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.sq-after > .sq-head.tint { border-top: max(0px, 0px) solid; box-shadow: inset 0 -4px 0 var(--sq-tint, transparent); padding-bottom: 10px; }
+.sq-after > .sq-head.tint { box-shadow: inset 0 -4px 0 var(--sq-tint, transparent); padding-bottom: 10px; }
 .sq-head.tint.red { --sq-tint: var(--sq-red); }
 .sq-head.tint.blue { --sq-tint: var(--sq-blue); }
 .sq-after .sq-scroll { padding-top: 16px; }
@@ -300,7 +303,8 @@ p.sq-why { color: var(--text); font-size: 16px; }
 .sq-trow-t b { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .sq-trow-t span { font-size: 16.5px; overflow-wrap: anywhere; }
 .sq-trow-t small { font-size: 14px; color: var(--muted); margin-top: 1px; }
-.sq-trows .btn { flex: none; min-height: 50px; min-width: 88px; justify-content: center; border-radius: 14px; font-weight: 650; }
+.sq-trow-b { flex: none; min-height: 50px; min-width: 88px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.sq-table .sq-scroll { padding-bottom: 110px; } /* room under the last one for Undo */
 .sq-trows .gone { background: none; }
 .sq-trows .gone :is(b, .sq-trow-t span) { text-decoration: line-through; color: var(--muted); }
 
@@ -346,6 +350,7 @@ html.kb-open .sq-foot-n { display: none; }
 }
 
 /* Undo shows over a full screen too, above its button. */
+body:has(main.sq) .toast { width: max-content; max-width: min(460px, calc(100% - 32px)); }
 body:has(.sq-flow) .toast { z-index: 420; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 4px); }
 body:has(.sq-flow .sq-foot) .toast { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 92px); }
 html.kb-open body:has(.sq-flow) .toast { bottom: auto; }
@@ -391,3 +396,9 @@ html.kb-open body:has(.sq-flow) .toast { bottom: auto; }
   .sq-foot { align-items: center; }
   .sq-foot .sq-save { max-width: 560px; }
 }
+.sq .sc-entry-btns .icon-btn { width: 44px; height: 44px; }
+.sq .sc-make, .sq .explain > summary, .sq .s2-compare-table thead .link-btn { min-height: 44px; }
+.sq .s2-compare-table thead .link-btn { min-width: 44px; }
+.sq .s2-compare-name { white-space: normal; overflow: visible; max-width: 180px; overflow-wrap: break-word; line-height: 1.3; }
+.sq .sc-detail .text-btn { min-height: 44px; }
+.sq .s2-card:not(:has(.s2-card-photo)) { grid-template-columns: minmax(0, 1fr); }

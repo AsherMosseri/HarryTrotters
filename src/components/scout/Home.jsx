@@ -71,7 +71,7 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
           {robots.length > 0 ? (
             <>
               <h2 className="sq-pick-h">Tap the robot you’ll watch</h2>
-              <div className="sq-bots">
+              <div className="sq-bots" data-tour="scout-robots">
                 {['red', 'blue'].map((side) => (
                   <div key={side} className="sq-bots-col" role="group" aria-label={side === 'red' ? 'Red alliance' : 'Blue alliance'}>
                     {(line[side] || []).map((n) => {

@@ -263,7 +263,7 @@ export function MatchAnswers({ m, set, wide, editing = false }) {
           <button type="button" className="sq-more" onClick={() => setMore(!more)} aria-expanded={more}>
             <span>
               <b>Add more</b>
-              <small>{n ? `${n} answered` : 'The rating star, scoring, Nectar, defense, a note'}</small>
+              <small>{n && !more ? `${n} answered` : 'Rating star, scoring, defense, a note'}</small>
             </span>
             <Icon name={more ? 'chevronUp' : 'chevronDown'} size={22} />
           </button>

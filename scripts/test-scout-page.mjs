@@ -1,0 +1,169 @@
+// The new Scout page's own rules, without a page:
+//  - one match while it's counted, and exactly what gets saved from it
+//    (not answered is never saved as 0 or No),
+//  - half-done scouting kept on the device,
+//  - back goes one screen back, and the browser's history stays in step,
+//  - the pick list's words, its second order and moving teams.
+import { checks } from './assert.mjs';
+import * as M from '../src/components/scout/matchModel.js';
+import * as D from '../src/components/scout/scoutDrafts.js';
+import { backSteps } from '../src/components/scout/backSteps.js';
+import * as P from '../src/components/scout/pickText.js';
+import { TEAM_NUMBER } from '../functions/shared/matches.js';
+
+const { eq, ok, done } = checks();
+const start = () => M.emptyMatch({ team: 16236, match: 'Q12', alliance: 'red', event: 'E1', name: 'Gear Goblins' });
+const taps = (m, ...ks) => ks.reduce((a, k) => M.tap(a, k), m);
+
+// ---------- counting ----------
+let m = start();
+eq(M.matchStarted(m), false, 'picking a robot is not scouting it yet');
+eq(M.toSave(m).detail, { alliance: 'red' }, 'nothing tapped: nothing claimed, no zeros');
+m = taps(m, 'autoPollenHive', 'autoPollenHive', 'autoHiveTips');
+ok(M.matchStarted(m), 'one tap and it is worth keeping');
+eq(M.toSave(m).detail, { autoPollenHive: 2, autoHiveTips: 1, alliance: 'red' }, 'only auto was counted: TeleOp stays unknown');
+m = taps(m, 'teleopPollen');
+eq([M.details(m).teleopPollen, M.details(m).teleopNectar, M.details(m).teleopHiveTips], [1, 0, 0], 'a part that was counted has its other counters at 0');
+eq(M.counted(m), [[3, 'Pollen'], [0, 'Nectar'], [1, 'Hive tip']], 'what was counted, in words');
+m = M.undoLast(m);
+eq(m.taps, { autoPollenHive: 2, autoHiveTips: 1 }, 'Undo takes the last tap back, and its zero with it');
+m = M.undoLast(M.undoLast(M.undoLast(m)));
+eq([m.taps, m.log], [{}, []], 'Undo all the way back');
+eq(M.undoLast(m), m, 'Undo with nothing left does nothing');
+let full = start();
+for (let i = 0; i < 60; i++) full = M.tap(full, 'autoPollenHive');
+eq([full.taps.autoPollenHive, full.log.length], [40, 40], 'stops at the most there can be, and Undo is not padded');
+eq([M.setCount(full, 'autoPollenHive', -3).taps.autoPollenHive, M.setCount(full, 'autoPollenHive', 99).taps.autoPollenHive], [0, 40], 'fixing a number stays in range');
+
+// ---------- left the wall, parked, did nothing ----------
+m = M.toggleAuto(start(), 'autoLeave');
+eq(M.details(m).autoLeave, true, 'on');
+eq('autoLeave' in M.details(M.toggleAuto(m, 'autoLeave')), false, 'off again is not said, never No');
+eq(M.undoLast(m).a, {}, 'Undo turns it off');
+eq(M.undoLast(M.toggleAuto(m, 'autoLeave')).a, { autoLeave: true }, 'Undo turns it back on');
+m = M.answer(m, 'autoDidNothing', true);
+eq(m.a, { autoDidNothing: true }, 'did nothing clears left the wall');
+eq(M.tap(m, 'autoPollenHive').a, {}, 'scoring in auto clears did nothing');
+eq(M.tap(m, 'teleopPollen').a, { autoDidNothing: true }, 'scoring in TeleOp does not');
+eq(M.toggleAuto(m, 'autoPark').a, { autoPark: true }, 'so does parking');
+
+// ---------- the answers after ----------
+m = M.answer(start(), 'brokeDown', false);
+eq(M.details(m).brokeDown, false, 'No is kept when it was tapped');
+eq('brokeDown' in M.details(M.answer(m, 'brokeDown', undefined)), false, 'and taken back is unknown');
+eq(M.details(M.answer(start(), 'wantPartner', 'Maybe')).wantPartner, 'Maybe', 'want them as a partner');
+m = M.rate(M.rate(start(), 'auto', 4), 'drive', 1);
+eq(M.toSave(m).entry.ratings, { auto: 4, drive: 1 }, 'only the points that were pulled out');
+eq(M.toSave(M.rate(m, 'drive', 0)).entry.ratings, { auto: 4 }, 'pushed back to the middle is not rated');
+eq(M.moreAnswered(M.rate({ ...m, note: ' fast ' }, 'auto', 2)), 3, 'how many under Add more: two ratings and a note');
+eq(M.toSave({ ...start(), path: { pts: [[1, 2]] } }).detail.path.alliance, 'red', 'a drawing knows its side');
+
+// ---------- a saved match, changed ----------
+const saved = M.fromSaved({ team: 9794, match: 'Q3', alliance: 'blue', d: { teleopPollen: 7, brokeDown: false, wantPartner: 'Yes' }, ratings: { auto: 3 }, note: 'ok' });
+eq(M.toSave(saved).detail, { teleopPollen: 7, brokeDown: false, wantPartner: 'Yes', alliance: 'blue' }, 'opened and saved: the same, no new zeros');
+eq([M.toSave(saved).entry.ratings, M.toSave(saved).entry.note, saved.stage], [{ auto: 3 }, 'ok', 'after'], 'ratings and note too');
+
+// ---------- the clock ----------
+const at = (s) => M.clockText(1000, 1000 + s * 1000);
+eq([M.clockText(0), at(0), at(29), at(30), at(37), at(38), at(39), at(158), at(500)], ['0:30', '0:30', '0:01', '2:00', '2:00', '2:00', '1:59', '0:00', '0:00'], 'auto, the pickup, TeleOp, and it stops at 0');
+
+// ---------- kept on the device ----------
+const box = () => {
+  const s = new Map();
+  return { getItem: (k) => s.get(k) ?? null, setItem: (k, v) => s.set(k, String(v)), removeItem: (k) => s.delete(k), key: (i) => [...s.keys()][i] ?? null, get length() { return s.size; } };
+};
+const storage = box();
+const T = 1_800_000_000_000;
+const DAY = 86400000;
+const half = taps(start(), 'autoPollenHive');
+D.keepMatch('a', half, { now: T, storage });
+eq(D.loadMatch('a', { event: 'E1', now: T + 1, storage })?.taps, { autoPollenHive: 1 }, 'a half counted match comes back');
+eq(D.loadMatch('b', { event: 'E1', now: T + 1, storage }), null, 'not for someone else on the same device');
+eq(D.loadMatch('a', { event: 'E2', now: T + 1, storage }), null, 'not at another event');
+eq(D.loadMatch('a', { event: 'E1', now: T + 5 * DAY, storage }), null, 'not after the meet');
+D.keepMatch('a', start(), { now: T, storage });
+eq(D.loadMatch('a', { event: 'E1', now: T, storage }), null, 'an empty one is not kept');
+D.keepMatch('a', half, { now: T, storage });
+D.dropMatch('a', { storage });
+eq(D.loadMatch('a', { event: 'E1', now: T, storage }), null, 'thrown away');
+D.keepPit('a', { event: 'E1', team: 16236, d: { drivetrain: 'Mecanum' } }, { now: T, storage });
+D.keepPit('a', { event: 'E1', team: 9794, d: { note: 'tall' } }, { now: T, storage });
+eq([...D.loadPits('a', { event: 'E1', now: T, storage }).keys()].sort((x, y) => x - y), [9794, 16236], 'pits are kept one a team');
+D.dropPit('a', { event: 'E1', team: 16236 }, { now: T, storage });
+eq([...D.loadPits('a', { event: 'E1', now: T, storage }).keys()], [9794], 'a saved one goes, the other stays');
+D.keepPit('a', { event: 'E1', team: 9794, d: { note: ' ', scores: [] } }, { now: T, storage });
+eq(D.loadPits('a', { event: 'E1', now: T, storage }).size, 0, 'emptied out again is not kept');
+const broken = { getItem: () => '{oops', setItem: () => { throw new Error('full'); }, removeItem() {}, key: () => null, length: 0 };
+eq([D.loadMatch('a', { storage: broken }), D.loadPits('a', { storage: broken }).size, D.keepMatch('a', half, { storage: broken })], [null, 0, false], 'a full or broken store never throws');
+
+// ---------- back ----------
+function browser() {
+  const stack = [{ app: 1 }];
+  let i = 0;
+  let heard = () => {};
+  const jobs = [];
+  const history = {
+    get state() { return stack[i]; },
+    pushState(s) { stack.splice(i + 1); stack.push(s); i++; },
+    go(n) { jobs.push(() => { const j = Math.max(0, Math.min(stack.length - 1, i + n)); if (j !== i) { i = j; heard(); } }); },
+  };
+  const steps = backSteps({ history, listen: (f) => (heard = f), later: (f) => jobs.push(f) });
+  const settle = () => { for (let n = 0; jobs.length && n < 200; n++) jobs.shift()(); };
+  return { steps, settle, history, swipe: (n = 1) => { history.go(-n); settle(); }, at: () => i };
+}
+{
+  const b = browser();
+  const closed = [];
+  let offTeams;
+  let offTeam;
+  offTeams = b.steps.add({ back: () => { closed.push('teams'); offTeams(); } });
+  b.settle();
+  offTeam = b.steps.add({ back: () => { closed.push('team'); offTeam(); } });
+  b.settle();
+  eq([b.at(), b.history.state.app], [2, 1], 'two screens open, two steps, and the app’s own mark stays');
+  b.swipe();
+  eq([closed, b.at()], [['team'], 1], 'back closes only the top one');
+  b.swipe();
+  eq([closed, b.at(), b.steps.size()], [['team', 'teams'], 0, 0], 'then the next');
+  const off = b.steps.add({ back() {} });
+  b.settle();
+  off();
+  b.settle();
+  eq(b.at(), 0, 'the Back button on the screen takes its step out');
+  const one = b.steps.add({ back() {} });
+  b.settle();
+  one();
+  const two = b.steps.add({ back() {} });
+  b.settle();
+  eq(b.at(), 1, 'one closing as another opens is still one step');
+  b.swipe();
+  eq(b.at(), 1, 'something that stays open gets its step back');
+  two();
+  b.settle();
+  eq(b.at(), 0, 'leaving Scout leaves nothing behind');
+}
+
+// ---------- the pick list's words ----------
+const stats = (x = {}) => ({ n: 3, want: {}, broke: { yes: 0, of: 0 }, parked: { yes: 0, of: 0 }, avg: {}, usual: {}, est: {}, ...x });
+const row = (number, s, rank) => ({ number, rank, info: { stats: s } });
+eq(P.whyText(row(1, stats({ avg: { tips: 2 }, parked: { yes: 3, of: 3 }, want: { Yes: 2 } }))), 'Tips the Hive 2 times a match, parked every time. 2 scouts want them.', 'a plain reason');
+eq(P.whyText(row(1, stats({ avg: { tips: 1 }, broke: { yes: 1, of: 3 }, parked: { yes: 1, of: 3 } }))), 'Broke down in 1 of 3 matches, tips the Hive once a match.', 'breaking down comes first');
+eq(P.whyText({ number: 1, rank: { rank: 4 } }), 'Nobody has watched them yet. Officially #4.', 'nobody watched them');
+eq(P.whyText({ number: 1, sum: { n: 2 } }), 'No counts yet, only ratings.', 'only old ratings');
+eq([P.officially({ rank: 2, wins: 3, losses: 1 }), P.officially({ rank: 11 }), P.officially({ rank: 23, wins: 0, losses: 2, ties: 1 }), P.officially({ rank: 101 }), P.officially(null)], ['Ranked 2nd, won 3, lost 1', 'Ranked 11th', 'Ranked 23rd, won 0, lost 2, tied 1', 'Ranked 101st', ''], 'the official standing');
+const rows = [
+  row(10, stats({ est: { total: 30 } })),
+  row(11, stats({ est: { total: 30 }, want: { Yes: 1 } })),
+  row(12, stats({ est: { total: 40 }, broke: { yes: 2, of: 2 } })),
+  row(13, null, { rank: 1 }),
+  row(14, null),
+  row(TEAM_NUMBER, stats({ est: { total: 99 } })),
+];
+eq(P.countedOrder(rows), [11, 10, 12, 13, 14], 'by what scouts counted: wanted up, broken down, unwatched last by rank, never us');
+const marks = { dont: [3], taken: [5] };
+const order = [1, 2, 3, 4, 5, 6];
+eq(P.tableOrder(order, marks), { open: [1, 2, 4, 6], gone: [3, 5] }, 'still there, and gone');
+eq(P.moveOpen(order, 4, -1, marks), [1, 4, 3, 2, 5, 6], 'up one, over the gone one, which keeps its place');
+eq([P.moveOpen(order, 1, -1, marks), P.moveOpen(order, 6, 1, marks), P.moveOpen(order, 3, 1, marks)], [order, order, order], 'the ends and the gone ones stay');
+eq(P.putOpen(order, [6, 4, 2, 1], marks), [6, 4, 3, 2, 5, 1], 'dragged into a new order');
+done();

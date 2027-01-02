@@ -136,12 +136,12 @@ export function RatingStar({ value = {}, onChange, label = 'Ratings, 1 to 5' }) 
     }
     if (drag && drag.i >= 0 && bubble.current) {
       const [x, y] = pointAt(drag.i, at[drag.i], b);
-      // Above the finger; beside it when there's no room above (the top point
-      // near the top of the screen).
-      const up = y + drag.top > 118;
+      // Above the finger; beside it for the top point, where the words are
+      // above (and when there's no room above on the screen).
+      const up = drag.i !== 0 && y + drag.top > 118;
       const side = x > b.cx ? -1 : 1;
       const bx = up ? Math.max(34, Math.min(b.width - 34, x)) : x + side * 78;
-      const by = up ? y - 78 : y + 6;
+      const by = up ? y - 78 : y - 14;
       bubble.current.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0)`;
     }
   };
