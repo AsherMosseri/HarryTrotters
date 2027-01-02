@@ -45,15 +45,15 @@ export function markersOf(pins) {
    in robotLayouts.transforms, so ideas open in both. */
 export const startMoves = (moves = {}) => ({ now: moves, past: [], saved: moves });
 const KEEP = 60;
+// (A piece can be called "constructor".)
+export const own = (o, key) => (o && Object.hasOwn(o, key) ? o[key] : undefined);
 const step = (s, now) => ({ ...s, now, past: [...s.past, s.now].slice(-KEEP) });
 // at: where it is now, or null for back where it belongs.
 export function movePart(s, key, at) {
   const now = { ...s.now };
-  if (at) now[key] = at;
-  else {
-    if (!now[key]) return s;
-    delete now[key];
-  }
+  if (at) return step(s, { ...now, [key]: at });
+  if (!own(now, key)) return s;
+  delete now[key];
   return step(s, now);
 }
 export const putAllBack = (s) => (Object.keys(s.now).length ? step(s, {}) : s);
@@ -62,19 +62,19 @@ export const savedMoves = (s) => ({ ...s, saved: s.now });
 const same = (a, b) => !!a && !!b && ['p', 'q'].every((k) => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-6));
 export function unsaved(s) {
   const keys = new Set([...Object.keys(s.now), ...Object.keys(s.saved)]);
-  for (const k of keys) if (!same(s.now[k], s.saved[k])) return true;
+  for (const k of keys) if (!same(own(s.now, k), own(s.saved, k))) return true;
   return false;
 }
 export const movedCount = (s) => Object.keys(s.now).length;
 // An idea as it was saved, whatever is missing from an old one. Parts this
 // version doesn't have are left out.
 export function movesOf(layout, has = () => true) {
-  const out = {};
+  const out = [];
   for (const [k, t] of Object.entries(layout?.transforms || {})) {
     if (!has(k) || !Array.isArray(t?.p) || t.p.length !== 3) continue;
-    out[k] = { p: t.p.map(Number), q: Array.isArray(t.q) && t.q.length === 4 ? t.q.map(Number) : [0, 0, 0, 1] };
+    out.push([k, { p: t.p.map(Number), q: Array.isArray(t.q) && t.q.length === 4 ? t.q.map(Number) : [0, 0, 0, 1] }]);
   }
-  return out;
+  return Object.fromEntries(out);
 }
 
 /* ---------- what changed between two versions ----------
@@ -113,7 +113,8 @@ export function changesOf(diff, nodesNew, nodesOld) {
     const seen = new Set();
     for (const key of keys) {
       let top = key;
-      for (let p = nodes.get(key)?.parent; p && allOf(p); p = nodes.get(p).parent) top = p;
+      while (nodes.get(top).face && nodes.get(top).parent) top = nodes.get(top).parent; // one of its colors
+      for (let p = nodes.get(top).parent; p && allOf(p); p = nodes.get(p).parent) top = p;
       if (seen.has(top)) continue;
       seen.add(top);
       const count = leaves(nodes, top).length;
@@ -127,19 +128,55 @@ export function changesOf(diff, nodesNew, nodesOld) {
   return out;
 }
 export const CHANGE_WORDS = { added: 'New', moved: 'Moved', removed: 'Gone' };
-// How far something moved, in words: "2 in up", "½ in".
-export function farWords(by) {
-  if (!by) return '';
+// How something moved, in words: "Moved up 2 in". These are about the robot,
+// not the picture, which may be turned any way.
+export function movedWords(by) {
+  if (!by) return 'Moved';
   const inches = by.map((v) => v / 0.0254);
   const far = Math.hypot(...inches);
   const size = far < 0.25 ? 'a little' : far < 10 ? `${String(Math.round(far * 2) / 2).replace(/^0\.5$/, '½').replace(/\.5$/, '½')} in` : `${Math.round(far)} in`;
   // Only along one way has a word for it. (The robot's front is toward -z.)
   const i = inches.findIndex((v) => Math.abs(v) > far * 0.96);
-  const way = i < 0 ? '' : [['left', 'right'], ['down', 'up'], ['forward', 'back']][i][inches[i] > 0 ? 1 : 0];
-  return [size, way].filter(Boolean).join(' ');
+  if (i < 0) return `Moved ${size}`;
+  if (i === 1) return `Moved ${inches[1] > 0 ? 'up' : 'down'} ${size}`;
+  return `Moved ${size} ${i ? 'toward' : 'to'} the robot’s ${[['left', 'right'], [], ['front', 'back']][i][inches[i] > 0 ? 1 : 0]}`;
+}
+
+/* ---------- which way the buttons go ----------
+   Left is left on the screen, however the robot is turned: the robot's own way
+   closest to it, so a part always moves straight along the robot. Up and Down
+   are off the floor and back. Forward is away from you (up the screen, seen
+   from above or below). Turning goes by the side you see: Turn left sends it
+   left, Tilt up sends it up, and Roll left tips the top over to the left; seen
+   from above, Turn left is around to the left, like a dial.
+   yaw, pitch: the way it's looked at (viewer.js angle()). */
+const flip = (v) => v.map((x) => -x || 0);
+export function waysOf(yaw, pitch) {
+  const q = Math.round(yaw / (Math.PI / 2));
+  const [s, c] = [Math.round(Math.sin((q * Math.PI) / 2)) || 0, Math.round(Math.cos((q * Math.PI) / 2)) || 0];
+  const right = [c, 0, -s || 0];
+  const toYou = [s, 0, c];
+  const up = [0, 1, 0];
+  const above = Math.abs(pitch) > Math.PI / 4 ? Math.sign(pitch) : 0;
+  const forward = above < 0 ? toYou : flip(toYou);
+  // What's out of the screen, and what's up it.
+  const out = above ? [0, above, 0] : toYou;
+  const high = above ? forward : up;
+  const turn = above ? out : flip(high);
+  const roll = above ? flip(high) : out;
+  return {
+    move: { left: flip(right), right, up, down: flip(up), forward, back: flip(forward) },
+    turn: { left: turn, right: flip(turn), up: flip(right), down: right, rollLeft: roll, rollRight: flip(roll) },
+  };
 }
 
 /* ---------- the list of pieces ---------- */
+// That piece, or something in it. (Not by how the keys start: a name can have
+// a slash in it.)
+export function isIn(nodes, key, group) {
+  for (let k = key; k; k = nodes?.get(k)?.parent) if (k === group) return true;
+  return false;
+}
 // The rows that show: the groups that are open, or what a search finds.
 // tree: [{ key, name, depth, parent, children }] in order.
 export function pieceRows(tree, { open, query = '' }) {
@@ -178,6 +215,11 @@ export function showPiece(nodes, hidden, key) {
   }
   return next;
 }
+
+// A drawing with no words still says something in a list (today's page shows
+// only the words).
+export const DRAWN = 'See the drawing';
+export const hasWords = (p) => !!p?.text && p.text !== DRAWN;
 
 export const sizeWords = (bytes) => (bytes >= 1e6 ? `${(bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`);
 export const countWords = (n, one, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;

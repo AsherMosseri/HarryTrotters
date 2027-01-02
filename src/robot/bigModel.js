@@ -105,7 +105,7 @@ export async function openRobot(version, { signal, onProgress } = {}) {
   const stop = () => {
     if (signal?.aborted) throw fail('stopped');
   };
-  if (version.sample) return bake(analyzeModel(buildSampleRobot(version.sample)), { stop, onProgress });
+  if (version.sample) return bake(analyzeModel(buildSampleRobot(version.sample), { every: true }), { stop, onProgress });
   const keep = /^https?:/.test(version.url || '');
   let buffer = keep ? await fromShelf(version.id) : null;
   stop();
@@ -141,13 +141,13 @@ export async function readRobot(buffer, { stop = () => {}, onProgress } = {}) {
     if (o.isMesh && mine?.primitives !== undefined && up?.meshes === mine.meshes && o.parent.children.length > 1) o.userData.face = true;
   });
   await breathe();
-  return bake(analyzeModel(gltf.scene), { stop, onProgress });
+  return bake(analyzeModel(gltf.scene, { every: true }), { stop, onProgress });
 }
 
 // What a file has in it, for the upload form.
 export async function checkFile(file) {
   const robot = await readRobot(await file.arrayBuffer());
-  const out = { parts: robot.nodes.size, triangles: robot.triangles };
+  const out = { parts: robot.tree.length, triangles: robot.triangles };
   robot.dispose();
   return out;
 }
@@ -161,7 +161,7 @@ async function bake(model, { stop = () => {}, onProgress } = {}) {
   root.updateMatrixWorld(true);
   const nodeOf = (o) => {
     for (let p = o; p; p = p.parent) if (p.userData.partKey && nodes.has(p.userData.partKey)) return nodes.get(p.userData.partKey);
-    return order[0] || null;
+    return order[0];
   };
   // The parts in the order of the tree, so a group is one run of them.
   const meshes = [];
@@ -169,6 +169,8 @@ async function bake(model, { stop = () => {}, onProgress } = {}) {
   const buckets = new Map(); // one for plain colors, and one for each picture used on a part
   const atoms = [];
   for (const o of meshes) {
+    const node = nodeOf(o);
+    if (!node) continue;
     const m = [].concat(o.material)[0];
     const map = m?.map && o.geometry.attributes.uv ? m.map : null;
     if (!buckets.has(map)) buckets.set(map, { map, verts: 0, index: 0, at: 0, iAt: 0 });
@@ -180,7 +182,7 @@ async function bake(model, { stop = () => {}, onProgress } = {}) {
     }
     const copies = o.isInstancedMesh ? o.count : 1;
     const count = g.index ? g.index.count : g.attributes.position.count;
-    atoms.push({ node: nodeOf(o), object: o, geometry: g, material: m, bucket: b, copies, verts: g.attributes.position.count, count });
+    atoms.push({ node, object: o, geometry: g, material: m, bucket: b, copies, verts: g.attributes.position.count, count });
     b.verts += g.attributes.position.count * copies;
     b.index += count * copies;
   }

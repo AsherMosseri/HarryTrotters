@@ -3,13 +3,13 @@
 // versions, the list of pieces, and reading a file. node scripts/test-robot.mjs
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CHANGE_WORDS, changesOf, farWords, hiddenIn, isOpen, markersOf, movePart, movedCount, movesOf, onlyThis, pieceRows, putAllBack, savedMoves, showPiece, sizeWords, sortPins, startMoves, stateLabel, stateOf, statePatch, STATES, undoMove, unsaved } from '../src/robot/robotLogic.js';
+import { CHANGE_WORDS, DRAWN, changesOf, hasWords, hiddenIn, isIn, isOpen, markersOf, movePart, movedCount, movedWords, movesOf, onlyThis, pieceRows, putAllBack, savedMoves, showPiece, sizeWords, sortPins, startMoves, stateLabel, stateOf, statePatch, STATES, undoMove, unsaved, waysOf } from '../src/robot/robotLogic.js';
 import { analyzeModel, diffModels } from '../src/robot/model.js';
 import { buildSampleRobot } from '../src/robot/sampleRobot.js';
-import { openRobot, readRobot } from '../src/robot/bigModel.js';
-import { bigRobot } from './robot-model.mjs';
+import { checkFile, openRobot, readRobot } from '../src/robot/bigModel.js';
+import { bigRobot, smallRobot } from './robot-model.mjs';
 import { backSteps } from '../src/components/scout/backSteps.js';
-import { guardPage, heldBack } from '../src/leaveGuard.js';
+import { guardPage, guarded, heldBack, holdReload } from '../src/leaveGuard.js';
 
 let passed = 0;
 let failed = 0;
@@ -103,22 +103,64 @@ const v2 = analyzeModel(buildSampleRobot(2));
 await test('what changed: a new group is one line, and one that moved as one', () => {
   const c = changesOf(diffModels(v1, v2), v2.nodes, v1.nodes);
   assert.deepEqual(c.map((x) => [x.kind, x.name]), [['added', 'Claw'], ['moved', 'Intake']]);
-  assert.equal(farWords(c[1].by), '2 in up');
+  assert.equal(movedWords(c[1].by), 'Moved up 2 in');
   assert.equal(c[0].count, 3);
 });
 await test('the other way around, it’s gone and it moved down', () => {
   const c = changesOf(diffModels(v2, v1), v1.nodes, v2.nodes);
   assert.deepEqual(c.map((x) => [CHANGE_WORDS[x.kind], x.name]), [['Moved', 'Intake'], ['Gone', 'Claw']]);
-  assert.equal(farWords(c[0].by), '2 in down');
+  assert.equal(movedWords(c[0].by), 'Moved down 2 in');
 });
 await test('the same version has no changes', () => assert.deepEqual(changesOf(diffModels(v1, v1), v1.nodes, v1.nodes), []));
 await test('how far, in words', () => {
   const IN = 0.0254;
-  assert.equal(farWords([0.5 * IN, 0, 0]), '½ in right');
-  assert.equal(farWords([0, 0, -1.5 * IN]), '1½ in forward');
-  assert.equal(farWords([0, 0.1 * IN, 0]), 'a little up');
-  assert.equal(farWords([3 * IN, 4 * IN, 0]), '5 in');
-  assert.equal(farWords([0, -20 * IN, 0]), '20 in down');
+  assert.equal(movedWords([0.5 * IN, 0, 0]), 'Moved ½ in to the robot’s right');
+  assert.equal(movedWords([0, 0, -1.5 * IN]), 'Moved 1½ in toward the robot’s front');
+  assert.equal(movedWords([0, 0.1 * IN, 0]), 'Moved up a little');
+  assert.equal(movedWords([3 * IN, 4 * IN, 0]), 'Moved 5 in');
+  assert.equal(movedWords([0, -20 * IN, 0]), 'Moved down 20 in');
+});
+
+/* ---------- which way the buttons go ---------- */
+// Where something goes on the screen (right, up) and away from you.
+const dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
+const seen = (yaw, pitch) => {
+  const out = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const up = [out[1] * right[2] - out[2] * right[1], out[2] * right[0] - out[0] * right[2], out[0] * right[1] - out[1] * right[0]];
+  return { right: (v) => dot(v, right), up: (v) => dot(v, up), away: (v) => -dot(v, out) };
+};
+const views = [];
+for (let y = -7; y <= 7; y += 0.13) for (const pitch of [-1.5, -0.9, -0.3, 0.06, 0.34, 0.7, 0.9, 1.53]) views.push([y, pitch]);
+await test('Left goes left on the screen, however the robot is turned', () => {
+  for (const [yaw, pitch] of views) {
+    const { move } = waysOf(yaw, pitch);
+    const s = seen(yaw, pitch);
+    const say = `yaw ${yaw.toFixed(2)}, pitch ${pitch}`;
+    assert.ok(s.right(move.left) < -0.7 && s.right(move.right) > 0.7, `Left and Right, ${say}`);
+    for (const [a, b] of [['left', 'right'], ['up', 'down'], ['forward', 'back']]) assert.deepEqual(move[a], move[b].map((v) => -v || 0), `${a} and ${b}, ${say}`);
+    for (const v of Object.values(move)) assert.equal(v.filter(Boolean).length, 1, `along one way, ${say}`);
+    assert.deepEqual(move.up, [0, 1, 0]);
+    if (Math.abs(pitch) > 0.8) assert.ok(s.up(move.forward) > 0.4, `Forward goes up the screen, ${say}`);
+    else assert.ok(s.away(move.forward) > 0.3, `Forward goes away from you, ${say}`);
+    assert.equal(new Set(['left', 'up', 'forward'].map((k) => move[k].findIndex(Boolean))).size, 3, `three different ways, ${say}`);
+  }
+});
+await test('and Turn left, Tilt up and Roll left go by what you see', () => {
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  for (const [yaw, pitch] of views) {
+    const { move, turn } = waysOf(yaw, pitch);
+    const s = seen(yaw, pitch);
+    const flat = Math.abs(pitch) > Math.PI / 4;
+    const out = flat ? [0, Math.sign(pitch), 0] : move.back;
+    const high = flat ? move.forward : move.up;
+    // Turning about an axis sends a point v toward axis × v.
+    if (flat) assert.ok(s.right(cross(turn.left, high)) < -0.6, 'seen from above, the far side goes left');
+    else assert.ok(s.right(cross(turn.left, out)) < -0.6, 'the side you see goes left');
+    assert.ok(s.up(cross(turn.up, out)) > 0.3, 'the side you see goes up');
+    if (!flat) assert.ok(s.right(cross(turn.rollLeft, high)) < -0.6, 'the top goes left');
+    for (const [a, b] of [['left', 'right'], ['up', 'down'], ['rollLeft', 'rollRight']]) assert.deepEqual(turn[a], turn[b].map((v) => -v || 0));
+  }
 });
 
 /* ---------- the list ---------- */
@@ -169,7 +211,7 @@ await test('a file: read, packed, compared, let go', async () => {
   assert.ok(a.atoms.some((x) => x.glass));
   const c = changesOf(diffModels(a, b), b.nodes, a.nodes);
   assert.deepEqual(c.map((x) => [x.kind, x.name, x.count]), [['moved', 'Group 3', 10], ['removed', 'Group 6', 10]]);
-  assert.equal(farWords(c[0].by), '1 in up');
+  assert.equal(movedWords(c[0].by), 'Moved up 1 in');
   a.dispose();
   assert.equal(a.packs.length + a.atoms.length, 0);
 });
@@ -177,7 +219,86 @@ await test('a file that isn’t a robot says so', async () => {
   await assert.rejects(readRobot(new TextEncoder().encode('hello there').buffer), (e) => e.code === 'unreadable');
 });
 
+/* ---------- odd files ---------- */
+const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+const scene = (list) => {
+  const node = ({ name, children = [], box, boxes, translation = [0, 0, 0] }) => {
+    const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1));
+    const o = box ? mesh() : new THREE.Group();
+    for (const _ of boxes || []) {
+      const m = mesh();
+      m.userData.face = true;
+      o.add(m);
+    }
+    o.name = name;
+    o.position.set(...translation);
+    for (const i of children) o.add(node(list[i]));
+    return o;
+  };
+  const root = new THREE.Group();
+  root.add(node(list[0]));
+  root.updateMatrixWorld(true);
+  return root;
+};
+const B = [0, 0, 0, 0.1, 0.1, 0.1];
+await test('a file that is one single part is one piece', async () => {
+  for (const list of [[{ name: 'Everything', box: B }], [{ name: 'Robot', children: [1] }, { name: 'Everything', box: B }]]) {
+    const r = await readRobot(buffer(smallRobot(list)));
+    assert.equal(r.tree.length, 1);
+    assert.equal(r.tree[0].name, 'Everything');
+    assert.ok(r.atoms.length === 1 && r.atoms[0].node === r.order[0]);
+    const m = await checkFile(new Blob([smallRobot(list)]));
+    assert.deepEqual([m.parts, m.triangles], [1, 12]);
+  }
+});
+await test('a part of several colors goes by its own name, at the top too', async () => {
+  const one = await readRobot(buffer(smallRobot([{ name: 'Painted Plate', boxes: [B, [0, 0.1, 0, 0.1, 0.2, 0.1]] }])));
+  assert.deepEqual(one.tree.map((n) => n.name), ['Painted Plate']);
+  const two = await readRobot(buffer(smallRobot([{ name: 'R', children: [1, 2] }, { name: 'Painted Plate', boxes: [B, B] }, { name: 'Rail', box: B }])));
+  assert.deepEqual(two.tree.map((n) => n.name), ['Painted Plate', 'Rail']);
+  assert.ok(two.atoms.every((a) => a.node));
+});
+const slashes = [{ name: 'R', children: [1, 2] }, { name: 'Plate 1/4 in', box: B }, { name: 'Plate 1', box: B, translation: [1, 0, 0], children: [3] }, { name: '4 in', box: B, translation: [1, 0.2, 0] }];
+await test('names with a slash don’t collide, and an old key finds the piece it always did', async () => {
+  const r = await readRobot(buffer(smallRobot(slashes)));
+  assert.equal(r.nodes.size, 3);
+  assert.equal(r.tree.length, 3);
+  for (const n of r.order) assert.equal(r.nodes.get(n.key), n);
+  const before = analyzeModel(scene(slashes)); // today's page, and what was saved
+  const now = analyzeModel(scene(slashes), { every: true });
+  for (const [key, n] of before.nodes) assert.ok(now.nodes.get(key).center.distanceTo(n.center) < 1e-9, key);
+  assert.ok(isIn(r.nodes, 'Plate 1/4 in', 'Plate 1') && ![...r.nodes.keys()].filter((k) => k.includes('##')).some((k) => isIn(r.nodes, k, 'Plate 1')));
+});
+await test('the same keys as today’s page for everything else', () => {
+  for (const v of [1, 2]) assert.deepEqual([...analyzeModel(buildSampleRobot(v), { every: true }).nodes.keys()], [...analyzeModel(buildSampleRobot(v)).nodes.keys()]);
+});
+await test('a piece called constructor moves like any other', () => {
+  let s = startMoves();
+  assert.equal(movePart(s, 'constructor', null), s);
+  for (const k of ['constructor', '__proto__']) {
+    s = movePart(startMoves(), k, at(1));
+    assert.ok(unsaved(s) && movedCount(s) === 1);
+    const l = movesOf(JSON.parse(JSON.stringify({ transforms: s.now })));
+    assert.deepEqual(Object.keys(l), [k]);
+  }
+});
+await test('a drawing with no words has some for the old page', () => {
+  assert.ok(DRAWN.length > 5 && !hasWords({ text: DRAWN }) && !hasWords({}) && hasWords({ text: 'Wider' }));
+});
+
 /* ---------- leaving ---------- */
+await test('closing the app asks for as long as anything isn’t saved', () => {
+  const on = new Set();
+  globalThis.window = { addEventListener: (_, f) => on.add(f), removeEventListener: (_, f) => on.delete(f) };
+  const [a, b] = [holdReload(), holdReload()];
+  assert.ok(on.size === 1 && guarded());
+  a();
+  a();
+  assert.ok(on.size === 1 && guarded());
+  b();
+  assert.ok(!on.size && !guarded());
+  delete globalThis.window;
+});
 await test('another page waits for an answer; this one doesn’t', () => {
   let left = '';
   assert.equal(heldBack('chat', () => {}), false);

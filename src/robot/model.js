@@ -38,7 +38,10 @@ function hasMesh(obj) {
   return meshCache.get(obj);
 }
 
-export function analyzeModel(scene) {
+// every (4.0's page): a robot that's all one piece is a piece too, and two
+// pieces never share a key. A key an older pin or idea was saved with still
+// finds the piece it found before.
+export function analyzeModel(scene, { every = false } = {}) {
   const root = new THREE.Group();
   root.name = '__model';
   root.add(scene);
@@ -67,6 +70,7 @@ export function analyzeModel(scene) {
     const name = n > 1 ? `${base}#${n}` : base;
     const key = parentKey ? `${parentKey}/${name}` : name;
     const node = { key, name: displayName(base), object: obj, depth, parent: parentKey, children: [] };
+    if (every) Object.assign(node, { up: nodes.get(parentKey) || whole, also: [] });
     nodes.set(key, node);
     order.push(node);
     obj.userData.partKey = key;
@@ -82,6 +86,7 @@ export function analyzeModel(scene) {
       const parent = parentKey && nodes.get(parentKey);
       if (child.isMesh && parent && obj.children.length === 1 && displayName(rawName(child)) === parent.name) {
         child.userData.partKey = parentKey;
+        parent.also?.push(child);
         walk(child, parentKey, depth);
         continue;
       }
@@ -92,7 +97,16 @@ export function analyzeModel(scene) {
       add(child, parentKey, depth, siblingNames);
     }
   };
-  walk(top, '', 0);
+  // All of it in one mesh, or in the several colors of one part: that's the
+  // piece. What's inside it goes by the same keys as ever.
+  let whole = null;
+  if (every && (top.isMesh || top.children.some((c) => c.userData.face))) {
+    const base = rawName(top) || 'Part';
+    whole = { key: base, name: displayName(base), object: top, depth: 0, up: null, also: [], children: [] };
+    order.push(whole);
+  }
+  walk(top, '', whole ? 1 : 0);
+  if (every) untangle(nodes, order);
 
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -116,6 +130,27 @@ export function analyzeModel(scene) {
   const explodeParts = order.filter((n) => n.depth === 0);
 
   return { root, nodes, order, explodeParts, box, size: box.getSize(new THREE.Vector3()), center, triangles: Math.round(triangles) };
+}
+
+// "Plate 1/4 in" beside a group "Plate 1" with a "4 in" in it: two pieces, one
+// key. The last one is who that key has always found, so it keeps it.
+function untangle(nodes, order) {
+  const last = new Map(order.map((n) => [n.key, n]));
+  const used = new Set(last.keys());
+  for (const n of order) {
+    if (last.get(n.key) === n) continue;
+    let i = 2;
+    while (used.has(`${n.key}##${i}`)) i++;
+    n.key = `${n.key}##${i}`;
+    used.add(n.key);
+  }
+  nodes.clear();
+  for (const n of order) Object.assign(n, { parent: n.up?.key || '', children: [] });
+  for (const n of order) {
+    nodes.set(n.key, n);
+    n.up?.children.push(n.key);
+    for (const o of [n.object, ...n.also]) o.userData.partKey = n.key;
+  }
 }
 
 // Parts are matched between versions by their place in the tree and name.

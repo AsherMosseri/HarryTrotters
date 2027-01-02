@@ -7,16 +7,21 @@
 //   solo      a piece taken out by itself (its key)
 //   ghost     with solo: where it goes, in a see-through robot
 //   lit       a piece that glows
-//   look      a piece to go close to; around: how solid the rest is then
+//   look      a piece to turn to, with all of the robot in the room there is
+//             (a very small one: close to it); around: how solid the rest is
 //   explode   0 to 1, pulled apart
 //   hidden, clear   keys that are hidden, or see-through
 //   tint      { key: color } what changed; everything else goes faint
 //   tintOld   the same for the other version
 //   from      { key: [x, y, z] } where a moved piece slides in from
+//   handles   'move' or 'turn': the lit part's handles; paint: their colors
+//             (left to right, up, front to back, held, edge, the middle)
 //   which     'new' (the robot), 'old' (the other version), 'both' side by side
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { TABLE_W, TEXELS } from './bigModel.js';
+import { dressHandles } from './handles.js';
+import { isIn, own } from './robotLogic.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FOV = 24;
@@ -138,6 +143,7 @@ function place(robot) {
     const up = node.parent && robot.nodes.get(node.parent);
     const d = node.center.clone().sub(up ? up.center : robot.center);
     if (d.length() < robot.span * 0.004) d.set(0, up ? 0 : robot.span * 0.25, 0);
+    if (node.face) d.set(0, 0, 0); // a part's colors stay together
     push.set(node.key, up ? d.multiplyScalar(1.15) : d.clone().normalize().multiplyScalar(robot.span * 0.2).addScaledVector(d, 0.7));
   }
   const ranges = (keys) => {
@@ -161,7 +167,7 @@ function place(robot) {
   return { robot, group, solid, glass, shade, parts, push, ranges, settleNode, mats: [...group.children.map((m) => m.material), depthMat], dirty: true, faint: false };
 }
 
-export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, calm = () => false } = {}) {
+export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, onTrouble, calm = () => false } = {}) {
   const gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   gl.setClearColor(0, 0);
   gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -236,16 +242,17 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
   let shadowDue = true;
   let gone = false;
   let lost = false;
+  let broke = false;
   let frames = 0;
   // How sharp: as sharp as the screen, less while a heavy robot turns slowly.
   let sharp = 1;
   let rough = 1;
   let slow = 0;
   const view = { yaw: VIEWS.home.yaw, pitch: VIEWS.home.pitch, dist: 1, t: V(), pan: V() };
-  const goal = { yaw: view.yaw, pitch: view.pitch, zoom: 1, t: V(), r: 1, pan: V() };
+  const goal = { yaw: view.yaw, pitch: view.pitch, zoom: 1, t: V(), r: 1, pan: V(), whole: null };
 
   const wake = () => {
-    if (raf || gone || lost) return;
+    if (raf || gone || lost || broke) return;
     last = performance.now();
     raf = requestAnimationFrame(loop);
   };
@@ -284,7 +291,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
           parts.opTo.fill(1, a, b);
           parts.glowTo.fill(0.9, a, b);
           parts.tint.fill(hex, a, b);
-          const from = slide && S.from?.[k];
+          const from = slide && own(S.from, k);
           if (from) for (let i = a; i < b; i++) parts.off.set(from, i * 3);
         }
       }
@@ -318,7 +325,9 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     if (!st) return;
     const { robot } = st;
     const solo = S.solo && byKey(S.solo);
-    const look = S.look && byKey(S.look, S.litOld && other ? other : now);
+    const lookIn = S.litOld && other ? other : now;
+    const look = S.look && byKey(S.look, lookIn);
+    goal.whole = null;
     const f = S.tint ? 0 : S.explode || 0;
     if (solo && S.ghost) {
       // Where it goes: all of the robot, so you see where on it.
@@ -332,8 +341,10 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       goal.r = Math.max(solo.r * 1.16, robot.span * 0.022);
     } else if (look) {
       goal.t.copy(look.center);
-      goal.r = Math.min(robot.radius, Math.max(look.r * 2.4, robot.radius * 0.56));
-      if (look.box.isEmpty()) goal.r = robot.radius;
+      goal.r = Math.max(look.r * 4, robot.radius * 0.3);
+      // All of it, unless the piece would be too small to see.
+      if (look.box.isEmpty() || look.r * 7 > robot.radius) goal.whole = lookIn;
+      frame();
     } else {
       goal.t.copy(robot.center);
       goal.t.y += robot.span * 0.04 * f;
@@ -345,9 +356,53 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     }
   }
 
+  // All of the robot, as big as it fits in the room the cards leave, for the
+  // way it's turned now.
+  function frame() {
+    const st = goal.whole;
+    if (!st) return;
+    const { robot } = st;
+    const [sy, cy, sp, cp] = [Math.sin(goal.yaw), Math.cos(goal.yaw), Math.sin(goal.pitch), Math.cos(goal.pitch)];
+    const out = V(sy * cp, sp, cy * cp);
+    const across = V(cy, 0, -sy);
+    const high = out.clone().cross(across);
+    const pts = [];
+    const p = V();
+    for (const a of robot.atoms)
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? a.box.max.x : a.box.min.x, i & 2 ? a.box.max.y : a.box.min.y, i & 4 ? a.box.max.z : a.box.min.z).sub(robot.center);
+        pts.push(p.dot(across), p.dot(high), p.dot(out));
+      }
+    const { uw, uh } = roomNow();
+    const tan = Math.tan(HALF);
+    let [x, y, dist] = [0, 0, 0];
+    for (let n = 0; n < 4; n++) {
+      dist = 0;
+      for (let i = 0; i < pts.length; i += 3) dist = Math.max(dist, pts[i + 2] + (Math.max(Math.abs(pts[i] - x) / uw, Math.abs(pts[i + 1] - y) / uh) * H) / tan);
+      if (!(dist > 0)) return;
+      // The same room left on both sides.
+      const e = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < pts.length; i += 3) {
+        const k = dist / (dist - pts[i + 2]);
+        const [a, b] = [(pts[i] - x) * k, (pts[i + 1] - y) * k];
+        e[0] = Math.min(e[0], a);
+        e[1] = Math.max(e[1], a);
+        e[2] = Math.min(e[2], b);
+        e[3] = Math.max(e[3], b);
+      }
+      x += (e[0] + e[1]) / 2;
+      y += (e[2] + e[3]) / 2;
+    }
+    goal.t.copy(robot.center).addScaledVector(across, x).addScaledVector(high, y);
+    goal.r = (dist * 1.05 * Math.sin(HALF) * Math.min(uh, uw * 0.98)) / H;
+  }
+
   function show(next, o = {}) {
     const was = S;
+    // A part in somebody's hand is put down first.
+    if (gizmo.dragging && (next.lit !== was.lit || next.handles !== was.handles)) letGo();
     S = next;
+    if (S.paint) handles.colors(S.paint);
     if (now) aim(now, false, { slide: o.slide || (S.solo && S.solo !== was.solo) });
     if (other) aim(other, true, o);
     aimCamera(was);
@@ -475,10 +530,13 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     const p = { t: pad.t, b: pad.b, r: 0, l: 0 };
     return [{ st: other, x: 0, w, pad: p }, { st: now, x: w, w, pad: p }];
   }
-  function distNow() {
+  // The room there is for the robot, in pixels.
+  function roomNow() {
     const [p] = panes();
-    const uw = Math.max(90, p.w - (p.pad.r || 0) - (p.pad.l || 0));
-    const uh = Math.max(90, H - (p.pad.b || 0) - (p.pad.t || 0));
+    return { uw: Math.max(90, p.w - (p.pad.r || 0) - (p.pad.l || 0)), uh: Math.max(90, H - (p.pad.b || 0) - (p.pad.t || 0)) };
+  }
+  function distNow() {
+    const { uw, uh } = roomNow();
     const full = S.solo && !S.ghost;
     return ((goal.r / Math.sin(HALF)) * (H / Math.min(uh, uw * (full ? 0.94 : 0.98)))) / goal.zoom;
   }
@@ -527,9 +585,19 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     if (Math.abs(gl.getPixelRatio() - r) < 0.01) return;
     gl.setPixelRatio(r);
   }
+  // Something wrong in the drawing: the page says so (and the rest of the app
+  // never notices).
   function loop(t) {
     raf = 0;
     if (gone || lost) return;
+    try {
+      step(t);
+    } catch (e) {
+      broke = true;
+      onTrouble?.(e);
+    }
+  }
+  function step(t) {
     const gap = t - last;
     const dt = Math.min(0.05, gap / 1000);
     last = t;
@@ -687,7 +755,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     if (!p.on) return false;
     const where = spotAt.clone();
     const hit = cast(p.x, p.y);
-    if (!hit || hit.key === key || hit.key.startsWith(`${key}/`)) return false;
+    if (!hit || isIn(now.robot.nodes, hit.key, key)) return false;
     return hit.far < where.distanceTo(cam.position) - now.robot.span * 0.02;
   }
 
@@ -696,7 +764,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
   const gizmoHelper = gizmo.getHelper();
   const grab = new THREE.Object3D(); // stands in the middle of the part, straight up
   scene.add(grab, gizmoHelper);
-  gizmo.setSize(1.1);
+  const handles = dressHandles(gizmo);
   let held = null; // the part, and where it was when the handle was taken
   const startMat = new THREE.Matrix4();
   const localOf = (node) => ({ p: node.object.position.toArray(), q: node.object.quaternion.toArray() });
@@ -717,13 +785,27 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     gizmo.setMode(S.handles === 'turn' ? 'rotate' : 'translate');
     gizmo.attach(grab);
   }
+  // The finger went away without letting go (a call, the phone's own swipe):
+  // the part stays where it is, like any other move.
+  function letGo() {
+    if (!gizmo.dragging) return;
+    canvas.removeEventListener('pointermove', gizmo._onPointerMove);
+    gizmo.pointerUp(null);
+  }
   // Give a part a new place on the robot, whatever group it's in.
   function setWorld(node, mat) {
     const up = node.object.parent;
     up.updateWorldMatrix(true, false);
     const l = new THREE.Matrix4().copy(up.matrixWorld).invert().multiply(mat);
-    const s = V();
-    l.decompose(node.object.position, node.object.quaternion, s);
+    // A mirrored part stays mirrored the way it was: three.js would take any
+    // mirroring for one from left to right.
+    const e = l.elements;
+    ['x', 'y', 'z'].forEach((a, i) => {
+      const size = Math.hypot(e[i * 4], e[i * 4 + 1], e[i * 4 + 2]) * (node.object.scale[a] < 0 ? -1 : 1);
+      if (size) for (let k = 0; k < 3; k++) e[i * 4 + k] /= size;
+    });
+    node.object.position.setFromMatrixPosition(l);
+    node.object.quaternion.setFromRotationMatrix(l).normalize();
     now.settleNode(node);
     now.busy = true;
     shadowDue = true;
@@ -769,7 +851,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
   function setMoves(moves = {}) {
     if (!now) return;
     for (const node of now.robot.order) {
-      const t = moves[node.key];
+      const t = own(moves, node.key);
       if (t) {
         node.object.position.fromArray(t.p);
         node.object.quaternion.fromArray(t.q);
@@ -867,6 +949,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     }
   };
   const upAs = (tap) => (e) => {
+    if (!tap) letGo();
     if (!P.delete(e.pointerId)) return;
     if (tap && !P.size && went < 8 && e.button === 0 && performance.now() - startedAt < 900) {
       const [x, y] = posOf(e);
@@ -904,6 +987,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
   /* ---------- the phone takes the picture away ---------- */
   const onGone = (e) => {
     e.preventDefault();
+    letGo();
     lost = true;
     cancelAnimationFrame(raf);
     raf = 0;
@@ -937,8 +1021,9 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     // The version on the stage. keep: turned the way it is now.
     setRobot(robot, { keep = false } = {}) {
       if (now?.robot === robot) return;
-      gizmo.detach();
       held = null;
+      letGo();
+      gizmo.detach();
       drop(now);
       now = robot ? place(robot) : null;
       if (now) scene.add(now.group);
@@ -961,6 +1046,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       goal.pitch = v.pitch;
       goal.zoom = 1;
       goal.pan.set(0, 0, 0);
+      frame();
       wake();
     },
     // Turn to face a spot (or the way a suggestion was made from).
@@ -980,12 +1066,33 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       goal.pitch = pitch;
       goal.zoom = 1;
       goal.pan.set(0, 0, 0);
+      frame();
       wake();
+    },
+    // Where a piece is, all of it, and where the robot is in the picture
+    // (scripts/check-robot.mjs).
+    boxOf(key) {
+      const node = byKey(key);
+      const b = new THREE.Box3();
+      for (let i = node.start; i < node.end; i++) b.union(now.robot.atoms[i].box.clone().applyMatrix4(moveOf(node)));
+      return [...b.min.toArray(), ...b.max.toArray()];
+    },
+    extent() {
+      const pane = drawn.find((p) => p.st === now);
+      const e = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      for (const a of now.robot.atoms)
+        for (let i = 0; i < 8; i++) {
+          const p = V(i & 1 ? a.box.max.x : a.box.min.x, i & 2 ? a.box.max.y : a.box.min.y, i & 4 ? a.box.max.z : a.box.min.z).applyMatrix4(pane.seen);
+          const [x, y] = [pane.x + (p.x / 2 + 0.5) * pane.w, (0.5 - p.y / 2) * H];
+          Object.assign(e, { l: Math.min(e.l, x), r: Math.max(e.r, x), t: Math.min(e.t, y), b: Math.max(e.b, y) });
+        }
+      return e;
     },
     angle: () => [goal.yaw, goal.pitch].map((v) => Math.round(v * 1000) / 1000),
     turn: turnBy,
     zoom,
     nudge,
+    letGo,
     setMoves,
     size(w, h, p) {
       pad = { t: 0, b: 0, r: 0, l: 0, ...p };
@@ -995,8 +1102,10 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
         sharp = Math.min(devicePixelRatio || 1, heavy() ? 2 : 2.5, Math.max(1, Math.sqrt(3.4e6 / (W * H))));
         gl.setPixelRatio(sharp);
         gl.setSize(W, H, false);
-        gizmo.setSize(Math.max(0.8, Math.min(1.25, 420 / H + 0.35)));
       }
+      const { uw, uh } = roomNow();
+      handles.fit(Math.max(96, Math.min(165, Math.min(uw, uh) * 0.36)), H);
+      frame();
       wake();
     },
     at,
@@ -1041,7 +1150,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       const pane = drawn.find((p) => p.st === now);
       const s = gizmoHelper.children[0]?.worldPosition;
       if (!pane) return null;
-      const f = grab.position.distanceTo(cam.position) * Math.min((1.9 * Math.tan(HALF)) / cam.zoom, 7) * (gizmo.size / 4);
+      const f = (2 * grab.position.distanceTo(cam.position) * Math.tan(HALF) * handles.unit) / H;
       const q = (s || grab.position).clone().add(V(0, f * 0.42, 0)).applyMatrix4(pane.seen);
       return { x: pane.x + (q.x / 2 + 0.5) * pane.w, y: (0.5 - q.y / 2) * H };
     },
@@ -1056,7 +1165,6 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       gizmo.dispose();
       drop(now);
       drop(other);
-      now = other = null;
       room?.dispose();
       key.shadow.dispose?.();
       floor.geometry.dispose();
@@ -1066,6 +1174,14 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       // Phones allow only a few of these at once: hand it back now, not
       // whenever the browser gets to it.
       gl.forceContextLoss();
+      // Nothing of the robot stays, even if something still holds this.
+      now = other = held = room = goal.whole = mid = null;
+      onTap = onFrame = onMove = onLost = onBack = onTrouble = null;
+      drawn = [];
+      S = {};
+      P.clear();
+      scene.environment = null;
+      scene.clear();
     },
   };
   return api;

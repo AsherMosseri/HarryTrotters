@@ -86,3 +86,59 @@ export function bigRobot({ parts = 3000, triangles = 1.5e6, groups = 24, shift =
   bh.writeUInt32LE(0x004e4942, 4);
   return Buffer.concat([head, jb, bh, ...chunks]);
 }
+
+// A small one, part by part, for the odd files people have: nodes are
+// { name, box | boxes, children, translation, scale, ... }, where a box is
+// [x0, y0, z0, x1, y1, z1] in meters and boxes gives one mesh several colors.
+export function smallRobot(list) {
+  const chunks = [];
+  const bufferViews = [];
+  const accessors = [];
+  const meshes = [];
+  let bytes = 0;
+  const add = (arr, more) => {
+    const b = Buffer.from(arr.buffer);
+    bufferViews.push({ buffer: 0, byteOffset: bytes, byteLength: b.length });
+    chunks.push(b);
+    bytes += b.length;
+    accessors.push({ bufferView: bufferViews.length - 1, ...more });
+    return accessors.length - 1;
+  };
+  const solid = (b) => {
+    const [x, y, z] = [0, 1, 2].map((i) => [b[i], b[i + 3]]);
+    const pos = new Float32Array(x.flatMap((i) => y.flatMap((j) => z.flatMap((k) => [i, j, k]))));
+    const idx = new Uint32Array([[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]].flatMap(([a, c, d, e]) => [a, c, d, a, d, e]));
+    return {
+      attributes: { POSITION: add(pos, { componentType: 5126, count: 8, type: 'VEC3', min: b.slice(0, 3), max: b.slice(3) }) },
+      indices: add(idx, { componentType: 5125, count: 36, type: 'SCALAR' }),
+    };
+  };
+  const nodes = list.map(({ box, boxes, ...n }) => {
+    const all = boxes || (box ? [box] : null);
+    return all ? { ...n, mesh: meshes.push({ primitives: all.map((b, i) => ({ ...solid(b), material: i % 3 })) }) - 1 } : n;
+  });
+  const inside = new Set(nodes.flatMap((n) => n.children || []));
+  const json = JSON.stringify({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i).filter((i) => !inside.has(i)) }],
+    nodes,
+    meshes,
+    materials: [[0.8, 0.4, 0.2, 1], [0.2, 0.5, 0.8, 1], [0.3, 0.7, 0.4, 1]].map((baseColorFactor) => ({ pbrMetallicRoughness: { baseColorFactor, metallicFactor: 0.1 } })),
+    accessors,
+    bufferViews,
+    buffers: [{ byteLength: bytes }],
+  });
+  const text = Buffer.from(json + ' '.repeat((4 - (Buffer.byteLength(json) % 4)) % 4));
+  const head = (len, kind) => {
+    const b = Buffer.alloc(8);
+    b.writeUInt32LE(len, 0);
+    b.writeUInt32LE(kind, 4);
+    return b;
+  };
+  const top = Buffer.alloc(12);
+  top.writeUInt32LE(0x46546c67, 0);
+  top.writeUInt32LE(2, 4);
+  top.writeUInt32LE(28 + text.length + bytes, 8);
+  return Buffer.concat([top, head(text.length, 0x4e4f534a), text, head(bytes, 0x4e4942), ...chunks]);
+}
