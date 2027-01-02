@@ -15,7 +15,7 @@ import { newRequestTitle } from '../../functions/shared/feedback.js';
 import { statsFromScout, summaryOf } from '../../functions/shared/teamStats.js';
 import { cleanPartnerName, partnerIdOf } from '../../functions/shared/scoutFeed.js';
 import { readSettings, shareChange, sharingSummary } from '../../functions/shared/scoutExport.js';
-import { cleanMatch, flatPts } from '../../functions/shared/scout2.js';
+import { claimId, cleanMatch, flatPts, isClaim } from '../../functions/shared/scout2.js';
 import * as CL from '../../functions/shared/checklists.js';
 import { TASK_LISTS, applyListOp } from '../../functions/shared/taskLists.js';
 import { NAME_FAIL, rosterMatch } from '../../functions/shared/signin.js';
@@ -955,6 +955,7 @@ if (!state.labSpotSeeded) {
 }
 if (!state.scoutSeeded) seedScout();
 if (!state.scout2Seeded) seedScout2();
+if (state.scout2Seeded < 2) seedScout3();
 if (!state.petsFamilySeeded) seedPetFamily();
 // The Lab log page (4.0, demoLabPage.js): weeks of logs, comments, reactions and missing logs.
 if (!state.labPageSeeded) seedLabPage(state, uid);
@@ -1784,6 +1785,30 @@ function seedScout2() {
     { id: 'demo-key-1', name: 'Stallyn Scout', partnerId: 'stallyn-scout', hint: 'htk_Xq3v', createdAt: now - 3 * 86400000, createdBy: REQUESTS_TO, lastUsedAt: now - 14 * min, received: 11, revoked: false, revokedAt: 0, canRead: true, share: { matches: true, pit: true, photos: false, autos: true }, lastReadAt: now - 9 * min, reads: 37, sent: 212 },
   ];
   state.scout2Seeded = 1;
+}
+// The new Scout pages in the demo: who they'd want as a partner on the
+// matches already scouted, and somebody watching a robot in the next match.
+function seedScout3() {
+  const rated = new Map((state.scoutEntries || []).map((e) => [e.id, Object.values(e.ratings || {})]));
+  state.scoutData = (state.scoutData || []).map((x, i) => {
+    const r = rated.get(x.id) || [];
+    if (x.kind !== 'match' || x.d?.wantPartner || !r.length || i % 4 === 3) return x;
+    const mean = r.reduce((a, b) => a + b, 0) / r.length;
+    return { ...x, d: { ...x.d, wantPartner: mean >= 3.8 ? 'Yes' : mean >= 2.8 ? 'Maybe' : 'No', ...(x.d.brokeDown == null ? { brokeDown: mean < 2 } : {}) } };
+  });
+  state.scoutData = [
+    ...state.scoutData.filter((x) => !isClaim(x)),
+    { id: claimId('demo-emma-novak'), kind: 'claim', team: 0, event: DEMO_EVENT, d: { match: '', at: 0 }, by: 'Emma Novak', byUid: 'demo-emma-novak', at: 0, pretend: true },
+  ];
+  state.scout2Seeded = 2;
+}
+// Emma is always watching a robot in the next match, whenever the demo is open.
+function demoClaims(list) {
+  if (!list.some((x) => x.pretend)) return list;
+  const now = Date.now();
+  const next = demoEventMatches()?.matches.find((m) => !m.score && m.time > now - 4 * 60000);
+  const team = (next?.red || []).concat(next?.blue || []).filter((n) => n !== 32313)[1];
+  return list.flatMap((x) => (!x.pretend ? [x] : team ? [{ ...x, team, d: { match: next.label, at: now }, at: now }] : []));
 }
 // Tournaments that ended get paid, the way payTournaments does it.
 function settleDemoTournaments(now = Date.now()) {
@@ -5406,7 +5431,7 @@ export const demoStore = {
   // Scout 2.0 (4.0): match details and pit scouts, and a partner site's
   // entries (made up here; the real ones come through the scoutFeed function).
   subscribeScoutData(cb) {
-    return listen(() => cb([...(state.scoutData || [])]));
+    return listen(() => cb(demoClaims([...(state.scoutData || [])])));
   },
   subscribeScoutImports(cb) {
     return listen(() => cb([...(state.scoutImports || [])]));
@@ -5428,6 +5453,18 @@ export const demoStore = {
   async deleteScoutMatch(id) {
     state.scoutEntries = (state.scoutEntries || []).filter((e) => e.id !== id);
     state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
+    commit();
+  },
+  async saveScoutClaim({ team, event, match }, actor) {
+    const byUid = actor.uid || 'demo';
+    const doc = { id: claimId(byUid), kind: 'claim', team, event: event || '', d: { match, at: Date.now() }, by: actor.name, byUid, at: Date.now() };
+    state.scoutData = [...(state.scoutData || []).filter((x) => x.id !== doc.id), doc];
+    commit();
+  },
+  async clearScoutClaim(actor) {
+    const id = claimId(actor.uid || 'demo');
+    if (!(state.scoutData || []).some((x) => x.id === id)) return;
+    state.scoutData = state.scoutData.filter((x) => x.id !== id);
     commit();
   },
   async saveScoutPit(id, { team, event, d, prev = null }, actor) {

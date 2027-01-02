@@ -15,11 +15,12 @@
 //   autos    the auto paths drawn on a scouted match
 //   pit      our pit scouting's five answers
 //   photos   pit photos, as links that stop working after an hour
-// Never: notes (a match's note, the pit's Notes), anything a partner sent us
+// Never: notes (a match's note, the pit's Notes), whether we want a team as a
+// partner (wantPartner: our own plans), who's watching which robot, anything a partner sent us
 // (scoutImports is never read), uids, emails or who uploaded a photo. Each
 // entry has the scout's current name (after renames), as the app shows it.
 
-import { cleanMatch, cleanPit, mirrorPoint, pairPts } from './scout2.js';
+import { cleanMatch, cleanPit, mirrorPoint, pairPts, shareable } from './scout2.js';
 import { RATING_IDS, TAG_IDS, TAGS } from './scout.js';
 import { TEAM_NUMBER } from './matches.js';
 import { AUTO } from './autoPath.js';
@@ -210,7 +211,7 @@ export function matchItems(m, share, rename) {
   const alliance = side || path?.alliance || '';
   const base = { team: e.team, event: m.event, match: typeof e.match === 'string' ? e.match.slice(0, 12) : '', alliance, by: e.createdBy, at: m.at, updatedAt: m.updatedAt };
   if (share.matches) {
-    const d = cleanMatch(raw);
+    const d = shareable(cleanMatch(raw));
     const ratings = {};
     for (const k of RATING_IDS) {
       const v = e.ratings?.[k];

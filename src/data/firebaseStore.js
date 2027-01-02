@@ -238,6 +238,7 @@ const setDoc = (...a) => queued(fsSetDoc(...a));
 const updateDoc = (...a) => queued(fsUpdateDoc(...a));
 const deleteDoc = (...a) => queued(fsDeleteDoc(...a));
 const quietSetDoc = (...a) => queued(fsSetDoc(...a), true);
+const quietDeleteDoc = (...a) => queued(fsDeleteDoc(...a), true);
 // Counted like the others, but this one says whether the server really did it
 // (it waits as long as that takes: race it).
 const deleteHeard = (...a) => sureOf(fsDeleteDoc(...a));
@@ -1659,6 +1660,15 @@ export const firebaseStore = {
     batch.delete(doc(db, 'scoutEntries', id));
     if (hasDetail) batch.delete(doc(db, 'scoutData', id));
     return batch.commit();
+  },
+  // Who's watching which robot (shared/scout2.js watching): one small doc a
+  // person, written on picking a robot and taken away on saving or leaving.
+  // Quiet: not one of the changes the offline strip counts.
+  saveScoutClaim({ team, event, match }, actor) {
+    return quietSetDoc(doc(db, 'scoutData', `claim-${actor.uid}`), { kind: 'claim', team, event: event || '', d: { match, at: Date.now() }, by: actor.name, byUid: actor.uid, at: Date.now() });
+  },
+  clearScoutClaim(actor) {
+    return quietDeleteDoc(doc(db, 'scoutData', `claim-${actor.uid}`));
   },
   saveScoutPit(id, { team, event, d, prev = null }, actor) {
     const ref = id ? doc(db, 'scoutData', id) : doc(collection(db, 'scoutData'));

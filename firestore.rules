@@ -1221,10 +1221,9 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if false;
     }
-    // Scouting (the Scout page). scoutTeams/{number}: every team at the event.
-    // The ftcEvents function fills in names and rankings; team management
-    // edits anything; anyone on the team can add a team that's missing and
-    // write its notes. No coins are paid for scouting.
+    // Scouting. scoutTeams/{number}: every team at the event. ftcEvents fills
+    // in names and rankings; team management edits anything; anyone can add a
+    // missing team and write its notes. Scouting pays no coins.
     match /scoutTeams/{id} {
       function validTeamDoc(d) {
         return d.keys().hasOnly(['number', 'name', 'city', 'event', 'source', 'rank', 'notes', 'notesBy', 'notesAt', 'nameHand', 'syncedAt', 'updatedAt', 'updatedBy'])
@@ -1281,13 +1280,12 @@ service cloud.firestore {
         && request.resource.data.get('dont', []) is list && request.resource.data.get('dont', []).size() <= 200
         && request.resource.data.get('taken', []) is list && request.resource.data.get('taken', []).size() <= 200;
     }
-    // Scout 2.0 (4.0). scoutData/{id}: a match's details (same id as its
-    // scoutEntries doc) or a pit scout. Written as yourself; you or team
-    // management change it.
+    // Scout 2.0 (4.0). scoutData/{id}: a match's details (its scoutEntries id),
+    // a pit scout, or who's watching a robot now (claim-{uid}, your own only).
     match /scoutData/{id} {
       function okData(d) {
         return d.keys().hasOnly(['kind', 'team', 'event', 'd', 'by', 'byUid', 'at', 'updatedAt'])
-          && d.kind in ['match', 'pit'] && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
+          && d.kind in ['match', 'pit', 'claim'] && (d.kind != 'claim' || id == 'claim-' + request.auth.uid) && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
       }
       allow read: if isMember();
       allow create: if isMember() && okData(request.resource.data) && request.resource.data.byUid == request.auth.uid && isMe(request.resource.data.by);

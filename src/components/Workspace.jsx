@@ -2721,6 +2721,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       createScoutMatch: (entry, detail) => store.createScoutMatch(entry, detail, actor).catch(fail),
       updateScoutMatch: (id, patch, detail, prev) => store.updateScoutMatch(id, patch, detail, prev, actor).catch(fail),
       deleteScoutMatch: (id, hasDetail) => store.deleteScoutMatch(id, hasDetail).catch(fail),
+      // Who's watching a robot: nice to know, never worth an error message.
+      saveScoutClaim: (c) => store.saveScoutClaim?.(c, actor)?.catch((e) => console.warn('scout claim', e)),
+      clearScoutClaim: () => store.clearScoutClaim?.(actor)?.catch((e) => console.warn('scout claim', e)),
       saveScoutPit: (id, data) => store.saveScoutPit(id, data, actor).catch(fail),
       deleteScoutData: (id) => store.deleteScoutData(id).catch(fail),
       uploadScoutPhoto: async (file) => {
