@@ -48,6 +48,7 @@ const run = async (mode, fn) => {
 //   form  the form it was taken in (pitForm), until that's saved
 //   pit   the saved pit scout it belongs to
 //   off   taken out with "Start over", while that can still be undone
+//   safe  it's on the device, not only in this page (not kept)
 let items = [];
 let mine = []; // the same, for the screens: no `off` ones
 const subs = new Set();
@@ -61,14 +62,14 @@ const tell = () => {
   }
   subs.forEach((f) => f());
 };
-const kept = ({ url, ...x }) => x; // eslint-disable-line no-unused-vars
+const kept = ({ url, safe, ...x }) => x; // eslint-disable-line no-unused-vars
 const put = (x) => run('readwrite', (s) => s.put(kept(x)));
 const change = (keys, patch) => {
   items = items.map((x) => (keys.includes(x.key) ? { ...x, ...patch } : x));
   items.filter((x) => keys.includes(x.key)).forEach(put);
   tell();
 };
-const shown = (x) => ({ ...x, url: URL.createObjectURL(new Blob([x.thumb], { type: 'image/jpeg' })) });
+const shown = (x) => ({ ...x, safe: true, url: URL.createObjectURL(new Blob([x.thumb], { type: 'image/jpeg' })) });
 
 export const useWaitingPhotos = () =>
   useSyncExternalStore(
@@ -84,9 +85,10 @@ export const pitForm = (event, team) => `${event || ''}|${team}`;
 
 export async function keepPhoto({ person, event = '', team, form = '', pit = '' }, { full, thumb, width, height }) {
   const x = shown({ key: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`, person, event, team, form, pit, off: false, at: Date.now(), full: await full.arrayBuffer(), thumb: await thumb.arrayBuffer(), width, height });
+  x.safe = false;
   items = [...items, x];
   tell();
-  await put(x);
+  if (await put(x)) items = items.map((y) => (y.key === x.key ? { ...y, safe: true } : y));
   send();
 }
 export function dropPhotos(keys) {
@@ -150,12 +152,18 @@ async function send() {
 async function sendAll() {
   for (let x = next(); x && isOnline(); x = next()) {
     const { api, person } = who;
+    // Another window of the app may have sent it, or saved its form, since.
+    const row = x.safe ? await run('readonly', (s) => s.get(x.key)) : x;
+    if (!row) {
+      dropPhotos([x.key]);
+      continue;
+    }
     const jpeg = (b) => new Blob([b], { type: 'image/jpeg' });
     const photo = await api.sendScoutPhoto({ full: jpeg(x.full), thumb: jpeg(x.thumb), width: x.width, height: x.height });
     // Where it goes is decided now: the form may have been saved meanwhile.
     const now = items.find((y) => y.key === x.key);
     if (!now || now.off || who?.person !== person) api.deleteScoutPhoto(photo);
-    else if (now.pit) api.addScoutPitPhoto(now.pit, photo);
+    else if (now.pit || row.pit) api.addScoutPitPhoto(now.pit || row.pit, photo);
     else if (takers.has(now.form)) takers.get(now.form)(photo, now.key);
     else {
       const d = loadPit(person, { event: now.event, team: now.team }) || { d: {} };

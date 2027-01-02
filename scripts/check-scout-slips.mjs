@@ -3,7 +3,7 @@
 // while the auto is drawn, a robot that isn't in the match, a phone on its
 // side. What every screen looks like: check-scout.mjs.
 //   npx vite --port 5681 --strictPort
-//   node scripts/check-scout-slips.mjs --port 5681 [--only 'pit,sign'] [--shots folder] [--no-sign]
+//   node scripts/check-scout-slips.mjs --port 5681 [--only 'pit,sign'] [--shots folder] [--no-sign] [--size 320x640] [--dark]
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -29,6 +29,9 @@ const noSign = process.argv.includes('--no-sign');
 if (shots) mkdirSync(shots, { recursive: true });
 const { chromium, devices } = playwright();
 const iPhone = { ...devices['iPhone 13'], deviceScaleFactor: 2, viewport: { width: 390, height: 844 } };
+const [sw, sh] = arg('size', '390x844').split('x').map(Number);
+iPhone.viewport = { width: sw, height: sh };
+if (process.argv.includes('--dark')) iPhone.colorScheme = 'dark';
 const DB = 'ftc32313-demo-v14';
 const now = new Date();
 const newYear = String(now.getFullYear() + (now.getMonth() > 6 ? 1 : 0));
@@ -245,6 +248,21 @@ await scene('9 pit: a photo with no Wi-Fi', async (t) => {
   await sleep(4000);
   t.ok((await pitsOf(t, 5961))[0]?.d.photos?.length === 1, 'it goes up once the app opens with Wi-Fi');
 });
+await scene('9 pit: a photo with the app open twice', async (t) => {
+  await t.pit();
+  await t.team(5961);
+  await t.p.locator('.sq-photos input[type=file]').last().setInputFiles({ name: 'r.png', mimeType: 'image/png', buffer: PNG });
+  await t.p.locator('.sq-photo.up').waitFor();
+  const two = await t.ctx.newPage();
+  await two.goto(`http://localhost:${port}/?demo&open=view:scout`);
+  await two.locator('.sq-bot').first().waitFor({ timeout: 60000 });
+  await sleep(1500);
+  await two.evaluate(() => import('/src/data/demoStore.js').then((m) => Object.values(m).filter((x) => x?.uploadScoutPhoto).forEach((x) => { const was = x.uploadScoutPhoto; x.uploadScoutPhoto = (...a) => ((globalThis.__sent = (globalThis.__sent || 0) + 1), was.apply(x, a)); })));
+  await t.p.locator('.sq-photo:not(.up) img').waitFor({ timeout: 20000 });
+  await two.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await sleep(1500);
+  t.ok(!(await two.evaluate(() => globalThis.__sent)), 'the other window doesn’t send it again');
+}, { store: { 'demo-upload-lag': '9000' } });
 await scene('9 pit: leaving with a photo', async (t) => {
   await t.pit();
   await t.team(5961);
@@ -495,7 +513,7 @@ await scene('16 to tap', async (t) => {
   await t.tap('[data-tour=scout-tab-picks]');
   await t.tap('.sq-pick-b');
   await sleep(500);
-  await roomy(t, '.sheet .sheet-head [aria-label=Close]', 'a sheet’s Close');
+  await roomy(t, '.sheet .sheet-head [aria-label=Close], .sq-box [aria-label=Close]', 'a sheet’s Close');
   await t.shot('sheet-close');
   await t.p.keyboard.press('Escape');
   await sleep(300);
