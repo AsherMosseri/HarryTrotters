@@ -28,6 +28,9 @@ export function startSteps(entry, steps) {
 const WORDS = {
   '4.0.0': {
     coins: { tile: 'Your coins', title: 'Your coins', text: 'Your coins are always up here. Tap them to see what they’re from.' },
+    // (Scout was made over after these were written.)
+    'scout-match': { tile: 'Scout a match', title: 'Scout a match', text: 'Tap the robot you want to watch, then tap once for each thing it scores.' },
+    'scout-pit': { title: 'Pit scouting', text: 'Find a team by number, name or a picture of their sign. Then five quick questions.' },
   },
 };
 export const cleanTour = (entry, steps) => steps.map((s) => ({ ...s, ...WORDS[entry?.version]?.[s.id] }));
@@ -57,10 +60,10 @@ export const TIPS = {
   judging: ['judging'],
   outreach: ['outreach'],
   runs: ['match-timer'],
-  scout: ['scout-needs', 'scout-partner', 'scout-compare'],
+  scout: ['scout-match', 'scout-needs', 'scout-partner', 'scout-compare'],
 };
 // A tip sits beside a thing, so a stop about a whole page points at part of it.
-const TIP_TARGET = { 'lablog-page': 'lablog-tabs' };
+const TIP_TARGET = { 'lablog-page': 'lablog-tabs', 'scout-match': 'scout-robots' };
 
 // seen: { start, [page]: when }. start is when this person's tips began (the
 // end of their first open, or "Show the page tips again" in Help); without it
