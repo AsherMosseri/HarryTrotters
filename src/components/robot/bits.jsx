@@ -1,7 +1,10 @@
 // What the Robot page's panels are made of (Robot2.jsx).
 import { useEffect, useRef } from 'react';
 import { Icon } from '../shell/icons.jsx';
-import { CloseIcon } from '../common.jsx';
+import { CloseIcon, Overlay } from '../common.jsx';
+import { useEscape } from '../../util.js';
+import { useBack } from '../scout/backSteps.js';
+import { Head } from '../scout/pieces.jsx';
 
 // A card over the robot: along the bottom of a phone, at the side of a wide
 // screen. box: Robot2 measures it, so the robot keeps to the room that's left.
@@ -47,6 +50,52 @@ export function Panel({ label, title = label, sub = null, onClose, close = 'Clos
       <div className="rb-body">{children}</div>
       {foot && <div className="rb-foot">{foot}</div>}
     </section>
+  );
+}
+
+// Where a suggestion is written: a card beside the robot, or over everything
+// where that would leave no room for the words. It's the same form in the same
+// place either way and only its looks change, so what you're typing in is never
+// taken away from under you.
+export function Writing({ beside, label, sub, onClose, foot, box, children }) {
+  const here = useRef(null);
+  useBack(onClose);
+  useEscape(onClose);
+  useEffect(() => {
+    const was = document.activeElement;
+    here.current?.focus({ preventScroll: true });
+    return () => was?.isConnected && was.focus?.({ preventScroll: true });
+  }, []);
+  return (
+    <Overlay>
+      <div
+        className={beside ? 'rb-flow rb-panel tall' : 'rb-flow sq-flow'}
+        role="dialog"
+        aria-modal={!beside}
+        aria-label={label}
+        tabIndex={-1}
+        ref={(el) => {
+          here.current = el;
+          box(el);
+        }}
+      >
+        {beside ? (
+          <div className="rb-head">
+            <div className="rb-head-t">
+              <h2>{label}</h2>
+              <p>{sub}</p>
+            </div>
+            <button type="button" className="rb-x" onClick={onClose} aria-label="Cancel">
+              <CloseIcon />
+            </button>
+          </div>
+        ) : (
+          <Head title={label} sub={sub} onBack={onClose} />
+        )}
+        <div className={beside ? 'rb-body' : 'sq-scroll'}>{children}</div>
+        <div className={beside ? 'rb-foot' : 'sq-foot'}>{foot}</div>
+      </div>
+    </Overlay>
   );
 }
 

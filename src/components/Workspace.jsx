@@ -4513,7 +4513,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const frame = (inner) =>
     phone ? (
       <div className="shell phone-shell">
-        <div className="shell-main">{inner}</div>
+        {null}
+        <div className="shell-main" key={four ? 'page' : 'phone'}>
+          {inner}
+        </div>
       </div>
     ) : (
       <div className={`shell${four ? ' v4' : ''}`}>
@@ -4558,7 +4561,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           rail={sidebarRail || autoRail}
           onToggleRail={() => (autoRail ? setChatUnrail(true) : setSidebarRail(!sidebarRail))}
         />
-        <div className="shell-main">{inner}</div>
+        {/* (4.0: turning a phone on its side keeps the page as it was, and what's being written on it.) */}
+        <div className="shell-main" key={four ? 'page' : 'wide'}>
+          {inner}
+        </div>
       </div>
     );
   const tasksBoth = views.some(([id]) => id === 'board') && views.some(([id]) => id === 'table');

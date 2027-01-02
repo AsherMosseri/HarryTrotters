@@ -87,7 +87,7 @@ export function Upload({ first, onClose, onUpload, load }) {
   };
   const pct = Math.round((progress || 0) * 100);
   return (
-    <PopUp title={first ? 'Add the robot' : 'Add a version'} onClose={close} className="rb-upload">
+    <PopUp title={first ? 'Add the robot' : 'Add a version'} onClose={close} className="rb-upload" steady>
       <form onSubmit={send}>
         {!file && (
           <ol className="rb-steps">

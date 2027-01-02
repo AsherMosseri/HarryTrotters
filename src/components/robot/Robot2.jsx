@@ -13,11 +13,10 @@ import { isOnline } from '../../connection.js';
 import { guardPage, holdReload } from '../../leaveGuard.js';
 import { undoable } from '../../undo.js';
 import { useBack } from '../scout/backSteps.js';
-import { Flow, Head } from '../scout/pieces.jsx';
 import { settle } from '../scout/secondTap.js';
 import '../scout/scout4.css';
 import { DRAWN, changesOf, countWords, hasWords, isIn, isOpen, markersOf, movePart, movesOf, onlyThis, own, putAllBack, showPiece, sizeWords, startMoves, statePatch, undoMove, unsaved, waysOf } from '../../robot/robotLogic.js';
-import { Panel, Tile, Trouble, dateOf } from './bits.jsx';
+import { Panel, Tile, Trouble, Writing, dateOf } from './bits.jsx';
 import { Ideas, MoveParts, News, OneSuggestion, PinRow, Pieces, Suggestions, wordsOf } from './panels.jsx';
 import { SuggestForm, begun, emptySuggestion, photoOf, started } from './Suggest.jsx';
 import { Upload } from './Upload.jsx';
@@ -32,6 +31,9 @@ const SEEN = 'robot-version'; // the version you had open (today's page keeps it
 const newId = () => `rb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 const TINT = { added: '#1faa59', moved: '#f59a0b', removed: '#e5484d' };
 const HOME = [];
+// Somebody is typing, or the keyboard is still up after it (keyboard.js).
+const TEXT = 'textarea, input:not([type=range], [type=file], [type=checkbox], [type=radio]), [contenteditable=true]';
+const typing = () => !!document.activeElement?.matches(TEXT) || /\bkb-(open|bar|strip)\b/.test(document.documentElement.className);
 const NONE = new Set();
 
 // One step for the phone's own back, for each card that's open.
@@ -124,6 +126,8 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   const [again, setAgain] = useState(0);
   // How much room there is: side (the cards go beside the robot), short (a
   // phone on its side: everything goes beside it), roomy (and the slider too).
+  // The keyboard takes room too, but never changes any of these: typing is on
+  // then (tight: next to none is left), for how the box you're in looks.
   const [room, setRoom] = useState('');
   const side = room.includes('side');
   const short = room.includes('short');
@@ -258,17 +262,44 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
 
   // The robot keeps to the room the cards leave it.
   const fitWas = useRef('');
+  const kept = useRef({ room: '', width: 0, height: 0, typed: 0, later: 0 }); // as it is without the keyboard
+  useEffect(() => () => clearTimeout(kept.current.later), []);
   const fit = useCallback(() => {
     const el = stage.current;
     if (!el) return;
     const s = el.getBoundingClientRect();
     if (s.width < 2 || s.height < 2) return;
-    const short2 = s.height < 360 && s.width >= 460;
-    const side2 = short2 || s.width >= 900 || (s.width > s.height * 1.15 && s.width >= (s.height < 560 ? 560 : 760));
-    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy', !side2 && s.height < 560 && 'tiny', ((!side2 && s.height < 430) || (short2 && s.height < 330)) && 'mini', s.height < 480 && 'low'].filter(Boolean).join(' '));
+    const k = kept.current;
+    if (typing()) {
+      k.typed = Date.now();
+      clearTimeout(k.later);
+      k.later = setTimeout(() => fitNow.current(), 1100);
+    }
+    const up = Date.now() - k.typed < 1000;
+    if (!up || k.width !== s.width) {
+      // (Turned with the keyboard up: the page under it counts.)
+      const h = s.height + (up && window.visualViewport ? Math.max(0, window.innerHeight - window.visualViewport.height) : 0);
+      const short2 = h < 360 && s.width >= 460;
+      const side2 = short2 || s.width >= 900 || (s.width > h * 1.15 && s.width >= (h < 560 ? 560 : 760));
+      k.room = [side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy', !side2 && h < 560 && 'tiny', ((!side2 && h < 430) || (short2 && h < 330)) && 'mini', h < 480 && 'low'].filter(Boolean).join(' ');
+      k.width = s.width;
+      k.height = h;
+    }
+    const less = up && k.height - s.height > 100;
+    setRoom(`${k.room}${less ? ` typing${s.height < 260 ? ' tight' : ''}` : ''}`);
+    const short2 = k.room.includes('short');
+    const side2 = k.room.includes('side');
     const box = (x) => (x ? x.getBoundingClientRect() : null);
     const bar = box(topBar.current);
-    const p = box(panel.current);
+    // (Written beside the robot, it's over the page: bits.jsx Writing.)
+    const w = panel.current?.closest('.rb-flow');
+    if (w) {
+      const vv = window.visualViewport;
+      const [t2, h2] = less ? [(vv?.offsetTop || 0) + 8, (vv?.height || window.innerHeight) - 16] : [s.top + (short2 ? 8 : 14), s.height - (short2 ? 16 : 28)];
+      for (const [n, x] of [['t', t2], ['h', h2], ['r', window.innerWidth - s.right + (short2 ? 8 : 14)]]) w.style.setProperty(`--rb-${n}`, `${Math.round(x)}px`);
+      w.classList.toggle('tight', up && (vv?.height || window.innerHeight) < 300);
+    }
+    const p = w?.matches('.sq-flow') ? null : box(panel.current);
     const d = box(low.current);
     const pad = { t: bar && bar.height && bar.bottom > s.top + 2 && bar.top < s.bottom ? Math.round(bar.bottom - s.top + 6) : 12, r: 0, b: 12, l: 0 };
     if (p && p.width < s.width * 0.7 && p.right > s.right - 40 && p.height > 0) pad.r = Math.round(s.right - p.left + 6);
@@ -282,6 +313,8 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
     fitWas.current = key;
     viewer.current.size(Math.round(s.width), Math.round(s.height), pad);
   }, []);
+  const fitNow = useRef(fit);
+  fitNow.current = fit;
   useLayoutEffect(fit);
   useEffect(() => {
     const ro = new ResizeObserver(fit);
@@ -702,7 +735,6 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
   const error = engineError || main.error;
   const tab = (m) => mode === m || stack[0]?.mode === m;
 
-  const suggestBody = form && <SuggestForm picture={shot} form={form} setForm={setForm} tasks={tasks} parts={parts} />;
   const sendBtn = (
     <button type="button" className="rb-btn main" disabled={!started(form) || !version} onClick={send}>
       Send it
@@ -731,7 +763,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
 
   return (
     <main onFocus={(e) => (focused.current = e.target)} className={`content rb${room ? ` ${room}` : ''}${mode ? ` is-${mode}` : ''}${phone ? ' phone' : ''}`}>
-      {stack.map((c, i) => (c.mode === 'suggest' && !beside ? null : <Step key={`${i} ${c.mode}`} onBack={back} />))}
+      {stack.map((c, i) => (c.mode === 'suggest' ? null : <Step key={`${i} ${c.mode}`} onBack={back} />))}
       <div className="rb-top" ref={topBar}>
         <PageTitle>Robot</PageTitle>
         <div className="rb-tabs">
@@ -881,11 +913,6 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
             ))}
           </Panel>
         )}
-        {mode === 'suggest' && beside && form && (
-          <Panel {...frame} label="Suggest a change" className="tall" close="Cancel" sub={<p>{selName}</p>} onClose={back} onBack={null} foot={sendBtn}>
-            {suggestBody}
-          </Panel>
-        )}
         {(mode === 'pieces' || mode === 'pick') && robot && (
           <Pieces
             {...frame}
@@ -991,10 +1018,10 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
         {mode === 'ideas' && version && <Ideas {...frame} onClose={back} layouts={[...unsent.filter((x) => x.kind === 'idea'), ...data.layouts]} version={version} versions={versions} actor={actor} rename={rename} onOpen={openIdea} onDelete={deleteIdea} />}
       </div>
 
-      {mode === 'suggest' && !beside && form && (
-        <Flow label="Suggest a change" className="rb-flow" onClose={back} head={<Head title="Suggest a change" sub={selName} onBack={back} />} foot={sendBtn}>
-          {suggestBody}
-        </Flow>
+      {mode === 'suggest' && form && (
+        <Writing beside={beside} box={frame.box} label="Suggest a change" sub={selName} onClose={back} foot={sendBtn}>
+          <SuggestForm picture={shot} form={form} setForm={setForm} tasks={tasks} parts={parts} />
+        </Writing>
       )}
       {adding && (
         <Upload

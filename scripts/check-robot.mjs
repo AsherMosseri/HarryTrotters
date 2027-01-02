@@ -189,6 +189,59 @@ const near = (a, b, e = 0.02) => Math.abs(a - b) <= e;
 const pinsOf = async (t) => (await t.db()).robot.pins;
 const file = (o, name = 'made-up-robot.glb') => ({ name, mimeType: 'model/gltf-binary', buffer: bigRobot({ parts: 60, triangles: 3000, groups: 6, ...o }) });
 
+// A pretend keyboard that follows focus, like a real one: up while a text box
+// has it, gone when none does. ios: it covers the page; else (Android) the
+// page itself gets shorter.
+const keyboard = (size, kb, ios = true) => async (t) => {
+  await t.ctx.addInitScript((high) => {
+    if (window !== top) return;
+    const s = (window.__kb = { up: false, downs: 0, ups: 0 });
+    const heard = [];
+    if (high) {
+      const vv = { get height() { return innerHeight - (s.up ? high : 0); }, get width() { return innerWidth; }, offsetTop: 0, offsetLeft: 0, scale: 1, addEventListener: (k, f) => k === 'resize' && heard.push(f), removeEventListener() {} };
+      Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+    }
+    setInterval(() => {
+      const on = !!document.activeElement?.matches('input:not([type=range], [type=file]), textarea');
+      if (on === s.up) return;
+      s.up = on;
+      s[on ? 'ups' : 'downs']++;
+      for (const f of heard) f({ type: 'resize' });
+      window.__kbMoved?.(on);
+    }, 100);
+  }, ios ? kb : 0);
+  const { width, height } = size.viewport;
+  if (!ios) await t.ctx.exposeFunction('__kbMoved', (on) => t.p.setViewportSize({ width, height: height - (on ? kb : 0) }));
+};
+// Tap it, type 20 letters, and look: they're all there, it still has the
+// keyboard, and it's the same box as before.
+const TWENTY = 'make this wheel wide';
+async function typeIn(t, box, what, { send, scroll } = {}) {
+  const { p, ok } = t;
+  await p.evaluate(() => document.activeElement?.blur());
+  await p.waitForFunction(() => !window.__kb.up);
+  await sleep(300);
+  await box.scrollIntoViewIfNeeded();
+  await box.evaluate((e) => (window.__box = e));
+  const b = await box.boundingBox();
+  await p.evaluate(() => (window.__kb.downs = 0));
+  await t.tapAt([b.x + Math.min(60, b.width / 2), b.y + b.height / 2]);
+  await p.waitForFunction(() => window.__kb.up);
+  await p.keyboard.type(TWENTY, { delay: 45 });
+  await sleep(700);
+  const now = await p.evaluate(() => ({ same: document.activeElement === window.__box && window.__box.isConnected, value: window.__box.value, ...window.__kb }));
+  ok(now.value === TWENTY, `${what}: all 20 letters arrive (${now.value})`);
+  ok(now.same && !now.downs, `${what}: and the keyboard never drops`);
+  const seen = async (l) => {
+    const r = await l.boundingBox();
+    const h = await p.evaluate(() => window.visualViewport.height);
+    return !!r && r.y >= 0 && r.y + r.height <= h + 1 && (await l.evaluate((e) => { const q = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)); }));
+  };
+  ok((await box.evaluate((e) => { const q = e.getBoundingClientRect(); return Math.min(q.bottom, window.visualViewport.height) - Math.max(q.top, 0); })) > 30, `${what}: you can see what you type`);
+  if (send && scroll) await send.scrollIntoViewIfNeeded();
+  if (send) ok(await seen(send), `${what}: the button is over the keyboard`);
+}
+
 /* ---------- finding it ---------- */
 scene('1 find', phone(), async (t) => {
   const { p, ok } = t;
@@ -990,6 +1043,94 @@ const twice = async (t, el) => {
   }
   await sleep(400);
 };
+
+// The keyboard, at every size: what you're typing in is never rebuilt.
+for (const [w, h, kb] of [[1180, 820, 400], [1366, 1024, 500], [1133, 744, 380], [820, 1180, 330], [390, 844, 330], [844, 390, 205], [667, 375, 200], [320, 568, 250]])
+  for (const ios of w === 1180 || w < 700 || w === 844 ? [true, false] : [true]) {
+    const size = (Math.min(w, h) < 500 ? phone : pad)(w, h);
+    const name = `12 typing ${w}x${h}${ios ? '' : ' android'}`;
+    scene(name, size, async (t) => {
+      const { p } = t;
+      await t.still();
+      await t.loc('.rb-tab', 'Pieces').click();
+      await typeIn(t, p.locator('.rb-find input'), 'Pieces search');
+      await t.shot(`typing-find-${w}${ios ? '' : 'a'}`);
+      await p.locator('.rb-find input').fill('claw base');
+      await p.locator('.rb-row', { hasText: 'Claw Base' }).first().click();
+      await t.tap('Suggest a change');
+      await typeIn(t, p.locator('.rb-form textarea'), 'a suggestion', { send: t.btn('Send it') });
+      await t.shot(`typing-suggest-${w}${ios ? '' : 'a'}`);
+      await t.tap('Send it');
+      t.ok((await pinsOf(t)).some((x) => x.text === TWENTY), 'and it sends');
+      await t.tap('Close');
+      await t.tap('Move parts around');
+      await t.tap('Pick from a list');
+      await p.locator('.rb-find input').fill('claw base');
+      await p.locator('.rb-row', { hasText: 'Claw Base' }).first().click();
+      await p.waitForFunction(() => !window.__kb.up);
+      await sleep(1300);
+      await t.tap('Up');
+      await t.tap(p.getByRole('button', { name: /^Save( this idea)?$/ }));
+      await typeIn(t, p.locator('.ask-field input'), 'Name this idea', { send: t.loc('.ask-actions .btn.primary'), scroll: h < 400 });
+      await t.tap(t.loc('.ask-actions .btn.primary'));
+      t.ok((await t.db()).robot.layouts.some((x) => x.name === TWENTY), 'and it saves');
+      await t.tap('Done moving parts');
+      await p.waitForFunction(() => !window.__kb.up);
+      await sleep(1300);
+      await t.loc('.rb-tab', 'What’s new').click();
+      await t.tap(p.getByRole('radio', { name: 'Versions' }));
+      await t.tap('Add a version');
+      await p.locator('.rb-file input').setInputFiles(file());
+      await p.locator('.rb-file small', { hasText: 'parts' }).waitFor({ timeout: 20000 });
+      await p.locator('.rb-upload .rb-say input').fill('');
+      await typeIn(t, p.locator('.rb-upload .rb-say input'), 'a version’s name');
+      await typeIn(t, p.locator('.rb-upload textarea'), 'its notes');
+      await t.tap(p.locator('.rb-upload .rb-btn.main'));
+      await p.locator('.rb-upload').waitFor({ state: 'detached' });
+      t.ok((await t.db()).robot.versions.some((v) => v.name === TWENTY && v.notes === TWENTY), 'and it’s added');
+    }, { before: keyboard(size, kb, ios) });
+  }
+// Turned while you're writing: the words, the drawing, the cursor and the keyboard stay.
+for (const [a, b] of [[[390, 844], [844, 390]], [[1180, 820], [820, 1180]], [[1024, 700], [700, 1024]]])
+  scene(`12 turned ${a[0]}`, (a[0] < 500 ? phone : pad)(...a), async (t) => {
+    const { p, ok } = t;
+    await t.tapPiece('Claw/Claw Base');
+    await t.tap('Suggest a change');
+    const ink = await p.locator('.rb-ink').boundingBox();
+    await t.drag([[ink.x + 40, ink.y + 60]], [[ink.x + 120, ink.y + 90]]);
+    const box = p.locator('.rb-form textarea');
+    await box.click();
+    await p.keyboard.type('one two');
+    for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowLeft');
+    await box.evaluate((e) => (window.__box = e));
+    const turn = async ([width, height], what, at) => {
+      await p.setViewportSize({ width, height });
+      await sleep(1400);
+      const s = await p.evaluate(() => ({ same: document.activeElement === window.__box && window.__box.isConnected, at: window.__box.selectionStart, value: window.__box.value, undo: !!document.querySelector('.rb-draw-btns'), ink: [...(document.querySelector('.rb-ink')?.getContext('2d').getImageData(0, 0, 900, 690).data || [])].some((x) => x) }));
+      ok(s.same && s.at === at, `${what}: the same box, with the cursor where it was (${JSON.stringify(s)})`);
+      ok(s.undo && s.ink, `${what}: the drawing too`);
+    };
+    await turn(b, 'on its side', 4);
+    await p.keyboard.type('X');
+    await turn(a, 'and back', 5);
+    ok((await box.inputValue()) === 'one Xtwo', 'and the letters go where they should');
+    await t.tap('Send it');
+    await p.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).robot.pins.some((x) => x.text === 'one Xtwo' && x.photo), DB);
+    // Adding a version too.
+    await t.loc('.rb-tab', 'What’s new').click();
+    await t.tap(p.getByRole('radio', { name: 'Versions' }));
+    await t.tap('Add a version');
+    await p.locator('.rb-file input').setInputFiles(file());
+    const name = p.locator('.rb-upload .rb-say input');
+    await name.fill('v3 wide');
+    await name.press('ArrowLeft');
+    await name.evaluate((e) => (window.__box = e));
+    await p.setViewportSize({ width: b[0], height: b[1] });
+    await sleep(900);
+    ok(await p.evaluate(() => document.activeElement === window.__box && window.__box.selectionStart === 6), 'a version’s name keeps the cursor when it’s turned');
+    await t.shot(`turned-upload-${b[0]}`);
+    ok((await t.fits('a version, turned')).join() === '', 'and it still fits');
+  });
 
 scene('11 half written', desk(), async (t) => {
   const { p, ok } = t;
