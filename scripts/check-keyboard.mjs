@@ -259,10 +259,10 @@ for (const c of CASES.filter((x) => !ONLY.length || ONLY.includes(x.id))) {
         }
         break;
       }
-      // The winter look's frost (the page's corner art) sits low on a page
-      // shortened by the keyboard, over what you're reading: hidden while typing.
+      // The winter look's frost (the screen's corners) and a holiday's corner
+      // mark: hidden while typing.
       const sc = document.querySelector('.app-scroll');
-      const frost = sc && /url\(/.test(getComputedStyle(sc).backgroundImage);
+      const frost = (sc && /url\(/.test(getComputedStyle(sc).backgroundImage)) || !!document.querySelector('.ws-frost')?.getClientRects().length;
       // What pinned rows and the tab bar do: gone while typing.
       const tabs = !!document.querySelector('.bottom-nav')?.offsetHeight;
       // What's behind the keyboard (its rounded corners and slide show it): the
@@ -640,7 +640,8 @@ const PAGES = [
         await sim({ layer: 820 - bar });
         await sleep(700);
         const end = 820 - bar;
-        const [pageEnd, strip, side, sideStrip] = await colors([[700, end - 6], [700, end + bar / 2], [120, end - 6], [120, end + bar / 2]]);
+        // (The sidebar's own color between your name and its buttons: Winter's frost grows along its bottom edge.)
+        const [pageEnd, strip, side, sideStrip] = await colors([[700, end - 6], [700, end + bar / 2], [171, end - 26], [171, end + bar / 2]]);
         check(near(pageEnd, strip), `iPad with a keyboard attached (${bar} points, ${scheme}): behind the shortcut bar is the page's own color (${strip}, page ${pageEnd})`);
         check(near(side, sideStrip), `and the sidebar's under the sidebar (${sideStrip}, sidebar ${side})`);
         // Chromium spreads <body>'s color past the page by itself; iPadOS doesn't: <html> needs its own.

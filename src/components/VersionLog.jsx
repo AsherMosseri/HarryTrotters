@@ -79,6 +79,7 @@ function Featured({ v, current, currentLabel, onTour }) {
   const count = allItems(v).length;
   return (
     <section className="version-top">
+      {v.named && <h3 className="version-name">{v.title}</h3>}
       <div className="version-top-head">
         <span className="version-num">v{v.version}</span>
         {current && <span className="version-current">{currentLabel}</span>}
@@ -86,7 +87,7 @@ function Featured({ v, current, currentLabel, onTour }) {
           {fmtDate(v.date)} · {changes(count)}
         </span>
       </div>
-      <h3>{v.title}</h3>
+      {!v.named && <h3>{v.title}</h3>}
       {big.length > 0 && (
         <ul className="version-big">
           {big.map((x) => (
@@ -207,7 +208,7 @@ export function WhatsNew({ versions, onClose, onFullLog, onRequest }) {
       <div className="panel-backdrop center" onClick={onClose}>
         <div className="dialog whats-new" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="new-title">
           <div className="whats-new-badge">v{latest.version}</div>
-          <h2 id="new-title">What’s new in version {latest.version}</h2>
+          <h2 id="new-title">{latest.named ? latest.title : `What’s new in version ${latest.version}`}</h2>
           {versions.map((v) => (
             <div key={v.version} className="whats-new-version">
               {versions.length > 1 && (
@@ -215,7 +216,7 @@ export function WhatsNew({ versions, onClose, onFullLog, onRequest }) {
                   v{v.version} · {v.title}
                 </h3>
               )}
-              {versions.length === 1 && <p className="muted">{v.title}</p>}
+              {versions.length === 1 && <p className="muted">{v.named ? 'What’s new' : v.title}</p>}
               <Items v={v} />
             </div>
           ))}

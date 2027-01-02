@@ -1,10 +1,12 @@
 /* ==========================================================================
    Winter (4.0, src/winter.js). <html data-season="winter|christmas|hanukkah|
    kwanzaa|newyear" data-deco="subtle|medium|full"> while a look is on.
-   The art is in Scenes.jsx (Today's header) and winter-assets.css (frost,
-   flakes, caps, drifts and each look's corner marks, as small SVG data).
-   Nothing here takes a tap (pointer-events: none) or moves by itself: snow is
-   a canvas (Snowfall.jsx) that is only drawn when motion is allowed.
+   The art is in Scenes.jsx (Today's header), Frost.jsx (the screen's corners),
+   BarSnow.jsx (the tab bar) and winter-assets.css (flakes, caps and each
+   look's corner marks, as small SVG data).
+   Nothing here takes a tap (pointer-events: none). What moves is only the
+   falling snow (Snowfall.jsx) and the bar's snow growing, and only when motion
+   is allowed.
    ========================================================================== */
 
 /* ---------- Today's band: the scene on top, the band's content below ---------- */
@@ -27,6 +29,24 @@
   .t4-band.ws-band.ws-small { --ws-h: 54px; }
 }
 
+/* Winter's own band (WinterScene.jsx): one picture behind all of it, whose
+   front snow is the dark ground the words are on. Snow lies on its top edge, so
+   the picture is rounded off itself. */
+.t4-band.ws-band[data-scene='winter'] { overflow: visible; }
+[data-scene='winter'] > .ws-art { height: 100%; border-radius: inherit; overflow: hidden; }
+[data-scene='winter'] > .ws-band-snow { border-radius: inherit; }
+.ws-winter { opacity: 0; transition: opacity 0.6s; }
+.ws-winter[data-on] { opacity: 1; }
+.ws-winter > * { display: block; width: 100%; height: 100%; }
+/* Smoke over the cabin and the snowbot's light (--u: a hundredth of the scene). */
+.ws-live { --u: calc(var(--ws-h) / 100); position: absolute; z-index: -1; right: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ws-live .smoke { position: absolute; right: calc(133 * var(--u)); top: calc(34 * var(--u)); width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(closest-side, rgb(214 226 246 / 60%), rgb(214 226 246 / 0)); opacity: 0; animation: ws-smoke 7.5s linear infinite; }
+.ws-live .smoke:nth-child(2) { animation-delay: -2.5s; }
+.ws-live .smoke:nth-child(3) { animation-delay: -5s; }
+.ws-live .beacon { position: absolute; right: calc(100 * var(--u) - 9px); top: calc(53 * var(--u) - 9px); width: 18px; height: 18px; background: radial-gradient(closest-side, rgb(255 224 160 / 80%), rgb(255 190 96 / 0)); animation: ws-beacon 3.6s ease-in-out infinite alternate; }
+@keyframes ws-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 18% { opacity: .8; } 100% { opacity: 0; transform: translate(17px, -30px) scale(3); } }
+@keyframes ws-beacon { from { opacity: .15; } to { opacity: 1; } }
+
 /* ---------- New Year: the countdown line in the band ---------- */
 .ws-ny {
   flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; min-height: 32px;
@@ -42,6 +62,99 @@
    the sidebar or the tab bar. */
 .ws-screen-snow { position: fixed; inset: 0; z-index: -1; width: 100vw; height: 100dvh; pointer-events: none; }
 
+/* ---------- Winter's world (WinterDeco.jsx) ---------- */
+/* The horizon, the northern lights and the falling snow, behind the page. */
+.wd { position: fixed; pointer-events: none; }
+.wd-back { z-index: -1; overflow: hidden; contain: strict; }
+.wd-back > :is(div, canvas) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.wd-back :is(.wd-world, .wd-moon, .wd-bot, .wd-lights) > * { display: block; width: 100%; height: 100%; }
+.wd-back > .wd-world { height: calc(100% - var(--more, 0px)); }
+.wd-back > :is(.wd-world, .wd-bot) { transform: translateY(calc(-1 * var(--lift, 0px))); }
+/* The land goes on under what's pinned to the page's bottom. */
+.wd-back { background: linear-gradient(var(--ground), var(--ground)) 0 100% / 100% calc(var(--lift, 0px) + var(--more, 0px) + 1px) no-repeat; }
+/* The page starts in its own color, as far down as Tasks' tabs on a phone reach (--clear), and the sky comes up below. */
+.wd-back::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: calc(var(--clear, 60px) + 17%); background: linear-gradient(to bottom, var(--top) var(--clear, 60px), color-mix(in srgb, var(--top) 85%, transparent) calc(var(--clear, 60px) + 3%), color-mix(in srgb, var(--top) 20%, transparent) calc(100% - 4.5%), transparent); }
+.wd-back > .wd-bot { margin-bottom: var(--more, 0px); }
+.wd-back > .wd-moon { z-index: 2; }
+.wd-back > :is(.wd-moon, .wd-bot) { left: auto; opacity: 0; transition: opacity 0.9s; }
+.wd-back[data-on]:not([data-today]) > :is(.wd-moon, .wd-bot)[data-room] { opacity: 1; }
+/* Words straight on the land (WinterDeco.jsx looks for them): a mist in the sky's color rolls in over it. */
+.wd-back::before { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: calc(1.2 * var(--land, 0px) + var(--lift, 0px)); background: linear-gradient(to bottom, rgb(var(--mist) / 0), rgb(var(--mist) / 78%) 20%, rgb(var(--mist) / 78%)); opacity: 0; transition: opacity 0.6s; }
+.wd-back[data-on][data-words]::before { opacity: 1; }
+.wd-back > :is(.wd-air, .wd-bot) { z-index: 2; }
+.wd-world, .wd-glow { opacity: 0; transition: opacity 0.9s; }
+.wd-back[data-on] > .wd-world { opacity: 1; }
+.wd-back > .wd-glow { left: -6%; top: 10%; width: 112%; height: 50%; }
+@media (max-width: 760px) { .wd-back > .wd-glow { left: -45%; width: 190%; height: 36%; top: 16%; } }
+.wd-lights { width: 100%; height: 100%; opacity: 0.75; }
+.wd-back[data-on] > .wd-glow { opacity: 0.4; }
+.wd-back[data-on][data-sky-words] > .wd-glow { opacity: 0.2; }
+.wd-back[data-on] .wd-lights[data-sway] { animation: wd-sway 26s ease-in-out infinite alternate; }
+@keyframes wd-sway {
+  0% { opacity: 0.5; transform: translateX(-2.5%) scaleY(0.92); }
+  40% { opacity: 1; transform: translateX(0.5%) scaleY(1.05); }
+  70% { opacity: 0.65; transform: translateX(2%) scaleY(0.98); }
+  100% { opacity: 0.95; transform: translateX(3%) scaleY(1.08); }
+}
+/* The big soft flakes, over the page and under pop-ups (40). They're only there while they move. */
+.wd-near { inset: 0; z-index: 21; overflow: hidden; contain: strict; }
+.wd-near > i { position: absolute; left: 0; top: 0; display: block; }
+.wd-near > i:not(.wd-clump, .wd-puff) { border-radius: 50%; will-change: transform; background: radial-gradient(closest-side, rgb(176 197 230 / 75%) 0, rgb(176 197 230 / 60%) 38%, rgb(176 197 230 / 0) 100%); transition: opacity 0.25s; }
+.wd-near.dark > i:not(.wd-clump, .wd-puff) { background: radial-gradient(closest-side, rgb(226 237 255 / 72%) 0, rgb(226 237 255 / 52%) 38%, rgb(226 237 255 / 0) 100%); }
+.wd-near[data-quiet] > i:not(.wd-clump, .wd-puff) { opacity: 0 !important; }
+:is([data-wd-hold], html.kb-open) .wd-near { display: none; }
+/* Under a pop-up nothing moves (winterClock.js has the drawn snow). */
+[data-wd-hold] :is(.wd-lights, .ws-live i) { animation-play-state: paused !important; }
+/* Competition mode is for the match: none of it there. */
+.app:has(.pit-mode) > .wd, .app:has(> .wd):has(.pit-mode) > .ws-frost { display: none; }
+.wd-near > .wd-clump { background: center top / 100% auto no-repeat; }
+.wd-near > .wd-puff { border-radius: 50%; background: radial-gradient(closest-side, #fff, rgb(206 222 246 / 80%) 60%, rgb(206 222 246 / 0)); }
+/* The page's bottom (the tab bar, what's behind Tasks' quick add) is the snow's own color. */
+:root[data-season='winter'][data-deco] { --page-end: #d6e2f5; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter'][data-deco]:not([data-theme='light']) { --page-end: #172847; } }
+:root[data-season='winter'][data-deco][data-theme='dark'] { --page-end: #172847; }
+/* Tasks' rows are cut off at their sides (they swipe), but not above: snow lies on them. */
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .tk-row:has(> .tk-face[data-sn]) { overflow: visible; clip-path: inset(-14px 0 0 0); }
+/* The Board's columns scroll: room for the snow on their first card, taken from above. */
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .column-body { margin-top: -10px; padding-top: 10px; min-height: 90px; }
+/* Judging's averages lie straight on the page, in colors that are weak even on white. */
+:root[data-season='winter'] { --jd-good: 58%; --jd-weak: 76%; --jd-to: #000; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) { --jd-good: 100%; --jd-weak: 60%; --jd-to: #fff; } }
+:root[data-season='winter'][data-theme='dark'] { --jd-good: 100%; --jd-weak: 60%; --jd-to: #fff; }
+:root[data-season='winter'] .jd-avg.good b { color: color-mix(in srgb, var(--st-done) var(--jd-good), var(--jd-to)); }
+:root[data-season='winter'] .jd-avg.ok b { color: color-mix(in srgb, var(--st-progress) var(--jd-good), var(--jd-to)); }
+:root[data-season='winter'] .jd-avg.weak b { color: color-mix(in srgb, var(--danger) var(--jd-weak), var(--jd-to)); }
+/* So are a few cards, for their round corners. */
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) :is(.rt4-card, .rs4-card, .lq-band)[data-sn] { overflow: visible; clip-path: inset(-14px 0 0 0 round 0 0 14px 14px); }
+:root[data-season='winter']:is([data-deco='medium'], [data-deco='full']) .lq-card[data-sn] { overflow: visible; }
+/* Words straight on the page have the scenery behind them: the gray ones get a little stronger. */
+:root[data-season='winter'] .app { --muted: #4a5669; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) .app { --muted: #a9b7cb; } }
+:root[data-season='winter'][data-theme='dark'] .app { --muted: #a9b7cb; }
+/* And red words. */
+:root[data-season='winter'] :is(.new-sep, .tk-group-head.bad) { --danger: #b91c1c; }
+@media (prefers-color-scheme: dark) { :root[data-season='winter']:not([data-theme='light']) :is(.new-sep, .tk-group-head.bad) { --danger: #f87171; } }
+:root[data-season='winter'][data-theme='dark'] :is(.new-sep, .tk-group-head.bad) { --danger: #f87171; }
+
+/* ---------- Snow lying on things (edgeSnow.js) ----------
+   --sn: the picture, --sn-up: how far it stands over the edge, --sn-h: its height. */
+[data-sn-rel] { position: relative; }
+[data-sn]::before {
+  content: ''; position: absolute; z-index: 1; display: block; pointer-events: none; box-sizing: border-box;
+  left: calc(-1 * var(--sn-bl, 0px)); right: calc(-1 * var(--sn-bl, 0px)); width: auto; top: calc(-1 * var(--sn-up) - var(--sn-bt, 0px)); height: var(--sn-h); margin: 0; padding: 0; border: 0;
+  background: var(--sn) 0 0 / 100% 100% no-repeat; transform-origin: 50% var(--sn-up);
+}
+[data-sn='bottom']::before { top: calc(100% - var(--sn-up)); }
+[data-sn='box']::before { left: var(--sn-x); right: auto; top: calc(var(--sn-y) - var(--sn-up)); width: var(--sn-w); }
+/* Full: it piles up (edgeSnow.js sets --sn-k, a hair more every few seconds); a tap can knock some off (winterMotion.js). */
+[data-sn]::before { transform: scaleY(var(--sn-k, 1)); }
+[data-sn][data-sn-shed='off']::before { transform: scaleY(0.4); transition: transform 0.45s ease-out; }
+[data-sn][data-sn-shed='back']::before { transition: transform 14s cubic-bezier(.3,.6,.5,1); }
+/* The ledge under the sidebar's name, and the open row right below it: one snow is enough. */
+.sidebar:has(.sb-scroll > :first-child .sb-row.active) .sb-top::before { display: none; }
+/* Rows that scroll past the sidebar's bottom fade out before its snow. */
+.sidebar:has(> .sb-foot[data-sn]) .sb-scroll { -webkit-mask-image: linear-gradient(to top, transparent 3px, #000 9px); mask-image: linear-gradient(to top, transparent 3px, #000 9px); }
+
 /* ---------- small marks (every level) ---------- */
 /* A snowflake (or the look's own mark) after the page title on phones. */
 :root[data-season] .phone-title::after {
@@ -55,22 +168,21 @@
 :root[data-season='newyear'] { --ws-mark: #c9a03a; --ws-mark-img: var(--ws-sparkle); }
 :root[data-season='kwanzaa'] .phone-title::after { -webkit-mask: none; mask: none; background: var(--ws-dots3) center / contain no-repeat; width: 0.9em; }
 
-/* ---------- Medium and Full: frost on the sidebar's edge and the page corners ---------- */
-/* The page: frost (or the look's corner mark) sits in the scroll area's own
-   background, behind every card. The frost is a thin fern in the page's
-   margin (right edge at the top, left edge at the bottom), fading in and out
-   at its ends: it was a 180px tangle of fine branches out of each corner, cut
-   off by the header and behind the words at the top and bottom of pages
-   (Judging, Learn, Market). In the margin nothing is ever on top of it. */
-:root[data-deco='medium'], :root[data-deco='full'] {
-  --ws-corner-tr: var(--ws-fern-tr-light); --ws-corner-bl: var(--ws-fern-bl-light);
-  --ws-corner-size: var(--ws-fern-size); --ws-fern-size: 16px 220px;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-deco]:not([data-theme='light']) { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
-}
-:root[data-deco][data-theme='dark'] { --ws-corner-tr: var(--ws-fern-tr-dark); --ws-corner-bl: var(--ws-fern-bl-dark); }
-/* Each holiday's own corner mark (top right), with frost in the other corner. */
+/* ---------- Medium and Full: frost out of the corners of the screen ----------
+   Frost.jsx draws it once per page, around whatever is near each corner. It
+   lies over the app's frame (the tab bar is 20) and under pop-ups (40) and the
+   coins (26). While typing (keyboard.js: html.kb-open) there's little room and
+   everything moves: no frost then. The strip under the status bar keeps its one
+   color (statusBand.js), so the frost starts below it (the padding says where). */
+.ws-frost { position: fixed; inset: 0; z-index: 22; padding-top: var(--band-h); pointer-events: none; overflow: hidden; }
+.ws-frost canvas { position: absolute; display: block; }
+.ws-frost .tl { left: 0; top: 0; }
+.ws-frost .tr { right: 0; top: 0; }
+.ws-frost .bl { left: 0; bottom: 0; }
+.ws-frost .br { right: 0; bottom: 0; }
+html.kb-open .ws-frost { display: none; }
+
+/* Each holiday's own mark (top right of the page), with frost in the other corners. */
 :root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px 132px; }
 :root[data-deco][data-season='kwanzaa'] { --ws-corner-tr: var(--ws-kwanzaa); --ws-corner-size: 110px 110px; }
 :root[data-deco][data-season='newyear'] { --ws-corner-tr: var(--ws-newyear); --ws-corner-size: 132px 132px; }
@@ -80,44 +192,32 @@
 }
 :root[data-deco][data-season='hanukkah'][data-theme='dark'] { --ws-corner-tr: var(--ws-hanukkah-dark); }
 :root:is([data-deco='medium'], [data-deco='full']) .app-scroll {
-  background-image: var(--ws-corner-tr), var(--ws-corner-bl);
-  background-repeat: no-repeat, no-repeat;
-  background-position: right top, left bottom;
-  background-size: var(--ws-corner-size), var(--ws-fern-size);
-  background-attachment: scroll, scroll;
+  background-image: var(--ws-corner-tr, none); background-repeat: no-repeat; background-position: right top; background-size: var(--ws-corner-size, auto);
 }
-:root[data-season='kwanzaa']:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-position: right top, left bottom; }
 /* Chat and Robot fill the screen with their own header and buttons in that
-   corner: no corner marks there. Nor on the Board, whose columns (and a
-   phone's status chips) run sideways through the margins. */
-:root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll { background-image: none; }
-:root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board) { background-image: none; }
-/* While typing (keyboard.js: html.kb-open) the page is only as tall as what's
-   above the keyboard, so the bottom corner's frost rose up behind the text
-   being read (Guess the score's rules, Call it off): no frost then. */
+   corner: no mark there. Nor on the Board, whose columns (and a phone's
+   status chips) run sideways through the margins, nor while typing. */
+:root:is([data-deco='medium'], [data-deco='full']) .app.chat-mode .app-scroll,
+:root:is([data-deco='medium'], [data-deco='full']) .app-scroll:has(.board, .phone-board),
 html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { background-image: none; }
-/* The sidebar (iPad and computer) stays plain: frost there sat behind the icons. */
 
-/* ---------- Full: a drift of snow along the top of the bottom bar ----------
-   The drift is part of the bar: drawn inside its top 12px (the bar is that
-   much taller, and see-through there between the drifts), in the bar's own
-   color (--nav-bg, shell.css) with a light crest. It sat 11px above the bar,
-   white on a blue bar (a hard line), over the bottom of the page, so the last
-   line of a page and Learn's Skip bar ran under it. */
+/* ---------- Full: snow piling up on the bottom bar (BarSnow.jsx) ----------
+   The bar is 12px taller, see-through there (the page's end shows no line), and
+   the lower half of the pile fills that; only the tops of the highest humps
+   reach further, up to 16px over the page's own empty end. It sat 11px above
+   the bar once, over the last line of a page and Learn's Skip bar: what a page
+   pins to its bottom gets 16px more under it here (scripts/check-look.mjs,
+   bar), but not in an open chat, which has no bar. */
 :root[data-deco='full'] .bottom-nav {
   padding-top: 14px; border-top-color: transparent;
   background: linear-gradient(to bottom, transparent 12px, var(--nav-bg) 12px);
 }
-:root[data-deco='full'] .bottom-nav::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, #fff 75%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px);
-  -webkit-mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
-  mask: var(--ws-drift-mask) left top / 160px 14px repeat-x;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-deco='full']:not([data-theme='light']) .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
-}
-:root[data-deco='full'][data-theme='dark'] .bottom-nav::before { background: linear-gradient(to bottom, color-mix(in srgb, #dbe6f5 30%, var(--nav-bg)) 0 3px, var(--nav-bg) 9px); }
+html:not(.kb-open)[data-deco='full'] .app:not(.c4-conv) .phone-shell .app-scroll :is(.s2-foot, .sc-f-foot, .composer):not(.panel-backdrop *) { border-bottom: 16px solid transparent; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .lq-actions { bottom: 16px; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .app-scroll .tk-qa-bar { padding-bottom: 24px; }
+html:not(.kb-open)[data-deco='full'] .phone-shell .c4-home { padding-bottom: 16px; }
+.bar-snow { position: absolute; left: 0; right: 0; top: -17px; height: 50px; pointer-events: none; }
+.bar-snow canvas { position: absolute; left: 0; top: 0; width: 100%; display: block; }
 
 /* ---------- the theme menu: the season's looks ---------- */
 .season-tiles .st-pic { position: relative; display: block; }
@@ -181,6 +281,13 @@ html.kb-open:is([data-deco='medium'], [data-deco='full']) .app-scroll { backgrou
 .lp-nav { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; display: flex; justify-content: space-around; align-items: center; background: var(--surface); border-top: 1px solid var(--hairline, var(--border)); }
 .lp-nav i { width: 9px; height: 5px; border-radius: 2px; background: var(--border); }
 .lp-nav.drift::before { content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 8px; background: var(--ws-drift-light) left bottom / 80px 8px repeat-x; }
+/* Winter: its hills at the foot of the page, and snow on the cards (not on Subtle). */
+.lp-look-winter::after { content: ''; position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 26px; opacity: 0.75; background: radial-gradient(60% 90% at 18% 118%, #c3d5f0 98%, transparent), radial-gradient(70% 80% at 82% 116%, #aac2e6 98%, transparent), radial-gradient(40% 100% at 55% 120%, #92afd9 98%, transparent); }
+.lp-look-winter { isolation: isolate; }
+.lp-look-winter > * { z-index: 1; }
+.lp-look-winter > .lp-card { position: relative; }
+.lp-look-winter:is(.lp-medium, .lp-full) > .lp-card::before { content: ''; position: absolute; left: 1px; right: 1px; top: -3px; height: 5px; border-radius: 4px 4px 3px 3px / 4px 4px 2px 2px; background: linear-gradient(#fff 35%, #b4cbee); box-shadow: 0 1px 1.5px rgb(40 70 120 / 30%); }
+.lp-look-winter.lp-full > .lp-card::before { top: -4px; height: 7px; }
 .lp-levels { display: grid; gap: 10px; }
 .lp-level { flex-direction: row; align-items: center; gap: 12px; }
 .lp-level .lp-prev { width: 132px; flex: none; height: 104px; }

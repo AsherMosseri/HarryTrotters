@@ -156,7 +156,6 @@ export function TeamRobotCard({ m, known = true }) {
               </li>
             ))}
           </ul>
-          <small className="robot-note">{m.schoolDays ? `From the last ${m.schoolDays === 1 ? 'school day' : `${m.schoolDays} school days`}. Weekends, breaks and exam weeks don’t count against it.` : 'From the last 7 days.'}</small>
           {m.tips.length > 1 && (
             <ul className="robot-tips">
               {m.tips.slice(1).map((t) => (

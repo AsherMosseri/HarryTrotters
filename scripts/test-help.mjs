@@ -33,7 +33,7 @@ for (const t of TOPICS) {
 }
 // No emoji anywhere in Help (Asher): the app's own icons and plain words.
 const EMOJI = /[\p{Emoji_Presentation}\u{fe0f}\u{1f000}-\u{1faff}\u2600-\u27bf]/u;
-for (const f of ['src/help/topics.js', 'src/help/Help4.jsx', 'src/components/Help.jsx', 'src/tour/TourPreviews.jsx'])
+for (const f of ['src/help/topics.js', 'src/help/Help4.jsx', 'src/help/pages.jsx', 'src/components/Help.jsx', 'src/tour/TourPreviews.jsx'])
   readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').forEach((l, i) => EMOJI.test(l.replace(/★|☆/g, '')) && ok(false, `${f}:${i + 1} has an emoji: ${l.match(EMOJI)[0]}`));
 const all = JSON.stringify(TOPICS);
 eq(all.match(/\b(Shutdown|Controls|Launch|Usage|Ads settings|Reverse|reset(s)? (your |the )?coins|coin (reset|season)|new season)\b/gi), null, 'nothing about the owner’s own tools or the coin reset');
@@ -122,7 +122,7 @@ ok(searchTopics(mine, 'taks').length > 0, 'two letters swapped still finds somet
 ok(!searchTopics(mine, 'chat').some((t) => t.id === 'offline' || t.id === 'kudos'), 'a topic that only mentions the word stays out when others are about it');
 
 // ---------- the Help window itself ----------
-const win = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8');
+const win = readFileSync(new URL('../src/components/Help.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8') + readFileSync(new URL('../src/help/pages.jsx', import.meta.url), 'utf8');
 ok(/type="search"/.test(win), 'a search bar');
 ok(/No help for/.test(win), 'and it says so when nothing matches');
 ok(!/<details open>/.test(readFileSync(new URL('../src/help/Help4.jsx', import.meta.url), 'utf8')), 'Team management starts folded');

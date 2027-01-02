@@ -182,7 +182,7 @@ eq(weekCounts({ live: true, at: 0 }, mon), true, 'live with no launch time: coun
   eq(/export const \{ launch4 \}/.test(idx) || /launchFunctions/.test(idx), false, 'the server has no scheduled 4.0 launch');
   eq(existsSync(new URL('../functions/launch.js', import.meta.url)), false, 'functions/launch.js is gone');
   eq(['V4_LAUNCH', 'autoLaunchDue', 'autoLaunchAhead'].filter((k) => k in v4shared), [], 'shared/v4.js has no launch time');
-  const ctl = readFileSync(new URL('../src/components/ControlsPage.jsx', import.meta.url), 'utf8');
+  const ctl = ['components/ControlsPage.jsx', 'controlsPage/Launch.jsx', 'controlsPage/pages.js'].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8')).join('\n');
   eq(/launches by itself/.test(ctl), false, 'Controls no longer says it launches by itself');
   eq(/doesn’t launch by itself/.test(ctl), true, 'Controls says it waits for the owner');
 }

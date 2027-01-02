@@ -44,6 +44,7 @@
 .wr-k-pixel { --wa: #0b0b2b; --wb: #3b0764; --wc: #4c1d9566; }
 .wr-k-coins { --wa: #78350f; --wb: #854d0e; --wc: #a1620799; }
 .wr-k-emoji { --wa: #a21caf; --wb: #c2410c; --wc: #be185d99; }
+.wr-k-phone { --wa: #0b3b6e; --wb: #6d28d9; --wc: #0e749099; }
 .wr-k-team-hours { --wa: #14284b; --wb: #1d4ed8; --wc: #3730a399; }
 .wr-k-grid { --wa: #0f766e; --wb: #3730a3; --wc: #155e7599; }
 .wr-k-busiest-team { --wa: #c2410c; --wb: #9f1239; --wc: #b91c1c99; }
@@ -370,3 +371,19 @@
 .wr-calm .wr-flip-back { display: none; }
 .wr-calm .wr-flip-front { transform: none; }
 
+
+/* Hours with the app open: a phone you tap the app on. */
+.wr-phone { position: relative; width: min(58vw, 28dvh, 340px); aspect-ratio: 10 / 17; border-radius: 34px; background: #0b1020; border: 6px solid #0b1020; box-shadow: 0 0 0 2px rgb(255 255 255 / 30%), 0 24px 50px rgb(0 0 0 / 35%); display: grid; place-items: center; overflow: hidden; }
+.wr-phone-screen { position: absolute; inset: 0; border-radius: 28px; background: linear-gradient(160deg, #1d4ed8, #7c3aed 60%, #be185d); }
+.wr-phone-body.done .wr-phone-screen { background: #14284b; animation: wr-phone-open 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+@keyframes wr-phone-open { from { transform: scale(0.28); opacity: 0.4; } }
+.wr-phone-app { position: relative; border: 0; background: none; padding: 12px; color: #fff; font: inherit; font-size: 14px; font-weight: 650; display: grid; justify-items: center; gap: 7px; }
+.wr-phone-app img { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 8px 20px rgb(0 0 0 / 35%); animation: wr-phone-nudge 2.4s ease-in-out infinite; }
+@keyframes wr-phone-nudge { 0%, 70%, 100% { transform: none; } 78% { transform: scale(1.1) rotate(-4deg); } 86% { transform: scale(1.1) rotate(4deg); } }
+.wr-phone-in { position: relative; outline: none; display: grid; justify-items: center; gap: 4px; padding: 0 10px; text-align: center; font-size: 15px; line-height: 1.25; }
+.wr-phone-in .wr-mid { font-size: clamp(50px, 9dvh, 104px); }
+.wr-phone-line { font-family: var(--wr-display); font-weight: 700; font-size: clamp(25px, 7vw, 38px); line-height: 1.15; text-wrap: balance; max-width: 15em; }
+@media (max-height: 620px) { .wr-phone { width: min(50vw, 24dvh); } .wr-phone-app { padding: 4px; } }
+/* Sideways, the phone is on its side too. */
+@media (max-height: 480px) and (orientation: landscape) { .wr-phone { width: 250px; aspect-ratio: 17 / 10; } .wr-phone-line { font-size: 24px; } .wr-phone-app img { width: 62px; height: 62px; } }
+.wr-phone-in b { font-family: var(--wr-display); font-size: 24px; }

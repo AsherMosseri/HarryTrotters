@@ -98,6 +98,7 @@ watchSignIn({
     forgetLists();
     try {
       localStorage.removeItem(`member-${auth.currentUser?.uid}`);
+      localStorage.removeItem('loading-4'); // 4.0's loading screen (splash.js)
     } catch {
       /* private mode */
     }
@@ -628,6 +629,7 @@ export const firebaseStore = {
     if (auth.currentUser) {
       try {
         localStorage.removeItem(`member-${auth.currentUser.uid}`);
+        localStorage.removeItem('loading-4'); // 4.0's loading screen (splash.js)
       } catch {
         /* private mode */
       }

@@ -10,7 +10,7 @@ import { addDay } from '../../functions/shared/streaks.js';
 import { teamMidnight } from '../../functions/shared/coins.js';
 import { resultOf, sharePlace } from '../../functions/shared/arcadeHome.js';
 import { SOON } from '../../functions/shared/v4.js';
-import { WRAPPED_CONV, WRAPPED_POST, computeWrapped, defaultStart, newsCard, openNote, openProblem, seasonFloor, seasonWindow, shareCard, shareKey, shareMsgId } from '../../functions/shared/wrapped.js';
+import { WRAPPED_CONV, WRAPPED_POST, computeWrapped, defaultStart, newsCard, onlyMyTime, openNote, openProblem, seasonFloor, seasonWindow, shareCard, shareKey, shareMsgId } from '../../functions/shared/wrapped.js';
 
 // A small seeded random (the same season every time).
 function rng(seedText) {
@@ -187,6 +187,7 @@ export function seasonData(roster, win) {
   const pets = {};
   const petGames = {};
   const coins = {};
+  const appTime = {};
   for (const name of roster) {
     const k = kinds[name];
     const mine = shifts.filter((s) => s.person === name);
@@ -195,8 +196,11 @@ export function seasonData(roster, win) {
     if (k.game) petGames[name] = { game: k.game, name: { hop: 'Pet Hop', stack: 'Pet Stack', catch: 'Pet Catch' }[k.game], value: 18 + (Math.round(hours) % 40), text: String(18 + (Math.round(hours) % 40)), mode: 'normal' };
     const done = tasks.filter((t) => t.assignees.includes(name)).length;
     coins[name] = Math.round(hours * 8 + done * 10);
+    // Time with the app open, from about half an hour to a couple hundred hours.
+    const day = [26, 9, 2, 45, 90, 1, 130, 14, 5, 0.3][roster.indexOf(name) % 10];
+    appTime[name] = Object.fromEntries(days.map((d) => [d, { demo0000: day }]));
   }
-  return { window: win, people: roster, shifts, tasks, logs, messages, arcade, resultOf, scout, runs, competitions, results, pets, petGames, coins };
+  return { window: win, people: roster, shifts, tasks, logs, messages, arcade, resultOf, scout, runs, competitions, results, pets, petGames, coins, appTime };
 }
 
 // The wrapped calls, like functions/wrapped.js. get(): the demo state;
@@ -261,13 +265,15 @@ export function demoWrapped({ get, commit, uid, v4For, roster, listen = null, no
         commit();
         return { ok: true, id, conv };
       }
+      // Minutes with the app open: the demo season has its own.
+      if (a === 'time') return { ok: true };
       if (!actor.admin) return note('Only team management can do that.');
       if (a === 'preview') {
         const start = body.start ? String(body.start) : s.open && s.from ? s.from : defaultStart(t, firstShift(t));
         const win = seasonWindow(start, t);
         if (win.error) return note(win.error);
         const r = compute(win);
-        return { ok: true, win: winOf(win), start, people: r.people, team: r.team, open: s.open === true };
+        return { ok: true, win: winOf(win), start, people: onlyMyTime(r.people, me), team: r.team, open: s.open === true };
       }
       if (a === 'open') {
         const win = seasonWindow(String(body.start || ''), t);

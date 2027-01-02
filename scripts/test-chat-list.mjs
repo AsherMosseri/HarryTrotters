@@ -185,4 +185,39 @@ eq(C.bubbleRuns(null), [], 'not a list');
   eq(keys(A.main), ['dm:y', 'dm:z'], 'only channels are pinned');
 }
 
+// ---------- Pinned chats as circles at the top ----------
+{
+  const all = [
+    ch('announcements', 0, { announce: true }),
+    ch('general', 1),
+    ch('parts', 2),
+    dm('dm:asher--grace', NOW - 40 * DAY),
+    dm('dm:asher--bo', NOW - MIN),
+    { key: 'dm:g', kind: 'dm', lastAt: NOW - 2 * DAY, short: 'Bo, Grace' },
+  ];
+  all[3].short = 'Grace M.';
+  all[4].short = 'Bo L.';
+  const pins = (prefs, extra = {}, list = all) => {
+    const l = C.chatList(list, { now: NOW, last: { general: { at: NOW }, parts: { at: NOW - 60 * DAY } }, prefs, ...extra });
+    const p = C.splitPins(l.main);
+    return { pins: keys(p.pins), rest: keys(p.rest), older: keys(l.older), hidden: keys(l.hidden) };
+  };
+  eq(pins({}).pins, [], 'nothing pinned: no circles');
+  const three = pins({ parts: 'pin', 'dm:asher--grace': 'pin', 'dm:asher--bo': 'pin' });
+  eq(three.pins, ['parts', 'dm:asher--bo', 'dm:asher--grace'], 'channels in their order, then people by name');
+  eq(three.rest, ['announcements', 'general', 'dm:g'], 'and they leave the list below');
+  eq(three.older, [], 'one with nothing new in a month is a circle, not under Older');
+  const loud = { unread: { 'dm:asher--grace': { count: 4, mentions: 4, pings: 1 } } };
+  eq(pins({ parts: 'pin', 'dm:asher--grace': 'pin', 'dm:asher--bo': 'pin' }, loud).pins, three.pins, 'a new message doesn’t move the circles around');
+  eq(pins({ parts: 'pin' }, { unread: { parts: { count: 2, muted: true } } }).pins, ['parts'], 'a muted pin stays a circle');
+  eq(pins({ announcements: 'pin' }).pins, [], 'announcements lead the list as always, never a circle');
+  const hid = pins({ parts: 'hide' }, { unread: { parts: { count: 1, pings: 1 } } });
+  eq([hid.pins, hid.rest.includes('parts')], [[], true], 'a hidden one with a mention comes back to the list, not to the circles');
+  eq(pins({ 'dm:gone': 'pin', secret: 'pin' }).pins, [], 'a pin on a chat you can’t see anymore shows nothing');
+  eq(pins({ arcade: 'pin' }, { pages: ['arcade'] }, [...all, ch('arcade', 9)]).pins, [], 'nor one with a page of its own');
+  const nine = Array.from({ length: 9 }, (_, i) => ch(`c${i}`, i));
+  eq(pins(Object.fromEntries(nine.map((c) => [c.key, 'pin'])), {}, nine), { pins: nine.map((c) => c.key), rest: [], older: [], hidden: [] }, 'nine pins, and nothing else');
+  eq(C.splitPins(undefined), { pins: [], rest: [] }, 'no rows yet');
+}
+
 done();

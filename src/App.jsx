@@ -7,6 +7,7 @@ import { installNeeded, oldHomeApp } from './data/push.js';
 import { isDemo } from './data/store.js';
 import { NEXT } from './next.js';
 import { isNetworkError, isOnline } from './connection.js';
+import { forgetLoading } from './splash.js';
 
 // Checked once: the Home Screen app is a separate launch, so this never changes mid-visit.
 const install = isDemo ? null : installNeeded();
@@ -60,7 +61,10 @@ function savedMember(uid) {
 function saveMember(uid, m) {
   try {
     if (m) localStorage.setItem(memberKey(uid), JSON.stringify(m));
-    else localStorage.removeItem(memberKey(uid));
+    else {
+      localStorage.removeItem(memberKey(uid));
+      forgetLoading(isDemo);
+    }
   } catch {
     /* private mode */
   }

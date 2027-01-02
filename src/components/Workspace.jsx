@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
   ROBOT_TAB_PEOPLE,
@@ -21,9 +21,9 @@ import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../
 import { ANIM_AREAS, animLevel, applyAnim, celebrate, animOn, pickAnim } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
-import { useHeard } from '../data/heard.js';
+import { useHeard, useSure } from '../data/heard.js';
 import { CantReach } from './Waiting.jsx';
-import { useSplashReady } from '../splash.js';
+import { forgetLoading, noteLoading, useSplashReady } from '../splash.js';
 import { ProfileCard, ProfileEditor } from './People.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import { KudosDialog } from './Kudos.jsx';
@@ -97,6 +97,8 @@ const [OutreachView, loadOutreach] = early(() => import('./Outreach.jsx'));
 // The What's new tour fetches these before it gets there (Tour.jsx
 // prefetch), so the stop doesn't wait on the download.
 const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach, scout: loadScout };
+// Winter's world (4.0). If it won't load (offline before it ever did), the page is just itself.
+const WinterDeco = lazy(() => import('./winter/WinterDeco.jsx').catch(() => ({ default: () => null })));
 const MatchTimer = lazyPage(() => import('./MatchTimer.jsx'), { over: true });
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
@@ -109,6 +111,7 @@ import { HelloCard, LocateCard, NotifyCard } from './FirstOpen.jsx';
 import { FLOW_KEY, LOC_LATER_KEY, flowDue, flowOver, flowPlan, flowReady, inFlow, locLater, locQuiet, markDone, stepOf, withAccount } from '../firstOpen.js';
 import { maySaveReads, usedHere } from '../seen.js';
 import { useSeen } from '../useSeen.js';
+import { useAppTime } from '../appTime.js';
 import { afterMove, problem, toToast } from '../toast.js';
 import { useTopDim } from '../topDim.js';
 import { answeredWith, opened } from '../myLook.js';
@@ -202,7 +205,7 @@ import { hasLabel, newBattery, putOnRobot, statusLabel as batteryStatusLabel, st
 import { streaksOf } from '../../functions/shared/streaks.js';
 import { inactiveSet, joinedByName, teamActivity } from '../../functions/shared/activity.js';
 import { useSwitchUser } from './SwitchingUser.jsx';
-import { LoanSettings, loanLines, useLoans } from './Loans.jsx';
+import { LoanSettings, loanLines, switchLoans, useLoans } from './Loans.jsx';
 import UsagePage from './UsagePage.jsx';
 import { openLoanForm } from '../loanCommand.js';
 import { RequestForms } from './RequestForms.jsx';
@@ -218,6 +221,7 @@ import { WinterContext, useWinterState } from '../winter.js';
 import { LEVELS, LOOKS, activeLook, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
+import Frost from './winter/Frost.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
 import { isOverdue, setTeamDays } from '../../functions/shared/school.js';
 
@@ -336,7 +340,7 @@ function ThemeMenu({
                   </button>
                 ))}
               </div>
-              <p className="muted tiny">{LEVELS.find((lv) => lv.id === season.level)?.blurb}.</p>
+              <p className="muted tiny">{((lv) => (season.look === 'winter' && lv?.winter) || lv?.blurb)(LEVELS.find((lv) => lv.id === season.level))}.</p>
             </div>
           )}
         </>
@@ -979,7 +983,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   });
   // Switch user: what's waiting to be saved goes first, and it says it's
   // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
-  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow });
+  // The minutes in the app go too (useAppTime, further down).
+  const sendTime = useRef(null);
+  const saveAll = () => Promise.all([saveNow(), sendTime.current?.current()]);
+  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow: saveAll });
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -1593,10 +1600,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       .map((d) => ({ ...d, announce: false, private: true, members: (d.members || []).map(rename) }))
       .map((d) => ({ ...d, mine: d.members.includes(actor.name) }));
     for (const d of priv) merged.set(d.id, d);
-    const shown = (c) => (!c.deleted || c.id === 'announcements' || c.id === 'general') && controls.channelOn(c.id);
-    const channels = [...merged.values()]
-      .filter((c) => shown(c) && (!c.private || c.mine))
-      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name))
+    const exists = (c) => !c.deleted || c.id === 'announcements' || c.id === 'general';
+    const shown = (c) => exists(c) && controls.channelOn(c.id);
+    // Switched off or not: Controls lists these, or one that's off for its
+    // owner too (Apply to me too) couldn't be turned back on.
+    const everyChannel = [...merged.values()]
+      .filter((c) => exists(c) && (!c.private || c.mine))
+      .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.name.localeCompare(b.name));
+    const channels = everyChannel
+      .filter(shown)
       .map((c) => ({ ...c, key: c.id, kind: 'channel', label: `#${c.name}` }));
     const teamPrivate = actor.admin
       ? priv.filter((c) => !c.mine && shown(c)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => ({ ...c, key: c.id, kind: 'channel', label: `#${c.name}` }))
@@ -1613,6 +1625,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     const dmsOn = controls.isOn('dms');
     return {
       channels,
+      everyChannel,
       dms: dmsOn ? dms.filter((d) => d.mine) : [],
       teamDms: dmsOn ? dms.filter((d) => !d.mine) : [],
       teamPrivate,
@@ -1889,6 +1902,14 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   useEffect(() => {
     applyThemeVars(themeKey === 'null' ? null : JSON.parse(themeKey));
   }, [themeKey]);
+  // Next time, index.html knows to show 4.0's loading screen, in these colors.
+  // (Not having 4.0 only counts once the server has said so.)
+  const controlsSure = useSure('Controls');
+  useEffect(() => {
+    if (actor.preview) return;
+    if (four) noteLoading(isDemo);
+    else if (controlsSure) forgetLoading(isDemo);
+  }, [four, controlsSure, themeKey, actor.preview]);
   const gradeOf = useCallback((name) => peopleInfo.get(name)?.grade || 9, [peopleInfo]);
   const today = todayISO();
   // Previewing: required screens you skipped (polls, check-ins, a missing lab log).
@@ -1924,6 +1945,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     .filter((c) => c.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
 
+  // How long the app is open, for your own Season Wrapped (4.0).
+  sendTime.current = useAppTime({ store, actor, on: controls.v4 === true && !actor.preview });
   // Heartbeat: this device is online while the app is open and visible.
   useEffect(() => {
     const beat = () => store.setPresence(actor, { at: document.visibilityState === 'visible' ? Date.now() : 0 }).catch(() => {});
@@ -3661,12 +3684,12 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // The ledger only loads whole (every entry anyone has, thousands by now, on
   // every start) once someone else's coins are needed: the Coins screen (its
   // boards, loans, team management's Everyone), casino reports, the Ads page,
-  // Controls' Coins tab, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
+  // Controls' Coin tools, or /balance @someone, /leaderboard and /whois (api.everyoneCoins). Until
   // then it's just the entries your own balance is counted from, which is the
   // same balance. Once loaded it stays for the visit.
   // ledgerAll: the ledger on hand is the whole one, from the server.
   const [everyoneCoins, setEveryoneCoins] = useState(false);
-  // Controls → Coins: open since the owner first looked at it, and what's been
+  // Controls → Coin tools: open since the owner first looked at it, and what's been
   // typed there and not saved yet (kept when Controls closes).
   const [coinToolsOpen, setCoinToolsOpen] = useState(false);
   const [coinDraft, setCoinDraft] = useState({});
@@ -4895,8 +4918,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             </div>
           )}
           <AppBackdrop theme={activeTheme} />
-          {/* Winter, Full: light snow over every screen (it never takes a tap). */}
-          {winter.deco.snowAll && !(view === 'arcade' && arcadeOn) && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
+          {/* Winter's world: the horizon, snow lying on things, snow falling. The holidays: light snow on Full. None of it takes a tap. */}
+          {winter.look === 'winter' && !(view === 'arcade' && arcadeOn) && (
+            <Suspense fallback={null}>
+              <WinterDeco dark={darkNow} deco={winter.deco} moving={winter.moving} page={`${view} ${phone} ${chatConvFull}`} />
+            </Suspense>
+          )}
+          {winter.look !== 'winter' && winter.deco.snowAll && !(view === 'arcade' && arcadeOn) && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
+          {/* Medium and Full: frost out of the corners (not in the Arcade: it has its own look). A holiday has its own mark in the top right one. */}
+          {winter.on && winter.deco.frost && !(view === 'arcade' && arcadeOn) && <Frost dark={darkNow} page={`${view} ${phone} ${chatConvFull}`} skip={winter.look === 'winter' ? '' : 'tr'} />}
           {frame(
             <>
               {phone && !chatConvFull ? (
@@ -6479,11 +6509,13 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             <ControlsPage
               doc={{ ...controlsDoc, tabsOff: hiddenTabs }}
               views={showRobot ? VIEWS : VIEWS.filter(([id]) => id !== 'robot')}
-              channels={convs.channels}
+              channels={convs.everyChannel}
               people={roster.filter((n) => n !== actor.name)}
               shutdown={shutdown}
               commandsOff={(settings.commands?.off || []).length}
-              covered={shutdownPage || commandsPage}
+              ready={controlsIn}
+              adsPaused={!!settings.ads?.paused}
+              covered={!!shutdownPage || commandsPage || adsPage}
               onSave={(patch) => store.saveControls(patch, actor)}
               onPreview={(p) => onPreview?.(p)}
               onShutdown={() => setShutdownPage(true)}
@@ -6492,6 +6524,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               moveToArcade={store.moveToArcade ? (req) => store.moveToArcade(req, actor) : null}
               watchMoveToArcade={store.watchMoveToArcade ? (cb) => store.watchMoveToArcade(cb) : null}
               account={(data) => store.account(data)}
+              loans={{ on: loans.cfg.on, set: (on) => switchLoans(loans.cfg, on, api.loan) }}
               loanSettings={<LoanSettings cfg={loans.cfg} call={api.loan} />}
               launch4={async (withReset) => {
                 // The server does both at once (functions/coinSeason.js), and only once.
@@ -6505,24 +6538,22 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
               film={film.box}
               season={coinSeason}
               coinTools={
-                <>
-                  <CoinTools
-                    cfg={coinCfg}
-                    draft={coinDraft}
-                    setDraft={setCoinDraft}
-                    // Only what was changed; the season is never in it (only the server writes that).
-                    onSave={(coins) => api.saveCoinSettings(coins)}
-                    roster={roster}
-                    balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
-                    known={ledgerAll}
-                    ledger={ledger}
-                    onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
-                    onUndo={api.undoCoins}
-                    onOpen={() => setCoinToolsOpen(true)}
-                  />
-                  {store.coinSeason && <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} />}
-                </>
+                <CoinTools
+                  cfg={coinCfg}
+                  draft={coinDraft}
+                  setDraft={setCoinDraft}
+                  // Only what was changed; the season is never in it (only the server writes that).
+                  onSave={(coins) => api.saveCoinSettings(coins)}
+                  roster={roster}
+                  balances={coinToolsOpen ? Object.fromEntries(roster.map((n) => [n, walletOf(n).balance])) : {}}
+                  known={ledgerAll}
+                  ledger={ledger}
+                  onGrant={(g) => api.addCoins({ type: 'grant', by: actor.name, ...g })}
+                  onUndo={api.undoCoins}
+                  onOpen={() => setCoinToolsOpen(true)}
+                />
               }
+              seasonTools={store.coinSeason ? <CoinSeasonAdmin season={coinSeason} seasons={seasons} call={(req) => store.coinSeason(req, actor)} /> : null}
               me={actor.name}
               onClose={() => {
                 setControlsPage(false);
@@ -6583,6 +6614,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {phone && (
             <>
               {!chatConvFull && <BottomNav
+                snow={winter.on && winter.deco.drifts ? { winter: winter.look === 'winter', dark: darkNow || (view === 'arcade' && arcadeOn), still: !winter.deco.snowAll } : null}
                 live={myShift ? { shifts: true } : undefined}
                 views={phoneTabs}
                 view={phoneTab}

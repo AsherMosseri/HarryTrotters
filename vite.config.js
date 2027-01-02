@@ -5,6 +5,7 @@ import { copyFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path';
 import { CHANGELOG } from './src/changelog.js';
 import { publicLog } from './src/versionGate.js';
+import { withSeasons } from './loading/seasons.mjs';
 
 // Each build has ids baked into the app and published in version.json (with
 // the version log), so open pages can tell what's been deployed:
@@ -61,6 +62,9 @@ const nextLook = {
     );
   },
 };
+
+// The seasons' loading screens go into index.html itself (loading/seasons.mjs).
+const seasons = { name: 'seasons', transformIndexHtml: { order: 'post', handler: withSeasons } };
 
 // The app's stylesheet loads without holding up the first paint (the loading
 // screen has its own styles in index.html); main.jsx waits for it.
@@ -145,7 +149,7 @@ const offlineCopy = {
 
 // Relative base so the build works at any GitHub Pages path.
 export default defineConfig({
-  plugins: [react(), versionFile, signReader, nextLook, lateCss, offlineCopy],
+  plugins: [react(), versionFile, signReader, nextLook, seasons, lateCss, offlineCopy],
   base: './',
   define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID), __LOG_ID__: JSON.stringify(LOG_ID), __NOW_ID__: JSON.stringify(NOW_ID), __READER_DIR__: JSON.stringify(READER_DIR) },
   build: { chunkSizeWarningLimit: 900 },
