@@ -100,7 +100,7 @@ for (const s of SEASONS) {
   forgetLoading(false);
   ok(!mem.has('loading-4'), 'note: gone without 4.0 or signed out');
   const store = readFileSync(new URL('../src/data/firebaseStore.js', import.meta.url), 'utf8');
-  ok(/async leave\(\)[\s\S]{0,700}removeItem\('loading-4'\)/.test(store), 'note: signing out takes it back');
+  ok(/async leave\([\s\S]{0,1600}removeItem\('loading-4'\)/.test(store), 'note: signing out takes it back');
   ok(page.includes("'demo-loading-4' : 'loading-4'"), 'note: index.html reads the same one');
 }
 

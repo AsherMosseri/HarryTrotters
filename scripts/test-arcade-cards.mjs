@@ -18,6 +18,13 @@ const GOLDEN = new URL('./arcade-cards.golden.json', import.meta.url);
 
 // One clock for every render (timers and "left" lines read it).
 Date.now = () => NOW;
+// new Date() too: the lottery ticket's number is the year.
+const RealDate = Date;
+globalThis.Date = class extends RealDate {
+  constructor(...a) {
+    super(...(a.length ? a : [NOW]));
+  }
+};
 performance.now = () => 1000;
 Math.random = () => 0.5;
 

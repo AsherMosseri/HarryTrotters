@@ -5,7 +5,7 @@
 export const CHANGELOG = [
   {
     version: '4.0.0',
-    date: '2027-01-04',
+    date: '2027-01-08',
     title: 'Harry Trotters 4.0',
     gate: 'v4',
     items: [
@@ -74,10 +74,10 @@ export const CHANGELOG = [
       'Feature requests is now Feedback: report a bug (with a screenshot if you like), share an idea or ask to change something, and tag the part of the app it’s about.',
       'People who are inactive drop off their branch of the org chart on the Roster until they’re back.',
       'Pick how names show in Appearance → Names: display names or real names first, and whether the other one shows after it in ( ).',
-      'Winter is here: from December 1 to the end of February the app wears Winter (icy blues, a drawn winter scene on Today, frost and a little snow) if you use the default colors.',
+      'Winter is here: from December 1 to the end of February the app wears Winter (icy blues, a painted snowy land behind every page, frost in the corners and snow on the cards) if you use the default colors.',
       'Pick your look: once each winter, choose Winter, Christmas, Hanukkah, Kwanzaa or New Year, how much decoration (Subtle, Medium or Full), and light or dark. Keep my current look keeps yours, and Appearance has a Seasonal section to change it any time.',
       'Tap the team logo and the dancing robot dresses for your look: falling snow, presents, gelt or candles on a snowy floor, or New Year confetti. Other color themes light the party in their colors.',
-      'Full decoration adds light snow falling behind every screen and a drift of snow along the bottom bar. Snow stays still with Animations off, Reduce Motion or Calm chat.',
+      'Full decoration adds snowflakes near and far behind every screen, and snow piles up along the bottom bar while the app is open. It holds still while you type or scroll, and stays still with Animations off, Reduce Motion or Calm chat.',
       'New Year: a countdown on Today on December 31, and confetti at midnight if the app is open.',
       'Free winter gear for your pets in Market, Pets: knit hat, earmuffs, winter scarf, holiday hat, dreidel charm, Kwanzaa scarf and 2027 glasses. Yours to keep.',
       'Pet City gets snow: snowy roofs and trees, an icy fountain and a snowman.',
@@ -120,7 +120,7 @@ export const CHANGELOG = [
       'Closing the emoji picker in Edit profile no longer closes the whole editor.',
       'Clearer words: “clocked in”, “Decline”, “canceled”, and the right app name in the iPhone notification tip.',
       'The top bar and the phone’s status bar are the same color as the top of the page, with no gray band.',
-      'The winter frost is a thin fern in the page’s margin, so it never sits behind words or buttons.',
+      'The winter frost grows out of the screen’s corners, and never sits behind words or buttons.',
       'The bottom bar is one piece in the page’s color, dark on the Arcade, and nothing hides under it.',
       'No more clock in the top bar: your shift lives on the Shifts page, with a green dot on Shifts while you’re on one. Tapped Start by mistake? Cancel shift takes it back for the first 2 minutes.',
       'Buttons have their words centered, and tab rows are split into equal parts.',
@@ -232,6 +232,9 @@ export const CHANGELOG = [
       'The weekly casino board only gives medals to people who came out ahead.',
       'An empty date box on an iPad or iPhone stays empty until you pick a day, with a Use today button.',
       'A message at the bottom goes away when you leave its page. If something didn’t work, it stays so you can read it.',
+      'In Chat, pinned chats are big circles at the top of the list.',
+      'In winter, the app opens on the team’s robot horse running through the snow, with the sun out in light mode and the moon in dark mode. With animations off, it just stands there.',
+      'New Year’s Day: a big celebration with fireworks the first time you open the app on January 1.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],
