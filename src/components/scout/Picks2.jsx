@@ -386,7 +386,12 @@ function AtTheTable({ rows, order, marks, isManager, onMark, onClose }) {
   const shown = [...open.slice(1), ...(all ? gone : [])];
   // The teams just moved up: a second tap would mark the next one too.
   const left = open.join();
-  useLayoutEffect(() => settle(600, '.sq-nextup-btn, .sq-trow-b'), [left]);
+  const was = useRef('');
+  useLayoutEffect(() => {
+    if (was.current === left) return;
+    settle(600, was.current ? '.sq-nextup-btn, .sq-trow-b' : '');
+    was.current = left;
+  }, [left]);
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
   return (
     <Flow
