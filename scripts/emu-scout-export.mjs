@@ -96,11 +96,13 @@ const mkMatch = async (id, { team = 16759, match = 'Q1', by = 'Pat Old', event =
   await adb.doc(`scoutEntries/${id}`).set({ team, match, ratings: { auto: 4, teleop: 3 }, tags: ['fastCycles'], note, event, createdBy: by, createdByUid: member.uid, createdAt: new Date(Date.now() - 60000) });
   if (d) await adb.doc(`scoutData/${id}`).set({ kind: 'match', team, event, d, by, byUid: member.uid, at: Date.now() - 60000 });
 };
-await mkMatch('m01', { d: { alliance: 'blue', autoLeave: true, teleopPollen: 11, endgamePark: true, path: { alliance: 'blue', start: 'rear', pts: [24, 9, 40, 30], marks: [] } }, note: 'SECRET match note' });
+await mkMatch('m01', { d: { alliance: 'blue', autoLeave: true, teleopPollen: 11, endgamePark: true, wantPartner: 'Yes', path: { alliance: 'blue', start: 'rear', pts: [24, 9, 40, 30], marks: [] } }, note: 'SECRET match note' });
 await mkMatch('m02', { team: 9794, match: 'Q2', by: 'Asher Mosseri' });
 await mkMatch('m03', { event: 'USFLFNM2', note: 'other event' });
 await adb.doc('scoutData/p01').set({ kind: 'pit', team: 14270, event: EVENT, d: { drivetrain: 'Swerve', scoresIn: ['Hive'], extraNotes: 'SECRET pit note', photos: [{ path: 'scout/f1/p1', url: 'https://firebasestorage.example/forever?token=x', by: 'Pat Old' }] }, by: 'Pat Old', byUid: member.uid, at: Date.now() - 50000 });
 await adb.doc('scoutData/p02').set({ kind: 'pit', team: 3491, event: EVENT, d: { extraNotes: 'only notes' }, by: 'Pat Old', byUid: member.uid, at: Date.now() - 50000 });
+// Who's watching a robot right now: not scouting, never sent.
+await adb.doc(`scoutData/claim-${member.uid}`).set({ kind: 'claim', team: 4444, event: EVENT, d: { match: 'Q7', at: Date.now() }, by: 'Pat Old', byUid: member.uid, at: Date.now() - 40000 });
 await adb.doc('scoutImports/stallyn-scout__abc').set({ kind: 'match', team: 5555, event: EVENT, match: 'Q9', d: { teleopPollen: 40 }, partner: 'Stallyn Scout', partnerId: 'stallyn-scout', scouter: 'PARTNER scout', srcId: 'x', at: Date.now() });
 
 // ---------- keys and the owner's settings ----------
@@ -128,6 +130,7 @@ ok(all.status === 200 && all.entries.map((e) => e.id).sort().join() === 'match-m
 ok(!text().includes('PARTNER') && !text().includes('5555'), 'never a partner’s import');
 ok(!text().includes('SECRET') && !/"note"/.test(text()), 'never a note');
 ok(!text().includes(member.uid) && !text().includes('Uid'), 'never a uid');
+ok(!/wantPartner|want/i.test(text()) && !text().includes('4444'), 'never who we want as a partner, nor who’s watching', text());
 const m01 = all.entries.find((e) => e.id === 'match-m01');
 ok(m01.scouterName === 'Pat New' && all.entries.find((e) => e.id === 'match-m02').scouterName === 'Asher Mosseri', 'each entry has the scout’s current name', JSON.stringify(m01));
 ok(m01.teleopPollen === 11 && m01.autoLeave === true && m01.alliance === 'Blue' && m01.matchNumber === 'Q1' && m01.ratings.auto === 4 && m01.ratingScale === 5 && m01.event === EVENT && m01.scouterTeam === 32313, 'in the send format', JSON.stringify(m01));
@@ -142,6 +145,7 @@ ok(all.entries.map((e) => e.id).sort().join() === 'auto-m01,match-m01,match-m02,
 const p01 = all.entries.find((e) => e.id === 'pit-p01');
 ok(p01.drivetrain === 'Swerve' && p01.scouterName === 'Pat New' && !('photos' in p01) && !text().includes('firebasestorage'), 'pit answers, no photos while photos are off, never the lasting link', JSON.stringify(p01));
 ok(all.entries.find((e) => e.id === 'auto-m01').poses.length === 2, 'the auto path');
+ok(!/wantPartner/i.test(text()) && !text().includes('claim') && !text().includes('4444'), 'with everything ticked, still not', text());
 await owner.call({ action: 'share', id: made.id, share: { photos: true } });
 all = await readAll({ event: EVENT }, made.key);
 ok(all.status === 200 && !('photos' in all.entries.find((e) => e.id === 'pit-p01')), 'photos on, but the emulator can’t sign links: the photo is left out, the rest still comes', text());
