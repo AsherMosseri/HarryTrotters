@@ -81,7 +81,8 @@ await test('unsaved: only when it differs from what was saved', () => {
   assert.equal(unsaved(s), true);
   assert.equal(unsaved(movePart(s, 'A', at(1))), false);
   assert.equal(unsaved(savedMoves(s)), false);
-  assert.equal(unsaved(putAllBack(startMoves({ A: at(1) }))), true);
+  assert.equal(unsaved(putAllBack(startMoves({ A: at(1) }))), false); // no moves, nothing to save
+  assert.equal(unsaved(movePart(startMoves({ A: at(1), B: at(2) }), 'B', null)), true);
   assert.equal(unsaved(startMoves()), false);
 });
 await test('undo keeps the last 60', () => {

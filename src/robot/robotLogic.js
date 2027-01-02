@@ -60,7 +60,9 @@ export const putAllBack = (s) => (Object.keys(s.now).length ? step(s, {}) : s);
 export const undoMove = (s) => (s.past.length ? { ...s, now: s.past[s.past.length - 1], past: s.past.slice(0, -1) } : s);
 export const savedMoves = (s) => ({ ...s, saved: s.now });
 const same = (a, b) => !!a && !!b && ['p', 'q'].every((k) => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-6));
+// (With nothing moved there's nothing to save.)
 export function unsaved(s) {
+  if (!movedCount(s)) return false;
   const keys = new Set([...Object.keys(s.now), ...Object.keys(s.saved)]);
   for (const k of keys) if (!same(own(s.now, k), own(s.saved, k))) return true;
   return false;
