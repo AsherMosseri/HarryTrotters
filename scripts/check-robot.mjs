@@ -757,11 +757,14 @@ scene('8 loading', phone(), async (t) => {
   serve();
   await p.locator('.rb-dock').waitFor({ timeout: 20000 });
   ok(await t.robot("r.hasPart('Group 1 <1>')"), 'then it opens');
-  await sleep(600);
+  // It's put away behind the scenes, which takes a busy computer a while.
+  const kept = () => p.evaluate(async () => (await (await caches.open('robot-files')).keys()).length);
+  for (let i = 0; i < 50 && !(await kept()); i++) await sleep(200);
+  ok((await kept()) === 1, 'and is put away on this device');
   // Again, with no connection to that place at all.
   await p.unroute('https://files.example.com/**');
   await p.route('https://files.example.com/**', (r) => r.abort());
-  await t.open();
+  await t.open(undefined, '.rb-dock, .rb-msg[role=alert]');
   ok(await t.robot("r.hasPart('Group 1 <1>')"), 'the next time it’s already on this device');
 }, { before: withFile(undefined, bigRobot({ parts: 400, triangles: 200000 }).length), wait: '.rb-msg, .rb-dock' });
 scene('8 no 3D', phone(), async (t) => {
@@ -802,6 +805,20 @@ scene('8 lost', phone(), async (t) => {
   await t.still();
   ok((await look()) > 100, 'taken for good, one tap starts it again');
   ok((await t.robot("r.place('Electronics/Battery')")).every((v, i) => near(v, place[i], 1e-6)), 'with what you moved still moved');
+});
+scene('8 busy', phone(), async (t) => {
+  const { p, ok } = t;
+  await t.tap('Move parts around');
+  await sleep(500);
+  await t.still();
+  const at = await t.hitOn('Electronics/Battery');
+  // The page freezes for 1.2 s right after the finger comes down.
+  await p.evaluate(() => addEventListener('pointerdown', () => setTimeout(() => {
+    for (const end = performance.now() + 1200; performance.now() < end; );
+  }, 0), { once: true }));
+  await t.tapAt(at);
+  await sleep(1500);
+  ok(await t.btn('Up').isVisible(), 'a quick tap on a busy phone still picks the part');
 });
 scene('8 calm', phone(390, 844, { reducedMotion: 'reduce' }), async (t) => {
   await t.still();

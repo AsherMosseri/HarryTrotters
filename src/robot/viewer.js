@@ -920,7 +920,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, o
     P.set(e.pointerId, posOf(e));
     if (P.size === 1) {
       went = 0;
-      startedAt = performance.now();
+      startedAt = e.timeStamp; // the finger’s own time: a busy phone can hear of it late
     } else {
       went = 99;
       const two = twoOf();
@@ -951,7 +951,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, o
   const upAs = (tap) => (e) => {
     if (!tap) letGo();
     if (!P.delete(e.pointerId)) return;
-    if (tap && !P.size && went < 8 && e.button === 0 && performance.now() - startedAt < 900) {
+    if (tap && !P.size && went < 8 && e.button === 0 && e.timeStamp - startedAt < 900) {
       const [x, y] = posOf(e);
       onTap?.(pick(x, y, e.pointerType === 'mouse' ? 0 : 14), [x, y]);
     }
