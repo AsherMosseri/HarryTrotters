@@ -443,8 +443,46 @@ function seed() {
         byUid: 'Leonard Brandt',
         at: now - 3 * 3600000,
       },
+      {
+        id: uid(),
+        versionId: 'sample-2',
+        key: 'Electronics/Battery',
+        point: [0, 0.03, 0],
+        text: 'Can the battery slide out the back? It takes two people to swap it now.',
+        taskId: '',
+        partId: '',
+        state: 'doing',
+        resolved: false,
+        by: 'Lucas Hart',
+        byUid: 'Lucas Hart',
+        at: now - 20 * 3600000,
+      },
+      {
+        id: uid(),
+        versionId: 'sample-1',
+        key: 'Lift/Lift Stage 2 R',
+        point: [0, 0, 0],
+        text: 'Lift rubs at the top',
+        taskId: '',
+        partId: '',
+        resolved: true,
+        by: 'Arjun Mehta',
+        byUid: 'Arjun Mehta',
+        at: now - 5 * day,
+      },
     ],
-    layouts: [],
+    layouts: [
+      {
+        id: uid(),
+        versionId: 'sample-2',
+        name: 'Battery at the back',
+        transforms: { 'Electronics/Battery': { p: [0.0889, 0.0965, 0.1778], q: [0, 0, 0, 1] } },
+        hidden: [],
+        by: 'Lucas Hart',
+        byUid: 'Lucas Hart',
+        at: now - 19 * 3600000,
+      },
+    ],
   };
   // Sample notifications, the same for whoever the demo signs in as.
   const inbox = [
@@ -6261,7 +6299,7 @@ export const demoStore = {
     return listen(() => {
       const r = state.robot || { versions: [], pins: [], layouts: [] };
       cb({
-        versions: r.versions.filter((v) => v.sample || demoFiles.has(v.id)).map((v) => ({ ...v, url: demoFiles.get(v.id) })),
+        versions: r.versions.filter((v) => v.sample || v.url || demoFiles.has(v.id)).map((v) => ({ ...v, url: demoFiles.get(v.id) || v.url })),
         pins: [...r.pins],
         layouts: [...r.layouts],
       });
