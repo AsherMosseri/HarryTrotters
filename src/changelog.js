@@ -236,6 +236,7 @@ export const CHANGELOG = [
       'In Chat, pinned chats are big circles at the top of the list.',
       'In winter, the app opens on the team’s robot horse running through the snow, with the sun out in light mode and the moon in dark mode. With animations off, it just stands there.',
       'New Year’s Day: a big celebration with fireworks the first time you open the app on January 1.',
+      'Season Wrapped also shows how long you had the app open this season. Only you see your number.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],
