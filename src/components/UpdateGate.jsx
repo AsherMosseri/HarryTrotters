@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appCovered, setUpdateWaiting, useAppCovered } from '../cover.js';
+import { guarded } from '../leaveGuard.js';
 import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
@@ -108,7 +109,7 @@ export default function UpdateGate({ children }) {
     const loadQuietly = async () => {
       if (leaving) return;
       if (navigator.serviceWorker?.controller && Date.now() - quietAt < SAVE_WAIT && !(await isSaved(quiet))) return checkWorkerNow();
-      if (stopped || leaving || document.visibilityState !== 'hidden' || appCovered()) return;
+      if (stopped || leaving || document.visibilityState !== 'hidden' || appCovered() || guarded()) return;
       leaving = true;
       loadNewVersion(quiet);
     };

@@ -11,6 +11,20 @@ export function guardPage(page, ask) {
     if (guard === mine) guard = null;
   };
 }
+// The same for closing or reloading the app: the browser asks, and
+// UpdateGate.jsx waits with its own reload.
+let holds = 0;
+const warn = (e) => e.preventDefault();
+export function holdReload() {
+  let on = true;
+  if (!holds++) window.addEventListener('beforeunload', warn);
+  return () => {
+    if (!on) return;
+    on = false;
+    if (!--holds) window.removeEventListener('beforeunload', warn);
+  };
+}
+export const guarded = () => !!guard || holds > 0;
 // True when leaving waits for an answer (go runs later, or never).
 export function heldBack(to, go) {
   if (!guard || to === guard.page) return false;

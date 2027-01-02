@@ -31,7 +31,8 @@ function settle(item, value) {
 }
 
 // { title, body, okLabel = 'OK', cancelLabel = 'Cancel', danger, altLabel } → true / false
-// (or 'alt' for a third choice, shown when altLabel is given)
+// (or 'alt' for a third choice, shown when altLabel is given; altLast: under
+// the others and quiet, for the one that loses something)
 export const confirmDialog = (opts) => open('confirm', opts);
 // { title, body, okLabel = 'OK' } → resolves when closed
 export const alertDialog = (opts) => open('alert', opts);
@@ -90,6 +91,16 @@ function AskDialog({ item }) {
     }
   };
 
+  const alt = kind === 'confirm' && item.altLabel && (
+    <button className={`btn ${item.altLast ? 'ghost' : 'danger'}`} onClick={() => settle(item, 'alt')}>
+      {item.altLabel}
+    </button>
+  );
+  const yes = (
+    <button ref={ok} className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={accept}>
+      {okLabel}
+    </button>
+  );
   return (
     <Overlay>
       <div className={`panel-backdrop center ask-backdrop${look}`} onClick={cancel} onKeyDown={onKeyDown}>
@@ -126,19 +137,13 @@ function AskDialog({ item }) {
             </label>
           )}
           <div className={`ask-actions${item.altLabel ? ' three' : ''}`}>
-            {kind === 'confirm' && item.altLabel && (
-              <button className="btn danger" onClick={() => settle(item, 'alt')}>
-                {item.altLabel}
-              </button>
-            )}
+            {item.altLast ? yes : alt}
             {kind !== 'alert' && (
               <button className="btn" onClick={cancel}>
                 {cancelLabel}
               </button>
             )}
-            <button ref={ok} className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={accept}>
-              {okLabel}
-            </button>
+            {item.altLast ? alt : yes}
           </div>
         </div>
       </div>

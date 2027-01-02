@@ -630,6 +630,7 @@ export const firebaseStore = {
     }
     saveToken('');
     forgetLists();
+    globalThis.caches?.delete('robot-files').catch(() => {}); // bigModel.js
     await offline;
     if (auth.currentUser) {
       try {
@@ -2874,16 +2875,26 @@ export const firebaseStore = {
     return () => stops.forEach((s) => s());
   },
 
-  async uploadRobotVersion(file, meta, actor, onProgress) {
+  async uploadRobotVersion(file, meta, actor, onProgress, signal) {
     const ref = doc(robotVersionsCol);
     const ext = /\.gltf$/i.test(file.name) ? 'gltf' : 'glb';
     const path = `robot/${ref.id}.${ext}`;
     const r = fileRef(storage, path);
     const task = uploadBytesResumable(r, file, { contentType: ext === 'gltf' ? 'model/gltf+json' : 'model/gltf-binary' });
+    signal?.addEventListener('abort', () => task.cancel());
     await new Promise((resolve, reject) =>
       task.on('state_changed', (s) => onProgress?.(s.bytesTransferred / s.totalBytes), reject, resolve),
     );
     const url = await getDownloadURL(r);
+    if (signal?.aborted) {
+      await deleteObject(r).catch(() => {});
+      throw new Error('stopped');
+    }
+    // Stopped while this waits for the server: taken back.
+    signal?.addEventListener('abort', () => {
+      deleteDoc(ref).catch(() => {});
+      deleteObject(r).catch(() => {});
+    });
     await setDoc(ref, { ...meta, path, url, size: file.size, by: actor.name, byUid: actor.uid, at: Date.now() });
   },
 

@@ -2,6 +2,7 @@ import './you.css';
 import { useRef, useState } from 'react';
 import { useCantWait } from '../cover.js';
 import { isOnline, onConnection, pendingCount, useSync } from '../connection.js';
+import { heldBack } from '../leaveGuard.js';
 import { switchUser } from '../switchUser.js';
 import { Overlay } from './common.jsx';
 import { confirmDialog } from './Dialogs.jsx';
@@ -79,12 +80,13 @@ export function useSwitchUser({ store, actor, saveNow = async () => {} }) {
     });
     return run.current.done;
   };
+  // (A page with something that isn't saved asks about that too.)
   const ask = async () =>
     (await confirmDialog({
       title: 'Switch user?',
       body: 'You’ll sign in again with a name and password.',
       okLabel: 'Switch user',
-    })) && go();
+    })) && (heldBack('', go) || go());
   return [
     ask,
     state && <SwitchingUser state={state} onHurry={() => run.current?.hurry()} onStay={() => run.current?.cancel()} onAgain={go} onClose={() => setState(null)} />,

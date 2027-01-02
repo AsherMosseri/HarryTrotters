@@ -2759,6 +2759,7 @@ export const demoStore = {
   },
   async leave() {
     localStorage.removeItem(KEY);
+    globalThis.caches?.delete('robot-files').catch(() => {}); // bigModel.js
     location.search = '';
   },
   subscribeInbox(name, cb) {
@@ -6305,8 +6306,11 @@ export const demoStore = {
       });
     });
   },
-  async uploadRobotVersion(file, meta, actor, onProgress) {
+  async uploadRobotVersion(file, meta, actor, onProgress, signal) {
     const id = uid();
+    const lag = Number(localStorage.getItem('demo-upload-lag')) || 0;
+    if (lag) await new Promise((r) => setTimeout(r, lag));
+    if (signal?.aborted) throw new Error('stopped');
     demoFiles.set(id, URL.createObjectURL(file));
     onProgress?.(1);
     state.robot.versions = [...state.robot.versions, { id, ...meta, size: file.size, by: actor.name, byUid: actor.uid, at: Date.now() }];
@@ -6326,6 +6330,7 @@ export const demoStore = {
     commit();
   },
   async updateRobotPin(id, patch) {
+    if (!state.robot.pins.some((p) => p.id === id)) throw Object.assign(new Error('No document to update'), { code: 'not-found' });
     state.robot.pins = state.robot.pins.map((p) => (p.id === id ? { ...p, ...patch } : p));
     commit();
   },

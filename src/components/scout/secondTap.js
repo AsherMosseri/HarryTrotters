@@ -24,7 +24,8 @@ function guard(e) {
   // What a tap's start says goes for all of it. (A click of its own, like the
   // one a label passes on to its checkbox, is never a second tap.)
   if (e.type === 'pointerdown') {
-    eating = tooSoon({ now: performance.now(), until, last, x, y, on: !!only && !!e.target.closest?.(only) });
+    // (When it was tapped, not when a busy phone gets to it.)
+    eating = tooSoon({ now: e.timeStamp || performance.now(), until, last, x, y, on: !!only && !!e.target.closest?.(only) });
     if (!eating) at = { x, y };
   }
   if (!eating) return;

@@ -2386,8 +2386,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       deleteOutreachPhoto: (photo) => store.deleteOutreachPhoto(photo).catch((e) => console.warn('outreach photo', e)),
-      uploadRobotVersion: (file, meta, onProgress) =>
-        store.uploadRobotVersion(file, meta, actor, onProgress).catch((e) => {
+      // signal (4.0): stops it.
+      uploadRobotVersion: (file, meta, onProgress, signal) =>
+        store.uploadRobotVersion(file, meta, actor, onProgress, signal).catch((e) => {
+          if (signal?.aborted) return false;
           fail(
             e?.code === 'storage/unauthorized'
               ? { message: 'Upload was blocked. The Storage rules may need updating (ask team management).' }
@@ -2395,19 +2397,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           );
           return false;
         }),
-      deleteRobotVersion: (v, pins, layouts) => store.deleteRobotVersion(v, pins, layouts).catch(fail),
-      createRobotPin: (data, id) => store.createRobotPin(data, actor, id).catch(fail),
+      // true once it's done, false when it was turned down (and it said so).
+      deleteRobotVersion: (v, pins, layouts) => ok(store.deleteRobotVersion(v, pins, layouts)),
+      createRobotPin: (data, id) => ok((async () => store.createRobotPin(data, actor, id))()),
       putBackRobotPin: (pin) => store.putBackRobotPin(pin).catch(fail),
       putBackRobotLayout: (layout) => store.putBackRobotLayout(layout).catch(fail),
-      // A suggestion's drawing: made small, and up with the robot photos (this
-      // one throws, and the page offers to try again).
-      sendRobotDrawing: async (id, file) => {
-        const photo = await store.uploadScoutPhoto(await preparePhoto(file), actor);
-        await store.updateRobotPin(id, { photo });
-      },
+      // A suggestion's drawing: made small, and up with the robot photos, then
+      // onto the suggestion (these throw, and the page offers to try again).
+      uploadRobotDrawing: async (file) => store.uploadScoutPhoto(await preparePhoto(file), actor),
+      putRobotDrawing: (id, photo) => store.updateRobotPin(id, { photo }),
       updateRobotPin: (id, patch) => store.updateRobotPin(id, patch).catch(fail),
-      deleteRobotPin: (id) => store.deleteRobotPin(id).catch(fail),
-      saveRobotLayout: (data) => store.saveRobotLayout(data, actor).catch(fail),
+      deleteRobotPin: (id) => ok(store.deleteRobotPin(id)),
+      saveRobotLayout: (data) => ok((async () => store.saveRobotLayout(data, actor))()),
       deleteRobotLayout: (id) => store.deleteRobotLayout(id).catch(fail),
       ping: () => store.ping(),
       // Casino reports (Disputes.jsx).
