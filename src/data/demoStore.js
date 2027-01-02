@@ -88,6 +88,7 @@ import { addDay } from '../../functions/shared/streaks.js';
 import * as wishlist from '../../functions/shared/wishlist.js';
 import * as ftcLib from '../../functions/shared/ftc.js';
 import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
+import { signedOut } from '../leaveGuard.js';
 import { demoKudos, seedKudos } from './demoKudos.js';
 import { FILM_NEEDS_4, filmOf, nextAt, stopped } from '../film/rules.js';
 
@@ -2760,6 +2761,7 @@ export const demoStore = {
   async leave() {
     localStorage.removeItem(KEY);
     globalThis.caches?.delete('robot-files').catch(() => {}); // bigModel.js
+    signedOut(); // (or the browser asks about what was left)
     location.search = '';
   },
   subscribeInbox(name, cb) {

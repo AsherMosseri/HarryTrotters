@@ -24,6 +24,12 @@ export function holdReload() {
     if (!--holds) window.removeEventListener('beforeunload', warn);
   };
 }
+// What would be lost if this person signed out. words(): one sentence, or ''
+// for nothing. forget(): they're out, so the next person never sees it.
+const ties = new Set();
+export const tieToPerson = (x) => (ties.add(x), () => ties.delete(x));
+export const lostOnLeave = () => [...ties].map((x) => x.words()).filter(Boolean).join(' ');
+export const signedOut = () => ties.forEach((x) => x.forget());
 export const guarded = () => !!guard || holds > 0;
 // True when leaving waits for an answer (go runs later, or never).
 export function heldBack(to, go) {
