@@ -42,7 +42,7 @@
 .sq-arrow:last-child { justify-self: end; }
 .sq-arrow:disabled { opacity: 0.35; cursor: default; }
 .sq-mstep-t { display: flex; flex-direction: column; align-items: center; min-width: 0; cursor: text; }
-.sq-mstep-t input { width: 5.2em; max-width: 100%; height: 38px; padding: 0; border: 0; border-bottom: 2px dotted color-mix(in srgb, var(--text) 30%, transparent); background: none; color: var(--text); text-align: center; font: inherit; font-size: 30px; line-height: 1; font-weight: 780; letter-spacing: -0.02em; border-radius: 0; }
+.sq-mstep-t input { width: 5.2em; max-width: 100%; height: 46px; margin-top: -8px; padding: 8px 0 0; border: 0; border-bottom: 2px dotted color-mix(in srgb, var(--text) 30%, transparent); background: none; color: var(--text); text-align: center; font: inherit; font-size: 30px; line-height: 1; font-weight: 780; letter-spacing: -0.02em; border-radius: 0; }
 .sq-mstep-t input:focus { outline: none; border-bottom: 2px solid var(--accent); }
 .sq-mstep-t span { margin-top: 5px; color: var(--muted); font-size: 14.5px; line-height: 1.3; text-align: center; }
 .sq-pick-h { margin: 4px 0 -2px; font-size: 18px; font-weight: 700; }
@@ -159,8 +159,18 @@
 }
 @media (max-height: 460px) {
   .sq-count .sq-seg { align-self: center; width: min(360px, 100%); }
-  .sq-taps { min-height: 150px; }
-  .sq-tap b { font-size: 44px; }
+  .sq-count .sq-scroll { padding-top: 6px; gap: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .sq-count .sq-seg { padding: 1px; }
+  .sq-who { padding-top: 3px; padding-bottom: 4px; }
+  .sq-taps { min-height: 128px; gap: 8px; }
+  .sq-tap { border-radius: 17px; }
+  .sq-tap b { font-size: 40px; }
+  /* The check beside its words: one over the other doesn't fit. */
+  .sq-tap.yes { flex-direction: row; gap: 10px; padding: 6px 14px; font-size: 17px; }
+  .sq-check { width: 30px; height: 30px; flex: none; }
+  .sq-under .btn { min-height: 46px; }
+  .sq-count .sq-under { flex-wrap: nowrap; }
+  .sq-count .sq-under:has(.s2-automap) .sq-over { flex-basis: 150px; }
 }
 
 /* After. */
@@ -222,6 +232,10 @@
 .sq-photo button::before { content: ''; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: rgb(0 0 0 / 62%); }
 .sq-photo button .icon { position: relative; }
 .sq-photo.wait { display: grid; place-items: center; color: var(--muted); font-size: 14.5px; }
+.sq-photo.up img { opacity: 0.55; }
+.sq-photo.up span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 6px; text-align: center; font-size: 13px; font-weight: 600; color: #fff; background: rgb(0 0 0 / 62%); }
+.sq-upline { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); line-height: 1.4; }
+.sq-upline .icon { flex: none; }
 .sq-photo-add { border: 2px dashed color-mix(in srgb, var(--text) 24%, var(--surface)); background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; padding: 4px; }
 .sq-pitone .sq-head h2 { font-weight: 550; }
 .sq-pitone .sq-head h2 b { font-weight: 780; }
@@ -275,6 +289,12 @@ p.sq-why { color: var(--text); font-size: 16px; }
 .sq-chip.main { border-color: transparent; background: var(--accent-soft); color: var(--accent); }
 .dialog.sq-box { width: min(520px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
 .sq-sheet .sheet-body { gap: 14px; }
+/* Add a team, over the sign reader. */
+.panel-backdrop:has(> .sq-add) { z-index: 410; }
+/* 44 px to tap, whatever they look like. */
+:is(.sq-sheet, .sq-box, .sq-add, .s2-partners) .icon-btn[aria-label='Close'], .sq .ts-foot a { position: relative; }
+:is(.sq-sheet, .sq-box, .sq-add, .s2-partners) .icon-btn[aria-label='Close']::after { content: ''; position: absolute; inset: -5px; }
+.sq .ts-foot a::after { content: ''; position: absolute; inset: -14px -10px; }
 .sq-choice { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; text-align: left; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; line-height: 1.4; cursor: pointer; }
 .sq-choice b { font-size: 17.5px; color: var(--accent); }
 .sq-choice span { font-size: 15px; }

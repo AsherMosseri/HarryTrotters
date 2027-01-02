@@ -99,8 +99,9 @@ export function PullBar({ settings, isManager, event, api, hasTeams }) {
   );
 }
 
-export function AddTeam({ teams, event, api, onClose, className = '' }) {
-  const [number, setNumber] = useState('');
+// first: a number to start from. onAdded(number), after it's added.
+export function AddTeam({ teams, event, api, onClose, className = '', first = '', onAdded = null }) {
+  const [number, setNumber] = useState(String(first));
   const [name, setName] = useState('');
   useEscape(onClose);
   const n = teamNumberOf(number);
@@ -109,6 +110,7 @@ export function AddTeam({ teams, event, api, onClose, className = '' }) {
     if (!n || have) return;
     api.saveScoutTeam({ number: n, name: name.trim().slice(0, 80), event, source: 'typed', ...(name.trim() ? { nameHand: true } : {}) });
     onClose();
+    onAdded?.(n);
   };
   return (
     <Overlay>

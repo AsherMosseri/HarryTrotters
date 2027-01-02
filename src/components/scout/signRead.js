@@ -50,7 +50,9 @@ export function getReader() {
 // network again (an iPhone's offline copy doesn't always answer a worker).
 let starting = null;
 let worker = null;
+let visit = 0; // one each time it's stopped: a start from before doesn't count
 async function start() {
+  const mine = visit;
   starting ||= (async () => {
     const { core, files } = await getReader();
     const url = (name) => URL.createObjectURL(files[name]);
@@ -59,11 +61,18 @@ async function start() {
     const code = URL.createObjectURL(new Blob([shim, files['worker.js']], { type: TYPES.js }));
     const lib = await import(/* @vite-ignore */ url('tesseract.js'));
     const create = lib.createWorker || lib.default.createWorker;
-    worker = await create('eng', 1, { workerPath: code, workerBlobURL: false, corePath: 'https://here/core.js', langPath: 'https://here', cacheMethod: 'none', errorHandler: () => {} });
+    if (mine !== visit) throw new Error('stopped');
+    const made = await create('eng', 1, { workerPath: code, workerBlobURL: false, corePath: 'https://here/core.js', langPath: 'https://here', cacheMethod: 'none', errorHandler: () => {} });
+    // Left Pit scouting while it was starting: it ends here.
+    if (mine !== visit) {
+      made.terminate().catch(() => {});
+      throw new Error('stopped');
+    }
+    worker = made;
     await worker.setParameters({ user_defined_dpi: '150' });
     return worker;
   })().catch((e) => {
-    starting = null;
+    if (mine === visit) starting = null;
     throw e;
   });
   return starting;
@@ -71,6 +80,7 @@ async function start() {
 // Done with Pit scouting: its memory goes back (an old iPhone needs it).
 export function stopReader() {
   const w = worker;
+  visit++;
   worker = null;
   starting = null;
   w?.terminate().catch(() => {});

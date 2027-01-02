@@ -6,14 +6,17 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '../shell/icons.jsx';
 import { PIT_PHOTOS_MAX } from '../../../functions/shared/scout2.js';
+import { numberOnSign } from '../../../functions/shared/teamSearch.js';
 import { getReader, readSign, stopReader } from './signRead.js';
 import { Flow, Head } from './pieces.jsx';
+import { AddTeam } from './parts.jsx';
 import { TeamRow } from './TeamSearch.jsx';
 
 const LONGEST = 25000; // then it says so, with what it has
+const CLEAR = 86; // from here it's them: no other number on the sign matters
 const LIKELY = 50; // under this nobody is asked "Is this…?": just the few it could be
 
-export function SignButton({ teams, states, drafts, onTeam, onType }) {
+export function SignButton({ teams, states, drafts, event, api, onTeam, onType }) {
   const [file, setFile] = useState(null);
   const input = useRef(null);
   // Got ready quietly while you look around, so it also works when the Wi-Fi
@@ -42,6 +45,8 @@ export function SignButton({ teams, states, drafts, onTeam, onType }) {
           teams={teams}
           states={states}
           drafts={drafts}
+          event={event}
+          api={api}
           onAgain={() => input.current?.click()}
           onType={type}
           onClose={() => setFile(null)}
@@ -52,8 +57,11 @@ export function SignButton({ teams, states, drafts, onTeam, onType }) {
   );
 }
 
-function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTeam }) {
+function SignFlow({ file, teams, states, drafts, event, api, onAgain, onType, onClose, onTeam }) {
   const [found, setFound] = useState(null); // null: still reading
+  const [other, setOther] = useState(0); // a number on the sign that isn't on the list
+  const [adding, setAdding] = useState(false);
+  const [getting, setGetting] = useState(false); // the reader itself is still coming (the first time)
   const [problem, setProblem] = useState('');
   const [keep, setKeep] = useState(null); // null: on when they have no photo yet
   const [src, setSrc] = useState('');
@@ -66,21 +74,34 @@ function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTea
     let on = true;
     const stop = new AbortController();
     const reads = [];
-    const late = setTimeout(() => stop.abort(), LONGEST);
+    // The time it gets to read starts once the reader is here: the first time
+    // it's 4 MB, on the Wi-Fi of a meet.
+    let late = 0;
+    const slowToCome = setTimeout(() => on && setGetting(true), 700);
+    getReader()
+      .then(() => on && (setGetting(false), (late = setTimeout(() => stop.abort(), LONGEST))))
+      .catch(() => {}) // (readSign says so)
+      .finally(() => clearTimeout(slowToCome));
     // (Even if the reader itself hangs, it ends.)
     const over = new Promise((_, no) => stop.signal.addEventListener('abort', () => setTimeout(() => no(new Error('slow')), 2500)));
     Promise.race([readSign(file, teams, { signal: stop.signal, reads }), over])
-      .then((r) => on && setFound(r))
+      .then((r) => {
+        if (!on) return;
+        setOther(r[0]?.score >= CLEAR ? 0 : numberOnSign(reads, teams));
+        setFound(r);
+      })
       .catch((e) => {
         if (!on) return;
         console.warn('sign reader', e);
         setProblem(e?.message === 'slow' ? 'slow' : navigator.onLine === false ? 'offline' : 'failed');
+        setOther(numberOnSign(reads, teams));
         setFound([]);
       })
       .finally(() => clearTimeout(late));
     return () => {
       on = false;
       clearTimeout(late);
+      clearTimeout(slowToCome);
       stop.abort();
     };
     // The teams as they were when the picture was taken.
@@ -94,14 +115,14 @@ function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTea
   const more = (t) => ({ sub: drafts.has(t.number) ? 'You started this one' : states.get(t.number)?.done ? 'Already done' : '' });
   const first = best || rest[0];
   return (
-    <Flow label="A picture of their sign" className="sq-signflow" head={<Head title={found ? (best ? 'Is this them?' : rest.length ? 'Which one is it?' : 'Couldn’t read that one') : 'Reading the sign'} onBack={onClose} back="Back to Pit scouting" />} onClose={onClose}>
+    <Flow label="A picture of their sign" className="sq-signflow" head={<Head title={found ? (best ? 'Is this them?' : rest.length ? 'Which one is it?' : other ? 'Not on the list' : 'Couldn’t read that one') : 'Reading the sign'} onBack={onClose} back="Back to Pit scouting" />} onClose={onClose}>
       <div className="sq-sign-body">
         <div className={`sq-sign-pic${found ? '' : ' reading'}`}>{src && <img src={src} alt="The picture you took" />}</div>
         <div className="sq-sign-say">
           {!found && (
             <>
               <p className="sq-sign-wait" role="status">
-                Looking for a number or a name. This stays on your device.
+                {getting ? 'Getting the sign reader ready. That’s only the first time.' : 'Looking for a number or a name. This stays on your device.'}
               </p>
               <button type="button" className="btn" onClick={onType}>
                 Stop and type it
@@ -120,6 +141,11 @@ function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTea
               </button>
             </>
           )}
+          {found && other > 0 && (
+            <button type="button" className={`btn sq-other${first ? '' : ' primary'}`} onClick={() => setAdding(true)}>
+              {other} isn’t on the list. Add it?
+            </button>
+          )}
           {found && first && !full(first.number) && (
             <label className="sq-keepit">
               <input type="checkbox" checked={keeps(first.number)} onChange={(e) => setKeep(e.target.checked)} />
@@ -134,7 +160,7 @@ function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTea
               ))}
             </div>
           )}
-          {found && !first && (
+          {found && !first && !other && (
             <p className="sq-sign-wait" role="status">
               {problem === 'offline' ? 'The sign reader isn’t on this device yet, and there’s no connection to get it. Type their number for now.' : problem === 'slow' ? 'That took too long on this device. Type their number, or try a closer picture.' : 'Big, clear numbers work best. Get close, hold it straight, and mind the glare.'}
             </p>
@@ -151,6 +177,7 @@ function SignFlow({ file, teams, states, drafts, onAgain, onType, onClose, onTea
           )}
         </div>
       </div>
+      {adding && <AddTeam className="sq-add" teams={teams} event={event} api={api} first={other} onClose={() => setAdding(false)} onAdded={(n) => onTeam(n, file)} />}
     </Flow>
   );
 }
