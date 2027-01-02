@@ -99,7 +99,7 @@ export function PullBar({ settings, isManager, event, api, hasTeams }) {
   );
 }
 
-export function AddTeam({ teams, event, api, onClose }) {
+export function AddTeam({ teams, event, api, onClose, className = '' }) {
   const [number, setNumber] = useState('');
   const [name, setName] = useState('');
   useEscape(onClose);
@@ -113,7 +113,7 @@ export function AddTeam({ teams, event, api, onClose }) {
   return (
     <Overlay>
       <div className="panel-backdrop center" onClick={onClose}>
-        <div className="dialog sc-add" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add a team">
+        <div className={`dialog sc-add ${className}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Add a team">
           <div className="panel-head">
             <h2>Add a team</h2>
             <span className="spacer" />

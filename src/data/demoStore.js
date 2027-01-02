@@ -955,7 +955,7 @@ if (!state.labSpotSeeded) {
 }
 if (!state.scoutSeeded) seedScout();
 if (!state.scout2Seeded) seedScout2();
-if (state.scout2Seeded < 2) seedScout3();
+if (state.scout2Seeded < 3) seedScout3();
 if (!state.petsFamilySeeded) seedPetFamily();
 // The Lab log page (4.0, demoLabPage.js): weeks of logs, comments, reactions and missing logs.
 if (!state.labPageSeeded) seedLabPage(state, uid);
@@ -1800,7 +1800,22 @@ function seedScout3() {
     ...state.scoutData.filter((x) => !isClaim(x)),
     { id: claimId('demo-emma-novak'), kind: 'claim', team: 0, event: DEMO_EVENT, d: { match: '', at: 0 }, by: 'Emma Novak', byUid: 'demo-emma-novak', at: 0, pretend: true },
   ];
-  state.scout2Seeded = 2;
+  // The rest of the teams on the demo's schedule.
+  const more = [
+    [8565, 'Night Shift', 'Yonkers, NY', [2, 2, 0, 5]],
+    [23122, 'Quantum Quokkas', 'Queens, NY', [2, 2, 0, 4.5]],
+    [12454, 'Bolts and Jolts', 'Trenton, NJ', [1, 3, 0, 4]],
+    [16626, 'Cedar Circuits', 'Albany, NY', [1, 3, 0, 3.5]],
+    [21229, 'Rookie’s Revenge', 'Hartford, CT', [1, 3, 0, 2.5]],
+    [18421, 'Paper Airplanes', 'Brooklyn, NY', [0, 4, 0, 1]],
+    [6022, 'To Infinity and Beyond', 'New Rochelle, NY', [0, 4, 0, 0.5]],
+  ].filter(([n]) => !(state.scoutTeams || []).some((t) => t.number === n));
+  const now = Date.now();
+  state.scoutTeams = [
+    ...(state.scoutTeams || []),
+    ...more.map(([number, name, city, [w, l, t, rp]], i) => ({ id: String(number), number, name, city, event: DEMO_EVENT, source: 'api', rank: { rank: 13 + i, wins: w, losses: l, ties: t, played: w + l + t, rp, tb1: 40 - i * 3, tb2: 80 - i * 5 }, notes: '', notesBy: '', syncedAt: now - 20 * 60000 })),
+  ];
+  state.scout2Seeded = 3;
 }
 // Emma is always watching a robot in the next match, whenever the demo is open.
 function demoClaims(list) {

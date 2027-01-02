@@ -4079,9 +4079,9 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     if (next === 'adopt') was.page = here;
     else if (next === 'close') setToast(null);
   }, [toast, here]);
-  const openPage = (id, sub = '') => {
-    // Scout 2.0 (4.0): a tab of the Scout page ('scout:match', from the tour or the pit screen).
-    if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now() });
+  const openPage = (id, sub = '', tour = false) => {
+    // Scout (4.0): a screen of the Scout page ('scout:match', from the tour or the pit screen).
+    if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now(), tour });
     if (id !== 'tasks') return setView(id);
     // 4.0 phones: Tasks opens on Mine (the tour can ask for a view).
     if (four && (sub || phone)) setTasksTab(['mine', 'team', 'board'].includes(sub) ? sub : 'mine');
@@ -4205,7 +4205,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       if (page === 'games') openGames();
     } else {
       if (page === 'market' && sub) setMarketShelf(sub);
-      openPage(page, page === 'tasks' || page === 'scout' ? sub : '');
+      openPage(page, page === 'tasks' || page === 'scout' ? sub : '', true);
     }
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
