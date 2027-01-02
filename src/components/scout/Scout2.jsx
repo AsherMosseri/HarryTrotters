@@ -33,9 +33,9 @@ import { PitFlow, PitPage, pitStates } from './Pit.jsx';
 import { PicksPage } from './Picks2.jsx';
 import { Head, list, useNow } from './pieces.jsx';
 import { useBack } from './backSteps.js';
-import { startPhotos, useWaitingPhotos } from './photoQueue.js';
+import { isStuck, pitForm, startPhotos, useScoutPhotos } from './photoQueue.js';
 import { settle } from './secondTap.js';
-import { dropMatch, keepMatch, loadMatch, loadPits } from './scoutDrafts.js';
+import { asideMatches, countingNow, dropAside, dropMatch, keepMatch, loadMatch, loadPits, returnMatch, setAside, useDrafts } from './scoutDrafts.js';
 import { emptyMatch, matchStarted, tagsAfter, toSave } from './matchModel.js';
 import { tableOrder } from './pickText.js';
 import './scout2.css';
@@ -64,6 +64,10 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const isManager = !!actor.admin;
   const isOwner = !!actor.admin && actor.name === REQUESTS_TO;
   const me = actor.name;
+  // Whose half-done scouting this is. Nobody's while the owner looks at the app
+  // as somebody else: nothing is saved there, so nothing kept may go.
+  const keeper = actor.preview ? '' : me;
+  const drafts = useDrafts();
   const event = settings.compEvent?.code || '';
   const { teams: allTeams, entries: allEntries, picks } = useScout(api);
   const [allData, setData] = useState([]);
@@ -231,13 +235,24 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   // tap; kept: the one that was, to go on with.
   const [m, setM] = useState(null);
   const [practice, setPractice] = useState(false);
-  const [kept, setKept] = useState(() => loadMatch(me, { event }));
+  const [kept, setKept] = useState(() => loadMatch(keeper, { event }));
   const [match, setMatch] = useState(''); // '': the next one
   const [said, setSaid] = useState('');
-  useEffect(() => setKept(loadMatch(me, { event })), [me, event]);
+  const counting = !!m && !practice;
   useEffect(() => {
-    if (m && !practice) keepMatch(me, m);
-  }, [m, practice, me]);
+    countingNow(counting);
+    return () => countingNow(false);
+  }, [counting]);
+  useEffect(() => {
+    if (!counting) setKept(loadMatch(keeper, { event }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keeper, event, drafts]);
+  // The ones that came back while another was open (scoutDrafts.js).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const aside = useMemo(() => asideMatches(keeper).filter((x) => !event || !x.event || x.event === event), [keeper, event, drafts]);
+  useEffect(() => {
+    if (m && !practice) keepMatch(keeper, m);
+  }, [m, practice, keeper]);
   const apiNow = useRef(api);
   apiNow.current = api;
   const claimed = m && !practice ? `${m.team}|${m.match}` : '';
@@ -259,7 +274,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const watch = async (team, label = '', alliance = '') => {
     if (kept && kept.team === team && (kept.match === label || !label)) return resume();
     if (kept && !(await confirmDialog({ title: `Throw away ${kept.team}${kept.match ? ` in ${kept.match}` : ''}?`, body: 'You started counting them and didn’t save it. Only one match can be open at a time.', okLabel: 'Throw it away', danger: true }))) return;
-    dropMatch(me);
+    dropMatch(keeper);
     setKept(null);
     setSaid('');
     setPractice(false);
@@ -280,15 +295,36 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   };
   const throwAway = () => {
     const was = kept;
-    dropMatch(me);
+    dropMatch(keeper);
     setKept(null);
     undoable({
       text: `Threw away ${was.team}${was.match ? ` in ${was.match}` : ''}.`,
-      undo: () => {
-        keepMatch(me, was);
-        setKept(was);
-      },
+      undo: () => returnMatch(keeper, was, 'undo'),
     });
+  };
+  // One that came back: open it again (the one that's started waits here
+  // instead), or send a change once more.
+  const resumeAside = (x) => {
+    const { aside: id, why, look: lookId, ...was } = x;
+    dropAside(keeper, id);
+    const look = why === 'edit' ? data.looks.find((l) => l.src === 'ours' && l.id === lookId) : null;
+    if (look) {
+      setSaid('');
+      return updateMatch(look, toSave(was)).then((ok) => {
+        if (ok === false) setAside(keeper, { ...was, look: lookId }, 'edit');
+        else setSaid(`Saved your change to ${was.team}${was.match ? ` in ${was.match}` : ''}.`);
+      });
+    }
+    if (kept) setAside(keeper, kept, 'undo');
+    dropMatch(keeper);
+    setKept(null);
+    setSaid('');
+    setPractice(false);
+    setM({ ...was, name: teamName(was.team) || was.name });
+  };
+  const throwAside = (x) => {
+    dropAside(keeper, x.aside);
+    undoable({ text: `Threw away ${x.team}${x.match ? ` in ${x.match}` : ''}.`, undo: () => setAside(keeper, x, x.why) });
   };
   const saveIt = () => {
     settle(); // the tab bar is under Save
@@ -296,13 +332,13 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     const was = m;
     const { team, match: label } = m;
     saveMatch(toSave(m)).then((ok) => {
-      // Turned down: it's back as a match you started.
-      if (ok !== false || loadMatch(me, { event })) return;
-      keepMatch(me, was);
-      setKept(was);
+      // Turned down: it's back on the front page, next to one you may have
+      // started since.
+      if (ok !== false) return;
+      setAside(keeper, was, 'save');
       setSaid('');
     });
-    dropMatch(me);
+    dropMatch(keeper);
     setKept(null);
     setM(null);
     goHome();
@@ -320,10 +356,16 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const [pitSaid, setPitSaid] = useState('');
   const [draftsAt, setDraftsAt] = useState(0);
   // Photos from the pits still on this device go up (again) once Scout opens.
-  const photosUp = useWaitingPhotos();
-  useEffect(() => void startPhotos(api, me), [api, me]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pitDrafts = useMemo(() => loadPits(me, { event }), [me, event, draftsAt, photosUp]);
+  const photosHere = useScoutPhotos(keeper);
+  useEffect(() => void (keeper && startPhotos(api, keeper)), [api, keeper]);
+  // (One with only a photo so far is started too.)
+  const pitDrafts = useMemo(() => {
+    const out = loadPits(keeper, { event });
+    for (const x of photosHere) if (x.form === pitForm(event, x.team) && !out.has(x.team)) out.set(x.team, {});
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keeper, event, draftsAt, drafts, photosHere]);
+  const stuckPhotos = photosHere.filter(isStuck).length;
   const findBox = useRef(null);
   const openPit = (team, photo = null) => {
     setPitSaid('');
@@ -382,7 +424,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const order = tableOrder((picks.order || []).filter((n) => rows.some((r) => r.number === n)), { dont: picks.dont, taken: picks.taken }).open;
   const plural = (n, a, b = `${a}s`) => `${n} ${n === 1 ? a : b}`;
   const homeRows = [
-    { id: 'pit', title: 'Pit scouting', icon: 'wrench', sub: pitDrafts.size ? `You started ${list([...pitDrafts.keys()].slice(0, 3).map(String))}` : listed.length ? (pitLeft ? `${plural(pitLeft, 'team')} left to visit` : 'Every team is done') : 'Photos and five quick questions', onClick: () => openScreen({ at: 'pit' }), tour: 'scout-tab-pit' },
+    { id: 'pit', title: 'Pit scouting', icon: 'wrench', sub: stuckPhotos ? `${plural(stuckPhotos, 'photo')} ${stuckPhotos === 1 ? 'isn’t' : 'aren’t'} up yet` : pitDrafts.size ? `You started ${list([...pitDrafts.keys()].slice(0, 3).map(String))}` : listed.length ? (pitLeft ? `${plural(pitLeft, 'team')} left to visit` : 'Every team is done') : 'Photos and five quick questions', onClick: () => openScreen({ at: 'pit' }), tour: 'scout-tab-pit' },
     { id: 'picks', title: 'Pick list', icon: 'order', sub: order.length ? `First: ${order.slice(0, 3).join(', ')}` : 'Who we’d want as partners', onClick: () => openScreen({ at: 'picks' }), tour: 'scout-tab-picks' },
     { id: 'teams', title: 'All teams', icon: 'team', sub: rows.length ? `${plural(rows.length, 'team')}, ${plural(scouted, 'match', 'matches')} scouted` : 'Every team here, and what we know', onClick: () => openScreen({ at: 'teams' }), tour: 'scout-tab-teams' },
     { id: 'compare', title: 'Compare teams', icon: 'swap', sub: 'Two or three, side by side', onClick: () => openScreen({ at: 'compare', teams: [] }) },
@@ -420,6 +462,9 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
             onTry={tryIt}
             rows={homeRows}
             draft={kept}
+            aside={aside}
+            onAside={resumeAside}
+            onDropAside={throwAside}
             onResume={resume}
             onThrowAway={throwAway}
             saved={said}
@@ -429,7 +474,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
       )}
       {here.at === 'pit' && (
         <>
-          <PitPage teams={rows} pits={data.pitsAll} event={event} me={me} nameOf={nameOf} drafts={pitDrafts} saved={pitSaid} onOpen={openPit} onBack={goBack} api={api} boxRef={findBox} />
+          <PitPage teams={rows} pits={data.pitsAll} event={event} me={me} keeper={keeper} nameOf={nameOf} drafts={pitDrafts} saved={pitSaid} onOpen={openPit} onBack={goBack} api={api} boxRef={findBox} />
           <SharedLine names={sharing.pit} />
         </>
       )}
@@ -476,6 +521,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
           onUpdateMatch={updateMatch}
           pitsAll={data.pitsAll}
           me={me}
+          keeper={keeper}
           nameOf={nameOf}
         />
       )}
@@ -490,11 +536,13 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
           pits={data.pitsAll}
           event={event}
           me={me}
+          keeper={keeper}
           nameOf={nameOf}
           mayEdit={(p) => isManager || p.byUid === actor.uid || sameName(rename(p.by || ''), me)}
           photo={pit.photo}
           api={api}
           onClose={closePit}
+          onRefused={() => setPitSaid('')}
           onSaved={(n, said) => {
             closePit();
             setPitSaid(`Saved ${n}${teamName(n) ? ` ${teamName(n)}` : ''}. ${said || 'Who’s next?'}`);

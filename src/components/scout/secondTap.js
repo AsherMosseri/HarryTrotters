@@ -6,13 +6,13 @@
 // works at once. A keyboard or a switch presses a button without touching the
 // screen, so those always work.
 const NEAR = 48; // how far off a second tap lands, in px
-const EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'];
+const EVENTS = ['pointerdown', 'pointercancel', 'pointerup', 'mousedown', 'mouseup', 'click'];
 
-let last = null; // where the last tap was: { x, y }
+let at = null; // where the last tap was: { x, y }
+let last = null; // and the one that made the change
 let until = 0;
 let only = '';
 let eating = false; // a tap that came too soon: all of it, also what comes late
-let judged = false; // this tap's start was seen, so its click goes the same way
 
 // Is this tap one to ignore? Pure (tests: scripts/test-scout-page.mjs).
 export const tooSoon = ({ now, until: end, last: l, x, y, on }) => now < end && (on || (!!l && Math.hypot(x - l.x, y - l.y) <= NEAR));
@@ -21,14 +21,14 @@ function guard(e) {
   // Pressed without a pointer (Enter, a switch): never held back.
   if (e.type === 'click' && !e.detail && e.pointerType !== 'touch' && e.pointerType !== 'mouse') return;
   const { clientX: x, clientY: y } = e;
-  const starts = e.type === 'pointerdown';
-  if (starts || (e.type === 'click' && !judged)) {
+  // What a tap's start says goes for all of it. (A click of its own, like the
+  // one a label passes on to its checkbox, is never a second tap.)
+  if (e.type === 'pointerdown') {
     eating = tooSoon({ now: performance.now(), until, last, x, y, on: !!only && !!e.target.closest?.(only) });
-    if (!eating) last = { x, y };
-    judged = starts;
+    if (!eating) at = { x, y };
   }
-  if (e.type === 'click') judged = false;
   if (!eating) return;
+  if (e.type === 'pointercancel') return void (eating = false); // it became a scroll
   e.stopPropagation();
   if (e.cancelable) e.preventDefault();
   if (e.type === 'click') eating = false;
@@ -36,6 +36,7 @@ function guard(e) {
 if (typeof window !== 'undefined') for (const t of EVENTS) window.addEventListener(t, guard, true);
 
 export function settle(ms = 500, also = '') {
+  last = at;
   until = performance.now() + ms;
   only = also;
 }

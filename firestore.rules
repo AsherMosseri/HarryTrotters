@@ -1241,9 +1241,9 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'notesBy', 'notesAt', 'updatedAt', 'updatedBy']));
       allow delete: if isManager();
     }
-    // scoutEntries/{id}: one scout's look at one team in one match. Written
-    // as yourself (createdBy, rename-safe, and your device); you change or
-    // delete your own, team management anyone's. createdAt is the server's time.
+    // scoutEntries/{id}: one scout's look at a team in a match. Written as
+    // yourself (createdBy, rename-safe, and your device); you change or delete
+    // your own, team management anyone's. createdAt: the server's time.
     match /scoutEntries/{id} {
       function ratingOk(r, k) { return !(k in r) || (r[k] is int && r[k] >= 1 && r[k] <= 5); }
       function validEntry(d) {
@@ -1287,32 +1287,34 @@ service cloud.firestore {
         return d.keys().hasOnly(['kind', 'team', 'event', 'd', 'by', 'byUid', 'at', 'updatedAt'])
           && d.kind in ['match', 'pit', 'claim'] && (d.kind == 'claim' ? id == 'claim-' + request.auth.uid : !id.matches('claim-.*')) && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
       }
+      // Yours (also signed in again), or team management.
+      function mayChange() { return resource.data.byUid == request.auth.uid || wasMe(resource.data.by) || isManager(); }
       allow read: if isMember();
       allow create: if isMember() && okData(request.resource.data) && request.resource.data.byUid == request.auth.uid && isMe(request.resource.data.by);
-      allow update: if isMember() && okData(request.resource.data) && (resource.data.byUid == request.auth.uid || isManager())
+      allow update: if isMember() && okData(request.resource.data) && mayChange()
         && request.resource.data.byUid == resource.data.byUid && request.resource.data.by == resource.data.by;
-      allow delete: if isMember() && (resource.data.byUid == request.auth.uid || isManager());
+      allow delete: if isMember() && mayChange();
     }
-    // Entries a partner scouting site sent (the scoutFeed function writes
-    // them): the owner, and everyone once 4.0 is live.
+    // A partner site's entries (written by scoutFeed): the owner, and everyone
+    // once 4.0 is live.
     match /scoutImports/{id} {
       allow read: if isOwner() || (isMember() && get(/databases/$(database)/documents/settings/controls).data.get('v4Live', false) == true);
       allow write: if false;
     }
-    // Partner keys (hashes only) and their limits: the server only.
+    // Partner keys (hashes only): the server only.
     match /scoutKeys/{id} {
       allow read, write: if false;
     }
 
-    // Notifications (the bell). Only the Cloud Functions create them; you read,
-    // mark read and clear only your own (inbox/{your id}).
+    // The bell. Only the Cloud Functions create them; you read, mark read and
+    // clear only your own (inbox/{your id}).
     match /inbox/{person}/items/{id} {
       allow read, delete: if isMember() && person == myId();
       allow update: if isMember() && person == myId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
     }
-    // Devices that turned on phone notifications. Only the Cloud Functions read
-    // them, and they send to the name in the device's members doc. A token
-    // stays with its device (unless that device has left the team).
+    // Devices with phone notifications on. Only the Cloud Functions read them,
+    // and send to the name in the device's members doc. A token stays with its
+    // device (unless that left the team).
     match /pushTokens/{token} {
       allow create, update: if isMember() && request.resource.data.uid == request.auth.uid
         && (resource == null || resource.data.uid == request.auth.uid || !exists(/databases/$(database)/documents/members/$(resource.data.uid)));

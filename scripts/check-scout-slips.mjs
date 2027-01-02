@@ -130,6 +130,30 @@ const pitsOf = async (t, team) => (await t.db()).scoutData.filter((x) => x.kind 
 const EMMA = { by: 'Emma Novak', byUid: 'demo-emma-novak' };
 const ROBOT = { id: 'x', path: 'scout/emma1', url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', thumbUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' };
 const eventOf = (t, team) => t.db().then((d) => d.scoutTeams.find((x) => x.number === team)?.event);
+const pic = (t, buffer = PNG) => t.p.locator('.sq-photos input[type=file]').last().setInputFiles({ name: 'r.png', mimeType: 'image/png', buffer });
+const offline = (t) => t.p.locator('button', { hasText: 'Pretend to be offline' }).click();
+const online = (t) => t.p.evaluate(() => import('/src/connection.js').then((m) => m.simulateOffline(false)));
+// The store behaves differently from here on: code is the text of (s) => …
+const stub = (t, code) => t.p.evaluate((c) => import('/src/data/demoStore.js').then((m) => new Function('s', c)(m.demoStore)), code);
+const DENY = "Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' })";
+// Photos still on the device.
+const onDevice = (p) =>
+  p.evaluate(
+    () =>
+      new Promise((yes) => {
+        const r = indexedDB.open('scout-photos', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'key' });
+        r.onsuccess = () => {
+          r.result.transaction('photos').objectStore('photos').getAll().onsuccess = (e) => (r.result.close(), yes(e.target.result));
+        };
+      }),
+  );
+const photosOn = async (t, team) => (await pitsOf(t, team)).flatMap((x) => x.d.photos || []).length;
+const MINE = { by: 'Asher Mosseri', byUid: 'an-older-sign-in' };
+const addPit = async (t, x) => {
+  await t.change('d.scoutData.push({ kind: "pit", team: 5961, event: a.event, at: Date.now() - 1000, ...a.x })', { event: await eventOf(t, 5961), x });
+  await t.open();
+};
 const deleted = (t) => t.p.evaluate(() => globalThis.__scoutPhotosDeleted || []);
 
 /* ---------- pits: nobody's answers are written over ---------- */
@@ -298,6 +322,419 @@ await scene('12 pit: start over', async (t) => {
   await t.tap('.toast button', 'Undo');
   await sleep(300);
   t.ok(await t.has('.sq-list .sq-row', 'You started this one'), 'also after leaving the form');
+});
+
+/* ---------- a photo leaves the device only when its pit has it ---------- */
+await scene('21 photo: joining turned down', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(300);
+  await stub(t, `s.__was = s.updateScoutPit; s.updateScoutPit = async () => { throw ${DENY}; }`);
+  await online(t);
+  await sleep(2500);
+  t.ok((await onDevice(t.p)).length === 1, 'it stays on the device');
+  t.ok(await t.has('.sq-stuck', 'The photo of 5961 isn’t up yet'), 'and it says so');
+  await t.shot('fix2-stuck-refused');
+  await stub(t, 's.updateScoutPit = s.__was;');
+  await t.tap('.sq-stuck .btn', 'Try again');
+  await sleep(1000);
+  t.ok((await photosOn(t, 5961)) === 1 && !(await onDevice(t.p)).length && !(await t.has('.sq-stuck')), 'Try again: it’s with its pit, and gone from here');
+});
+await scene('21 photo: no answer to joining', async (t) => {
+  await stub(t, 's.updateScoutPit = () => new Promise(() => {});');
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(1500);
+  t.ok((await onDevice(t.p)).length === 1, 'it stays on the device');
+  await t.p.goto(`http://localhost:${port}/?demo&open=view:today`);
+  await t.p.locator('.app').waitFor({ timeout: 60000 });
+  await sleep(3500);
+  t.ok((await photosOn(t, 5961)) === 1 && !(await onDevice(t.p)).length, 'and joins the next time');
+});
+for (const how of ['once', 'for good'])
+  await scene(`22 photo: the device can’t be read ${how}`, async (t) => {
+    await offline(t);
+    await t.pit();
+    await t.team(5961);
+    await t.tap('.sq-opt', 'Tank');
+    await pic(t);
+    await sleep(700);
+    await t.p.evaluate((all) => {
+      const was = IDBDatabase.prototype.transaction;
+      let left = all ? Infinity : 1;
+      IDBDatabase.prototype.transaction = function (...a) {
+        if (left-- > 0) throw new DOMException('Connection to Indexed Database server lost', 'InvalidStateError');
+        return was.apply(this, a);
+      };
+    }, how === 'for good');
+    await online(t);
+    await sleep(2000);
+    t.ok((await t.has('.sq-photo img')) === 1, 'the photo is still in the form');
+    await t.tap('.sq-save');
+    await sleep(1200);
+    if (how === 'for good') {
+      await t.p.goto(`http://localhost:${port}/?demo&open=view:today`);
+      await t.p.locator('.app').waitFor({ timeout: 60000 });
+      await sleep(3500);
+    }
+    t.ok((await photosOn(t, 5961)) === 1 && !(await onDevice(t.p)).length, `and ends up with its pit, once (${await photosOn(t, 5961)})`);
+  });
+await scene('23 photo: another window sends it', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(700);
+  const two = await t.ctx.newPage();
+  await two.goto(`http://localhost:${port}/?demo&open=view:today`);
+  await two.locator('.app').waitFor({ timeout: 60000 });
+  await sleep(3500);
+  await online(t);
+  await sleep(1500);
+  t.ok((await t.has('.sq-photo:not(.up) img')) === 1, 'the open form has it, up');
+  await t.tap('.sq-save');
+  await sleep(1000);
+  t.ok((await photosOn(t, 5961)) === 1, `and so does the saved pit, once (${await photosOn(t, 5961)})`);
+});
+await scene('24 photo: the app as somebody else', async (t) => {
+  await stub(t, `const was = s.uploadScoutPhoto; globalThis.__bad = true; s.uploadScoutPhoto = async (...a) => { if (globalThis.__bad) throw new Error('bad Wi-Fi'); return was.apply(s, a); };`);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(400);
+  await t.team(7244);
+  await t.p.locator('.sq-flow .sq-note').fill('My own half done one');
+  await t.tap('.sq-flow .sq-back');
+  await t.tap('.sq-page .sq-back');
+  await sleep(300);
+  await t.tap('.phone-top .me-btn:visible, .me-chip:visible');
+  await sleep(400);
+  await t.p.locator('button:visible', { hasText: /^Controls/ }).first().click();
+  await t.p.locator('.controls-page').waitFor();
+  await sleep(500);
+  await t.tap('.controls-page [data-page="people"]');
+  await sleep(500);
+  await t.tap('.ctl-person');
+  await sleep(3000);
+  t.ok(await t.has('.preview-strip'), '(looking at the app as somebody else)');
+  t.ok((await onDevice(t.p)).length === 1, 'nothing is taken for sent');
+  await t.p.evaluate(() => (globalThis.__bad = false));
+  await t.p.locator('.preview-strip button:visible').first().click();
+  // (It failed a moment ago, so it's tried again within half a minute.)
+  for (let i = 0; i < 40 && (await onDevice(t.p)).length; i++) await sleep(1000);
+  t.ok((await photosOn(t, 5961)) === 1 && !(await onDevice(t.p)).length, 'back as yourself it goes up');
+  t.ok(await t.p.evaluate(() => Object.values(localStorage).some((v) => v.includes('My own half done one'))), 'and what you had started is still there');
+});
+await scene('25 photo: one that can’t go up', async (t) => {
+  const red = Buffer.from(await t.p.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 300, height: 200 });
+    c.getContext('2d').fillRect(0, 0, 150, 90);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await stub(t, `const was = s.uploadScoutPhoto; let first = 0; s.uploadScoutPhoto = async (x, a) => { first ||= x.width; if (x.width === first) throw Object.assign(new Error('no'), { code: 'storage/unauthorized' }); return was.call(s, x, a); };`);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(600);
+  await pic(t, red);
+  await sleep(1500);
+  t.ok((await t.has('.sq-photo:not(.up) img')) === 1, 'the one behind it goes up');
+  t.ok(await t.has('.sq-photo.up', 'Not up yet'), 'the form says which one doesn’t');
+  await t.shot('fix2-stuck-form');
+  await t.tap('.sq-save');
+  await sleep(700);
+  t.ok((await photosOn(t, 5961)) === 1, 'and joins its pit');
+  t.ok(await t.has('.sq-stuck', 'photo storage said no'), 'after saving, the stuck one still shows, and why');
+  await t.shot('fix2-stuck');
+  await t.tap('.sq-page .sq-back');
+  await sleep(300);
+  t.ok(await t.has('.sq-row', '1 photo isn’t up yet'), 'the front page says so too');
+  await t.shot('fix2-stuck-home');
+  await t.pit();
+  await t.tap('.sq-stuck .btn', 'Take it out');
+  await sleep(300);
+  t.ok(!(await t.has('.sq-stuck')) && (await onDevice(t.p)).length === 1, 'it can be taken out');
+  await t.tap('.toast button', 'Undo');
+  await sleep(300);
+  t.ok(await t.has('.sq-stuck'), 'with Undo');
+  await t.tap('.sq-stuck .btn', 'Take it out');
+  await sleep(9500);
+  t.ok(!(await onDevice(t.p)).length, 'and then it’s gone');
+});
+await scene('25 photo: a very old one', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.p.evaluate(
+    () =>
+      new Promise((yes) => {
+        indexedDB.open('scout-photos', 1).onsuccess = (o) => {
+          const s = o.target.result.transaction('photos', 'readwrite').objectStore('photos');
+          s.getAll().onsuccess = (e) => e.target.result.forEach((x) => s.put({ ...x, event: 'USOLD', form: 'USOLD|5961', at: Date.now() - 40 * 86400000 }));
+          s.transaction.oncomplete = () => (o.target.result.close(), yes());
+        };
+      }),
+  );
+  await t.open();
+  await t.pit();
+  await sleep(1500);
+  t.ok((await onDevice(t.p)).length === 1 && (await t.has('.sq-stuck', 'A photo of 5961 was never saved')), 'is kept, and it says so');
+  await t.shot('fix2-left');
+});
+await scene('26 photo: taken out, but shown by somebody else by then', async (t) => {
+  await addPit(t, { ...MINE, id: 'mine', d: { drivetrain: 'Tank', photos: [ROBOT] } });
+  await t.pit();
+  await t.team(5961);
+  await t.tap('[aria-label="Take this photo out"]');
+  await stub(t, 'const was = s.updateScoutPit; s.updateScoutPit = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return was.apply(s, a); }');
+  await t.tap('.sq-save');
+  await sleep(300);
+  await t.other('const d = { drivetrain: "Swerve", photos: [a.photo] }; await (store.createScoutPit ? store.createScoutPit("emma2", { team: 5961, event: "DEMO", d }, a.who) : 0)', { photo: ROBOT, who: { name: 'Emma Novak', uid: 'demo-emma-novak' } });
+  await sleep(2200);
+  t.ok(!(await deleted(t)).length, 'its file stays');
+});
+await scene('27 photo: a save turned down while it goes up', async (t) => {
+  await stub(t, `s.createScoutPit = async () => { await new Promise((r) => setTimeout(r, 2500)); throw ${DENY}; }`);
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(200);
+  await online(t);
+  await sleep(5000);
+  t.ok(!(await t.has('.sq-saved')), 'it doesn’t say Saved anymore');
+  await t.team(5961);
+  t.ok((await t.has('.sq-photo:not(.up) img')) === 1 && (await t.has('.sq-opt.on', 'Tank')), 'the photo and the answers are back in the form');
+  t.ok(!(await deleted(t)).length, 'nothing was deleted');
+}, { store: { 'demo-upload-lag': '3500' } });
+await scene('28 a save turned down later than your next answers', async (t) => {
+  await stub(t, `s.createScoutPit = async () => { await new Promise((r) => setTimeout(r, 2500)); throw ${DENY}; }`);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await t.tap('.sq-opt', 'Hive');
+  await t.tap('.sq-save');
+  await sleep(300);
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Swerve');
+  await t.p.locator('.sq-flow .sq-note').fill('Second visit');
+  await sleep(2800);
+  const right = async () => (await t.has('.sq-opt.on', 'Swerve')) && !(await t.has('.sq-opt.on', 'Tank')) && (await t.has('.sq-opt.on', 'Hive')) && (await t.p.locator('.sq-flow .sq-note').inputValue()) === 'Second visit';
+  t.ok(await right(), 'the newer answers stay, the older ones fill what was empty');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await t.team(5961);
+  t.ok(await right(), 'and that is what’s kept');
+});
+await scene('29 a match save turned down during the next match', async (t) => {
+  await stub(t, `s.__was = s.createScoutMatch; s.createScoutMatch = async () => { await new Promise((r) => setTimeout(r, 2000)); throw ${DENY}; }`);
+  await t.tap('.sq-bot');
+  for (let i = 0; i < 5; i++) await t.tap('[data-count=autoPollenHive]');
+  await t.tap('.sq-over');
+  await sleep(600);
+  const first = (await t.p.locator('.sq-after .sq-head h2, .sq-after .sq-head-t').first().innerText()).match(/\d+/)[0];
+  await t.tap('.sq-save');
+  await sleep(600);
+  await t.tap('.sq-bot');
+  await sleep(2200);
+  await t.tap('[data-count=autoHiveTips]');
+  await t.tap('.sq-who .sq-back');
+  await sleep(300);
+  t.ok(await t.has('.sq-keep', `${first} in Q8 didn’t save`), 'it waits on the front page');
+  t.ok(await t.has('.sq-keep', 'Keep going with'), 'next to the one you started');
+  await t.shot('fix2-match-back');
+  await stub(t, 's.createScoutMatch = s.__was;');
+  await t.p.locator('.sq-keep', { hasText: 'didn’t save' }).locator('.btn', { hasText: 'Open it again' }).click();
+  await sleep(600);
+  t.ok(/5/.test(await t.p.locator('.sq-got-n').innerText()), 'with everything that was counted');
+  await t.tap('.sq-save');
+  await sleep(400);
+  t.ok((await t.db()).scoutEntries.some((e) => String(e.team) === first && e.createdBy === 'Asher Mosseri' && e.match === 'Q8'), 'and saves');
+  t.ok((await t.has('.sq-keep')) === 1, 'the other one is still there');
+});
+await scene('29 a change to a match turned down', async (t) => {
+  await stub(t, `s.__was = s.updateScoutMatch; s.updateScoutMatch = async () => { await new Promise((r) => setTimeout(r, 1500)); throw ${DENY}; }`);
+  await t.tap('[data-tour=scout-tab-teams]');
+  await t.tap('.sc-team');
+  await t.tap('[aria-label="Edit this match"]');
+  await t.p.locator('.sq-flow .sq-note').fill('Changed here too.');
+  await t.tap('.sq-save');
+  await sleep(700);
+  await t.p.goBack();
+  await sleep(300);
+  await t.p.goBack();
+  await sleep(1500);
+  t.ok(await t.has('.sq-keep', 'Your change to'), 'after you left the page, it waits on the front page');
+  await stub(t, 's.updateScoutMatch = s.__was;');
+  await t.tap('.sq-keep .btn', 'Try again');
+  await sleep(400);
+  t.ok((await t.db()).scoutEntries.some((e) => e.note === 'Changed here too.') && !(await t.has('.sq-keep')), 'Try again saves it');
+});
+await scene('30 a photo still being made smaller', async (t) => {
+  await t.p.evaluate(() => {
+    const was = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (cb, ...a) {
+      return was.call(this, (x) => setTimeout(() => cb(x), 1500), ...a);
+    };
+  });
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(150);
+  await t.tap('.sq-flow .sq-back');
+  await sleep(150);
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Garden');
+  await t.p.locator('.sq-flow .sq-note').fill('typed after');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(4500);
+  await t.team(5961);
+  t.ok((await t.p.locator('.sq-flow .sq-note').inputValue()) === 'typed after' && (await t.has('.sq-opt.on')) === 2, 'what was typed after stays');
+  t.ok((await t.has('.sq-photo img')) === 1, 'and the photo is there');
+});
+await scene('31 Undo with the team open again', async (t) => {
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await t.p.locator('.sq-flow .sq-note').fill('Long careful note');
+  await pic(t);
+  await sleep(800);
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await t.team(5961);
+  await t.tap('.sq-note-box .text-btn', 'Start over');
+  await sleep(200);
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await t.team(5961);
+  await t.tap('.toast button', 'Undo');
+  await sleep(300);
+  t.ok((await t.has('.sq-opt.on', 'Tank')) && (await t.has('.sq-photo img')) === 1, 'the open form gets them back');
+  await t.tap('.sq-opt', 'Garden');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await t.team(5961);
+  t.ok((await t.p.locator('.sq-flow .sq-note').inputValue()) === 'Long careful note' && (await t.has('.sq-opt.on')) === 2, 'and the next tap adds to them');
+});
+await scene('32 Undo of a match with the next one open', async (t) => {
+  await t.tap('.sq-bot');
+  for (let i = 0; i < 5; i++) await t.tap('[data-count=autoPollenHive]');
+  await t.tap('.sq-who .sq-back');
+  await sleep(300);
+  await t.tap('.sq-keep .btn', 'Throw it away');
+  await sleep(200);
+  await t.p.locator('.sq-bot').nth(1).click();
+  await sleep(200);
+  await t.tap('.toast button', 'Undo');
+  await sleep(200);
+  await t.tap('[data-count=autoHiveTips]');
+  await t.tap('.sq-who .sq-back');
+  await sleep(300);
+  t.ok((await t.has('.sq-keep')) === 2, 'both are there');
+  await t.p.locator('.sq-keep .btn.primary').nth(1).click();
+  await sleep(300);
+  t.ok((await t.p.locator('[data-count=autoPollenHive]').innerText()).includes('5'), 'with what was counted');
+});
+await scene('33 photo: somebody else signs in here', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(400);
+  await t.p.evaluate(() => import('/src/components/scout/photoQueue.js').then((q) => q.startPhotos({}, 'Emma Novak')));
+  await t.p.goto(`http://localhost:${port}/?demo&open=view:today`);
+  await t.p.locator('.app').waitFor({ timeout: 60000 });
+  await sleep(3500);
+  t.ok((await photosOn(t, 5961)) === 1, 'yours still goes up when you’re back');
+});
+await scene('34 quick taps somewhere else', async (t) => {
+  await t.p.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="zz" style="position:fixed;inset:0;z-index:99999;background:#fff"><button id="a" style="position:absolute;left:20px;top:60px;width:120px;height:60px">a</button><label style="position:absolute;left:20px;top:400px;width:200px;height:60px;display:block"><input id="c" type="checkbox"> words</label><button id="b" style="position:absolute;left:220px;top:600px;width:120px;height:60px">b</button></div>');
+    globalThis.n = 0;
+    document.getElementById('b').onclick = () => globalThis.n++;
+  });
+  const settle = () => t.p.evaluate(() => import('/src/components/scout/secondTap.js').then((m) => m.settle(600)));
+  await t.finger({ x: 60, y: 90 });
+  await settle();
+  await t.finger({ x: 150, y: 430 });
+  await sleep(100);
+  t.ok(await t.p.evaluate(() => document.getElementById('c').checked), 'a checkbox by its words');
+  await sleep(700);
+  await t.finger({ x: 60, y: 90 });
+  await settle();
+  for (let i = 0; i < 3; i++) {
+    await t.finger({ x: 270, y: 630 });
+    await sleep(50);
+  }
+  t.ok((await t.p.evaluate(() => globalThis.n)) === 3, `three quick ones on another button all count (${await t.p.evaluate(() => globalThis.n)})`);
+});
+await scene('35 deleting a pit that doesn’t go through', async (t) => {
+  await addPit(t, { ...EMMA, id: 'hers', d: { drivetrain: 'Tank', photos: [ROBOT] } });
+  await stub(t, `s.deleteScoutData = async () => { throw ${DENY}; }`);
+  await t.tap('[data-tour=scout-tab-teams]');
+  await t.p.locator('.sq-find-box input').fill('5961');
+  await t.tap('.sc-team');
+  await t.tap('[aria-label="Delete this pit scout"]');
+  await sleep(200);
+  await t.p.locator('[role=alertdialog] .btn, [role=dialog] .btn', { hasText: 'Delete' }).last().click();
+  await sleep(500);
+  t.ok((await pitsOf(t, 5961)).length === 1 && !(await deleted(t)).length, 'its photos stay with it');
+});
+await scene('36 photo: its pit was deleted', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Tank');
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(300);
+  const [{ id }] = await pitsOf(t, 5961);
+  await t.other('await store.deleteScoutData(a)', id);
+  // (What the rules answer a teammate for one that isn't there.)
+  await stub(t, `const was = s.updateScoutPit; s.updateScoutPit = async (...a) => { try { return await was.apply(s, a); } catch { throw ${DENY}; } }`);
+  await online(t);
+  await sleep(2000);
+  t.ok(!(await t.has('.toast')) && !(await t.has('.sq-stuck')), 'no message');
+  await sleep(31000);
+  t.ok(!(await onDevice(t.p)).length && (await deleted(t)).length === 1 && !(await t.has('.toast')) && !(await t.has('.sq-stuck')), 'it ends quietly, and its file goes');
+});
+await scene('37 photo: the app closed while changing a saved pit', async (t) => {
+  await addPit(t, { ...MINE, id: 'mine', d: { drivetrain: 'Tank' } });
+  await offline(t);
+  await t.tap('[data-tour=scout-tab-teams]');
+  await t.p.locator('.sq-find-box input').fill('5961');
+  await t.tap('.sc-team');
+  await t.tap('[aria-label="Edit this pit scout"]');
+  await sleep(300);
+  await pic(t);
+  await sleep(700);
+  await t.open();
+  await sleep(2000);
+  const [pit, more] = await pitsOf(t, 5961);
+  t.ok(!more && pit.d.photos?.length === 1 && pit.d.drivetrain === 'Tank', 'it goes to that pit');
+  await t.pit();
+  t.ok(!(await t.has('.sq-row', 'You started this one')), 'and leaves no stray one');
 });
 
 /* ---------- matches ---------- */
