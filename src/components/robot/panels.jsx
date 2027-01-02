@@ -1,0 +1,453 @@
+// The Robot page's cards (Robot2.jsx): the list of pieces, what's new and the
+// versions, suggestions, and moving parts around.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '../shell/icons.jsx';
+import { relTime } from '../../util.js';
+import { CHANGE_WORDS, countWords, farWords, hiddenIn, isOpen, movedCount, movesOf, pieceRows, sizeWords, sortPins, stateLabel, stateOf, STATES, unsaved } from '../../robot/robotLogic.js';
+import { Panel, Pick, dateOf } from './bits.jsx';
+
+const first = (name) => (name || '').split(' ')[0];
+const SOME = 120; // rows at a time: a real robot has thousands
+
+/* ---------- the list of pieces ---------- */
+export function Pieces({ robot, hidden, clear, search, setSearch, open, setOpen, onPick, onHide, onShowAll, away, title = 'Pieces', ...panel }) {
+  const rows = useMemo(() => pieceRows(robot.tree, { open, query: search }), [robot, open, search]);
+  const [upTo, setUpTo] = useState(SOME);
+  const end = useRef(null);
+  useEffect(() => setUpTo(SOME), [search]);
+  const more = rows.length > upTo;
+  useEffect(() => {
+    if (!more || !end.current) return undefined;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setUpTo((n) => n + SOME), { root: end.current.closest('.rb-body'), rootMargin: '300px' });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [more, upTo]);
+  const finding = !!search.trim();
+  const fold = (key) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (!n.delete(key)) n.add(key);
+      return n;
+    });
+  return (
+    <Panel label={title} className="tall" {...panel}>
+      <div className="rb-find">
+        <input className="input" type="search" value={search} placeholder={`Search ${countWords(robot.tree.length, 'piece')}`} aria-label="Search pieces" onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" autoCapitalize="off" autoCorrect="off" />
+        {away > 0 && (
+          <button type="button" className="rb-btn" onClick={onShowAll}>
+            Show all
+          </button>
+        )}
+      </div>
+      <ul className="rb-rows">
+        {rows.slice(0, upTo).map((n) => {
+          const gone = hiddenIn(robot.nodes, hidden, n.key);
+          const up = finding && n.parent ? robot.nodes.get(n.parent)?.name : '';
+          const note = gone ? 'Hidden' : clear.has(n.key) ? 'See through' : up;
+          return (
+            <li key={n.key} className={gone ? 'gone' : ''} style={{ '--d': finding ? 0 : Math.min(n.depth, 5) }}>
+              {!finding && n.children.length > 0 ? (
+                <button type="button" className={`rb-fold${open.has(n.key) ? ' on' : ''}`} aria-expanded={open.has(n.key)} aria-label={`${n.name}, ${countWords(n.children.length, 'piece')} inside`} onClick={() => fold(n.key)}>
+                  <Icon name="chevron" size={18} />
+                </button>
+              ) : (
+                <span className="rb-fold" />
+              )}
+              <button type="button" className="rb-row" onClick={() => onPick(n.key)}>
+                <b>{n.name}</b>
+                {note && <small>{note}</small>}
+              </button>
+              <button type="button" className="rb-eye" aria-label={`${gone ? 'Show' : 'Hide'} ${n.name}`} onClick={() => onHide(n.key, !gone)}>
+                <Icon name={gone ? 'eyeOff' : 'eye'} size={20} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {more && (
+        <button type="button" className="rb-btn" ref={end} onClick={() => setUpTo((n) => n + SOME)}>
+          Show more
+        </button>
+      )}
+      {!rows.length && <p className="rb-none">No piece is called that.</p>}
+    </Panel>
+  );
+}
+
+/* ---------- what's new, and the versions ---------- */
+export function News({ tab, setTab, versions, version, other, onVersion, onOther, changes, error, onRetry, which, setWhich, wide, picked, onPick, isManager, onAdd, onDelete, rename, ...panel }) {
+  const both = versions.length > 1;
+  const at = both ? tab : 'versions';
+  return (
+    <Panel label={at === 'new' ? 'What’s new' : 'Versions'} className={at === 'new' ? '' : 'tall'} {...panel}>
+      {both && (
+        <Pick
+          label="What to see"
+          value={at}
+          onChange={setTab}
+          options={[
+            ['new', 'What’s new'],
+            ['versions', 'Versions'],
+          ]}
+        />
+      )}
+      {at === 'new' ? (
+        <>
+          <div className="rb-two">
+            <label>
+              <span>Old</span>
+              <select className="input" value={other?.id || ''} onChange={(e) => onOther(e.target.value)}>
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id} disabled={v.id === version.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>New</span>
+              <select className="input" value={version.id} onChange={(e) => onVersion(e.target.value)}>
+                {versions.map((v) => (
+                  <option key={v.id} value={v.id} disabled={v.id === other?.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <Pick
+            label="Which one to show"
+            value={which}
+            onChange={setWhich}
+            off={changes ? [] : ['old', 'both']}
+            options={[['new', 'New'], ['old', 'Old'], ...(wide ? [['both', 'Side by side']] : [])]}
+          />
+          {error ? (
+            <p className="rb-none" role="alert">
+              The older version didn’t open.{' '}
+              <button type="button" className="rb-inline" onClick={onRetry}>
+                Try again
+              </button>
+            </p>
+          ) : !changes ? (
+            <p className="rb-none" role="status">
+              Comparing them…
+            </p>
+          ) : !changes.length ? (
+            <p className="rb-none">Nothing was added, removed or moved.</p>
+          ) : (
+            <ul className="rb-rows changes">
+              {changes.slice(0, 300).map((c) => (
+                <li key={`${c.kind} ${c.key}`}>
+                  <button type="button" className={`rb-row${picked === `${c.kind} ${c.key}` ? ' on' : ''}`} aria-pressed={picked === `${c.kind} ${c.key}`} onClick={() => onPick(c)}>
+                    <i className={`rb-dot ${c.kind}`} />
+                    <b>{c.name}</b>
+                    <small>{c.kind === 'moved' ? `Moved ${farWords(c.by)}` : CHANGE_WORDS[c.kind]}</small>
+                  </button>
+                </li>
+              ))}
+              {changes.length > 300 && <li className="rb-none">And {(changes.length - 300).toLocaleString('en-US')} more.</li>}
+            </ul>
+          )}
+        </>
+      ) : (
+        <>
+          <ul className="rb-vers">
+            {versions.map((v) => (
+              <li key={v.id} className={v.id === version.id ? 'on' : ''}>
+                <button type="button" className="rb-ver" aria-pressed={v.id === version.id} onClick={() => onVersion(v.id)}>
+                  <b>{v.name}</b>
+                  <small>
+                    {v.id === version.id ? 'On the page now' : dateOf(v.at)}
+                    {v.by ? `, added by ${first(rename(v.by))}` : ''}
+                  </small>
+                  {v.notes && <span>{v.notes}</span>}
+                  {v.parts > 0 && (
+                    <small>
+                      {countWords(v.parts, 'part')}, {sizeWords(v.size || 0)}
+                    </small>
+                  )}
+                </button>
+                {isManager && (
+                  <button type="button" className="rb-eye" aria-label={`Delete ${v.name}`} onClick={() => onDelete(v)}>
+                    <Icon name="trash" size={20} />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="rb-btn main" onClick={onAdd}>
+            <Icon name="plus" size={20} /> Add a version
+          </button>
+        </>
+      )}
+    </Panel>
+  );
+}
+
+/* ---------- suggestions ---------- */
+export const wordsOf = (p) => p.text || 'See the drawing';
+export function PinRow({ pin, name, rename, pic, onOpen }) {
+  const s = stateOf(pin);
+  const src = pin.photo?.thumbUrl || pin.photo?.url || pic;
+  return (
+    <button type="button" className="rb-sug" onClick={() => onOpen(pin.id)}>
+      {src && <img src={src} alt="" loading="lazy" />}
+      <span>
+        <b>{wordsOf(pin)}</b>
+        <small>
+          {name}, by {first(rename(pin.by))} {relTime(pin.at)}
+        </small>
+      </span>
+      <em className={`rb-state ${s}`}>{stateLabel(s)}</em>
+    </button>
+  );
+}
+export function Suggestions({ pins, version, versions, nameOf, rename, pics, onOpen, onPieces, ...panel }) {
+  const mine = sortPins(pins.filter((p) => p.versionId === version.id));
+  const open = mine.filter(isOpen);
+  const done = mine.filter((p) => !isOpen(p));
+  const older = sortPins(pins.filter((p) => p.versionId !== version.id && isOpen(p) && versions.some((v) => v.id === p.versionId)));
+  const [show, setShow] = useState({});
+  const list = (pp) => pp.map((p) => <PinRow key={p.id} pin={p} name={nameOf(p)} rename={rename} pic={pics[p.id]?.url} onOpen={onOpen} />);
+  const fold = (id, label, pp) =>
+    pp.length > 0 && (
+      <>
+        <button type="button" className={`rb-more${show[id] ? ' on' : ''}`} aria-expanded={!!show[id]} onClick={() => setShow((s) => ({ ...s, [id]: !s[id] }))}>
+          <span>{label}</span>
+          <b>{pp.length}</b>
+          <Icon name="chevron" size={18} />
+        </button>
+        {show[id] && list(pp)}
+      </>
+    );
+  return (
+    <Panel label="Suggestions" className="tall" {...panel}>
+      <div className="rb-hint-row">
+        <p>Tap a piece on the robot to suggest a change to it.</p>
+        <button type="button" className="rb-btn" onClick={onPieces}>
+          Pick from a list
+        </button>
+      </div>
+      {list(open)}
+      {!open.length && <p className="rb-none">{done.length ? 'Nothing left to do on this version.' : 'No suggestions on this version yet.'}</p>}
+      {fold('done', 'Done and not doing', done)}
+      {fold('older', 'From other versions', older)}
+    </Panel>
+  );
+}
+
+export function OneSuggestion({ pin, name, here, versionName, onVersion, task, part, tasks, parts, onTask, onPart, onState, onMakeTask, onLink, onDelete, canDelete, onPiece, rename, pic, onPhoto, onResend, ...panel }) {
+  const s = stateOf(pin);
+  const src = pin.photo?.url || pic?.url;
+  const [linking, setLinking] = useState(false);
+  return (
+    <Panel label="Suggestion" title={name} {...panel}>
+      <p className="rb-words">{wordsOf(pin)}</p>
+      <p className="rb-by">
+        {rename(pin.by)}, {relTime(pin.at)}
+        {!here && `, on ${versionName}`}
+      </p>
+      {src && (
+        <button type="button" className="rb-photo" onClick={() => pin.photo && onPhoto(pin.photo)} aria-label="See the drawing bigger" disabled={!pin.photo}>
+          <img src={src} alt={`Drawing of the ${name}`} />
+        </button>
+      )}
+      {pic?.state === 'up' && !pin.photo && <p className="rb-note">Sending the drawing…</p>}
+      {pic?.state === 'failed' && !pin.photo && (
+        <p className="rb-note" role="alert">
+          The drawing didn’t send.{' '}
+          <button type="button" className="rb-inline" onClick={onResend}>
+            Try again
+          </button>
+        </p>
+      )}
+      <Pick label="How it’s going" className="states" value={s} onChange={onState} options={STATES} />
+      {(task || part) && (
+        <div className="rb-chips">
+          {task && (
+            <button type="button" className="rb-chip" onClick={() => onTask(task.id)}>
+              <Icon name="tasks" size={18} /> <span>{task.title}</span>
+            </button>
+          )}
+          {part && (
+            <button type="button" className="rb-chip" onClick={() => onPart(part)}>
+              <Icon name="parts" size={18} /> <span>{part.name}</span>
+            </button>
+          )}
+        </div>
+      )}
+      {linking && (
+        <div className="rb-two">
+          <label>
+            <span>Task</span>
+            <select className="input" value={pin.taskId || ''} onChange={(e) => onLink({ taskId: e.target.value })}>
+              <option value="">None</option>
+              {tasks.filter((t) => t.status !== 'done' || t.id === pin.taskId).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Part</span>
+            <select className="input" value={pin.partId || ''} onChange={(e) => onLink({ partId: e.target.value })}>
+              <option value="">None</option>
+              {parts.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      <div className="rb-acts">
+        {!task && (
+          <button type="button" className="rb-btn" onClick={onMakeTask}>
+            Make a task
+          </button>
+        )}
+        {here ? (
+          <button type="button" className="rb-btn" onClick={onPiece}>
+            Open the piece
+          </button>
+        ) : (
+          versionName && (
+            <button type="button" className="rb-btn" onClick={onVersion}>
+              See it on {versionName}
+            </button>
+          )
+        )}
+        <button type="button" className="rb-btn" aria-expanded={linking} onClick={() => setLinking((v) => !v)}>
+          {task || part ? 'Change links' : 'Link a task or part'}
+        </button>
+        {canDelete && (
+          <button type="button" className="rb-btn danger" onClick={onDelete}>
+            Delete
+          </button>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+/* ---------- moving parts around ---------- */
+const WAYS = {
+  move: [
+    ['left', 'Left', { move: [-0.5, 0, 0] }],
+    ['up', 'Up', { move: [0, 0.5, 0] }],
+    ['right', 'Right', { move: [0.5, 0, 0] }],
+    ['forward', 'Forward', { move: [0, 0, -0.5] }],
+    ['down', 'Down', { move: [0, -0.5, 0] }],
+    ['back', 'Back', { move: [0, 0, 0.5] }],
+  ],
+  turn: [
+    ['tl', 'Turn left', { turn: [0, 15, 0] }],
+    ['tu', 'Tilt up', { turn: [15, 0, 0] }],
+    ['rl', 'Roll left', { turn: [0, 0, 15] }],
+    ['tr', 'Turn right', { turn: [0, -15, 0] }],
+    ['td', 'Tilt down', { turn: [-15, 0, 0] }],
+    ['rr', 'Roll right', { turn: [0, 0, -15] }],
+  ],
+};
+export function MoveParts({ name, moved, M, how, setHow, onNudge, onBackOne, onUndo, onAllBack, onSave, onIdeas, ideas, onList, idea, ...panel }) {
+  const n = movedCount(M);
+  return (
+    <Panel
+      label="Move parts around"
+      className="move"
+      close="Done moving parts"
+      sub={<p>{idea ? `Idea: ${idea}` : 'Just for trying things. The real robot never changes.'}</p>}
+      {...panel}
+      foot={
+        <div className="rb-foot-2">
+          <button type="button" className="rb-btn main" disabled={!n || !unsaved(M)} onClick={onSave}>
+            Save this idea
+          </button>
+          <button type="button" className="rb-btn" onClick={onIdeas}>
+            Saved ideas{ideas ? ` (${ideas})` : ''}
+          </button>
+        </div>
+      }
+    >
+      {!name ? (
+        <div className="rb-hint-row">
+          <p>Tap a part on the robot, then drag its arrows or use the buttons.</p>
+          <button type="button" className="rb-btn" onClick={onList}>
+            Pick from a list
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="rb-what">
+            <button type="button" onClick={onList} aria-label={`${name}. Pick another part`}>
+              <b>{name}</b>
+              <Icon name="chevronDown" size={18} />
+            </button>
+            <Pick
+              label="Move or turn"
+              value={how}
+              onChange={setHow}
+              options={[
+                ['move', 'Move'],
+                ['turn', 'Turn'],
+              ]}
+            />
+          </div>
+          <div className="rb-ways" role="group" aria-label={how === 'move' ? 'Move it half an inch' : 'Turn it 15 degrees'}>
+            {WAYS[how].map(([id, text, by]) => (
+              <button key={id} type="button" className="rb-btn" onClick={() => onNudge(by)}>
+                {text}
+              </button>
+            ))}
+          </div>
+          <p className="rb-small">{how === 'move' ? 'Each tap moves it half an inch.' : 'Each tap turns it 15 degrees.'}</p>
+        </>
+      )}
+      {(name || n > 0 || M.past.length > 0) && (
+        <div className="rb-three">
+          <button type="button" className="rb-btn" disabled={!M.past.length} onClick={onUndo}>
+            Undo
+          </button>
+          <button type="button" className="rb-btn" disabled={!moved} onClick={onBackOne}>
+            Put it back
+          </button>
+          <button type="button" className="rb-btn" disabled={!n} onClick={onAllBack}>
+            Put all back
+          </button>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+export function Ideas({ layouts, version, versions, actor, rename, onOpen, onDelete, ...panel }) {
+  const list = [...layouts].sort((a, b) => (b.versionId === version.id) - (a.versionId === version.id) || (b.at || 0) - (a.at || 0));
+  return (
+    <Panel label="Saved ideas" className="tall" {...panel}>
+      {list.map((l) => {
+        const here = l.versionId === version.id;
+        const on = versions.find((v) => v.id === l.versionId)?.name;
+        return (
+          <div key={l.id} className="rb-idea">
+            <button type="button" className="rb-ver" onClick={() => onOpen(l)}>
+              <b>{l.name}</b>
+              <small>
+                {first(rename(l.by))}, {relTime(l.at)}. {countWords(Object.keys(movesOf(l)).length, 'part')} moved
+              </small>
+              {!here && on && <small>Made on {on}</small>}
+            </button>
+            {(l.byUid === actor.uid || actor.admin) && (
+              <button type="button" className="rb-eye" aria-label={`Delete ${l.name}`} onClick={() => onDelete(l)}>
+                <Icon name="trash" size={20} />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {!list.length && <p className="rb-none">No saved ideas yet. Move some parts, then tap Save this idea.</p>}
+    </Panel>
+  );
+}

@@ -2896,8 +2896,9 @@ export const firebaseStore = {
     if (version.path) await deleteObject(fileRef(storage, version.path)).catch(() => {});
   },
 
-  createRobotPin(data, actor) {
-    return setDoc(doc(robotPinsCol), {
+  // id (4.0): the one it gets, for a drawing that's sent after it.
+  createRobotPin(data, actor, id = '') {
+    return setDoc(id ? doc(robotPinsCol, id) : doc(robotPinsCol), {
       resolved: false,
       taskId: '',
       partId: '',
@@ -2912,6 +2913,13 @@ export const firebaseStore = {
   },
   deleteRobotPin(id) {
     return deleteDoc(doc(robotPinsCol, id));
+  },
+  // Undo (4.0): one that was just deleted, back as it was.
+  putBackRobotPin({ id, ...pin }) {
+    return setDoc(doc(robotPinsCol, id), pin);
+  },
+  putBackRobotLayout({ id, ...layout }) {
+    return setDoc(doc(robotLayoutsCol, id), layout);
   },
 
   saveRobotLayout(data, actor) {

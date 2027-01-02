@@ -6280,10 +6280,10 @@ export const demoStore = {
     state.robot.layouts = state.robot.layouts.filter((l) => l.versionId !== version.id);
     commit();
   },
-  async createRobotPin(data, actor) {
+  async createRobotPin(data, actor, id = '') {
     state.robot.pins = [
       ...state.robot.pins,
-      { id: uid(), resolved: false, taskId: '', partId: '', ...data, by: actor.name, byUid: actor.uid, at: Date.now() },
+      { id: id || uid(), resolved: false, taskId: '', partId: '', ...data, by: actor.name, byUid: actor.uid, at: Date.now() },
     ];
     commit();
   },
@@ -6293,6 +6293,14 @@ export const demoStore = {
   },
   async deleteRobotPin(id) {
     state.robot.pins = state.robot.pins.filter((p) => p.id !== id);
+    commit();
+  },
+  async putBackRobotPin(pin) {
+    state.robot.pins = [...state.robot.pins.filter((p) => p.id !== pin.id), pin];
+    commit();
+  },
+  async putBackRobotLayout(layout) {
+    state.robot.layouts = [...state.robot.layouts.filter((l) => l.id !== layout.id), layout];
     commit();
   },
   async saveRobotLayout(data, actor) {
