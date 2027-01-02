@@ -77,11 +77,45 @@ const lateCss = {
   },
 };
 
+// The sign reader (src/components/scout/signRead.js): reads the letters on a
+// team's sign, on the device. Its files (about 6 MB) are big and only Pit
+// scouting wants them, so they're plain files in a folder of their own, named
+// for their version: never in the app's code, never in the offline copy, and
+// fetched from our own site the first time somebody opens Pit scouting.
+const pkg = (name) => JSON.parse(readFileSync(`node_modules/${name}/package.json`, 'utf8')).version;
+const READER_DIR = `reader/${pkg('tesseract.js')}-${pkg('tesseract.js-core')}-${pkg('@tesseract.js-data/eng')}/`;
+const READER_FILES = {
+  'tesseract.js': 'tesseract.js/dist/tesseract.esm.min.js',
+  'worker.js': 'tesseract.js/dist/worker.min.js',
+  'core.js': 'tesseract.js-core/tesseract-core-simd-lstm.js',
+  'core.wasm': 'tesseract.js-core/tesseract-core-simd-lstm.wasm',
+  // For an iPhone from before iOS 16.4 (only fetched there).
+  'core-old.js': 'tesseract.js-core/tesseract-core-lstm.js',
+  'core-old.wasm': 'tesseract.js-core/tesseract-core-lstm.wasm',
+  'eng.traineddata.gz': '@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  'LICENSE.txt': 'tesseract.js-core/LICENSE',
+};
+const signReader = {
+  name: 'sign-reader',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const file = READER_FILES[(req.url || '').split('?')[0].split(READER_DIR)[1]];
+      if (!file) return next();
+      res.setHeader('Content-Type', file.endsWith('.wasm') ? 'application/wasm' : file.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+      res.end(readFileSync(`node_modules/${file}`));
+    });
+  },
+  generateBundle() {
+    for (const [name, file] of Object.entries(READER_FILES)) this.emitFile({ type: 'asset', fileName: READER_DIR + name, source: readFileSync(`node_modules/${file}`) });
+  },
+};
+
 // The offline copy of the app (public/sw.js): the worker saves every file of
 // the build when it installs, so it gets the list and the build id here. Runs
 // after nextLook so the finished folder is what's listed. version.json,
 // offline.json and the worker itself are never saved (they're always fetched
-// fresh: updates, the kill switch).
+// fresh: updates, the kill switch). Nor is the sign reader (reader/, above): the
+// worker keeps it apart, once it's been asked for.
 const offlineCopy = {
   name: 'offline-copy',
   apply: 'build',
@@ -96,7 +130,7 @@ const offlineCopy = {
     };
     walk(outDir);
     const skip = ['index.html', 'sw.js', 'version.json', 'offline.json'];
-    const list = files.filter((f) => !skip.includes(f) && !f.startsWith('next/') && !f.startsWith('.')).sort();
+    const list = files.filter((f) => !skip.includes(f) && !f.startsWith('next/') && !f.startsWith('reader/') && !f.startsWith('.')).sort();
     const sw = readFileSync(`${outDir}/sw.js`, 'utf8');
     // The page's main code file: how the worker knows a page is this build's.
     const entry = /<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"/.exec(readFileSync(`${outDir}/index.html`, 'utf8'))?.[1];
@@ -111,8 +145,8 @@ const offlineCopy = {
 
 // Relative base so the build works at any GitHub Pages path.
 export default defineConfig({
-  plugins: [react(), versionFile, nextLook, lateCss, offlineCopy],
+  plugins: [react(), versionFile, signReader, nextLook, lateCss, offlineCopy],
   base: './',
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID), __LOG_ID__: JSON.stringify(LOG_ID), __NOW_ID__: JSON.stringify(NOW_ID) },
+  define: { __BUILD_ID__: JSON.stringify(BUILD_ID), __CODE_ID__: JSON.stringify(CODE_ID), __LOG_ID__: JSON.stringify(LOG_ID), __NOW_ID__: JSON.stringify(NOW_ID), __READER_DIR__: JSON.stringify(READER_DIR) },
   build: { chunkSizeWarningLimit: 900 },
 });
