@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { relTime } from '../../util.js';
-import { CHANGE_WORDS, countWords, farWords, hiddenIn, isOpen, movedCount, movesOf, pieceRows, sizeWords, sortPins, stateLabel, stateOf, STATES, unsaved } from '../../robot/robotLogic.js';
+import { CHANGE_WORDS, DRAWN, countWords, hiddenIn, isOpen, movedCount, movedWords, movesOf, pieceRows, sizeWords, sortPins, stateLabel, stateOf, STATES, unsaved } from '../../robot/robotLogic.js';
 import { Panel, Pick, dateOf } from './bits.jsx';
 
 const first = (name) => (name || '').split(' ')[0];
@@ -142,7 +142,7 @@ export function News({ tab, setTab, versions, version, other, onVersion, onOther
                   <button type="button" className={`rb-row${picked === `${c.kind} ${c.key}` ? ' on' : ''}`} aria-pressed={picked === `${c.kind} ${c.key}`} onClick={() => onPick(c)}>
                     <i className={`rb-dot ${c.kind}`} />
                     <b>{c.name}</b>
-                    <small>{c.kind === 'moved' ? `Moved ${farWords(c.by)}` : CHANGE_WORDS[c.kind]}</small>
+                    <small>{c.kind === 'moved' ? movedWords(c.by) : CHANGE_WORDS[c.kind]}</small>
                   </button>
                 </li>
               ))}
@@ -186,7 +186,7 @@ export function News({ tab, setTab, versions, version, other, onVersion, onOther
 }
 
 /* ---------- suggestions ---------- */
-export const wordsOf = (p) => p.text || 'See the drawing';
+export const wordsOf = (p) => p.text || DRAWN;
 export function PinRow({ pin, name, rename, pic, onOpen }) {
   const s = stateOf(pin);
   const src = pin.photo?.thumbUrl || pin.photo?.url || pic;
@@ -203,7 +203,7 @@ export function PinRow({ pin, name, rename, pic, onOpen }) {
     </button>
   );
 }
-export function Suggestions({ pins, version, versions, nameOf, rename, pics, onOpen, onPieces, ...panel }) {
+export function Suggestions({ unsent, onUnsent, pins, version, versions, nameOf, rename, pics, onOpen, onPieces, ...panel }) {
   const mine = sortPins(pins.filter((p) => p.versionId === version.id));
   const open = mine.filter(isOpen);
   const done = mine.filter((p) => !isOpen(p));
@@ -229,6 +229,15 @@ export function Suggestions({ pins, version, versions, nameOf, rename, pics, onO
           Pick from a list
         </button>
       </div>
+      {unsent.map((x) => (
+        <button key={x.id} type="button" className="rb-sug" onClick={() => onUnsent(x)}>
+          <span>
+            <b>{x.form.text.trim() || DRAWN}</b>
+            <small>Tap to open it and send it again</small>
+          </span>
+          <em className="rb-state bad">Not sent</em>
+        </button>
+      ))}
       {list(open)}
       {!open.length && <p className="rb-none">{done.length ? 'Nothing left to do on this version.' : 'No suggestions on this version yet.'}</p>}
       {fold('done', 'Done and not doing', done)}
@@ -237,7 +246,7 @@ export function Suggestions({ pins, version, versions, nameOf, rename, pics, onO
   );
 }
 
-export function OneSuggestion({ pin, name, here, versionName, onVersion, task, part, tasks, parts, onTask, onPart, onState, onMakeTask, onLink, onDelete, canDelete, onPiece, rename, pic, onPhoto, onResend, ...panel }) {
+export function OneSuggestion({ pin, name, here, missing, versionName, onVersion, task, part, tasks, parts, onTask, onPart, onState, onMakeTask, onLink, onDelete, canDelete, onPiece, rename, pic, onPhoto, onResend, ...panel }) {
   const s = stateOf(pin);
   const src = pin.photo?.url || pic?.url;
   const [linking, setLinking] = useState(false);
@@ -246,8 +255,9 @@ export function OneSuggestion({ pin, name, here, versionName, onVersion, task, p
       <p className="rb-words">{wordsOf(pin)}</p>
       <p className="rb-by">
         {rename(pin.by)}, {relTime(pin.at)}
-        {!here && `, on ${versionName}`}
+        {versionName && `, on ${versionName}`}
       </p>
+      {missing && <p className="rb-note">This piece isn’t in this version.</p>}
       {src && (
         <button type="button" className="rb-photo" onClick={() => pin.photo && onPhoto(pin.photo)} aria-label="See the drawing bigger" disabled={!pin.photo}>
           <img src={src} alt={`Drawing of the ${name}`} />
@@ -334,42 +344,79 @@ export function OneSuggestion({ pin, name, here, versionName, onVersion, task, p
 }
 
 /* ---------- moving parts around ---------- */
+// (Which way each one goes: waysOf in robotLogic.js.)
 const WAYS = {
   move: [
-    ['left', 'Left', { move: [-0.5, 0, 0] }],
-    ['up', 'Up', { move: [0, 0.5, 0] }],
-    ['right', 'Right', { move: [0.5, 0, 0] }],
-    ['forward', 'Forward', { move: [0, 0, -0.5] }],
-    ['down', 'Down', { move: [0, -0.5, 0] }],
-    ['back', 'Back', { move: [0, 0, 0.5] }],
+    ['left', 'Left'],
+    ['up', 'Up'],
+    ['right', 'Right'],
+    ['forward', 'Forward'],
+    ['down', 'Down'],
+    ['back', 'Back'],
   ],
   turn: [
-    ['tl', 'Turn left', { turn: [0, 15, 0] }],
-    ['tu', 'Tilt up', { turn: [15, 0, 0] }],
-    ['rl', 'Roll left', { turn: [0, 0, 15] }],
-    ['tr', 'Turn right', { turn: [0, -15, 0] }],
-    ['td', 'Tilt down', { turn: [-15, 0, 0] }],
-    ['rr', 'Roll right', { turn: [0, 0, -15] }],
+    ['left', 'Turn left'],
+    ['up', 'Tilt up'],
+    ['rollLeft', 'Roll left'],
+    ['right', 'Turn right'],
+    ['down', 'Tilt down'],
+    ['rollRight', 'Roll right'],
   ],
 };
-export function MoveParts({ name, moved, M, how, setHow, onNudge, onBackOne, onUndo, onAllBack, onSave, onIdeas, ideas, onList, idea, ...panel }) {
+// Off, but the keyboard stays on it: tapping Undo until there's nothing left
+// doesn't lose your place.
+function Btn({ off, onClick, main, children }) {
+  return (
+    <button type="button" className={`rb-btn${main ? ' main' : ''}`} aria-disabled={off || undefined} onClick={off ? undefined : onClick}>
+      {children}
+    </button>
+  );
+}
+export function MoveParts({ name, moved, small, mini, M, how, setHow, onNudge, onBackOne, onUndo, onAllBack, onSave, onIdeas, ideas, onList, idea, ...panel }) {
   const n = movedCount(M);
+  const which = (
+    <button type="button" className="rb-part" onClick={onList} aria-label={`${name}. Pick another part`}>
+      <b>{name}</b>
+      <Icon name="chevronDown" size={18} />
+    </button>
+  );
+  const kind = (
+    <Pick
+      label="Move or turn"
+      value={how}
+      onChange={setHow}
+      options={[
+        ['move', 'Move'],
+        ['turn', 'Turn'],
+      ]}
+    />
+  );
+  // On a small phone the part is the heading: the robot needs the room.
+  const inHead = small && !!name;
+  // And on a very small one it's all in one row. (Put all back shows when no
+  // part is picked.)
+  const oneRow = mini && !!name;
+  const cantSave = !n || !unsaved(M);
   return (
     <Panel
       label="Move parts around"
       className="move"
       close="Done moving parts"
-      sub={<p>{idea ? `Idea: ${idea}` : 'Just for trying things. The real robot never changes.'}</p>}
+      title={inHead ? which : 'Move parts around'}
+      right={inHead ? kind : null}
+      sub={inHead ? null : <p>{idea ? `Idea: ${idea}` : 'Just for trying things. The real robot never changes.'}</p>}
       {...panel}
       foot={
-        <div className="rb-foot-2">
-          <button type="button" className="rb-btn main" disabled={!n || !unsaved(M)} onClick={onSave}>
-            Save this idea
-          </button>
-          <button type="button" className="rb-btn" onClick={onIdeas}>
-            Saved ideas{ideas ? ` (${ideas})` : ''}
-          </button>
-        </div>
+        oneRow ? null : (
+          <div className="rb-foot-2">
+            <Btn main off={cantSave} onClick={onSave}>
+              Save this idea
+            </Btn>
+            <button type="button" className="rb-btn" onClick={onIdeas}>
+              Saved ideas{ideas ? ` (${ideas})` : ''}
+            </button>
+          </div>
+        )
       }
     >
       {!name ? (
@@ -381,42 +428,42 @@ export function MoveParts({ name, moved, M, how, setHow, onNudge, onBackOne, onU
         </div>
       ) : (
         <>
-          <div className="rb-what">
-            <button type="button" onClick={onList} aria-label={`${name}. Pick another part`}>
-              <b>{name}</b>
-              <Icon name="chevronDown" size={18} />
-            </button>
-            <Pick
-              label="Move or turn"
-              value={how}
-              onChange={setHow}
-              options={[
-                ['move', 'Move'],
-                ['turn', 'Turn'],
-              ]}
-            />
-          </div>
+          {!inHead && (
+            <div className="rb-what">
+              {which}
+              {kind}
+            </div>
+          )}
           <div className="rb-ways" role="group" aria-label={how === 'move' ? 'Move it half an inch' : 'Turn it 15 degrees'}>
-            {WAYS[how].map(([id, text, by]) => (
-              <button key={id} type="button" className="rb-btn" onClick={() => onNudge(by)}>
+            {WAYS[how].map(([id, text]) => (
+              <button key={id} type="button" className="rb-btn" onClick={() => onNudge(id)}>
                 {text}
               </button>
             ))}
           </div>
-          <p className="rb-small">{how === 'move' ? 'Each tap moves it half an inch.' : 'Each tap turns it 15 degrees.'}</p>
+          {!small && <p className="rb-small">{how === 'move' ? 'Each tap moves it half an inch.' : 'Each tap turns it 15 degrees.'}</p>}
         </>
       )}
       {(name || n > 0 || M.past.length > 0) && (
-        <div className="rb-three">
-          <button type="button" className="rb-btn" disabled={!M.past.length} onClick={onUndo}>
+        <div className={oneRow ? 'rb-four' : 'rb-three'}>
+          <Btn off={!M.past.length} onClick={onUndo}>
             Undo
-          </button>
-          <button type="button" className="rb-btn" disabled={!moved} onClick={onBackOne}>
-            Put it back
-          </button>
-          <button type="button" className="rb-btn" disabled={!n} onClick={onAllBack}>
-            Put all back
-          </button>
+          </Btn>
+          <Btn off={!moved} onClick={onBackOne}>
+            {oneRow ? 'Put back' : 'Put it back'}
+          </Btn>
+          {oneRow ? (
+            <>
+              <Btn main off={cantSave} onClick={onSave}>
+                Save
+              </Btn>
+              <Btn onClick={onIdeas}>Ideas{ideas ? ` (${ideas})` : ''}</Btn>
+            </>
+          ) : (
+            <Btn off={!n} onClick={onAllBack}>
+              Put all back
+            </Btn>
+          )}
         </div>
       )}
     </Panel>
@@ -435,11 +482,11 @@ export function Ideas({ layouts, version, versions, actor, rename, onOpen, onDel
             <button type="button" className="rb-ver" onClick={() => onOpen(l)}>
               <b>{l.name}</b>
               <small>
-                {first(rename(l.by))}, {relTime(l.at)}. {countWords(Object.keys(movesOf(l)).length, 'part')} moved
+                {l.kind ? 'Not saved. Tap to open it. ' : `${first(rename(l.by))}, ${relTime(l.at)}. `}{countWords(Object.keys(movesOf(l)).length, 'part')} moved
               </small>
               {!here && on && <small>Made on {on}</small>}
             </button>
-            {(l.byUid === actor.uid || actor.admin) && (
+            {(l.kind || l.byUid === actor.uid || actor.admin) && (
               <button type="button" className="rb-eye" aria-label={`Delete ${l.name}`} onClick={() => onDelete(l)}>
                 <Icon name="trash" size={20} />
               </button>

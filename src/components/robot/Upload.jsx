@@ -1,11 +1,13 @@
 // Adding a version of the robot (4.0): the file out of Onshape, a name, and
 // what's different. The same robotVersions docs as the old page.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { AutoTextarea } from '../common.jsx';
 import { PopUp } from '../scout/pieces.jsx';
 import { countWords, sizeWords } from '../../robot/robotLogic.js';
 import { confirmDialog } from '../Dialogs.jsx';
+import { guardPage, holdReload } from '../../leaveGuard.js';
+import { settle } from '../scout/secondTap.js';
 
 const MAX = 100 * 1024 * 1024; // storage.rules, /robot
 
@@ -16,6 +18,15 @@ export function Upload({ first, onClose, onUpload, load }) {
   const [notes, setNotes] = useState('');
   const [progress, setProgress] = useState(null);
   const sending = progress !== null;
+  const stop = useRef(null); // stops the upload
+  const asking = useRef(null);
+  const over = useRef(false);
+  const end = (added) => {
+    if (over.current) return;
+    over.current = true;
+    settle();
+    onClose(added);
+  };
 
   const pick = async (f) => {
     setFile(f);
@@ -24,25 +35,55 @@ export function Upload({ first, onClose, onUpload, load }) {
     if (f.size >= MAX) return setCheck({ error: `This file is ${sizeWords(f.size)}. The most the app takes is 100 MB. Export it again from Onshape with Coarse detail.` });
     try {
       const m = await (await load()).checkFile(f);
-      setCheck(m.parts && m.triangles ? m : { error: 'There’s nothing to see in this file. Export the whole robot assembly from Onshape and try again.' });
+      setCheck(m.triangles ? m : { error: 'There’s nothing to see in this file. Export the whole robot assembly from Onshape and try again.' });
     } catch (e) {
       console.warn('robot file', e);
       setCheck({ error: 'This file couldn’t be opened as a 3D model. Export the assembly from Onshape as GLTF, in one .glb or .gltf file, and try again.' });
     }
   };
+  // Something here that would be lost.
+  const auto = file?.name.replace(/\.(glb|gltf)$/i, '').slice(0, 80) || '';
+  const typed = !!file && ((!!check && !check.error) || !!notes.trim() || (!!name.trim() && name !== auto));
+  // true: fine to close. (Asked once, however often X or Back is tapped.)
+  const mayClose = () =>
+    (asking.current ||= (async () => {
+      settle();
+      const yes = await confirmDialog(
+        stop.current
+          ? { title: 'Stop uploading?', body: 'This version won’t be added.', okLabel: 'Stop it', cancelLabel: 'Keep going' }
+          : { title: 'Close without adding it?', body: 'The file isn’t uploaded yet.', okLabel: 'Close', cancelLabel: 'Keep going' },
+      );
+      settle();
+      return yes;
+    })().finally(() => (asking.current = null)));
   const close = async () => {
-    if (sending) return;
-    if (file && check && !check.error && !(await confirmDialog({ title: 'Close without adding it?', body: 'The file isn’t uploaded yet.', okLabel: 'Close', cancelLabel: 'Keep going' }))) return;
-    onClose();
+    if ((typed || sending) && !(await mayClose())) return;
+    if (!over.current) stop.current?.abort();
+    end();
   };
+  // Leaving the page asks too. (One that's uploading goes on without this.)
+  useEffect(
+    () =>
+      typed && !sending
+        ? guardPage('robot', async (leave) => {
+            if (!(await mayClose())) return;
+            end();
+            setTimeout(leave);
+          })
+        : undefined,
+    [typed, sending], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(() => (typed || sending ? holdReload() : undefined), [typed, sending]);
   const ready = file && check && !check.error && name.trim() && !sending;
   const send = async (e) => {
     e.preventDefault();
     if (!ready) return;
     setProgress(0);
-    const ok = await onUpload(file, { name: name.trim(), notes: notes.trim(), triangles: check.triangles, parts: check.parts }, setProgress);
+    const mine = (stop.current = new AbortController());
+    const ok = await onUpload(file, { name: name.trim(), notes: notes.trim(), triangles: check.triangles, parts: check.parts }, setProgress, mine.signal);
+    stop.current = null;
     if (ok === false) setProgress(null);
-    else onClose(true);
+    else end(true);
   };
   const pct = Math.round((progress || 0) * 100);
   return (

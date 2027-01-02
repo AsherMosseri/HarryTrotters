@@ -6,25 +6,30 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Icon } from '../shell/icons.jsx';
 import { PageTitle } from '../shell/ConnectionPill.jsx';
 import PhotoViewer from '../PhotoViewer.jsx';
-import { confirmDialog, promptDialog } from '../Dialogs.jsx';
+import { alertDialog, confirmDialog, promptDialog } from '../Dialogs.jsx';
 import { reducedMotion, useEscape } from '../../util.js';
 import { useSure } from '../../data/heard.js';
 import { isOnline } from '../../connection.js';
-import { guardPage } from '../../leaveGuard.js';
+import { guardPage, holdReload } from '../../leaveGuard.js';
 import { undoable } from '../../undo.js';
 import { useBack } from '../scout/backSteps.js';
 import { Flow, Head } from '../scout/pieces.jsx';
+import { settle } from '../scout/secondTap.js';
 import '../scout/scout4.css';
-import { changesOf, countWords, isOpen, markersOf, movePart, movesOf, onlyThis, putAllBack, savedMoves, showPiece, sizeWords, startMoves, statePatch, undoMove, unsaved } from '../../robot/robotLogic.js';
-import { Panel, Tile, dateOf } from './bits.jsx';
+import { DRAWN, changesOf, countWords, hasWords, isIn, isOpen, markersOf, movePart, movesOf, onlyThis, own, putAllBack, showPiece, sizeWords, startMoves, statePatch, undoMove, unsaved, waysOf } from '../../robot/robotLogic.js';
+import { Panel, Tile, Trouble, dateOf } from './bits.jsx';
 import { Ideas, MoveParts, News, OneSuggestion, PinRow, Pieces, Suggestions, wordsOf } from './panels.jsx';
-import { SuggestForm, emptySuggestion, photoOf, started } from './Suggest.jsx';
+import { SuggestForm, begun, emptySuggestion, photoOf, started } from './Suggest.jsx';
 import { Upload } from './Upload.jsx';
 import { loadViewer, useEngine, useRobotFile } from './load.js';
+import { Safe } from './Safe.jsx';
+import { dropUnsent, keepUnsent, useUnsent } from './unsent.js';
 import './robot4.css';
 
 export { loadViewer };
 
+const SEEN = 'robot-version'; // the version you had open (today's page keeps it there too)
+const newId = () => `rb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 const TINT = { added: '#1faa59', moved: '#f59a0b', removed: '#e5484d' };
 const HOME = [];
 const NONE = new Set();
@@ -35,11 +40,40 @@ function Step({ onBack }) {
   return null;
 }
 
-export default function Robot2({ robot: data, tasks, parts, actor, rename, api, phone, ask, onOpenTask, onOpenPart, onMakeTask }) {
+// Which version is open is kept out here, so the page can break and still start
+// over on another one.
+export default function Robot2(props) {
+  const { robot: data, actor, api, phone } = props;
+  const versions = useMemo(() => [...data.versions].sort((a, b) => (b.at || 0) - (a.at || 0)), [data.versions]);
+  const [versionId, setVersionId] = useState(() => {
+    try {
+      return localStorage.getItem(SEEN) || '';
+    } catch {
+      return '';
+    }
+  });
+  // What was being written or moved when it broke isn't lost (unsent.js).
+  const draft = useRef(null);
+  const [kept, setKept] = useState('');
+  const onBroke = () => {
+    const d = draft.current;
+    draft.current = null;
+    const words = begun(d?.form) && d.card;
+    const moves = d?.moving && d.version && unsaved(d.M);
+    if (words) keepUnsent({ id: newId(), uid: actor.uid, kind: 'pin', at: Date.now(), form: d.form, shot: d.shot, card: d.card, versionId: d.version?.id || '' });
+    if (moves) keepUnsent({ id: newId(), uid: actor.uid, kind: 'idea', at: Date.now(), name: d.idea || 'What you moved', versionId: d.version.id, transforms: d.M.now, hidden: [...d.hidden] });
+    setKept(words ? 'The suggestion you were writing is kept under Suggestions.' : moves ? 'What you moved is kept under Saved ideas.' : '');
+  };
+  return (
+    <Safe versions={versions} versionId={versionId} onVersion={setVersionId} onBroke={onBroke} kept={kept} phone={phone} onUpload={api.uploadRobotVersion}>
+      <Page {...props} versions={versions} versionId={versionId} setVersionId={setVersionId} draft={draft} />
+    </Safe>
+  );
+}
+
+function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, parts, actor, rename, api, phone, ask, onOpenTask, onOpenPart, onMakeTask }) {
   const sure = useSure(['?Robot']);
   const isManager = !!actor.admin;
-  const versions = useMemo(() => [...data.versions].sort((a, b) => (b.at || 0) - (a.at || 0)), [data.versions]);
-  const [versionId, setVersionId] = useState('');
   const version = versions.find((v) => v.id === versionId) || versions[0] || null;
   const [otherId, setOtherId] = useState('');
   const other = versions.find((v) => v.id === otherId && v.id !== version?.id) || versions[versions.indexOf(version) + 1] || versions.find((v) => v.id !== version?.id) || null;
@@ -56,8 +90,9 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const [idea, setIdea] = useState('');
   const beforeMove = useRef(null); // what was hidden before moving parts
   const [form, setForm] = useState(null);
+  const [shot, setShot] = useState(null); // the picture to draw on
+  const session = useRef(0); // one time of moving parts around
   const now = useRef({});
-  now.current = { stack, M, form };
 
   const [pull, setPull] = useState(0);
   const [hidden, setHidden] = useState(NONE);
@@ -70,6 +105,9 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const [adding, setAdding] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [pics, setPics] = useState({}); // drawings on their way up: { url, state, blob }
+
+  const unsent = useUnsent(actor.uid);
+  const [broke, setBroke] = useState(null);
 
   /* ---------- the 3D part ---------- */
   const [engine, engineError, retryEngine] = useEngine(!!version);
@@ -89,12 +127,16 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const [room, setRoom] = useState('');
   const side = room.includes('side');
   const short = room.includes('short');
+  const tiny = room.includes('tiny');
   const main = useRobotFile(can ? engine : null, version, () => viewer.current?.setRobot(null));
   const old = useRobotFile(can && main.robot && within('new') && newsTab === 'new' ? engine : null, other, () => viewer.current?.setOther(null));
   const robot = main.robot;
   const nodes = robot?.nodes;
   const has = (k) => !!nodes?.has(k);
-  const nameOf = (key) => nodes?.get(key)?.name || (key || '').split('/').pop().replace(/\s*<\d+>|#\d+$/g, '') || 'The robot';
+  const nameOf = (key) => nodes?.get(key)?.name || (key || '').split('/').pop().replace(/\s*<\d+>|#+\d+$/g, '') || 'The robot';
+  now.current = { stack, M, form, hidden, version, versions, idea, pins: data.pins };
+  draft.current = { form, shot, card: top?.mode === 'suggest' ? top : null, M, moving, version, hidden, idea };
+  if (broke) throw broke; // Safe.jsx has the rest
 
   const on = useRef({}); // the newest handlers, for the picture to call
   useEffect(() => {
@@ -114,6 +156,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
         onMove: (key, at) => setM((m) => movePart(m, key, at)),
         onLost: () => setLost('wait'),
         onBack: () => setLost(''),
+        onTrouble: setBroke,
         calm: reducedMotion,
       });
     } catch (e) {
@@ -138,7 +181,13 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     setReady((made.current += 1));
     return () => {
       viewer.current = null;
-      v.dispose();
+      canvas.removeEventListener('keydown', key);
+      canvas.__robot = null;
+      try {
+        v.dispose();
+      } catch (e) {
+        console.warn('3D', e);
+      }
       canvas.remove();
       setReady(0);
     };
@@ -159,8 +208,12 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   }, [ready, old.robot]);
   // Stay on the version you're looking at when a newer one comes in.
   useEffect(() => {
-    if (robot && version) setVersionId(version.id);
-  }, [robot, version]);
+    if (!robot || !version) return;
+    setVersionId(version.id);
+    try {
+      localStorage.setItem(SEEN, version.id);
+    } catch {} // eslint-disable-line no-empty
+  }, [robot, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changes = useMemo(() => {
     if (!robot || !old.robot || !engine) return null;
@@ -175,9 +228,11 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   useLayoutEffect(() => {
     const v = viewer.current;
     if (!v || !ready || !robot) return;
-    const glow = getComputedStyle(stage.current).getPropertyValue('--rb-glow').trim() || '#3b82f6';
-    const s = { glow, which: shows, hidden, clear, explode: moving || pin ? 0 : pull / 100 };
-    if (mode === 'piece' || mode === 'suggest') Object.assign(s, { solo: sel, ghost: mode === 'piece' && !!top.ghost });
+    const css = getComputedStyle(stage.current);
+    const ink = (n) => css.getPropertyValue(`--rb-${n}`).trim();
+    const glow = ink('glow') || '#3b82f6';
+    const s = { glow, paint: ['x', 'y', 'z', 'held', 'edge', 'mid'].map(ink), which: shows, hidden, clear, explode: moving || pin ? 0 : pull / 100 };
+    if ((mode === 'piece' || mode === 'suggest') && has(sel)) Object.assign(s, { solo: sel, ghost: mode === 'piece' && !!top.ghost });
     else if (moving) Object.assign(s, { lit: sel, handles: mode === 'move' && sel ? how : '' });
     else if (pin && has(pin.key)) Object.assign(s, { lit: pin.key, look: pin.key, around: 0.3, hidden: showPiece(nodes, hidden, pin.key) });
     let slide = false;
@@ -196,10 +251,10 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const movedYet = useRef(false);
   useLayoutEffect(() => {
     if (!ready || !robot) return;
-    if (!movedYet.current && !Object.keys(M.now).length) return;
+    if (!movedYet.current && !moving) return;
     movedYet.current = true;
     viewer.current?.setMoves(M.now);
-  }, [ready, robot, M.now]);
+  }, [ready, robot, M.now, moving]);
 
   // The robot keeps to the room the cards leave it.
   const fitWas = useRef('');
@@ -210,7 +265,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (s.width < 2 || s.height < 2) return;
     const short2 = s.height < 360 && s.width >= 460;
     const side2 = short2 || s.width >= 900 || (s.width > s.height * 1.15 && s.width >= (s.height < 560 ? 560 : 760));
-    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy'].filter(Boolean).join(' '));
+    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy', !side2 && s.height < 560 && 'tiny', !side2 && s.height < 430 && 'mini', s.height < 480 && 'low'].filter(Boolean).join(' '));
     const box = (x) => (x ? x.getBoundingClientRect() : null);
     const bar = box(topBar.current);
     const p = box(panel.current);
@@ -221,6 +276,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (d?.height && short2) pad.r = Math.max(pad.r, Math.round(s.right - d.left + 6));
     else if (d?.height && d.top - s.top < 30 && !side2) pad.t = Math.round(d.bottom - s.top + 8);
     else if (d?.height) pad.b = Math.max(pad.b, Math.round(Math.min(s.height * 0.5, s.bottom - d.top + 4)));
+    el.style.setProperty('--rb-t', `${pad.t}px`);
     const key = JSON.stringify([s.width, s.height, pad, devicePixelRatio]);
     if (!viewer.current || fitWas.current === key) return;
     fitWas.current = key;
@@ -234,34 +290,75 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   }, [fit, mode, ready, side]);
 
   /* ---------- getting around ---------- */
+  // A question: asked once, however often Back is tapped, and a double tap on
+  // what opened it or on its answer is one tap (secondTap.js).
+  const asking = useRef({});
+  const named = useRef(''); // an idea's name that didn't save, to start from
+  const once = (id, question) =>
+    (asking.current[id] ||= (async () => {
+      settle();
+      const a = await question();
+      settle();
+      return a;
+    })().finally(() => delete asking.current[id]));
   const endMove = () => {
+    session.current += 1;
+    named.current = '';
     setM(startMoves());
     setIdea('');
     if (beforeMove.current) setHidden(beforeMove.current);
     beforeMove.current = null;
   };
-  const save = async () => {
-    const name = await promptDialog({ title: 'Name this idea', body: 'Everyone on the team can open it. The real robot doesn’t change.', initial: '', placeholder: 'Like: intake lower', okLabel: 'Save', maxLength: 80 });
-    if (!name?.trim() || !version) return false;
-    const m = now.current.M;
-    api.saveRobotLayout({ versionId: version.id, name: name.trim(), transforms: m.now, hidden: [...hidden] });
-    setM(savedMoves);
-    setIdea(name.trim());
-    return true;
+  const save = () =>
+    once('name', async () => {
+      const mine = session.current;
+      const name = (await promptDialog({ title: 'Name this idea', body: 'Everyone on the team can open it. The real robot doesn’t change.', initial: named.current, placeholder: 'Like: intake lower', okLabel: 'Save', maxLength: 80 }))?.trim();
+      const { M: m, hidden: h, version: v } = now.current;
+      if (!name || !v || session.current !== mine) return false;
+      const was = m.saved;
+      named.current = '';
+      setM((s) => ({ ...s, saved: m.now }));
+      setIdea(name);
+      // (Offline it waits on this device and sends later, so this isn't waited for.)
+      sendIdea({ versionId: v.id, name, transforms: m.now, hidden: [...h] }, () => {
+        // Turned down while you're still at it: not saved, like before.
+        if (session.current !== mine || !viewer.current) return false;
+        setM((s) => ({ ...s, saved: was }));
+        setIdea('');
+        named.current = name;
+        return true;
+      });
+      return true;
+    });
+  const sendIdea = async (what, still) => {
+    if ((await api.saveRobotLayout(what)) !== false) return;
+    await new Promise((r) => setTimeout(r)); // (once the page has left moving, if it is)
+    const here = still?.();
+    const id = newId();
+    if (!here) keepUnsent({ id, uid: actor.uid, kind: 'idea', at: Date.now(), ...what });
+    undoable({
+      text: here ? `${what.name} didn’t save. What you moved is still here.` : `${what.name} didn’t save. It’s kept under Saved ideas.`,
+      label: 'Try again',
+      undo: () => {
+        if (here && viewer.current) return save();
+        dropUnsent(id);
+        sendIdea(what);
+      },
+    });
   };
   const askMoves = async () => {
     if (!unsaved(now.current.M)) return true;
-    const a = await confirmDialog({ title: 'Save what you moved?', body: 'You can save it as an idea. The real robot never changes.', okLabel: 'Save it', altLabel: 'Don’t save', cancelLabel: 'Keep moving' });
-    if (a === 'alt') return true;
+    const mine = session.current;
+    const a = await once('moves', () => confirmDialog({ title: 'Save what you moved?', body: 'You can save it as an idea. The real robot never changes.', okLabel: 'Save it', altLabel: 'Don’t save', altLast: true, cancelLabel: 'Keep moving' }));
+    if (a === 'alt' || session.current !== mine) return true;
     return a ? save() : false;
   };
+  const askWords = async () => !begun(now.current.form) || once('words', () => confirmDialog({ title: 'Throw this suggestion away?', okLabel: 'Throw it away', cancelLabel: 'Keep writing', danger: true }));
   // Every way from one card to another comes through here.
   const to = async (next) => {
     const s = now.current;
     const inMove = (x) => x.some((c) => c.mode === 'move');
-    if (s.stack[s.stack.length - 1]?.mode === 'suggest' && !next.some((c) => c.mode === 'suggest') && started(s.form)) {
-      if (!(await confirmDialog({ title: 'Throw this suggestion away?', okLabel: 'Throw it away', cancelLabel: 'Keep writing', danger: true }))) return false;
-    }
+    if (s.stack.some((c) => c.mode === 'suggest') && !next.some((c) => c.mode === 'suggest') && !(await askWords())) return false;
     if (inMove(s.stack) && !inMove(next)) {
       if (!(await askMoves())) return false;
       endMove();
@@ -269,6 +366,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (!next.some((c) => c.mode === 'suggest')) setForm(null);
     setPicked(null);
     setStack(next);
+    settle();
     return true;
   };
   const go = (card, push = false) => to(push ? [...now.current.stack, card] : [card]);
@@ -282,10 +380,10 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   };
   const startMoving = async (key = '') => {
     if (now.current.stack.some((c) => c.mode === 'move')) return;
-    beforeMove.current = hidden;
+    if (!(await go({ mode: 'move', key }))) return;
+    beforeMove.current = now.current.hidden;
+    session.current += 1;
     setHow('move');
-    setM(startMoves());
-    await go({ mode: 'move', key });
   };
   const putSel = (key) => setStack((s) => s.map((c) => (c.mode === 'move' ? { ...c, key } : c)).filter((c) => c.mode !== 'pick'));
   const openMark = (m) => (m.ids.length === 1 ? openPin(m.ids[0], mode === 'list') : openPiece(m.key, null, mode === 'list'));
@@ -304,7 +402,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (mode === 'piece') return hit ? undefined : back();
     if (mode === 'new') {
       if (!key || !changes) return;
-      const c = changes.find((x) => (x.kind === 'removed') === hit.old || x.kind === 'moved' ? key === x.key || key.startsWith(`${x.key}/`) : false);
+      const c = changes.find((x) => (x.kind === 'removed') === hit.old || x.kind === 'moved' ? isIn((hit.old ? old.robot : robot)?.nodes, key, x.key) : false);
       if (c) pickChange(c);
       return;
     }
@@ -319,29 +417,55 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   useEscape(back, stack.length > 0);
 
   // Leaving the page with something that isn't saved.
-  const dirty = moving && unsaved(M);
+  const dirty = (moving && unsaved(M)) || begun(form);
+  const close1 = useRef(null);
+  close1.current = close;
   useEffect(() => {
     if (!dirty) return undefined;
     const stop = guardPage('robot', async (leave) => {
-      if (!(await askMoves())) return;
-      endMove();
-      setStack(HOME);
+      if (!(await close1.current())) return;
       stop();
       leave();
     });
-    const warn = (e) => e.preventDefault();
-    window.addEventListener('beforeunload', warn);
+    const free = holdReload();
     return () => {
       stop();
-      window.removeEventListener('beforeunload', warn);
+      free();
     };
-  }, [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dirty]);
+
+  // Somebody deleted the version you were on: what you moved on it can't go
+  // onto another one. What you were writing can.
+  const had = useRef(null);
+  useEffect(() => {
+    const was = had.current;
+    if (robot && version) had.current = version;
+    if (!was || versions.some((v) => v.id === was.id)) return;
+    if (!robot) had.current = null;
+    const s = now.current;
+    const moved = s.stack.some((c) => c.mode === 'move');
+    const words = begun(s.form);
+    if (moved) endMove();
+    if (!words && (moved || !versions.length)) setStack(HOME);
+    if (!moved && !words) return;
+    const next = versions[0]?.name;
+    alertDialog({
+      title: `${was.name} was deleted`,
+      body: words
+        ? next
+          ? `Somebody deleted this version while you were writing. Your suggestion is still here, and goes with ${next} if you send it.`
+          : 'Somebody deleted this version while you were writing. There’s no other version to send your suggestion to, so copy your words if you want to keep them.'
+        : unsaved(s.M)
+          ? 'Somebody deleted this version while you were moving its parts, so what you moved is gone too.'
+          : 'Somebody deleted this version while you were moving its parts.',
+    });
+  }, [versions, robot, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Another version: what was open for a piece it doesn't have closes.
   const wanted = useRef(null); // an idea to open once its version is up
   useEffect(() => {
     if (!robot) return;
-    setStack((s) => (s.some((c) => c.key && !robot.nodes.has(c.key)) ? HOME : s));
+    setStack((s) => (!begun(now.current.form) && s.some((c) => c.key && !robot.nodes.has(c.key)) ? HOME : s));
     setHidden((h) => (h.size ? new Set([...h].filter((k) => robot.nodes.has(k))) : h));
     setClear((h) => (h.size ? new Set([...h].filter((k) => robot.nodes.has(k))) : h));
     const l = wanted.current;
@@ -359,15 +483,21 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const putIdea = (l) => {
     const moves = movesOf(l, (k) => robot.nodes.has(k));
     beforeMove.current ||= hidden;
-    setM(startMoves(moves));
-    setIdea(l.name);
+    session.current += 1;
+    // (One that didn't save still isn't.)
+    setM(l.kind ? { ...startMoves(moves), saved: {} } : startMoves(moves));
+    setIdea(l.kind ? '' : l.name);
+    named.current = l.kind ? l.name : '';
+    if (l.kind) dropUnsent(l.id);
     setHidden(new Set((l.hidden || []).filter((k) => robot.nodes.has(k))));
     setStack([{ mode: 'move', key: '' }]);
   };
   const openIdea = async (l) => {
     if (!(await askMoves())) return;
+    settle();
     if (l.versionId === version.id || !versions.some((v) => v.id === l.versionId)) return putIdea(l);
     wanted.current = l;
+    session.current += 1;
     setM(startMoves());
     setVersionId(l.versionId);
   };
@@ -410,7 +540,6 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (ready && pin && has(pin.key)) viewer.current?.face(pin.key, pin.point, Array.isArray(pin.view) ? pin.view : null);
   }, [ready, robot, pin?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [shot, setShot] = useState(null);
   const suggest = () => {
     let picture = null;
     try {
@@ -423,33 +552,78 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     setForm(emptySuggestion());
     go({ mode: 'suggest', key: top.key, spot: top.spot, view: viewer.current?.angle() }, true);
   };
+  // Drawings that are up, and the suggestions that went away before theirs
+  // was: 'undo' (Undo can still bring it back) or 'gone'. No file is left that
+  // nothing points to.
+  const sent = useRef(new Map());
+  const left = useRef(new Map());
   const sendDrawing = async (id, blob, url) => {
     setPics((p) => ({ ...p, [id]: { url, blob, state: 'up' } }));
     const put = (state) => setPics((p) => ({ ...p, [id]: { url, blob, state } }));
+    const without = () => {
+      const a = left.current.get(id);
+      if (a === 'gone' && sent.current.has(id)) {
+        api.deleteScoutPhoto(sent.current.get(id));
+        sent.current.delete(id);
+      }
+      return !!a;
+    };
     try {
       if (!isOnline()) throw new Error('offline');
-      await api.sendRobotDrawing(id, blob);
+      if (!sent.current.has(id)) sent.current.set(id, await api.uploadRobotDrawing(blob));
+      if (without()) return;
+      await api.putRobotDrawing(id, sent.current.get(id));
+      sent.current.delete(id);
       put('sent');
     } catch (e) {
+      // Somebody else deleted it meanwhile.
+      if (e?.code === 'not-found' && !left.current.has(id)) left.current.set(id, 'gone');
+      if (without()) return;
       console.warn('drawing', e);
       put('failed');
       undoable({ text: 'The drawing didn’t send. Your words did.', label: 'Try again', undo: () => sendDrawing(id, blob, url) });
     }
   };
-  const send = async () => {
+  const send = () => {
     const f = form;
+    if (!started(f) || !version) return;
     const { key, spot, view } = top;
-    const id = `rb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    const point = spot?.key === key ? spot.point : viewer.current?.spotOf(key) || [0, 0, 0];
-    // (Offline it waits on this device and sends later, so this isn't waited for.)
-    api.createRobotPin({ versionId: version.id, key, point, text: f.text.trim(), taskId: f.taskId, partId: f.partId, ...(view ? { view } : {}), ...statePatch('todo') }, id);
+    const point = spot?.key === key ? spot.point : (has(key) && viewer.current?.spotOf(key)) || [0, 0, 0];
+    // (One that didn't send before goes with the version it was about.)
+    const vid = versions.some((v) => v.id === top.on) ? top.on : version.id;
     setForm(null);
     now.current.form = null;
     setStack([{ mode: 'list' }]);
-    if (f.lines.length && shot) {
-      const blob = await photoOf(shot, f.lines);
-      if (blob) sendDrawing(id, blob, URL.createObjectURL(blob));
+    settle();
+    sendWords({ id: newId(), uid: actor.uid, kind: 'pin', at: Date.now(), form: f, shot, card: { ...top, on: vid }, versionId: vid, point, view });
+  };
+  const sendWords = async (it) => {
+    const { id, form: f, card, versionId: vid, point, view } = it;
+    dropUnsent(id);
+    left.current.delete(id);
+    // (Offline it waits on this device and sends later, so this isn't waited for.)
+    api.createRobotPin({ versionId: vid, key: card.key, point, text: f.text.trim() || DRAWN, taskId: f.taskId, partId: f.partId, ...(view ? { view } : {}), ...statePatch('todo') }, id).then((ok) => {
+      if (ok !== false) return;
+      left.current.set(id, 'gone');
+      keepUnsent(it);
+      const here = !!stage.current;
+      undoable({
+        text: here ? 'Your suggestion didn’t send. It’s still here.' : 'Your suggestion didn’t send. It’s kept on the Robot page, under Suggestions.',
+        label: here ? 'Open it' : 'Try again',
+        undo: () => (here && stage.current ? openUnsent(it) : sendWords({ ...it, id: newId() }, dropUnsent(id))),
+      });
+    });
+    if (f.lines.length && it.shot) {
+      const blob = await photoOf(it.shot, f.lines);
+      if (blob && left.current.get(id) !== 'gone') sendDrawing(id, blob, URL.createObjectURL(blob));
     }
+  };
+  // One that didn't send, as it was.
+  const openUnsent = async (it) => {
+    if (!(await askWords()) || !(await to([{ mode: 'list' }, it.card]))) return;
+    dropUnsent(it.id);
+    setShot(it.shot);
+    setForm(it.form);
   };
   const urls = useRef(pics);
   urls.current = pics;
@@ -457,25 +631,45 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
 
   const deletePin = async (p) => {
     await back();
-    api.deleteRobotPin(p.id);
-    undoable({ text: 'Suggestion deleted', undo: () => api.putBackRobotPin(p), gone: () => p.photo?.path && api.deleteScoutPhoto(p.photo) });
+    left.current.set(p.id, 'undo');
+    const done = api.deleteRobotPin(p.id);
+    const drawn = () => p.photo || sent.current.get(p.id);
+    undoable({
+      text: 'Suggestion deleted',
+      undo: () => {
+        left.current.delete(p.id);
+        api.putBackRobotPin(drawn() ? { ...p, photo: drawn() } : p);
+      },
+      gone: async () => {
+        if ((await done) === false) return left.current.delete(p.id);
+        left.current.set(p.id, 'gone');
+        const drawing = drawn();
+        sent.current.delete(p.id);
+        if (drawing?.path) api.deleteScoutPhoto(drawing);
+      },
+    });
   };
   const taskFor = async (p) => {
     const where = nameOf(p.key);
     const words = wordsOf(p);
-    const id = await onMakeTask({ title: (p.text ? words : `${where}: see the drawing on the Robot page`).slice(0, 120), description: `From a suggestion on the Robot page.\nPiece: ${where}\nVersion: ${versions.find((v) => v.id === p.versionId)?.name || ''}${words.length > 120 ? `\n\n${words}` : ''}` });
+    const id = await onMakeTask({ title: (hasWords(p) ? words : `${where}: see the drawing on the Robot page`).slice(0, 120), description: `From a suggestion on the Robot page.\nPiece: ${where}\nVersion: ${versions.find((v) => v.id === p.versionId)?.name || ''}${words.length > 120 ? `\n\n${words}` : ''}` });
     if (id) api.updateRobotPin(p.id, { taskId: id });
   };
   const deleteVersion = async (v) => {
     const pins = data.pins.filter((p) => p.versionId === v.id);
     const layouts = data.layouts.filter((l) => l.versionId === v.id);
     const with_ = [pins.length && countWords(pins.length, 'suggestion'), layouts.length && countWords(layouts.length, 'saved idea')].filter(Boolean).join(' and ');
-    if (!(await confirmDialog({ title: `Delete ${v.name}?`, body: `${with_ ? `Its ${with_} go too. ` : ''}This can’t be undone.`, okLabel: 'Delete', danger: true }))) return;
-    await api.deleteRobotVersion(v, pins, layouts);
+    if (!(await once('delete', () => confirmDialog({ title: `Delete ${v.name}?`, body: `${with_ ? `Its ${with_} go too. ` : ''}This can’t be undone.`, okLabel: 'Delete', danger: true })))) return;
+    if ((await api.deleteRobotVersion(v, pins, layouts)) === false) return;
     engine?.forgetFile(v.id);
     for (const p of pins) if (p.photo?.path) api.deleteScoutPhoto(p.photo);
   };
   const deleteIdea = (l) => {
+    settle();
+    if (l.kind) {
+      dropUnsent(l.id);
+      return undoable({ text: `${l.name} deleted`, undo: () => keepUnsent(l) });
+    }
     api.deleteRobotLayout(l.id);
     undoable({ text: `${l.name} deleted`, undo: () => api.putBackRobotLayout(l) });
   };
@@ -504,20 +698,40 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const piecePins = mode === 'piece' ? mine.filter((p) => p.key === sel) : [];
   const upName = mode === 'piece' && nodes?.get(sel)?.parent;
   const showDock = quick && (mode === '' || (room.includes('roomy') && !short && (mode === 'pieces' || mode === 'list')));
-  const showViews = quick && mode !== 'piece' && mode !== 'suggest' && (mode === '' || (!short && (mode === 'move' || side)));
+  const showViews = quick && mode !== 'piece' && mode !== 'suggest' && (mode === '' || (!short && !tiny && (mode === 'move' || side)));
   const error = engineError || main.error;
   const tab = (m) => mode === m || stack[0]?.mode === m;
 
   const suggestBody = form && <SuggestForm picture={shot} form={form} setForm={setForm} tasks={tasks} parts={parts} />;
   const sendBtn = (
-    <button type="button" className="rb-btn main" disabled={!started(form)} onClick={send}>
+    <button type="button" className="rb-btn main" disabled={!started(form) || !version} onClick={send}>
       Send it
     </button>
   );
 
+  // The button that had the keyboard went away: go on from the card that's
+  // open, or the robot, not from the top of the app.
+  const focused = useRef(null);
+  useEffect(() => {
+    const el = focused.current;
+    if (!el || el.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+    focused.current = null;
+    (panel.current || stage.current?.querySelector('.rb-canvas') || topBar.current?.querySelector('button'))?.focus({ preventScroll: true });
+  });
+
+  const nudge = (way) => {
+    const v = viewer.current;
+    if (!v) return;
+    const by = waysOf(...v.angle())[how][way];
+    v.nudge(sel, { [how]: by.map((x) => x * (how === 'move' ? 0.5 : 15)) });
+  };
+  // A suggestion is written beside the robot, or over everything where that
+  // would leave no room for the words.
+  const beside = side && !room.includes('low');
+
   return (
-    <main className={`content rb${room ? ` ${room}` : ''}${mode ? ` is-${mode}` : ''}${phone ? ' phone' : ''}`}>
-      {stack.map((c, i) => (c.mode === 'suggest' && !side ? null : <Step key={`${i} ${c.mode}`} onBack={back} />))}
+    <main onFocus={(e) => (focused.current = e.target)} className={`content rb${room ? ` ${room}` : ''}${mode ? ` is-${mode}` : ''}${phone ? ' phone' : ''}`}>
+      {stack.map((c, i) => (c.mode === 'suggest' && !beside ? null : <Step key={`${i} ${c.mode}`} onBack={back} />))}
       <div className="rb-top" ref={topBar}>
         <PageTitle>Robot</PageTitle>
         <div className="rb-tabs">
@@ -667,7 +881,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
             ))}
           </Panel>
         )}
-        {mode === 'suggest' && side && (
+        {mode === 'suggest' && beside && form && (
           <Panel {...frame} label="Suggest a change" className="tall" close="Cancel" sub={<p>{selName}</p>} onClose={back} onBack={null} foot={sendBtn}>
             {suggestBody}
           </Panel>
@@ -717,16 +931,17 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
             rename={rename}
           />
         )}
-        {mode === 'list' && (
-          <Suggestions {...frame} pins={data.pins} version={version} versions={versions} nameOf={(p) => nameOf(p.key)} rename={rename} pics={pics} onOpen={(id) => openPin(id, true)} onPieces={() => go({ mode: 'pieces' }, true)} />
+        {mode === 'list' && version && (
+          <Suggestions {...frame} unsent={unsent.filter((x) => x.kind === 'pin')} onUnsent={openUnsent} pins={data.pins} version={version} versions={versions} nameOf={(p) => nameOf(p.key)} rename={rename} pics={pics} onOpen={(id) => openPin(id, true)} onPieces={() => go({ mode: 'pieces' }, true)} />
         )}
-        {pin && (
+        {pin && version && (
           <OneSuggestion
             {...frame}
             key={pin.id}
             pin={pin}
             name={nameOf(pin.key)}
             here={pin.versionId === version.id && has(pin.key)}
+            missing={pin.versionId === version.id && !!robot && !has(pin.key)}
             versionName={pinVersion && pinVersion.id !== version.id ? pinVersion.name : ''}
             onVersion={() => pickVersion(pin.versionId)}
             task={tasks.find((t) => t.id === pin.taskId)}
@@ -756,25 +971,27 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
           <MoveParts
             {...frame}
             name={selName}
-            moved={!!M.now[sel]}
+            moved={!!own(M.now, sel)}
+            small={tiny}
+            mini={room.includes('mini')}
             M={M}
             how={how}
             setHow={setHow}
-            onNudge={(by) => viewer.current?.nudge(sel, by)}
+            onNudge={nudge}
             onBackOne={() => setM((m) => movePart(m, sel, null))}
             onUndo={() => setM(undoMove)}
             onAllBack={() => setM(putAllBack)}
             onSave={save}
             onIdeas={() => go({ mode: 'ideas' }, true)}
-            ideas={data.layouts.length}
+            ideas={data.layouts.length + unsent.filter((x) => x.kind === 'idea').length}
             onList={() => go({ mode: 'pick' }, true)}
             idea={idea}
           />
         )}
-        {mode === 'ideas' && <Ideas {...frame} onClose={back} layouts={data.layouts} version={version} versions={versions} actor={actor} rename={rename} onOpen={openIdea} onDelete={deleteIdea} />}
+        {mode === 'ideas' && version && <Ideas {...frame} onClose={back} layouts={[...unsent.filter((x) => x.kind === 'idea'), ...data.layouts]} version={version} versions={versions} actor={actor} rename={rename} onOpen={openIdea} onDelete={deleteIdea} />}
       </div>
 
-      {mode === 'suggest' && !side && form && (
+      {mode === 'suggest' && !beside && form && (
         <Flow label="Suggest a change" className="rb-flow" onClose={back} head={<Head title="Suggest a change" sub={selName} onBack={back} />} foot={sendBtn}>
           {suggestBody}
         </Flow>
@@ -807,45 +1024,6 @@ function Loading({ progress, name }) {
       <div className={`rb-bar${pct === null ? ' wait' : ''}`} role="progressbar" aria-label="Opening the robot" aria-valuenow={pct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${pct ?? 30}%` }} />
       </div>
-    </div>
-  );
-}
-
-function Trouble({ error, isManager, onRetry, onVersions }) {
-  const code = error.code;
-  const [title, body] = {
-    offline: ['You’re offline', 'This version isn’t on this device yet. It opens once you’re connected.'],
-    'cut-off': ['The connection dropped', 'The robot was still coming in.'],
-    gone: ['The file is missing', 'This version’s file isn’t there anymore.'],
-    unreadable: ['This file couldn’t be opened', 'It may have been saved wrong. Export it again from Onshape as GLTF and add it as a new version.'],
-    page: ['This didn’t load', 'The connection dropped while it was coming in.'],
-    'download-blocked': ['The robot couldn’t download', isManager ? 'If your Wi-Fi is working, the robot’s storage needs a setting that’s turned on once. The steps are below.' : 'Check your Wi-Fi and try again. If it keeps happening, tell team management.'],
-  }[code] || ['The robot couldn’t download', 'Check your connection and try again.'];
-  return (
-    <div className="rb-msg" role="alert">
-      <h2>{title}</h2>
-      <p>{body}</p>
-      <div className="rb-acts">
-        <button type="button" className="rb-btn main" onClick={onRetry}>
-          Try again
-        </button>
-        {onVersions && (
-          <button type="button" className="rb-btn" onClick={onVersions}>
-            Pick another version
-          </button>
-        )}
-      </div>
-      {code === 'download-blocked' && isManager && (
-        <details className="rb-steps-box">
-          <summary>How to turn it on</summary>
-          <p>Open console.cloud.google.com, pick the ftc-32313-tasks project, tap the Cloud Shell button (top right, the &gt;_ icon), then paste these two lines:</p>
-          <pre className="code">
-            {`echo '[{"origin":["https://ashermosseri.github.io","https://harrytrotters.vercel.app"],"method":["GET"],"maxAgeSeconds":3600}]' > cors.json
-gcloud storage buckets update gs://ftc-32313-tasks.firebasestorage.app --cors-file=cors.json`}
-          </pre>
-          <p>Then reload this page.</p>
-        </details>
-      )}
     </div>
   );
 }

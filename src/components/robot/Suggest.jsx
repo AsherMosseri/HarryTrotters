@@ -1,6 +1,6 @@
 // "Suggest a change" on the Robot page (4.0): what should change, in words or
 // drawn on a picture of the piece as you see it now, or both.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { AutoTextarea } from '../common.jsx';
 
@@ -36,12 +36,10 @@ function photoOf(picture, lines) {
 }
 
 // form: { text, lines, taskId, partId }, kept by the page while it's open.
-export function useSuggestForm() {
-  const [form, setForm] = useState(null);
-  return [form, setForm];
-}
 export const emptySuggestion = () => ({ text: '', lines: [], taskId: '', partId: '', linking: false });
+// Enough to send; and anything at all that would be lost.
 export const started = (f) => !!f && (!!f.text.trim() || f.lines.length > 0);
+export const begun = (f) => started(f) || !!(f?.taskId || f?.partId);
 
 export function SuggestForm({ picture, form, setForm, tasks, parts }) {
   const pic = useRef(null);
@@ -104,49 +102,51 @@ export function SuggestForm({ picture, form, setForm, tasks, parts }) {
           )}
         </div>
       )}
-      <label className="rb-say">
-        <span>What should change?</span>
-        <AutoTextarea className="input" value={form.text} maxLength={1000} maxHeight={200} placeholder="Like: make this wheel wider so it grabs better" onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
-      </label>
-      {!form.linking ? (
-        <button type="button" className="rb-link" onClick={() => setForm((f) => ({ ...f, linking: true }))}>
-          <Icon name="link" size={18} /> Link a task or a part
-        </button>
-      ) : (
-        <div className="rb-links">
-          <label>
-            <span>Task</span>
-            <select className="input" value={form.taskId} onChange={(e) => setForm((f) => ({ ...f, taskId: e.target.value }))}>
-              <option value="">None</option>
-              {open.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-              {done.length > 0 && (
-                <optgroup label="Done">
-                  {done.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-          </label>
-          <label>
-            <span>Part</span>
-            <select className="input" value={form.partId} onChange={(e) => setForm((f) => ({ ...f, partId: e.target.value }))}>
-              <option value="">None</option>
-              {parts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
+      <div className="rb-form-2">
+        <label className="rb-say">
+          <span>What should change?</span>
+          <AutoTextarea className="input" value={form.text} maxLength={1000} maxHeight={200} placeholder="Like: make this wheel wider so it grabs better" onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))} />
+        </label>
+        {!form.linking ? (
+          <button type="button" className="rb-link" onClick={() => setForm((f) => ({ ...f, linking: true }))}>
+            <Icon name="link" size={18} /> Link a task or a part
+          </button>
+        ) : (
+          <div className="rb-links">
+            <label>
+              <span>Task</span>
+              <select className="input" value={form.taskId} onChange={(e) => setForm((f) => ({ ...f, taskId: e.target.value }))}>
+                <option value="">None</option>
+                {open.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title}
+                  </option>
+                ))}
+                {done.length > 0 && (
+                  <optgroup label="Done">
+                    {done.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </label>
+            <label>
+              <span>Part</span>
+              <select className="input" value={form.partId} onChange={(e) => setForm((f) => ({ ...f, partId: e.target.value }))}>
+                <option value="">None</option>
+                {parts.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
