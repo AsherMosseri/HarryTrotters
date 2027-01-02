@@ -191,6 +191,7 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb-sug > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .rb-sug b { font-size: 16px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
 .rb-sug small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.rb-sug + .rb-unsent, .rb-unsent + :is(.rb-sug, .rb-unsent) { margin-top: -12px; }
 .rb-unsent .rb-note { margin: -2px 0 10px; }
 .rb-state { flex: none; padding: 3px 9px; border-radius: 9px; font-style: normal; font-size: 13.5px; font-weight: 650; background: var(--rb-fill); }
 .rb-state.doing { background: color-mix(in srgb, var(--st-progress) 24%, var(--surface)); }
