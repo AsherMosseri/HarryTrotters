@@ -3,7 +3,7 @@
 // to scroll, and that the shape is a proper star for any five numbers. The
 // feel of it is checked in a real browser (scripts/check-scout.mjs).
 import { checks } from './assert.mjs';
-import { DIRS, N, TOP, along, eased, follow, hit, keyed, layout, lineToward, outAt, outline, pointAt, settled, spoken, spokenAll, spring, starPoints, toValues, valueAt, wholeOf, withRating } from '../src/components/scout/starMath.js';
+import { DIRS, N, TOP, along, carried, eased, follow, hit, keyed, layout, lineToward, outAt, outline, pointAt, settled, spoken, spokenAll, spring, starPoints, toValues, valueAt, wholeOf, withRating } from '../src/components/scout/starMath.js';
 import { cleanEntry, RATING_IDS } from '../functions/shared/scout.js';
 
 const { eq, ok, done } = checks();
@@ -119,5 +119,28 @@ eq(cleanEntry({ team: 5, match: 'Q1', ratings: withRating(withRating({}, 'drive'
 eq(spoken('auto', 4), 'Auto, 4 of 5', 'said out loud');
 eq(spoken('drive', 0), 'Driving and defense, not rated', 'not rated');
 eq(spokenAll({ auto: 4.25, teleop: 3 }), 'Auto 4.3 of 5, TeleOp 3 of 5, Endgame not rated, Reliability not rated, Driving and defense not rated', 'a team’s averages');
+
+// A handle picked up anywhere on it: nothing jumps, the tip is 5, the middle is not rated.
+for (const width of [272, 358]) {
+  const box = layout(width);
+  const v = (out, hold) => wholeOf(valueAt(carried(out, hold, box), box));
+  for (let was = 0; was <= TOP; was++) {
+    for (const off of [-24, -12, 0, 12, 24]) {
+      const at = outAt(was, box) + off;
+      const hold = { at, gap: -off };
+      if (at < box.reach) eq(v(at, hold), was, `${width} px: picked up at ${was}, ${off} px off: still ${was}`);
+      eq(v(box.reach, hold), TOP, `${width} px: from ${was}, ${off} px off, the tip is 5`);
+      eq(v(Math.min(box.hub * 0.9, at - 1), hold), 0, `${width} px: from ${was}, ${off} px off, the middle is not rated`);
+      let last = -1;
+      let steady = true;
+      for (let out = 0; out <= box.reach + 10; out += 2) {
+        const now = carried(out, hold, box);
+        if (now < last - 0.01) steady = false;
+        last = now;
+      }
+      ok(steady, `${width} px: from ${was}, ${off} px off, farther out is never less`);
+    }
+  }
+}
 
 done();

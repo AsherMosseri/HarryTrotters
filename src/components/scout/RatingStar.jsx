@@ -13,7 +13,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { reducedMotion } from '../../util.js';
 import { RATING_IDS } from '../../../functions/shared/scout.js';
-import { DIRS, N, STAR_NAMES, STAR_WORDS, TOP, along, eased, facets, follow, ghost, hit, keyed, layout, lineToward, outAt, outline, pointAt, settled, spoken, spokenAll, spring, starPoints, toValues, valueAt, wholeOf } from './starMath.js';
+import { DIRS, N, STAR_NAMES, STAR_WORDS, TOP, along, carried, eased, facets, follow, ghost, hit, keyed, layout, lineToward, outAt, outline, pointAt, settled, spoken, spokenAll, spring, starPoints, toValues, valueAt, wholeOf } from './starMath.js';
 import './star.css';
 
 const USED = 'scout-star-used';
@@ -227,9 +227,10 @@ export function RatingStar({ value = {}, onChange, label = 'Ratings, 1 to 5' }) 
     const { box: b } = live.current;
     d.i = i;
     // Picked up by its handle: it moves with the finger from where it is, and
-    // doesn't jump to it.
-    d.gap = d.grip ? outAt(c.at[i], b) - along(i, x, y, b) : 0;
-    d.v = valueAt(along(i, x, y, b) + d.gap, b);
+    // doesn't jump to it (carried, starMath.js).
+    const out = along(i, x, y, b);
+    d.hold = d.grip ? { at: out, gap: outAt(c.at[i], b) - out } : { at: out, gap: 0 };
+    d.v = valueAt(out + d.hold.gap, b);
     d.said = d.grip ? wholeOf(d.v) : -1;
     setActive(i);
     step(i, wholeOf(d.v));
@@ -265,8 +266,9 @@ export function RatingStar({ value = {}, onChange, label = 'Ratings, 1 to 5' }) 
       take(lineToward(x - d.x, y - d.y), x, y);
       return;
     }
+    if (d.grip && !d.moved) return; // a finger that only lands isn't a pull yet
     const { box: b } = live.current;
-    d.v = valueAt(along(d.i, x, y, b) + d.gap, b);
+    d.v = valueAt(carried(along(d.i, x, y, b), d.hold, b), b);
     step(d.i, wholeOf(d.v));
     wake();
   };

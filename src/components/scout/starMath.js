@@ -38,6 +38,17 @@ export const pointAt = (i, v, box) => [box.cx + DIRS[i][0] * outAt(v, box), box.
 export const along = (i, x, y, box) => (x - box.cx) * DIRS[i][0] + (y - box.cy) * DIRS[i][1];
 const beside = (i, x, y, box) => Math.abs((x - box.cx) * DIRS[i][1] - (y - box.cy) * DIRS[i][0]);
 
+// A handle picked up beside its middle doesn't jump to the finger: it keeps
+// the distance it was picked up at. That distance runs out on the way to either
+// end, so the tip is always 5 and the middle is always not rated, wherever it
+// was picked up. at: how far out the finger was then, gap: how much farther
+// out the handle was.
+export function carried(out, { at, gap }, box) {
+  if (at >= box.reach) return out;
+  const left = out >= at ? (box.reach - out) / (box.reach - at) : at > box.hub ? (out - box.hub) / (at - box.hub) : 0;
+  return out + gap * Math.max(0, Math.min(1, left));
+}
+
 // While dragging, whole numbers pull a little: the point lingers on each one
 // and hurries between, so every step can be felt, without ever jumping.
 export function eased(v) {
