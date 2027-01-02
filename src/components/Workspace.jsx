@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CHANNELS,
   ROBOT_TAB_PEOPLE,
@@ -97,6 +97,8 @@ const [OutreachView, loadOutreach] = early(() => import('./Outreach.jsx'));
 // The What's new tour fetches these before it gets there (Tour.jsx
 // prefetch), so the stop doesn't wait on the download.
 const TOUR_PREFETCH = { judging: loadJudging, outreach: loadOutreach, scout: loadScout };
+// Winter's world (4.0). If it won't load (offline before it ever did), the page is just itself.
+const WinterDeco = lazy(() => import('./winter/WinterDeco.jsx').catch(() => ({ default: () => null })));
 const MatchTimer = lazyPage(() => import('./MatchTimer.jsx'), { over: true });
 import { DailyContext } from './learn/DailyCard.jsx';
 import { HelpDialog, WelcomeCard } from './Help.jsx';
@@ -218,6 +220,7 @@ import { WinterContext, useWinterState } from '../winter.js';
 import { LEVELS, LOOKS, activeLook, lookChoice, lookTheme, pickerDone, pickerDue, seasonYear } from '../../functions/shared/winter.js';
 import SeasonScene from './winter/Scenes.jsx';
 import Snowfall from './winter/Snowfall.jsx';
+import Frost from './winter/Frost.jsx';
 import LookPicker, { LookPreview } from './winter/LookPicker.jsx';
 import { isOverdue, setTeamDays } from '../../functions/shared/school.js';
 
@@ -336,7 +339,7 @@ function ThemeMenu({
                   </button>
                 ))}
               </div>
-              <p className="muted tiny">{LEVELS.find((lv) => lv.id === season.level)?.blurb}.</p>
+              <p className="muted tiny">{((lv) => (season.look === 'winter' && lv?.winter) || lv?.blurb)(LEVELS.find((lv) => lv.id === season.level))}.</p>
             </div>
           )}
         </>
@@ -4892,8 +4895,15 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
             </div>
           )}
           <AppBackdrop theme={activeTheme} />
-          {/* Winter, Full: light snow over every screen (it never takes a tap). */}
-          {winter.deco.snowAll && !(view === 'arcade' && arcadeOn) && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
+          {/* Winter's world: the horizon, snow lying on things, snow falling. The holidays: light snow on Full. None of it takes a tap. */}
+          {winter.look === 'winter' && !(view === 'arcade' && arcadeOn) && (
+            <Suspense fallback={null}>
+              <WinterDeco dark={darkNow} deco={winter.deco} moving={winter.moving} page={`${view} ${phone} ${chatConvFull}`} />
+            </Suspense>
+          )}
+          {winter.look !== 'winter' && winter.deco.snowAll && !(view === 'arcade' && arcadeOn) && <Snowfall className="ws-screen-snow" tone={darkNow ? 'dark' : 'light'} density={0.3} count={64} speed={0.9} />}
+          {/* Medium and Full: frost out of the corners (not in the Arcade: it has its own look). A holiday has its own mark in the top right one. */}
+          {winter.on && winter.deco.frost && !(view === 'arcade' && arcadeOn) && <Frost dark={darkNow} page={`${view} ${phone} ${chatConvFull}`} skip={winter.look === 'winter' ? '' : 'tr'} />}
           {frame(
             <>
               {phone && !chatConvFull ? (
@@ -6580,6 +6590,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           {phone && (
             <>
               {!chatConvFull && <BottomNav
+                snow={winter.on && winter.deco.drifts ? { winter: winter.look === 'winter', dark: darkNow || (view === 'arcade' && arcadeOn), still: !winter.deco.snowAll } : null}
                 live={myShift ? { shifts: true } : undefined}
                 views={phoneTabs}
                 view={phoneTab}

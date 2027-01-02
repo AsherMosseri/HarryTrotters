@@ -483,9 +483,18 @@ export default function TodayV4({
         {scene && (
           <>
             <div className="ws-art" aria-hidden="true" data-tour="winter-scene">
-              <SeasonScene look={scene} year={seasonYear(winter.day)} />
+              <SeasonScene look={scene} year={seasonYear(winter.day)} whole />
             </div>
-            {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} />}
+            {/* Smoke from the cabin's chimney, and the snowbot's light (world.js has where they stand). */}
+            {scene === 'winter' && winter.deco.snowHeader && (
+              <div className="ws-live" aria-hidden="true">
+                <i className="smoke" />
+                <i className="smoke" />
+                <i className="smoke" />
+                <i className="beacon" />
+              </div>
+            )}
+            {winter.deco.snowHeader && <Snowfall className="ws-band-snow" tone={scene === 'newyear' ? 'glitter' : 'dark'} density={1.4} count={36} speed={0.8} clocked={scene === 'winter'} />}
           </>
         )}
         {band ? (

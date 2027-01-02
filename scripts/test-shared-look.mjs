@@ -100,13 +100,13 @@ check(!emoji.length, `no gray coin emoji left where a coin is drawn${emoji.lengt
 check(/\.jcoin::before \{ content: 'J';/.test(styles), "the coin's J is drawn by CSS (not copied with a number)");
 check(/vertical-align: calc\(0\.36em - var\(--jc\) \/ 2\)/.test(styles) && !/\.cz-coin-mark \{[^}]*vertical-align/.test(read('src/shell.css')), 'a coin in a line of words sits at the middle of its capitals, every size');
 
-// ---------- 2. Frost: a fern in the page's margin ----------
+// ---------- 2. Frost: grown around the page's words (test-frost.mjs) ----------
 const winter = read('src/components/winter/winter.css');
-check(/--ws-corner-tr: var\(--ws-fern-tr-light\)/.test(winter) && /--ws-fern-size: 16px 220px/.test(winter), 'the frost is a thin fern in the page margin (16px), not a 180px corner');
+check(!/--ws-fern/.test(winter + read('src/components/winter/winter-assets.css')) && /html\.kb-open \.ws-frost \{ display: none; \}/.test(winter) && /\.ws-frost \{[^}]*pointer-events: none/.test(winter), 'the fern in the margin is gone; the frost takes no tap and steps aside while typing');
 check(!/--ws-frost-(tr|bl)-(light|dark):/.test(read('src/components/winter/winter-assets.css')), 'the old corner frost images are gone');
 
 // ---------- 3. The bottom bar ----------
-check(/\.bottom-nav::before \{[^}]*top: 0;[^}]*mask: var\(--ws-drift-mask\)/.test(winter) && !/\.bottom-nav::before \{[^}]*top: -11px/.test(winter), "the snow is inside the bar, in the bar's own color (not 11px over the page)");
+check(!/--ws-drift-mask/.test(winter) && /\.bar-snow \{[^}]*top: -17px;[^}]*pointer-events: none/.test(winter), 'the snow on the bar takes no tap and reaches 16px over the page at most (test-bar-snow.mjs)');
 check(/\.app\.arcade-mode \.bottom-nav \{[^}]*--nav-bg: #120f24/.test(read('src/components/arcade/arcade.css')), "the bar under the Arcade is the Arcade's dark");
 check(/padding: 2px 4px max\(6px, calc\(env\(safe-area-inset-bottom\) - 10px\)\)/.test(shell), 'less empty room under the tab labels, still clear of the home indicator');
 

@@ -32,7 +32,7 @@ const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
 
 // One row per conversation, sorted and split:
 //   main    announcement channels (always first, never folded or hidden), then
-//           the ones you pinned, then someone mentioned you, then unread,
+//           the ones you pinned (circles: splitPins), then someone mentioned you, then unread,
 //           then the most recent first
 //   older   one folded row: chats with nothing new for OLD_DAYS
 //   hidden  conversations you hid
@@ -87,6 +87,18 @@ export function chatList(convs = [], { unread = {}, last = {}, prefs = {}, now =
   out.older.sort(byTier);
   out.hidden.sort(byTier);
   return out;
+}
+
+// The main list in two: your pins, which show as big circles at the top, and
+// the rows under them. The circles keep their places (channels in their order,
+// then people by name) whatever comes in, so you find one without looking.
+export function splitPins(main = []) {
+  const rows = Array.isArray(main) ? main : [];
+  const isPin = (r) => r.pref === 'pin' && !(r.conv.announce && r.conv.kind !== 'dm');
+  const dm = (r) => (r.conv.kind === 'dm' ? 1 : 0);
+  const name = (r) => String(r.conv.short || r.conv.name || r.key);
+  const pins = rows.filter(isPin).sort((a, b) => dm(a) - dm(b) || (dm(a) ? name(a).localeCompare(name(b)) : a.order - b.order) || a.i - b.i);
+  return { pins, rest: rows.filter((r) => !isPin(r)) };
 }
 
 // New messages in a folded group, for its row ("3 new"): what they add to the Chat badge.
