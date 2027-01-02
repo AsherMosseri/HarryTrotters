@@ -105,8 +105,47 @@ D.keepPit('a', { event: 'E1', team: 5961, d: { drivetrain: 'Tank' }, base: { id:
 eq(D.loadPit('a', { event: 'E1', team: 5961 }, { now: T, storage }), { d: { drivetrain: 'Tank' }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'a kept pit remembers what it started from');
 D.keepPit('a', { event: 'E1', team: 5961, d: {} }, { now: T, storage });
 eq(D.loadPit('a', { event: 'E1', team: 5961 }, { now: T, storage }), null, 'nothing in it: not kept');
-D.keepPit('a', { event: 'E1', team: 5961, d: {}, waiting: true }, { now: T, storage });
-eq(D.loadPits('a', { event: 'E1', now: T, storage }).size, 1, 'unless a photo is on its way');
+// Nothing is kept for nobody (the owner looking at the app as somebody else),
+// and nothing of anyone's is touched.
+D.keepMatch('a', half, { now: T, storage });
+D.dropMatch('', { storage });
+eq([D.keepMatch('', half, { now: T, storage }), D.loadMatch('', { now: T, storage }), D.loadMatch('a', { now: T, storage })?.taps], [false, null, { autoPollenHive: 1 }], 'a preview keeps nothing and drops nothing');
+
+// ---------- a match that comes back ----------
+{
+  const other = M.tap(M.emptyMatch({ team: 9794, match: 'Q13', event: 'E1' }), 'autoHiveTips');
+  D.returnMatch('a', other, 'undo', { storage });
+  eq([D.loadMatch('a', { storage }).team, D.asideMatches('a', { storage }).map((x) => [x.team, x.why, x.taps])], [half.team, [[9794, 'undo', { autoHiveTips: 1 }]]], 'next to the one that is there, not over it');
+  const [x] = D.asideMatches('a', { storage });
+  D.dropAside('a', x.aside, { storage });
+  D.dropMatch('a', { storage });
+  D.countingNow(true);
+  D.returnMatch('a', other, 'undo', { storage });
+  eq([D.loadMatch('a', { storage }), D.asideMatches('a', { storage }).length], [null, 1], 'also when the next one has no tap yet');
+  D.countingNow(false);
+  D.dropAside('a', D.asideMatches('a', { storage })[0].aside, { storage });
+  D.returnMatch('a', other, 'undo', { storage });
+  eq([D.loadMatch('a', { storage })?.team, D.asideMatches('a', { storage })], [9794, []], 'with nothing open it goes back where it was');
+}
+
+// ---------- answers that come back to a pit ----------
+{
+  const old = { d: { drivetrain: 'Tank', extraNotes: 'Long note', scoresIn: ['Hive'] }, base: { id: 'p1' }, gone: [{ path: 'x' }] };
+  eq(S.putBack(null, old), old, 'nothing newer: as they were');
+  eq(S.putBack({ d: { scoresIn: [] }, base: null, gone: [] }, old), old, 'nor with nothing answered');
+  eq(S.putBack({ d: { drivetrain: 'Swerve', parksAtEnd: false }, base: null, gone: [] }, old), { d: { drivetrain: 'Swerve', parksAtEnd: false, extraNotes: 'Long note', scoresIn: ['Hive'] }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'newer answers stay, the others fill what is empty');
+}
+{
+  const photo = { path: 'scout/1', url: 'u' };
+  const went = [];
+  const api = (pits) => ({ scoutPitsNow: async () => pits, deleteScoutPhoto: async (p) => went.push(p.path) });
+  await S.tossPhotos(api([{ id: 'p', d: { photos: [photo] } }]), 5961, [photo]);
+  await S.tossPhotos(api(undefined), 5961, [photo]);
+  await S.tossPhotos({ ...api([]), scoutPitsNow: async () => { throw new Error('offline'); } }, 5961, [photo]);
+  eq(went, [], 'a photo somebody shows by now stays, and so it does when nobody can say');
+  await S.tossPhotos(api([]), 5961, [photo]);
+  eq(went, ['scout/1'], 'otherwise it goes');
+}
 
 // ---------- saving a pit scout ----------
 {
