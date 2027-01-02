@@ -94,7 +94,9 @@
 .sq-showall { justify-content: center; color: var(--accent); font-weight: 600; min-height: 52px; }
 
 /* ---------- full-screen ---------- */
-.sq-flow { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: var(--app-bg, var(--bg)); background-color: var(--bg); color: var(--text); outline: none; overscroll-behavior: none; --kb-behind: var(--page-end, var(--bg)); }
+.sq-flow { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; background: var(--app-bg, var(--bg)); background-color: var(--bg); color: var(--text); outline: none; overscroll-behavior: none; }
+/* Behind the keyboard too: the page under it doesn't show there. */
+html:is(.kb-open, .kb-strip) .sq-flow { box-shadow: 0 0 0 100vmax var(--page-end, var(--bg)); }
 /* The status bar's room is the page's top color, like everywhere (shell.css,
    "Themes line up"): a red or blue heading starts under it. */
 .sq-flow::before { content: ''; flex: none; height: var(--band-h); background: var(--top); }
