@@ -380,7 +380,7 @@
 .wr-phone-app { position: relative; border: 0; background: none; padding: 12px; color: #fff; font: inherit; font-size: 14px; font-weight: 650; display: grid; justify-items: center; gap: 7px; }
 .wr-phone-app img { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 8px 20px rgb(0 0 0 / 35%); animation: wr-phone-nudge 2.4s ease-in-out infinite; }
 @keyframes wr-phone-nudge { 0%, 70%, 100% { transform: none; } 78% { transform: scale(1.1) rotate(-4deg); } 86% { transform: scale(1.1) rotate(4deg); } }
-.wr-phone-in { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0 10px; text-align: center; font-size: 15px; line-height: 1.25; }
+.wr-phone-in { position: relative; outline: none; display: grid; justify-items: center; gap: 4px; padding: 0 10px; text-align: center; font-size: 15px; line-height: 1.25; }
 .wr-phone-in .wr-mid { font-size: clamp(50px, 9dvh, 104px); }
 .wr-phone-line { font-family: var(--wr-display); font-weight: 700; font-size: clamp(25px, 7vw, 38px); line-height: 1.15; text-wrap: balance; max-width: 15em; }
 @media (max-height: 620px) { .wr-phone { width: min(50vw, 24dvh); } .wr-phone-app { padding: 4px; } }

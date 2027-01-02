@@ -74,7 +74,8 @@ const fn = readFileSync(new URL('../functions/wrapped.js', import.meta.url), 'ut
 eq(/people: onlyMyTime\(r\.people, who\.me\)/.test(fn), true, 'server: the preview uses it');
 eq(/match \/appTime/.test(readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')), false, 'rules: nothing in the app can read the hours');
 const ws = readFileSync(new URL('../src/components/Workspace.jsx', import.meta.url), 'utf8');
-eq(/useAppTime\(\{ store, person: actor\.name, on: controls\.v4 === true && !actor\.preview \}\)/.test(ws), true, 'app: only with 4.0, never while viewing as someone else');
+eq(/useAppTime\(\{ store, actor, on: controls\.v4 === true && !actor\.preview \}\)/.test(ws), true, 'app: only with 4.0, never while viewing as someone else');
+eq(/sendTime\.current\?\.current\(\)\]\)/.test(ws) && /useSwitchUser\(\{ store, actor, saveNow: saveAll \}\)/.test(ws), true, 'Switch user sends the last minutes first');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

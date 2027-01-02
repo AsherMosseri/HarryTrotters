@@ -980,7 +980,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   });
   // Switch user: what's waiting to be saved goes first, and it says it's
   // working the whole time (switchUser.js; slow Wi-Fi can take many seconds).
-  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow });
+  // The minutes in the app go too (useAppTime, further down).
+  const sendTime = useRef(null);
+  const saveAll = () => Promise.all([saveNow(), sendTime.current?.current()]);
+  const [askSwitch, switchPopUp] = useSwitchUser({ store, actor, saveNow: saveAll });
   const readsOk = maySaveReads({ loaded: accountIn, mine: usedHere({ version: seenVersion, flow: firstRec }) });
   const readsHeld = useRef(!readsOk);
   useEffect(() => {
@@ -1926,7 +1929,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     .sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
 
   // How long the app is open, for your own Season Wrapped (4.0).
-  useAppTime({ store, person: actor.name, on: controls.v4 === true && !actor.preview });
+  sendTime.current = useAppTime({ store, actor, on: controls.v4 === true && !actor.preview });
   // Heartbeat: this device is online while the app is open and visible.
   useEffect(() => {
     const beat = () => store.setPresence(actor, { at: document.visibilityState === 'visible' ? Date.now() : 0 }).catch(() => {});

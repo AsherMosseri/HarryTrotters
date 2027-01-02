@@ -4,7 +4,7 @@
 // on a table isn't "using" it. Kept on the device by person, so a shared iPad
 // never mixes two people up, and sent now and then; what couldn't be sent
 // goes the next time.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { teamDay } from '../functions/shared/coins.js';
 import { DAY_MAX, KEEP_DAYS } from '../functions/shared/appTime.js';
 import { addDay } from '../functions/shared/streaks.js';
@@ -66,13 +66,19 @@ export function markSent(x, person, days) {
 }
 
 // on: only with 4.0, and never while looking at the app as someone else.
-export function useAppTime({ store, person, on }) {
+// Returns a ref: .current() counts and sends right now (Switch user, while
+// this person is still the one signed in).
+export function useAppTime({ store, actor, on }) {
+  const person = actor.name;
+  const now = useRef(async () => {});
+  const who = useRef(actor);
+  who.current = actor;
   useEffect(() => {
     if (!on || !person || !store.wrapped) return undefined;
     const s = window.localStorage;
     let at = Date.now(); // counted up to here
     let touched = at;
-    let sending = false;
+    let sending = null;
     let triedAt = 0;
     const showing = () => document.visibilityState === 'visible';
     const count = () => {
@@ -81,19 +87,23 @@ export function useAppTime({ store, person, on }) {
       if (until > at) writeTime(s, addTime(readTime(s), person, at, until));
       at = now;
     };
-    const send = async () => {
+    const sendOnce = async () => {
       const x = readTime(s);
       const days = unsent(x, person);
-      if (sending || !Object.keys(days).length || navigator.onLine === false) return;
-      sending = true;
+      if (!Object.keys(days).length || navigator.onLine === false) return;
       triedAt = Date.now();
       try {
-        const r = await store.wrapped({ action: 'time', dev: x.dev, days });
+        const r = await store.wrapped({ action: 'time', dev: x.dev, days }, who.current);
         if (r?.ok) writeTime(s, markSent(readTime(s), person, days));
       } catch {
         // no signal: it goes next time
       }
-      sending = false;
+    };
+    const send = () => (sending ||= sendOnce().finally(() => (sending = null)));
+    now.current = async () => {
+      if (showing()) count();
+      await sending; // one already on its way doesn't have the last minutes
+      await send();
     };
     const tick = () => {
       if (!showing()) return;
@@ -122,10 +132,12 @@ export function useAppTime({ store, person, on }) {
     const opts = { passive: true, capture: true };
     for (const e of TOUCHES) window.addEventListener(e, touch, opts);
     return () => {
+      now.current = async () => {};
       if (showing()) count();
       clearInterval(t);
       document.removeEventListener('visibilitychange', seen);
       for (const e of TOUCHES) window.removeEventListener(e, touch, opts);
     };
   }, [store, person, on]);
+  return now;
 }
