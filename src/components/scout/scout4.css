@@ -51,6 +51,7 @@
 .sq-bot { min-height: 128px; padding: 14px; border: 0; border-radius: 20px; color: #fff; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; -webkit-tap-highlight-color: transparent; }
 .sq-bot.red { background: var(--sq-red); }
 .sq-bot.blue { background: var(--sq-blue); }
+.sq-bots.wait .sq-bot { background: color-mix(in srgb, var(--text) 9%, transparent); cursor: default; }
 .sq-bot b { font-size: clamp(32px, 11vw, 46px); line-height: 1; font-weight: 800; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .sq-bot-name { font-size: 15.5px; line-height: 1.25; font-weight: 550; overflow-wrap: anywhere; }
 .sq-bot-note { margin-top: auto; display: inline-flex; align-items: flex-start; gap: 6px; padding-top: 6px; font-size: 14px; line-height: 1.25; font-weight: 650; }

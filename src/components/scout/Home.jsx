@@ -3,7 +3,7 @@
 // else in Scout is one tap below (or beside, on a wide screen).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
-import { WhenSure } from '../Waiting.jsx';
+import { useSure } from '../../data/heard.js';
 import { matchLabelOf } from '../../../functions/shared/scout.js';
 import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
 import { TeamSearch } from './TeamSearch.jsx';
@@ -38,6 +38,9 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
   const label = match || next?.label || '';
   const line = schedule.find((m) => m.label === label) || null;
   const nameOf = (n) => teams.find((t) => t.number === n)?.name || '';
+  // Until the schedule is in (or there isn't one), four quiet cards hold its place.
+  const sure = useSure('?EventMatches');
+  const waiting = !sure && !schedule.length;
   const seen = watchingIn(label, now);
   const done = countedIn(label);
   const robots = line ? [...(line.red || []).map((n) => [n, 'red']), ...(line.blue || []).map((n) => [n, 'blue'])] : [];
@@ -67,7 +70,7 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
           </p>
         )}
         <section className="sq-match" aria-label="Pick a robot to watch">
-          <MatchStep label={label} schedule={schedule} onSet={setMatch} sub={line ? whenText(line, now, next?.label === label) : label ? 'Not on the schedule here' : 'No match picked'} />
+          <MatchStep label={label} schedule={schedule} onSet={setMatch} sub={line ? whenText(line, now, next?.label === label) : waiting ? 'Looking for the schedule' : label ? 'Not on the schedule here' : 'No match picked'} />
           {robots.length > 0 ? (
             <>
               <h2 className="sq-pick-h">Tap the robot you’ll watch</h2>
@@ -99,18 +102,26 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
                 </button>
               )}
             </>
+          ) : waiting ? (
+            <>
+              <h2 className="sq-pick-h">Tap the robot you’ll watch</h2>
+              <div className="sq-bots wait" aria-hidden="true">
+                <i className="sq-bot" />
+                <i className="sq-bot" />
+                <i className="sq-bot" />
+                <i className="sq-bot" />
+              </div>
+            </>
           ) : (
             <p className="sq-nosched">
-              <WhenSure of="?EventMatches" wait="Looking for the schedule…">
-                {schedule.length ? `${label || 'That match'} isn’t on the schedule. Find the robot by its number or name.` : 'There’s no match schedule here yet. Find the robot by its number or name, and count any match, practice too.'}
-              </WhenSure>
+              {schedule.length ? `${label || 'That match'} isn’t on the schedule. Find the robot by its number or name.` : 'There’s no match schedule here yet. Find the robot by its number or name, and count any match, practice too.'}
             </p>
           )}
           <TeamSearch
             teams={teams}
             label="Any team, by number or name"
-            placeholder={robots.length ? 'Another robot: number or name' : 'Number or name'}
-            big={!robots.length}
+            placeholder={robots.length || waiting ? 'Another robot: number or name' : 'Number or name'}
+            big={!robots.length && !waiting}
             limit={5}
             anyway="Count {n} anyway"
             more={(t) => (sideOf(t.number) ? { sub: `In ${label}, ${sideOf(t.number)} alliance` } : t.virtual ? {} : { sub: t.sum?.n ? `${t.sum.n} ${t.sum.n === 1 ? 'match' : 'matches'} scouted` : 'Nobody has watched them yet' })}
