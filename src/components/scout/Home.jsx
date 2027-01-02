@@ -77,7 +77,7 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
             </p>
             <div>
               <button type="button" className="btn primary" onClick={() => onAside(x)}>
-                {x.why === 'undo' ? 'Keep going' : x.why === 'edit' ? 'Try again' : 'Open it again'}
+                {x.why === 'undo' ? 'Keep going' : 'Open it again'}
               </button>
               <button type="button" className="btn" onClick={() => onDropAside(x)}>
                 Throw it away

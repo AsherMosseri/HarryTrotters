@@ -78,12 +78,27 @@ export function pitPatch(was = {}, d = {}) {
 }
 
 // Answers that come back (a save that was turned down, "Undo") to a form that
-// has newer ones by now: the newer ones stay, the others fill what's empty.
-// Both: { d, base, gone }.
+// has newer ones by now. They come back whole, with what was changed in the
+// form since on top, also an answer or a photo that was taken out. What the
+// form only shows because it's saved isn't newer: they go on from the pit
+// scout they started from, and if that was changed (or somebody saved this
+// team) since, pitSave keeps them next to it. All three: { d, base, gone }.
 export function putBack(now, old) {
-  if (!now || !Object.keys(cleanPit(now.d || {})).length) return old;
-  const d = { ...old.d, ...Object.fromEntries(Object.entries(now.d).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length))) };
-  return { d, base: now.base || old.base || null, gone: [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => all.findIndex((q) => samePhoto(p, q)) === i) };
+  if (!now) return old;
+  const was = now.base?.said ? JSON.parse(now.base.said) : {};
+  const mine = cleanPit(now.d || {});
+  const d = { ...old.d };
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(was)])) {
+    if (k === 'photos' || JSON.stringify(mine[k]) === JSON.stringify(was[k])) continue;
+    if (k in mine) d[k] = mine[k];
+    else delete d[k];
+  }
+  const photos = (old.d?.photos || []).filter((p) => !has(now.gone, p));
+  for (const p of now.d?.photos || []) if (!has(now.base?.photos, p) && !has(photos, p)) photos.push(p);
+  if (photos.length) d.photos = photos;
+  else delete d.photos;
+  const gone = [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => !has(photos, p) && all.findIndex((x) => samePhoto(p, x)) === i);
+  return { d, base: old.base || null, gone };
 }
 
 // What's said about a clash. name(pit): who saved it, as they're called here.

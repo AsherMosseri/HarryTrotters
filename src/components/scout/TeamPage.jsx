@@ -20,7 +20,7 @@ import { MatchAnswers } from './Count.jsx';
 import { fromSaved, toSave } from './matchModel.js';
 import { PitFlow } from './Pit.jsx';
 import { loosePhotos, tossPhotos } from './pitSave.js';
-import { setAside } from './scoutDrafts.js';
+import { dropAside, setAside } from './scoutDrafts.js';
 import { StarCompare, StarKey, StarView } from './RatingStar.jsx';
 import { STAR_NAMES } from './starMath.js';
 import { TeamSearch } from './TeamSearch.jsx';
@@ -96,9 +96,11 @@ const ratingLine = (r) =>
   ));
 
 // Changing a saved match: everything about it, open on one screen.
-// was: the answers of a try that didn't save.
-function EditMatch({ look, was = null, team, onSave, onClose }) {
-  const [m, set] = useState(() => was || fromSaved({ team: look.team, match: look.match, alliance: look.alliance, d: look.d, ratings: look.ratings, note: look.note, path: look.path, tags: look.tags }));
+// was: the answers of a try that didn't save. saw: what was saved when they
+// were given (sawOf).
+const sawOf = (l) => JSON.stringify([l.match, l.alliance, l.d, l.ratings, l.note, l.path, l.tags]);
+function EditMatch({ look, was = null, saw = '', team, onSave, onClose }) {
+  const [m, set] = useState(() => was || fromSaved(look));
   const wide = useMedia('(min-width: 760px)');
   const title = `Change ${look.match ? `${look.team} in ${look.match}` : look.team}`;
   return (
@@ -113,6 +115,11 @@ function EditMatch({ look, was = null, team, onSave, onClose }) {
         </button>
       }
     >
+      {saw && saw !== sawOf(look) && (
+        <p className="sq-note-box" role="status">
+          <span>This match was changed after you wrote this. Saving puts yours in its place.</span>
+        </p>
+      )}
       <MatchAnswers m={m} set={set} wide={wide} editing />
     </Flow>
   );
@@ -126,10 +133,10 @@ const wantText = (w = {}) => {
   return `${yes ? `${yes} ${yes === 1 ? 'scout wants' : 'scouts want'} them as a partner` : 'Nobody has said they want them as a partner'}${rest ? `, ${rest}` : ''}`;
 };
 
-export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, pitsAll, me, keeper = me, nameOf }) {
+export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, pitsAll, me, keeper = me, nameOf, edit = null }) {
   const [notes, setNotes] = useState(team.notes || '');
   const [made, setMade] = useState([]);
-  const [editing, setEditing] = useState(null);
+  const [editing, setEditing] = useState(edit); // { look, was, saw, aside }: aside is its card on the front page
   const [editPit, setEditPit] = useState(null);
   const here = useRef({});
   here.current = { open: true, editing };
@@ -547,18 +554,20 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
         <EditMatch
           look={editing.look}
           was={editing.was}
+          saw={editing.saw}
           team={team}
           onClose={() => setEditing(null)}
           onSave={(v, m) => {
-            const { look } = editing;
+            const { look, aside } = editing;
+            const saw = sawOf(look);
             settle();
             setEditing(null);
             // (Turned down: it opens again with everything in it. Not over
             // something else that's open: then it waits on Scout's front page.)
             onUpdateMatch(look, v).then((ok) => {
-              if (ok !== false) return;
-              if (here.current.open && !here.current.editing) setEditing({ look, was: m });
-              else setAside(keeper, { ...m, event: look.entry.event || '', look: look.id }, 'edit');
+              if (ok === false && here.current.open && !here.current.editing) return setEditing({ look, was: m, saw, aside });
+              if (aside) dropAside(keeper, aside);
+              if (ok === false) setAside(keeper, { ...m, event: look.entry.event || '', look: look.id, saw }, 'edit');
             });
           }}
         />
