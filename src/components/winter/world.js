@@ -43,6 +43,7 @@ const BAND = {
   rim: [214, 230, 252],
   warm: 1,
   life: 0.03,
+  bot: { haze: [52, 86, 148], mist: 0.56, light: 0.7 },
 };
 const NIGHT = {
   star: 0.8,
@@ -58,6 +59,7 @@ const NIGHT = {
   rim: [66, 92, 138],
   warm: 0.5,
   life: 0.55,
+  bot: { haze: [26, 43, 78], mist: 0.72, light: 0.6 },
 };
 const DAY = {
   star: 0,
@@ -72,6 +74,7 @@ const DAY = {
   rim: [255, 255, 255],
   warm: 0.4,
   life: 0.58,
+  bot: { haze: [200, 216, 241], mist: 0.66, light: 0.55 },
 };
 
 // A ridge: a line of hills across w, from its own seed. Returns y at x.
@@ -304,8 +307,10 @@ function row(g, pic, y, w, { from = 0, step, tall, vary = 0.5, open = 0.3, seed,
 }
 
 const WARM = [255, 190, 96];
-const BOT = 46; // how tall the snowbot is, and how far in from the right (AT), in hundredths of a scene
-const AT = 100;
+// The snowbot, in hundredths of a scene: how tall he is and how far in from the
+// right. Small beside the cabin, and in the blue of the snow he stands on.
+const BOT = 19;
+const AT = 92;
 
 // The land, from its horizon down to h. x is counted from the right edge, where
 // the cabin and the snowbot are, so a phone shows them too.
@@ -394,22 +399,22 @@ function land(g, img, w, h, u, pal, { ground, bank, peak = 46 }) {
   return y4;
 }
 
-// The snowbot, its shadow and its lights, standing at x, y.
+// The snowbot, his shadow and his lights, standing at x, y.
 function snowbot(g, img, x, y, u, pal) {
-  pool(g, x + 13 * u, y - 0.6 * u, 26 * u, 3.6 * u, pal.front[2], 0.7);
-  stand(g, tinted(img, pal.rows[2].haze, pal.life, ['bot']), 'bot', x, y, BOT * u);
   const k = (BOT * u) / PARTS.bot.foot;
-  pool(g, x, y + (22 - PARTS.bot.foot) * k, 8.5 * u, 8.5 * u, WARM, 0.4);
-  if (pal.warm === 1) return;
-  // On a page it's faint, but its antenna and eyes still glow.
-  g.fillStyle = rgba(WARM, 0.75);
+  const at = (n) => y + (n - PARTS.bot.foot) * k;
+  pool(g, x + 30 * k, y - k, 120 * k, 17 * k, pal.front[2], 0.7);
+  stand(g, tinted(img, pal.bot.haze, pal.bot.mist, ['bot']), 'bot', x, y, BOT * u);
+  pool(g, x, at(22), 34 * k, 34 * k, WARM, 0.22);
+  // His antenna and his eyes still show through the blue.
+  g.fillStyle = rgba(WARM, pal.bot.light);
   g.beginPath();
-  g.arc(x, y + (22 - PARTS.bot.foot) * k, 8 * k, 0, 7);
+  g.arc(x, at(22), 8 * k, 0, 7);
   g.fill();
-  g.fillStyle = 'rgba(150, 238, 255, 0.8)';
+  g.fillStyle = `rgba(150, 226, 255, ${pal.bot.light})`;
   for (const e of [85, 115]) {
     g.beginPath();
-    g.ellipse(x + (e - 100) * k, y + (85 - PARTS.bot.foot) * k, 5 * k, 7 * k, 0, 0, 7);
+    g.ellipse(x + (e - 100) * k, at(85), 5 * k, 7 * k, 0, 0, 7);
     g.fill();
   }
 }
@@ -524,18 +529,18 @@ export function paintPage(g, img, w, h, dark, { small = false } = {}) {
 export function places(w, h, small = false) {
   const phone = w <= 760;
   const u = unit(w, small);
-  const size = Math.round(64 * u);
+  const size = Math.round(1.5 * BOT * u);
   return {
     u,
     land: Math.round((phone ? 20 : 26) * u + 80 * u), // how high the tallest pines reach
     moon: { right: (phone ? 46 : 130) - (phone ? 105 : 154), top: Math.round(h * 0.27) - (phone ? 105 : 154), size: phone ? 210 : 308 },
-    bot: { right: Math.round(AT * u - size / 2), bottom: Math.round((phone ? 20 : 26) * u - 10 * u), size },
+    bot: { right: Math.round(AT * u - size / 2), bottom: Math.round((phone ? 20 : 26) * u - 7 * u), size },
   };
 }
 export function paintMoon(g, size) {
   moon(g, size / 2, size / 2, size / 14, NIGHT.moon, NIGHT.glow, 0.8);
 }
 export function paintBot(g, img, size, u, dark) {
-  snowbot(g, img, size / 2, size - 6 * u, u, dark ? NIGHT : DAY);
+  snowbot(g, img, size / 2, size - 3 * u, u, dark ? NIGHT : DAY);
   untint();
 }
