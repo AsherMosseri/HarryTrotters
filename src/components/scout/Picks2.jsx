@@ -146,6 +146,7 @@ export function PicksPage({ rows, picks, isManager, entries, api, onOpenTeam, on
       )}
       {pop === 'suggest' && (
         <Suggest
+          marks={marks}
           rows={rows}
           entries={entries}
           onClose={() => setPop('')}
@@ -347,12 +348,12 @@ function Order({ open, byNum, isManager, onTap, onMove, onOrder }) {
 }
 
 /* ---------- Suggest order ---------- */
-function Suggest({ rows, entries, onClose, onPick }) {
+function Suggest({ rows, entries, marks, onClose, onPick }) {
   const ranks = useMemo(() => new Map(rows.filter((r) => r.rank?.rank).map((r) => [r.number, r.rank])), [rows]);
   const nums = useMemo(() => rows.map((r) => r.number), [rows]);
   const basis = pickBasis(nums, entries, { ranks });
   const seen = rows.filter((r) => r.info?.stats?.n && r.number !== TEAM_NUMBER).length;
-  const first = (l) => l.slice(0, 3).join(', ');
+  const first = (l) => tableOrder(l, marks).open.slice(0, 3).join(', ');
   const byRatings = useMemo(() => suggestOrder(nums, entries, undefined, { ranks }), [nums, entries, ranks]);
   const byCounts = useMemo(() => countedOrder(rows), [rows]);
   const how = basis === 'scores' ? 'By our 1 to 5 ratings' : basis === 'ranking' ? 'By the official ranking' : 'By team number';
@@ -388,7 +389,7 @@ function AtTheTable({ rows, order, marks, isManager, onMark, onClose }) {
       label="Pick list at the table"
       className={`sq-table${wide ? ' wide' : ''}`}
       onClose={onClose}
-      head={<Head title="At the table" sub={`${open.length} left${isManager ? '. Tap Picked when another alliance takes a team.' : ''}`} onBack={onClose} back="Back to the pick list" />}
+      head={<Head title="At the table" sub={`${open.length} left${isManager ? '. Tap Picked when one goes.' : ''}`} onBack={onClose} back="Back to the pick list" />}
     >
       <div className="sq-table-in">
         {next ? (

@@ -26,6 +26,7 @@
 .rs-dot { fill: color-mix(in srgb, var(--text) 34%, var(--surface)); }
 
 .rs-name { position: absolute; font-size: 14.5px; font-weight: 650; line-height: 1.18; white-space: nowrap; pointer-events: none; color: var(--text); transition: opacity 0.12s linear; }
+/* The big number sits over these two while you pull them (the name is at the top then). */
 .rs-name.on { opacity: 0; }
 .rs-name small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
 

@@ -62,7 +62,7 @@ function Names({ box, values, empty = '', active = -1 }) {
             ? { left: 0, bottom: box.height - y + 23 }
             : { left: x, top: y + 20, transform: 'translateX(-50%)', textAlign: 'center' };
     return (
-      <span key={id} className={`rs-name rs-name-${i}${values && !(values[i] > 0) ? ' none' : ''}${active === i ? ' on' : ''}`} style={at} aria-hidden="true">
+      <span key={id} className={`rs-name rs-name-${i}${values && !(values[i] > 0) ? ' none' : ''}${active === i && (i === 1 || i === 4) ? ' on' : ''}`} style={at} aria-hidden="true">
         {i === 4 ? (
           <>
             Driving and
@@ -365,7 +365,7 @@ export function RatingStar({ value = {}, onChange, label = 'Ratings, 1 to 5' }) 
               <div
                 key={id}
                 ref={(el) => void (grips.current[i] = el)}
-                className={`rs-grip${active === i ? ' on' : ''}`}
+                className={`rs-grip${active === i && (i === 1 || i === 4) ? ' on' : ''}`}
                 role="slider"
                 tabIndex={0}
                 aria-label={STAR_NAMES[id]}

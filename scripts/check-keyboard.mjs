@@ -100,6 +100,10 @@ const CASES = [
   { id: 'sheet', view: 'checklists', open: ['.cl4-name', '.cl4-edit', '.cl-more'], box: '#cl-d-note', sheet: true },
   { id: 'question', view: 'judging', open: ['[data-tour=judging-questions]', btn('Add a question'), '.jd-add-notes'], box: '#jq-notes' },
   { id: 'outreach', view: 'outreach', open: [btn('Log an event')], box: '.or-dialog input[type=number]', last: true },
+  { id: 'scout-find', view: 'scout', open: [], box: '.sq-home .sq-find input', type: '1', list: '.sq-found', page: true },
+  { id: 'scout-note', view: 'scout', open: ['.sq-bot', '.sq-over', '.sq-more'], box: '.sq-flow .sq-note' },
+  { id: 'scout-pit-find', view: 'scout', open: ['[data-tour=scout-tab-pit]'], box: '.sq-pit .sq-find input', type: '1', list: '.sq-found', page: true },
+  { id: 'scout-pit-note', view: 'scout', open: ['[data-tour=scout-tab-pit]', '.sq-pit .sq-list .sq-row'], box: '.sq-pitone .sq-note' },
 ];
 
 // The color of one point of the screen, "r,g,b".

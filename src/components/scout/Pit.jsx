@@ -42,7 +42,7 @@ export function PitPage({ teams, pits, event, me, nameOf, drafts, saved, onOpen,
   const done = others.filter((t) => states.get(t.number)?.done);
   // The ones you started first: they're quickest to finish.
   left.sort((a, b) => drafts.has(b.number) - drafts.has(a.number) || a.number - b.number);
-  const few = all ? left : left.slice(0, 12);
+  const few = all || left.length < 16 ? left : left.slice(0, 12);
   return (
     <section className="sq-page sq-pit">
       <Head title="Pit scouting" sub={others.length ? (left.length ? `${left.length} ${left.length === 1 ? 'team' : 'teams'} left to visit` : 'Every team is done') : ''} onBack={onBack} back="Back to Scout" />
