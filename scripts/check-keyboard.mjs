@@ -636,7 +636,8 @@ const PAGES = [
         await sim({ layer: 820 - bar });
         await sleep(700);
         const end = 820 - bar;
-        const [pageEnd, strip, side, sideStrip] = await colors([[700, end - 6], [700, end + bar / 2], [120, end - 6], [120, end + bar / 2]]);
+        // (The sidebar's own color between your name and its buttons: Winter's frost grows along its bottom edge.)
+        const [pageEnd, strip, side, sideStrip] = await colors([[700, end - 6], [700, end + bar / 2], [171, end - 26], [171, end + bar / 2]]);
         check(near(pageEnd, strip), `iPad with a keyboard attached (${bar} points, ${scheme}): behind the shortcut bar is the page's own color (${strip}, page ${pageEnd})`);
         check(near(side, sideStrip), `and the sidebar's under the sidebar (${sideStrip}, sidebar ${side})`);
         // Chromium spreads <body>'s color past the page by itself; iPadOS doesn't: <html> needs its own.

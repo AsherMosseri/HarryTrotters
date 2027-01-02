@@ -10,6 +10,8 @@
 //   in #general and one notification each (4.0 people only)
 // - a lock someone holds: "Opening now."; a stale lock (a try that died) is taken over
 // - closed and opened again: the same numbers, no second post or notification
+// - time: minutes with the app open, per device, only your own, and never in
+//   a manager's preview
 // - mine: your own numbers and the team's, under an old name too; watched once
 // - share: one card per place per person (double tap, two phones at once),
 //   only #general or a DM you're in, built from the stored numbers
@@ -120,7 +122,7 @@ const stored = async () => (await db.collection('wrapped').get()).docs.map((d) =
 const posts = async () => (await db.collection('channels/general/messages').get()).docs.filter((d) => d.id === WRAPPED_POST('2026')).length;
 
 // ---------- without 4.0 ----------
-for (const action of ['mine', 'watched', 'share', 'preview', 'open', 'close']) eq(title(await attempt('u-mia', { action, start: START })), 'Coming soon.', `no 4.0: ${action} says Coming soon.`);
+for (const action of ['mine', 'watched', 'share', 'time', 'preview', 'open', 'close']) eq(title(await attempt('u-mia', { action, start: START })), 'Coming soon.', `no 4.0: ${action} says Coming soon.`);
 eq(title(await attempt('u-dan', { action: 'open', start: START })), 'Coming soon.', 'a manager without 4.0: Coming soon.');
 eq(await stored(), [], 'no 4.0: nothing written');
 eq(title(await attempt('nobody', { action: 'mine' })), 'threw permission-denied', 'not on the team');
@@ -133,11 +135,29 @@ eq(title(await attempt('u-mia', { action: 'close' })), 'Only team management can
 eq(title(await attempt('u-mia', { action: 'mine' })), 'Not yet.', 'before it opens: nothing to watch');
 eq(title(await attempt('u-mia', { action: 'share', conv: 'general' })), 'Not yet.', 'before it opens: nothing to share');
 
+// ---------- time with the app open ----------
+const appTimes = async () => Object.fromEntries((await db.collection('appTime').get()).docs.map((d) => [d.id, d.data()]));
+eq(await appTimes(), {}, 'time: nothing saved without 4.0');
+const dayA = teamDay(now);
+const dayB = addDay(dayA, -1);
+eq(title(await attempt('u-mia', { action: 'time', dev: 'aaaaaaaa', days: { [dayA]: 30 } })), 'ok', 'time: saved');
+await call('u-mia', { action: 'time', dev: 'aaaaaaaa', days: { [dayA]: 30 } });
+await call('u-mia', { action: 'time', dev: 'aaaaaaaa', days: { [dayA]: 5 } });
+await Promise.all([call('u-mia', { action: 'time', dev: 'bbbbbbbb', days: { [dayA]: 15, [dayB]: 60 } }), call('u-mia', { action: 'time', dev: 'aaaaaaaa', days: { [dayA]: 45 } })]);
+eq((await appTimes())[personId(MIA)], { name: MIA, days: { [dayA]: { aaaaaaaa: 45, bbbbbbbb: 15 }, [dayB]: { bbbbbbbb: 60 } } }, 'time: each device’s total, never twice, two at once');
+await call('u-mia', { action: 'time', dev: '../people', days: { [dayA]: 99 } });
+await call('u-mia', { action: 'time', dev: 'cccccccc', days: { [addDay(dayA, -90)]: 99, [addDay(dayA, 5)]: 99, x: 1 } });
+await call('u-leo', { action: 'time', dev: 'dddddddd', days: { [dayA]: 20 }, name: MIA, person: MIA });
+const afterTime = await appTimes();
+eq([Object.keys(afterTime).sort(), Object.keys(afterTime[personId(MIA)].days).length], [[personId(LEO), personId(MIA)].sort(), 2], 'time: bad devices and days are ignored, and you can’t add to someone else’s');
+await db.doc(`appTime/${personId(OLD_MIA)}`).set({ name: OLD_MIA, days: { [dayA]: { aaaaaaaa: 10 } } });
+
 // ---------- preview ----------
 const pv = await call('u-dan', { action: 'preview' });
 eq([pv.ok, pv.start, pv.open], [true, START, false], 'preview: the default start is the first shift of the season');
 const pm = pv.people[MIA];
 eq(pm.lab.ms, days.length * 3 * HOUR, 'preview: her hours, under her old name too');
+eq(Object.keys(pv.people).filter((n) => 'app' in pv.people[n]), [DAN], 'preview: only the manager’s own time with the app open');
 eq(pm.fun.messages, 3, 'preview: her messages (2 in #general, 1 in a private channel; the deleted one and the DM never count)');
 eq(pm.fun.topEmoji, { e: '🎉', n: 3 }, 'preview: her emoji, never from the DM');
 eq(pv.people[LEO].fun.messages, 1, 'preview: private channel messages count only as their authors’ own');
@@ -186,6 +206,7 @@ eq(sent.length, 4, 'and nobody is told twice');
 // ---------- mine, watched ----------
 const mine = await call('u-mia', { action: 'mine' });
 eq([mine.ok, mine.me.name, mine.me.lab.ms, mine.watched, !!mine.team, mine.win.sid], [true, MIA, days.length * 3 * HOUR, false, true, '2026'], 'mine: her own numbers and the team’s');
+eq(mine.me.app.ms, 130 * 60000, 'mine: her own time with the app open, both devices and her old name');
 eq(Object.keys(mine).includes('people'), false, 'mine: nobody else’s numbers');
 await Promise.all([call('u-mia', { action: 'watched' }), call('u-mia-ipad', { action: 'watched' })]);
 const w1 = (await db.doc(`wrapped/2026/people/${personId(MIA)}`).get()).get('watchedAt');
@@ -248,6 +269,8 @@ if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   eq(await tryIt(() => getDoc(doc(fdb, 'wrapped/2026'))), 'permission-denied', 'the app can’t read the team’s stored numbers');
   eq(await tryIt(() => getDoc(doc(fdb, `wrapped/2026/people/${personId(LEO)}`))), 'permission-denied', 'the app can’t read anyone’s stored numbers');
   eq(await tryIt(() => setDoc(doc(fdb, `wrapped/2026/people/${personId(MIA)}`), { lab: { ms: 1e12 } })), 'permission-denied', 'the app can’t write its own numbers');
+  eq(await tryIt(() => getDoc(doc(fdb, `appTime/${personId(MIA)}`))), 'permission-denied', 'the app can’t read anyone’s time with the app open');
+  eq(await tryIt(() => setDoc(doc(fdb, `appTime/${personId(MIA)}`), { days: {} })), 'permission-denied', 'and can’t write it');
   eq(await tryIt(() => setDoc(doc(fdb, `channels/general/messages/${shareMsgId('2027', personId(MIA))}`), { by: MIA, byUid: user.uid, at: Date.now(), text: 'x', cmd: { name: 'share', kind: 'wrapped' } })), 'permission-denied', 'the app can’t post a Wrapped card itself');
   eq(await tryIt(() => updateDoc(doc(fdb, `channels/general/messages/${WRAPPED_POST('2026')}`), { text: 'edited' })), 'permission-denied', 'the app can’t edit Trotbot’s post');
 } else console.log('(auth emulator not running: rules checks skipped)');

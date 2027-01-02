@@ -5,6 +5,7 @@
 //   wrapped({ action: 'mine' })                → { ok, win, me, team, watched } | { note }
 //   wrapped({ action: 'watched' })             → { ok } (the Today card goes away)
 //   wrapped({ action: 'share', conv })         → { ok, id, conv } | { ok, already } | { note }
+//   wrapped({ action: 'time', dev, days })     → { ok } (minutes with the app open, shared/appTime.js)
 //   team management only:
 //   wrapped({ action: 'preview', start? })     → { ok, win, start, people: { name: stats }, team, open }
 //   wrapped({ action: 'open', start })         → { ok, win } | { ok, already } | { note }
@@ -42,7 +43,7 @@ import { SOON } from './shared/v4.js';
 import { loadTeamDays } from './teamDays.js';
 import { DEFAULT_CHANNEL_IDS } from './shared/channels.js';
 import { managersFrom, signInList } from './shared/roster.js';
-import { coinSettings, coinTasks, coinsByName, earnedItems, ledgerItems, teamMidnight } from './shared/coins.js';
+import { coinSettings, coinTasks, coinsByName, earnedItems, ledgerItems, teamDay, teamMidnight } from './shared/coins.js';
 import { cleanCompetition } from './shared/competitions.js';
 import { resultOf, sharePlace, ARCADE_CONV } from './shared/arcadeHome.js';
 import {
@@ -56,6 +57,7 @@ import {
   newsCard,
   seasonFloor,
   openNote,
+  onlyMyTime,
   openProblem,
   petGameHighlight,
   petHighlight,
@@ -64,6 +66,7 @@ import {
   shareKey,
   shareMsgId,
 } from './shared/wrapped.js';
+import { DEVICE_RE, cleanDays, mergeDays } from './shared/appTime.js';
 
 const note = (title, body = '') => ({ note: { title, body } });
 const DOC = 'settings/wrapped';
@@ -85,7 +88,7 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     // Longest streaks follow team management's meet and off days (shared/school.js).
     await loadTeamDays(db);
     const fix = (n) => (typeof n === 'string' && n ? rename(n) : n);
-    const [roles, people, managers, team, shifts, tasks, logs, scout, runs, pets, petGames, coins, chans, privs] = await Promise.all([
+    const [roles, people, managers, team, shifts, tasks, logs, scout, runs, pets, petGames, coins, chans, privs, times] = await Promise.all([
       db.collection('roles').get(),
       db.collection('people').get(),
       db.doc('settings/managers').get(),
@@ -100,6 +103,7 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
       db.collection('coins').get(),
       db.collection('channels').get(),
       db.collection('privateChannels').get(),
+      db.collection('appTime').get(),
     ]);
     const names = signInList({
       people: people.docs.map((d) => d.data()),
@@ -138,12 +142,16 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     // Each person's top pet and favorite pet game, under any name they've had.
     const petsBy = {};
     const gamesBy = {};
+    // And the hours with the app open, under every name they've had.
+    const timeBy = {};
+    const timeDocs = new Map(times.docs.map((d) => [d.id, d.get('days')]));
     const petDocs = new Map(pets.docs.map((d) => [d.id, d.data()]));
     const gameDocs = new Map(petGames.docs.map((d) => [d.id, d.data()]));
     for (const n of names) {
       const mine = shiftList.filter((s) => s.person === n);
       for (const a of rename.aliases ? rename.aliases(n) : [n]) {
         const id = personId(a);
+        for (const [day, devs] of Object.entries(timeDocs.get(id) || {})) timeBy[n] = { ...timeBy[n], [day]: { ...timeBy[n]?.[day], [id]: Object.values(devs || {}).reduce((t, m) => t + (Number(m) || 0), 0) } };
         if (!petsBy[n] && petDocs.has(id)) petsBy[n] = petHighlight(n, petDocs.get(id), mine, toMs);
         if (!gamesBy[n] && gameDocs.has(id)) gamesBy[n] = petGameHighlight(gameDocs.get(id));
       }
@@ -166,6 +174,7 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
       pets: petsBy,
       petGames: gamesBy,
       coins: coinBy,
+      appTime: timeBy,
     };
   }
 
@@ -209,6 +218,18 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     return { ok: true };
   }
 
+  // A device's minutes with the app open, for your own Wrapped.
+  async function time(body, who) {
+    const sent = cleanDays(body.days, teamDay(clock()));
+    if (!DEVICE_RE.test(String(body.dev || '')) || !who.me) return { ok: false };
+    const ref = db.doc(`appTime/${personId(who.me)}`);
+    await db.runTransaction(async (tx) => {
+      const days = mergeDays((await tx.get(ref)).get('days'), body.dev, sent);
+      if (days) tx.set(ref, { name: who.me, days });
+    });
+    return { ok: true };
+  }
+
   async function preview(body, who) {
     if (!who.admin) return note('Only team management can do that.');
     const now = clock();
@@ -217,7 +238,7 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     const win = seasonWindow(start, now);
     if (win.error) return note(win.error);
     const r = computeWrapped(await gather(win, who.rename));
-    return { ok: true, win: { sid: win.sid, from: win.from, to: win.to }, start, people: r.people, team: r.team, open: s.open === true };
+    return { ok: true, win: { sid: win.sid, from: win.from, to: win.to }, start, people: onlyMyTime(r.people, who.me), team: r.team, open: s.open === true };
   }
 
   // The #general post and everyone's notification, once per season (also
@@ -381,6 +402,7 @@ export function wrappedFunctions({ db, renamer, personId, v4For, notify, clock =
     if (a === 'mine') return mine(who);
     if (a === 'watched') return watched(who);
     if (a === 'share') return share(body, who);
+    if (a === 'time') return time(body, who);
     if (a === 'preview') return preview(body, who);
     if (a === 'open') return open(body, who);
     if (a === 'close') return close(who);
