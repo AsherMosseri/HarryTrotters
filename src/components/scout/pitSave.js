@@ -78,12 +78,29 @@ export function pitPatch(was = {}, d = {}) {
 }
 
 // Answers that come back (a save that was turned down, "Undo") to a form that
-// has newer ones by now: the newer ones stay, the others fill what's empty.
-// Both: { d, base, gone }.
+// has newer ones by now. What was changed in the old ones comes back wherever
+// the form still has what they started from; anything else in it is newer and
+// stays, also an answer or a photo that was taken out. Both: { d, base, gone }.
 export function putBack(now, old) {
-  if (!now || !Object.keys(cleanPit(now.d || {})).length) return old;
-  const d = { ...old.d, ...Object.fromEntries(Object.entries(now.d).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length))) };
-  return { d, base: now.base || old.base || null, gone: [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => all.findIndex((q) => samePhoto(p, q)) === i) };
+  if (!now || (!now.base && !now.gone?.length && !Object.keys(cleanPit(now.d || {})).length)) return old;
+  // (Not one that has been deleted since: then all of theirs comes back.)
+  const from = (now.base && old.base) || null;
+  const was = from?.said ? JSON.parse(from.said) : {};
+  const mine = cleanPit(now.d || {});
+  const theirs = cleanPit(old.d || {});
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const d = { ...now.d };
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(was)])) {
+    if (k === 'photos' || same(theirs[k], was[k]) || !same(mine[k], was[k])) continue;
+    if (k in theirs) d[k] = theirs[k];
+    else delete d[k];
+  }
+  const photos = (now.d?.photos || []).filter((p) => !has(old.gone, p));
+  for (const p of old.d?.photos || []) if (!has(from?.photos, p) && !has(now.gone, p) && !has(photos, p)) photos.push(p);
+  if (photos.length) d.photos = photos;
+  else delete d.photos;
+  const gone = [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => !has(photos, p) && all.findIndex((x) => samePhoto(p, x)) === i);
+  return { d, base: now.base || old.base || null, gone };
 }
 
 // What's said about a clash. name(pit): who saved it, as they're called here.

@@ -22,6 +22,7 @@ const AGAIN = 30000;
 const REFUSED = 10 * 60000; // told no: trying at once doesn't help
 const UPLOAD = 90000; // how long the others wait for one
 const ANSWER = 45000;
+const DEVICE = 10000; // one read or write on the device
 const UNDO = 60000; // "Start over" can be undone for less than this
 
 /* ---------- on the device ---------- */
@@ -44,17 +45,25 @@ const connect = () =>
   }));
 // fn(store, answer). Throws when it didn't go through.
 async function once(mode, fn) {
+  let tx = null;
   try {
     const db = await within(connect(), 4000, 'photos');
-    return await new Promise((yes, no) => {
+    const done = new Promise((yes, no) => {
       let out;
-      const tx = db.transaction(STORE, mode);
+      tx = db.transaction(STORE, mode);
       tx.oncomplete = () => yes(out);
       tx.onerror = tx.onabort = () => no(tx.error || new Error('photos: aborted'));
       fn(tx.objectStore(STORE), (v) => (out = v));
     });
+    return await within(done, DEVICE, 'photos');
   } catch (e) {
     opening = null;
+    // (One that never answered doesn't get to write later, over something newer.)
+    try {
+      tx?.abort();
+    } catch {
+      /* it was over already */
+    }
     throw e;
   }
 }
@@ -62,8 +71,9 @@ const run = (mode, fn) => once(mode, fn).catch(() => once(mode, fn));
 
 /* ---------- the rows ---------- */
 // { key, person, event, team, form, pit, off, at, full, thumb (both bytes),
-//   width, height, photo, tries, why, until, missing }, and here in the page
-// `url`, to show it.
+//   width, height, photo, there, tries, why, until, missing }, and here in the
+// page `url`, to show it, and `unkept`: the device wouldn't take it (full).
+//   there  its pit scout was on the server at some point
 //   off    when it was thrown away, while that can be undone
 //   tries, why ('storage' | 'pit' | 'other'), until: it didn't work, and when it's tried next
 let rows = []; // this person's
@@ -71,6 +81,7 @@ let others = 0; // how many of them are somebody else's
 let sure = false; // the device's have been read
 let fresh = true; // not yet since this person signed in
 let todo = new Map(); // changes not on the device yet: key → a whole row, a change to one, or null (gone)
+let unkept = new Set(); // photos only this page has: it has to stay open until they're up
 let who = null; // { api, person }
 let line = Promise.resolve(); // one thing at a time on the device
 const subs = new Set();
@@ -111,7 +122,7 @@ const urlOf = (x) => {
   return urls.get(x.key);
 };
 function show(list) {
-  rows = list.sort((a, b) => a.at - b.at).map((x) => ({ ...x, url: urlOf(x) }));
+  rows = list.sort((a, b) => a.at - b.at).map((x) => ({ ...x, url: urlOf(x), unkept: unkept.has(x.key) }));
   for (const [k, url] of urls)
     if (!rows.some((x) => x.key === k)) {
       URL.revokeObjectURL(url);
@@ -126,18 +137,30 @@ async function write() {
     note(todo.size > 0);
   }
 }
+// Each on its own: one the device won't take (it's full) doesn't hold up the
+// others. It's sent from here.
 async function writeAll() {
   let some = false;
+  const not = new Set();
   for (const [key, x] of [...todo]) {
-    await run('readwrite', (s) => {
-      if (!x) s.delete(key);
-      else if (x.key) s.put(x);
-      // (Gone from another window meanwhile: it stays gone.)
-      else s.get(key).onsuccess = (e) => e.target.result && s.put({ ...e.target.result, ...x });
-    });
-    if (todo.get(key) === x) todo.delete(key);
-    some = true;
+    try {
+      await run('readwrite', (s) => {
+        if (!x) s.delete(key);
+        else if (x.key) s.put(x);
+        // (Gone from another window meanwhile: it stays gone.)
+        else s.get(key).onsuccess = (e) => e.target.result && s.put({ ...e.target.result, ...x });
+      });
+      if (todo.get(key) === x) todo.delete(key);
+      some = true;
+    } catch (e) {
+      if (x?.key) not.add(key);
+      console.warn('scout photos', e);
+      if (e?.code === 'no-answer') break; // nor will the next
+    }
   }
+  const news = not.size !== unkept.size || [...not].some((k) => !unkept.has(k));
+  unkept = not;
+  if (news) show(rows);
   if (some) friends?.postMessage(1);
 }
 const inLine = (fn) => (line = line.then(fn, fn));
@@ -156,7 +179,7 @@ const refresh = () =>
       show(now);
       // The app was closed in the middle of changing a saved pit scout: what
       // was typed is gone, but the photo was taken for that one.
-      if (fresh) change(now.filter((x) => String(x.form).startsWith('edit|')).map((x) => x.key), (x) => ({ pit: x.form.slice(5), form: '' }));
+      if (fresh) change(now.filter((x) => String(x.form).startsWith('edit|')).map((x) => x.key), (x) => ({ pit: x.form.slice(5), form: '', there: true }));
       fresh = false;
       return true;
     } catch (e) {
@@ -232,7 +255,7 @@ export function photosSaved(keys, { pit, form, sent }) {
   saving.add(pit);
   change(keys, () => ({ pit, form: '' }));
   sent.then((ok) => {
-    if (ok === false) change(rows.filter((x) => x.pit === pit).map((x) => x.key), () => ({ pit: '', form }));
+    change(rows.filter((x) => x.pit === pit).map((x) => x.key), () => (ok === false ? { pit: '', form } : { there: true }));
     saving.delete(pit);
     send();
   });
@@ -315,8 +338,10 @@ async function join(x) {
   const now = rows.find((y) => y.key === x.key);
   if (!now || now.pit !== x.pit) return;
   if (got === 'in') change([x.key], () => null);
-  // That pit scout was deleted. Asked twice: it may only just have been saved
-  // somewhere else.
+  // It isn't there. Asked twice: it may only just have been saved somewhere
+  // else. It never got there (the answers were lost with a "Switch user"): the
+  // photo is a started one again. It did: somebody deleted it.
+  else if (got === 'gone' && x.missing && !x.there) change([x.key], () => ({ pit: '', form: pitForm(x.event, x.team), missing: false }));
   else if (got === 'gone' && x.missing) {
     change([x.key], () => null);
     tossPhotos(who.api, x.team, [x.photo]);

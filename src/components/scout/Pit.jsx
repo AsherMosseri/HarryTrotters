@@ -110,11 +110,14 @@ const WHY = {
   pit: 'Only whoever saved that pit scout, or team management, can add to it.',
   other: 'It didn’t go through. The app keeps trying.',
 };
+const UNKEPT = 'This device has no room to keep photos, so leave the app open until they’re up.';
 function PhotosWaiting({ photos, event }) {
   const offline = useNeedsConnection();
   const left = photos.filter((x) => !x.pit && (x.event || '') !== (event || '') && Date.now() - x.at > LEFT);
   const stuck = photos.filter((x) => !left.includes(x) && isStuck(x));
-  const n = photos.filter((x) => onItsWay(x) && !left.includes(x) && !stuck.includes(x)).length;
+  const going = photos.filter((x) => onItsWay(x) && !left.includes(x) && !stuck.includes(x));
+  const n = going.length;
+  const unkept = going.some((x) => x.unkept);
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!n) return void setOn(false);
@@ -131,7 +134,7 @@ function PhotosWaiting({ photos, event }) {
         <p className="sq-upline" role="status">
           <Icon name="camera" size={18} />{' '}
           <span>
-            {n === 1 ? '1 photo is' : `${n} photos are`} {offline ? `waiting for Wi-Fi. ${n === 1 ? 'It’s' : 'They’re'} kept on this device and will go up later.` : 'uploading. You can go on.'}
+            {n === 1 ? '1 photo is' : `${n} photos are`} {offline ? 'waiting for Wi-Fi.' : 'uploading.'} {unkept ? UNKEPT : offline ? `${n === 1 ? 'It’s' : 'They’re'} kept on this device and will go up later.` : 'You can go on.'}
           </span>
         </p>
       )}
@@ -140,7 +143,7 @@ function PhotosWaiting({ photos, event }) {
           <img src={x.url} alt={`Team ${x.team}’s robot`} />
           <p>
             <b>{left.includes(x) ? `A photo of ${x.team} was never saved` : `The photo of ${x.team} isn’t up yet`}</b>
-            <span>{left.includes(x) ? `You took it ${relTime(x.at)}, at an earlier event. It isn’t in any pit scout.` : `${WHY[x.why] || WHY.other} It’s kept on this device.`}</span>
+            <span>{left.includes(x) ? `You took it ${relTime(x.at)}, at an earlier event. It isn’t in any pit scout.` : `${WHY[x.why] || WHY.other} ${x.unkept ? UNKEPT : 'It’s kept on this device.'}`}</span>
           </p>
           <div>
             {!left.includes(x) && (
@@ -353,7 +356,7 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, keeper
           ) : null}
           <div className="sq-ask" role="group" aria-label="Robot photos" data-tour="scout-pit-photos">
             <span className="sq-ask-l">
-              Robot photos <small>{up ? (offline ? 'Waiting for Wi-Fi. Kept on this device.' : !making && mine.every((x) => x.photo || isStuck(x)) ? 'Not all up yet. You can save now.' : 'Uploading. You can save now.') : photos.length + mine.length ? `${photos.length + mine.length} of ${PIT_PHOTOS_MAX}` : 'From a corner. One is enough.'}</small>
+              Robot photos <small>{mine.some((x) => x.unkept && !x.photo) ? UNKEPT : up ? (offline ? 'Waiting for Wi-Fi. Kept on this device.' : !making && mine.every((x) => x.photo || isStuck(x)) ? 'Not all up yet. You can save now.' : 'Uploading. You can save now.') : photos.length + mine.length ? `${photos.length + mine.length} of ${PIT_PHOTOS_MAX}` : 'From a corner. One is enough.'}</small>
             </span>
             <div className="sq-photos">
               {photos.map((p) => (

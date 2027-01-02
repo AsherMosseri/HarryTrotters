@@ -207,7 +207,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const openScreen = (next) => {
     const top = topOf();
     if (!stack.length) homeTop.current = top;
-    setStack((s) => [...s.map((x, i) => (i === s.length - 1 ? { ...x, top } : x)), next]);
+    setStack((s) => [...s.map((x, i) => (i === s.length - 1 ? { ...x, top, edit: null } : x)), next]);
   };
   const goBack = () => {
     back2.current = stack.length > 1 ? stack[stack.length - 2].top || 0 : homeTop.current;
@@ -303,18 +303,17 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     });
   };
   // One that came back: open it again (the one that's started waits here
-  // instead), or send a change once more.
+  // instead). A change to a saved match opens on its team's page, to look at
+  // before it's saved: that match may have been changed since.
   const resumeAside = (x) => {
-    const { aside: id, why, look: lookId, ...was } = x;
-    dropAside(keeper, id);
-    const look = why === 'edit' ? data.looks.find((l) => l.src === 'ours' && l.id === lookId) : null;
-    if (look) {
+    const { aside: id, why, look: lookId, saw, ...was } = x;
+    if (why === 'edit') {
+      const look = data.looks.find((l) => l.src === 'ours' && l.id === lookId);
+      if (!look) return api.tell('That match isn’t here. Somebody may have deleted it.');
       setSaid('');
-      return updateMatch(look, toSave(was)).then((ok) => {
-        if (ok === false) setAside(keeper, { ...was, look: lookId }, 'edit');
-        else setSaid(`Saved your change to ${was.team}${was.match ? ` in ${was.match}` : ''}.`);
-      });
+      return openScreen({ at: 'team', n: look.team, edit: { look, was, saw, aside: id } });
     }
+    dropAside(keeper, id);
     if (kept) setAside(keeper, kept, 'undo');
     dropMatch(keeper);
     setKept(null);
@@ -504,6 +503,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
       {here.at === 'team' && (
         <TeamPage
           key={here.n}
+          edit={here.edit}
           team={open}
           info={open.info || infoOf(open.number)}
           isManager={isManager}

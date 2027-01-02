@@ -21,8 +21,12 @@ const storageOf = () => {
   }
 };
 const keyOf = (what, person, storage) => (person ? personalKey(what, person, { move: false, storage }) : '');
+// What the storage wouldn't take (full, or a private window) lives here while
+// the page is open.
+const here = new Map();
 function read(key, storage) {
   if (!key) return null;
+  if (here.has(key)) return here.get(key);
   try {
     return JSON.parse(storage?.getItem(key) || 'null');
   } catch {
@@ -34,9 +38,11 @@ function write(key, value, storage) {
   try {
     if (value == null) storage?.removeItem(key);
     else storage?.setItem(key, JSON.stringify(value));
+    here.delete(key);
     return true;
   } catch {
-    return false; // full or private: it still lives while the page is open
+    here.set(key, value);
+    return false;
   }
 }
 
@@ -55,7 +61,8 @@ export const keepMatch = (person, m, { now = Date.now(), storage = storageOf() }
 export const dropMatch = (person, { storage = storageOf() } = {}) => write(keyOf(MATCH, person, storage), null, storage);
 
 // Matches that came back: a save that was turned down (why: 'save'), a change
-// to a saved one that was (why: 'edit', look: its id), or one you put back
+// to a saved one that was (why: 'edit', look: its id, saw: what was saved when
+// it was changed), or one you put back
 // while another was open (why: 'undo'). Each waits on Scout's front page until
 // it's tried again or thrown away.
 export const asideMatches = (person, { now = Date.now(), storage = storageOf() } = {}) => {

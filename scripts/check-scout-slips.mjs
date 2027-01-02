@@ -583,9 +583,140 @@ await scene('29 a change to a match turned down', async (t) => {
   await sleep(1500);
   t.ok(await t.has('.sq-keep', 'Your change to'), 'after you left the page, it waits on the front page');
   await stub(t, 's.updateScoutMatch = s.__was;');
-  await t.tap('.sq-keep .btn', 'Try again');
+  await t.tap('.sq-keep .btn', 'Open it again');
   await sleep(400);
-  t.ok((await t.db()).scoutEntries.some((e) => e.note === 'Changed here too.') && !(await t.has('.sq-keep')), 'Try again saves it');
+  t.ok((await t.p.locator('.sq-flow .sq-note').inputValue()) === 'Changed here too.' && !(await t.has('.sq-flow', 'was changed after you wrote this')), 'it opens with your change in it');
+  await t.shot('fix3-change-back');
+  await t.tap('.sq-save');
+  await sleep(400);
+  t.ok((await t.db()).scoutEntries.some((e) => e.note === 'Changed here too.'), 'and saves');
+  await t.p.goBack();
+  await sleep(400);
+  t.ok(!(await t.has('.sq-keep')), 'then its card is gone');
+});
+await scene('38 a change turned down, and the match changed since', async (t) => {
+  await stub(t, `s.__was = s.updateScoutMatch; s.updateScoutMatch = async () => { await new Promise((r) => setTimeout(r, 1500)); throw ${DENY}; }`);
+  const e = (await t.db()).scoutEntries.find((x) => x.createdBy);
+  const openIt = async () => {
+    await t.tap('[data-tour=scout-tab-teams]');
+    await t.p.locator('.sq-find-box input').fill(String(e.team));
+    await t.tap('.sc-team');
+    await t.p.locator('.s2-look', { hasText: e.match }).locator('[aria-label="Edit this match"]').first().click();
+    await sleep(300);
+  };
+  const home = async () => {
+    for (let i = 0; i < 2; i++) await t.p.goBack(), await sleep(400);
+  };
+  const note = async () => (await t.db()).scoutEntries.find((x) => x.id === e.id).note;
+  await openIt();
+  await t.p.locator('.sq-flow .sq-note').fill('The old change');
+  await t.tap('.sq-save');
+  await sleep(500);
+  await home();
+  await sleep(1200);
+  await stub(t, 's.updateScoutMatch = s.__was;');
+  await openIt();
+  await t.p.locator('.sq-flow .sq-note').fill('Newer, saved');
+  await t.tap('.sq-save');
+  await sleep(500);
+  await home();
+  await t.tap('.sq-keep .btn', 'Open it again');
+  await sleep(400);
+  t.ok((await t.has('.sq-flow', 'was changed after you wrote this')) && (await note()) === 'Newer, saved', 'it says so, and nothing is written over yet');
+  await t.shot('fix3-change-older');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(300);
+  await t.p.goBack();
+  await sleep(400);
+  t.ok((await t.has('.sq-keep')) && (await note()) === 'Newer, saved', 'going back leaves both');
+  await t.other('await store.deleteScoutMatch(a, true)', e.id);
+  await sleep(300);
+  await t.tap('.sq-keep .btn', 'Open it again');
+  await sleep(300);
+  t.ok((await t.has('.toast', 'isn’t here')) && !(await t.has('.sq-flow')) && (await t.has('.sq-keep')), 'a deleted one isn’t made again');
+});
+// The device takes no more photos (it's full).
+const FULL = () => {
+  const was = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (...a) {
+    const r = was.apply(this, a);
+    if (a[0]?.full) this.transaction.abort();
+    return r;
+  };
+};
+await scene('39 photo: the device is full', async (t) => {
+  // One from before it was, and one from after.
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(300);
+  await t.p.evaluate(FULL);
+  await t.team(16236);
+  await pic(t);
+  await sleep(900);
+  t.ok(await t.has('[data-tour=scout-pit-photos] small', 'leave the app open'), 'the form says so');
+  await t.shot('fix3-full-form');
+  await t.tap('.sq-save');
+  await sleep(2200);
+  t.ok(await t.has('.sq-upline', 'leave the app open'), 'so does the Pit page');
+  await t.shot('fix3-full');
+  await online(t);
+  await sleep(3000);
+  t.ok((await photosOn(t, 5961)) === 1 && (await photosOn(t, 16236)) === 1, `both go up (${await photosOn(t, 5961)}, ${await photosOn(t, 16236)})`);
+  t.ok(!(await onDevice(t.p)).length && !(await t.has('.sq-upline')), 'and none is left here');
+});
+await scene('40 photo: the device never answers once', async (t) => {
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await t.p.evaluate(() => {
+    const was = Object.getOwnPropertyDescriptor(IDBTransaction.prototype, 'oncomplete');
+    let left = 1;
+    Object.defineProperty(IDBTransaction.prototype, 'oncomplete', { configurable: true, get: was.get, set(f) { was.set.call(this, left-- > 0 ? null : f); } });
+  });
+  await online(t);
+  await sleep(14000);
+  t.ok((await photosOn(t, 5961)) === 1 && !(await onDevice(t.p)).length, 'it goes on after a moment');
+});
+await scene('41 photo: its pit scout never got there', async (t) => {
+  await stub(t, 's.createScoutPit = () => new Promise(() => {});');
+  await offline(t);
+  await t.pit();
+  await t.team(5961);
+  await pic(t);
+  await sleep(700);
+  await t.tap('.sq-save');
+  await sleep(300);
+  await t.open();
+  await sleep(33000);
+  t.ok((await onDevice(t.p)).length === 1 && !(await deleted(t)).length, 'the photo is kept');
+  await t.pit();
+  await t.team(5961);
+  t.ok((await t.has('.sq-photo img')) === 1, 'and is in the team’s form again');
+});
+await scene('42 pit: Undo over what’s saved', async (t) => {
+  await addPit(t, { ...MINE, id: 'mine', d: { drivetrain: 'Tank', parksAtEnd: true } });
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Swerve');
+  await t.p.locator('.sq-flow .sq-note').fill('Two-stage arm');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await t.team(5961);
+  await t.tap('.sq-note-box .text-btn', 'Start over');
+  await sleep(300);
+  await t.tap('.sq-opt', 'Garden');
+  await sleep(200);
+  await t.tap('.toast button', 'Undo');
+  await sleep(400);
+  const on = await t.p.locator('.sq-opt.on').allInnerTexts();
+  t.ok(on.includes('Swerve') && on.includes('Garden') && !on.includes('Tank') && (await t.p.locator('.sq-flow .sq-note').inputValue()) === 'Two-stage arm', `your answers are back, the newer one stays (${on})`);
 });
 await scene('30 a photo still being made smaller', async (t) => {
   await t.p.evaluate(() => {
