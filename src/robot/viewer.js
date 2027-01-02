@@ -320,12 +320,16 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     const solo = S.solo && byKey(S.solo);
     const look = S.look && byKey(S.look, S.litOld && other ? other : now);
     const f = S.tint ? 0 : S.explode || 0;
-    if (solo) {
+    if (solo && S.ghost) {
+      // Where it goes: all of the robot, so you see where on it.
+      goal.t.copy(robot.center);
+      goal.r = robot.radius * 0.94;
+    } else if (solo) {
       goal.t.copy(solo.center);
       const a = solo.start * 3;
       const o = now.parts.offTo;
       if (solo.end > solo.start) goal.t.add(V(o[a], o[a + 1], o[a + 2]));
-      goal.r = S.ghost ? robot.radius * 0.96 : Math.max(solo.r * 1.16, robot.span * 0.022);
+      goal.r = Math.max(solo.r * 1.16, robot.span * 0.022);
     } else if (look) {
       goal.t.copy(look.center);
       goal.r = Math.min(robot.radius, Math.max(look.r * 2.4, robot.radius * 0.56));
