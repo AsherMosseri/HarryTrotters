@@ -1,0 +1,168 @@
+<style>
+  /* 0.1em is one unit of the drawing: about 420 across a phone, 720 down a
+     computer. A very wide window is never wider than the hills are long. */
+  .wn { position: absolute; inset: 0; overflow: hidden; --e: max(min(100vw / 42, 100vh / 72), 100vw / 170); font-size: var(--e); line-height: 1; contain: strict;
+    --top: var(--band, var(--surface)); --p: var(--l-p, #7fb0e0); --q: var(--l-q, #c9d8ea);
+    --s1: color-mix(in srgb, var(--p) 26%, #c3d6ec); --s2: color-mix(in srgb, var(--q) 30%, #eef3fb);
+    --h1: color-mix(in srgb, var(--p) 26%, #b3c6df); --h2: color-mix(in srgb, var(--p) 16%, #8ba3c4); --t1: color-mix(in srgb, var(--p) 14%, #6b86ab); --t2: color-mix(in srgb, var(--p) 10%, #3c5679);
+    --g1: #fbfdff; --g2: color-mix(in srgb, var(--p) 8%, #e6eef8); --gs: color-mix(in srgb, var(--p) 22%, #bccde3); --cap: #fff; --moon: #fff; --pf: color-mix(in srgb, var(--p) 16%, #dfe9f6); --d: #15132a; --m1: #c3c8d0; --m2: #83878f; --m3: #4a4c58; }
+  .wn.dk { --s1: color-mix(in srgb, var(--p) 16%, #0c1a38); --s2: color-mix(in srgb, var(--p) 30%, #2b4776);
+    --h1: color-mix(in srgb, var(--p) 16%, #28426d); --h2: color-mix(in srgb, var(--p) 10%, #1c3157); --t1: color-mix(in srgb, var(--p) 8%, #132544); --t2: color-mix(in srgb, var(--p) 5%, #0a1730);
+    --g1: color-mix(in srgb, var(--q) 25%, #d5e1f2); --g2: color-mix(in srgb, var(--p) 14%, #1d3259); --gs: color-mix(in srgb, var(--p) 18%, #8ea6c9); --cap: color-mix(in srgb, var(--q) 30%, #c4d3e8); --moon: #f6f9ff; --pf: #eef4fd; --d: #0b0a1a; }
+  .wn div, .wn svg { position: absolute; }
+  .wn svg { overflow: visible; }
+  .wn .gr { left: 0; right: 0; bottom: 0; height: 33%; }
+  /* The sky and the ground. The ground starts a little early, behind the hills. */
+  .wn .bg { inset: 0 -1% -1% 0; background: linear-gradient(var(--top) 0, var(--top) calc(env(safe-area-inset-top) / var(--k)), var(--s1) 34%, var(--s2) 68%) 0 0 / 100% 99.0099%; will-change: transform; }
+  .wn .snow { left: 0; right: 0; bottom: 0; top: calc(66.3366% - 0.5em); background: linear-gradient(var(--g1) 0.5em, var(--g2) 9.5em); }
+  .wn.dk .snow { background: linear-gradient(var(--g1) 0.5em, color-mix(in srgb, var(--g1) 45%, var(--g2)) 3.9em, var(--g2) 11.5em); }
+  /* What's soft or far away is laid out small and scaled up. A phone keeps each
+     moving picture in memory at its own size times the screen's 2 or 3 pixels to
+     a point, so this is 4 to 16 times less for the same picture. */
+  .wn .lo { left: 0; top: 0; --k: 1; }
+  @media (-webkit-min-device-pixel-ratio: 2) { .wn .lo.w { --k: 2; } .wn .lo.s { --k: 4; } }
+  @media (-webkit-min-device-pixel-ratio: 2.5) { .wn .lo { --k: 2; } .wn .lo.w { --k: 3; } }
+  .wn .lo { width: calc(100% / var(--k)); height: calc(100% / var(--k)); font-size: calc(var(--e) / var(--k)); transform: scale(var(--k)); transform-origin: 0 0; }
+  /* Everything that goes by: rows of the same tile, moved by one tile and over
+     again. Each row is only as tall as what shows of it, and one tile wider than
+     the screen. */
+  .wn .row { left: 0; bottom: 100%; display: flex; overflow: hidden; max-width: calc(100% + 60.2em); will-change: transform; }
+  .wn .row svg { position: static; flex: none; width: 60em; display: block; overflow: hidden; }
+  .wn .far { bottom: calc(100% + 3.2em); animation: wn60 26s linear infinite; }
+  .wn .mid { animation: wn60 11s linear infinite; }
+  .wn .near { animation: wn60 5.4s linear infinite; }
+  .wn .gnd { top: 0; bottom: auto; max-width: calc(100% + @TILE@em + 0.2em); animation: wng @GROUND@s linear infinite; }
+  .wn .far svg { height: 10.7em; }
+  .wn .mid svg { height: 8.1em; }
+  .wn .near svg { height: 12.3em; }
+  .wn .gnd svg { width: @TILE@em; height: 5.6em; } /* nothing lower: the words are there */
+  @keyframes wn60 { to { transform: translate3d(-60em, 0, 0); } }
+  @keyframes wng { to { transform: translate3d(-@TILE@em, 0, 0); } }
+  @media (max-aspect-ratio: 1/1) { .wn .row svg:nth-child(n + 4) { display: none; } }
+  @media (max-aspect-ratio: 7/10) { .wn .row svg:nth-child(n + 3) { display: none; } }
+  .wn .moon { right: 13%; top: calc(24% + env(safe-area-inset-top) / 2); width: 6em; height: 6em; }
+  .wn .stars { inset: 0 0 40%; font-size: calc(10px / var(--k)); will-change: transform; }
+  .wn:not(.dk) .stars { display: none; }
+  .wn.dk .dn, .wn:not(.dk) .nt { display: none; }
+  .wn .fl { inset: -30em -30em 0 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300' fill='%23fff'%3E%3Ccircle cx='22' cy='40' r='2'/%3E%3Ccircle cx='96' cy='12' r='1.4'/%3E%3Ccircle cx='150' cy='74' r='2.4'/%3E%3Ccircle cx='232' cy='30' r='1.6'/%3E%3Ccircle cx='280' cy='110' r='2.1'/%3E%3Ccircle cx='60' cy='128' r='1.5'/%3E%3Ccircle cx='196' cy='150' r='1.8'/%3E%3Ccircle cx='118' cy='190' r='2.2'/%3E%3Ccircle cx='20' cy='226' r='1.7'/%3E%3Ccircle cx='250' cy='214' r='2.5'/%3E%3Ccircle cx='170' cy='262' r='1.4'/%3E%3Ccircle cx='76' cy='276' r='2'/%3E%3C/svg%3E") 0 0 / 30em 30em; opacity: 0.95; will-change: transform; animation: wnf 7s linear infinite; }
+  .wn .fl.b { inset: -21em -21em 0 0; background-size: 21em 21em; background-position: 7em 16em; opacity: 0.55; animation: wnf2 10s linear infinite; }
+  @keyframes wnf { to { transform: translate3d(-30em, 30em, 0); } }
+  @keyframes wnf2 { to { transform: translate3d(-21em, 21em, 0); } }
+
+  /* The horse: 0,0 is the middle of its body, and its hooves reach down to 12.8em. */
+  .wn .hr { left: 50%; top: 1.9em; width: 0; height: 0; margin-left: -1em; }
+  .wn .hr div { width: 0; height: 0; }
+  .wn .up { top: -12.8em; }
+  .wn .hr .shade { left: -10em; top: -0.5em; width: 21em; height: 1.5em; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--t2) 62%, transparent), transparent); }
+  .wn .rk { animation: rock @STRIDE@s linear infinite; }
+  .wn .fa { top: -0.4em; }
+  .wn .nk { left: 6.2em; top: -1.4em; animation: wnn @STRIDE@s ease-in-out infinite; }
+  @keyframes wnn { 0%, 100% { transform: rotate(9deg); } 50% { transform: rotate(15deg); } }
+  .wn .bl, .wn .tl { animation: wnb @STRIDE@s ease-in-out infinite; }
+  @keyframes wnb { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+  .wn .wh { animation: wnw @STRIDE@s linear infinite; }
+  @keyframes wnw { to { transform: rotate(1turn); } }
+  .wn .leg div { animation-duration: @STRIDE@s; animation-timing-function: linear; animation-iteration-count: infinite; }
+  /* Snow kicked up as each hoof lands: it stays behind as the horse goes on. */
+  .wn .pf { animation: wnp @STRIDE@s linear infinite; opacity: 0; }
+  @keyframes wnp { 0% { opacity: 0; transform: translate(0, 0.2em) scale(0.3); } 6% { opacity: 1; } 30% { opacity: 0.75; } 62%, 100% { opacity: 0; transform: translate(-15em, -2.6em) scale(1.5); } }
+  /* Hoofprints: only the part behind where the hooves land shows. */
+  .wn .hr .pr { top: 0.05em; height: 1em; overflow: hidden; width: 30em; -webkit-mask-image: linear-gradient(to left, #000 40%, transparent); mask-image: linear-gradient(to left, #000 40%, transparent); }
+  .wn .hr .pr div { width: 76em; height: 1em; animation: wns @STRIDE@s linear infinite; }
+  @keyframes wns { to { transform: translateX(-@STEP@em); } }
+@GALLOP@
+  /* Animations off, or Reduce Motion: the horse just stands there, head up and
+     tail down (its legs' own turns are how it stands, seasons.mjs). */
+  .wn .nk { transform: rotate(-3deg); }
+  .wn .bl { transform: rotate(-12deg); }
+  .wn .tl { transform: rotate(-58deg); }
+  :root[data-motion='off'] .wn * { animation: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='on']) .wn * { animation: none !important; }
+  }
+
+  /* The words: the name in the sky, the bar and what it's doing in the snow. */
+  #splash.splash-season .splash-mark { height: 0; padding: 0; display: block; }
+  #splash.splash-season { background: none; }
+  #splash.splash-season .splash-logo { display: none; }
+  /* Each its own small picture over the snow, not one the size of the screen. */
+  #splash.splash-season :is(h1, h1 + p, .splash-foot) { will-change: transform; }
+  /* One line in any font: the title's own one can come a moment later. */
+  #splash.splash-season { --h: min(clamp(34px, 7vh, 62px), 11.5vw); }
+  #splash.splash-season h1 { white-space: nowrap; position: absolute; left: 0; right: 0; top: calc(9vh + env(safe-area-inset-top)); font-size: var(--h); line-height: 1.1; }
+  #splash.splash-season h1 + p { position: absolute; left: 0; right: 0; top: calc(9vh + env(safe-area-inset-top) + var(--h) * 1.2); font-size: clamp(14px, 2.2vh, 20px); color: color-mix(in srgb, var(--text) 78%, transparent); }
+  #splash.splash-season .splash-foot { position: absolute; left: 24px; right: 24px; top: calc(67% + max(7.2vh, 34px)); display: flex; flex-direction: column; align-items: center; }
+  #splash.splash-season .splash-bar { width: min(56vw, 240px); height: 6px; margin: 0; border-radius: 3px; background: color-mix(in srgb, var(--text) 18%, transparent); }
+  #splash.splash-season .splash-bar span { border-radius: 3px; background: var(--l-a, var(--accent)); }
+  #splash.splash-season .splash-step { font-size: 15px; font-weight: 600; margin-top: 10px; color: var(--text); }
+  #splash.splash-season .wn.dk ~ .splash-mark .splash-step { color: #fff; }
+  #splash.splash-season .splash-more { margin-top: 10px; gap: 8px; color: var(--text); }
+  /* A very wide window: the name beside the horse, not behind its ears. */
+  @media (min-aspect-ratio: 5/2) { #splash.splash-season h1, #splash.splash-season h1 + p { left: 7vw; right: auto; } }
+  @media (max-height: 480px) { #splash.splash-season .splash-foot { top: calc(67% + 20px); } #splash.splash-season .splash-more { flex-direction: row; max-width: none; margin-top: 6px; } }
+</style>
+<div class="wn" aria-hidden="true">
+  <div class="lo s"><div class="bg"><div class="snow"></div></div></div>
+  <div class="lo"><svg class="stars" width="100%" height="60%" fill="#fff"><circle cx="8%" cy="30%" r=".12em" /><circle cx="17%" cy="62%" r=".10em" /><circle cx="27%" cy="44%" r=".14em" opacity=".8" /><circle cx="38%" cy="70%" r=".10em" opacity=".7" /><circle cx="52%" cy="52%" r=".12em" /><circle cx="63%" cy="74%" r=".11em" opacity=".7" /><circle cx="70%" cy="40%" r=".10em" /><circle cx="92%" cy="26%" r=".13em" /><circle cx="95%" cy="66%" r=".10em" opacity=".8" /><circle cx="6%" cy="80%" r=".12em" opacity=".6" /><circle cx="46%" cy="12%" r=".10em" opacity=".7" /></svg></div>
+  <svg class="moon" viewBox="-30 -30 60 60">
+    <defs>
+      <radialGradient id="wng"><stop offset=".3" stop-color="var(--moon)" stop-opacity=".45" /><stop offset="1" stop-color="var(--moon)" stop-opacity="0" /></radialGradient>
+      <radialGradient id="wns1"><stop offset=".3" stop-color="#ffe08a" stop-opacity=".75" /><stop offset=".55" stop-color="#fff0c2" stop-opacity=".35" /><stop offset="1" stop-color="#fff6dc" stop-opacity="0" /></radialGradient>
+      <radialGradient id="wns2" cx=".4" cy=".35"><stop stop-color="#fff6cf" /><stop offset="1" stop-color="#ffc93d" /></radialGradient>
+      <linearGradient id="wnm" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--m1)" /><stop offset=".5" stop-color="var(--m2)" /><stop offset="1" stop-color="var(--m3)" /></linearGradient>
+      <linearGradient id="wnl"><stop offset=".1" stop-color="var(--m3)" /><stop offset=".55" stop-color="var(--m2)" /><stop offset="1" stop-color="var(--m1)" /></linearGradient>
+      <linearGradient id="wnf"><stop offset=".1" stop-color="#30323e" /><stop offset="1" stop-color="#686c78" /></linearGradient>
+      <g id="wnp"><path d="M0-62 11-40H6L18-20H10L25 2H-25L-10-20H-18L-6-40H-11Z" /><path d="M0-62 11-40 4-43 0-39-5-43-11-40ZM18-20 9-23 3-19-4-23-18-20-10-31 0-28 10-31ZM25 2 12-3 4 1-7-3-25 2-14-14 0-10 13-14Z" fill="var(--cap)" /></g>
+      <g id="wnb"><path d="M1 7-1-9-9-16C-22-15-33-18-46-29L-39-9C-27-11-13-8 1 7Z" fill="url(#wnm)" stroke="var(--d)" stroke-width="1.8" stroke-linejoin="round" /><path d="M-44-26-38.3-10.5-32-11.5-37-22Z" fill="#fff" /><circle cx="-8" cy="-10" r="2.1" fill="var(--d)" /></g>
+      <g id="wnk"><circle r="24" fill="var(--d)" /><circle r="22.5" fill="none" stroke="#fff" stroke-width="1.2" /><circle r="19" fill="var(--m2)" stroke="var(--d)" stroke-width="3.5" stroke-dasharray="2.98 2.98" /><circle r="17.5" fill="var(--m2)" /><g fill="var(--d)"><circle r="3" /><circle cx="9.8" r="4" /><circle cx="-9.8" r="4" /><circle cy="9.8" r="4" /><circle cy="-9.8" r="4" /></g><path d="M-14-9A17 17 0 0 1 3-16.500L2-14A15 15 0 0 0-12-7Z" fill="#fff" opacity=".7" /></g>
+      <g id="wnj"><circle r="6.5" fill="var(--m1)" stroke="var(--d)" stroke-width="2" /><circle r="2" fill="var(--d)" /></g>
+      <g id="wnc" fill="var(--pf)" transform="scale(1.35)"><circle r="7" cx="-4" cy="-3" /><circle r="5" cx="6" cy="-3" /><circle r="4.5" cx="-14" cy="-3" /><circle r="3" cx="-9" cy="-12" /><circle r="2" cx="3" cy="-13" /><circle r="1.8" cx="-20" cy="-13" /><circle r="1.5" cx="13" cy="-11" /><circle r="1.4" cx="-13" cy="-21" /></g>
+    </defs>
+    <g class="dn"><circle r="46" fill="url(#wns1)" /><circle r="15" fill="url(#wns2)" /></g>
+    <g class="nt"><circle r="29" fill="url(#wng)" /><circle r="15" fill="var(--moon)" /><g fill="var(--gs)" opacity=".45"><circle cx="-5" cy="-3" r="3.2" /><circle cx="5" cy="4" r="2.4" /><circle cx="4" cy="-7" r="1.5" /></g></g>
+  </svg>
+  <div class="gr">
+    <div class="lo"><div class="row far">@4<svg viewBox="0 21 600 107"><path d="M0 95C60 95 90 40 150 40S230 84 290 84 370 22 430 22 540 95 600 95V161H0Z" fill="var(--h1)" /></svg>@</div></div>
+    <div class="row mid">@4<svg viewBox="0 79 600 81"><path d="M0 118C70 118 110 88 180 88S300 126 360 126 520 118 600 118V161H0Z" fill="var(--h2)" /><g fill="var(--t1)"><use href="#wnp" x="60" y="150" /><use href="#wnp" transform="translate(95 156) scale(.8)" /><use href="#wnp" transform="translate(236 154) scale(1.2)" /><use href="#wnp" transform="translate(276 158) scale(.85)" /><use href="#wnp" x="420" y="154" /><use href="#wnp" transform="translate(510 158) scale(.75)" /></g></svg>@</div>
+    <div class="row near">@4<svg viewBox="0 31 600 123"><g fill="var(--t2)"><use href="#wnp" transform="translate(130 156) scale(2)" /><use href="#wnp" transform="translate(180 158) scale(1.4)" /><use href="#wnp" transform="translate(440 157) scale(1.75)" /></g></svg>@</div>
+    <div class="lo"><div class="row gnd">@4<svg viewBox="0 0 @TILEU@ 56" fill="var(--gs)"><g opacity=".55"><ellipse cx="80" cy="13" rx="34" ry="1.8" /><ellipse cx="250" cy="25" rx="46" ry="2.2" /><ellipse cx="420" cy="11" rx="28" ry="1.5" /><ellipse cx="560" cy="34" rx="52" ry="2.6" /><ellipse cx="690" cy="17" rx="30" ry="1.8" /><ellipse cx="150" cy="52" rx="60" ry="3" /><ellipse cx="370" cy="46" rx="62" ry="3" /></g><g stroke="var(--t1)" stroke-width="1.5" stroke-linecap="round"><path d="M330 32l-3-10M332 32l1-13M334 32l5-9M640 46l-4-12M643 46l1-15M646 46l6-11M36 40l-3-9M38 40l2-11" fill="none" /></g></svg>@</div></div>
+    <div class="hr">
+      <div class="shade"></div>
+      @PRINTS@
+      <div class="up">
+        <div class="rk">
+          <div class="fa">@LEG:fh@@LEG:ff@</div>
+          @TAIL@
+          <div class="nk">
+            @MANE@
+            <svg viewBox="0 0 100 100" width="10em" height="10em" style="left:-6.200em;top:1.400em">
+              <path d="M16-34C42-56 54-92 80-116 96-122 112-112 116-96 106-78 104-56 101-36 99-16 96 0 84 12 60 6 34-10 16-34Z" fill="url(#wnm)" stroke="var(--d)" stroke-width="2.2" />
+              <path d="M56-66C66-84 74-98 86-104 80-84 78-58 68-30 62-24 52-24 46-30 56-40 56-52 56-66Z" fill="#fff" opacity=".9" />
+              <path d="M113-94C98-72 100-30 82 8L84 12C96 0 99-16 101-36 104-56 106-78 116-96Z" fill="var(--d)" />
+              <path d="M42-55C62-48 84-46 103-52M32-45C54-34 80-30 101-34M24-38C48-20 74-12 98-16" fill="none" stroke="var(--d)" stroke-width="1.5" />
+              <g fill="#fff"><circle cx="79" cy="-42" r="1.2" /><circle cx="77" cy="-25" r="1.2" /><circle cx="82" cy="-59" r="1.2" /></g>
+              <g transform="translate(88 -116) rotate(-2) scale(-.112 .112) translate(-790 -120)">
+                <path id="wnh" d="M872 44 668 112 486 146C420 188 380 214 320 236 240 262 150 280 80 294L36 330C44 380 32 420 8 455 18 484 50 502 90 512L236 494 100 548C112 590 160 618 204 612 236 598 242 570 264 556 330 552 380 572 432 592 530 606 640 604 702 560 744 470 738 300 724 198L768 200C816 176 856 118 872 44Z" fill="url(#wnm)" stroke="var(--d)" stroke-width="21" stroke-linejoin="round" />
+                <path d="M400 462C440 560 520 600 600 578 700 545 735 420 688 260 742 330 748 480 702 560 640 604 480 604 432 592 412 560 404 510 400 462ZM195 330C280 300 380 268 486 262 440 304 320 314 195 330ZM84 320C115 310 150 316 160 336 130 350 100 380 70 424 76 380 78 350 84 320ZM88 506 164 456C204 436 238 460 236 494 230 524 190 538 150 538L100 548ZM428 262C446 208 492 172 548 168L640 158C612 226 556 262 500 260ZM872 50C846 144 784 184 712 198 764 160 822 112 862 62Z" fill="var(--d)" />
+                <path d="M150 284C240 262 340 226 440 200L420 240C330 260 240 280 150 284ZM666 134 776 118 706 158ZM94 502 172 460 160 490 168 508 150 530 104 540 98 520ZM462 238C482 206 520 190 574 192 552 232 512 250 462 238ZM196 418C220 408 240 418 250 440 232 428 216 424 196 418Z" fill="#fff" />
+                <path d="M418 206 470 160 640 126 668 150 500 182Z" fill="var(--d)" />
+              </g>
+            </svg>
+            <div style="left:5.27em;top:-6.87em"><div class="wh"><svg viewBox="-24 -24 48 48" width="2.6em" height="2.6em" style="left:-1.3em;top:-1.3em"><use href="#wnk" /></svg></div></div>
+          </div>
+          <svg viewBox="0 0 100 100" width="10em" height="10em">
+            <path d="M-105-14C-103-36-86-47-62-46-38-45-20-38 4-38 26-38 40-50 58-48 82-45 95-26 93-4 91 18 78 33 60 37 42 41 26 29 4 25-14 22-28 28-46 34-74 42-107 20-105-14Z" fill="url(#wnm)" stroke="var(--d)" stroke-width="2.2" />
+            <path d="M-90-32C-70-46-42-40-12-31 8-26 24-30 40-38 28-22 6-20-14-23-42-28-66-32-90-32Z" fill="#fff" opacity=".92" />
+            <path d="M-66 31C-38 22-16 11 10 13 34 15 48 27 74 24 66 33 60 37 54 38 38 39 24 28 4 25-16 23-34 32-60 36Z" fill="var(--d)" opacity=".85" />
+            <path d="M-42-44C-26-20-28 12-46 34M-12-39C-4-16-4 8-10 24M10-38C18-16 18 10 12 26M32-45C20-16 24 18 44 38" fill="none" stroke="var(--d)" stroke-width="1.5" />
+            <g fill="var(--d)"><circle cx="-1" cy="-14" r="1.3" /><circle cx="1" cy="0" r="1.3" /><circle cx="0" cy="13" r="1.3" /><circle cx="21" cy="-14" r="1.3" /><circle cx="22" cy="0" r="1.3" /><circle cx="20" cy="13" r="1.3" /><circle cx="-88" cy="-6" r="1.5" /><circle cx="-82" cy="14" r="1.5" /></g>
+          </svg>
+          @LEG:nh@@LEG:nf@
+          <div style="left:5.900em;top:-.4em"><div class="wh"><svg viewBox="-24 -24 48 48" width="4.800em" height="4.800em" style="left:-2.400em;top:-2.400em"><use href="#wnk" /></svg></div></div>
+        </div>
+      </div>
+      @PUFFS@
+    </div>
+  </div>
+  <div class="lo w"><div class="fl b"></div><div class="fl"></div></div>
+</div>
