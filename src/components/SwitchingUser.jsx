@@ -82,7 +82,7 @@ export function useSwitchUser({ store, actor, saveNow = async () => {} }) {
   };
   // (A page with something that isn't saved asks about that too.)
   const ask = async () => {
-    const lost = lostOnLeave();
+    const lost = !actor.preview && lostOnLeave();
     const yes = await confirmDialog({
       title: 'Switch user?',
       body: lost ? `${lost} If you switch now, you lose it.` : 'You’ll sign in again with a name and password.',

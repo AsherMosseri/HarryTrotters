@@ -2,6 +2,7 @@
 // saved by the old page, moving parts with undo, what changed between two
 // versions, the list of pieces, and reading a file. node scripts/test-robot.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { CHANGE_WORDS, DRAWN, changesOf, hasWords, hiddenIn, isIn, isOpen, markersOf, movePart, movedCount, movedWords, movesOf, onlyThis, pieceRows, putAllBack, savedMoves, showPiece, sizeWords, sortPins, startMoves, stateLabel, stateOf, statePatch, STATES, undoMove, unsaved, waysOf } from '../src/robot/robotLogic.js';
 import { analyzeModel, diffModels } from '../src/robot/model.js';
@@ -330,6 +331,40 @@ await test('back closes one card at a time, then leaves', async () => {
   await wait();
   assert.deepEqual([shut, h.n, steps.size()], [['piece', 'list'], 0, 0]);
   assert.equal(offs.length, 2);
+});
+
+// uploadRobotVersion as it is in firebaseStore.js, with a pretend server where
+// only team management may delete.
+await test('stopping an upload never leaves a file without its version', async () => {
+  const src = readFileSync(new URL('../src/data/firebaseStore.js', import.meta.url), 'utf8');
+  const a = src.indexOf('  async uploadRobotVersion(');
+  const body = `${src.slice(a, src.indexOf('\n  },\n', a)).replace('  async uploadRobotVersion(', 'async function up(')}\n}`;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (const at of ['going up', 'up', 'saving']) {
+    const docs = new Set();
+    const files = new Set();
+    const stop = new AbortController();
+    const reached = (x) => x === at && stop.abort();
+    const no = async () => {
+      throw new Error('denied');
+    };
+    const env = {
+      robotVersionsCol: 0, storage: 0, doc: () => ({ id: 'V' }), fileRef: (s, p) => p,
+      uploadBytesResumable: (r) => {
+        let fail, done;
+        setTimeout(() => (files.add(r), done()), 20);
+        return { cancel: () => files.size || fail(new Error('canceled')), on: (e, p, rej, res) => ([fail, done] = [rej, res], setTimeout(() => reached('going up'), 5)) };
+      },
+      getDownloadURL: async () => (reached('up'), await wait(5), 'u'),
+      setDoc: async (r) => (reached('saving'), await wait(5), docs.add(r.id)),
+      deleteDoc: no, deleteObject: no,
+    };
+    const up = new Function(...Object.keys(env), `return (${body})`)(...Object.values(env));
+    const parts = [];
+    await up({ name: 'x.glb', size: 1 }, {}, { name: 'A', uid: 'u' }, (x) => parts.push(x), stop.signal).catch(() => {});
+    if (at === 'going up') assert.equal(docs.size, 0, at);
+    else assert.deepEqual([files.size, docs.size, parts.at(-1)], [1, 1, 1], at);
+  }
 });
 
 console.log(`${passed} passed, ${failed} failed`);

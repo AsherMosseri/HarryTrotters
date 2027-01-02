@@ -2885,6 +2885,7 @@ export const firebaseStore = {
     await new Promise((resolve, reject) =>
       task.on('state_changed', (s) => onProgress?.(s.bytesTransferred / s.totalBytes), reject, resolve),
     );
+    onProgress?.(1);
     // All of it is up: it isn't stopped from here on. Only team management may
     // delete a file or a version, so anybody else's would stay behind.
     try {

@@ -1216,6 +1216,7 @@ scene('12 a drawing that didn’t send', phone(), async (t) => {
   await t.loc('.rb-tab', 'Suggestions').click();
   await p.locator('.rb-unsent', { hasText: 'Drawing not sent' }).waitFor();
   ok(await p.locator('.rb-unsent img').isVisible(), 'after coming back, the list shows it, and says it wasn’t sent');
+  if (shots) await p.locator('.toast').waitFor({ state: 'detached', timeout: 20000 }).catch(() => {});
   await t.shot('unsent-list');
   await p.locator('.rb-unsent .rb-sug').click();
   ok(await p.locator('.rb-panel .rb-note', { hasText: 'Drawing not sent' }).isVisible() && (await p.locator('.rb-photo img').isVisible()), 'and so does the suggestion');
@@ -1269,8 +1270,11 @@ scene('12 signed out for real', phone(), async (t) => {
   await t.tap('Add it');
   const told = await p.evaluate(() => import('/src/leaveGuard.js').then((m) => [m.lostOnLeave?.(), m.guarded()]));
   ok(/1 drawing/.test(told[0]) && /still uploading/.test(told[0]) && told[1], `both are counted (${told[0]})`);
-  const after = await p.evaluate(() => import('/src/leaveGuard.js').then((m) => (m.signedOut(), m.lostOnLeave())));
-  ok(after === '' && (await p.evaluate(() => window.__signal.aborted)), 'signed out: nothing is left, and the upload stops');
+  await p.evaluate(() => (localStorage.setItem('demo-removed', '1'), window.dispatchEvent(new Event('demo-member-check'))));
+  await p.locator('.rb').waitFor({ state: 'detached' });
+  await sleep(500);
+  const after = await p.evaluate(() => import('/src/leaveGuard.js').then((m) => [m.lostOnLeave(), m.guarded()]));
+  ok(after[0] === '' && !after[1] && !(await asksFirst(p)) && (await p.evaluate(() => window.__signal.aborted)), 'signed out: nothing is left or held, and the upload stops');
 });
 
 /* ---------- uploading ---------- */
