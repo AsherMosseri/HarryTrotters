@@ -856,7 +856,6 @@ a, .link-btn { color: var(--link); }
 .sb-top-tools .icon-btn { width: 32px; height: 32px; }
 .poll-write { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 6px; }
 .poll-write-head { font-weight: 600; }
-.acct-waiting { color: var(--accent); font-weight: 600; }
 /* iPad with a keyboard attached: only the suggestion bar shows. The app stays
    as it is; the message box lifts above the bar (keyboard.js). */
 html.kb-bar .composer { padding-bottom: calc(10px + var(--kb-bar, 0px)); }
@@ -925,9 +924,6 @@ button, [role='button'] { -webkit-user-select: none; user-select: none; -webkit-
 .sb-more:hover { color: #fff; background: rgb(255 255 255 / 8%); }
 /* Controls > Accounts: the reset question gets its own line instead of
    squeezing the row's details into a sliver. */
-.acct-row { flex-wrap: wrap; row-gap: 6px; }
-.acct-row > .grow { flex: 1 1 200px; min-width: 0; }
-.acct-confirm { flex: 1 0 100%; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; text-align: right; }
 /* Buttons stretched to fill a row (Change password, Message on a profile)
    keep their words centered. */
 .password-dialog > .btn, .btn.grow { justify-content: center; }
@@ -4216,7 +4212,7 @@ html.kb-open .quick-edit .quick-note { grid-column: 1 / -1; font-size: 12.5px; }
 html.kb-open .kb-fold:not(:focus-within) { display: none; }
 html.kb-open .dm-pick { max-height: max(var(--kb-list-min), calc(var(--vvh) - 250px)); }
 /* Settings dialogs with a pinned top (a master switch card, tab pills, quick buttons) and a body that scrolls: with the keyboard up the card and quick buttons fold away and the tabs become one scrolling row, so the body has room. */
-html.kb-open :is(.ads-settings, .controls-page, .cmd-admin) :is(.ads-pause, .ctl-quick, .ctl-preview):not(:focus-within) { display: none; }
+html.kb-open :is(.ads-settings, .cmd-admin) .ads-pause:not(:focus-within) { display: none; }
 html.kb-open .ads-tabs { flex-wrap: nowrap; scrollbar-width: none; }
 html.kb-open .ads-tabs::-webkit-scrollbar { display: none; }
 html.kb-open .ads-settings .ads-body { min-height: var(--kb-list-min); }
@@ -5318,9 +5314,6 @@ html.kb-open .report-note { min-height: 56px; }
 .loan-note { margin: 0; padding: 2px 10px; border-left: 3px solid var(--border); color: var(--muted); overflow-wrap: anywhere; }
 .loan-settings .coins-num { width: 84px; flex: none; text-align: center; }
 @media (max-width: 520px) {
-  .controls-page .ads-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .controls-page .ads-tabs::-webkit-scrollbar { display: none; }
-  .controls-page .ads-tabs button { flex: 1 0 auto; }
 }
 .loan-settings .loan-set-text { flex: 1 1 200px; }
 

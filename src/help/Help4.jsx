@@ -6,6 +6,7 @@ import { Icon } from '../components/shell/icons.jsx';
 import { TourPreview } from '../tour/TourPreviews.jsx';
 import { useEscape } from '../util.js';
 import { GROUPS, topicsFor } from './topics.js';
+import { BackButton, PageRow as Row, SearchBox, usePages } from './pages.jsx';
 import { enoughTyped, searchTopics } from './search.js';
 import '../tour/tour.css';
 import './help.css';
@@ -107,17 +108,6 @@ function HelpPic({ pic }) {
   );
 }
 
-const Row = ({ icon, title, note }) => (
-  <>
-    <span className="help-ic" aria-hidden="true">
-      <Icon name={icon} size={18} />
-    </span>
-    <span className="grow">{title}</span>
-    {note != null && <span className="muted small">{note}</span>}
-    <Icon name="chevron" size={18} className="help-chev" />
-  </>
-);
-
 // Short topics, one open at a time: opening one closes the last. first: the
 // first one starts open (the best thing a search found).
 function Topics({ list, first = false }) {
@@ -167,7 +157,10 @@ function Topics({ list, first = false }) {
 export default function Help4({ isManager, pages, loansOn, version, update, onClose, onVersionLog, onRequests, tour = null }) {
   const controls = useControls();
   const [q, setQ] = useState('');
-  const [page, setPage] = useState(''); // a subject's id, 'tour', or '' for the list
+  // page: a subject's id, 'tour', or '' for the list. Back puts the list where
+  // it was, on the row you came from.
+  const nav = usePages();
+  const { page, open, back, scroll } = nav;
   const { isOn, labLog } = controls;
   const topics = useMemo(() => topicsFor({ pages, isOn, manager: isManager, loansOn, labLogOn: labLog !== 'off', tour: !!tour }), [pages, isOn, isManager, loansOn, labLog, !!tour]);
   const found = useMemo(() => searchTopics(topics, q), [topics, q]);
@@ -175,22 +168,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
   const groups = GROUPS.map(([id, label, icon]) => ({ id, label, icon, list: topics.filter((t) => t.group === id) })).filter((g) => g.list.length);
   const here = page === 'tour' ? tour && { label: 'Take the tour' } : groups.find((g) => g.id === page);
 
-  // Back puts the list where it was, on the row you came from.
-  const scroll = useRef(null);
-  const listTop = useRef(0);
-  const back = useRef(null);
-  const from = useRef('');
-  const open = (id) => {
-    listTop.current = scroll.current?.scrollTop || 0;
-    from.current = id;
-    setPage(id);
-  };
-  useEscape(() => (here ? setPage('') : onClose()));
-  useLayoutEffect(() => {
-    if (!scroll.current || !from.current) return;
-    scroll.current.scrollTop = page ? 0 : listTop.current;
-    (page ? back.current : scroll.current.querySelector(`[data-page="${from.current}"]`))?.focus({ preventScroll: true });
-  }, [page]);
+  useEscape(() => (here ? back() : onClose()));
   // What a search finds starts at the top, even from far down the list.
   useLayoutEffect(() => {
     if (typed && scroll.current) scroll.current.scrollTop = 0;
@@ -201,23 +179,14 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
       <div className="panel-backdrop center" onClick={onClose}>
         <div className="dialog help help4" onClick={(e) => e.stopPropagation()} role="dialog" aria-labelledby="help-title">
           <div className="panel-head">
-            {here && (
-              <button ref={back} type="button" className="icon-btn help-back" onClick={() => setPage('')} aria-label="Back to Help">
-                <Icon name="chevron" size={22} />
-              </button>
-            )}
+            {here && <BackButton pages={nav} to="Help" />}
             <h2 id="help-title">{here ? here.label : 'Help'}</h2>
             <span className="spacer" />
             <button className="icon-btn" onClick={onClose} aria-label="Close">
               <CloseIcon />
             </button>
           </div>
-          {!here && (
-            <label className="help-search">
-              <Icon name="search" size={18} />
-              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, like “clock in”" aria-label="Search Help" enterKeyHint="search" autoComplete="off" />
-            </label>
-          )}
+          {!here && <SearchBox value={q} onChange={setQ} placeholder="Search, like “clock in”" label="Search Help" />}
           <p className="sr-only" role="status">
             {typed && !here ? `${found.length} ${found.length === 1 ? 'topic' : 'topics'}` : ''}
           </p>

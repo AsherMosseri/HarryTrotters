@@ -3643,7 +3643,7 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .cmd-admin .ads-body { gap: 12px; padding-right: 8px; }
 .cmd-house-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 @media (min-width: 761px) {
-  .dialog.cmd-admin, .dialog.controls-page { height: min(820px, calc(var(--vvh, 100dvh) - 40px)); }
+  .dialog.cmd-admin { height: min(820px, calc(var(--vvh, 100dvh) - 40px)); }
 }
 /* Pop-ups don't let their parts shrink (.panel-backdrop.center > .dialog > *), so
    on an iPad or computer a long list pushed Save off the bottom. The list scrolls. */
@@ -3736,16 +3736,7 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .sd-new { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 12px; font-weight: 700; }
 .sd-messages .sd-thread { max-height: none; flex: 1; }
 .shutdown-switch { position: absolute; top: max(12px, var(--sat)); right: max(16px, env(safe-area-inset-right)); z-index: 1; }
-.ctl-quick, .ctl-preview { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.ctl-quick .btn { flex: 1 1 160px; justify-content: center; }
-.ctl-preview select { flex: 1 1 140px; width: auto; min-height: 40px; }
 .ctl-title { min-width: 0; font-size: 14px; flex: none; max-width: 45%; }
-.ctl-apply-text .ctl-title { max-width: none; }
-/* One gap between parts: the paragraphs brought margins of their own on top. */
-.ctl-four p, .controls-page .ads-body > p { margin: 0; }
-.ctl-four { gap: 8px; }
-.ctl-four .btn { min-height: 44px; }
-.ctl-lablog { margin: 4px 0 2px; }
 .preview-strip { flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 16px; padding-top: max(14px, var(--sat)); background: #111827; color: #fff; font-size: 13px; font-weight: 700; }
 .preview-strip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-strip .btn { flex: none; background: #fff; color: #111827; border-color: #fff; }
@@ -3822,7 +3813,6 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 
 /* Coin seasons and the weekly casino board (CoinSeason.jsx). */
 .cs-reset-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.ctl-film .cs-reset-box { margin-top: 10px; }
 .cs-reset-box .input { max-width: 220px; }
 .cs-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cs-check input { width: 18px; height: 18px; flex: none; }
@@ -3849,10 +3839,8 @@ html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).pla
 .mk-status.s-waiting { background: color-mix(in srgb, #f59e0b 18%, transparent); color: #b45309; }
 .mk-status.s-handed { background: color-mix(in srgb, var(--st-done) 16%, transparent); color: var(--st-done); }
 
-/* Loans paused (Loans.jsx) and Controls, Apply to me too. */
+/* Loans paused (Loans.jsx). */
 .loan-paused { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); color: var(--text); }
-.ctl-apply { margin: 0 0 8px; }
-.ctl-apply-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* The owner's Usage page (UsagePage.jsx). */
 .usage-page { max-width: 760px; }
