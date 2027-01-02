@@ -13,8 +13,8 @@ const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8')
 // ---------- the groups Asher picked ----------
 const usual = ['outreach', 'learn', 'market', 'arcade', 'judging', 'scout', 'runs', 'wishlist', 'lablog', 'robot', 'team', 'resources', 'parts', 'checklists'];
 const picked = [
-  ['build', 'Build', ['checklists', 'parts', 'resources']],
-  ['team', 'Team', ['team', 'robot', 'lablog', 'wishlist']],
+  ['build', 'Build', ['robot', 'parts', 'wishlist', 'checklists']],
+  ['team', 'Team', ['team', 'lablog', 'resources']],
   ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
   ['fun', 'Fun', ['arcade', 'market', 'learn']],
 ];

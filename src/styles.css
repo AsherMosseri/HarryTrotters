@@ -3389,7 +3389,8 @@ html.kb-strip .panel-backdrop { box-shadow: 0 0 0 100vmax rgb(10 12 20 / 40%); }
 .page-gauge .dvh { height: 100dvh; }
 .page-floor { position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
 .page-floor[hidden] { display: none; }
-html.page-stuck { --vvh: var(--page-h); }
+.page-quiet { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
+html.page-stuck { --vvh: var(--page-h); height: var(--page-h); } /* html too: a page no taller than iOS thinks is only drawn that far */
 html.page-stuck body { bottom: auto; height: var(--page-h); transform: translateZ(0); }
 html.page-stuck .panel-backdrop.center > .dialog:is(.fun-dialog, .pg-dialog).playing { height: var(--page-h); }
 

@@ -71,11 +71,14 @@ export function fullHeight({ kind, standalone, width, screenW, screenH, lvh, svh
 // (fill the screen ourselves). height: how tall the page is now; shortFor: ms it has been short;
 // tries: heals so far. Only an iPhone is ever stretched, and only by more than a status bar's
 // worth: on an iPad the window may really be that short.
-export function shortPage({ kind, full, height, keyboard, shortFor, tries }) {
+// cut: stretching doesn't show here. iOS can go on drawing only down to where the keyboard was,
+// whatever the page's height (Jan 2: More laid out for the whole screen and cut off at the
+// keyboard's line, the tabs out of reach). Then the app stays in the part that shows ('fit').
+export function shortPage({ kind, full, height, keyboard, shortFor, tries, cut = false }) {
   const gap = full - height;
   if (!kind || gap <= SLACK) return 'ok';
   if (keyboard) return 'keyboard';
   if (tries < HEAL_TRIES && shortFor >= HEAL_AFTER * (tries + 1)) return 'heal';
-  if (kind === 'phone' && gap > BAR_MAX && shortFor >= STRETCH_AFTER) return 'stretch';
+  if (kind === 'phone' && gap > BAR_MAX && shortFor >= STRETCH_AFTER) return cut ? 'fit' : 'stretch';
   return 'wait';
 }

@@ -1,10 +1,10 @@
 // 4.0's More on a phone: which group each page is in, and the order it's
-// listed (Asher picked both). Edit tabs decides which four pages are in the
+// listed (Asher picked both). About the robot is Build, about the people is Team. Edit tabs decides which four pages are in the
 // bar; the rest keep this order here, so a page is always in the same spot.
 // Pages that are usually in the bar are listed too, for when they've been moved out of it.
 const MORE_GROUPS = [
-  ['build', 'Build', ['board', 'table', 'milestones', 'checklists', 'parts', 'resources']],
-  ['team', 'Team', ['today', 'chat', 'shifts', 'team', 'robot', 'lablog', 'wishlist']],
+  ['build', 'Build', ['board', 'table', 'milestones', 'robot', 'parts', 'wishlist', 'checklists']],
+  ['team', 'Team', ['today', 'chat', 'shifts', 'team', 'lablog', 'resources']],
   ['compete', 'Compete', ['runs', 'scout', 'judging', 'outreach']],
   ['fun', 'Fun', ['arcade', 'market', 'learn']],
 ];

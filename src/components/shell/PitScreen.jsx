@@ -1078,7 +1078,7 @@ function Schedule({ matches, next, now, isManager, event, delay, field, settings
 }
 
 // ---------- Team management's setup ----------
-function Setup({ settings, comp, roster, api }) {
+function Setup({ settings, comp, roster, api, onTurnOn = null }) {
   const event = settings.compEvent || {};
   // Today's competition (Competitions): its event code fills in the event
   // when the saved one is empty or another event's, until it's saved (Use
@@ -1119,7 +1119,7 @@ function Setup({ settings, comp, roster, api }) {
             ['on', 'On for a day'],
             ['off', 'Off'],
           ].map(([id, label]) => (
-            <button key={id} role="radio" aria-checked={mode === id} className={`plain-seg${mode === id ? ' on' : ''}`} onClick={() => api.saveSettings({ compMode: id, compModeAt: id === 'on' ? Date.now() : 0 })}>
+            <button key={id} role="radio" aria-checked={mode === id} className={`plain-seg${mode === id ? ' on' : ''}`} onClick={() => (id === 'on' && onTurnOn ? mode !== 'on' && onTurnOn() : api.saveSettings({ compMode: id, compModeAt: id === 'on' ? Date.now() : 0 }))}>
               {label}
             </button>
           ))}
@@ -1241,7 +1241,7 @@ function SyncButton({ settings, api }) {
 
 // onTimer: open the practice match timer (4.0), or null.
 // onScout: open Scout on a new match (4.0), or null.
-export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual, onTimer = null, onScout = null }) {
+export default function PitScreen({ actor, settings, matches, batteries = [], checklists, pinned = [], roster, competition, api, predictions = [], onPerson, onUsual, onTimer = null, onScout = null, peek = false, onTurnOn = null }) {
   const now = useNow(1000);
   const isManager = !!actor.admin;
   const event = settings.compEvent || {};
@@ -1329,6 +1329,16 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
               Usual Today
             </button>
           </div>
+          {peek && (
+            <div className="pm-peek">
+              <span>Only you see this page.</span>
+              {onTurnOn && (
+                <button type="button" className="pm-usual-top" onClick={onTurnOn}>
+                  Turn on for a day
+                </button>
+              )}
+            </div>
+          )}
           {next ? (
             <>
               <div className="pm-next">
@@ -1464,7 +1474,7 @@ export default function PitScreen({ actor, settings, matches, batteries = [], ch
               <Icon name="timer" size={18} /> Practice match timer
             </button>
           )}
-          {isManager && <Setup settings={settings} comp={competition} roster={roster} api={api} />}
+          {isManager && <Setup settings={settings} comp={competition} roster={roster} api={api} onTurnOn={onTurnOn} />}
           <button className="text-btn pm-usual" onClick={onUsual}>
             Show the usual Today
           </button>

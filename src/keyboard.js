@@ -32,9 +32,10 @@
 // (fitPage below). When the keyboard counts as up, and what to do about a short
 // page, are rules of their own, in screenFit.js.
 
-import { BAR_MAX, BAR_MIN, GRACE, fullHeight, keyboardState, shortPage, STRETCH_AFTER } from './screenFit.js';
+import { BAR_MAX, BAR_MIN, GRACE, HEAL_TRIES, fullHeight, keyboardState, shortPage, STRETCH_AFTER } from './screenFit.js';
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
+export const SHORT_NOTES = 'page-short-notes';
 const NOT_TEXT = /^(button|checkbox|radio|range|color|file|submit|reset|image)$/;
 
 // Under this much room the CSS folds away more (html.kb-short).
@@ -188,6 +189,11 @@ export function installKeyboardFit() {
     gauge.innerHTML = '<i class="lvh"></i><i class="svh"></i><i class="dvh"></i>';
     root.append(gauge);
   }
+  // The page shouldn't change size for the keyboard at all: then it can't be left short. (Android
+  // wants the opposite, so index.html asks for that. An iOS that doesn't know the setting ignores it.)
+  const meta = kind ? document.querySelector('meta[name=viewport]') : null;
+  const asked = meta ? meta.content.replace(/interactive-widget=[a-z-]+/, 'interactive-widget=resizes-visual') : '';
+  if (meta) meta.content = asked;
   const KNOWN = 'page-full-heights'; // { width: height }, this device's own
   let known = {};
   try {
@@ -195,7 +201,8 @@ export function installKeyboardFit() {
   } catch {
     /* a fresh start */
   }
-  const short = { key: '', at: 0, tries: 0, failed: '', act: 'ok' };
+  // tapped: a tap already asked iOS (wakeKeyboard); cut: and that didn't help, so stretching may not show
+  const short = { key: '', at: 0, tries: 0, failed: '', act: 'ok', tapped: 0, cut: false, how: '' };
   let floor = null;
   let stretched = 0;
 
@@ -217,6 +224,59 @@ export function installKeyboardFit() {
       window.scrollTo(0, 0);
     }, 60);
   };
+  // Other ways to make it measure, one per try: its settings for the page change and change back
+  // (where the page may reach on the screen), and the whole page is laid out again from nothing.
+  let resetting = false; // the sizes read meanwhile are its own doing: nothing is concluded from them
+  const reset = () => {
+    if (!meta || resetting) return;
+    resetting = true;
+    meta.content = asked.replace('viewport-fit=cover', 'viewport-fit=auto');
+    setTimeout(() => (meta.content = asked), 80);
+    setTimeout(() => {
+      resetting = false;
+      update();
+    }, 250);
+  };
+  const relay = () => {
+    const at = [...document.querySelectorAll('body *')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft]);
+    const was = document.body.style.display;
+    document.body.style.display = 'none';
+    void root.offsetHeight;
+    document.body.style.display = was;
+    for (const [el, t, l] of at) Object.assign(el, { scrollTop: t, scrollLeft: l });
+  };
+  // And from a tap, the one that puts a keyboard session through: a box that asks for no keyboard
+  // gets the focus for a moment. iOS only allows it from a tap. Nothing shows.
+  let quiet = null;
+  const wakeKeyboard = (e) => {
+    if (kind !== 'phone' || short.act === 'ok' || short.act === 'keyboard' || short.tries < HEAL_TRIES || short.full - short.height <= BAR_MAX) return;
+    if (stretched && e.clientY > short.height + 12) short.low = true; // (for the note: a tap did arrive down there)
+    if (short.tapped || typingIn(focused()) || (e.target.closest && typingIn(e.target.closest('input, textarea, select, [contenteditable]')))) return;
+    short.tapped = Date.now();
+    const box = document.createElement('input');
+    quiet = box;
+    box.className = 'page-quiet';
+    box.setAttribute('inputmode', 'none');
+    box.setAttribute('aria-hidden', 'true');
+    box.tabIndex = -1;
+    document.body.append(box);
+    box.focus({ preventScroll: true });
+    setTimeout(() => {
+      box.remove();
+      if (quiet === box) quiet = null;
+      // The tap opened a box of its own: the keyboard is coming, so this says nothing.
+      if (typingIn(focused())) return void (short.tapped = 0);
+      typedAt = -Infinity;
+      nudge(short.full);
+      setTimeout(() => {
+        update();
+        if (short.act === 'keyboard') short.tapped = 0;
+        if (short.act === 'ok' || short.act === 'keyboard') return;
+        short.cut = true; // keep the tabs in reach
+        update();
+      }, 700);
+    }, 250);
+  };
   const stretch = (h) => {
     if (h === stretched) return;
     stretched = h;
@@ -232,21 +292,36 @@ export function installKeyboardFit() {
     const [lvh, svh, dvh] = [...gauge.children].map((el) => el.offsetHeight);
     const width = Math.round(window.innerWidth);
     const full = fullHeight({ kind, standalone, width, screenW: window.screen.width, screenH: window.screen.height, lvh, svh, known: Number(known[width]) || 0 });
-    return { width, full, layer: gauge.offsetHeight, height: Math.min(gauge.offsetHeight, dvh) };
+    return { width, full, lvh, layer: gauge.offsetHeight, height: Math.min(gauge.offsetHeight, dvh) };
+  };
+
+  // What was short, and what had been tried when it came back: nobody can see this from a
+  // computer, so the last few are kept on the device (Help shows the owner the latest).
+  const note = (full, now) => {
+    const h = short.how;
+    if (!h) return;
+    short.how = '';
+    try {
+      const list = JSON.parse(localStorage.getItem(SHORT_NOTES)) || [];
+      localStorage.setItem(SHORT_NOTES, JSON.stringify([{ ...h, full, took: now - h.at }, ...list].slice(0, 5)));
+    } catch {
+      /* private browsing */
+    }
   };
 
   function fitPage(now, typing, m) {
     if (!m) return;
+    if (resetting) return;
     const { width, full, height } = m;
     // Short, and since when? A new height starts the count again.
     const key = `${width}x${height}/${full}`;
-    if (key !== short.key) Object.assign(short, { key, at: now, tries: 0 });
+    if (key !== short.key) Object.assign(short, { key, at: now, tries: 0, tapped: 0, height, full });
     // With a box focused the keyboard may be up, and just after it is still sliding away.
     const keyboard = typing || now - typedAt < 400;
     if (typing) Object.assign(short, { at: now, tries: 0 });
     // This height wouldn't heal before: don't make them wait for it again.
     const again = short.failed === key && !keyboard;
-    const act = shortPage({ kind, full, height, keyboard, shortFor: again ? STRETCH_AFTER : now - short.at, tries: short.tries });
+    const act = shortPage({ kind, full, height, keyboard, shortFor: again ? STRETCH_AFTER : now - short.at, tries: short.tries, cut: short.cut });
     // Room to scroll is only safe with no keyboard: iOS would pan into it to show a box.
     if (floor) {
       floor.style.height = `${full}px`;
@@ -255,10 +330,16 @@ export function installKeyboardFit() {
     if (act === 'heal') {
       short.tries++;
       nudge(full);
+      // (Not for a status bar's worth: some iPhones are always that much short, and nothing is cut off.
+      // Nor again for a height they didn't help with: laying the page out from nothing can be seen.)
+      if (!again && kind === 'phone' && full - height > BAR_MAX) [null, null, reset, relay][short.tries]?.();
     }
-    stretch(act === 'stretch' || (again && act === 'heal') ? full : 0);
-    if (act === 'stretch') short.failed = key;
+    stretch(act === 'stretch' || (again && act === 'heal' && !short.cut) ? full : 0);
+    if (act === 'stretch' || act === 'fit') short.failed = key;
+    if (kind === 'phone' && full - height > BAR_MAX && act !== 'keyboard' && short.tries) short.how = { from: height, tries: short.tries, tapped: !!short.tapped, stretched: !!stretched, cut: short.cut, low: !!short.low, lvh: m.lvh, inner: window.innerHeight, vv: Math.round(vv.height), at: short.at };
     if (act === 'ok') {
+      note(full, now);
+      short.low = false;
       if (kind === 'phone' && standalone && !keyboard && known[width] !== height) {
         known[width] = height;
         try {
@@ -276,7 +357,7 @@ export function installKeyboardFit() {
   // box that still has focus lets go (its words stay): one tap brings the keyboard back, and
   // nobody is left with room kept for a keyboard that isn't there.
   const back = () => {
-    if (document.visibilityState === 'hidden') return;
+    if (document.visibilityState === 'hidden') return note(0, Date.now()); // never came back: that's worth knowing too
     update(); // what iOS changed while we were away, by the old rules: a keyboard it still reports counts
     wokeAt = Date.now();
     leastCovered = Infinity;
@@ -301,7 +382,7 @@ export function installKeyboardFit() {
     // A box that has focus with no tap or key since the app opened (it was focused for you)
     // brings no keyboard on iPhone or iPad. Unless one comes up now: iOS can bring back the
     // keyboard you left. A reading that's only stale is short from the start.
-    const typing = typingIn(focused()) && (!kind || touchedAt >= wokeAt || covered - leastCovered > BAR_MAX);
+    const typing = focused() !== quiet && typingIn(focused()) && (!kind || touchedAt >= wokeAt || covered - leastCovered > BAR_MAX);
     if (typing) typedAt = now;
     const wasOpen = open;
     const wasBar = bar;
@@ -391,6 +472,7 @@ export function installKeyboardFit() {
     document.addEventListener(t, () => (touchedAt = Date.now()), { passive: true, capture: true });
   // A tap is when the keyboard goes up or down; look right after it.
   document.addEventListener('pointerup', poke(800), { passive: true, capture: true });
+  document.addEventListener('click', wakeKeyboard, { passive: true, capture: true });
   tick();
 }
 

@@ -1673,6 +1673,7 @@ button.pm-row:hover { background: color-mix(in srgb, var(--text) 4%, transparent
   background: rgb(255 255 255 / 12%); color: #fff; font-size: 13px; font-weight: 650; white-space: nowrap; position: relative;
 }
 .pm-usual-top:hover { background: rgb(255 255 255 / 20%); }
+.pm-peek { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 6px 0 2px; font-size: 14px; color: rgb(255 255 255 / 85%); }
 @media (pointer: coarse) {
   .pm-usual-top::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
 }

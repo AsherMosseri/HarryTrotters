@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { REQUESTS_TO } from '../config.js';
+import { SHORT_NOTES } from '../keyboard.js';
 import { useControls } from '../controls.js';
 import { CloseIcon, Overlay } from '../components/common.jsx';
 import { Icon } from '../components/shell/icons.jsx';
@@ -59,6 +60,32 @@ function AddressRow() {
       <span className="grow">
         <span>You’re on</span>
         <span className="muted small">{ADDRESS.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+      </span>
+      <span className="muted small" aria-live="polite">
+        {said || 'Tap to copy'}
+      </span>
+      <Icon name={said === 'Copied' ? 'check' : 'copy'} size={18} className="help-chev" />
+    </button>
+  );
+}
+
+// The owner's own device: how often iOS left the page short, and what was measured (keyboard.js).
+// Only there when it has happened. The details go to whoever is fixing it.
+function ShortRow() {
+  const [said, setSaid] = useState('');
+  const [list] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SHORT_NOTES)) || [];
+    } catch {
+      return [];
+    }
+  });
+  if (!list.length) return null;
+  return (
+    <button type="button" className="help-foot-row help-address" onClick={async () => setSaid((await copy(`Short screen: ${JSON.stringify(list)}`)) ? 'Copied' : 'Couldn’t copy')}>
+      <span className="grow">
+        <span>Short screen notes</span>
+        <span className="muted small">{`${list.length === 1 ? 'Once' : `${list.length} times`} on this device. Only you see this.`}</span>
       </span>
       <span className="muted small" aria-live="polite">
         {said || 'Tap to copy'}
@@ -154,7 +181,7 @@ function Topics({ list, first = false }) {
 
 // tour: { stops, chapters: [{ id, label, stops }], run(part), tips() }, or null.
 // pages: the pages this person can open. update: the "Check for updates" row.
-export default function Help4({ isManager, pages, loansOn, version, update, onClose, onVersionLog, onRequests, tour = null }) {
+export default function Help4({ isManager, isOwner = false, pages, loansOn, version, update, onClose, onVersionLog, onRequests, tour = null }) {
   const controls = useControls();
   const [q, setQ] = useState('');
   // page: a subject's id, 'tour', or '' for the list. Back puts the list where
@@ -259,6 +286,7 @@ export default function Help4({ isManager, pages, loansOn, version, update, onCl
                     <Icon name="chevron" size={18} className="help-chev" />
                   </button>
                   <AddressRow />
+                  {isOwner && <ShortRow />}
                   {update}
                 </div>
               </>

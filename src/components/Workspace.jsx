@@ -5930,6 +5930,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                 {showHelp && (
                   <HelpDialog
                     isManager={actor.admin}
+                    isOwner={!!isOwner}
                     showRobot={showRobot}
                     pages={helpPages}
                     loansOn={loans.cfg.on || controls.exempt}

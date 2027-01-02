@@ -50,6 +50,8 @@ eq(sp({ shortFor: HEAL_AFTER, tries: 1 }), 'wait', 'one try at a time');
 eq(sp({ shortFor: HEAL_AFTER * 2, tries: 1 }), 'heal', 'then another');
 eq(sp({ shortFor: STRETCH_AFTER, tries: HEAL_TRIES }), 'stretch', 'still short after a couple of seconds: fill the screen ourselves');
 eq(sp({ shortFor: 60000, tries: HEAL_TRIES }), 'stretch', 'and stay that way');
+eq(sp({ shortFor: 60000, tries: HEAL_TRIES, cut: true }), 'fit', 'where the stretched part doesn’t show: stay in the part that does');
+eq(sp({ shortFor: HEAL_AFTER, cut: true }), 'heal', '(still asking iOS first)');
 eq(sp({ shortFor: 60000, tries: 0, keyboard: true }), 'keyboard', 'never with the keyboard up');
 eq(sp({ height: 785, shortFor: 60000, tries: HEAL_TRIES }), 'wait', 'short by a status bar: healed if iOS will, never stretched');
 eq(sp({ height: 785, shortFor: HEAL_AFTER }), 'heal', '(but it does ask)');

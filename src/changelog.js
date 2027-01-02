@@ -248,6 +248,9 @@ export const CHANGELOG = [
       'What’s new on the Robot page shows what was added, moved or removed between two versions.',
       'GIFs and stickers in chat sit in even rows and no longer overlap.',
       'In Winter, frost stays off the bar where you type in a chat.',
+      'On an iPhone, the app fills the screen again if it comes back short after you typed in another app.',
+      'More on a phone: Robot and Wishlist are in Build, and Resources is in Team.',
+      'Competition mode on Today opens the page for only you. Turn on for a day shows it to the whole team, and asks first.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],

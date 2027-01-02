@@ -408,7 +408,10 @@ async function shortPage(o) {
         if (a[1] !== 1 || !(document.querySelector('.page-floor')?.offsetHeight > innerHeight)) return;
         sim.nudges++;
         if (sim.heals) setTimeout(() => sim.set({}), 30);
+        if (sim.healsOn === 'tap' && sim.session) setTimeout(() => sim.set({}), 30);
       };
+      // A keyboard session from a tap: a box without a keyboard of its own gets the focus.
+      document.addEventListener('focusin', (e) => { if (e.target.getAttribute?.('inputmode') === 'none') sim.session = true; }, true);
       if (start) {
         Object.assign(now, start);
         new MutationObserver((_, me) => { css(); if (document.body) me.disconnect(); }).observe(document, { childList: true, subtree: true });
@@ -477,6 +480,77 @@ const PAGES = [
     },
   },
   {
+    id: 'resume-tap', // nothing helps by itself, but iOS measures again after a tap
+    run: async ({ page, look, away }) => {
+      await page.evaluate(() => (window.__sim.healsOn = 'tap'));
+      const meta = () => page.evaluate(() => document.querySelector('meta[name=viewport]').content);
+      check(/resizes-visual/.test(await meta()), 'an iPhone is asked not to resize the page for the keyboard');
+      await away(SHORT_ALL);
+      await sleep(2600);
+      check((await look()).stuck, 'resume-tap: stretched while nothing helps');
+      check(/viewport-fit=cover/.test(await meta()), 'and the page settings are back as they were');
+      await page.locator('.phone-top').tap();
+      await sleep(900);
+      const m = await look();
+      check(filled(m) && !m.stuck, `resume-tap: one tap anywhere and it's really full ${at(m)}`);
+      check(await page.evaluate(() => !document.querySelector('.page-quiet')), 'resume-tap: nothing left behind');
+      const n = await page.evaluate(() => JSON.parse(localStorage.getItem('page-short-notes') || '[]'));
+      check(n.length === 1 && n[0].tapped && n[0].from === LEFT, `resume-tap: and it noted what helped (${JSON.stringify(n[0] || null)})`);
+    },
+  },
+  {
+    id: 'resume-cut', // nothing helps, and what's past the short height isn't drawn
+    run: async ({ page, look, away, shot }) => {
+      await away(SHORT_ALL);
+      await sleep(2600);
+      await page.locator('.phone-top').tap();
+      await sleep(1500);
+      const m = await look();
+      check(!m.stuck && m.bar === LEFT, `resume-cut: the tabs come back in reach instead of staying past the edge ${at(m)}`);
+      await shot('cut');
+      await page.locator('.bottom-nav button').last().tap();
+      await sleep(700);
+      const s = await page.evaluate(() => Math.round(document.querySelector('.sheet')?.getBoundingClientRect().bottom || 0));
+      check(s === LEFT, `resume-cut: More ends inside the part that shows (${s})`);
+      await sleep(2500);
+      check(!(await look()).stuck, 'resume-cut: and it stays that way');
+    },
+  },
+  {
+    id: 'resume-typed', // the first tap opens a box: the keyboard comes, and nothing is concluded from it
+    view: 'parts',
+    run: async ({ page, look, sim, away }) => {
+      await away(SHORT_ALL);
+      await sleep(2600);
+      await page.locator('.content input[type=search]').first().tap();
+      await sleep(1300);
+      check((await look()).kb, 'resume-typed: typing mode at once');
+      await page.evaluate(() => document.activeElement.blur());
+      await sleep(2600);
+      const m = await look();
+      check(m.stuck && m.app === FULL, `resume-typed: done typing, stretched as before ${at(m)}`);
+    },
+  },
+  {
+    id: 'resume-jumpy', // asking in the second way changes the size for a moment itself: no going round
+    run: async ({ page, look, away }) => {
+      await page.evaluate((left) => {
+        const el = document.querySelector('meta[name=viewport]');
+        window.__asks = 0;
+        new MutationObserver(() => {
+          const off = /viewport-fit=auto/.test(el.content);
+          if (off) window.__asks++;
+          window.__sim.set({ layer: left + (off ? 34 : 0), lvh: 844, svh: 844 });
+        }).observe(el, { attributes: true });
+      }, LEFT);
+      await away(SHORT_ALL);
+      await sleep(5000);
+      const n = await page.evaluate(() => window.__asks);
+      const m = await look();
+      check(n === 1 && m.stuck, `resume-jumpy: asked once (${n}), then stretched ${at(m)}`);
+    },
+  },
+  {
     id: 'resume-popup',
     run: async ({ page, look, away, shot }) => {
       await away(SHORT_ALL);
@@ -488,7 +562,9 @@ const PAGES = [
       await shot('menu');
       await page.keyboard.press('Escape');
       await sleep(400);
-      check(filled(await look()), 'stretched: and it is still full after');
+      await sleep(1000);
+      const after = await look();
+      check(after.bar === LEFT && !after.kb, `and when that tap didn't bring the room back: the tabs are in reach ${at(after)}`);
     },
   },
   {

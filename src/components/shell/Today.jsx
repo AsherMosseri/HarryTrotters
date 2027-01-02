@@ -1,4 +1,4 @@
-import { useContext, useRef } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Avatar, PlainName, usePeople } from '../common.jsx';
 import robot from '../../assets/robot-dance.webp';
 import { Icon } from './icons.jsx';
@@ -9,6 +9,7 @@ import { dueInfo } from '../../util.js';
 import { daysBetween, milestoneProgress, parseDay, todayISO } from '../../milestones.js';
 import { useLocalStorage } from '../../util.js';
 import { teamDay } from '../../../functions/shared/coins.js';
+import { confirmDialog } from '../Dialogs.jsx';
 import { competitionOn } from '../../../functions/shared/matches.js';
 import { compDates, daysUntil } from '../../competitions.js';
 import PitScreen from './PitScreen.jsx';
@@ -146,7 +147,29 @@ export default function Today({
   const compOn = competitionOn(settings.compMode, teamDay(Date.now()), competition, settings.compModeAt);
   const [usualOn, setUsualOn] = useLocalStorage('pit-usual-day', '');
   const usual = usualOn === teamDay(Date.now());
-  if (compOn && !usual)
+  // 4.0: Competition mode on Today only opens the page, for the person who tapped it. Turning it
+  // on for the team is its own button in there, and asks first. (It used to turn it on at once,
+  // and replace what was picked in Competition setup.)
+  const [peek, setPeek] = useState(false);
+  const peeking = peek && four && !compOn;
+  useEffect(() => {
+    if (compOn) setPeek(false); // on for the team now: there's nothing of your own to go back to
+  }, [compOn]);
+  const turnOn =
+    four && actor.admin && api
+      ? async () => {
+          const yes = await confirmDialog({
+            title: 'Turn on competition mode for the team?',
+            body: 'Everyone’s Today turns into the competition page for a day. Then it goes back by itself.',
+            okLabel: 'Turn on for a day',
+          });
+          if (!yes) return;
+          api.saveSettings({ compMode: 'on', compModeAt: Date.now() });
+          setUsualOn('');
+          setPeek(false);
+        }
+      : null;
+  if ((compOn && !usual) || peeking)
     return (
       <PitScreen
         actor={actor}
@@ -162,7 +185,9 @@ export default function Today({
         onPerson={onPerson}
         onTimer={onTimer}
         onScout={four && onPage ? () => onPage('scout', 'match') : null}
-        onUsual={() => setUsualOn(teamDay(Date.now()))}
+        onUsual={() => (peeking ? setPeek(false) : setUsualOn(teamDay(Date.now())))}
+        peek={peeking}
+        onTurnOn={turnOn}
       />
     );
   // Big only when the event is close: weeks away it's a small button
@@ -173,7 +198,7 @@ export default function Today({
       <Icon name="trophy" size={16} /> Pit screen
     </button>
   ) : actor.admin && api ? (
-    <button className={`pit-btn on${compFar ? ' far' : ''}`} onClick={() => api.saveSettings({ compMode: 'on', compModeAt: Date.now() })}>
+    <button className={`pit-btn on${compFar ? ' far' : ''}`} onClick={() => (four ? setPeek(true) : api.saveSettings({ compMode: 'on', compModeAt: Date.now() }))}>
       <Icon name="trophy" size={compFar ? 14 : 16} /> Competition mode
     </button>
   ) : null;
