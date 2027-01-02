@@ -115,6 +115,14 @@ export function hoof(name, angles, p) {
   return onScreen([x, y], p);
 }
 
+// Standing still (animations off, Reduce Motion): all four hooves flat on the
+// snow. ahead: how far in front of its joint each one is.
+const STAND = { nh: -4, fh: 9, nf: 2, ff: 11 };
+export function standing(name) {
+  const leg = LEGS[name];
+  return reach(leg, [leg.at[0] + STAND[name], GROUND], leg.table === FRONT ? 14 : 3);
+}
+
 // ---------- the keyframes ----------
 const STOPS = 20;
 const r1 = (n) => String(Math.round(n * 10) / 10).replace(/^(-?)0\./, '$1.');
@@ -131,6 +139,9 @@ export function gallopCss() {
   out.push(frames('rock', (p) => `translateY(${r1(body(p % 1).y / 10)}em) rotate(${r1(body(p % 1).tilt)}deg)`));
   return out.join('\n');
 }
+
+// Each bone's turn inside the one above it, in CSS degrees (a standing leg's).
+export const turns = (angles) => angles.map((a, i) => -(a - (i ? angles[i - 1] : 0)));
 
 // When each hoof lands (a point of the stride) and where: the snow it kicks up starts there.
 export const landings = Object.fromEntries(

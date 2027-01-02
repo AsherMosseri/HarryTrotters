@@ -6,7 +6,7 @@
 //           (functions/shared/winter.js inSeason; scripts/test-loading.mjs checks)
 //   file:   what's drawn; build(text) fills in what's worked out
 import { readFileSync } from 'node:fs';
-import { GROUND, LEGS, SPEED, STRIDE, gallopCss, landings } from './gallop.mjs';
+import { GROUND, LEGS, SPEED, STRIDE, gallopCss, landings, standing, turns } from './gallop.mjs';
 
 const n = (x, d = 3) => String(Number(x.toFixed(d))).replace(/^(-?)0\./, '$1.');
 const em = (units) => `${n(units / 10)}em`;
@@ -26,7 +26,9 @@ const joint = '<svg viewBox="0 0 10 10" width="1em" height="1em"><use href="#wnj
 function legHtml(name) {
   const { at, bones } = LEGS[name];
   const kind = name[1];
-  const part = (i) => `${name}${'uml'[i]}`;
+  const still = turns(standing(name));
+  // The turn is how it stands; the gallop's keyframes go over it.
+  const part = (i) => `${name}${'uml'[i]};transform:rotate(${n(still[i], 1)}deg)`;
   return (
     `<div class="leg" style="left:${em(at[0])};top:${em(at[1])}"><div style="animation-name:${part(0)}">` +
     `<div style="top:${em(bones[0])};animation-name:${part(1)}"><div style="top:${em(bones[1])};animation-name:${part(2)}">${bone(`${kind}l`)}</div>${bone(`${kind}m`)}${joint}</div>` +

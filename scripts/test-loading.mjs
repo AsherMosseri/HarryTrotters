@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { inSeason } from '../functions/shared/winter.js';
-import { GROUND, LEGS, SPEED, STRIDE, gallopCss, hoof } from '../loading/gallop.mjs';
+import { GROUND, LEGS, SPEED, STRIDE, gallopCss, hoof, standing } from '../loading/gallop.mjs';
 import { SEASONS, seasonHtml, withSeasons } from '../loading/seasons.mjs';
 
 let passed = 0;
@@ -58,6 +58,16 @@ for (const [name, leg] of Object.entries(LEGS)) {
 }
 for (const f of css.matchAll(/@keyframes (\w+)\{0%\{([^}]*)\}.*?100%\{([^}]*)\}\}/g)) ok(f[2] === f[3], `${f[1]}: ends where it starts`);
 ok(Math.abs(1 / STRIDE - 1.9) < 0.01, 'about 1.9 strides a second');
+
+// ---------- standing still (animations off, Reduce Motion) ----------
+for (const name of Object.keys(LEGS)) {
+  const leg = LEGS[name];
+  const s = standing(name);
+  let [x, y] = leg.at;
+  leg.bones.forEach((len, i) => ((x += len * Math.sin((s[i] * Math.PI) / 180)), (y += len * Math.cos((s[i] * Math.PI) / 180))));
+  ok(Math.abs(y - GROUND) < 1, `${name}: standing, its hoof is on the ground (${y.toFixed(1)} of ${GROUND})`);
+  ok(Math.abs(x - leg.at[0]) < 15, `${name}: and under it (${(x - leg.at[0]).toFixed(1)} away)`);
+}
 
 // ---------- the seasons ----------
 const winter = SEASONS.find((s) => s.id === 'winter');

@@ -262,6 +262,14 @@ try {
     await ctx.close();
   }
 
+  // ---------- the sun by day, the moon at night ----------
+  for (const scheme of ['light', 'dark']) {
+    const { page, ctx } = await open({ scheme });
+    const sky = await page.evaluate(() => ['.dn', '.nt'].map((c) => document.querySelector(`#splash .wn ${c}`).getBoundingClientRect().width > 0));
+    check(sky[0] === (scheme === 'light') && sky[1] === (scheme === 'dark'), `${scheme}: ${scheme === 'light' ? 'the sun, no moon' : 'the moon, no sun'}`);
+    await ctx.close();
+  }
+
   // ---------- animations off, Reduce Motion ----------
   for (const [what, o, moving] of [
     ['animations off', { motion: 'off' }, false],
@@ -273,6 +281,15 @@ try {
     const a = await at();
     await sleep(300);
     check(((await at()) !== a) === moving, `${what}: ${moving ? 'it moves' : 'a still picture'}`);
+    if (!moving) {
+      // It stands there: level, all four hooves on the snow, no puffs of it.
+      const still = await page.evaluate(() => {
+        const wn = document.querySelector('#splash .wn');
+        const hooves = [...wn.querySelectorAll('.leg .k')].map((k) => k.getBoundingClientRect().bottom);
+        return { spread: Math.max(...hooves) - Math.min(...hooves), high: wn.querySelector('.leg').getBoundingClientRect().height, n: hooves.length, puffs: [...wn.querySelectorAll('.pf')].filter((p) => getComputedStyle(p).opacity !== '0').length, running: document.getAnimations().length };
+      });
+      check(still.n === 4 && still.spread < 12 && !still.puffs && !still.running, `${what}: the horse just stands there (${still.n} hooves within ${still.spread.toFixed(1)} px, ${still.puffs} puffs, ${still.running} animations)`);
+    }
     if (SHOTS && !moving) await page.screenshot({ path: join(SHOTS, `winter-still.png`) });
     await ctx.close();
   }
