@@ -21,10 +21,13 @@ export function backSteps({ history, listen, later = (f, ms) => setTimeout(f, ms
     if (have > open.length) {
       going = true;
       history.go(open.length - have);
-      // (If nothing comes of it, because the step was already gone, carry on.)
+      // (If nothing comes of it, because the step was already gone, carry on.
+      // Never by going back again: a slow phone may only be late, and two steps
+      // back would leave the app. Where we are is marked as the right place.)
       later(() => {
         if (!going) return;
         going = false;
+        if (depth() > open.length) history.replaceState({ ...history.state, scout: open.length }, '');
         soon();
       }, 600);
     }

@@ -820,6 +820,28 @@ scene('8 busy', phone(), async (t) => {
   await sleep(1500);
   ok(await t.btn('Up').isVisible(), 'a quick tap on a busy phone still picks the part');
 });
+scene('8 slow back', phone(), async (t) => {
+  const { p, ok } = t;
+  // Going back takes the browser 0.9 s. (Twice would leave the app.)
+  await p.evaluate(() => {
+    const go = History.prototype.go;
+    History.prototype.go = function (n) { setTimeout(() => go.call(this, n), 900); };
+  });
+  await t.tap(p.locator('.rb-tab', { hasText: 'Pieces' }));
+  await sleep(700);
+  await t.tap('Close');
+  await sleep(3000);
+  ok(await p.locator('.rb-dock').count(), 'closing a card on a slow phone stays in the app');
+  await t.tap(p.locator('.rb-tab', { hasText: 'Pieces' }));
+  await sleep(700);
+  await t.tap(p.locator('.rb-row', { hasText: 'Intake' }));
+  await sleep(700);
+  await t.tap('Back');
+  await sleep(300);
+  await t.tap('Close');
+  await sleep(3500);
+  ok((await p.locator('.rb-dock').count()) && !(await p.locator('.rb-panel').count()), 'and so do two cards, one right after the other');
+});
 scene('8 calm', phone(390, 844, { reducedMotion: 'reduce' }), async (t) => {
   await t.still();
   const a = (await t.robot('r.stats()')).frames;
@@ -1351,7 +1373,7 @@ scene('11 double taps', phone(), async (t) => {
 });
 scene('11 deleted while its drawing goes up', phone(), async (t) => {
   const { p, ok } = t;
-  await t.stub('const u = s.uploadScoutPhoto.bind(s); s.uploadScoutPhoto = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); return u(...a); }');
+  await t.stub('const u = s.uploadScoutPhoto.bind(s); s.uploadScoutPhoto = async (...a) => { await new Promise((r) => setTimeout(r, 1500)); await window.__held; const x = await u(...a); window.__up = (window.__up || 0) + 1; return x; }');
   const gone = () => p.evaluate(() => (globalThis.__scoutPhotosDeleted || []).length);
   const one = async () => {
     await fromList(t, 'wheel fr');
@@ -1384,10 +1406,15 @@ scene('11 deleted while its drawing goes up', phone(), async (t) => {
   // Somebody else deletes it.
   await t.tap('Close');
   const before = await gone();
+  const ups = await p.evaluate(() => window.__up);
+  // (The upload waits until the suggestion is gone, however slow this computer is.)
+  await p.evaluate(() => { window.__held = new Promise((r) => (window.__letUp = r)); });
   await one();
   const id = (await pinsOf(t)).at(-1).id;
   await t.stub(`s.deleteRobotPin(${JSON.stringify(id)})`);
-  await sleep(2600);
+  await p.evaluate(() => window.__letUp());
+  await p.waitForFunction((n) => window.__up > n, ups, { timeout: 20000 });
+  await sleep(1000);
   ok((await gone()) === before + 1 && !/didn’t send/.test(await toast(t)), 'somebody else deleted it: no file left, and nothing to try again');
 });
 scene('11 a piece that isn’t there', phone(), async (t) => {
