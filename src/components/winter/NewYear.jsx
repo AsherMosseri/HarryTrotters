@@ -27,7 +27,9 @@ export default function NewYearLine() {
     return (
       <p className="ws-ny">
         <span aria-hidden="true" className="ws-ny-spark" />
-        Happy New Year! Welcome to <b>{day}</b>.
+        <span>
+          Happy New Year! Welcome to <b>{day}</b>.
+        </span>
       </p>
     );
   return null;

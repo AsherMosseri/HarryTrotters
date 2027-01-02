@@ -18,6 +18,8 @@
 // person's chat numbers are only their own messages and reactions, team
 // totals count only channels everyone can see, and deleted messages never
 // count. No ranks anywhere: personal slides compare you only to yourself.
+// Your hours with the app open (appTime.js) are yours alone: onlyMyTime takes
+// everyone else's out of what team management's preview gets.
 
 import { HOUR, mergedMs } from './hours.js';
 import { addDay, dayAdds, weekStart } from './streaks.js';
@@ -27,6 +29,7 @@ import { seasonOf } from './matches.js';
 import { coinsText } from './coinText.js';
 import { levelOf, petsIn, stageOf, totalXp } from './pets.js';
 import { petBests } from './arcadeHome.js';
+import { appLine, appMs, appTimeLabel } from './appTime.js';
 
 export const WRAPPED_DOC = 'wrapped'; // settings/wrapped: open or not, the season, its dates
 export const WRAPPED_LINK = 'wrapped'; // a notification's open: opens the story
@@ -503,6 +506,7 @@ export function computeWrapped(input) {
         topEmoji: emoji[0] ? { e: emoji[0][0], n: emoji[0][1] } : null,
         emoji: emoji.slice(0, 5).map(([e, n]) => ({ e, n })),
       },
+      app: { ms: appMs(input.appTime?.[name], from, to) },
       firstDay,
     };
     raw[name] = stats;
@@ -726,6 +730,9 @@ export function guessChoices(ms, key = '') {
   return { choices: turned, answer: h };
 }
 
+// The preview's numbers, with nobody's hours in the app but the one looking's.
+export const onlyMyTime = (people, me) => Object.fromEntries(Object.entries(people).map(([name, { app, ...x }]) => [name, name === me ? { app, ...x } : x]));
+
 // ---------- the story ----------
 // Each slide: { id, group, kind (its layout and motion), ...what it shows }.
 // Empty ones are left out; someone with nothing gets a warm slide instead.
@@ -767,6 +774,7 @@ export function slidesFor(me, team, win) {
     if (F.arcadeWins > 0) add({ id: 'fun-arcade', group: 'fun', kind: 'pixel', wins: F.arcadeWins, best: F.arcadeBest });
     if (F.coins > 0) add({ id: 'fun-coins', group: 'fun', kind: 'coins', coins: F.coins, text: coinsText(F.coins) });
     if (F.messages > 0 || F.topEmoji) add({ id: 'fun-chat', group: 'fun', kind: 'emoji', messages: F.messages, emoji: F.topEmoji, list: F.emoji, reactions: F.reactions, line: messagesLines(F.messages) });
+    if (me.app?.ms >= 60000) add({ id: 'fun-app', group: 'fun', kind: 'phone', ms: me.app.ms, when: appTimeLabel(win?.sid), line: appLine(me.app.ms) });
   } else add({ id: 'warm', group: 'intro', kind: 'warm' });
   if (team && team.people > 0) {
     add({ id: 'team-drive', group: 'team', kind: 'drive', ...driveFor(team, win) });

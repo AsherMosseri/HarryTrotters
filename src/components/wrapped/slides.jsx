@@ -4,7 +4,7 @@
 // calendar, tear the page, spin the donut, grow the bars, stack the boxes,
 // deal the cards, high-five your crew, ping the radar, draw the tallies, pull
 // the lever, tear the tickets, feed your pet, press start, catch the coins,
-// pop the emoji, scratch your title. Left alone, each finishes by itself.
+// pop the emoji, open the app, scratch your title. Left alone, each finishes by itself.
 // The team's slides are in teamSlides.jsx. The story (WrappedStory.jsx)
 // shows one at a time and passes:
 //   s            the slide          me, team, win, name   the numbers and who
@@ -1712,6 +1712,46 @@ function Emoji({ s, calm, fx, play, onWait, out }) {
   );
 }
 
+// Hours with the app open: a phone with one app on it. Tap it and it opens.
+function Phone({ s, fx, calm, play, onWait, out }) {
+  const r = useReveal(onWait, { out });
+  const short = s.ms < HOUR;
+  const n = short ? Math.floor(s.ms / 60000) : s.ms / HOUR;
+  const open = () => {
+    if (r.doneRef.current) return;
+    play('pop');
+    fx?.burst({ n: 60 });
+    r.finish();
+  };
+  return (
+    <div className={`wr-body wr-phone-body${r.done ? ' done' : ''}`}>
+      <Kicker>{s.when}</Kicker>
+      <div className="wr-phone">
+        <i className="wr-phone-screen" aria-hidden="true" />
+        {r.done ? (
+          <div className="wr-phone-in">
+            <Count to={n} calm={calm} delay={250} ms={1300} format={short ? whole : oneDecimal} className="wr-mid" />
+            <b>{short ? (n === 1 ? 'minute' : 'minutes') : oneDecimal(n) === '1' ? 'hour' : 'hours'}</b>
+            <span>with this app open</span>
+          </div>
+        ) : (
+          <button type="button" className="wr-phone-app wr-grab" onPointerDown={(e) => (e.stopPropagation(), r.touch())} onClick={open} aria-label="Open the app">
+            <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" draggable="false" />
+            <span>Trotters</span>
+          </button>
+        )}
+      </div>
+      {r.done ? (
+        <Line i={3} className="wr-phone-line">
+          {s.line}
+        </Line>
+      ) : (
+        <Hint on={r.hint}>Tap the app to open it</Hint>
+      )}
+    </div>
+  );
+}
+
 // ---------- you ----------
 // Your title: scratch the card with your finger to reveal it.
 function Title({ s, calm, fx, play, onWait, out }) {
@@ -1897,5 +1937,6 @@ export const SLIDES = {
   pixel: Pixel,
   coins: Coins,
   emoji: Emoji,
+  phone: Phone,
   title: Title,
 };
