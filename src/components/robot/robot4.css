@@ -79,6 +79,7 @@
 .rb.side:not([class*='is-']) .rb-low { flex-wrap: wrap-reverse; }
 .rb.side[class*='is-'] .rb-low { right: 408px; }
 .rb.side[class*='is-'] .rb-low .rb-views button { min-height: 46px; }
+.rb.side.roomy:is(.is-pieces, .is-list) .rb-low .rb-views button { min-height: 62px; }
 .rb.side[class*='is-'] .rb-low { flex-wrap: wrap-reverse; }
 
 .rb-btn { min-height: 48px; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 650; line-height: 1.2; text-align: center; cursor: pointer; }

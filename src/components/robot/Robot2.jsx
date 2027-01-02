@@ -351,7 +351,9 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const pickVersion = (id) => {
     if (id === version?.id) return;
     setPicked(null);
-    if (id === other?.id) setOtherId(version.id);
+    // In What’s new the two swap; anywhere else it's against the one before it.
+    if (mode !== 'new' || newsTab !== 'new') setOtherId('');
+    else if (id === other?.id) setOtherId(version.id);
     setVersionId(id);
   };
   const putIdea = (l) => {
@@ -783,7 +785,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
           load={loadViewer}
           onClose={(added) => {
             setAdding(false);
-            if (added === true) setVersionId('');
+            if (added === true) (setVersionId(''), setOtherId(''));
           }}
           onUpload={api.uploadRobotVersion}
         />

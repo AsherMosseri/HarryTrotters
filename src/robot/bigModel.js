@@ -355,7 +355,13 @@ async function bake(model, { stop = () => {}, onProgress } = {}) {
         p.geometry.dispose();
         p.map?.dispose();
         p.map?.image?.close?.();
+        for (const name of Object.keys(p.geometry.attributes)) p.geometry.deleteAttribute(name);
+        p.geometry.setIndex(null);
+        p.key = null;
       }
+      buckets.clear();
+      atoms.length = 0;
+      nodes.clear();
       // Nothing big stays behind, even if somebody still holds this.
       this.packs = [];
       this.atoms = [];
