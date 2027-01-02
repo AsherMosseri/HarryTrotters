@@ -533,7 +533,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, o
   // The room there is for the robot, in pixels.
   function roomNow() {
     const [p] = panes();
-    return { uw: Math.max(90, p.w - (p.pad.r || 0) - (p.pad.l || 0)), uh: Math.max(90, H - (p.pad.b || 0) - (p.pad.t || 0)) };
+    return { uw: Math.max(70, p.w - (p.pad.r || 0) - (p.pad.l || 0)), uh: Math.max(70, H - (p.pad.b || 0) - (p.pad.t || 0)) };
   }
   function distNow() {
     const { uw, uh } = roomNow();

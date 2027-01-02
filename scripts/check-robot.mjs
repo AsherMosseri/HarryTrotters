@@ -857,7 +857,7 @@ for (const [name, size] of SIZES)
       const box = (q) => document.querySelector(q)?.getBoundingClientRect();
       const [c, top] = [box('.rb-panel'), box('.rb-top')];
       const beside = c.width < s.width * 0.7 && c.left > s.left + 100;
-      const free = { l: 0, r: beside ? c.left - s.left : s.width, t: Math.max(0, top.bottom - s.top), b: beside ? s.height : c.top - s.top };
+      const free = { l: 0, r: beside ? c.left - s.left : s.width, t: top.height ? Math.max(0, top.bottom - s.top) : 0, b: beside ? s.height : c.top - s.top };
       const e = r.extent();
       return { free, e, out: Math.max(free.l - e.l, e.r - free.r, free.t - e.t, e.b - free.b), fill: Math.max((e.r - e.l) / (free.r - free.l), (e.b - e.t) / (free.b - free.t)) };
     });

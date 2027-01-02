@@ -45,7 +45,7 @@
 .rb.phone .rb-tabs { width: 100%; pointer-events: auto; }
 .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 11px; flex: 1 1 auto; justify-content: center; }
 .rb.phone .rb-showall { left: max(12px, env(safe-area-inset-left)); }
-.rb.phone:is(.is-move, .is-pick, .is-ideas, .is-suggest) .rb-top { display: none; }
+.rb.phone:is(.is-move, .is-pick, .is-ideas, .is-suggest, .mini.is-pin) .rb-top { display: none; }
 @media (max-width: 389px) {
   .rb.phone .rb-tabs { gap: 6px; }
   .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 7px; font-size: 14.5px; gap: 5px; }
@@ -131,6 +131,7 @@
 
 .rb-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .rb-tile { min-height: 68px; padding: 9px 2px 8px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; text-align: center; cursor: pointer; }
+.rb-tile span { max-width: 100%; overflow-wrap: anywhere; }
 .rb-tile.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); }
 
 .rb-pick { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 13px; background: var(--rb-fill); }
@@ -223,18 +224,22 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb-small { margin-top: -6px !important; }
 .rb.is-move.phone:not(.side) .rb-panel { max-height: 62%; }
 /* A small phone: every button fits, and the robot gets the rest. */
-.rb.tiny.is-move .rb-panel { max-height: calc(100% - 92px) !important; }
-.rb.tiny.is-move .rb-head { padding-block: 8px 6px; }
-.rb.tiny.is-move .rb-head h2 { font-size: 17px; }
-.rb.tiny.is-move .rb-head .rb-pick { width: 132px; }
-.rb.tiny.is-move .rb-x { align-self: center; }
-.rb.tiny.is-move .rb-body { padding-block: 2px 8px; gap: 6px; }
-.rb.tiny.is-move :is(.rb-ways, .rb-three, .rb-foot-2) { gap: 6px; }
-.rb.tiny.is-move .rb-foot { padding-block: 6px 8px; }
-.rb.tiny.is-move :is(.rb-panel .rb-btn, .rb-pick button) { min-height: 44px; }
+.rb.tiny.is-move:not(.side) .rb-panel { max-height: calc(100% - 92px) !important; }
+.rb:is(.tiny, .short).is-move .rb-head { padding-block: 8px 6px; }
+.rb:is(.tiny, .short).is-move .rb-head h2 { font-size: 17px; }
+.rb:is(.tiny, .short).is-move .rb-head .rb-pick { width: 132px; }
+.rb:is(.tiny, .short).is-move .rb-x { align-self: center; }
+.rb:is(.tiny, .short).is-move .rb-body { padding-block: 2px 8px; gap: 6px; }
+.rb:is(.tiny, .short).is-move :is(.rb-ways, .rb-three, .rb-foot-2) { gap: 6px; }
+.rb:is(.tiny, .short).is-move .rb-foot { padding-block: 6px 8px; }
+.rb:is(.tiny, .short).is-move :is(.rb-panel .rb-btn, .rb-pick button) { min-height: 44px; }
 .rb-four { display: grid; grid-template-columns: 0.8fr 1.1fr 0.8fr 1.1fr; gap: 6px; }
-.rb-four .rb-btn { padding: 4px 2px; font-size: 14.5px; white-space: nowrap; }
-.rb.tiny.is-move .rb-part { width: 100%; }
+.rb-four .rb-btn { padding: 4px 2px; font-size: 14.5px; }
+.rb:is(.tiny, .short).is-move .rb-part { width: 100%; }
+.rb.mini.short.is-move .rb-panel { top: 4px; max-height: calc(100% - 8px); }
+.rb.mini.short.is-move .rb-head { padding-block: 4px; }
+.rb.mini.short.is-move .rb-body { gap: 4px; padding-bottom: 6px; }
+.rb.mini.short.is-move :is(.rb-ways, .rb-three, .rb-four) { gap: 4px; }
 
 /* ---------- suggesting ---------- */
 .sq-flow.rb-flow { z-index: 50; } /* under "Throw this suggestion away?" */

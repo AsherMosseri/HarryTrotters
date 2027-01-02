@@ -265,7 +265,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
     if (s.width < 2 || s.height < 2) return;
     const short2 = s.height < 360 && s.width >= 460;
     const side2 = short2 || s.width >= 900 || (s.width > s.height * 1.15 && s.width >= (s.height < 560 ? 560 : 760));
-    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy', !side2 && s.height < 560 && 'tiny', !side2 && s.height < 430 && 'mini', s.height < 480 && 'low'].filter(Boolean).join(' '));
+    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy', !side2 && s.height < 560 && 'tiny', ((!side2 && s.height < 430) || (short2 && s.height < 330)) && 'mini', s.height < 480 && 'low'].filter(Boolean).join(' '));
     const box = (x) => (x ? x.getBoundingClientRect() : null);
     const bar = box(topBar.current);
     const p = box(panel.current);
@@ -972,7 +972,7 @@ function Page({ robot: data, versions, versionId, setVersionId, draft, tasks, pa
             {...frame}
             name={selName}
             moved={!!own(M.now, sel)}
-            small={tiny}
+            small={tiny || short}
             mini={room.includes('mini')}
             M={M}
             how={how}
