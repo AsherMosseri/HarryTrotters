@@ -6,7 +6,7 @@ import { AutoTextarea } from '../common.jsx';
 import { PopUp } from '../scout/pieces.jsx';
 import { countWords, sizeWords } from '../../robot/robotLogic.js';
 import { confirmDialog } from '../Dialogs.jsx';
-import { guardPage, holdReload } from '../../leaveGuard.js';
+import { guardPage, holdReload, tieToPerson } from '../../leaveGuard.js';
 import { settle } from '../scout/secondTap.js';
 
 const MAX = 100 * 1024 * 1024; // storage.rules, /robot
@@ -18,7 +18,8 @@ export function Upload({ first, onClose, onUpload, load }) {
   const [notes, setNotes] = useState('');
   const [progress, setProgress] = useState(null);
   const sending = progress !== null;
-  const stop = useRef(null); // stops the upload
+  const stop = useRef(null); // stops the upload, while there's something to stop
+  const past = useRef(null); // goes off when there isn't anymore
   const asking = useRef(null);
   const over = useRef(false);
   const end = (added) => {
@@ -50,14 +51,16 @@ export function Upload({ first, onClose, onUpload, load }) {
       settle();
       const yes = await confirmDialog(
         stop.current
-          ? { title: 'Stop uploading?', body: 'This version won’t be added.', okLabel: 'Stop it', cancelLabel: 'Keep going' }
+          ? { title: 'Stop uploading?', body: 'This version won’t be added.', okLabel: 'Stop it', cancelLabel: 'Keep going', until: past.current.signal }
           : { title: 'Close without adding it?', body: 'The file isn’t uploaded yet.', okLabel: 'Close', cancelLabel: 'Keep going' },
       );
       settle();
       return yes;
     })().finally(() => (asking.current = null)));
   const close = async () => {
-    if ((typed || sending) && !(await mayClose())) return;
+    // (All of it is up: the last moment finishes by itself.)
+    const last = sending && !stop.current;
+    if (!last && (typed || sending) && !(await mayClose())) return;
     if (!over.current) stop.current?.abort();
     end();
   };
@@ -73,15 +76,30 @@ export function Upload({ first, onClose, onUpload, load }) {
         : undefined,
     [typed, sending], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  useEffect(() => (typed || sending ? holdReload() : undefined), [typed, sending]);
+  useEffect(() => (typed ? holdReload() : undefined), [typed]);
   const ready = file && check && !check.error && name.trim() && !sending;
   const send = async (e) => {
     e.preventDefault();
     if (!ready) return;
     setProgress(0);
     const mine = (stop.current = new AbortController());
-    const ok = await onUpload(file, { name: name.trim(), notes: notes.trim(), triangles: check.triangles, parts: check.parts }, setProgress, mine.signal);
-    stop.current = null;
+    const end1 = (past.current = new AbortController());
+    const done = () => {
+      stop.current = null;
+      end1.abort();
+    };
+    const on = (part) => {
+      if (part >= 1) done();
+      setProgress(part);
+    };
+    // Until it's done, whatever happens to this form: the app doesn't reload by
+    // itself, and signing out says what it would stop.
+    const free = holdReload();
+    const untie = tieToPerson({ words: () => `“${name.trim()}” is still uploading to the Robot page.`, forget: () => (mine.abort(), free(), untie()) });
+    const ok = await onUpload(file, { name: name.trim(), notes: notes.trim(), triangles: check.triangles, parts: check.parts }, on, mine.signal);
+    free();
+    untie();
+    done();
     if (ok === false) setProgress(null);
     else end(true);
   };

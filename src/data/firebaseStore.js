@@ -2885,17 +2885,15 @@ export const firebaseStore = {
     await new Promise((resolve, reject) =>
       task.on('state_changed', (s) => onProgress?.(s.bytesTransferred / s.totalBytes), reject, resolve),
     );
-    const url = await getDownloadURL(r);
-    if (signal?.aborted) {
-      await deleteObject(r).catch(() => {});
-      throw new Error('stopped');
-    }
-    // Stopped while this waits for the server: taken back.
-    signal?.addEventListener('abort', () => {
-      deleteDoc(ref).catch(() => {});
+    // All of it is up: it isn't stopped from here on. Only team management may
+    // delete a file or a version, so anybody else's would stay behind.
+    try {
+      const url = await getDownloadURL(r);
+      await setDoc(ref, { ...meta, path, url, size: file.size, by: actor.name, byUid: actor.uid, at: Date.now() });
+    } catch (e) {
       deleteObject(r).catch(() => {});
-    });
-    await setDoc(ref, { ...meta, path, url, size: file.size, by: actor.name, byUid: actor.uid, at: Date.now() });
+      throw e;
+    }
   },
 
   async deleteRobotVersion(version, pins, layouts) {
