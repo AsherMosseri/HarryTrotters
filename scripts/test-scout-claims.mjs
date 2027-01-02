@@ -68,7 +68,7 @@ ok(page.includes("x.kind === 'match'") && page.includes("x.kind === 'pit'"), 'th
 
 // ---------- the rules ----------
 const rules = read('firestore.rules');
-ok(rules.includes("d.kind in ['match', 'pit', 'claim'] && (d.kind != 'claim' || id == 'claim-' + request.auth.uid)"), 'a watching note only under your own id');
+ok(rules.includes("d.kind in ['match', 'pit', 'claim'] && (d.kind == 'claim' ? id == 'claim-' + request.auth.uid : !id.matches('claim-.*'))"), 'a watching note only under your own id, and nothing else there');
 ok(rules.length < 79000, `the rules still fit (${rules.length} characters)`);
 
 done();

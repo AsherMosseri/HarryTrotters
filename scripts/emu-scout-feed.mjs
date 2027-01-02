@@ -177,6 +177,16 @@ ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${other.uid}`), claim(
 ok(await denied(setDoc(doc(other.db, 'scoutData', mine), claim(other))), 'nobody writes over yours');
 ok(await denied(setDoc(doc(member.db, 'scoutData', 's7'), claim(member))), 'only one a person: no other id');
 ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${member.uid}`), claim(member, { by: 'Ana Ruiz' }))), 'nor with someone else’s name');
+// A match or a pit scout in someone's place would keep them from ever saying it.
+const third = await device('Sofia Moreau');
+for (const kind of ['match', 'pit']) {
+  ok(await denied(setDoc(doc(member.db, 'scoutData', `claim-${third.uid}`), data(member, { kind }))), `no ${kind} in someone else’s place`);
+  ok(await denied(setDoc(doc(member.db, 'scoutData', mine), data(member, { kind }))), `nor your own turned into a ${kind}`);
+}
+ok(await denied(setDoc(doc(member.db, 'scoutData', 'claim-nobody'), data(member))), 'nor with any claim- id');
+ok(await denied(setDoc(doc(manager.db, 'scoutData', `claim-${third.uid}`), data(manager, { kind: 'pit' }))), 'nor does team management');
+ok(!(await denied(setDoc(doc(third.db, 'scoutData', `claim-${third.uid}`), claim(third)))), 'so their place is free');
+ok(!(await denied(setDoc(doc(member.db, 'scoutData', 'pclaim-1'), data(member, { kind: 'pit' })))), 'any other id is fine');
 ok(!(await denied(getDoc(doc(other.db, 'scoutData', mine)))), 'the others see it');
 ok(!(await denied(deleteDoc(doc(member.db, 'scoutData', mine)))), 'and it goes when they’re done');
 

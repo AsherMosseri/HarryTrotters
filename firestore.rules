@@ -1270,8 +1270,8 @@ service cloud.firestore {
         && serverTime(request.resource.data, 'updatedAt');
       allow delete: if isMember() && (isManager() || mineEntry());
     }
-    // scoutPicks/main: the pick list for alliance selection (order, teams not
-    // to pick, teams other alliances took). Everyone reads; team management edits.
+    // scoutPicks/main: the pick list (order, not to pick, already taken).
+    // Everyone reads; team management edits.
     match /scoutPicks/{id} {
       allow read: if isMember();
       allow write: if isManager() && id == 'main'
@@ -1280,12 +1280,12 @@ service cloud.firestore {
         && request.resource.data.get('dont', []) is list && request.resource.data.get('dont', []).size() <= 200
         && request.resource.data.get('taken', []) is list && request.resource.data.get('taken', []).size() <= 200;
     }
-    // Scout 2.0 (4.0). scoutData/{id}: a match's details (its scoutEntries id),
-    // a pit scout, or who's watching a robot now (claim-{uid}, your own only).
+    // Scout (4.0): a match's details (its scoutEntries id), a pit scout, or who's
+    // watching a robot now (claim-{uid}: your own, and nothing else there).
     match /scoutData/{id} {
       function okData(d) {
         return d.keys().hasOnly(['kind', 'team', 'event', 'd', 'by', 'byUid', 'at', 'updatedAt'])
-          && d.kind in ['match', 'pit', 'claim'] && (d.kind != 'claim' || id == 'claim-' + request.auth.uid) && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
+          && d.kind in ['match', 'pit', 'claim'] && (d.kind == 'claim' ? id == 'claim-' + request.auth.uid : !id.matches('claim-.*')) && d.team is int && d.d is map && d.d.size() <= 40 && d.get('event', '') is string;
       }
       allow read: if isMember();
       allow create: if isMember() && okData(request.resource.data) && request.resource.data.byUid == request.auth.uid && isMe(request.resource.data.by);
