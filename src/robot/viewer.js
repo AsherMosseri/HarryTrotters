@@ -7,6 +7,7 @@
 //   solo      a piece taken out by itself (its key)
 //   ghost     with solo: where it goes, in a see-through robot
 //   lit       a piece that glows
+//   look      a piece to go close to; around: how solid the rest is then
 //   explode   0 to 1, pulled apart
 //   hidden, clear   keys that are hidden, or see-through
 //   tint      { key: color } what changed; everything else goes faint
@@ -260,7 +261,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     const f = solo || tint ? 0 : S.explode || 0;
     const f0 = Math.min(1, f / 0.7);
     const f1 = Math.max(0, (f - 0.3) / 0.7);
-    parts.opTo.fill(solo ? (S.ghost ? FAINT : 0) : tint ? 0.16 : 1);
+    parts.opTo.fill(solo ? (S.ghost ? FAINT : 0) : tint ? 0.16 : (S.around ?? 1));
     parts.glowTo.fill(0);
     parts.offTo.fill(0);
     if (f > 0) {
@@ -273,7 +274,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       for (let i = 0; i < n; i++) sum.get(robot.atoms[i].node.key).toArray(parts.offTo, i * 3);
     }
     if (!isOld && !tint && !solo) {
-      for (const [a, b] of st.ranges(S.clear)) parts.opTo.fill(0.22, a, b);
+      for (const [a, b] of st.ranges(S.clear)) parts.opTo.fill(Math.min(0.22, S.around ?? 1), a, b);
       for (const [a, b] of st.ranges(S.hidden)) parts.opTo.fill(0, a, b);
     }
     if (tint)
@@ -327,12 +328,12 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       goal.r = S.ghost ? robot.radius * 0.96 : Math.max(solo.r * 1.16, robot.span * 0.022);
     } else if (look) {
       goal.t.copy(look.center);
-      goal.r = Math.min(robot.radius, Math.max(look.r * 2.4, robot.radius * 0.42));
+      goal.r = Math.min(robot.radius, Math.max(look.r * 2.4, robot.radius * 0.56));
       if (look.box.isEmpty()) goal.r = robot.radius;
     } else {
       goal.t.copy(robot.center);
       goal.t.y += robot.span * 0.04 * f;
-      goal.r = robot.radius * (0.94 + 0.95 * f);
+      goal.r = robot.radius * (0.94 + 0.8 * f);
     }
     if (was.solo !== S.solo || was.look !== S.look || !!was.ghost !== !!S.ghost || was.which !== S.which) {
       goal.zoom = 1;
@@ -483,6 +484,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
       for (const s of stages()) s.group.visible = s === st;
       if (!st) return;
       const { robot } = st;
+      if (both()) floor.visible = false; // (it would stop short at the middle)
       floor.position.set(robot.center.x, robot.box.min.y - robot.span * 0.004, robot.center.z);
       floor.scale.setScalar(Math.max(robot.size.x, robot.size.z) * 2);
     };
@@ -1016,6 +1018,13 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, c
     // Everything where it's going, now.
     settle() {
       jump();
+      for (const st of stages()) (write(st), (st.busy = false));
+      view.dist = distNow();
+      shadowDue = true;
+      floor.material.opacity = floorTo;
+      floor.visible = floorTo > 0.01 && !!now;
+      setSharp(1);
+      paint();
       wake();
     },
     // For the checks: how much it has drawn, and what the graphics card holds.

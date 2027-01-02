@@ -81,9 +81,14 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const panel = useRef(null);
   const viewer = useRef(null);
   const [ready, setReady] = useState(0); // which picture is up (0: none)
+  const made = useRef(0);
   const [lost, setLost] = useState(''); // '', 'wait', 'gone'
   const [again, setAgain] = useState(0);
-  const [side, setSide] = useState(false);
+  // How much room there is: side (the cards go beside the robot), short (a
+  // phone on its side: everything goes beside it), roomy (and the slider too).
+  const [room, setRoom] = useState('');
+  const side = room.includes('side');
+  const short = room.includes('short');
   const main = useRobotFile(can ? engine : null, version, () => viewer.current?.setRobot(null));
   const old = useRobotFile(can && main.robot && within('new') && newsTab === 'new' ? engine : null, other, () => viewer.current?.setOther(null));
   const robot = main.robot;
@@ -104,7 +109,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     let v;
     try {
       v = engine.createViewer(canvas, {
-        onTap: (hit) => on.current.tap(hit),
+        onTap: (hit, at) => on.current.tap(hit, at),
         onFrame: () => on.current.frame(),
         onMove: (key, at) => setM((m) => movePart(m, key, at)),
         onLost: () => setLost('wait'),
@@ -130,7 +135,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     viewer.current = v;
     fitWas.current = '';
     setLost('');
-    setReady((n) => n + 1);
+    setReady((made.current += 1));
     return () => {
       viewer.current = null;
       v.dispose();
@@ -174,7 +179,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     const s = { glow, which: shows, hidden, clear, explode: moving || pin ? 0 : pull / 100 };
     if (mode === 'piece' || mode === 'suggest') Object.assign(s, { solo: sel, ghost: mode === 'piece' && !!top.ghost });
     else if (moving) Object.assign(s, { lit: sel, handles: mode === 'move' && sel ? how : '' });
-    else if (pin && has(pin.key)) Object.assign(s, { lit: pin.key, look: pin.key, hidden: showPiece(nodes, hidden, pin.key) });
+    else if (pin && has(pin.key)) Object.assign(s, { lit: pin.key, look: pin.key, around: 0.3, hidden: showPiece(nodes, hidden, pin.key) });
     let slide = false;
     if (newsOn) {
       const of = (...kinds) => Object.fromEntries(changes.filter((c) => kinds.includes(c.kind)).map((c) => [c.key, TINT[c.kind]]));
@@ -203,8 +208,9 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     if (!el) return;
     const s = el.getBoundingClientRect();
     if (s.width < 2 || s.height < 2) return;
-    const side2 = s.width >= 900 || (s.width > s.height * 1.15 && s.height < 560 && s.width >= 560);
-    setSide(side2);
+    const short2 = s.height < 360 && s.width >= 460;
+    const side2 = short2 || s.width >= 900 || (s.width > s.height * 1.15 && s.width >= (s.height < 560 ? 560 : 760));
+    setRoom([side2 && 'side', short2 && 'short', s.width >= 1000 && 'roomy'].filter(Boolean).join(' '));
     const box = (x) => (x ? x.getBoundingClientRect() : null);
     const bar = box(topBar.current);
     const p = box(panel.current);
@@ -212,7 +218,8 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     const pad = { t: bar && bar.height && bar.bottom > s.top + 2 && bar.top < s.bottom ? Math.round(bar.bottom - s.top + 6) : 12, r: 0, b: 12, l: 0 };
     if (p && p.width < s.width * 0.7 && p.right > s.right - 40 && p.height > 0) pad.r = Math.round(s.right - p.left + 6);
     else if (p) pad.b = Math.round(Math.min(s.height * 0.68, s.bottom - p.top + 4));
-    if (d?.height && d.top - s.top < 30 && !side2) pad.t = Math.round(d.bottom - s.top + 8);
+    if (d?.height && short2) pad.r = Math.max(pad.r, Math.round(s.right - d.left + 6));
+    else if (d?.height && d.top - s.top < 30 && !side2) pad.t = Math.round(d.bottom - s.top + 8);
     else if (d?.height) pad.b = Math.max(pad.b, Math.round(Math.min(s.height * 0.5, s.bottom - d.top + 4)));
     const key = JSON.stringify([s.width, s.height, pad, devicePixelRatio]);
     if (!viewer.current || fitWas.current === key) return;
@@ -281,10 +288,17 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
     await go({ mode: 'move', key });
   };
   const putSel = (key) => setStack((s) => s.map((c) => (c.mode === 'move' ? { ...c, key } : c)).filter((c) => c.mode !== 'pick'));
+  const openMark = (m) => (m.ids.length === 1 ? openPin(m.ids[0], mode === 'list') : openPiece(m.key, null, mode === 'list'));
   const openPin = (id, push) => go({ mode: 'pin', id }, push);
 
-  on.current.tap = (hit) => {
+  on.current.tap = (hit, xy) => {
     const key = hit?.key;
+    // A suggestion's marker under the finger. (The markers let touches through,
+    // so turning the robot can start on one.)
+    if (showMarks && xy) {
+      const near = marks.map((m) => [m, viewer.current.at(m.key, m.point)]).filter(([, a]) => a.on && Math.hypot(a.x - xy[0], a.y - xy[1]) < 22).sort((a, b) => Math.hypot(a[1].x - xy[0], a[1].y - xy[1]) - Math.hypot(b[1].x - xy[0], b[1].y - xy[1]))[0];
+      if (near) return openMark(near[0]);
+    }
     if (mode === 'suggest' || mode === 'pick' || mode === 'ideas') return;
     if (mode === 'move') return putSel(key || '');
     if (mode === 'piece') return hit ? undefined : back();
@@ -487,8 +501,8 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   const selName = sel ? nameOf(sel) : '';
   const piecePins = mode === 'piece' ? mine.filter((p) => p.key === sel) : [];
   const upName = mode === 'piece' && nodes?.get(sel)?.parent;
-  const showDock = quick && (mode === '' || (side && (mode === 'pieces' || mode === 'list')));
-  const showViews = quick && mode !== 'piece' && mode !== 'suggest' && (mode === '' || mode === 'move' || side);
+  const showDock = quick && (mode === '' || (room.includes('roomy') && !short && (mode === 'pieces' || mode === 'list')));
+  const showViews = quick && mode !== 'piece' && mode !== 'suggest' && (mode === '' || (!short && (mode === 'move' || side)));
   const error = engineError || main.error;
   const tab = (m) => mode === m || stack[0]?.mode === m;
 
@@ -500,7 +514,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
   );
 
   return (
-    <main className={`content rb${side ? ' side' : ''}${mode ? ` is-${mode}` : ''}${phone ? ' phone' : ''}`}>
+    <main className={`content rb${room ? ` ${room}` : ''}${mode ? ` is-${mode}` : ''}${phone ? ' phone' : ''}`}>
       {stack.map((c, i) => (c.mode === 'suggest' && !side ? null : <Step key={`${i} ${c.mode}`} onBack={back} />))}
       <div className="rb-top" ref={topBar}>
         <PageTitle>Robot</PageTitle>
@@ -528,7 +542,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
                 style={{ visibility: 'hidden' }}
                 ref={(el) => (el ? markEls.current.set(m.key, el) : markEls.current.delete(m.key))}
                 aria-label={`${countWords(m.ids.length, 'suggestion')} on the ${nameOf(m.key)}`}
-                onClick={() => (m.ids.length === 1 ? openPin(m.ids[0], mode === 'list') : openPiece(m.key, null, mode === 'list'))}
+                onClick={() => openMark(m)}
               >
                 <span>{m.ids.length}</span>
               </button>
@@ -599,7 +613,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
         )}
         {error && !robot && <Trouble error={error} isManager={isManager} onRetry={engineError ? retryEngine : main.retry} onVersions={versions.length > 1 ? () => (setNewsTab('versions'), go({ mode: 'new' })) : null} />}
         {robot && lost === 'gone' && (
-          <div className="rb-msg" role="alert">
+          <div className="rb-msg over" role="alert">
             <h2>The picture stopped</h2>
             <p>Your device needed the memory for something else. Nothing you did is lost.</p>
             <button type="button" className="rb-btn main" onClick={() => setAgain((n) => n + 1)}>
@@ -652,7 +666,7 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
           </Panel>
         )}
         {mode === 'suggest' && side && (
-          <Panel {...frame} label="Suggest a change" className="tall" close="Cancel" sub={<p>{selName}</p>} onBack={null} foot={sendBtn}>
+          <Panel {...frame} label="Suggest a change" className="tall" close="Cancel" sub={<p>{selName}</p>} onClose={back} onBack={null} foot={sendBtn}>
             {suggestBody}
           </Panel>
         )}
@@ -688,7 +702,10 @@ export default function Robot2({ robot: data, tasks, parts, actor, rename, api, 
             error={old.error}
             onRetry={old.retry}
             which={which === 'both' && !side ? 'new' : which}
-            setWhich={setWhich}
+            setWhich={(w) => {
+              setWhich(w);
+              if (picked && w === (picked.kind === 'removed' ? 'new' : picked.kind === 'added' ? 'old' : '')) setPicked(null);
+            }}
             wide={side}
             picked={picked && `${picked.kind} ${picked.key}`}
             onPick={pickChange}

@@ -79,7 +79,7 @@ export function News({ tab, setTab, versions, version, other, onVersion, onOther
   const both = versions.length > 1;
   const at = both ? tab : 'versions';
   return (
-    <Panel label={at === 'new' ? 'What’s new' : 'Versions'} className={at === 'new' ? '' : 'tall'} {...panel}>
+    <Panel label={at === 'new' ? 'What’s new' : 'Versions'} {...panel}>
       {both && (
         <Pick
           label="What to see"
@@ -222,7 +222,7 @@ export function Suggestions({ pins, version, versions, nameOf, rename, pics, onO
       </>
     );
   return (
-    <Panel label="Suggestions" className="tall" {...panel}>
+    <Panel label="Suggestions" {...panel}>
       <div className="rb-hint-row">
         <p>Tap a piece on the robot to suggest a change to it.</p>
         <button type="button" className="rb-btn" onClick={onPieces}>
@@ -426,7 +426,7 @@ export function MoveParts({ name, moved, M, how, setHow, onNudge, onBackOne, onU
 export function Ideas({ layouts, version, versions, actor, rename, onOpen, onDelete, ...panel }) {
   const list = [...layouts].sort((a, b) => (b.versionId === version.id) - (a.versionId === version.id) || (b.at || 0) - (a.at || 0));
   return (
-    <Panel label="Saved ideas" className="tall" {...panel}>
+    <Panel label="Saved ideas" {...panel}>
       {list.map((l) => {
         const here = l.versionId === version.id;
         const on = versions.find((v) => v.id === l.versionId)?.name;

@@ -49,6 +49,11 @@
   .rb.phone .rb-tabs { gap: 6px; }
   .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 7px; font-size: 14.5px; gap: 5px; }
   .rb.phone .rb-tab small { font-size: 12.5px; }
+  .rb-foot-2 .rb-btn { padding: 0 6px; }
+}
+@media (max-width: 340px) {
+  .rb.phone .rb-tabs { gap: 5px; }
+  .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 5px; font-size: 14px; gap: 4px; }
 }
 
 /* ---------- the bottom ---------- */
@@ -85,7 +90,7 @@
 
 /* ---------- where the suggestions are ---------- */
 .rb-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.rb-mark { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; pointer-events: auto; cursor: pointer; }
+.rb-mark { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; pointer-events: none; }
 .rb-mark span { width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50% 50% 50% 4px; background: #d9480f; color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgb(5 20 50 / 30%); transition: opacity 0.2s; }
 .rb-mark.behind span { opacity: 0.45; }
 
@@ -102,7 +107,15 @@
 .rb-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 12px; padding: 4px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
 .rb-body > * { flex: none; }
 .rb-foot { flex: none; display: grid; padding: 10px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--rb-line); }
+:is(.rb-foot-2, .rb-big) .rb-btn { padding-inline: 8px; }
 .rb-foot-2, .rb-big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Not much height: the whole card scrolls, its last buttons too, so the ones
+   you came for show first. */
+@media (max-height: 620px) {
+  .rb-panel:not(.tall) { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .rb-panel:not(.tall) .rb-head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .rb-panel:not(.tall) .rb-body { overflow: visible; }
+}
 .rb:not(.phone, .side) .rb-panel { left: 50%; right: auto; translate: -50% 0; bottom: 14px; width: min(520px, calc(100% - 28px)); border-radius: 22px; max-height: 56%; }
 .rb:not(.phone, .side) .rb-panel.tall { height: 56%; }
 .rb.side .rb-panel { left: auto; right: max(14px, env(safe-area-inset-right)); top: 14px; bottom: auto; width: 380px; max-height: calc(100% - 28px); border-radius: 20px; box-shadow: 0 8px 30px rgb(5 20 50 / 18%); }
@@ -126,7 +139,7 @@
 .rb-find .input { flex: 1; min-width: 0; min-height: 46px; font-size: 16px; border-radius: 13px; }
 .rb-rows { list-style: none; margin: 0; padding: 0; }
 .rb-rows li { display: flex; align-items: center; border-top: 1px solid var(--rb-line); padding-left: calc(var(--d, 0) * 16px); content-visibility: auto; contain-intrinsic-height: 49px; }
-.rb-rows.changes li { padding-left: 0; }
+.rb-rows.changes li { padding-left: 0; content-visibility: visible; }
 .rb-rows li:last-child { border-bottom: 1px solid var(--rb-line); }
 .rb-fold { flex: none; width: 30px; height: 48px; padding: 0; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
@@ -205,6 +218,7 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb.is-move.phone:not(.side) .rb-panel { max-height: 62%; }
 
 /* ---------- suggesting ---------- */
+.sq-flow.rb-flow { z-index: 50; } /* under "Throw this suggestion away?" */
 .rb-form { display: flex; flex-direction: column; gap: 14px; }
 .rb-draw { position: relative; aspect-ratio: 900 / 690; border: 1px solid var(--rb-line); border-radius: 18px; overflow: hidden; background: linear-gradient(#f6f9fd, #d3deec); color: #14284b; }
 .rb-draw canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -220,6 +234,9 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 
 /* ---------- getting it, and when it won't come ---------- */
 .rb-msg { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 76px 24px 24px; text-align: center; overflow-y: auto; }
+.rb-msg.over { z-index: 6; background: radial-gradient(95% 70% at 50% 40%, var(--rb-air1), var(--rb-air2)); }
+.rb[class*='is-']:not(.side) .rb-msg:not(.over) { bottom: 56%; padding-bottom: 12px; }
+.rb.side[class*='is-'] .rb-msg:not(.over) { right: 394px; }
 .rb-msg > .icon { color: var(--muted); }
 .rb-msg h2 { font-size: 23px; line-height: 1.2; font-weight: 720; letter-spacing: -0.01em; }
 .rb-msg p { max-width: 42ch; color: color-mix(in srgb, var(--text) 78%, transparent); line-height: 1.45; font-variant-numeric: tabular-nums; text-wrap: pretty; }
@@ -253,17 +270,21 @@ button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
 .rb-file em { font-style: normal; font-weight: 650; color: var(--accent); }
 .rb-upload .rb-bar { width: 100%; }
 
-/* A phone on its side: less tall, so the cards are narrower and the slider and
-   the button share a row. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .rb.side .rb-panel { width: min(340px, 46%); top: 8px; max-height: calc(100% - 16px); }
-  .rb.side .rb-low { bottom: 8px; }
-  .rb.side[class*='is-'] .rb-low { right: calc(min(340px, 46%) + 24px + env(safe-area-inset-right)); }
-  .rb.side .rb-low .rb-views button, .rb.side[class*='is-'] .rb-low .rb-views button { min-height: 44px; }
-  .rb.side .rb-dock { padding: 4px 6px 4px 14px; }
-  .rb.side .rb-dock .rb-btn.main { min-height: 44px; }
-  .rb.phone.side .rb-tabs { width: auto; }
-  .rb.phone.side[class*='is-'] .rb-top { right: 46%; }
-  .rb-head { padding-top: 10px; }
-}
+/* A phone on its side: not tall at all, so the buttons are beside the robot,
+   and a card takes their place. */
+.rb.short:not(.phone) .rb-top { padding: max(8px, var(--sat)) max(14px, env(safe-area-inset-right)) 8px 14px; }
+.app-scroll:has(> .coin-slot) .rb.short .rb-top { padding-right: max(calc(var(--coin-room, 112px) + 6px), env(safe-area-inset-right)); }
+.rb.short:not(.phone) .rb-top h1 { font-size: 24px; }
+.rb.short:not(.phone) .rb-stage { margin: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 10px; border-radius: 18px; }
+.rb.short.side .rb-low { left: auto; right: 10px; top: 8px; bottom: 8px; width: 250px; flex-flow: column; align-items: stretch; justify-content: center; gap: 8px; }
+.rb.short.side .rb-low .rb-views { order: 0; width: 100%; }
+.rb.short.side .rb-low .rb-views button { min-height: 44px; padding: 0 4px; }
+.rb.short.side .rb-dock { grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; padding: 4px 10px 10px; }
+.rb.short.side .rb-panel { width: min(340px, 56%); right: 8px; top: 8px; max-height: calc(100% - 16px); }
+.rb.short.side .rb-panel.tall { height: calc(100% - 16px); }
+.rb.short .rb-head { padding-top: 10px; }
+.rb.short.phone .rb-tabs { width: auto; }
+.rb.short.phone[class*='is-'] .rb-top { display: none; }
+.rb.short.phone .rb-low { right: max(10px, env(safe-area-inset-right)); }
+.rb.short.phone.side .rb-panel { right: max(8px, env(safe-area-inset-right)); }
 html.kb-open .rb.phone .rb-panel.tall { height: 100%; max-height: 100%; border-radius: 0; }
