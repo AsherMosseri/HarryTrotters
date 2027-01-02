@@ -1093,6 +1093,7 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, o
     zoom,
     nudge,
     letGo,
+    holding: () => !!gizmo.dragging,
     setMoves,
     size(w, h, p) {
       pad = { t: 0, b: 0, r: 0, l: 0, ...p };
@@ -1115,17 +1116,26 @@ export function createViewer(canvas, { onTap, onFrame, onMove, onLost, onBack, o
     hasPart: (k) => !!byKey(k),
     // The picture as it is now, without what the page has over it.
     picture(w = 900, h = 690) {
-      setSharp(1);
-      paint();
-      const d = gl.getPixelRatio();
-      const aw = W - (pad.r || 0) - (pad.l || 0);
-      const ah = H - (pad.b || 0) - (pad.t || 0);
-      const shape = w / h;
-      const side = Math.min(aw, ah * shape);
+      // Drawn at its own size, however little room the page has for the robot.
+      const was = [W, H, pad, gl.getPixelRatio()];
+      const at2 = (w2, h2, p2, k) => {
+        W = w2;
+        H = h2;
+        pad = p2;
+        gl.setPixelRatio(k);
+        gl.setSize(W, H, false);
+        view.dist = distNow();
+        paint();
+      };
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
-      c.getContext('2d').drawImage(canvas, ((pad.l || 0) + (aw - side) / 2) * d, ((pad.t || 0) + (ah - side / shape) / 2) * d, side * d, (side / shape) * d, 0, 0, w, h);
+      try {
+        at2(w, h, { t: 0, r: 0, b: 0, l: 0 }, 1);
+        c.getContext('2d').drawImage(canvas, 0, 0, w, h);
+      } finally {
+        at2(...was);
+      }
       return c;
     },
     // Everything where it's going, now.
