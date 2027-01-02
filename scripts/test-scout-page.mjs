@@ -8,7 +8,9 @@ import { checks } from './assert.mjs';
 import * as M from '../src/components/scout/matchModel.js';
 import * as D from '../src/components/scout/scoutDrafts.js';
 import { backSteps } from '../src/components/scout/backSteps.js';
+import * as S from '../src/components/scout/pitSave.js';
 import * as P from '../src/components/scout/pickText.js';
+import { tooSoon } from '../src/components/scout/secondTap.js';
 import { TEAM_NUMBER } from '../functions/shared/matches.js';
 
 const { eq, ok, done } = checks();
@@ -25,6 +27,9 @@ eq(M.toSave(m).detail, { autoPollenHive: 2, autoHiveTips: 1, alliance: 'red' }, 
 m = taps(m, 'teleopPollen');
 eq([M.details(m).teleopPollen, M.details(m).teleopNectar, M.details(m).teleopHiveTips], [1, 0, 0], 'a part that was counted has its other counters at 0');
 eq(M.counted(m), [[3, 'Pollen'], [0, 'Nectar'], [1, 'Hive tip']], 'what was counted, in words');
+eq(M.counted({ ...m, taps: {}, a: {} }), [], 'nothing counted: no zeros');
+eq(M.counted({ ...m, exact: false, taps: { autoPollenHive: 2 }, a: {} }), [[2, 'Pollen']], 'only auto was counted: nothing about TeleOp');
+eq(M.counted({ ...m, exact: false, taps: { teleopPollen: 2 }, a: { autoLeave: true } }).slice(0, 2), [[2, 'Pollen'], [0, 'Nectar']], 'TeleOp was: no Nectar is an answer');
 m = M.undoLast(m);
 eq(m.taps, { autoPollenHive: 2, autoHiveTips: 1 }, 'Undo takes the last tap back, and its zero with it');
 m = M.undoLast(M.undoLast(M.undoLast(m)));
@@ -96,6 +101,55 @@ eq(D.loadPits('a', { event: 'E1', now: T, storage }).size, 0, 'emptied out again
 const broken = { getItem: () => '{oops', setItem: () => { throw new Error('full'); }, removeItem() {}, key: () => null, length: 0 };
 eq([D.loadMatch('a', { storage: broken }), D.loadPits('a', { storage: broken }).size, D.keepMatch('a', half, { storage: broken })], [null, 0, false], 'a full or broken store never throws');
 
+D.keepPit('a', { event: 'E1', team: 5961, d: { drivetrain: 'Tank' }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, { now: T, storage });
+eq(D.loadPit('a', { event: 'E1', team: 5961 }, { now: T, storage }), { d: { drivetrain: 'Tank' }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'a kept pit remembers what it started from');
+D.keepPit('a', { event: 'E1', team: 5961, d: {} }, { now: T, storage });
+eq(D.loadPit('a', { event: 'E1', team: 5961 }, { now: T, storage }), null, 'nothing in it: not kept');
+D.keepPit('a', { event: 'E1', team: 5961, d: {}, waiting: true }, { now: T, storage });
+eq(D.loadPits('a', { event: 'E1', now: T, storage }).size, 1, 'unless a photo is on its way');
+
+// ---------- saving a pit scout ----------
+{
+  const ph = (n) => ({ path: `scout/${n}`, url: `https://example.org/${n}` });
+  const pit = (id, d, x = {}) => ({ id, team: 5961, event: 'E1', by: 'Emma Novak', byUid: 'emma', at: 10, d, ...x });
+  const at = { team: 5961, event: 'E1' };
+  const emma = pit('p1', { drivetrain: 'Tank', photos: [ph(1), ph(2)] });
+  const base = S.baseOf(emma);
+  const name = (n) => n.split(' ')[0];
+  let r = S.pitSave({ ...at, pits: [emma], base, d: { ...emma.d, parksAtEnd: true } });
+  eq([r.over?.id, r.clash, r.loose], ['p1', '', []], 'nobody touched it: it is changed in place');
+  r = S.pitSave({ ...at, pits: [emma], d: { drivetrain: 'Swerve' } });
+  eq([r.over, r.clash, r.loose], [null, 'new', []], 'saved by somebody since you started: yours is a new one, and no photo goes');
+  eq(S.clashText(r, 'Ana Ruiz', name), 'Emma saved this team while you were writing, so yours is kept next to theirs.', 'and it says so');
+  const changed = pit('p1', { drivetrain: 'Mecanum', photos: [ph(1), ph(2)] });
+  r = S.pitSave({ ...at, pits: [changed], base, d: { drivetrain: 'Swerve', photos: [ph(1)] }, gone: [S.goneOf(ph(2))] });
+  eq([r.over, r.clash, r.loose], [null, 'changed', []], 'changed since: a new one, and a photo theirs still shows stays');
+  r = S.pitSave({ ...at, pits: [emma], base, d: { drivetrain: 'Tank', photos: [ph(1)] }, gone: [S.goneOf(ph(2))] });
+  eq([r.over?.id, r.d.photos, r.loose.map((p) => p.path)], ['p1', [ph(1)], ['scout/2']], 'a photo you took out goes');
+  r = S.pitSave({ ...at, pits: [emma, pit('p2', { photos: [ph(2)] })], base, d: { photos: [ph(1)] }, gone: [S.goneOf(ph(2))] });
+  eq(r.loose, [], 'not one another pit scout shows');
+  const more = pit('p1', { drivetrain: 'Tank', photos: [ph(1), ph(2), ph(3)] });
+  r = S.pitSave({ ...at, pits: [more], base, d: emma.d });
+  eq([r.over?.id, r.d.photos.length, r.loose], ['p1', 3, []], 'a photo somebody added meanwhile stays, and is no clash');
+  r = S.pitSave({ ...at, pits: [], base, d: emma.d });
+  eq([r.over, r.clash, r.d.photos], [null, '', undefined], 'deleted meanwhile: a new one, without the photos that went with it');
+  r = S.pitSave({ ...at, pits: [], base, d: emma.d, gone: [S.goneOf(ph(9))], sure: false });
+  eq([r.over, r.d.photos.length, r.loose], [null, 2, []], 'what is saved is not known yet: nothing is changed or deleted');
+  r = S.pitSave({ ...at, pits: [emma], base, d: { drivetrain: 'Swerve' }, mayEdit: () => false });
+  eq([r.over, r.clash], [null, ''], 'not yours to change: yours is its own');
+  eq(S.pitPatch({ drivetrain: 'Tank', parksAtEnd: true, photos: [ph(1)] }, { drivetrain: 'Tank', endgameFlowers: false, photos: [ph(2)] }), { set: { endgameFlowers: false }, unset: ['parksAtEnd'], add: [ph(2)], take: [ph(1)] }, 'only what changed is sent');
+  eq(S.loosePhotos([ph(1), ph(2)], [emma, pit('p2', { photos: [ph(1)] })], 'p1').map((p) => p.path), ['scout/2'], 'deleting one keeps the photos another one shows');
+}
+
+// ---------- a match scouted before 4.0, changed here ----------
+{
+  const old = M.fromSaved({ team: 9773, match: 'Q3', tags: ['brokeDown', 'penalties', 'autoScores', 'fastCycles'] });
+  eq([old.a.brokeDown, old.a.lotsOfFouls], [true, true], 'its tags are filled in as answers');
+  eq(M.tagsAfter(['brokeDown', 'penalties', 'autoScores', 'fastCycles'], M.toSave(old).detail).sort(), ['autoScores', 'brokeDown', 'fastCycles', 'penalties'], 'and saved again just as they were');
+  eq(M.tagsAfter(['brokeDown', 'autoScores'], M.toSave(M.answer(old, 'brokeDown', false)).detail).sort(), ['autoScores', 'penalties'], 'No takes the tag off');
+  eq(M.tagsAfter(['autoScores'], { autoDidNothing: true, autoPollenHive: 0, autoHiveTips: 0 }), [], 'auto counted after all: that says it');
+}
+
 // ---------- back ----------
 function browser() {
   const stack = [{ app: 1 }];
@@ -166,4 +220,9 @@ eq(P.tableOrder(order, marks), { open: [1, 2, 4, 6], gone: [3, 5] }, 'still ther
 eq(P.moveOpen(order, 4, -1, marks), [1, 4, 3, 2, 5, 6], 'up one, over the gone one, which keeps its place');
 eq([P.moveOpen(order, 1, -1, marks), P.moveOpen(order, 6, 1, marks), P.moveOpen(order, 3, 1, marks)], [order, order, order], 'the ends and the gone ones stay');
 eq(P.putOpen(order, [6, 4, 2, 1], marks), [6, 4, 3, 2, 5, 1], 'dragged into a new order');
+
+// ---------- a second tap that came too soon ----------
+const second = (x) => tooSoon({ now: 100, until: 500, last: { x: 200, y: 800 }, x: 204, y: 803, on: false, ...x });
+eq([second(), second({ x: 230, y: 770 }), second({ x: 40, y: 500 }), second({ x: 40, y: 500, on: true })], [true, true, false, true], 'the same place, or a guarded button');
+eq([second({ now: 500 }), second({ now: 501, on: true }), second({ last: null })], [false, false, false], 'later, or with nothing before it, it counts');
 done();

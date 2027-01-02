@@ -4,7 +4,7 @@
 // scouted (ours and a partner's, marked), its autos with a replay, pit
 // scouts, photos and videos, and notes. Partner entries their admins marked
 // Not used are folded away and left out of every average.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WhenSure } from '../Waiting.jsx';
 import { Icon } from '../shell/icons.jsx';
 import TeamStats from '../TeamStats.jsx';
@@ -19,9 +19,11 @@ import { PathsView } from './AutoMap.jsx';
 import { MatchAnswers } from './Count.jsx';
 import { fromSaved, toSave } from './matchModel.js';
 import { PitFlow } from './Pit.jsx';
+import { loosePhotos } from './pitSave.js';
 import { StarCompare, StarKey, StarView } from './RatingStar.jsx';
 import { STAR_NAMES } from './starMath.js';
 import { TeamSearch } from './TeamSearch.jsx';
+import { settle } from './secondTap.js';
 import { Flow, Head } from './pieces.jsx';
 import { officially, one } from './pickText.js';
 
@@ -93,8 +95,9 @@ const ratingLine = (r) =>
   ));
 
 // Changing a saved match: everything about it, open on one screen.
-function EditMatch({ look, team, onSave, onClose }) {
-  const [m, set] = useState(() => fromSaved({ team: look.team, match: look.match, alliance: look.alliance, d: look.d, ratings: look.ratings, note: look.note, path: look.path }));
+// was: the answers of a try that didn't save.
+function EditMatch({ look, was = null, team, onSave, onClose }) {
+  const [m, set] = useState(() => was || fromSaved({ team: look.team, match: look.match, alliance: look.alliance, d: look.d, ratings: look.ratings, note: look.note, path: look.path, tags: look.tags }));
   const wide = useMedia('(min-width: 760px)');
   const title = `Change ${look.match ? `${look.team} in ${look.match}` : look.team}`;
   return (
@@ -104,7 +107,7 @@ function EditMatch({ look, team, onSave, onClose }) {
       onClose={onClose}
       head={<Head title={title} sub={team.name} onBack={onClose} back="Back without saving" />}
       foot={
-        <button type="button" className="btn primary sq-save" onClick={() => onSave(toSave(m))}>
+        <button type="button" className="btn primary sq-save" onClick={() => onSave(toSave(m), m)}>
           Save changes
         </button>
       }
@@ -127,6 +130,8 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
   const [made, setMade] = useState([]);
   const [editing, setEditing] = useState(null);
   const [editPit, setEditPit] = useState(null);
+  const pitsNow = useRef(pitsAll);
+  pitsNow.current = pitsAll;
   useEffect(() => setNotes(team.notes || ''), [team.notes]);
   const { stats, sum } = info;
   const used = info.looks.filter((l) => l.approved !== false);
@@ -147,9 +152,13 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
     api.deleteScoutMatch(l.id, !!l.detail);
   };
   const delPit = async (p) => {
-    if (!(await confirmDialog({ title: 'Delete this pit scout?', body: 'Its photos go too.', okLabel: 'Delete', danger: true }))) return;
-    for (const ph of p.d?.photos || []) api.deleteScoutPhoto(ph);
+    const photos = p.d?.photos || [];
+    const loose = () => loosePhotos(photos, pitsNow.current, p.id);
+    const body = !photos.length ? '' : loose().length === photos.length ? 'Its photos go too.' : 'Photos another pit scout shows too are kept.';
+    if (!(await confirmDialog({ title: 'Delete this pit scout?', body, okLabel: 'Delete', danger: true }))) return;
+    const go = loose(); // as it is now: somebody may have saved meanwhile
     api.deleteScoutData(p.id);
+    go.forEach((ph) => api.deleteScoutPhoto(ph));
   };
   const dont = (picks.dont || []).includes(team.number);
   const toggleDont = () => api.saveScoutPicks({ dont: dont ? (picks.dont || []).filter((n) => n !== team.number) : [...(picks.dont || []), team.number] });
@@ -169,7 +178,7 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
         <Badge look={l} />
         {canEdit(l) && (
           <span className="sc-entry-btns">
-            <button className="icon-btn" onClick={() => setEditing(l)} aria-label="Edit this match">
+            <button className="icon-btn" onClick={() => setEditing({ look: l })} aria-label="Edit this match">
               <Icon name="edit" size={16} />
             </button>
             <button className="icon-btn" onClick={() => delLook(l)} aria-label="Delete this match">
@@ -536,16 +545,20 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
 
       {editing && (
         <EditMatch
-          look={editing}
+          look={editing.look}
+          was={editing.was}
           team={team}
           onClose={() => setEditing(null)}
-          onSave={(v) => {
-            onUpdateMatch(editing, v);
+          onSave={(v, m) => {
+            const { look } = editing;
+            settle();
             setEditing(null);
+            // (Turned down: it opens again with everything in it.)
+            onUpdateMatch(look, v).then((ok) => ok === false && setEditing((now) => now || { look, was: m }));
           }}
         />
       )}
-      {editPit && <PitFlow team={team.number} name={team.name} pits={pitsAll} event={event} me={me} nameOf={nameOf} initial={editPit} api={api} onSaved={() => setEditPit(null)} onClose={() => setEditPit(null)} />}
+      {editPit && <PitFlow team={team.number} name={team.name} pits={pitsAll} event={event} me={me} nameOf={nameOf} initial={editPit} api={api} onSaved={(_, said) => (setEditPit(null), said && api.tell(`Saved. ${said}`))} onClose={() => setEditPit(null)} />}
     </section>
   );
 }

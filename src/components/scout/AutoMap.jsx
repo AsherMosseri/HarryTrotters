@@ -33,9 +33,14 @@ function onSide(path, alliance) {
 }
 
 // The small field in the Auto phase: the path so far, and the button to map it.
-// small: one plain button (while counting, next to Undo).
-export function AutoMapButton({ path, alliance, onChange, small = false }) {
-  const [open, setOpen] = useState(false);
+// small: one plain button (while counting, next to Undo). onOpen(true or
+// false): the editor opened or closed.
+export function AutoMapButton({ path, alliance, onChange, small = false, onOpen = null }) {
+  const [open, setOpened] = useState(false);
+  const setOpen = (on) => {
+    setOpened(on);
+    onOpen?.(on);
+  };
   const shown = onSide(path, path?.alliance || alliance);
   return (
     <div className={`s2-automap${small ? ' small' : ''}`} data-tour="scout-automap">

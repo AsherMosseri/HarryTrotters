@@ -48,23 +48,30 @@ export const keepMatch = (person, m, { now = Date.now(), storage = storageOf() }
 export const dropMatch = (person, { storage = storageOf() } = {}) => write(personalKey(MATCH, person, { move: false, storage }), null, storage);
 
 /* ---------- pits ---------- */
-// { [event|team]: { d, at } }
+// { [event|team]: { d, at, base, gone } }: the answers, the saved pit scout
+// they started from and the photos taken out (both: pitSave.js).
 const pitKey = (event, team) => `${event || ''}|${team}`;
 export const pitStarted = (d) => !!d && Object.values(d).some((v) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : v != null));
+const pitsKept = (person, now, storage) => Object.entries(read(personalKey(PITS, person, { move: false, storage }), storage) || {}).filter(([, v]) => v?.d && now - Number(v.at) < KEEP);
 export function loadPits(person, { event = '', now = Date.now(), storage = storageOf() } = {}) {
-  const all = read(personalKey(PITS, person, { move: false, storage }), storage) || {};
   const out = new Map();
-  for (const [k, v] of Object.entries(all)) {
+  for (const [k, v] of pitsKept(person, now, storage)) {
     const [ev, team] = k.split('|');
-    if (ev === (event || '') && Number(team) > 0 && v?.d && now - Number(v.at) < KEEP) out.set(Number(team), v.d);
+    if (ev === (event || '') && Number(team) > 0) out.set(Number(team), v.d);
   }
   return out;
 }
-export function keepPit(person, { event = '', team, d }, { now = Date.now(), storage = storageOf() } = {}) {
-  const key = personalKey(PITS, person, { move: false, storage });
-  const all = Object.fromEntries(Object.entries(read(key, storage) || {}).filter(([, v]) => now - Number(v?.at) < KEEP));
-  if (pitStarted(d)) all[pitKey(event, team)] = { d, at: now };
+// One of them, with what it started from: { d, base, gone } or null.
+export function loadPit(person, { event = '', team }, { now = Date.now(), storage = storageOf() } = {}) {
+  const v = pitsKept(person, now, storage).find(([k]) => k === pitKey(event, team))?.[1];
+  return v ? { d: v.d, base: v.base || null, gone: v.gone || [] } : null;
+}
+// waiting: a photo of theirs is still waiting to go up (photoQueue.js), so
+// it's worth keeping with nothing answered yet.
+export function keepPit(person, { event = '', team, d, base = null, gone = [], waiting = false }, { now = Date.now(), storage = storageOf() } = {}) {
+  const all = Object.fromEntries(pitsKept(person, now, storage));
+  if (pitStarted(d) || (waiting && d)) all[pitKey(event, team)] = { d, at: now, ...(base ? { base } : {}), ...(gone.length ? { gone } : {}) };
   else delete all[pitKey(event, team)];
-  return write(key, Object.keys(all).length ? all : null, storage);
+  return write(personalKey(PITS, person, { move: false, storage }), Object.keys(all).length ? all : null, storage);
 }
 export const dropPit = (person, { event = '', team }, opts) => keepPit(person, { event, team, d: null }, opts);

@@ -13,6 +13,7 @@ import { matchLabelOf } from '../../../functions/shared/scout.js';
 import { COUNTERS, WANT } from '../../../functions/shared/scout2.js';
 import { AutoMapButton } from './AutoMap.jsx';
 import { RatingStar } from './RatingStar.jsx';
+import { settle } from './secondTap.js';
 import { Ask, Flow, Head, YES_NO_, sideName } from './pieces.jsx';
 import { MATCH_S, NOTE_MAX, TELE_AT, answer, clockText, counted, details, didInAuto, moreAnswered, points, rate, secondsIn, setCount, tap, toggleAuto, undoLast } from './matchModel.js';
 
@@ -36,11 +37,13 @@ function Counting({ m, set, onClose, practice }) {
   // The clock starts with the first tap, or by its own button. When the robots
   // start driving themselves no more, the screen goes to TeleOp by itself:
   // once, and only if you haven't already.
+  // Not while the auto is being drawn: that stays open, and it goes once it's closed.
+  const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    if (!m.startedAt || m.switched) return undefined;
+    if (!m.startedAt || m.switched || drawing) return undefined;
     const t = setTimeout(() => set((x) => (x.switched ? x : { ...x, phase: 'teleop', switched: true })), Math.max(0, TELE_AT * 1000 - (Date.now() - m.startedAt)));
     return () => clearTimeout(t);
-  }, [m.startedAt, m.switched, set]);
+  }, [m.startedAt, m.switched, drawing, set]);
   const start = (x) => (x.startedAt ? x : { ...x, startedAt: Date.now() - (x.phase === 'teleop' ? TELE_AT * 1000 : 0), switched: x.switched || x.phase === 'teleop' });
   const go = (p) =>
     set((x) => {
@@ -104,8 +107,8 @@ function Counting({ m, set, onClose, practice }) {
         <button type="button" className="btn sq-undo" disabled={!m.log.length} onClick={() => set(undoLast)}>
           <Icon name="rotateCcw" size={18} /> Undo
         </button>
-        {phase === 'auto' && <AutoMapButton small path={m.path} alliance={m.alliance || 'red'} onChange={(p) => set((x) => ({ ...x, path: p, alliance: x.alliance || p?.alliance || '' }))} />}
-        <button type="button" className="btn primary sq-over" onClick={() => set((x) => ({ ...x, stage: 'after' }))}>
+        {phase === 'auto' && <AutoMapButton small onOpen={setDrawing} path={m.path} alliance={m.alliance || 'red'} onChange={(p) => set((x) => ({ ...x, path: p, alliance: x.alliance || p?.alliance || '' }))} />}
+        <button type="button" className="btn primary sq-over" onClick={() => (settle(500, '.sq-save'), set((x) => ({ ...x, stage: 'after' })))}>
           Match over
         </button>
       </div>
@@ -183,6 +186,7 @@ function Clock({ startedAt, onStart }) {
 /* ---------- after ---------- */
 function After({ m, set, onSave, onClose, practice }) {
   const wide = useMedia('(min-width: 760px)');
+  const [which] = useState(!m.match && !practice); // no match picked yet: asked here
   const any = Object.keys(details(m)).length > 0 || moreAnswered(m) > 0;
   const title = m.team ? `${m.team}${m.match ? ` in ${m.match}` : ''}` : 'Practice';
   return (
@@ -197,14 +201,15 @@ function After({ m, set, onSave, onClose, practice }) {
         </button>
       }
     >
-      <MatchAnswers m={m} set={set} wide={wide} />
+      <MatchAnswers m={m} set={set} wide={wide} which={which} />
     </Flow>
   );
 }
 
 // Everything about a match that isn't counting. Also used to change a saved
 // one (TeamPage.jsx): then the counts, the match and the alliance are open.
-export function MatchAnswers({ m, set, wide, editing = false }) {
+// which: the match is still to be said.
+export function MatchAnswers({ m, set, wide, editing = false, which = editing }) {
   const [fix, setFix] = useState(editing);
   const [more, setMore] = useState(false);
   const a = (k) => (v) => set((x) => answer(x, k, v));
@@ -225,10 +230,11 @@ export function MatchAnswers({ m, set, wide, editing = false }) {
   return (
     <div className={`sq-answers${wide ? ' wide' : ''}`}>
       <div className="sq-col">
-        {editing && <MatchLine m={m} set={set} />}
+        {which && <MatchLine m={m} set={set} />}
         <div className="sq-got">
           <div className="sq-got-t">
             <b className="sq-got-n">
+              {counted(m).length === 0 && 'Nothing counted'}
               {counted(m).map(([v, what], i, all) => (
                 <span key={what}>
                   <strong>{v}</strong> {what}
@@ -306,7 +312,7 @@ function MatchLine({ m, set }) {
   return (
     <div className="sq-mline">
       <label className="mf-field">
-        <span>Match</span>
+        <span>{m.match ? 'Match' : 'Which match?'}</span>
         <input className="input" value={m.match} placeholder="Q12" autoCapitalize="characters" autoComplete="off" onChange={(e) => set((x) => ({ ...x, match: e.target.value.toUpperCase().slice(0, 8) }))} onBlur={() => set((x) => ({ ...x, match: matchLabelOf(x.match) || x.match.trim() }))} />
       </label>
       <Ask label="Alliance" options={[['red', 'Red', 'red'], ['blue', 'Blue', 'blue']]} value={m.alliance || undefined} onChange={(v) => set((x) => ({ ...x, alliance: v || '' }))} />

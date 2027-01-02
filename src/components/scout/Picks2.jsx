@@ -4,7 +4,7 @@
 // moment the captains pick: one huge name, and what's left. Saved as always
 // (scoutPicks: order, dont, taken), so the list before 4.0 (Picks.jsx) and
 // this one are the same list. The words and the order: pickText.js.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { WhenSure } from '../Waiting.jsx';
 import { animOn } from '../../motion.js';
@@ -14,6 +14,7 @@ import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
 import { RATINGS, pickBasis, suggestOrder } from '../../../functions/shared/scout.js';
 import { STAR_NAMES } from './starMath.js';
 import { StarView } from './RatingStar.jsx';
+import { settle } from './secondTap.js';
 import { Flow, Head, PopUp } from './pieces.jsx';
 import { TeamSearch } from './TeamSearch.jsx';
 import { countedOrder, moveOpen, officially, one, putOpen, tableOrder, whyText } from './pickText.js';
@@ -383,6 +384,9 @@ function AtTheTable({ rows, order, marks, isManager, onMark, onClose }) {
   const meta = (t) => [t?.rank?.rank ? `Officially #${t.rank.rank}` : '', t?.est != null ? `about ${Math.round(t.est)} points a match` : ''].filter(Boolean).join(', ');
   const small = (t) => [t?.rank?.rank ? `#${t.rank.rank}` : '', t?.score != null ? `rated ${one(t.score)}` : '', t?.est != null ? `${Math.round(t.est)} points` : ''].filter(Boolean).join(', ');
   const shown = [...open.slice(1), ...(all ? gone : [])];
+  // The teams just moved up: a second tap would mark the next one too.
+  const left = open.join();
+  useLayoutEffect(() => settle(600, '.sq-nextup-btn, .sq-trow-b'), [left]);
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
   return (
     <Flow

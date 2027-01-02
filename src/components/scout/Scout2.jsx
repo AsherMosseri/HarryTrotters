@@ -17,23 +17,26 @@ import { firstName, useLocalStorage } from '../../util.js';
 import { confirmDialog } from '../Dialogs.jsx';
 import { undoable } from '../../undo.js';
 import { sameName } from '../../../functions/shared/team.js';
-import { TEAM_NUMBER, sortMatches } from '../../../functions/shared/matches.js';
+import { TEAM_NUMBER, sortMatches, withDelay } from '../../../functions/shared/matches.js';
 import { REQUESTS_TO } from '../../config.js';
 import { balanced, rankText, summarize } from '../../../functions/shared/scout.js';
+import { teamDay } from '../../../functions/shared/coins.js';
 import { searchTeams } from '../../../functions/shared/teamSearch.js';
-import { isClaim, matchStats, scoutedIn, stillNeeded, tagsFromMatch, watching } from '../../../functions/shared/scout2.js';
+import { isClaim, matchStats, scoutedIn, stillNeeded, watching } from '../../../functions/shared/scout2.js';
 import { AddTeam, PullBar, ScoreBadge, useScout } from './parts.jsx';
 import { PartnerApps } from './PartnerApps.jsx';
 import { SharedLine, useSharing } from './SharedLine.jsx';
 import { Compare, TeamPage } from './TeamPage.jsx';
-import { Home, labelAfter, nextScheduled } from './Home.jsx';
+import { Home, isOver, labelAfter, nextScheduled } from './Home.jsx';
 import { CountFlow } from './Count.jsx';
 import { PitFlow, PitPage, pitStates } from './Pit.jsx';
 import { PicksPage } from './Picks2.jsx';
-import { Head, list } from './pieces.jsx';
+import { Head, list, useNow } from './pieces.jsx';
 import { useBack } from './backSteps.js';
+import { startPhotos, useWaitingPhotos } from './photoQueue.js';
+import { settle } from './secondTap.js';
 import { dropMatch, keepMatch, loadMatch, loadPits } from './scoutDrafts.js';
-import { emptyMatch, matchStarted, toSave } from './matchModel.js';
+import { emptyMatch, matchStarted, tagsAfter, toSave } from './matchModel.js';
 import { tableOrder } from './pickText.js';
 import './scout2.css';
 import './scout4.css';
@@ -44,14 +47,13 @@ export const SOURCES = [
   ['partner', 'Partner'],
   ['all', 'All'],
 ];
-const DERIVED_TAGS = ['autoScores', 'brokeDown', 'penalties'];
 
 // Both alliances of one of our matches, for before the full schedule is pulled.
 function lineOf(m) {
   const us = [TEAM_NUMBER, ...(m.partners || [])];
   const them = m.opponents || [];
   const [red, blue] = m.alliance === 'blue' ? [them, us] : [us, them];
-  return { label: m.label, number: m.number, time: m.time, red, blue, score: m.ours ? m.ours : null };
+  return { label: m.label, number: m.number, time: m.time, red, blue, score: m.ours ? m.ours : null, ...(m.done ? { done: true } : {}) };
 }
 
 // The screens under the front page, as others ask for them ('scout:pit').
@@ -168,11 +170,14 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     for (const [n, t] of teamInfo) for (const x of [...t.looks, ...t.ratingOnly]) if (x.approved !== false) out.push({ team: n, ratings: x.ratings || {}, tags: x.tags || [] });
     return out;
   }, [teamInfo]);
+  // With the field running behind, the times as they are now, like everywhere
+  // else (our own matches come in already moved).
+  const day = teamDay(useNow(60000));
   const schedule = useMemo(() => {
-    if (eventDoc?.matches?.length) return sortMatches(eventDoc.matches.filter((m) => m.label));
+    if (eventDoc?.matches?.length) return sortMatches(withDelay(eventDoc.matches.filter((m) => m.label), settings, day));
     return sortMatches(matches.filter((m) => m.label && (!m.event || !event || up(m.event) === up(event))).map(lineOf));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventDoc, matches, event]);
+  }, [eventDoc, matches, event, settings.compDelay, day]);
 
   const mineOf = (e) => e.createdByUid === actor.uid || sameName(rename(e.createdBy || ''), actor.name);
   const canEdit = (look) => look.src === 'ours' && (isManager || mineOf(look.entry));
@@ -181,12 +186,10 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   };
   const saveMatch = ({ entry, detail: d }) => {
     addTeamIfNew(entry.team);
-    api.createScoutMatch({ ...entry, event }, d);
+    return api.createScoutMatch({ ...entry, event }, d);
   };
-  const updateMatch = (look, { entry, detail: d }) => {
-    const tags = [...new Set([...(look.tags || []).filter((t) => !DERIVED_TAGS.includes(t)), ...tagsFromMatch(d)])];
-    api.updateScoutMatch(look.id, { match: entry.match, ratings: entry.ratings, tags, note: entry.note }, d, look.detail);
-  };
+  const updateMatch = (look, { entry, detail: d }) =>
+    api.updateScoutMatch(look.id, { team: look.team, event: look.entry.event || '', match: entry.match, ratings: entry.ratings, tags: tagsAfter(look.tags, d), note: entry.note }, d, look.detail);
 
   /* ---------- where you are ---------- */
   // The front page, then whatever was opened from it, top last:
@@ -288,16 +291,24 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
     });
   };
   const saveIt = () => {
+    settle(); // the tab bar is under Save
     if (practice) return leaveMatch();
+    const was = m;
     const { team, match: label } = m;
-    saveMatch(toSave(m));
+    saveMatch(toSave(m)).then((ok) => {
+      // Turned down: it's back as a match you started.
+      if (ok !== false || loadMatch(me, { event })) return;
+      keepMatch(me, was);
+      setKept(was);
+      setSaid('');
+    });
     dropMatch(me);
     setKept(null);
     setM(null);
     goHome();
     // On to the next match. (Not past the end of the schedule.)
-    const cur = label || nextScheduled(schedule)?.label || '';
-    const then = labelAfter(schedule, cur);
+    // (One with no match number was some other match: the page stays on its own.)
+    const then = label ? labelAfter(schedule, label) : '';
     if (then) setMatch(then === nextScheduled(schedule)?.label ? '' : then);
     const place = tableOrder(picks.order || [], { dont: picks.dont, taken: picks.taken }).open.indexOf(team) + 1;
     requestAnimationFrame(() => page.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' }));
@@ -308,8 +319,11 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   const [pit, setPit] = useState(null); // { team, photo }
   const [pitSaid, setPitSaid] = useState('');
   const [draftsAt, setDraftsAt] = useState(0);
+  // Photos from the pits still on this device go up (again) once Scout opens.
+  const photosUp = useWaitingPhotos();
+  useEffect(() => void startPhotos(api, me), [api, me]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const pitDrafts = useMemo(() => loadPits(me, { event }), [me, event, draftsAt]);
+  const pitDrafts = useMemo(() => loadPits(me, { event }), [me, event, draftsAt, photosUp]);
   const findBox = useRef(null);
   const openPit = (team, photo = null) => {
     setPitSaid('');
@@ -401,6 +415,7 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
               for (const l of data.looks) if (label && l.src === 'ours' && l.match === label) out.set(l.team, [...new Set([...(out.get(l.team) || []), nameOf(l.by)])]);
               return out;
             }}
+            mineIn={(label) => data.looks.some((l) => l.src === 'ours' && l.match === label && mineOf(l.entry))}
             onPick={watch}
             onTry={tryIt}
             rows={homeRows}
@@ -480,9 +495,11 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
           photo={pit.photo}
           api={api}
           onClose={closePit}
-          onSaved={(n) => {
+          onSaved={(n, said) => {
             closePit();
-            setPitSaid(`Saved ${n}${teamName(n) ? ` ${teamName(n)}` : ''}. Who’s next?`);
+            setPitSaid(`Saved ${n}${teamName(n) ? ` ${teamName(n)}` : ''}. ${said || 'Who’s next?'}`);
+            // (Opened from somewhere else than Pit scouting: that line isn't there.)
+            if (said && here.at !== 'pit') api.tell(`Saved ${n}. ${said}`);
             if (here.at === 'pit') page.current?.scrollIntoView?.({ block: 'start', behavior: 'instant' });
           }}
         />
@@ -508,7 +525,7 @@ function scrollerOf(el) {
 
 // The next match a team is in (for "Count a match" on its page).
 const has = (m, n) => (m.red || []).includes(n) || (m.blue || []).includes(n);
-const nextFor = (schedule, n, now = Date.now()) => schedule.find((m) => !m.score && has(m, n) && (!m.time || m.time > now - 4 * 60000)) || null;
+const nextFor = (schedule, n, now = Date.now()) => schedule.find((m) => !isOver(m) && has(m, n) && (!m.time || m.time > now - 4 * 60000)) || null;
 // A team's side in a match on the schedule.
 function allianceIn(schedule, n, label) {
   const m = schedule.find((x) => x.label === label);

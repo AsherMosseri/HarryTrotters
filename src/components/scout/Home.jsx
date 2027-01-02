@@ -10,8 +10,10 @@ import { TeamSearch } from './TeamSearch.jsx';
 import { list, useNow } from './pieces.jsx';
 
 // The match a scout most likely wants: the first one not played yet.
+// (over: with a score, or before the one team management says is on the field.)
+export const isOver = (m) => !!m.score || !!m.done;
 export function nextScheduled(schedule, now = Date.now()) {
-  return schedule.find((m) => !m.score && (!m.time || m.time > now - 4 * 60000)) || schedule.find((m) => !m.score) || null;
+  return schedule.find((m) => !isOver(m) && (!m.time || m.time > now - 4 * 60000)) || schedule.find((m) => !isOver(m)) || null;
 }
 // The one after it, for after a save.
 export function labelAfter(schedule, label) {
@@ -23,6 +25,7 @@ export function labelAfter(schedule, label) {
 export function whenText(m, now, next) {
   if (!m) return '';
   if (m.score) return m.score.red != null ? `Played, ${m.score.red} to ${m.score.blue}` : 'Played';
+  if (m.done) return 'Played';
   const min = m.time ? Math.round((m.time - now) / 60000) : null;
   const first = next ? 'Next match' : '';
   if (min == null) return first;
@@ -32,10 +35,12 @@ export function whenText(m, now, next) {
   return first && t ? `${first}, ${t}` : first || (t ? t[0].toUpperCase() + t.slice(1) : 'Not played yet');
 }
 
-export function Home({ event, eventName, teams, schedule, match, setMatch, watchingIn, countedIn, onPick, onTry, rows, draft, onResume, onThrowAway, saved }) {
+export function Home({ event, eventName, teams, schedule, match, setMatch, watchingIn, countedIn, mineIn, onPick, onTry, rows, draft, onResume, onThrowAway, saved }) {
   const now = useNow();
   const next = useMemo(() => nextScheduled(schedule, now), [schedule, now]);
   const label = match || next?.label || '';
+  // Where "Go to the next match" goes: past the one you've counted already.
+  const ahead = next && mineIn(next.label) ? schedule[schedule.indexOf(next) + 1] || null : next;
   const line = schedule.find((m) => m.label === label) || null;
   const nameOf = (n) => teams.find((t) => t.number === n)?.name || '';
   // Until the schedule is in (or there isn't one), four quiet cards hold its place.
@@ -96,9 +101,9 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
                   </div>
                 ))}
               </div>
-              {next && next.label !== label && (
-                <button type="button" className="sq-tonext" onClick={() => setMatch('')}>
-                  Go to the next match, {next.label}
+              {ahead && ahead.label !== label && (
+                <button type="button" className="sq-tonext" onClick={() => setMatch(ahead === next ? '' : ahead.label)}>
+                  Go to the next match, {ahead.label}
                 </button>
               )}
             </>
@@ -124,8 +129,8 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
             big={!robots.length && !waiting}
             limit={5}
             anyway="Count {n} anyway"
-            more={(t) => (sideOf(t.number) ? { sub: `In ${label}, ${sideOf(t.number)} alliance` } : t.virtual ? {} : { sub: t.sum?.n ? `${t.sum.n} ${t.sum.n === 1 ? 'match' : 'matches'} scouted` : 'Nobody has watched them yet' })}
-            onPick={(n) => onPick(n, label, sideOf(n))}
+            more={(t) => (sideOf(t.number) ? { sub: `In ${label}, ${sideOf(t.number)} alliance` } : robots.length ? { sub: `Not in ${label}` } : t.virtual ? {} : { sub: t.sum?.n ? `${t.sum.n} ${t.sum.n === 1 ? 'match' : 'matches'} scouted` : 'Nobody has watched them yet' })}
+            onPick={(n) => onPick(n, robots.length && !sideOf(n) ? '' : label, sideOf(n))}
           />
           <button type="button" className="sq-try" onClick={onTry}>
             New to this? Try counting, nothing is saved

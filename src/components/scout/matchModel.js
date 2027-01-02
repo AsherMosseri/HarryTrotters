@@ -16,10 +16,14 @@ const AUTO_COUNTS = COUNTERS.filter(([, , p]) => p === 'auto').map(([k]) => k);
 export const emptyMatch = ({ team, match = '', alliance = '', event = '', name = '' }) => ({
   team, match, alliance, event, name, taps: {}, a: {}, ratings: {}, note: '', path: null, log: [], phase: 'auto', switched: false, startedAt: 0, stage: 'count', at: 0,
 });
-// A saved match, opened to change it.
-export function fromSaved({ team, match = '', alliance = '', d = {}, ratings = {}, note = '', path = null }) {
+// The tags of the page before 4.0 that are an answer here.
+const TAG_ANSWERS = { brokeDown: 'brokeDown', penalties: 'lotsOfFouls' };
+// A saved match, opened to change it. One scouted before 4.0 (or changed on
+// the old page since) has some of its answers only in its tags.
+export function fromSaved({ team, match = '', alliance = '', d = {}, ratings = {}, note = '', path = null, tags = [] }) {
   const taps = Object.fromEntries(COUNTER_KEYS.filter((k) => d[k] != null).map((k) => [k, d[k]]));
   const a = Object.fromEntries(Object.entries(d).filter(([k]) => !COUNTER_KEYS.includes(k)));
+  for (const [tag, k] of Object.entries(TAG_ANSWERS)) if (tags.includes(tag)) a[k] = true;
   return { ...emptyMatch({ team, match, alliance }), taps, a, ratings: { ...ratings }, note, path, stage: 'after', exact: true };
 }
 // Is there anything in it worth keeping? (Opening a robot and going back isn't.)
@@ -79,16 +83,20 @@ export function rate(m, id, v) {
 export const details = (m) => cleanMatch({ ...(m.exact ? m.taps : countsFrom(m.taps)), ...m.a });
 export const points = (m) => estimate(details(m)).total;
 export const didInAuto = (m) => AUTO_COUNTS.some((k) => m.taps[k] > 0) || m.a.autoLeave === true || m.a.autoPark === true;
-// "14 Pollen, 2 Nectar, 3 Hive tips", as [number, what] to set in type.
+// "14 Pollen, 2 Nectar, 3 Hive tips", as [number, what] to set in type. A
+// part nobody counted isn't in it: 0 means they watched all of it and saw none.
 export function counted(m) {
-  const t = m.taps;
-  const sum = (...ks) => ks.reduce((a, k) => a + (Number(t[k]) || 0), 0);
+  const t = details(m);
+  const sum = (...ks) => {
+    const n = ks.reduce((a, k) => a + (Number(t[k]) || 0), 0);
+    return n || ks.every((k) => t[k] != null) ? n : null;
+  };
   const tips = sum('autoHiveTips', 'teleopHiveTips');
   return [
     [sum('autoPollenHive', 'teleopPollen'), 'Pollen'],
     [sum('teleopNectar'), 'Nectar'],
     [tips, tips === 1 ? 'Hive tip' : 'Hive tips'],
-  ];
+  ].filter(([n]) => n != null);
 }
 // How many of the questions under "Add more" have an answer.
 export const moreAnswered = (m) =>
@@ -100,6 +108,15 @@ export function toSave(m) {
   const entry = cleanEntry({ team: m.team, match: m.match, ratings: m.ratings, tags: tagsFromMatch(d), note: m.note });
   const side = m.alliance === 'red' || m.alliance === 'blue' ? m.alliance : '';
   return { entry, detail: { ...d, ...(side ? { alliance: side } : {}), ...(m.path ? { path: { ...m.path, alliance: m.path.alliance || side || 'red' } } : {}) } };
+}
+// The tags after changing a saved match: what the answers say now, and the
+// ones there's no question for here stay as they were. "Scores in auto" says
+// less than a count does, so it only goes once auto was counted (or they did
+// nothing in it).
+export function tagsAfter(before = [], d = {}) {
+  const own = ['autoScores', ...Object.keys(TAG_ANSWERS)];
+  const noAuto = d.autoPollenHive == null && d.autoHiveTips == null;
+  return [...new Set([...before.filter((t) => !own.includes(t) || (t === 'autoScores' && noAuto)), ...tagsFromMatch(d)])];
 }
 export { NOTE_MAX };
 

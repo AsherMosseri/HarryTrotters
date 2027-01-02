@@ -1218,6 +1218,20 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     console.error(e);
     setToast({ text: e?.code === 'permission-denied' ? "You don't have permission to do that." : e?.message || 'Something went wrong.', stays: true });
   }, []);
+  // A save that can also fail before it's sent (Firestore throws on a value it
+  // doesn't take): true, or false after saying so in plain words.
+  const saved = useCallback(
+    async (write) => {
+      try {
+        await write();
+        return true;
+      } catch (e) {
+        fail(e?.code === 'permission-denied' ? e : Object.assign(new Error('That didn’t save. Your answers are still here, try again.'), { cause: e }));
+        return false;
+      }
+    },
+    [fail],
+  );
   // true once saved; false (after the toast) if it wasn't.
   const ok = useCallback(
     (p) =>
@@ -2741,28 +2755,27 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       // partner site's entries, and the owner's partner keys.
       subscribeScoutData: (cb) => store.subscribeScoutData(cb, quiet('scout data')),
       subscribeScoutImports: (cb) => store.subscribeScoutImports(cb, quiet('scout imports')),
-      createScoutMatch: (entry, detail) => store.createScoutMatch(entry, detail, actor).catch(fail),
-      updateScoutMatch: (id, patch, detail, prev) => store.updateScoutMatch(id, patch, detail, prev, actor).catch(fail),
+      // (These answer true, or false after saying it didn't save.)
+      createScoutMatch: (entry, detail) => saved(() => store.createScoutMatch(entry, detail, actor)),
+      updateScoutMatch: (id, patch, detail, prev) => saved(() => store.updateScoutMatch(id, patch, detail, prev, actor)),
       deleteScoutMatch: (id, hasDetail) => store.deleteScoutMatch(id, hasDetail).catch(fail),
       // Who's watching a robot: nice to know, never worth an error message.
       saveScoutClaim: (c) => store.saveScoutClaim?.(c, actor)?.catch((e) => console.warn('scout claim', e)),
       clearScoutClaim: () => store.clearScoutClaim?.(actor)?.catch((e) => console.warn('scout claim', e)),
-      saveScoutPit: (id, data) => store.saveScoutPit(id, data, actor).catch(fail),
+      createScoutPit: (id, data) => saved(() => store.createScoutPit(id, data, actor)),
+      updateScoutPit: (id, patch) => saved(() => store.updateScoutPit(id, patch)),
       deleteScoutData: (id) => store.deleteScoutData(id).catch(fail),
-      uploadScoutPhoto: async (file) => {
-        try {
-          return await store.uploadScoutPhoto(await preparePhoto(file), actor);
-        } catch (e) {
-          fail(
-            e?.code === 'storage/unauthorized'
-              ? { message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' }
-              : e?.message
-                ? e
-                : { message: 'That photo couldn’t be read. Try another one.' },
-          );
-          return null;
-        }
-      },
+      // A robot photo: made small, kept on the device, and sent when it can
+      // be (scout/photoQueue.js, which tries again when this throws).
+      prepareScoutPhoto: (file) => preparePhoto(file).catch((e) => fail(e?.message ? e : { message: 'That photo couldn’t be read. Try another one.' })),
+      sendScoutPhoto: (photo) =>
+        store.uploadScoutPhoto(photo, actor).catch((e) => {
+          if (e?.code === 'storage/unauthorized') fail({ message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' });
+          throw e;
+        }),
+      // (Gone when it gets there: then nobody needs the photo.)
+      addScoutPitPhoto: (id, photo) => store.updateScoutPit(id, { add: [photo] }).catch((e) => (e?.code === 'not-found' ? api.deleteScoutPhoto(photo) : fail(e))),
+      tell: (text) => setToast({ text, stays: true }),
       deleteScoutPhoto: (photo) => store.deleteScoutPhoto(photo).catch((e) => console.warn('scout photo', e)),
       // { error } when it didn't go through (shown in the Partner apps sheet).
       scoutPartners: (action, data) => store.scoutPartners(action, data, actor).catch((e) => ({ error: e?.message || 'That didn’t go through.' })),
@@ -2794,8 +2807,19 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         savePins: (ids) => store.saveProfile(actor.name, { pinnedChecklists: ids }).catch(fail),
       }),
     }),
-    [store, actor, fail, ok, quiet, setFilters, renames, rename, privateDocs],
+    [store, actor, fail, ok, quiet, setFilters, renames, rename, privateDocs, saved],
   );
+  // Robot photos from the pits that hadn't gone up when the app was last
+  // closed (scout/photoQueue.js): they go now. Only loaded when there are any.
+  useEffect(() => {
+    let some = false;
+    try {
+      some = localStorage.getItem('scout-photos-waiting') === '1';
+    } catch {
+      /* storage unavailable: nothing was kept either */
+    }
+    if (some) import('./scout/photoQueue.js').then((q) => q.startPhotos(api, actor.name), (e) => console.warn('scout photos', e));
+  }, [api, actor.name]);
   const setNotifyLevel = useCallback((c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } }), [api, actor.name]);
   // 4.0's chat list: your own pins and hides ({ [conv key]: 'pin' | 'hide' |
   // 'keep' }), saved on your profile so every device agrees.
