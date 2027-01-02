@@ -103,6 +103,9 @@ eq([D.loadMatch('a', { storage: broken }), D.loadPits('a', { storage: broken }).
 eq(D.loadMatch('a', { storage: broken })?.team, half.team, 'what it would not take stays while the page is open');
 D.dropMatch('a', { storage });
 eq(D.loadMatch('a', { storage }), null, 'and goes once it is dropped');
+D.keepMatch('a', half, { storage: null });
+eq(D.loadMatch('a', { storage: null })?.team, half.team, 'also when there is no store at all');
+D.dropMatch('a', { storage });
 
 D.keepPit('a', { event: 'E1', team: 5961, d: { drivetrain: 'Tank' }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, { now: T, storage });
 eq(D.loadPit('a', { event: 'E1', team: 5961 }, { now: T, storage }), { d: { drivetrain: 'Tank' }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'a kept pit remembers what it started from');
@@ -136,15 +139,18 @@ eq([D.keepMatch('', half, { now: T, storage }), D.loadMatch('', { now: T, storag
   const old = { d: { drivetrain: 'Tank', extraNotes: 'Long note', scoresIn: ['Hive'] }, base: { id: 'p1' }, gone: [{ path: 'x' }] };
   eq(S.putBack(null, old), old, 'nothing newer: as they were');
   eq(S.putBack({ d: { scoresIn: [] }, base: null, gone: [] }, old), old, 'nor with nothing answered');
-  eq(S.putBack({ d: { drivetrain: 'Swerve', parksAtEnd: false }, base: null, gone: [] }, old), { d: { drivetrain: 'Swerve', parksAtEnd: false, extraNotes: 'Long note', scoresIn: ['Hive'] }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'newer answers stay, the others fill what is empty');
+  eq(S.putBack({ d: { drivetrain: 'Swerve', parksAtEnd: false }, base: null, gone: [] }, old), { d: { drivetrain: 'Swerve', extraNotes: 'Long note', scoresIn: ['Hive'], parksAtEnd: false }, base: { id: 'p1' }, gone: [{ path: 'x' }] }, 'newer answers stay, the others fill what is empty');
   const [a, b, c] = ['a', 'b', 'c'].map((x) => ({ path: x, url: x }));
   const base = S.baseOf({ id: 'p', d: { drivetrain: 'Tank', parksAtEnd: true, extraNotes: 'Saved', photos: [a] } });
   const back = (now, was) => S.putBack({ base, gone: [], ...now }, { base, gone: [], ...was });
-  eq(back({ d: { drivetrain: 'Tank', parksAtEnd: true, extraNotes: 'Saved', scoresIn: ['Hive'], photos: [a] } }, { d: { drivetrain: 'Swerve', parksAtEnd: true, photos: [a, b] } }).d, { drivetrain: 'Swerve', parksAtEnd: true, scoresIn: ['Hive'], photos: [a, b] }, 'an old change comes back over what was only filled in, one that emptied an answer too');
-  eq(back({ d: { extraNotes: '', photos: [c] }, gone: [{ path: 'a' }] }, { d: { drivetrain: 'Tank', parksAtEnd: true, extraNotes: 'Saved', photos: [a] } }), { d: { extraNotes: '', photos: [c] }, base, gone: [{ path: 'a' }] }, 'what was emptied or taken out since stays out');
+  eq(back({ d: { drivetrain: 'Tank', parksAtEnd: true, extraNotes: 'Saved', scoresIn: ['Hive'], photos: [a] } }, { d: { drivetrain: 'Swerve', parksAtEnd: true, photos: [a, b] } }).d, { drivetrain: 'Swerve', parksAtEnd: true, photos: [a, b], scoresIn: ['Hive'] }, 'an old change comes back over what was only filled in, one that emptied an answer too');
+  eq(back({ d: { extraNotes: '', photos: [c] }, gone: [{ path: 'a' }] }, { d: { drivetrain: 'Tank', parksAtEnd: true, extraNotes: 'Saved', photos: [a] } }), { d: { photos: [c] }, base, gone: [{ path: 'a' }] }, 'what was emptied or taken out since stays out');
   eq(back({ d: { drivetrain: 'Tank', photos: [a] } }, { d: { drivetrain: 'Tank' }, gone: [{ path: 'a' }] }).d.photos, undefined, 'a photo taken out before is out again');
-  const newer = S.baseOf({ id: 'p', d: { drivetrain: 'Swerve' } });
-  eq(S.putBack({ d: { drivetrain: 'Swerve' }, base: newer, gone: [] }, { d: { drivetrain: 'Tank', extraNotes: 'x' }, base: S.baseOf({ id: 'p', d: { drivetrain: 'Tank' } }), gone: [] }).d, { drivetrain: 'Swerve', extraNotes: 'x' }, 'what somebody saved since stays');
+  const emma = { id: 'e', team: 5961, by: 'Emma', d: { drivetrain: 'Tank', extraNotes: 'Hers' } };
+  const both = S.putBack({ d: { ...emma.d, scoresIn: ['Garden'] }, base: S.baseOf(emma), gone: [] }, { d: { drivetrain: 'Swerve', extraNotes: 'Mine' }, base: null, gone: [] });
+  eq(both, { d: { drivetrain: 'Swerve', extraNotes: 'Mine', scoresIn: ['Garden'] }, base: null, gone: [] }, 'somebody saved this team in between: yours are whole');
+  const kept = S.pitSave({ pits: [emma], team: 5961, ...both });
+  eq([kept.over, kept.clash], [null, 'new'], 'and are kept next to theirs');
 }
 {
   const photo = { path: 'scout/1', url: 'u' };

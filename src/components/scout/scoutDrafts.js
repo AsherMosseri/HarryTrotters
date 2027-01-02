@@ -37,7 +37,7 @@ function write(key, value, storage) {
   if (!key) return false;
   try {
     if (value == null) storage?.removeItem(key);
-    else storage?.setItem(key, JSON.stringify(value));
+    else storage.setItem(key, JSON.stringify(value));
     here.delete(key);
     return true;
   } catch {

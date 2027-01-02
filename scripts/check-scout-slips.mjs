@@ -635,6 +635,48 @@ await scene('38 a change turned down, and the match changed since', async (t) =>
   await sleep(300);
   t.ok((await t.has('.toast', 'isn’t here')) && !(await t.has('.sq-flow')) && (await t.has('.sq-keep')), 'a deleted one isn’t made again');
 });
+await scene('38 a change turned down, then sent after the app closed', async (t) => {
+  await stub(t, `s.__was = s.updateScoutMatch; s.updateScoutMatch = async () => { await new Promise((r) => setTimeout(r, 1500)); throw ${DENY}; }`);
+  await t.tap('[data-tour=scout-tab-teams]');
+  await t.tap('.sc-team');
+  await t.tap('[aria-label="Edit this match"]');
+  await t.p.locator('.sq-flow .sq-note').fill('Sent later.');
+  await t.tap('.sq-save');
+  await sleep(500);
+  for (let i = 0; i < 2; i++) await t.p.goBack(), await sleep(300);
+  await sleep(1400);
+  t.ok(await t.has('.sq-keep', 'Your change to'), 'its card is there');
+  await stub(t, 's.updateScoutMatch = (...a) => (s.__was.apply(s, a), new Promise(() => {}));');
+  await t.tap('.sq-keep .btn', 'Open it again');
+  await sleep(300);
+  await t.tap('.sq-save');
+  await sleep(500);
+  await t.open();
+  t.ok((await t.db()).scoutEntries.some((e) => e.note === 'Sent later.') && !(await t.has('.sq-keep')), 'it got there: no card');
+});
+await scene('42 pit: Undo after somebody else saved that team', async (t) => {
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-opt', 'Swerve');
+  await t.p.locator('.sq-flow .sq-note').fill('Two-stage arm');
+  await t.tap('.sq-flow .sq-back');
+  await sleep(200);
+  await addPit(t, { ...EMMA, id: 'emma', d: { drivetrain: 'Tank', extraNotes: 'Hers' } });
+  await t.pit();
+  await t.team(5961);
+  await t.tap('.sq-note-box .text-btn', 'Start over');
+  await sleep(300);
+  await t.tap('.sq-opt', 'Garden');
+  await sleep(200);
+  await t.tap('.toast button', 'Undo');
+  await sleep(400);
+  const on = await t.p.locator('.sq-opt.on').allInnerTexts();
+  t.ok(on.includes('Swerve') && on.includes('Garden') && !on.includes('Tank') && (await t.p.locator('.sq-flow .sq-note').inputValue()) === 'Two-stage arm', `yours are all back (${on})`);
+  await t.tap('.sq-save');
+  await sleep(600);
+  const pits = await pitsOf(t, 5961);
+  t.ok(pits.length === 2 && pits.find((x) => x.id === 'emma').d.extraNotes === 'Hers', 'and are kept next to hers');
+});
 // The device takes no more photos (it's full).
 const FULL = () => {
   const was = IDBObjectStore.prototype.put;

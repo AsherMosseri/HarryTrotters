@@ -109,6 +109,9 @@ export function toSave(m) {
   const side = m.alliance === 'red' || m.alliance === 'blue' ? m.alliance : '';
   return { entry, detail: { ...d, ...(side ? { alliance: side } : {}), ...(m.path ? { path: { ...m.path, alliance: m.path.alliance || side || 'red' } } : {}) } };
 }
+// Do these two say the same? (The server sorts what it keeps.)
+const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+export const sameMatch = (a, b) => JSON.stringify(sorted(toSave(a))) === JSON.stringify(sorted(toSave(b)));
 // The tags after changing a saved match: what the answers say now, and the
 // ones there's no question for here stay as they were. "Scores in auto" says
 // less than a count does, so it only goes once auto was counted (or they did

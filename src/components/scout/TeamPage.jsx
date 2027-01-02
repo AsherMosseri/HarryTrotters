@@ -100,7 +100,7 @@ const ratingLine = (r) =>
 // were given (sawOf).
 const sawOf = (l) => JSON.stringify([l.match, l.alliance, l.d, l.ratings, l.note, l.path, l.tags]);
 function EditMatch({ look, was = null, saw = '', team, onSave, onClose }) {
-  const [m, set] = useState(() => was || fromSaved({ team: look.team, match: look.match, alliance: look.alliance, d: look.d, ratings: look.ratings, note: look.note, path: look.path, tags: look.tags }));
+  const [m, set] = useState(() => was || fromSaved(look));
   const wide = useMedia('(min-width: 760px)');
   const title = `Change ${look.match ? `${look.team} in ${look.match}` : look.team}`;
   return (

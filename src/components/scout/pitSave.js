@@ -78,29 +78,27 @@ export function pitPatch(was = {}, d = {}) {
 }
 
 // Answers that come back (a save that was turned down, "Undo") to a form that
-// has newer ones by now. What was changed in the old ones comes back wherever
-// the form still has what they started from; anything else in it is newer and
-// stays, also an answer or a photo that was taken out. Both: { d, base, gone }.
+// has newer ones by now. They come back whole, with what was changed in the
+// form since on top, also an answer or a photo that was taken out. What the
+// form only shows because it's saved isn't newer: they go on from the pit
+// scout they started from, and if that was changed (or somebody saved this
+// team) since, pitSave keeps them next to it. All three: { d, base, gone }.
 export function putBack(now, old) {
-  if (!now || (!now.base && !now.gone?.length && !Object.keys(cleanPit(now.d || {})).length)) return old;
-  // (Not one that has been deleted since: then all of theirs comes back.)
-  const from = (now.base && old.base) || null;
-  const was = from?.said ? JSON.parse(from.said) : {};
+  if (!now) return old;
+  const was = now.base?.said ? JSON.parse(now.base.said) : {};
   const mine = cleanPit(now.d || {});
-  const theirs = cleanPit(old.d || {});
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const d = { ...now.d };
-  for (const k of new Set([...Object.keys(theirs), ...Object.keys(was)])) {
-    if (k === 'photos' || same(theirs[k], was[k]) || !same(mine[k], was[k])) continue;
-    if (k in theirs) d[k] = theirs[k];
+  const d = { ...old.d };
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(was)])) {
+    if (k === 'photos' || JSON.stringify(mine[k]) === JSON.stringify(was[k])) continue;
+    if (k in mine) d[k] = mine[k];
     else delete d[k];
   }
-  const photos = (now.d?.photos || []).filter((p) => !has(old.gone, p));
-  for (const p of old.d?.photos || []) if (!has(from?.photos, p) && !has(now.gone, p) && !has(photos, p)) photos.push(p);
+  const photos = (old.d?.photos || []).filter((p) => !has(now.gone, p));
+  for (const p of now.d?.photos || []) if (!has(now.base?.photos, p) && !has(photos, p)) photos.push(p);
   if (photos.length) d.photos = photos;
   else delete d.photos;
   const gone = [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => !has(photos, p) && all.findIndex((x) => samePhoto(p, x)) === i);
-  return { d, base: now.base || old.base || null, gone };
+  return { d, base: old.base || null, gone };
 }
 
 // What's said about a clash. name(pit): who saved it, as they're called here.

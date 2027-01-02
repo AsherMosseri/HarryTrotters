@@ -36,7 +36,7 @@ import { useBack } from './backSteps.js';
 import { isStuck, pitForm, startPhotos, useScoutPhotos } from './photoQueue.js';
 import { settle } from './secondTap.js';
 import { asideMatches, countingNow, dropAside, dropMatch, keepMatch, loadMatch, loadPits, returnMatch, setAside, useDrafts } from './scoutDrafts.js';
-import { emptyMatch, matchStarted, tagsAfter, toSave } from './matchModel.js';
+import { emptyMatch, fromSaved, matchStarted, sameMatch, tagsAfter, toSave } from './matchModel.js';
 import { tableOrder } from './pickText.js';
 import './scout2.css';
 import './scout4.css';
@@ -249,7 +249,11 @@ export default function Scout2({ actor, settings, matches, api, rename, onMakeTa
   }, [keeper, event, drafts]);
   // The ones that came back while another was open (scoutDrafts.js).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const aside = useMemo(() => asideMatches(keeper).filter((x) => !event || !x.event || x.event === event), [keeper, event, drafts]);
+  // (Not a change that did get there after all: sent later, by itself.)
+  const aside = useMemo(() => {
+    const there = (x) => data.looks.some((l) => l.src === 'ours' && l.id === x.look && sameMatch(fromSaved(l), x));
+    return asideMatches(keeper).filter((x) => (!event || !x.event || x.event === event) && !(x.why === 'edit' && there(x)));
+  }, [keeper, event, drafts, data.looks]);
   useEffect(() => {
     if (m && !practice) keepMatch(keeper, m);
   }, [m, practice, keeper]);
