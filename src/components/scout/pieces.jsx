@@ -59,8 +59,12 @@ export function Head({ title, sub, onBack, back = 'Back', right = null, classNam
 }
 
 // A sheet from the bottom on a phone, a box in the middle on a wide screen.
-export function PopUp({ title, onClose, children, className = '' }) {
-  const phone = useMedia('(max-width: 760px)');
+// (steady: it stays what it opened as when the phone is turned, so a box
+// that's being typed in keeps the cursor.)
+export function PopUp({ title, onClose, children, className = '', steady = false }) {
+  const narrow = useMedia('(max-width: 760px)');
+  const [first] = useState(narrow);
+  const phone = steady ? first : narrow;
   useBack(onClose);
   if (phone) {
     return (

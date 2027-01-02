@@ -215,6 +215,7 @@ function browser() {
   const history = {
     get state() { return stack[i]; },
     pushState(s) { stack.splice(i + 1); stack.push(s); i++; },
+    replaceState(s) { stack[i] = s; },
     go(n) { jobs.push(() => { const j = Math.max(0, Math.min(stack.length - 1, i + n)); if (j !== i) { i = j; heard(); } }); },
   };
   const steps = backSteps({ history, listen: (f) => (heard = f), later: (f) => jobs.push(f) });
@@ -251,6 +252,30 @@ function browser() {
   two();
   b.settle();
   eq(b.at(), 0, 'leaving Scout leaves nothing behind');
+}
+{
+  // A slow phone: the step back lands after we've stopped waiting for it.
+  const stack = [{ page: 'before the app' }, { app: 1 }];
+  let i = 1;
+  let heard;
+  const soon = [];
+  const late = [];
+  const history = {
+    get state() { return stack[i]; },
+    pushState(s) { stack.splice(i + 1); stack.push(s); i++; },
+    replaceState(s) { stack[i] = s; },
+    go(n) { late.push(() => { i = Math.max(0, i + n); heard(); }); },
+  };
+  const steps = backSteps({ history, listen: (f) => (heard = f), later: (f) => soon.push(f) });
+  const run = (q) => { for (let n = 0; q.length && n < 50; n++) q.shift()(); };
+  const off = steps.add({ back() {} });
+  run(soon);
+  off();
+  run(soon);
+  eq(late.length, 1, 'a slow step back is asked for once');
+  run(late);
+  run(soon);
+  eq([i, stack[i].app], [1, 1], 'and never goes on out of the app');
 }
 
 // ---------- the pick list's words ----------

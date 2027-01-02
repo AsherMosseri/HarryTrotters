@@ -20,8 +20,10 @@ const snapshot = () => queue;
 function open(kind, opts) {
   const o = typeof opts === 'string' ? { title: opts } : opts || {};
   return new Promise((resolve) => {
-    queue = [...queue, { ...o, kind, id: nextId++, resolve }];
+    const item = { ...o, kind, id: nextId++, resolve };
+    queue = [...queue, item];
     emit();
+    o.until?.addEventListener('abort', () => settle(item, false));
   });
 }
 function settle(item, value) {
@@ -31,7 +33,9 @@ function settle(item, value) {
 }
 
 // { title, body, okLabel = 'OK', cancelLabel = 'Cancel', danger, altLabel } → true / false
-// (or 'alt' for a third choice, shown when altLabel is given)
+// (or 'alt' for a third choice, shown when altLabel is given; altLast: under
+// the others and quiet, for the one that loses something; until: an
+// AbortSignal, for a question that stops making sense: it goes away, false)
 export const confirmDialog = (opts) => open('confirm', opts);
 // { title, body, okLabel = 'OK' } → resolves when closed
 export const alertDialog = (opts) => open('alert', opts);
@@ -90,6 +94,16 @@ function AskDialog({ item }) {
     }
   };
 
+  const alt = kind === 'confirm' && item.altLabel && (
+    <button className={`btn ${item.altLast ? 'ghost' : 'danger'}`} onClick={() => settle(item, 'alt')}>
+      {item.altLabel}
+    </button>
+  );
+  const yes = (
+    <button ref={ok} className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={accept}>
+      {okLabel}
+    </button>
+  );
   return (
     <Overlay>
       <div className={`panel-backdrop center ask-backdrop${look}`} onClick={cancel} onKeyDown={onKeyDown}>
@@ -126,19 +140,13 @@ function AskDialog({ item }) {
             </label>
           )}
           <div className={`ask-actions${item.altLabel ? ' three' : ''}`}>
-            {kind === 'confirm' && item.altLabel && (
-              <button className="btn danger" onClick={() => settle(item, 'alt')}>
-                {item.altLabel}
-              </button>
-            )}
+            {item.altLast ? yes : alt}
             {kind !== 'alert' && (
               <button className="btn" onClick={cancel}>
                 {cancelLabel}
               </button>
             )}
-            <button ref={ok} className={`btn ${danger ? 'danger solid' : 'primary'}`} onClick={accept}>
-              {okLabel}
-            </button>
+            {item.altLast ? alt : yes}
           </div>
         </div>
       </div>

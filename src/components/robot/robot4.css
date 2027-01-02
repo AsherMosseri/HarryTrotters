@@ -1,0 +1,350 @@
+/* ---------- Robot (4.0) ----------
+   The robot fills the page (Robot2.jsx). On a phone everything floats over it:
+   three buttons on top, the slider and Move parts around at the bottom, and
+   one card at a time from below. With more room (.side: an iPad, a computer, a
+   phone on its side) the cards are at the right and the robot moves over.
+   Classes start with rb-. */
+.rb, .rb-flow, .rb-upload {
+  --rb-on: var(--accent); --rb-glow: #2f6fed; --rb-line: color-mix(in srgb, var(--text) 13%, transparent); --rb-fill: color-mix(in srgb, var(--text) 6%, var(--surface));
+  --rb-air1: color-mix(in srgb, var(--surface) 88%, #fff); --rb-air2: color-mix(in srgb, #a9c0de 62%, var(--surface));
+  --rb-new: #15803d; --rb-moved: #b45309; --rb-gone: #c42b31;
+  /* The handles: side to side, up and down, front to back. */
+  --rb-x: #cf6a4a; --rb-y: #1f8f84; --rb-z: #5b6ee0; --rb-held: #e0a30f; --rb-edge: #ffffff; --rb-mid: #33415c;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) :is(.rb, .rb-flow, .rb-upload) { --rb-on: var(--button-dark, color-mix(in srgb, var(--accent-base, #3b5bdb) 85%, #000)); --rb-glow: #6ea8ff; --rb-air1: color-mix(in srgb, #35507c 55%, var(--surface)); --rb-air2: color-mix(in srgb, #0a1424 72%, var(--bg)); --rb-new: #4ade80; --rb-moved: #fbbf24; --rb-gone: #ff8a8a; --rb-x: #f0957a; --rb-y: #4fc7b8; --rb-z: #96a5ff; --rb-held: #ffd257; --rb-edge: #101a2c; --rb-mid: #e8eefb; } }
+:root[data-theme='dark'] :is(.rb, .rb-flow, .rb-upload) { --rb-on: var(--button-dark, color-mix(in srgb, var(--accent-base, #3b5bdb) 85%, #000)); --rb-glow: #6ea8ff; --rb-air1: color-mix(in srgb, #35507c 55%, var(--surface)); --rb-air2: color-mix(in srgb, #0a1424 72%, var(--bg)); --rb-new: #4ade80; --rb-moved: #fbbf24; --rb-gone: #ff8a8a; --rb-x: #f0957a; --rb-y: #4fc7b8; --rb-z: #96a5ff; --rb-held: #ffd257; --rb-edge: #101a2c; --rb-mid: #e8eefb; }
+
+.shell .content.rb, .content.rb { position: relative; flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; overflow: clip; }
+.shell.v4 .content.rb:not(.chat, .arc, .robot, .board-wide) { max-width: none; }
+.rb button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.rb :is(button, input, canvas):focus-visible, .rb-flow :is(button, input, textarea, select):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+:is(.rb, .rb-panel) :is(h2, p) { margin: 0; }
+
+.rb-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(95% 70% at 50% 40%, var(--rb-air1), var(--rb-air2)); color: var(--text); }
+.rb-3d, .rb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rb-canvas { display: block; touch-action: none; cursor: grab; outline-offset: -4px !important; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.rb-canvas:active { cursor: grabbing; }
+
+/* ---------- the top ---------- */
+.rb-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: max(18px, var(--sat)) 28px 12px; }
+.app-scroll:has(> .coin-slot) .rb-top { padding-right: calc(var(--coin-room, 112px) + 6px); }
+.rb-top h1 { margin: 0 auto 0 0; font-size: 30px; font-weight: 750; letter-spacing: -0.022em; line-height: 1.15; }
+.rb-tabs { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.rb-tab { min-height: 46px; display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 650; line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
+.rb-tab small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+.rb-tab i { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--rb-on); color: #fff; display: grid; place-items: center; font-style: normal; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rb-tab.on { background: var(--rb-on); border-color: var(--rb-on); color: #fff; }
+.rb-tab.on small { color: inherit; }
+.rb-tab.on i { background: #fff; color: #14284b; }
+.rb-tab:disabled { opacity: 0.55; cursor: default; }
+.rb:not(.phone) .rb-stage { margin: 0 28px 24px; border-radius: 24px; }
+.rb-showall { position: absolute; left: 12px; top: var(--rb-t, 12px); z-index: 2; } /* under what's on top (Robot2.jsx fit) */
+
+.rb.phone .rb-top { position: absolute; z-index: 3; inset: 0 0 auto; padding: 10px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+.rb.phone .rb-top h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.rb.phone .rb-tabs { width: 100%; pointer-events: auto; }
+.rb.phone .rb-tab:not(.rb-showall) { padding: 4px 11px; flex: 1 1 auto; justify-content: center; }
+.rb.phone .rb-showall { left: max(12px, env(safe-area-inset-left)); }
+.rb.phone:is(.is-move, .is-pick, .is-ideas, .is-suggest, .mini.is-pin) .rb-top { display: none; }
+@media (max-width: 389px) {
+  .rb.phone .rb-tabs { gap: 6px; }
+  .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 7px; font-size: 14.5px; gap: 5px; }
+  .rb.phone .rb-tab small { font-size: 12.5px; }
+  .rb-foot-2 .rb-btn { padding: 0 6px; }
+}
+@media (max-width: 340px) {
+  .rb.phone .rb-tabs { gap: 5px; }
+  .rb.phone .rb-tab:not(.rb-showall) { padding: 4px 5px; font-size: 14px; gap: 4px; }
+}
+
+/* ---------- the bottom ---------- */
+.rb-low { position: absolute; z-index: 2; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.rb-low > * { pointer-events: auto; }
+.rb-views { display: grid; grid-template-columns: repeat(4, 1fr); width: min(100%, 320px); border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.rb-views button { min-height: 44px; min-width: 0; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.rb-views button + button { border-left: 1px solid var(--rb-line); }
+.rb-views button:active { background: var(--rb-fill); }
+.rb-dock { width: min(100%, 480px); display: grid; gap: 4px; padding: 6px 14px 14px; border: 1px solid var(--rb-line); border-radius: 20px; background: var(--surface); box-shadow: 0 8px 28px rgb(5 20 50 / 12%); }
+.rb-pull { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; font-weight: 650; }
+.rb-pull input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; touch-action: none; cursor: pointer; }
+.rb .rb-pull input:focus-visible { outline: none; box-shadow: none; }
+.rb-pull input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rb-pull input:focus-visible::-moz-range-thumb { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rb-pull input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--rb-on) var(--at), color-mix(in srgb, var(--text) 18%, transparent) var(--at)); }
+.rb-pull input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--rb-on) var(--at), color-mix(in srgb, var(--text) 18%, transparent) var(--at)); }
+.rb-pull input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 1px solid var(--rb-line); border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(5 20 50 / 30%); }
+.rb-pull input::-moz-range-thumb { width: 28px; height: 28px; border: 1px solid var(--rb-line); border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(5 20 50 / 30%); }
+.rb.is-move:not(.side) .rb-low { top: 12px; bottom: auto; }
+.rb.side .rb-low { flex-direction: row; align-items: flex-end; justify-content: center; bottom: 16px; }
+.rb.side .rb-low .rb-views { width: auto; order: 2; margin-bottom: 0; }
+.rb.side .rb-dock { grid-template-columns: minmax(180px, 1fr) auto; align-items: center; gap: 18px; width: min(100%, 560px); padding: 8px 8px 8px 16px; }
+.rb.side .rb-dock .rb-btn.main { min-height: 46px; }
+.rb.side .rb-low .rb-views button { min-height: 62px; }
+.rb.side:not([class*='is-']) .rb-low { flex-wrap: wrap-reverse; }
+.rb.side[class*='is-'] .rb-low { right: 408px; }
+.rb.side[class*='is-'] .rb-low .rb-views button { min-height: 46px; }
+.rb.side.roomy:is(.is-pieces, .is-list) .rb-low .rb-views button { min-height: 62px; }
+.rb.side[class*='is-'] .rb-low { flex-wrap: wrap-reverse; }
+
+.rb-btn { min-height: 48px; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 14px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 650; line-height: 1.2; text-align: center; cursor: pointer; }
+.rb-btn .icon { flex: none; }
+.rb-btn.main { background: var(--rb-on); border-color: var(--rb-on); color: #fff; }
+.rb-btn.danger { color: var(--danger-text, var(--danger)); }
+.rb-btn:is(:disabled, [aria-disabled='true']) { opacity: 0.45; cursor: default; }
+.rb-btn:active:not(:disabled, [aria-disabled='true']) { filter: brightness(0.95); }
+
+/* ---------- where the suggestions are ---------- */
+.rb-marks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rb-mark { position: absolute; left: 0; top: 0; width: 44px; height: 44px; margin: -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; pointer-events: none; }
+.rb-mark span { width: 28px; height: 28px; border: 2px solid #fff; border-radius: 50% 50% 50% 4px; background: #d9480f; color: #fff; display: grid; place-items: center; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgb(5 20 50 / 30%); transition: opacity 0.2s; }
+.rb-mark.behind span { opacity: 0.45; }
+
+/* ---------- the cards ---------- */
+.rb-panel { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; max-height: 64%; display: flex; flex-direction: column; border-radius: 24px 24px 0 0; background: var(--surface); color: var(--text); box-shadow: 0 -8px 30px rgb(5 20 50 / 16%); outline: none; overflow: hidden; }
+.rb-panel.tall { height: 64%; }
+.rb-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 14px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
+.rb-head-t { flex: 1; min-width: 0; }
+.rb-head-r { flex: none; align-self: flex-start; display: flex; align-items: center; gap: 8px; }
+.rb-head h2 { font-size: 21px; line-height: 1.2; font-weight: 720; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.rb-head p { margin-top: 2px; font-size: 14.5px; line-height: 1.35; color: var(--muted); text-wrap: pretty; }
+.rb-x, .rb-back { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--rb-fill); color: inherit; display: grid; place-items: center; cursor: pointer; align-self: flex-start; }
+.rb-back { background: none; margin-left: -12px; }
+.rb-up { margin: -6px 0 -8px; padding: 0; min-height: 44px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.rb-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 12px; padding: 4px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); }
+.rb-body > * { flex: none; }
+.rb-foot { flex: none; display: grid; padding: 10px max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); border-top: 1px solid var(--rb-line); }
+:is(.rb-foot-2, .rb-big) .rb-btn { padding-inline: 8px; }
+.rb-foot-2, .rb-big { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Not much height: the whole card scrolls, its last buttons too, so the ones
+   you came for show first. */
+@media (max-height: 620px) {
+  .rb-panel:not(.tall) { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .rb-panel:not(.tall) .rb-head { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+  .rb-panel:not(.tall) .rb-body { overflow: visible; }
+}
+.rb:not(.phone, .side) .rb-panel { left: 50%; right: auto; translate: -50% 0; bottom: 14px; width: min(520px, calc(100% - 28px)); border-radius: 22px; max-height: 56%; }
+.rb:not(.phone, .side) .rb-panel.tall { height: 56%; }
+.rb.side .rb-panel { left: auto; right: max(14px, env(safe-area-inset-right)); top: 14px; bottom: auto; width: 380px; max-height: calc(100% - 28px); border-radius: 20px; box-shadow: 0 8px 30px rgb(5 20 50 / 18%); }
+.rb.side .rb-panel.tall { height: auto; bottom: auto; }
+.rb.side .rb-head { padding: 14px 16px 8px; }
+.rb.side .rb-body { padding: 4px 16px 16px; }
+.rb.side .rb-foot { padding: 10px 16px 14px; }
+
+.rb-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rb-tile { min-height: 68px; padding: 9px 2px 8px; border: 1px solid var(--rb-line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1.15; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; text-align: center; cursor: pointer; }
+.rb-tile span { max-width: 100%; overflow-wrap: anywhere; }
+.rb-tile.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.rb-pick { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 13px; background: var(--rb-fill); }
+.rb-pick button { min-height: 44px; min-width: 0; padding: 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.15; cursor: pointer; }
+.rb-pick button.on { background: var(--surface); box-shadow: 0 1px 4px rgb(5 20 50 / 18%); color: var(--accent); }
+.rb-pick button:disabled { opacity: 0.45; cursor: default; }
+.rb-pick.states button { font-size: 14.5px; }
+
+/* Lists */
+.rb-find { position: sticky; top: -4px; z-index: 1; display: flex; gap: 8px; padding: 4px 0; background: var(--surface); }
+.rb-find .input { flex: 1; min-width: 0; min-height: 46px; font-size: 16px; border-radius: 13px; }
+.rb-rows { list-style: none; margin: 0; padding: 0; }
+.rb-rows li { display: flex; align-items: center; border-top: 1px solid var(--rb-line); padding-left: calc(var(--d, 0) * 16px); content-visibility: auto; contain-intrinsic-height: 49px; }
+.rb-rows.changes li { padding-left: 0; content-visibility: visible; }
+.rb-rows li:last-child { border-bottom: 1px solid var(--rb-line); }
+.rb-fold { flex: none; width: 30px; height: 48px; padding: 0; border: 0; background: none; color: var(--muted); display: grid; place-items: center; }
+button.rb-fold { width: 44px; margin: 0 -2px 0 -12px; cursor: pointer; }
+.rb-fold .icon { transition: rotate 0.15s; }
+.rb-fold.on .icon { rotate: 90deg; }
+:root[data-motion='off'] .rb-fold .icon { transition: none; }
+.rb-row { flex: 1; min-width: 0; min-height: 48px; padding: 7px 2px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.rb-row b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.rb-row small { flex: none; max-width: 48%; color: var(--muted); font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.rb-rows .gone b { color: var(--muted); }
+.rb-row.on { background: color-mix(in srgb, var(--accent) 11%, transparent); border-radius: 10px; margin: 2px -8px; padding-inline: 10px; }
+.rb-eye { flex: none; width: 44px; height: 48px; padding: 0; margin-right: -10px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.rb-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.rb-dot.added { background: #1faa59; }
+.rb-dot.moved { background: #f59a0b; border-radius: 3px; rotate: 45deg; }
+.rb-dot.removed { background: #e5484d; border-radius: 3px; }
+.rb-none { color: var(--muted); line-height: 1.45; }
+.rb-small { font-size: 14px; color: var(--muted); }
+.rb-note { padding: 10px 12px; border-radius: 12px; background: var(--rb-fill); font-size: 15px; line-height: 1.4; }
+.rb-inline { padding: 12px 0; margin: -12px 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rb-hint-row { display: flex; align-items: center; gap: 12px; }
+.rb-hint-row p { flex: 1; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+.rb-hint-row .rb-btn { flex: none; font-size: 15px; min-height: 44px; }
+
+.rb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rb-two label, .rb-links label, .rb-say { display: grid; gap: 5px; min-width: 0; }
+.rb-two span, .rb-links span, .rb-say > span { font-size: 14.5px; font-weight: 600; color: var(--muted); }
+.rb-two .input, .rb-links .input, .rb-say .input { width: 100%; min-width: 0; min-height: 46px; font-size: 16px; border-radius: 12px; }
+.rb-vers { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rb-vers li, .rb-idea { display: flex; align-items: center; border: 1px solid var(--rb-line); border-radius: 14px; }
+.rb-vers li.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rb-vers .rb-eye, .rb-idea .rb-eye { margin-right: 4px; }
+.rb-ver { flex: 1; min-width: 0; min-height: 56px; padding: 11px 14px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; display: grid; gap: 2px; cursor: pointer; }
+.rb-ver b { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.rb-ver small { color: var(--muted); font-size: 14px; }
+.rb-ver span { font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Suggestions */
+.rb-sug { width: 100%; min-height: 60px; padding: 12px 0; border: 0; border-top: 1px solid var(--rb-line); background: none; color: var(--text); font: inherit; text-align: left; display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.rb-sug + .rb-sug { margin-top: -12px; }
+.rb-sug img { flex: none; width: 76px; aspect-ratio: 900 / 690; border-radius: 10px; object-fit: cover; background: var(--rb-fill); }
+.rb-sug > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.rb-sug b { font-size: 16px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.rb-sug small { color: var(--muted); font-size: 14px; line-height: 1.35; }
+.rb-sug + .rb-unsent, .rb-unsent + :is(.rb-sug, .rb-unsent) { margin-top: -12px; }
+.rb-unsent .rb-note { margin: -2px 0 10px; }
+.rb-state { flex: none; padding: 3px 9px; border-radius: 9px; font-style: normal; font-size: 13.5px; font-weight: 650; background: var(--rb-fill); }
+.rb-state.doing { background: color-mix(in srgb, var(--st-progress) 24%, var(--surface)); }
+.rb-state.done { background: color-mix(in srgb, var(--st-done) 22%, var(--surface)); }
+.rb-state.not { color: var(--muted); }
+.rb-state.bad { background: color-mix(in srgb, var(--danger) 14%, var(--surface)); color: var(--danger-text, var(--danger)); }
+.rb-more { min-height: 48px; padding: 0; border: 0; border-top: 1px solid var(--rb-line); background: none; color: var(--text); font: inherit; display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left; }
+.rb-more span { font-weight: 650; }
+.rb-more b { color: var(--muted); font-weight: 500; }
+.rb-more .icon { margin-left: auto; color: var(--muted); }
+.rb-more.on .icon { rotate: 90deg; }
+.rb-words { font-size: 17px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rb-by { margin-top: -6px !important; color: var(--muted); font-size: 14.5px; }
+.rb-photo { padding: 0; border: 0; background: none; border-radius: 14px; overflow: hidden; cursor: zoom-in; display: block; }
+.rb-photo:disabled { cursor: default; }
+.rb-photo img { display: block; width: 100%; aspect-ratio: 900 / 690; object-fit: cover; }
+.rb.phone .rb-photo { width: 62%; }
+.rb-chips { display: grid; gap: 8px; }
+.rb-chip { min-height: 46px; padding: 8px 12px; border: 1px solid var(--rb-line); border-radius: 13px; background: var(--surface); color: var(--text); font: inherit; font-weight: 600; line-height: 1.3; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.rb-chip .icon { flex: none; color: var(--accent); }
+.rb-chip span { min-width: 0; overflow-wrap: anywhere; }
+.rb-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rb-acts .rb-btn { flex: 1 1 42%; font-size: 15px; }
+
+/* Moving parts */
+.rb-what { display: grid; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 10px; }
+.rb-part { min-height: 46px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.rb-part b { font-size: 17px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.rb-part .icon { flex: none; color: var(--muted); }
+.rb-ways, .rb-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rb-ways .rb-btn, .rb-three .rb-btn { padding: 4px; font-size: 15px; min-height: 46px; }
+.rb-ways .rb-btn { background: var(--rb-fill); border-color: transparent; }
+.rb-small { margin-top: -6px !important; }
+.rb.is-move.phone:not(.side) .rb-panel { max-height: 62%; }
+/* A small phone: every button fits, and the robot gets the rest. */
+.rb.tiny.is-move:not(.side) .rb-panel { max-height: calc(100% - 92px) !important; }
+.rb:is(.tiny, .short).is-move .rb-head { padding-block: 8px 6px; }
+.rb:is(.tiny, .short).is-move .rb-head h2 { font-size: 17px; }
+.rb:is(.tiny, .short).is-move .rb-head .rb-pick { width: 132px; }
+.rb:is(.tiny, .short).is-move :is(.rb-head-r, .rb-x) { align-self: center; }
+.rb:is(.tiny, .short).is-move .rb-head-r { margin-left: auto; }
+.rb:is(.tiny, .short).is-move .rb-body { padding-block: 2px 8px; gap: 6px; }
+.rb:is(.tiny, .short).is-move :is(.rb-ways, .rb-three, .rb-foot-2) { gap: 6px; }
+.rb:is(.tiny, .short).is-move .rb-foot { padding-block: 6px 8px; }
+.rb:is(.tiny, .short).is-move :is(.rb-panel .rb-btn, .rb-pick button) { min-height: 44px; }
+.rb-four { display: grid; grid-template-columns: 0.8fr 1.1fr 0.8fr 1.1fr; gap: 6px; }
+.rb-four .rb-btn { padding: 4px 2px; font-size: 14.5px; }
+.rb:is(.tiny, .short).is-move .rb-part { width: 100%; }
+.rb-part:not(.cut) b { overflow-wrap: break-word; }
+.rb:is(.tiny, .short).is-move .rb-part.mid b { font-size: 14.5px; }
+/* (Large text: Move and Turn go under the name when they don't fit beside it.) */
+.rb:is(.tiny, .short).is-move .rb-head:has(.rb-part) { flex-wrap: wrap; }
+.rb:is(.tiny, .short).is-move .rb-head-t:has(.rb-part) { min-width: min-content; }
+.rb.mini.short.is-move .rb-panel { top: 4px; max-height: calc(100% - 8px); }
+.rb.mini.short.is-move .rb-head { padding-block: 4px; }
+.rb.mini.short.is-move .rb-body { gap: 4px; padding-bottom: 6px; }
+.rb.mini.short.is-move :is(.rb-ways, .rb-three, .rb-four) { gap: 4px; }
+
+/* ---------- suggesting ---------- */
+.rb-flow { z-index: 50; touch-action: manipulation; } /* under "Throw this suggestion away?" */
+/* Beside the robot: over the page, where Robot2.jsx fit() says. */
+.rb-flow.rb-panel { position: fixed; z-index: 50; left: auto; bottom: auto; right: max(var(--rb-r, 14px), env(safe-area-inset-right)); top: var(--rb-t, 14px); width: 380px; height: auto; max-height: var(--rb-h, 90%); border-radius: 20px; box-shadow: 0 8px 30px rgb(5 20 50 / 18%); }
+/* The keyboard leaves very little: what you write gets it. */
+.rb-flow.tight :is(.sq-head p, .rb-head p) { display: none; }
+.rb-flow.tight > .sq-head { min-height: 44px; padding-block: 0; }
+.rb-flow.tight .sq-scroll { padding-block: 4px; }
+.rb-flow.tight .sq-foot { padding-block: 4px; }
+.rb-flow.tight .rb-foot { padding-block: 6px; }
+.rb-flow.tight .rb-say textarea.input { min-height: 46px; padding-block: 10px; }
+.rb-form, .rb-form-2 { display: flex; flex-direction: column; gap: 14px; }
+.rb-draw { position: relative; aspect-ratio: 900 / 690; border: 1px solid var(--rb-line); border-radius: 18px; overflow: hidden; background: linear-gradient(#f6f9fd, #d3deec); color: #14284b; }
+.rb-draw canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rb-ink { touch-action: none; cursor: crosshair; -webkit-user-select: none; user-select: none; }
+.rb-draw p { position: absolute; left: 14px; top: 11px; margin: 0; font-size: 15px; font-weight: 600; pointer-events: none; }
+.rb-draw-btns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.rb-draw-btns .rb-btn { min-height: 44px; font-size: 15px; }
+.rb-say textarea.input { min-height: 84px; padding: 11px 12px; line-height: 1.4; resize: none; }
+.rb-link { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.rb-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rb-flow .sq-scroll > * { max-width: 620px; margin-inline: auto; }
+/* A phone on its side: the picture on the left, and the words beside it where
+   you can always get to them. */
+@media (max-height: 620px) and (min-width: 560px) {
+  .rb-flow .sq-scroll > .rb-form { max-width: 1100px; display: grid; grid-template-columns: clamp(190px, calc((100dvh - 200px) * 1.3), 50%) minmax(0, 1fr); align-items: start; gap: 16px; }
+  .rb-flow .sq-foot { padding-block: 8px max(8px, env(safe-area-inset-bottom)); }
+  .rb-flow .rb-form > .rb-form-2:only-child { grid-column: 1 / -1; }
+  .rb-flow .rb-form-2 .rb-links { grid-template-columns: 1fr; }
+}
+.rb-flow .sq-foot .rb-btn { width: 100%; max-width: 620px; margin-inline: auto; }
+
+/* ---------- getting it, and when it won't come ---------- */
+.rb-msg { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 76px 24px 24px; text-align: center; overflow-y: auto; }
+.rb-msg.over { z-index: 6; background: radial-gradient(95% 70% at 50% 40%, var(--rb-air1), var(--rb-air2)); }
+.rb[class*='is-']:not(.side) .rb-msg:not(.over) { bottom: 56%; padding-bottom: 12px; }
+.rb.side[class*='is-'] .rb-msg:not(.over) { right: 394px; }
+.rb-msg > .icon { color: var(--muted); }
+.rb-msg h2 { font-size: 23px; line-height: 1.2; font-weight: 720; letter-spacing: -0.01em; }
+.rb-msg p { max-width: 42ch; color: color-mix(in srgb, var(--text) 78%, transparent); line-height: 1.45; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+.rb-msg > .rb-btn { min-width: 200px; margin-top: 6px; }
+.rb-msg .rb-vers { width: min(360px, 100%); text-align: left; }
+.rb-msg .rb-vers .rb-ver { background: var(--surface); border-radius: inherit; }
+.rb-msg .rb-acts { justify-content: center; }
+.rb-msg .rb-acts .rb-btn { flex: 0 1 auto; }
+.rb-bar { width: min(280px, 100%); height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 14%, transparent); overflow: hidden; }
+.rb-bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 0.15s linear; }
+.rb-bar.wait span { animation: rb-wait 1.3s ease-in-out infinite alternate; }
+@keyframes rb-wait { from { translate: 0; } to { translate: 233% 0; } }
+@media (prefers-reduced-motion: reduce) { .rb-bar.wait span { animation: none; } }
+:root[data-motion='off'] .rb-bar.wait span { animation: none; }
+.rb-steps-box { max-width: 560px; text-align: left; }
+.rb-steps-box summary { min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 650; cursor: pointer; }
+.rb-steps-box p { max-width: none; margin: 8px 0; }
+.rb-which { position: absolute; z-index: 1; top: 14px; max-width: 40%; padding: 6px 12px; border-radius: 11px; background: var(--surface); font-weight: 650; overflow-wrap: anywhere; }
+.rb-which.l { left: 14px; }
+.rb-which.r { left: calc((100% - 400px) / 2 + 14px); }
+
+/* Adding a version */
+.rb-upload form { display: flex; flex-direction: column; gap: 14px; }
+.rb-steps { margin: 0; padding-left: 22px; line-height: 1.5; display: grid; gap: 4px; }
+.rb-file { position: relative; min-height: 64px; padding: 10px 14px; border: 2px dashed color-mix(in srgb, var(--accent) 50%, var(--rb-line)); border-radius: 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.rb-file.got { border-style: solid; border-width: 1px; border-color: var(--rb-line); }
+.rb-file:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.rb-file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 16px; }
+.rb-file .icon { flex: none; color: var(--accent); }
+.rb-file span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.rb-file b { overflow-wrap: anywhere; }
+.rb-file small { color: var(--muted); font-size: 14px; }
+.rb-file em { font-style: normal; font-weight: 650; color: var(--accent); }
+.rb-upload .rb-bar { width: 100%; }
+
+/* A phone on its side: not tall at all, so the buttons are beside the robot,
+   and a card takes their place. */
+.rb.short:not(.phone) .rb-top { padding: max(8px, var(--sat)) max(14px, env(safe-area-inset-right)) 8px 14px; }
+.app-scroll:has(> .coin-slot) .rb.short .rb-top { padding-right: max(calc(var(--coin-room, 112px) + 6px), env(safe-area-inset-right)); }
+.rb.short:not(.phone) .rb-top h1 { font-size: 24px; }
+.rb.short:not(.phone) .rb-stage { margin: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 10px; border-radius: 18px; }
+.rb.short.side .rb-low { left: auto; right: 10px; top: 8px; bottom: 8px; width: 250px; flex-flow: column; align-items: stretch; justify-content: center; gap: 8px; }
+.rb.short.side .rb-low .rb-views { order: 0; width: 100%; }
+.rb.short.side .rb-low .rb-views button { min-height: 44px; padding: 0 4px; }
+.rb.short.side .rb-dock { grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; padding: 4px 10px 10px; }
+.rb.short.side .rb-panel { width: min(340px, 56%); right: 8px; top: 8px; max-height: calc(100% - 16px); }
+.rb.short.side .rb-panel.tall { height: calc(100% - 16px); }
+.rb.short .rb-head { padding-top: 10px; }
+.rb.short.phone .rb-tabs { width: auto; }
+.rb.short.phone:not([class*='is-']) .rb-top { right: calc(266px + env(safe-area-inset-right)); padding-right: 0; } /* (beside Reset, Front, Side and Top, however large the text) */
+.rb.short.phone[class*='is-'] .rb-top { display: none; }
+.rb.short.phone .rb-low { right: max(10px, env(safe-area-inset-right)); }
+.rb.short.phone.side .rb-panel { right: max(8px, env(safe-area-inset-right)); }
+/* The keyboard is up: the list you're searching gets all that's left. */
+:is(html.kb-open .rb.phone, .rb.phone.typing:not(.side)) .rb-panel.tall { height: 100%; max-height: 100%; border-radius: 0; }
+/* On a small screen nothing's left under the page's own top: over that too. */
+.rb.typing.tight .rb-panel.tall { position: fixed; z-index: 60; top: calc(var(--vvt, 0px) + 4px) !important; height: calc(var(--vvh, 100dvh) - 8px) !important; max-height: none !important; border-radius: 18px !important; }
+.rb.typing.tight .rb-panel.tall .rb-head { position: absolute; z-index: 3; top: 0; right: 0; padding: 7px 12px 0 0 !important; }
+.rb.typing.tight .rb-panel.tall :is(.rb-head-t, .rb-back) { display: none; }
+.rb.typing.tight .rb-panel.tall .rb-body { padding-top: 6px !important; }
+.rb.typing.tight .rb-find { margin-right: 44px; }

@@ -8,6 +8,7 @@ import { isDemo } from './data/store.js';
 import { NEXT } from './next.js';
 import { isNetworkError, isOnline } from './connection.js';
 import { forgetLoading } from './splash.js';
+import { signedOut } from './leaveGuard.js';
 
 // Checked once: the Home Screen app is a separate launch, so this never changes mid-visit.
 const install = isDemo ? null : installNeeded();
@@ -95,6 +96,10 @@ export default function App() {
       (e) => setError(AUTH_ERRORS[e.code] || e.message || String(e)),
     );
   }, [store]);
+
+  // Somebody signed out (or was): what they left unsent goes with them.
+  const who = user && member && !member.pending ? user.uid : '';
+  useEffect(() => (who ? signedOut : undefined), [who]);
 
   // Every signed-in device watches its own members doc. A waiting device (a
   // new name) opens the moment team management lets it in, and goes back to

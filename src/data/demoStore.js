@@ -88,6 +88,7 @@ import { addDay } from '../../functions/shared/streaks.js';
 import * as wishlist from '../../functions/shared/wishlist.js';
 import * as ftcLib from '../../functions/shared/ftc.js';
 import { DEFAULT_QUESTIONS } from '../../functions/shared/ftc.js';
+import { signedOut } from '../leaveGuard.js';
 import { demoKudos, seedKudos } from './demoKudos.js';
 import { FILM_NEEDS_4, filmOf, nextAt, stopped } from '../film/rules.js';
 
@@ -443,8 +444,46 @@ function seed() {
         byUid: 'Leonard Brandt',
         at: now - 3 * 3600000,
       },
+      {
+        id: uid(),
+        versionId: 'sample-2',
+        key: 'Electronics/Battery',
+        point: [0, 0.03, 0],
+        text: 'Can the battery slide out the back? It takes two people to swap it now.',
+        taskId: '',
+        partId: '',
+        state: 'doing',
+        resolved: false,
+        by: 'Lucas Hart',
+        byUid: 'Lucas Hart',
+        at: now - 20 * 3600000,
+      },
+      {
+        id: uid(),
+        versionId: 'sample-1',
+        key: 'Lift/Lift Stage 2 R',
+        point: [0, 0, 0],
+        text: 'Lift rubs at the top',
+        taskId: '',
+        partId: '',
+        resolved: true,
+        by: 'Arjun Mehta',
+        byUid: 'Arjun Mehta',
+        at: now - 5 * day,
+      },
     ],
-    layouts: [],
+    layouts: [
+      {
+        id: uid(),
+        versionId: 'sample-2',
+        name: 'Battery at the back',
+        transforms: { 'Electronics/Battery': { p: [0.0889, 0.0965, 0.1778], q: [0, 0, 0, 1] } },
+        hidden: [],
+        by: 'Lucas Hart',
+        byUid: 'Lucas Hart',
+        at: now - 19 * 3600000,
+      },
+    ],
   };
   // Sample notifications, the same for whoever the demo signs in as.
   const inbox = [
@@ -2721,6 +2760,8 @@ export const demoStore = {
   },
   async leave() {
     localStorage.removeItem(KEY);
+    globalThis.caches?.delete('robot-files').catch(() => {}); // bigModel.js
+    signedOut(); // (or the browser asks about what was left)
     location.search = '';
   },
   subscribeInbox(name, cb) {
@@ -6261,14 +6302,17 @@ export const demoStore = {
     return listen(() => {
       const r = state.robot || { versions: [], pins: [], layouts: [] };
       cb({
-        versions: r.versions.filter((v) => v.sample || demoFiles.has(v.id)).map((v) => ({ ...v, url: demoFiles.get(v.id) })),
+        versions: r.versions.filter((v) => v.sample || v.url || demoFiles.has(v.id)).map((v) => ({ ...v, url: demoFiles.get(v.id) || v.url })),
         pins: [...r.pins],
         layouts: [...r.layouts],
       });
     });
   },
-  async uploadRobotVersion(file, meta, actor, onProgress) {
+  async uploadRobotVersion(file, meta, actor, onProgress, signal) {
     const id = uid();
+    const lag = Number(localStorage.getItem('demo-upload-lag')) || 0;
+    if (lag) await new Promise((r) => setTimeout(r, lag));
+    if (signal?.aborted) throw new Error('stopped');
     demoFiles.set(id, URL.createObjectURL(file));
     onProgress?.(1);
     state.robot.versions = [...state.robot.versions, { id, ...meta, size: file.size, by: actor.name, byUid: actor.uid, at: Date.now() }];
@@ -6280,19 +6324,28 @@ export const demoStore = {
     state.robot.layouts = state.robot.layouts.filter((l) => l.versionId !== version.id);
     commit();
   },
-  async createRobotPin(data, actor) {
+  async createRobotPin(data, actor, id = '') {
     state.robot.pins = [
       ...state.robot.pins,
-      { id: uid(), resolved: false, taskId: '', partId: '', ...data, by: actor.name, byUid: actor.uid, at: Date.now() },
+      { id: id || uid(), resolved: false, taskId: '', partId: '', ...data, by: actor.name, byUid: actor.uid, at: Date.now() },
     ];
     commit();
   },
   async updateRobotPin(id, patch) {
+    if (!state.robot.pins.some((p) => p.id === id)) throw Object.assign(new Error('No document to update'), { code: 'not-found' });
     state.robot.pins = state.robot.pins.map((p) => (p.id === id ? { ...p, ...patch } : p));
     commit();
   },
   async deleteRobotPin(id) {
     state.robot.pins = state.robot.pins.filter((p) => p.id !== id);
+    commit();
+  },
+  async putBackRobotPin(pin) {
+    state.robot.pins = [...state.robot.pins.filter((p) => p.id !== pin.id), pin];
+    commit();
+  },
+  async putBackRobotLayout(layout) {
+    state.robot.layouts = [...state.robot.layouts.filter((l) => l.id !== layout.id), layout];
     commit();
   },
   async saveRobotLayout(data, actor) {

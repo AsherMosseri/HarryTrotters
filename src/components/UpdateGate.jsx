@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { appCovered, setUpdateWaiting, useAppCovered } from '../cover.js';
+import { guarded } from '../leaveGuard.js';
 import { VersionLogDialog } from './VersionLog.jsx';
 import { Overlay } from './common.jsx';
 import { NEXT } from '../next.js';
@@ -10,6 +11,8 @@ import { getHas4, mergeLog, subscribeHas4, topVersion, visibleLog } from '../ver
 const CHECK_EVERY = 60 * 1000;
 // Newer code waits this long to be saved on the device before it's loaded anyway.
 const SAVE_WAIT = 20 * 60 * 1000;
+// The update screen waits this long for something that isn't saved (leaveGuard.js).
+export const GUARD_WAIT = 3 * 60 * 1000;
 
 // Loads the newest page, skipping Safari's cached copy of index.html.
 export function loadNewVersion(version) {
@@ -63,7 +66,7 @@ export async function checkForUpdate() {
   // The newest version this person can see (a 4.0 entry only once it's on for them).
   const release = topVersion(mergeLog(live.changelog, live.gated), getHas4()) || live.release;
   if (live.version === __BUILD_ID__ || sameRelease(live)) return { status: 'latest', release };
-  window.dispatchEvent(new CustomEvent('update-found', { detail: live }));
+  window.dispatchEvent(new CustomEvent('update-found', { detail: { ...live, asked: true } }));
   return { status: 'new', release };
 }
 
@@ -73,7 +76,16 @@ export default function UpdateGate({ children }) {
   const [found, setNewVersion] = useState(null);
   // Something is over the whole app (cover.js): it goes first, for seconds.
   const covered = useAppCovered();
-  const newVersion = covered ? null : found;
+  // It came while somebody was writing or moving something: until that's saved
+  // or left, or for 3 minutes. null: nothing has come yet.
+  const [held, setHeld] = useState(null);
+  const newVersion = covered || held ? null : found;
+  useEffect(() => {
+    if (!held) return undefined;
+    const from = Date.now();
+    const t = setInterval(() => (!guarded() || Date.now() - from >= GUARD_WAIT) && setHeld(false), 500);
+    return () => clearInterval(t);
+  }, [held]);
   useEffect(() => setUpdateWaiting(!!found), [found]);
   const [info, setInfo] = useState(null); // { release, changelog } of the new version
   const [plain, setPlain] = useState(false); // a plain update: just an Update button
@@ -108,7 +120,7 @@ export default function UpdateGate({ children }) {
     const loadQuietly = async () => {
       if (leaving) return;
       if (navigator.serviceWorker?.controller && Date.now() - quietAt < SAVE_WAIT && !(await isSaved(quiet))) return checkWorkerNow();
-      if (stopped || leaving || document.visibilityState !== 'hidden' || appCovered()) return;
+      if (stopped || leaving || document.visibilityState !== 'hidden' || appCovered() || guarded()) return;
       leaving = true;
       loadNewVersion(quiet);
     };
@@ -125,6 +137,8 @@ export default function UpdateGate({ children }) {
       }
       checkWorkerNow();
       setNewVersion(data.code || data.version);
+      // (They asked for it: right away.)
+      setHeld((h) => !data.asked && (h ?? guarded()));
       // Same version log, newer updateNow: just an Update button. (data.plain
       // is for pages from before log ids.)
       setPlain(data.log ? data.log === __LOG_ID__ : !!data.plain);

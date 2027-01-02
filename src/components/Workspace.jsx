@@ -21,6 +21,7 @@ import { preparePhoto, useEscape, useLocalStorage, useMedia, isTouch } from '../
 import { ANIM_AREAS, animLevel, applyAnim, celebrate, animOn, pickAnim } from '../motion.js';
 import { Avatar, CloseIcon, Overlay, PeopleContext } from './common.jsx';
 import { lazyPage } from './lazyPage.jsx';
+import { heldBack } from '../leaveGuard.js';
 import { useHeard, useSure } from '../data/heard.js';
 import { CantReach } from './Waiting.jsx';
 import { forgetLoading, noteLoading, useSplashReady } from '../splash.js';
@@ -59,6 +60,9 @@ import { Icon } from './shell/icons.jsx';
 import { loadEmoji } from './chat/emoji.js';
 const loadRobotView = () => import('./RobotView.jsx');
 const RobotView = lazyPage(loadRobotView);
+// 4.0's Robot page. Its 3D part (viewer.js, three.js) is one more piece, which the page asks for itself.
+const loadRobot2 = () => import('./robot/Robot2.jsx');
+const Robot2 = lazyPage(loadRobot2);
 // The learning games load when Learn opens.
 const LearnView = lazyPage(() => import('./learn/Learn.jsx'));
 // Scouting loads when the Scout page opens.
@@ -1009,12 +1013,16 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     }
   });
   const setView = useCallback((v) => {
-    setSavedView(v);
-    try {
-      sessionStorage.setItem('view', v);
-    } catch {
-      /* private mode */
-    }
+    const go = () => {
+      setSavedView(v);
+      try {
+        sessionStorage.setItem('view', v);
+      } catch {
+        /* private mode */
+      }
+    };
+    // A page with something that isn't saved asks first (leaveGuard.js).
+    if (!heldBack(v, go)) go();
   }, []);
   // Tasks is one page with two layouts (board or table).
   const [tasksMode, setTasksMode] = useLocalStorage('tasks-mode', 'board');
@@ -1421,7 +1429,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // (which made opening Robot reload the whole app).
   useEffect(() => {
     const warm = () => {
-      if (views.some(([id]) => id === 'robot')) loadRobotView().catch(() => {});
+      if (views.some(([id]) => id === 'robot')) (four ? loadRobot2().then((m) => m.loadViewer()) : loadRobotView()).catch(() => {});
       loadEmoji().catch(() => {});
     };
     const t = setTimeout(() => (window.requestIdleCallback ? window.requestIdleCallback(warm, { timeout: 4000 }) : warm()), 5000);
@@ -2378,8 +2386,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
         }
       },
       deleteOutreachPhoto: (photo) => store.deleteOutreachPhoto(photo).catch((e) => console.warn('outreach photo', e)),
-      uploadRobotVersion: (file, meta, onProgress) =>
-        store.uploadRobotVersion(file, meta, actor, onProgress).catch((e) => {
+      // signal (4.0): stops it.
+      uploadRobotVersion: (file, meta, onProgress, signal) =>
+        store.uploadRobotVersion(file, meta, actor, onProgress, signal).catch((e) => {
+          if (signal?.aborted) return false;
           fail(
             e?.code === 'storage/unauthorized'
               ? { message: 'Upload was blocked. The Storage rules may need updating (ask team management).' }
@@ -2387,11 +2397,18 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           );
           return false;
         }),
-      deleteRobotVersion: (v, pins, layouts) => store.deleteRobotVersion(v, pins, layouts).catch(fail),
-      createRobotPin: (data) => store.createRobotPin(data, actor).catch(fail),
+      // true once it's done, false when it was turned down (and it said so).
+      deleteRobotVersion: (v, pins, layouts) => ok(store.deleteRobotVersion(v, pins, layouts)),
+      createRobotPin: (data, id) => ok((async () => store.createRobotPin(data, actor, id))()),
+      putBackRobotPin: (pin) => store.putBackRobotPin(pin).catch(fail),
+      putBackRobotLayout: (layout) => store.putBackRobotLayout(layout).catch(fail),
+      // A suggestion's drawing: made small, and up with the robot photos, then
+      // onto the suggestion (these throw, and the page offers to try again).
+      uploadRobotDrawing: async (file) => store.uploadScoutPhoto(await preparePhoto(file), actor),
+      putRobotDrawing: (id, photo) => store.updateRobotPin(id, { photo }),
       updateRobotPin: (id, patch) => store.updateRobotPin(id, patch).catch(fail),
-      deleteRobotPin: (id) => store.deleteRobotPin(id).catch(fail),
-      saveRobotLayout: (data) => store.saveRobotLayout(data, actor).catch(fail),
+      deleteRobotPin: (id) => ok(store.deleteRobotPin(id)),
+      saveRobotLayout: (data) => ok((async () => store.saveRobotLayout(data, actor))()),
       deleteRobotLayout: (id) => store.deleteRobotLayout(id).catch(fail),
       ping: () => store.ping(),
       // Casino reports (Disputes.jsx).
@@ -4139,6 +4156,8 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const openPage = (id, sub = '', tour = false) => {
     // Scout (4.0): a screen of the Scout page ('scout:match', from the tour or the pit screen).
     if (id === 'scout' && sub) setScoutAsk({ tab: sub, n: Date.now(), tour });
+    // Robot (4.0): the same ('robot:move').
+    if (id === 'robot' && sub) setRobotAsk({ tab: sub, n: Date.now() });
     if (id !== 'tasks') return setView(id);
     // 4.0 phones: Tasks opens on Mine (the tour can ask for a view).
     if (four && (sub || phone)) setTasksTab(['mine', 'team', 'board'].includes(sub) ? sub : 'mine');
@@ -4245,6 +4264,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
     return sidebarOn.includes(page);
   };
   const [scoutAsk, setScoutAsk] = useState(null);
+  const [robotAsk, setRobotAsk] = useState(null);
   const tourNav = useRef(() => {});
   tourNav.current = (v) => {
     const { page, sub } = parseView(v);
@@ -4262,7 +4282,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       if (page === 'games') openGames();
     } else {
       if (page === 'market' && sub) setMarketShelf(sub);
-      openPage(page, page === 'tasks' || page === 'scout' ? sub : '', true);
+      openPage(page, page === 'tasks' || page === 'scout' || page === 'robot' ? sub : '', true);
     }
   };
   const tourPrefetch = (v) => TOUR_PREFETCH[parseView(v).page]?.().catch(() => {});
@@ -4493,7 +4513,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const frame = (inner) =>
     phone ? (
       <div className="shell phone-shell">
-        <div className="shell-main">{inner}</div>
+        {null}
+        <div className="shell-main" key={four ? 'page' : 'phone'}>
+          {inner}
+        </div>
       </div>
     ) : (
       <div className={`shell${four ? ' v4' : ''}`}>
@@ -4538,7 +4561,10 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
           rail={sidebarRail || autoRail}
           onToggleRail={() => (autoRail ? setChatUnrail(true) : setSidebarRail(!sidebarRail))}
         />
-        <div className="shell-main">{inner}</div>
+        {/* (4.0: turning a phone on its side keeps the page as it was, and what's being written on it.) */}
+        <div className="shell-main" key={four ? 'page' : 'wide'}>
+          {inner}
+        </div>
       </div>
     );
   const tasksBoth = views.some(([id]) => id === 'board') && views.some(([id]) => id === 'table');
@@ -4703,7 +4729,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   const pageTitle = taskView ? 'Tasks' : view === 'team' ? 'Roster' : views.find(([id]) => id === view)?.[1];
   // Pages with their own title (.ms-header) keep it; it's styled as the page title.
   const pageHead =
-    phone || !['board', 'table', 'team', 'robot'].includes(view) ? null : (
+    phone || !['board', 'table', 'team', 'robot'].includes(view) || (four && view === 'robot') ? null : (
       <header className="page-head">
         <PageTitle>{pageTitle}</PageTitle>
         {taskView && (
@@ -5597,17 +5623,33 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
                       </main>
                     }
                   >
-                    <RobotView
-                      robot={robot}
-                      tasks={tasks}
-                      parts={parts}
-                      actor={actor}
-                      isManager={actor.admin}
-                      api={api}
-                      theme={theme}
-                      onOpenTask={setOpenId}
-                      onMakeTask={(data) => setNewTask({ status: 'todo', ...data })}
-                    />
+                    {four ? (
+                      <Robot2
+                        robot={robot}
+                        tasks={tasks || []}
+                        parts={parts || []}
+                        actor={actor}
+                        rename={rename}
+                        api={api}
+                        phone={phone}
+                        ask={robotAsk}
+                        onOpenTask={setOpenId}
+                        onOpenPart={(p) => showParts('', p.name)}
+                        onMakeTask={makeTaskFrom}
+                      />
+                    ) : (
+                      <RobotView
+                        robot={robot}
+                        tasks={tasks}
+                        parts={parts}
+                        actor={actor}
+                        isManager={actor.admin}
+                        api={api}
+                        theme={theme}
+                        onOpenTask={setOpenId}
+                        onMakeTask={(data) => setNewTask({ status: 'todo', ...data })}
+                      />
+                    )}
                   </Suspense>
                 ) : view === 'shifts' ? (
                   <ShiftsView
