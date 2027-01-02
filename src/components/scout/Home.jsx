@@ -35,7 +35,7 @@ export function whenText(m, now, next) {
   return first && t ? `${first}, ${t}` : first || (t ? t[0].toUpperCase() + t.slice(1) : 'Not played yet');
 }
 
-export function Home({ event, eventName, teams, schedule, match, setMatch, watchingIn, countedIn, mineIn, onPick, onTry, rows, draft, onResume, onThrowAway, saved }) {
+export function Home({ event, eventName, teams, schedule, match, setMatch, watchingIn, countedIn, mineIn, onPick, onTry, rows, draft, onResume, onThrowAway, aside = [], onAside, onDropAside, saved }) {
   const now = useNow();
   const next = useMemo(() => nextScheduled(schedule, now), [schedule, now]);
   const label = match || next?.label || '';
@@ -69,6 +69,22 @@ export function Home({ event, eventName, teams, schedule, match, setMatch, watch
             </div>
           </div>
         )}
+        {aside.map((x) => (
+          <div key={x.aside} className="sq-keep" role="group" aria-label={`${x.team}${x.match ? ` in ${x.match}` : ''}, not saved`}>
+            <p>
+              <b>{x.why === 'undo' ? `Keep going with ${x.team}${x.match ? ` in ${x.match}` : ''}?` : `${x.why === 'edit' ? 'Your change to ' : ''}${x.team}${x.match ? ` in ${x.match}` : ''} didn’t save`}</b>
+              <span>{x.why === 'undo' ? 'It isn’t saved yet. It’s only on this device.' : 'Everything is still here, only on this device.'}</span>
+            </p>
+            <div>
+              <button type="button" className="btn primary" onClick={() => onAside(x)}>
+                {x.why === 'undo' ? 'Keep going' : x.why === 'edit' ? 'Try again' : 'Open it again'}
+              </button>
+              <button type="button" className="btn" onClick={() => onDropAside(x)}>
+                Throw it away
+              </button>
+            </div>
+          </div>
+        ))}
         {saved && !draft && (
           <p className="sq-saved" role="status">
             <Icon name="check" size={18} /> <span>{saved}</span>

@@ -5512,6 +5512,12 @@ export const demoStore = {
     state.scoutData = state.scoutData.map((x) => (x.id === id ? { ...x, d: { ...rest, ...(photos.length ? { photos } : {}) }, updatedAt: Date.now() } : x));
     commit();
   },
+  async getScoutPit(id) {
+    return (state.scoutData || []).some((x) => x.id === id);
+  },
+  async getScoutPits(team) {
+    return (state.scoutData || []).filter((x) => x.kind === 'pit' && x.team === team);
+  },
   async deleteScoutData(id) {
     state.scoutData = (state.scoutData || []).filter((x) => x.id !== id);
     commit();

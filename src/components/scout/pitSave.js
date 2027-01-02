@@ -25,11 +25,23 @@ export const goneOf = ({ path, url }) => (path ? { path } : { url });
 // pit scout (not `id`) still shows.
 export const loosePhotos = (photos, pits, id = '') => (photos || []).filter((p) => !pits.some((q) => q.id !== id && has(q.d?.photos, p)));
 
+// Deletes them, if no pit scout shows them. Asked of the server right then:
+// somebody may have saved one with the same photo since. Can't ask: they stay.
+export async function tossPhotos(api, team, photos) {
+  if (!photos?.length) return;
+  try {
+    const pits = await api.scoutPitsNow(team);
+    if (pits) await Promise.all(loosePhotos(photos, pits).map((p) => api.deleteScoutPhoto(p)));
+  } catch (e) {
+    console.warn('scout photo', e);
+  }
+}
+
 // pits: every saved pit scout as it is now. d, base, gone: the form's.
 // sure: pits is all of them (not while they're still loading).
 // → { over: the one to change, or null to save a new one, d: what's in it,
 //     clash: '' | 'new' | 'changed', theirs: the one it clashed with,
-//     loose: photos to delete from the storage after }
+//     loose: photos that may be deleted from the storage after (tossPhotos) }
 export function pitSave({ pits, team, event = '', d, base = null, gone = [], mayEdit = () => true, sure = true }) {
   const live = base ? pits.find((p) => p.id === base.id) || null : null;
   let over = null;
@@ -63,6 +75,15 @@ export function pitPatch(was = {}, d = {}) {
     add: after.filter((p) => !has(before, p)),
     take: before.filter((p) => !has(after, p)),
   };
+}
+
+// Answers that come back (a save that was turned down, "Undo") to a form that
+// has newer ones by now: the newer ones stay, the others fill what's empty.
+// Both: { d, base, gone }.
+export function putBack(now, old) {
+  if (!now || !Object.keys(cleanPit(now.d || {})).length) return old;
+  const d = { ...old.d, ...Object.fromEntries(Object.entries(now.d).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length))) };
+  return { d, base: now.base || old.base || null, gone: [...(now.gone || []), ...(old.gone || [])].filter((p, i, all) => all.findIndex((q) => samePhoto(p, q)) === i) };
 }
 
 // What's said about a clash. name(pit): who saved it, as they're called here.

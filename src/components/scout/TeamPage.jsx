@@ -19,7 +19,8 @@ import { PathsView } from './AutoMap.jsx';
 import { MatchAnswers } from './Count.jsx';
 import { fromSaved, toSave } from './matchModel.js';
 import { PitFlow } from './Pit.jsx';
-import { loosePhotos } from './pitSave.js';
+import { loosePhotos, tossPhotos } from './pitSave.js';
+import { setAside } from './scoutDrafts.js';
 import { StarCompare, StarKey, StarView } from './RatingStar.jsx';
 import { STAR_NAMES } from './starMath.js';
 import { TeamSearch } from './TeamSearch.jsx';
@@ -125,13 +126,14 @@ const wantText = (w = {}) => {
   return `${yes ? `${yes} ${yes === 1 ? 'scout wants' : 'scouts want'} them as a partner` : 'Nobody has said they want them as a partner'}${rest ? `, ${rest}` : ''}`;
 };
 
-export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, pitsAll, me, nameOf }) {
+export function TeamPage({ team, info, isManager, canEdit, api, event, picks, sourceBar, src, onMakeTask, onBack, onScout, onPit, onCompare, onUpdateMatch, pitsAll, me, keeper = me, nameOf }) {
   const [notes, setNotes] = useState(team.notes || '');
   const [made, setMade] = useState([]);
   const [editing, setEditing] = useState(null);
   const [editPit, setEditPit] = useState(null);
-  const pitsNow = useRef(pitsAll);
-  pitsNow.current = pitsAll;
+  const here = useRef({});
+  here.current = { open: true, editing };
+  useEffect(() => () => void (here.current = { open: false }), []);
   useEffect(() => setNotes(team.notes || ''), [team.notes]);
   const { stats, sum } = info;
   const used = info.looks.filter((l) => l.approved !== false);
@@ -153,12 +155,10 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
   };
   const delPit = async (p) => {
     const photos = p.d?.photos || [];
-    const loose = () => loosePhotos(photos, pitsNow.current, p.id);
-    const body = !photos.length ? '' : loose().length === photos.length ? 'Its photos go too.' : 'Photos another pit scout shows too are kept.';
+    const body = !photos.length ? '' : loosePhotos(photos, pitsAll, p.id).length === photos.length ? 'Its photos go too.' : 'Photos another pit scout shows too are kept.';
     if (!(await confirmDialog({ title: 'Delete this pit scout?', body, okLabel: 'Delete', danger: true }))) return;
-    const go = loose(); // as it is now: somebody may have saved meanwhile
-    api.deleteScoutData(p.id);
-    go.forEach((ph) => api.deleteScoutPhoto(ph));
+    // (Its photos only once it's really gone.)
+    if (await api.deleteScoutPit(p.id)) tossPhotos(api, team.number, photos);
   };
   const dont = (picks.dont || []).includes(team.number);
   const toggleDont = () => api.saveScoutPicks({ dont: dont ? (picks.dont || []).filter((n) => n !== team.number) : [...(picks.dont || []), team.number] });
@@ -553,12 +553,17 @@ export function TeamPage({ team, info, isManager, canEdit, api, event, picks, so
             const { look } = editing;
             settle();
             setEditing(null);
-            // (Turned down: it opens again with everything in it.)
-            onUpdateMatch(look, v).then((ok) => ok === false && setEditing((now) => now || { look, was: m }));
+            // (Turned down: it opens again with everything in it. Not over
+            // something else that's open: then it waits on Scout's front page.)
+            onUpdateMatch(look, v).then((ok) => {
+              if (ok !== false) return;
+              if (here.current.open && !here.current.editing) setEditing({ look, was: m });
+              else setAside(keeper, { ...m, event: look.entry.event || '', look: look.id }, 'edit');
+            });
           }}
         />
       )}
-      {editPit && <PitFlow team={team.number} name={team.name} pits={pitsAll} event={event} me={me} nameOf={nameOf} initial={editPit} api={api} onSaved={(_, said) => (setEditPit(null), said && api.tell(`Saved. ${said}`))} onClose={() => setEditPit(null)} />}
+      {editPit && <PitFlow team={team.number} name={team.name} pits={pitsAll} event={event} me={me} keeper={keeper} nameOf={nameOf} initial={editPit} api={api} onSaved={(_, said) => (setEditPit(null), said && api.tell(`Saved. ${said}`))} onClose={() => setEditPit(null)} />}
     </section>
   );
 }

@@ -2764,17 +2764,26 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       clearScoutClaim: () => store.clearScoutClaim?.(actor)?.catch((e) => console.warn('scout claim', e)),
       createScoutPit: (id, data) => saved(() => store.createScoutPit(id, data, actor)),
       updateScoutPit: (id, patch) => saved(() => store.updateScoutPit(id, patch)),
-      deleteScoutData: (id) => store.deleteScoutData(id).catch(fail),
+      // true once it's gone.
+      deleteScoutPit: (id) => ok(store.deleteScoutData(id)),
       // A robot photo: made small, kept on the device, and sent when it can
       // be (scout/photoQueue.js, which tries again when this throws).
       prepareScoutPhoto: (file) => preparePhoto(file).catch((e) => fail(e?.message ? e : { message: 'That photo couldn’t be read. Try another one.' })),
-      sendScoutPhoto: (photo) =>
-        store.uploadScoutPhoto(photo, actor).catch((e) => {
-          if (e?.code === 'storage/unauthorized') fail({ message: 'Photo upload was blocked. The photo storage rules may need setting up (ask team management).' });
+      sendScoutPhoto: (photo) => store.uploadScoutPhoto(photo, actor),
+      // 'in' once the server has it there, 'gone' when that pit scout was
+      // deleted (the rules answer "no permission" for one that isn't there).
+      addScoutPitPhoto: async (id, photo) => {
+        try {
+          await store.updateScoutPit(id, { add: [photo] });
+          return actor.preview ? '' : 'in';
+        } catch (e) {
+          if (/not-found|permission-denied/.test(e?.code || '') && !(await store.getScoutPit(id))) return 'gone';
           throw e;
-        }),
-      // (Gone when it gets there: then nobody needs the photo.)
-      addScoutPitPhoto: (id, photo) => store.updateScoutPit(id, { add: [photo] }).catch((e) => (e?.code === 'not-found' ? api.deleteScoutPhoto(photo) : fail(e))),
+        }
+      },
+      takeScoutPitPhoto: (id, photo) => store.updateScoutPit(id, { take: [photo] }).catch((e) => console.warn('scout photo', e)),
+      // A team's pit scouts as the server has them now.
+      scoutPitsNow: (team) => store.getScoutPits(team),
       tell: (text) => setToast({ text, stays: true }),
       deleteScoutPhoto: (photo) => store.deleteScoutPhoto(photo).catch((e) => console.warn('scout photo', e)),
       // { error } when it didn't go through (shown in the Partner apps sheet).
@@ -2812,6 +2821,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
   // Robot photos from the pits that hadn't gone up when the app was last
   // closed (scout/photoQueue.js): they go now. Only loaded when there are any.
   useEffect(() => {
+    if (actor.preview) return; // look only: nothing would be sent
     let some = false;
     try {
       some = localStorage.getItem('scout-photos-waiting') === '1';
@@ -2819,7 +2829,7 @@ export default function Workspace({ store, actor, rename, renames, managers, shu
       /* storage unavailable: nothing was kept either */
     }
     if (some) import('./scout/photoQueue.js').then((q) => q.startPhotos(api, actor.name), (e) => console.warn('scout photos', e));
-  }, [api, actor.name]);
+  }, [api, actor.name, actor.preview]);
   const setNotifyLevel = useCallback((c, v) => api.saveProfile(actor.name, { notify: { [c.key]: v } }), [api, actor.name]);
   // 4.0's chat list: your own pins and hides ({ [conv key]: 'pin' | 'hide' |
   // 'keep' }), saved on your profile so every device agrees.

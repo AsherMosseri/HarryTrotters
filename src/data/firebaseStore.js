@@ -32,6 +32,7 @@ import {
   limit,
   startAfter,
   getDocs,
+  getDocsFromServer,
   FieldPath,
   where,
   waitForPendingWrites,
@@ -1697,6 +1698,13 @@ export const firebaseStore = {
     });
     if (take.length) batch.update(ref, { 'd.photos': arrayRemove(...take.map(noUndefined)) });
     return batch.commit();
+  },
+  // Asked of the server, not of this device's copy. One: is it there at all?
+  async getScoutPit(id) {
+    return (await getDocFromServer(doc(db, 'scoutData', id))).exists();
+  },
+  async getScoutPits(team) {
+    return (await getDocsFromServer(query(collection(db, 'scoutData'), where('team', '==', team)))).docs.map(readDoc).filter((x) => x.kind === 'pit');
   },
   deleteScoutData(id) {
     return deleteDoc(doc(db, 'scoutData', id));

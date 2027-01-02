@@ -236,6 +236,13 @@
 .sq-photo.up span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 6px; text-align: center; font-size: 13px; font-weight: 600; color: #fff; background: rgb(0 0 0 / 62%); }
 .sq-upline { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); line-height: 1.4; }
 .sq-upline .icon { flex: none; }
+.sq-stuck { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, #ffc928 20%, var(--surface)); border: 1px solid color-mix(in srgb, #ffc928 60%, var(--border)); }
+.sq-stuck img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; display: block; }
+.sq-stuck p { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.sq-stuck b { font-size: 16.5px; line-height: 1.25; }
+.sq-stuck span { font-size: 14.5px; line-height: 1.35; }
+.sq-stuck > div { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.sq-stuck .btn { min-height: 46px; justify-content: center; padding: 0 8px; }
 .sq-photo-add { border: 2px dashed color-mix(in srgb, var(--text) 24%, var(--surface)); background: var(--surface); color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; padding: 4px; }
 .sq-pitone .sq-head h2 { font-weight: 550; }
 .sq-pitone .sq-head h2 b { font-weight: 780; }

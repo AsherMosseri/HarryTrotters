@@ -14,9 +14,9 @@ import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
 import { Ask, Flow, Head, YES_NO_ } from './pieces.jsx';
 import { settle } from './secondTap.js';
 import { TeamRow, TeamSearch } from './TeamSearch.jsx';
-import { dropPit, keepPit, loadPit } from './scoutDrafts.js';
-import { baseOf, clashText, goneOf, loosePhotos, pitPatch, pitSave, samePhoto } from './pitSave.js';
-import { draftsChanged, dropPhotos, keepPhoto, photosBack, photosOff, photosSaved, pitForm, takePhotos, useWaitingPhotos } from './photoQueue.js';
+import { dropPit, draftsChanged, keepPit, loadPit, pitOpen, returnPit } from './scoutDrafts.js';
+import { baseOf, clashText, goneOf, pitPatch, pitSave, putBack, samePhoto, tossPhotos } from './pitSave.js';
+import { addPhoto, dropPhotos, editForm, isStuck, onItsWay, photosOff, photosSaved, pitForm, tryAgain, useScoutPhotos } from './photoQueue.js';
 import { SignButton } from './SignReader.jsx';
 
 const QUESTIONS = 5;
@@ -40,11 +40,11 @@ const stateText = (s, started, nameOf, up) => {
   return { sub: `${s.answered} of ${QUESTIONS} answered, ${s.photo ? 'has a photo' : up ? 'photo on its way' : 'no photo'}`, tag: '' };
 };
 
-export function PitPage({ teams, pits, event, me, nameOf, drafts, saved, onOpen, onBack, api, boxRef }) {
+export function PitPage({ teams, pits, event, me, keeper = me, nameOf, drafts, saved, onOpen, onBack, api, boxRef }) {
   const [all, setAll] = useState(false);
   const states = useMemo(() => pitStates(pits, event), [pits, event]);
-  const waiting = useWaitingPhotos();
-  const more = (t) => stateText(states.get(t.number), drafts.has(t.number), nameOf, waiting.some((x) => x.team === t.number));
+  const photos = useScoutPhotos(keeper);
+  const more = (t) => stateText(states.get(t.number), drafts.has(t.number), nameOf, photos.some((x) => x.team === t.number));
   const others = teams.filter((t) => t.number !== TEAM_NUMBER);
   const left = others.filter((t) => !t.virtual && !states.get(t.number)?.done);
   const done = others.filter((t) => states.get(t.number)?.done);
@@ -59,7 +59,7 @@ export function PitPage({ teams, pits, event, me, nameOf, drafts, saved, onOpen,
           <Icon name="check" size={18} /> <span>{saved}</span>
         </p>
       )}
-      <PhotosWaiting n={waiting.length} />
+      <PhotosWaiting photos={photos} event={event} />
       <div className="sq-pit-find">
         <TeamSearch teams={teams} boxRef={boxRef} big label="Find a team by number or name" placeholder="Team number or name" more={more} anyway="Scout {n} anyway" onPick={(n) => onOpen(n)} tour="scout-pit-search" />
         <SignButton teams={others} states={states} drafts={drafts} event={event} api={api} onTeam={(n, photo) => onOpen(n, photo)} onType={() => boxRef.current?.focus()} />
@@ -102,23 +102,59 @@ export function PitPage({ teams, pits, event, me, nameOf, drafts, saved, onOpen,
 }
 
 // Photos that aren't up yet, in a plain line. (One that's up in a second
-// doesn't make the page jump.)
-function PhotosWaiting({ n }) {
-  const [on, setOn] = useState(false);
+// doesn't make the page jump.) One that can't go up, or that was left over
+// from an earlier meet, has a card: it's never taken out without asking.
+const LEFT = 4 * 86400000;
+const WHY = {
+  storage: 'The photo storage said no. Ask team management about it.',
+  pit: 'Only whoever saved that pit scout, or team management, can add to it.',
+  other: 'It didn’t go through. The app keeps trying.',
+};
+function PhotosWaiting({ photos, event }) {
   const offline = useNeedsConnection();
+  const left = photos.filter((x) => !x.pit && (x.event || '') !== (event || '') && Date.now() - x.at > LEFT);
+  const stuck = photos.filter((x) => !left.includes(x) && isStuck(x));
+  const n = photos.filter((x) => onItsWay(x) && !left.includes(x) && !stuck.includes(x)).length;
+  const [on, setOn] = useState(false);
   useEffect(() => {
     if (!n) return void setOn(false);
     const t = setTimeout(() => setOn(true), 1500);
     return () => clearTimeout(t);
   }, [n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!on || !n) return null;
+  const takeOut = (x) => {
+    photosOff([x.key], true);
+    undoable({ text: `Took out the photo of ${x.team}.`, undo: () => photosOff([x.key], false), gone: () => dropPhotos([x.key]) });
+  };
   return (
-    <p className="sq-upline" role="status">
-      <Icon name="camera" size={18} />{' '}
-      <span>
-        {n === 1 ? '1 photo is' : `${n} photos are`} {offline ? `waiting for Wi-Fi. ${n === 1 ? 'It’s' : 'They’re'} kept on this device and will go up later.` : 'uploading. You can go on.'}
-      </span>
-    </p>
+    <>
+      {on && n > 0 && (
+        <p className="sq-upline" role="status">
+          <Icon name="camera" size={18} />{' '}
+          <span>
+            {n === 1 ? '1 photo is' : `${n} photos are`} {offline ? `waiting for Wi-Fi. ${n === 1 ? 'It’s' : 'They’re'} kept on this device and will go up later.` : 'uploading. You can go on.'}
+          </span>
+        </p>
+      )}
+      {[...stuck, ...left].map((x) => (
+        <div key={x.key} className="sq-stuck" role="group" aria-label={`The photo of ${x.team}`}>
+          <img src={x.url} alt={`Team ${x.team}’s robot`} />
+          <p>
+            <b>{left.includes(x) ? `A photo of ${x.team} was never saved` : `The photo of ${x.team} isn’t up yet`}</b>
+            <span>{left.includes(x) ? `You took it ${relTime(x.at)}, at an earlier event. It isn’t in any pit scout.` : `${WHY[x.why] || WHY.other} It’s kept on this device.`}</span>
+          </p>
+          <div>
+            {!left.includes(x) && (
+              <button type="button" className="btn" onClick={() => tryAgain([x.key])} disabled={offline}>
+                Try again
+              </button>
+            )}
+            <button type="button" className="btn" onClick={() => takeOut(x)}>
+              Take it out
+            </button>
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -128,17 +164,24 @@ const newId = () => `p${Date.now().toString(36)}${Math.random().toString(36).sli
 // initial: a pit scout being changed from the team's page. mayEdit(pit): this
 // person can change it (otherwise theirs is saved as another look). What a
 // save does to what's already there: pitSave.js. onSaved(team, said): said is
-// what to tell them about it, if anything.
-export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf, mayEdit = () => true, initial = null, photo = null, api, onClose, onSaved }) {
+// what to tell them about it, if anything. onRefused(): it wasn't, after all.
+// keeper: whose half-done answers and photos these are ('': nobody's, the
+// owner looking at the app as somebody else).
+export function PitFlow({ team, name = '', known = true, pits, event, me, keeper = me, nameOf, mayEdit = () => true, initial = null, photo = null, api, onClose, onSaved, onRefused = null }) {
   const here = useMemo(() => (initial ? [] : pits.filter((p) => p.team === team && (!event || p.event === event)).sort((a, b) => (b.at || 0) - (a.at || 0))), [pits, team, event, initial]);
   const newest = initial || here[0] || null;
   const last = pits.filter((p) => p.team === team && p.event !== (initial?.event ?? event) && p.id !== initial?.id).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  // The photos taken here stay in the queue (photoQueue.js) until this is
+  // saved, and after that until the saved pit scout has them.
+  const form = initial ? editForm(initial.id) : pitForm(event, team);
+  const mine = useScoutPhotos(keeper).filter((x) => x.form === form);
   // f: the answers (d), the saved pit scout they started from (base) and the
   // photos taken out of it here (gone). All of it is in the kept draft.
-  const [draft, setDraft] = useState(() => (initial ? null : loadPit(me, { event, team })));
-  const [f, setF] = useState(() => draft || { d: newest?.d || {}, base: baseOf(newest), gone: [] });
+  const [start] = useState(() => (initial ? null : loadPit(keeper, { event, team })));
+  const [f, setF] = useState(() => start || { d: newest?.d || {}, base: baseOf(newest), gone: [] });
+  const [draft, setDraft] = useState(() => !initial && (!!start || mine.length > 0)); // there was something here from before
   const { d, base, gone } = f;
-  const touched = useRef(!!draft);
+  const touched = useRef(!!start);
   const camera = useRef(null);
   const file = useRef(null);
   const wide = useMedia('(min-width: 760px)');
@@ -166,50 +209,50 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
   const answered = pitAnswered(clean);
 
   /* ---------- the photos ---------- */
-  // Each is kept on this device first and goes up by itself (photoQueue.js),
-  // so saving never waits for one. making: being made smaller, a moment.
-  const form = initial ? `edit|${initial.id}` : pitForm(event, team);
-  const waiting = useWaitingPhotos().filter((x) => x.form === form);
-  const [making, setMaking] = useState(0);
+  const [making, setMaking] = useState(0); // being made smaller, a moment
   const offline = useNeedsConnection();
-  const room = PIT_PHOTOS_MAX - photos.length - waiting.length - making;
-  const how = useRef({ open: true, pit: '' }); // pit: where it was saved
+  const up = mine.filter((x) => !x.photo).length + making;
+  const room = PIT_PHOTOS_MAX - photos.length - mine.length - making;
+  // Where a photo that's still being made smaller goes: this form, the pit
+  // scout it was saved as, or nowhere ("Back without saving", "Start over").
+  const how = useRef({ open: true, pit: '', round: 0 });
   // Photos no saved pit scout shows can go (once it's known what's saved).
   const sure = useSure('?ScoutData');
-  const toss = (list) => latest.current.sure && loosePhotos(list, latest.current.pits).forEach((p) => api.deleteScoutPhoto(p));
   const latest = useRef(null);
-  latest.current = { f, pits, waiting, sure };
+  latest.current = { f, mine };
   useEffect(() => {
     how.current.open = true;
-    const stop = takePhotos(form, (p) => change((x) => ({ ...x, photos: [...(x.photos || []), p] })));
+    // Answers that come back while this is open (Undo, a save turned down).
+    const stop = initial
+      ? () => {}
+      : pitOpen(event, team, (old) => {
+          const now = touched.current ? latest.current.f : null;
+          touched.current = true;
+          setF(putBack(now, old));
+          setDraft(true);
+        });
     return () => {
       how.current.open = false;
       stop();
       // A change that isn't saved leaves none of its photos behind.
-      if (!initial || how.current.pit) return;
-      dropPhotos(latest.current.waiting.map((x) => x.key));
-      toss(latest.current.f.d.photos);
+      if (initial && !how.current.pit) dropPhotos(latest.current.mine.map((x) => x.key));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form]);
   // Kept as you go. (Only once you've changed something: looking at a done
   // team doesn't leave one behind.)
   useEffect(() => {
-    if (!initial && touched.current) keepPit(me, { event, team, ...f, waiting: waiting.length > 0 });
-  }, [f, waiting.length, me, event, team, initial]);
+    if (!initial && touched.current) keepPit(keeper, { event, team, ...f });
+  }, [f, keeper, event, team, initial]);
   const addPhotos = async (files) => {
     const some = [...(files || [])].slice(0, room);
-    if (!some.length) return;
-    touched.current = true;
+    if (!some.length || !keeper) return;
+    const { round } = how.current;
     setMaking((n) => n + some.length);
     for (const x of some) {
       const small = await api.prepareScoutPhoto(x);
-      const { open, pit } = how.current;
-      if (small && (open || pit || !initial)) {
-        // (You left meanwhile: the answers it goes with stay here with it.)
-        if (!open && !pit) keepPit(me, { event, team, ...latest.current.f, waiting: true });
-        keepPhoto({ person: me, event, team, form: pit ? '' : form, pit }, small);
-      }
+      const { open, pit, round: now } = how.current;
+      if (small && now === round && (open || pit || !initial)) addPhoto({ person: keeper, event, team, form: pit ? '' : form, pit }, small);
       setMaking((n) => n - 1);
     }
   };
@@ -224,9 +267,6 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
   const removePhoto = (p) => {
     touched.current = true;
     setF((x) => ({ ...x, d: { ...x.d, photos: (x.d.photos || []).filter((q) => !samePhoto(q, p)) }, gone: [...x.gone, goneOf(p)] }));
-    // One a saved pit scout shows (last meet's, somebody else's, or this one
-    // until you save) stays in the storage.
-    toss([p]);
   };
 
   const plan = pitSave({ pits, team, event, d, base, gone, mayEdit, sure });
@@ -234,47 +274,41 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
     settle();
     if (!known) api.saveScoutTeam({ number: team, name: '', event, source: 'typed' });
     const id = plan.over?.id || newId();
-    const keys = waiting.map((x) => x.key);
     how.current.pit = id;
-    photosSaved(keys, id);
     const sent = plan.over ? api.updateScoutPit(id, pitPatch(plan.over.d, plan.d)) : api.createScoutPit(id, { team, event: initial?.event ?? event, d: plan.d });
+    if (keeper) photosSaved(mine.map((x) => x.key), { pit: id, form: pitForm(event, team), sent });
     sent.then((ok) => {
-      if (ok !== false) return plan.loose.forEach((p) => api.deleteScoutPhoto(p));
-      // Turned down: everything is kept as a started one.
-      photosBack(keys, pitForm(event, team));
-      keepPit(me, { event, team, ...f, waiting: keys.length > 0 });
+      if (ok !== false) return tossPhotos(api, team, plan.loose);
+      // Turned down: everything is a started one again.
+      how.current.pit = '';
+      returnPit(keeper, { event, team }, f);
+      onRefused?.();
     });
-    if (!initial) dropPit(me, { event, team });
+    if (!initial) dropPit(keeper, { event, team });
     onSaved(team, clashText(plan, me, nameOf));
   };
   // The same Undo as a match that's thrown away. Its photos go once that's over.
   const startOver = () => {
-    const keys = waiting.map((x) => x.key);
+    const keys = mine.map((x) => x.key);
     const was = f;
+    const had = touched.current;
+    how.current.round++;
     photosOff(keys, true);
-    dropPit(me, { event, team });
+    dropPit(keeper, { event, team });
     touched.current = false;
-    setDraft(null);
+    setDraft(false);
     setF({ d: newest?.d || {}, base: baseOf(newest), gone: [] });
+    draftsChanged();
     undoable({
       text: `Threw away your answers for ${team}.`,
       undo: () => {
-        keepPit(me, { event, team, ...was, waiting: keys.length > 0 });
         photosOff(keys, false);
-        draftsChanged();
-        if (!how.current.open) return;
-        touched.current = true;
-        setDraft(was);
-        setF(was);
+        if (had) returnPit(keeper, { event, team }, was);
       },
-      gone: () => {
-        dropPhotos(keys);
-        toss(was.d.photos);
-      },
+      gone: () => dropPhotos(keys),
     });
   };
-  const empty = !answered && !clean.extraNotes && !photos.length && !waiting.length;
-  const up = waiting.length + making;
+  const empty = !answered && !clean.extraNotes && !photos.length && !mine.length;
   const from = base ? pits.find((p) => p.id === base.id) || initial : null;
   const startOverButton = (
     <button type="button" className="text-btn" onClick={startOver}>
@@ -319,7 +353,7 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
           ) : null}
           <div className="sq-ask" role="group" aria-label="Robot photos" data-tour="scout-pit-photos">
             <span className="sq-ask-l">
-              Robot photos <small>{up ? (offline ? 'Waiting for Wi-Fi. Kept on this device.' : 'Uploading. You can save now.') : photos.length ? `${photos.length} of ${PIT_PHOTOS_MAX}` : 'From a corner. One is enough.'}</small>
+              Robot photos <small>{up ? (offline ? 'Waiting for Wi-Fi. Kept on this device.' : !making && mine.every((x) => x.photo || isStuck(x)) ? 'Not all up yet. You can save now.' : 'Uploading. You can save now.') : photos.length + mine.length ? `${photos.length + mine.length} of ${PIT_PHOTOS_MAX}` : 'From a corner. One is enough.'}</small>
             </span>
             <div className="sq-photos">
               {photos.map((p) => (
@@ -330,10 +364,10 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
                   </button>
                 </div>
               ))}
-              {waiting.map((x) => (
-                <div key={x.key} className="sq-photo up">
-                  <img src={x.url} alt={`Team ${team}’s robot, not uploaded yet`} />
-                  <span>{offline ? 'Waiting' : 'Uploading'}</span>
+              {mine.map((x) => (
+                <div key={x.key} className={`sq-photo${x.photo ? '' : ' up'}`}>
+                  <img src={x.url} alt={`Team ${team}’s robot${x.photo ? '' : ', not uploaded yet'}`} />
+                  {!x.photo && <span>{offline ? 'Waiting' : isStuck(x) ? 'Not up yet' : 'Uploading'}</span>}
                   <button type="button" onClick={() => dropPhotos([x.key])} aria-label="Take this photo out">
                     <Icon name="cross" size={16} />
                   </button>
@@ -359,7 +393,7 @@ export function PitFlow({ team, name = '', known = true, pits, event, me, nameOf
             </div>
           </div>
           {last && !initial && (
-            <button type="button" className="btn sq-same" onClick={() => change((x) => ({ ...last.d, ...(photos.length || up ? { photos } : {}), ...(x.extraNotes ? { extraNotes: x.extraNotes } : {}) }))}>
+            <button type="button" className="btn sq-same" onClick={() => change((x) => ({ ...last.d, ...(photos.length || mine.length || making ? { photos } : {}), ...(x.extraNotes ? { extraNotes: x.extraNotes } : {}) }))}>
               <Icon name="copy" size={18} /> Same as last meet
               <small>{relTime(last.at)}</small>
             </button>
