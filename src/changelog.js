@@ -246,6 +246,8 @@ export const CHANGELOG = [
       'Tap a piece of the robot to take it out, see where it goes, or hide it.',
       'Suggest a change to the robot: write it, draw on it, or both. Then mark it To do, Doing or Done.',
       'What’s new on the Robot page shows what was added, moved or removed between two versions.',
+      'GIFs and stickers in chat sit in even rows and no longer overlap.',
+      'In Winter, frost stays off the bar where you type in a chat.',
     ],
     // The version log's biggest changes (tour ids).
     big: ['today', 'tasks-mine', 'chat-list', 'arcade', 'lablog-page'],

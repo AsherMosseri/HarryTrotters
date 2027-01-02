@@ -181,6 +181,8 @@
 .ws-frost .bl { left: 0; bottom: 0; }
 .ws-frost .br { right: 0; bottom: 0; }
 html.kb-open .ws-frost { display: none; }
+/* In a chat the bottom corners are the plus and the camera or Send: no frost over them. */
+.app:has(.composer4) > .ws-frost .br, .app.c4-conv > .ws-frost .bl { display: none; }
 
 /* Each holiday's own mark (top right of the page), with frost in the other corners. */
 :root[data-deco][data-season='christmas'] { --ws-corner-tr: var(--ws-holly); --ws-corner-size: 132px 132px; }
