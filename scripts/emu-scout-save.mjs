@@ -2,7 +2,8 @@
 // firebaseStore.js): its own code for matches and pit scouts, cut out of the
 // file, against the real Firestore library and firestore.rules. A match from
 // before 4.0 can be changed; nothing undefined reaches Firestore; changing a
-// pit scout changes only what you changed; a photo that comes later joins it.
+// pit scout changes only what you changed; a photo that comes later joins it;
+// the same person signed in again is still that person.
 // Run (firestore and auth emulators):
 //   npx firebase-tools emulators:exec --only firestore,auth --project demo-scout "node scripts/emu-scout-save.mjs"
 import { readFileSync } from 'node:fs';
@@ -34,9 +35,9 @@ const cut = (from, to) => {
 };
 const plain = src.includes('const noUndefined') ? cut('const noUndefined', '// Coins can’t wait offline'.replace('’', "'")) : '';
 const make = (db) =>
-  new Function('F', 'db', `const { writeBatch, doc, collection, serverTimestamp, setDoc, deleteField, arrayUnion, arrayRemove } = F; ${plain}; return { ${cut('  createScoutMatch(', '  deleteScoutMatch(')} ${cut(src.includes('  createScoutPit(') ? '  createScoutPit(' : '  saveScoutPit(', '  deleteScoutData(')} };`)(F, db);
-async function device(name, admin = false) {
-  const app = initializeApp({ apiKey: 'demo', projectId: PROJECT }, name);
+  new Function('F', 'db', `const { writeBatch, doc, collection, serverTimestamp, setDoc, deleteDoc, deleteField, arrayUnion, arrayRemove, getDocFromServer, getDocsFromServer, query, where } = F; const readDoc = (d) => ({ ...d.data(), id: d.id }); ${plain}; return { ${cut('  createScoutMatch(', '  deleteScoutMatch(')} ${cut(src.includes('  createScoutPit(') ? '  createScoutPit(' : '  saveScoutPit(', src.includes('  async getScoutPit(') ? '  async uploadScoutPhoto(' : '  deleteScoutData(')} };`)(F, db);
+async function device(name, admin = false, id = name) {
+  const app = initializeApp({ apiKey: 'demo', projectId: PROJECT }, id);
   const auth = getAuth(app);
   connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, { disableWarnings: true });
   const db = F.getFirestore(app);
@@ -90,6 +91,38 @@ if (sam.store.createScoutPit) {
   ok(String(p.d.photos.map((x) => x.id)) === 'b', 'one photo out, one in', JSON.stringify(p.d.photos));
   const ana = await device('Ana Ruiz');
   ok(/permission/i.test(await tried(() => ana.store.updateScoutPit('pit1', { set: { drivetrain: 'Other' } }))), 'another teammate can’t change it');
+  ok(/permission/i.test(await tried(() => ana.store.updateScoutPit('pit1', { add: [photo('z')] }))), 'nor add a photo');
+
+  /* ---------- the same person, signed in again (a new id) ---------- */
+  const again = await device('Sam Lee', false, 'sam-2');
+  ok(again.actor.uid !== sam.actor.uid, '(a new sign-in is a new id)');
+  err = await tried(() => again.store.updateScoutPit('pit1', { set: { extraNotes: 'Said again' } }));
+  ok(!err && (await read('scoutData/pit1')).d.extraNotes === 'Said again', 'changes the pit scout they saved before', err);
+  err = await tried(() => again.store.updateScoutPit('pit1', { add: [photo('c')] }));
+  ok(!err && (await read('scoutData/pit1')).d.photos.some((x) => x.id === 'c'), 'and a waiting photo joins it', err);
+  await tried(() => again.store.updateScoutPit('pit1', { add: [photo('c')] }));
+  ok((await read('scoutData/pit1')).d.photos.filter((x) => x.id === 'c').length === 1, 'sent twice, it’s there once');
+  ok((await read('scoutData/pit1')).byUid === sam.actor.uid, 'it keeps the id it was saved with');
+  await adb.doc('settings/names').set({ renames: { 'Sam Lee': 'Sam Leeds' } });
+  const renamed = await device('Sam Leeds', false, 'sam-3');
+  err = await tried(() => renamed.store.updateScoutPit('pit1', { set: { extraNotes: 'Renamed' } }));
+  ok(!err, 'also after a new name', err);
+  ok(/permission/i.test(await tried(() => ana.store.deleteScoutData('pit1'))), 'somebody else can’t delete it');
+  ok(!(await tried(() => again.store.deleteScoutData('pit1'))) && !(await read('scoutData/pit1')), 'they can');
+
+  /* ---------- a photo for one that was deleted ---------- */
+  // (The app's own answer to it: cut out of Workspace.jsx.)
+  const ws = readFileSync(new URL('../src/components/Workspace.jsx', import.meta.url), 'utf8');
+  const from = ws.indexOf('addScoutPitPhoto: async');
+  const join = (who) => new Function('store', 'actor', `return { ${ws.slice(from, ws.indexOf('takeScoutPitPhoto:', from))} }.addScoutPitPhoto`)(who.store, who.actor);
+  ok(/permission/i.test(await tried(() => again.store.updateScoutPit('pit1', { add: [photo('d')] }))), '(the rules say no permission, not that it’s gone)');
+  ok((await join(again)('pit1', photo('d'))) === 'gone', 'a teammate’s photo: it’s gone, quietly');
+  ok((await join(boss)('pit1', photo('d'))) === 'gone', 'team management’s too');
+  await boss.store.createScoutPit('pit2', { team: 7244, event: 'DEMO', d: { drivetrain: 'Tank' } }, boss.actor);
+  ok(/permission/i.test(await tried(() => join(ana)('pit2', photo('e')))), 'one that is there and isn’t theirs: still no');
+  ok((await join(boss)('pit2', photo('e'))) === 'in', 'joined: only when the server has it');
+  const now = await ana.store.getScoutPits(7244);
+  ok(now.length === 1 && now[0].id === 'pit2' && now[0].d.photos[0].id === 'e', 'a team’s pit scouts as the server has them', JSON.stringify(now));
 }
 
 console.log(`${pass} passed, ${fail} failed`);
