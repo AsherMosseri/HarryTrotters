@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../shell/icons.jsx';
 import { WhenSure } from '../Waiting.jsx';
 import { animOn } from '../../motion.js';
-import { useMedia } from '../../util.js';
+import { isTouch, useMedia } from '../../util.js';
 import { undoable } from '../../undo.js';
 import { TEAM_NUMBER } from '../../../functions/shared/matches.js';
 import { RATINGS, pickBasis, suggestOrder } from '../../../functions/shared/scout.js';
@@ -161,7 +161,7 @@ export function PicksPage({ rows, picks, isManager, entries, api, onOpenTeam, on
           <TeamSearch
             teams={off}
             label="Add a team, by number or name"
-            autoFocus
+            autoFocus={!isTouch}
             limit={8}
             more={(t) => ({ sub: whyText(t) })}
             onPick={(n) => {
